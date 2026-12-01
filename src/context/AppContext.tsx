@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import {
   ChildProfile,
   Gender,
@@ -598,18 +598,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId) || profiles[0];
+  const resolvedProfileId = activeProfile?.id ?? activeProfileId;
 
   const activeBabyMeasurements = babyMeasurements
-    .filter((m) => m.profileId === activeProfileId)
+    .filter((m) => m.profileId === resolvedProfileId)
     .sort((a, b) => a.ageInMonths - b.ageInMonths);
 
   const activeFetalMeasurements = fetalMeasurements
-    .filter((m) => m.profileId === activeProfileId)
+    .filter((m) => m.profileId === resolvedProfileId)
     .sort((a, b) => a.gestationalWeeks * 7 + a.gestationalDays - (b.gestationalWeeks * 7 + b.gestationalDays));
 
-  const activeCompletedMilestones = completedMilestones.filter((m) => m.profileId === activeProfileId);
-  const activeKickSessions = kickSessions.filter((k) => k.profileId === activeProfileId);
-  const activeLoveNotes = loveNotes.filter((n) => n.profileId === activeProfileId);
+  const activeCompletedMilestones = completedMilestones.filter((m) => m.profileId === resolvedProfileId);
+  const activeKickSessions = kickSessions.filter((k) => k.profileId === resolvedProfileId);
+  const activeLoveNotes = loveNotes.filter((n) => n.profileId === resolvedProfileId);
 
   const setUnitSystem = (system: UnitSystem) => {
     setUnitSystemState(system);
@@ -1209,6 +1210,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     await Promise.all([refreshEntriesPromise, refreshCareTables()]);
   }, [refreshCareTables]);
+
+  // Keep synced data up to date when returning to the tab, focusing the window, or reconnecting online
+  const lastAutoSyncRef = useRef<number>(Date.now());
+  useEffect(() => {
+    const AUTO_SYNC_THROTTLE_MS = 20_000;
+    const maybeSyncLatest = () => {
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastAutoSyncRef.current < AUTO_SYNC_THROTTLE_MS) return;
+      lastAutoSyncRef.current = now;
+      void refreshAllData();
+    };
+
+    window.addEventListener('focus', maybeSyncLatest);
+    window.addEventListener('online', maybeSyncLatest);
+    document.addEventListener('visibilitychange', maybeSyncLatest);
+    return () => {
+      window.removeEventListener('focus', maybeSyncLatest);
+      window.removeEventListener('online', maybeSyncLatest);
+      document.removeEventListener('visibilitychange', maybeSyncLatest);
+    };
+  }, [refreshAllData]);
 
   const addGrowthRecord = async (
     input: NewGrowthRecordInput

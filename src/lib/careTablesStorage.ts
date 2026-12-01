@@ -119,16 +119,26 @@ function isNotNullColumnError(
   return combined.includes(`"${columnName.toLowerCase()}"`) || combined.includes(`column ${columnName.toLowerCase()}`);
 }
 
+function toNullablePositiveOrFiniteFloat(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'string' && value.trim() === '') return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
 function normalizeGrowthRow(raw: Record<string, unknown>): GrowthRecord {
+  const rawWeight = raw.daily_weight ?? raw.weight_kg ?? raw.weight;
+  const rawLength = raw.daily_length ?? raw.length_cm ?? raw.length;
+  const rawTemp = raw.temperature ?? raw.temp_c ?? raw.temp;
   return {
     id: Number(raw.id),
     created_at: String(raw.created_at ?? new Date().toISOString()),
     profile_id: toNullableText(raw.profile_id !== null && raw.profile_id !== undefined ? String(raw.profile_id) : null),
-    date: raw.date !== null && raw.date !== undefined ? String(raw.date) : null,
-    time: raw.time !== null && raw.time !== undefined ? String(raw.time) : null,
-    daily_weight: raw.daily_weight !== null && raw.daily_weight !== undefined ? Number(raw.daily_weight) : null,
-    daily_length: raw.daily_length !== null && raw.daily_length !== undefined ? Number(raw.daily_length) : null,
-    temperature: raw.temperature !== null && raw.temperature !== undefined ? Number(raw.temperature) : null,
+    date: raw.date !== null && raw.date !== undefined ? toNullableText(String(raw.date)) : null,
+    time: raw.time !== null && raw.time !== undefined ? toNullableText(String(raw.time)) : null,
+    daily_weight: toNullablePositiveOrFiniteFloat(rawWeight),
+    daily_length: toNullablePositiveOrFiniteFloat(rawLength),
+    temperature: toNullablePositiveOrFiniteFloat(rawTemp),
     remark: raw.remark !== null && raw.remark !== undefined ? String(raw.remark) : null,
     name: raw.name !== null && raw.name !== undefined ? String(raw.name) : null,
   };
@@ -214,22 +224,78 @@ const MISSING_SUPABASE_ERROR =
 // GROWTH TABLE CRUD + REALTIME
 // ============================================================================
 
-export async function fetchGrowthRecords(): Promise<GrowthRecord[] | null> {
+function sortByDateTimeDesc<T extends { date: string | null; time: string | null; created_at: string }>(
+  rows: T[]
+): T[] {
+  return rows.sort((a, b) => {
+    const aKey = `${a.date ?? a.created_at.slice(0, 10)}T${a.time ?? a.created_at.slice(11, 19)}`;
+    const bKey = `${b.date ?? b.created_at.slice(0, 10)}T${b.time ?? b.created_at.slice(11, 19)}`;
+    return bKey.localeCompare(aKey);
+  });
+}
+
+async function fetchAllTableRowsPaginated(
+  tableName: string,
+  orderings: Array<Array<{ column: string; ascending: boolean; nullsFirst?: boolean }>>
+): Promise<Record<string, unknown>[] | null> {
   if (!supabase) return null;
 
-  const { data, error } = await supabase
-    .from(GROWTH_TABLE)
-    .select('*')
-    .order('date', { ascending: false, nullsFirst: false })
-    .order('time', { ascending: false, nullsFirst: false })
-    .order('created_at', { ascending: false });
+  const PAGE_SIZE = 1000;
+  let lastError: { message: string; details?: string | null; hint?: string | null; code?: string | null } | null = null;
 
-  if (error) {
-    console.error('Failed to fetch "growth" records from Supabase:', formatSupabaseError(error, GROWTH_TABLE));
-    return null;
+  for (const orderSpec of orderings) {
+    const rows: Record<string, unknown>[] = [];
+    let from = 0;
+    let failed = false;
+
+    while (true) {
+      let query = supabase.from(tableName).select('*');
+      for (const o of orderSpec) {
+        query = query.order(o.column, {
+          ascending: o.ascending,
+          ...(o.nullsFirst !== undefined ? { nullsFirst: o.nullsFirst } : {}),
+        });
+      }
+      const { data, error } = await query.range(from, from + PAGE_SIZE - 1);
+
+      if (error) {
+        lastError = error;
+        failed = true;
+        break;
+      }
+
+      const batch = (data as Record<string, unknown>[]) ?? [];
+      rows.push(...batch);
+      if (batch.length < PAGE_SIZE) break;
+      from += PAGE_SIZE;
+    }
+
+    if (!failed) {
+      return rows;
+    }
   }
 
-  return ((data as Record<string, unknown>[]) ?? []).map(normalizeGrowthRow);
+  console.error(`Failed to fetch "${tableName}" records from Supabase:`, formatSupabaseError(lastError, tableName));
+  return null;
+}
+
+export async function fetchGrowthRecords(): Promise<GrowthRecord[] | null> {
+  const rows = await fetchAllTableRowsPaginated(GROWTH_TABLE, [
+    [
+      { column: 'date', ascending: false, nullsFirst: false },
+      { column: 'time', ascending: false, nullsFirst: false },
+      { column: 'created_at', ascending: false },
+    ],
+    [
+      { column: 'date', ascending: false, nullsFirst: false },
+      { column: 'created_at', ascending: false },
+    ],
+    [{ column: 'created_at', ascending: false }],
+    [],
+  ]);
+
+  if (rows === null) return null;
+  return sortByDateTimeDesc(rows.map(normalizeGrowthRow));
 }
 
 function buildGrowthPayload(input: NewGrowthRecordInput, nonNullProfileId = false) {
@@ -476,21 +542,22 @@ export function subscribeToGrowth(handlers: {
 // ============================================================================
 
 export async function fetchRoutineRecords(): Promise<RoutineRecord[] | null> {
-  if (!supabase) return null;
+  const rows = await fetchAllTableRowsPaginated(ROUTINE_TABLE, [
+    [
+      { column: 'date', ascending: false, nullsFirst: false },
+      { column: 'time', ascending: false, nullsFirst: false },
+      { column: 'created_at', ascending: false },
+    ],
+    [
+      { column: 'date', ascending: false, nullsFirst: false },
+      { column: 'created_at', ascending: false },
+    ],
+    [{ column: 'created_at', ascending: false }],
+    [],
+  ]);
 
-  const { data, error } = await supabase
-    .from(ROUTINE_TABLE)
-    .select('*')
-    .order('date', { ascending: false, nullsFirst: false })
-    .order('time', { ascending: false, nullsFirst: false })
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error('Failed to fetch "routine" records from Supabase:', formatSupabaseError(error, ROUTINE_TABLE));
-    return null;
-  }
-
-  return ((data as Record<string, unknown>[]) ?? []).map(normalizeRoutineRow);
+  if (rows === null) return null;
+  return sortByDateTimeDesc(rows.map(normalizeRoutineRow));
 }
 
 function buildRoutinePayload(input: NewRoutineRecordInput, nonNullProfileId = false) {

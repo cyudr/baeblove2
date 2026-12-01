@@ -1,5 +1,5 @@
 import { calculatePercentile, UnitConverter } from '../data/growthStandards';
-import { getProfileNumericId } from '../lib/entriesStorage';
+import { getAllProfileNumericIds } from '../lib/entriesStorage';
 import {
   computeExactAgeFromBirth,
   DAYS_PER_MONTH,
@@ -22,8 +22,8 @@ export function doesRecordMatchProfile(
   if (recordProfileId) {
     const profileIdTrimmed = profile.id.trim();
     if (recordProfileId === profileIdTrimmed) return true;
-    const numericProfileId = String(getProfileNumericId(profileIdTrimmed));
-    if (recordProfileId === numericProfileId) return true;
+    const numericCandidateIds = getAllProfileNumericIds(profileIdTrimmed);
+    if (numericCandidateIds.some((id) => String(id) === recordProfileId)) return true;
     if (profileIdTrimmed === `profile-${recordProfileId}`) return true;
     const strippedRecord = recordProfileId.replace(/^profile-/i, '');
     const strippedProfile = profileIdTrimmed.replace(/^profile-/i, '');
@@ -46,14 +46,31 @@ export function doesNoteMatchProfile(
   if (!profile) return true;
   if (!note) return false;
   if (note.profile_id === null || note.profile_id === undefined) return true;
-  return Number(note.profile_id) === getProfileNumericId(profile.id);
+  const noteProfileNum = Number(note.profile_id);
+  return getAllProfileNumericIds(profile.id).includes(noteProfileNum);
+}
+
+function formatCreatedAtLocalDate(iso: string): string {
+  const parsed = new Date(iso);
+  if (!Number.isNaN(parsed.getTime())) {
+    const y = parsed.getFullYear();
+    const m = String(parsed.getMonth() + 1).padStart(2, '0');
+    const d = String(parsed.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  return iso.slice(0, 10);
 }
 
 export function getGrowthRecordDate(record: GrowthRecord): string {
   if (record.date && /^\d{4}-\d{2}-\d{2}/.test(record.date)) {
     return record.date.slice(0, 10);
   }
-  return record.created_at.slice(0, 10);
+  return formatCreatedAtLocalDate(record.created_at);
+}
+
+function parseOptionalPositiveMetric(value: number | null | undefined): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return undefined;
+  return value;
 }
 
 export function mergeProfileGrowthMeasurements(
@@ -64,62 +81,79 @@ export function mergeProfileGrowthMeasurements(
   if (!profile || profile.type !== 'baby') return babyMeasurements;
 
   // Recalculate exact age from birthday for all retrieved baby measurements when date is valid
-  const merged: BabyMeasurement[] = babyMeasurements.map((m) => {
-    const exact = computeExactAgeFromBirth(profile.dateOfEvent, m.date);
-    if (!exact) {
-      return {
+  const mergedWithOrder: Array<{ item: BabyMeasurement; sortKey: string }> = babyMeasurements.map(
+    (m, idx) => {
+      const normalizedDate =
+        m.date && /^\d{4}-\d{2}-\d{2}/.test(m.date) ? m.date.slice(0, 10) : m.date;
+      const exact = computeExactAgeFromBirth(profile.dateOfEvent, normalizedDate);
+      const item: BabyMeasurement = {
         ...m,
-        ageInDays: m.ageInDays ?? m.ageInMonths * DAYS_PER_MONTH,
+        date: normalizedDate,
+        weightKg: parseOptionalPositiveMetric(m.weightKg),
+        lengthCm: parseOptionalPositiveMetric(m.lengthCm),
+        headCircumferenceCm: parseOptionalPositiveMetric(m.headCircumferenceCm),
+        ageInDays: exact ? exact.totalDays : (m.ageInDays ?? m.ageInMonths * DAYS_PER_MONTH),
+        ageInMonths: exact ? exact.exactMonths : m.ageInMonths,
+        ageInWeeks: exact ? exact.exactWeeks : m.ageInWeeks,
+      };
+      return {
+        item,
+        sortKey: `${normalizedDate}T00:00:00-${String(idx).padStart(5, '0')}`,
       };
     }
-    return {
-      ...m,
-      ageInDays: exact.totalDays,
-      ageInMonths: exact.exactMonths,
-      ageInWeeks: exact.exactWeeks,
-    };
-  });
+  );
 
   const matchingGrowth = growthRecords
     .filter((g) => {
-      if (g.daily_weight === null && g.daily_length === null) return false;
+      const hasValidWeight = parseOptionalPositiveMetric(g.daily_weight) !== undefined;
+      const hasValidLength = parseOptionalPositiveMetric(g.daily_length) !== undefined;
+      if (!hasValidWeight && !hasValidLength) return false;
       return doesRecordMatchProfile(g, profile);
     })
     .sort((a, b) => {
       const aKey = `${getGrowthRecordDate(a)}T${a.time ?? a.created_at.slice(11, 19)}`;
       const bKey = `${getGrowthRecordDate(b)}T${b.time ?? b.created_at.slice(11, 19)}`;
-      return aKey.localeCompare(bKey);
+      if (aKey !== bKey) return aKey.localeCompare(bKey);
+      return a.id - b.id;
     });
 
   for (const g of matchingGrowth) {
     const dateStr = getGrowthRecordDate(g);
-    const alreadyExists = merged.some(
-      (m) =>
-        m.date === dateStr &&
-        (g.daily_weight === null || m.weightKg === g.daily_weight) &&
-        (g.daily_length === null || m.lengthCm === g.daily_length)
+    const weightKg = parseOptionalPositiveMetric(g.daily_weight);
+    const lengthCm = parseOptionalPositiveMetric(g.daily_length);
+    if (weightKg === undefined && lengthCm === undefined) continue;
+
+    const alreadyExists = mergedWithOrder.some(
+      ({ item: m }) =>
+        m.date.slice(0, 10) === dateStr &&
+        (weightKg === undefined || m.weightKg === weightKg) &&
+        (lengthCm === undefined || m.lengthCm === lengthCm)
     );
     if (alreadyExists) continue;
 
     const exact = computeExactAgeFromBirth(profile.dateOfEvent, dateStr);
     const totalDays = exact ? exact.totalDays : 0;
+    const timeKey = g.time ? g.time.slice(0, 8).padEnd(8, ':00') : g.created_at.slice(11, 19);
 
-    merged.push({
-      id: `supabase-growth-${g.id}`,
-      profileId: profile.id,
-      date: dateStr,
-      ageInDays: totalDays,
-      ageInMonths: totalDays / DAYS_PER_MONTH,
-      ageInWeeks: totalDays / DAYS_PER_WEEK,
-      weightKg: g.daily_weight ?? undefined,
-      lengthCm: g.daily_length ?? undefined,
-      notes: g.remark ?? undefined,
+    mergedWithOrder.push({
+      item: {
+        id: `supabase-growth-${g.id}`,
+        profileId: profile.id,
+        date: dateStr,
+        ageInDays: totalDays,
+        ageInMonths: totalDays / DAYS_PER_MONTH,
+        ageInWeeks: totalDays / DAYS_PER_WEEK,
+        weightKg,
+        lengthCm,
+        notes: g.remark ?? undefined,
+      },
+      sortKey: `${dateStr}T${timeKey}-${String(g.id).padStart(12, '0')}`,
     });
   }
 
   // If no length data exists in checkups or daily growth logs, include the profile's birth length
-  const hasAnyLength = merged.some(
-    (m) => typeof m.lengthCm === 'number' && Number.isFinite(m.lengthCm) && m.lengthCm > 0
+  const hasAnyLength = mergedWithOrder.some(
+    ({ item: m }) => typeof m.lengthCm === 'number' && Number.isFinite(m.lengthCm) && m.lengthCm > 0
   );
   if (
     !hasAnyLength &&
@@ -128,34 +162,85 @@ export function mergeProfileGrowthMeasurements(
     profile.birthLengthCm > 0
   ) {
     const birthDateStr = profile.dateOfEvent?.slice(0, 10) || '';
-    const existingBirthIdx = merged.findIndex(
-      (m) => (m.ageInDays ?? m.ageInMonths * DAYS_PER_MONTH) === 0 || (birthDateStr && m.date === birthDateStr)
+    const existingBirthIdx = mergedWithOrder.findIndex(
+      ({ item: m }) =>
+        (m.ageInDays ?? m.ageInMonths * DAYS_PER_MONTH) === 0 ||
+        (birthDateStr && m.date.slice(0, 10) === birthDateStr)
     );
     if (existingBirthIdx >= 0) {
-      merged[existingBirthIdx] = {
-        ...merged[existingBirthIdx],
-        lengthCm: profile.birthLengthCm,
+      mergedWithOrder[existingBirthIdx] = {
+        ...mergedWithOrder[existingBirthIdx],
+        item: {
+          ...mergedWithOrder[existingBirthIdx].item,
+          lengthCm: profile.birthLengthCm,
+        },
       };
     } else if (birthDateStr) {
-      merged.push({
-        id: `profile-birth-length-${profile.id}`,
-        profileId: profile.id,
-        date: birthDateStr,
-        ageInDays: 0,
-        ageInMonths: 0,
-        ageInWeeks: 0,
-        lengthCm: profile.birthLengthCm,
-        notes: 'Birth length (from profile)',
+      mergedWithOrder.push({
+        item: {
+          id: `profile-birth-length-${profile.id}`,
+          profileId: profile.id,
+          date: birthDateStr,
+          ageInDays: 0,
+          ageInMonths: 0,
+          ageInWeeks: 0,
+          lengthCm: profile.birthLengthCm,
+          notes: 'Birth length (from profile)',
+        },
+        sortKey: `${birthDateStr}T00:00:00-00000`,
       });
     }
   }
 
-  return merged.sort((a, b) => {
-    const aDays = a.ageInDays ?? a.ageInMonths * DAYS_PER_MONTH;
-    const bDays = b.ageInDays ?? b.ageInMonths * DAYS_PER_MONTH;
-    if (aDays !== bDays) return aDays - bDays;
-    return a.date.localeCompare(b.date);
-  });
+  // If no weight data exists in checkups or daily growth logs, include the profile's birth weight
+  const hasAnyWeight = mergedWithOrder.some(
+    ({ item: m }) => typeof m.weightKg === 'number' && Number.isFinite(m.weightKg) && m.weightKg > 0
+  );
+  if (
+    !hasAnyWeight &&
+    typeof profile.birthWeightKg === 'number' &&
+    Number.isFinite(profile.birthWeightKg) &&
+    profile.birthWeightKg > 0
+  ) {
+    const birthDateStr = profile.dateOfEvent?.slice(0, 10) || '';
+    const existingBirthIdx = mergedWithOrder.findIndex(
+      ({ item: m }) =>
+        (m.ageInDays ?? m.ageInMonths * DAYS_PER_MONTH) === 0 ||
+        (birthDateStr && m.date.slice(0, 10) === birthDateStr)
+    );
+    if (existingBirthIdx >= 0) {
+      mergedWithOrder[existingBirthIdx] = {
+        ...mergedWithOrder[existingBirthIdx],
+        item: {
+          ...mergedWithOrder[existingBirthIdx].item,
+          weightKg: profile.birthWeightKg,
+        },
+      };
+    } else if (birthDateStr) {
+      mergedWithOrder.push({
+        item: {
+          id: `profile-birth-weight-${profile.id}`,
+          profileId: profile.id,
+          date: birthDateStr,
+          ageInDays: 0,
+          ageInMonths: 0,
+          ageInWeeks: 0,
+          weightKg: profile.birthWeightKg,
+          notes: 'Birth weight (from profile)',
+        },
+        sortKey: `${birthDateStr}T00:00:00-00000`,
+      });
+    }
+  }
+
+  return mergedWithOrder
+    .sort((a, b) => {
+      const aDays = a.item.ageInDays ?? a.item.ageInMonths * DAYS_PER_MONTH;
+      const bDays = b.item.ageInDays ?? b.item.ageInMonths * DAYS_PER_MONTH;
+      if (aDays !== bDays) return aDays - bDays;
+      return a.sortKey.localeCompare(b.sortKey);
+    })
+    .map((entry) => entry.item);
 }
 
 export type TempSeverity = 'low' | 'normal' | 'elevated' | 'fever';
@@ -1860,6 +1945,100 @@ function isDiaperChangeRecord(r: RoutineRecord): boolean {
     return true;
   }
   return hasStool;
+}
+
+export interface LastDiaperSummary {
+  lastDiaperTime: string;
+  lastDiaperDate: string;
+  lastDiaperIsToday: boolean;
+  diaperKind: 'wet' | 'dirty' | 'mixed' | 'other';
+  diaperLabel: string;
+  rawDiaper: string | null;
+  diaperLoadCount: number | null;
+  diaperLoadLabel: string | null;
+  stool: string | null;
+  elapsedSinceLastMin: number | null;
+  elapsedSinceLastLabel: string | null;
+}
+
+/**
+ * Finds the latest diaper change chronologically and returns its timestamp,
+ * diaper type, load, stool code, and human-readable elapsed time ago.
+ */
+export function computeLastDiaperSummary(
+  records: RoutineRecord[],
+  now: Date = new Date()
+): LastDiaperSummary | null {
+  let latestRecord: RoutineRecord | null = null;
+  let latestTs = -Infinity;
+
+  for (const r of records) {
+    if (!isDiaperChangeRecord(r)) continue;
+    const ts = parseRoutineRecordLocalTimestamp(r);
+    if (ts === null) continue;
+    if (ts > latestTs || (ts === latestTs && latestRecord && r.id > latestRecord.id)) {
+      latestTs = ts;
+      latestRecord = r;
+    }
+  }
+
+  if (!latestRecord || !Number.isFinite(latestTs)) return null;
+
+  const latestDateObj = new Date(latestTs);
+  const lastDiaperDate = formatLocalDateYMD(latestDateObj);
+  const lastDiaperTime = `${String(latestDateObj.getHours()).padStart(2, '0')}:${String(
+    latestDateObj.getMinutes()
+  ).padStart(2, '0')}`;
+  const todayStr = formatLocalDateYMD(now);
+  const lastDiaperIsToday = lastDiaperDate === todayStr;
+
+  const classified = classifyDiaperValue(latestRecord.diaper);
+  const normalizedStool = normalizeStoolValue(latestRecord.stool) || null;
+  const rawDiaper = latestRecord.diaper?.trim() || null;
+
+  let diaperKind: LastDiaperSummary['diaperKind'] = 'other';
+  let diaperLabel = rawDiaper ?? '';
+  if (classified === 'wet') {
+    diaperKind = 'wet';
+    diaperLabel = 'Wet';
+  } else if (classified === 'dirty') {
+    diaperKind = 'dirty';
+    diaperLabel = 'Dirty';
+  } else if (classified === 'mixed') {
+    diaperKind = 'mixed';
+    diaperLabel = 'Mixed';
+  } else if (!diaperLabel && normalizedStool) {
+    diaperKind = 'dirty';
+    diaperLabel = 'Dirty';
+  }
+
+  const parsedLoad = parseDiaperLoadCount(latestRecord['diaper load']);
+  const diaperLoadCount = parsedLoad !== null && parsedLoad >= 1 ? parsedLoad : null;
+  const diaperLoadLabel = diaperLoadCount !== null ? formatDiaperLoad(diaperLoadCount) : null;
+
+  const rawElapsedMin = Math.floor((now.getTime() - latestTs) / 60_000);
+  const elapsedSinceLastMin =
+    rawElapsedMin >= 0 && rawElapsedMin <= 48 * 60 ? rawElapsedMin : null;
+  const elapsedSinceLastLabel =
+    elapsedSinceLastMin !== null
+      ? elapsedSinceLastMin < 1
+        ? 'just now'
+        : `${formatDurationHm(elapsedSinceLastMin)} ago`
+      : null;
+
+  return {
+    lastDiaperTime,
+    lastDiaperDate,
+    lastDiaperIsToday,
+    diaperKind,
+    diaperLabel,
+    rawDiaper: rawDiaper ?? (diaperLabel || null),
+    diaperLoadCount,
+    diaperLoadLabel,
+    stool: normalizedStool,
+    elapsedSinceLastMin,
+    elapsedSinceLastLabel,
+  };
 }
 
 function emptyIntervalBucket(date: string): DailyRoutineIntervalBucket {

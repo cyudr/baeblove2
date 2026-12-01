@@ -310,6 +310,41 @@ export function getProfileNumericId(profileId: string): number {
   return logicalKeyToNumericId.get(logicalKey) ?? logicalKeyToInt8(logicalKey);
 }
 
+/**
+ * Returns every valid numeric identifier that may have been stored in bigint `profile_id`
+ * columns (`growth`, `routine`, `notes`) for a given logical profile id:
+ *  - Registered DB `entries.id` (when entries have been hydrated)
+ *  - Deterministic hash of `profile:<id>`
+ *  - Deterministic hash of `<id>`
+ *  - Trailing numeric digits of `profile-<digits>` or raw `<digits>`
+ */
+export function getAllProfileNumericIds(profileId: string): number[] {
+  const trimmed = profileId.trim();
+  if (!trimmed) return [];
+
+  const ids = new Set<number>();
+  const logicalKey = makeProfileEntryId(trimmed);
+  const mapped = logicalKeyToNumericId.get(logicalKey);
+  if (mapped !== undefined && Number.isFinite(mapped)) {
+    ids.add(mapped);
+  }
+  ids.add(logicalKeyToInt8(logicalKey));
+  ids.add(logicalKeyToInt8(trimmed));
+
+  if (/^\d+$/.test(trimmed)) {
+    const parsed = Number(trimmed);
+    if (Number.isSafeInteger(parsed)) ids.add(parsed);
+  } else {
+    const prefixed = trimmed.match(/^profile-(\d+)$/i);
+    if (prefixed) {
+      const parsed = Number(prefixed[1]);
+      if (Number.isSafeInteger(parsed)) ids.add(parsed);
+    }
+  }
+
+  return Array.from(ids);
+}
+
 export function makeBabyMeasurementEntryId(id: string): string {
   return `baby_measurement:${id}`;
 }
@@ -480,18 +515,30 @@ export function parseEntryId(rowId: string): ParsedEntryId | null {
 export async function fetchAllEntries(): Promise<EntryRow[] | null> {
   if (!supabase) return null;
 
-  const { data, error } = await supabase
-    .from(ENTRIES_TABLE)
-    .select('*')
-    .order('created_at', { ascending: true });
+  const PAGE_SIZE = 1000;
+  const allRaw: RawDbEntryRow[] = [];
+  let from = 0;
 
-  if (error) {
-    console.error('Failed to fetch entries from Supabase:', error.message);
-    return null;
+  while (true) {
+    const { data, error } = await supabase
+      .from(ENTRIES_TABLE)
+      .select('*')
+      .order('created_at', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+
+    if (error) {
+      console.error('Failed to fetch entries from Supabase:', error.message);
+      return null;
+    }
+
+    const batch = (data as RawDbEntryRow[]) ?? [];
+    allRaw.push(...batch);
+    if (batch.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
   }
 
   const parsed: EntryRow[] = [];
-  for (const raw of (data as RawDbEntryRow[]) ?? []) {
+  for (const raw of allRaw) {
     const normalized = fromDbEntryRow(raw);
     if (normalized) parsed.push(normalized);
   }
