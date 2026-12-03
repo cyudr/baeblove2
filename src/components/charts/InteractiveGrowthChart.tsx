@@ -223,19 +223,47 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
   }, [measurements, profile.dateOfEvent]);
 
   // Compute preset X-axis range in exact days (Auto = 200% of current available data time range)
+  const metricDays = useMemo<number[]>(() => {
+    return enrichedMeasurements
+      .filter((m) => {
+        if (metric === 'weight') return typeof m.weightKg === 'number' && Number.isFinite(m.weightKg) && m.weightKg > 0;
+        if (metric === 'length') return typeof m.lengthCm === 'number' && Number.isFinite(m.lengthCm) && m.lengthCm > 0;
+        if (metric === 'headCircumference') {
+          return (
+            typeof m.headCircumferenceCm === 'number' &&
+            Number.isFinite(m.headCircumferenceCm) &&
+            m.headCircumferenceCm > 0
+          );
+        }
+        return false;
+      })
+      .map((m) => m.exactDays);
+  }, [enrichedMeasurements, metric]);
+
+  const latestMetricDay = useMemo(
+    () => (metricDays.length > 0 ? Math.max(...metricDays) : null),
+    [metricDays]
+  );
+
+  // If newer growth data syncs beyond a previously pinched custom range, reset zoom so the latest data is immediately visible
+  const prevLatestMetricDayRef = useRef<number | null>(latestMetricDay);
+  useEffect(() => {
+    const prevMax = prevLatestMetricDayRef.current;
+    prevLatestMetricDayRef.current = latestMetricDay;
+    if (
+      latestMetricDay !== null &&
+      (prevMax === null || latestMetricDay > prevMax + 1e-6) &&
+      customXRange !== null &&
+      latestMetricDay > customXRange[1]
+    ) {
+      setCustomXRange(null);
+    }
+  }, [latestMetricDay, customXRange]);
+
   const baseXRange = useMemo<[number, number]>(() => {
     if (zoomMode !== 'auto') {
       return [0, zoomMode * DAYS_PER_MONTH];
     }
-
-    const metricDays = enrichedMeasurements
-      .filter((m) => {
-        if (metric === 'weight') return m.weightKg !== undefined;
-        if (metric === 'length') return m.lengthCm !== undefined;
-        if (metric === 'headCircumference') return m.headCircumferenceCm !== undefined;
-        return false;
-      })
-      .map((m) => m.exactDays);
 
     const sourceDays =
       metricDays.length > 0 ? metricDays : enrichedMeasurements.map((m) => m.exactDays);
@@ -248,7 +276,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       singlePointAnchorAtOrigin: true,
       singlePointFallbackSpan: 7,
     });
-  }, [zoomMode, enrichedMeasurements, metric]);
+  }, [zoomMode, metricDays, enrichedMeasurements]);
 
   const [xMinDays, xMaxDays] = customXRange ?? baseXRange;
   currentXRangeRef.current = [xMinDays, xMaxDays];
@@ -453,7 +481,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
           : metric === 'length'
           ? m.lengthCm
           : m.headCircumferenceCm;
-      if (val !== undefined && Number.isFinite(val)) {
+      if (val !== undefined && Number.isFinite(val) && val > 0) {
         visibleDisplayValues.push(toDisplayY(val));
       }
     });
@@ -555,14 +583,23 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     return `M ${topPoints.join(' L ')} L ${bottomPoints.join(' L ')} Z`;
   };
 
-  // Filter and sort user measurements within the visible [xMinDays, xMaxDays] range
-  const validMeasurements = useMemo(() => {
+  // All valid sorted measurements for the active metric (independent of current zoom window)
+  const allMetricMeasurements = useMemo(() => {
     return enrichedMeasurements
       .filter((m) => {
-        if (m.exactDays < xMinDays - 1e-6 || m.exactDays > xMaxDays + 1e-6) return false;
-        if (metric === 'weight') return m.weightKg !== undefined;
-        if (metric === 'length') return m.lengthCm !== undefined;
-        if (metric === 'headCircumference') return m.headCircumferenceCm !== undefined;
+        if (metric === 'weight') {
+          return typeof m.weightKg === 'number' && Number.isFinite(m.weightKg) && m.weightKg > 0;
+        }
+        if (metric === 'length') {
+          return typeof m.lengthCm === 'number' && Number.isFinite(m.lengthCm) && m.lengthCm > 0;
+        }
+        if (metric === 'headCircumference') {
+          return (
+            typeof m.headCircumferenceCm === 'number' &&
+            Number.isFinite(m.headCircumferenceCm) &&
+            m.headCircumferenceCm > 0
+          );
+        }
         return false;
       })
       .sort((a, b) => a.exactDays - b.exactDays)
@@ -588,7 +625,14 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
           y: scaleY(rawVal),
         };
       });
-  }, [enrichedMeasurements, xMinDays, xMaxDays, metric, profile.gender, scaleX, scaleY]);
+  }, [enrichedMeasurements, metric, profile.gender, scaleX, scaleY]);
+
+  // Filter measurements within the visible [xMinDays, xMaxDays] range
+  const validMeasurements = useMemo(() => {
+    return allMetricMeasurements.filter(
+      (m) => m.exactDays >= xMinDays - 1e-6 && m.exactDays <= xMaxDays + 1e-6
+    );
+  }, [allMetricMeasurements, xMinDays, xMaxDays]);
 
   // Connect user measurement points with a precise polyline
   const userPath = useMemo(() => {
@@ -632,8 +676,8 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     };
   }, [metric, showProjection, weightProjection, scaleX, scaleY]);
 
-  // Latest measurement stats
-  const latest = validMeasurements[validMeasurements.length - 1];
+  // Latest measurement stats across all synced records for this metric
+  const latest = allMetricMeasurements[allMetricMeasurements.length - 1];
 
   // Dynamic X-axis ticks aligned precisely to the active unit (days / weeks / months / years)
   const xTickSpec = useMemo(() => {

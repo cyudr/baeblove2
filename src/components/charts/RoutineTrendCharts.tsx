@@ -3,6 +3,7 @@ import { Baby, Clock, Droplets, Timer } from 'lucide-react';
 import type { BabyMeasurement, ChildProfile, GrowthRecord, RoutineRecord } from '../../types';
 import { UnitConverter } from '../../data/growthStandards';
 import { parseCalendarDateUTC } from '../../utils/ageCalculator';
+import { computeNiceAxisScale, formatCompactNumber } from '../../utils/chartZoom';
 import {
   buildDailyRoutineIntervalSeries,
   buildDailyRoutineIntervalSummary,
@@ -1997,6 +1998,8 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
   const [showFeeds, setShowFeeds] = useState(true);
   const [showDiapers, setShowDiapers] = useState(true);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [containerWidth, setContainerWidth] = useState<number>(0);
+  const [scrollLeft, setScrollLeft] = useState<number>(0);
 
   const activeKey = hoveredKey ?? selectedKey;
 
@@ -2035,31 +2038,133 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
 
   const itemCount = granularity === 'daily' ? dailySeries.length : periodBuckets.length;
 
+  // Measure the scrollable plot container so Y-axis and plot SVG stay 1:1 aligned vertically
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollLeft = scrollRef.current.scrollWidth;
+    const el = scrollRef.current;
+    if (!el) return;
+    const updateWidth = () => {
+      setContainerWidth(Math.max(0, Math.floor(el.clientWidth)));
+    };
+    updateWidth();
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(updateWidth);
+      observer.observe(el);
+      return () => observer.disconnect();
     }
-  }, [granularity, itemCount]);
+    window.addEventListener('resize', updateWidth);
+    return () => window.removeEventListener('resize', updateWidth);
+  }, []);
 
-  const axisMaxHours = useMemo(() => {
-    const vals: number[] = [];
-    if (targetFeedCadenceHours && targetFeedCadenceHours > 0 && showFeeds) {
-      vals.push(targetFeedCadenceHours);
-    }
+  // Shared SVG geometry (pinned Y-axis SVG + horizontally scrollable plot SVG share exact vertical metrics)
+  const svgHeight = 172;
+  const padTop = 14;
+  const padBottom = 36;
+  const yAxisWidth = 42;
+  const padLeft = 6;
+  const padRight = 10;
+  const plotHeight = svgHeight - padTop - padBottom;
+
+  const slotWidth =
+    granularity === 'daily'
+      ? dailySeries.length <= 7
+        ? 58
+        : dailySeries.length <= 14
+          ? 44
+          : 38
+      : periodBuckets.length <= 6
+        ? 72
+        : periodBuckets.length <= 10
+          ? 58
+          : 50;
+
+  const minPlotSvgWidth = Math.max(260, padLeft + padRight + Math.max(1, itemCount) * slotWidth);
+  const effectivePlotSvgWidth = Math.max(minPlotSvgWidth, containerWidth || minPlotSvgWidth);
+  const plotWidth = effectivePlotSvgWidth - padLeft - padRight;
+  const colStep = itemCount > 0 ? plotWidth / itemCount : plotWidth;
+
+  // Scroll to the latest periods on the right whenever granularity/span/width changes
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const nextScrollLeft = Math.max(0, el.scrollWidth - el.clientWidth);
+    el.scrollLeft = nextScrollLeft;
+    setScrollLeft(nextScrollLeft);
+  }, [granularity, itemCount, effectivePlotSvgWidth]);
+
+  // Auto-zoom Y-axis in/out to tightly fit the visible data window (similar to WHO Growth Chart)
+  const yScale = useMemo(() => {
+    const viewStart = scrollLeft;
+    const viewEnd = scrollLeft + (containerWidth > 0 ? containerWidth : effectivePlotSvgWidth);
+
+    const visibleValues: number[] = [];
+    const allValues: number[] = [];
+
+    const collectBucket = (
+      idx: number,
+      feedStats: BoxPlotStats | null,
+      diaperStats: BoxPlotStats | null
+    ) => {
+      const colLeft = padLeft + idx * colStep;
+      const colRight = colLeft + colStep;
+      const isVisible = colRight >= viewStart - 1 && colLeft <= viewEnd + 1;
+
+      if (showFeeds && feedStats) {
+        allValues.push(feedStats.min, feedStats.max);
+        if (isVisible) visibleValues.push(feedStats.min, feedStats.max);
+      }
+      if (showDiapers && diaperStats) {
+        allValues.push(diaperStats.min, diaperStats.max);
+        if (isVisible) visibleValues.push(diaperStats.min, diaperStats.max);
+      }
+    };
+
     if (granularity === 'daily') {
-      for (const b of dailySeries) {
-        if (showFeeds && b.feedStats) vals.push(b.feedStats.max);
-        if (showDiapers && b.diaperStats) vals.push(b.diaperStats.max);
-      }
+      dailySeries.forEach((b, idx) => collectBucket(idx, b.feedStats, b.diaperStats));
     } else {
-      for (const p of periodBuckets) {
-        if (showFeeds && p.feedStats) vals.push(p.feedStats.max);
-        if (showDiapers && p.diaperStats) vals.push(p.diaperStats.max);
-      }
+      periodBuckets.forEach((p, idx) => collectBucket(idx, p.feedStats, p.diaperStats));
     }
-    const rawMax = vals.length > 0 ? Math.max(...vals) : 6;
-    return computeNiceHoursAxisMax(rawMax);
-  }, [granularity, dailySeries, periodBuckets, targetFeedCadenceHours, showFeeds, showDiapers]);
+
+    const activeValues = visibleValues.length > 0 ? [...visibleValues] : [...allValues];
+
+    if (
+      showFeeds &&
+      targetFeedCadenceHours &&
+      Number.isFinite(targetFeedCadenceHours) &&
+      targetFeedCadenceHours > 0
+    ) {
+      activeValues.push(targetFeedCadenceHours);
+    }
+
+    if (activeValues.length === 0) {
+      return computeNiceAxisScale(0, 6, {
+        targetTicks: 5,
+        paddingRatio: 0,
+        clampMinZero: true,
+        minSpan: 1,
+      });
+    }
+
+    const rawMin = Math.min(...activeValues);
+    const rawMax = Math.max(...activeValues);
+
+    return computeNiceAxisScale(rawMin, rawMax, {
+      targetTicks: 5,
+      paddingRatio: 0.12,
+      clampMinZero: true,
+      minSpan: 0.5,
+    });
+  }, [
+    granularity,
+    dailySeries,
+    periodBuckets,
+    showFeeds,
+    showDiapers,
+    targetFeedCadenceHours,
+    scrollLeft,
+    containerWidth,
+    effectivePlotSvgWidth,
+    colStep,
+  ]);
 
   const summaryRight = useMemo(() => {
     if (granularity === 'daily') {
@@ -2120,37 +2225,13 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
         ? 'Weekly Interval Distribution'
         : 'Monthly Interval Distribution';
 
-  // Shared SVG geometry
-  const svgHeight = 172;
-  const padTop = 14;
-  const padBottom = 36;
-  const padLeft = 36;
-  const padRight = 10;
-  const plotHeight = svgHeight - padTop - padBottom;
-
-  const slotWidth =
-    granularity === 'daily'
-      ? dailySeries.length <= 7
-        ? 58
-        : dailySeries.length <= 14
-          ? 44
-          : 38
-      : periodBuckets.length <= 6
-        ? 72
-        : periodBuckets.length <= 10
-          ? 58
-          : 50;
-
-  const minSvgWidth = Math.max(300, padLeft + padRight + Math.max(1, itemCount) * slotWidth);
-  const plotWidth = minSvgWidth - padLeft - padRight;
-  const colStep = itemCount > 0 ? plotWidth / itemCount : plotWidth;
-
   const yOf = (hours: number) => {
-    const clamped = Math.max(0, Math.min(axisMaxHours, hours));
-    return padTop + plotHeight - (clamped / axisMaxHours) * plotHeight;
+    const span = Math.max(0.0001, yScale.max - yScale.min);
+    const clamped = Math.max(yScale.min, Math.min(yScale.max, hours));
+    return padTop + plotHeight - ((clamped - yScale.min) / span) * plotHeight;
   };
 
-  const hourTicks = [0, axisMaxHours / 3, (axisMaxHours * 2) / 3, axisMaxHours];
+  const hourTicks = yScale.ticks;
 
   // Build daily polylines for feed & diaper average intervals
   const dailyOffset = showFeeds && showDiapers ? Math.min(5, colStep * 0.1) : 0;
@@ -2165,7 +2246,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
     });
     if (pts.length < 2) return '';
     return pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-  }, [granularity, showFeeds, dailySeries, colStep, dailyOffset, axisMaxHours]);
+  }, [granularity, showFeeds, dailySeries, colStep, dailyOffset, yScale.min, yScale.max]);
 
   const dailyDiaperPathD = useMemo(() => {
     if (granularity !== 'daily' || !showDiapers) return '';
@@ -2177,7 +2258,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
     });
     if (pts.length < 2) return '';
     return pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-  }, [granularity, showDiapers, dailySeries, colStep, dailyOffset, axisMaxHours]);
+  }, [granularity, showDiapers, dailySeries, colStep, dailyOffset, yScale.min, yScale.max]);
 
   const toggleSeries = (series: 'feed' | 'diaper') => {
     if (series === 'feed') {
@@ -2367,61 +2448,94 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
         )}
       </div>
 
-      {/* Unified Interactive SVG Canvas (Daily dual-line + range, Weekly/Monthly paired box plots) */}
-      <div ref={scrollRef} className="w-full overflow-x-auto pb-1">
+      {/* Unified Interactive SVG Canvas: Pinned auto-zoom Y-axis + Horizontally scrollable plot */}
+      <div className="w-full flex items-start">
+        {/* Always-visible pinned Y-axis */}
         <svg
-          viewBox={`0 0 ${minSvgWidth} ${svgHeight}`}
-          className="w-full h-[172px] select-none"
-          style={{
-            minWidth:
-              (granularity === 'daily' && dailySeries.length > 8) ||
-              (granularity !== 'daily' && periodBuckets.length > 6)
-                ? `${minSvgWidth}px`
-                : undefined,
-          }}
-          role="img"
-          aria-label="Feeding and diaper time interval trend chart in hours"
+          width={yAxisWidth}
+          height={svgHeight}
+          viewBox={`0 0 ${yAxisWidth} ${svgHeight}`}
+          className="shrink-0 block select-none"
+          aria-hidden="true"
         >
-          {/* Y-axis gridlines & hour labels */}
+          <line
+            x1={yAxisWidth - 0.5}
+            x2={yAxisWidth - 0.5}
+            y1={padTop}
+            y2={padTop + plotHeight}
+            className="stroke-stone-200 dark:stroke-stone-800"
+            strokeWidth={1}
+          />
           {hourTicks.map((tick) => {
             const y = yOf(tick);
             return (
-              <g key={tick}>
+              <g key={`yaxis-${tick}`}>
                 <line
-                  x1={padLeft}
-                  x2={minSvgWidth - padRight}
+                  x1={yAxisWidth - 4}
+                  x2={yAxisWidth}
+                  y1={y}
+                  y2={y}
+                  className="stroke-stone-300 dark:stroke-stone-700"
+                  strokeWidth={1}
+                />
+                <text
+                  x={yAxisWidth - 6}
+                  y={y + 3}
+                  textAnchor="end"
+                  className="fill-stone-400 dark:fill-stone-500 text-[9px] font-mono tabular-nums"
+                >
+                  {formatCompactNumber(tick, yScale.decimals)}h
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+
+        {/* Horizontally scrollable plot area */}
+        <div
+          ref={scrollRef}
+          onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}
+          className="flex-1 min-w-0 overflow-x-auto pb-1"
+        >
+          <svg
+            width={effectivePlotSvgWidth}
+            height={svgHeight}
+            viewBox={`0 0 ${effectivePlotSvgWidth} ${svgHeight}`}
+            className="block select-none"
+            role="img"
+            aria-label="Feeding and diaper time interval trend chart in hours"
+          >
+            {/* Horizontal gridlines synced 1:1 with pinned Y-axis ticks */}
+            {hourTicks.map((tick) => {
+              const y = yOf(tick);
+              return (
+                <line
+                  key={`grid-${tick}`}
+                  x1={0}
+                  x2={effectivePlotSvgWidth - padRight}
                   y1={y}
                   y2={y}
                   className="stroke-stone-200/80 dark:stroke-stone-800"
                   strokeWidth={1}
                 />
-                <text
-                  x={padLeft - 6}
-                  y={y + 3}
-                  textAnchor="end"
-                  className="fill-stone-400 dark:fill-stone-500 text-[9px] font-mono tabular-nums"
-                >
-                  {formatNum(tick)}h
-                </text>
-              </g>
-            );
-          })}
+              );
+            })}
 
-          {/* Optional target feed cadence reference line */}
-          {showFeeds &&
-            targetFeedCadenceHours &&
-            targetFeedCadenceHours > 0 &&
-            targetFeedCadenceHours <= axisMaxHours && (
-              <line
-                x1={padLeft}
-                x2={minSvgWidth - padRight}
-                y1={yOf(targetFeedCadenceHours)}
-                y2={yOf(targetFeedCadenceHours)}
-                className="stroke-pink-500/80 dark:stroke-pink-400/80"
-                strokeWidth={1.25}
-                strokeDasharray="4 3"
-              />
-            )}
+            {/* Optional target feed cadence reference line */}
+            {showFeeds &&
+              targetFeedCadenceHours &&
+              targetFeedCadenceHours >= yScale.min &&
+              targetFeedCadenceHours <= yScale.max && (
+                <line
+                  x1={0}
+                  x2={effectivePlotSvgWidth - padRight}
+                  y1={yOf(targetFeedCadenceHours)}
+                  y2={yOf(targetFeedCadenceHours)}
+                  className="stroke-pink-500/80 dark:stroke-pink-400/80"
+                  strokeWidth={1.25}
+                  strokeDasharray="4 3"
+                />
+              )}
 
           {granularity === 'daily' ? (
             <>
@@ -2614,8 +2728,8 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                     <line
                       x1={cx - 5}
                       x2={cx + 5}
-                      y1={yOf(0) - 2}
-                      y2={yOf(0) - 2}
+                      y1={padTop + plotHeight - 2}
+                      y2={padTop + plotHeight - 2}
                       className="stroke-stone-300 dark:stroke-stone-700"
                       strokeWidth={1.5}
                       strokeLinecap="round"
@@ -2628,8 +2742,8 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                     <line
                       x1={cx - 5}
                       x2={cx + 5}
-                      y1={yOf(0) - 2}
-                      y2={yOf(0) - 2}
+                      y1={padTop + plotHeight - 2}
+                      y2={padTop + plotHeight - 2}
                       className="stroke-stone-300 dark:stroke-stone-700"
                       strokeWidth={1.5}
                       strokeLinecap="round"
@@ -2640,8 +2754,8 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                     <line
                       x1={cx - 5}
                       x2={cx + 5}
-                      y1={yOf(0) - 2}
-                      y2={yOf(0) - 2}
+                      y1={padTop + plotHeight - 2}
+                      y2={padTop + plotHeight - 2}
                       className="stroke-stone-300 dark:stroke-stone-700"
                       strokeWidth={1.5}
                       strokeLinecap="round"
@@ -2678,7 +2792,8 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
               );
             })
           )}
-        </svg>
+          </svg>
+        </div>
       </div>
 
       {/* Interactive Legend */}
