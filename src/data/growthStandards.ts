@@ -18,6 +18,7 @@ export interface WHODataPoint {
 }
 
 export type MetricType = 'weight' | 'length' | 'headCircumference';
+export type WHOMetricType = MetricType | 'bmi';
 
 // WHO Weight-for-age (kg) - BOYS (0-36 months)
 export const WHO_BOYS_WEIGHT: WHODataPoint[] = [
@@ -137,6 +138,52 @@ export const WHO_GIRLS_HC: WHODataPoint[] = [
   { month: 36, p3: 46.5, p15: 47.6, p50: 48.9, p85: 50.2, p97: 51.5, L: 1, M: 48.9169, S: 0.03026 },
 ];
 
+// WHO BMI-for-age (kg/m²) - BOYS (0-36 months, WHO MGRS 2006)
+export const WHO_BOYS_BMI: WHODataPoint[] = [
+  { month: 0, p3: 11.3, p15: 12.2, p50: 13.4, p85: 14.8, p97: 16.1, L: -0.3053, M: 13.4069, S: 0.09565 },
+  { month: 1, p3: 12.5, p15: 13.5, p50: 14.9, p85: 16.4, p97: 17.7, L: 0.1725, M: 14.9041, S: 0.09282 },
+  { month: 2, p3: 13.8, p15: 14.9, p50: 16.3, p85: 17.9, p97: 19.2, L: 0.2562, M: 16.3292, S: 0.08823 },
+  { month: 3, p3: 14.3, p15: 15.4, p50: 16.9, p85: 18.4, p97: 19.8, L: 0.2563, M: 16.8891, S: 0.08586 },
+  { month: 4, p3: 14.6, p15: 15.7, p50: 17.2, p85: 18.7, p97: 20.1, L: 0.2117, M: 17.1771, S: 0.08469 },
+  { month: 5, p3: 14.7, p15: 15.8, p50: 17.3, p85: 18.9, p97: 20.2, L: 0.1566, M: 17.3095, S: 0.08398 },
+  { month: 6, p3: 14.8, p15: 15.9, p50: 17.3, p85: 18.9, p97: 20.3, L: 0.1059, M: 17.3389, S: 0.08344 },
+  { month: 7, p3: 14.8, p15: 15.9, p50: 17.3, p85: 18.9, p97: 20.2, L: 0.0620, M: 17.3095, S: 0.08298 },
+  { month: 8, p3: 14.8, p15: 15.8, p50: 17.3, p85: 18.8, p97: 20.2, L: 0.0252, M: 17.2535, S: 0.08256 },
+  { month: 9, p3: 14.7, p15: 15.8, p50: 17.2, p85: 18.7, p97: 20.1, L: -0.0056, M: 17.1786, S: 0.08217 },
+  { month: 10, p3: 14.6, p15: 15.7, p50: 17.1, p85: 18.6, p97: 19.9, L: -0.0315, M: 17.0870, S: 0.08180 },
+  { month: 11, p3: 14.6, p15: 15.6, p50: 17.0, p85: 18.5, p97: 19.8, L: -0.0537, M: 16.9793, S: 0.08144 },
+  { month: 12, p3: 14.5, p15: 15.5, p50: 16.9, p85: 18.3, p97: 19.7, L: -0.0728, M: 16.8576, S: 0.08109 },
+  { month: 15, p3: 14.2, p15: 15.2, p50: 16.5, p85: 18.0, p97: 19.3, L: -0.1180, M: 16.5177, S: 0.08013 },
+  { month: 18, p3: 14.0, p15: 15.0, p50: 16.3, p85: 17.7, p97: 19.0, L: -0.1511, M: 16.2564, S: 0.07932 },
+  { month: 21, p3: 13.9, p15: 14.8, p50: 16.1, p85: 17.5, p97: 18.7, L: -0.1757, M: 16.0771, S: 0.07867 },
+  { month: 24, p3: 13.8, p15: 14.7, p50: 16.0, p85: 17.3, p97: 18.6, L: -0.1939, M: 15.9675, S: 0.07817 },
+  { month: 30, p3: 13.6, p15: 14.5, p50: 15.8, p85: 17.1, p97: 18.4, L: -0.2192, M: 15.7640, S: 0.07772 },
+  { month: 36, p3: 13.5, p15: 14.4, p50: 15.6, p85: 16.9, p97: 18.2, L: -0.2442, M: 15.5698, S: 0.07811 },
+];
+
+// WHO BMI-for-age (kg/m²) - GIRLS (0-36 months, WHO MGRS 2006)
+export const WHO_GIRLS_BMI: WHODataPoint[] = [
+  { month: 0, p3: 11.2, p15: 12.1, p50: 13.3, p85: 14.7, p97: 15.9, L: -0.0631, M: 13.3363, S: 0.09259 },
+  { month: 1, p3: 12.2, p15: 13.2, p50: 14.6, p85: 16.0, p97: 17.3, L: 0.0706, M: 14.5680, S: 0.09280 },
+  { month: 2, p3: 13.3, p15: 14.3, p50: 15.8, p85: 17.3, p97: 18.7, L: 0.0882, M: 15.7697, S: 0.09061 },
+  { month: 3, p3: 13.8, p15: 14.9, p50: 16.4, p85: 18.0, p97: 19.4, L: 0.0445, M: 16.3694, S: 0.08889 },
+  { month: 4, p3: 14.1, p15: 15.2, p50: 16.7, p85: 18.3, p97: 19.7, L: -0.0155, M: 16.6634, S: 0.08774 },
+  { month: 5, p3: 14.3, p15: 15.4, p50: 16.8, p85: 18.4, p97: 19.9, L: -0.0725, M: 16.8266, S: 0.08694 },
+  { month: 6, p3: 14.4, p15: 15.4, p50: 16.9, p85: 18.5, p97: 20.0, L: -0.1221, M: 16.8902, S: 0.08635 },
+  { month: 7, p3: 14.4, p15: 15.4, p50: 16.9, p85: 18.5, p97: 19.9, L: -0.1636, M: 16.8768, S: 0.08587 },
+  { month: 8, p3: 14.4, p15: 15.4, p50: 16.8, p85: 18.4, p97: 19.8, L: -0.1977, M: 16.8147, S: 0.08546 },
+  { month: 9, p3: 14.3, p15: 15.3, p50: 16.7, p85: 18.3, p97: 19.7, L: -0.2255, M: 16.7235, S: 0.08508 },
+  { month: 10, p3: 14.2, p15: 15.2, p50: 16.6, p85: 18.2, p97: 19.6, L: -0.2481, M: 16.6143, S: 0.08472 },
+  { month: 11, p3: 14.1, p15: 15.1, p50: 16.5, p85: 18.0, p97: 19.4, L: -0.2663, M: 16.4945, S: 0.08437 },
+  { month: 12, p3: 14.0, p15: 15.0, p50: 16.4, p85: 17.9, p97: 19.3, L: -0.2810, M: 16.3704, S: 0.08402 },
+  { month: 15, p3: 13.8, p15: 14.7, p50: 16.0, p85: 17.5, p97: 18.9, L: -0.3114, M: 16.0402, S: 0.08305 },
+  { month: 18, p3: 13.6, p15: 14.5, p50: 15.8, p85: 17.2, p97: 18.6, L: -0.3292, M: 15.8058, S: 0.08222 },
+  { month: 21, p3: 13.5, p15: 14.4, p50: 15.7, p85: 17.1, p97: 18.4, L: -0.3396, M: 15.6615, S: 0.08156 },
+  { month: 24, p3: 13.4, p15: 14.3, p50: 15.6, p85: 17.0, p97: 18.3, L: -0.3452, M: 15.5877, S: 0.08107 },
+  { month: 30, p3: 13.4, p15: 14.3, p50: 15.5, p85: 16.9, p97: 18.2, L: -0.3490, M: 15.4852, S: 0.08074 },
+  { month: 36, p3: 13.3, p15: 14.2, p50: 15.4, p85: 16.8, p97: 18.1, L: -0.3510, M: 15.3944, S: 0.08135 },
+];
+
 /**
  * Standard normal cumulative distribution function (approximation)
  */
@@ -162,7 +209,7 @@ export function calculateZScore(value: number, L: number, M: number, S: number):
 /**
  * Get WHO curve array for metric and gender
  */
-export function getWHOCurve(metric: MetricType, gender: 'boy' | 'girl' | 'undisclosed'): WHODataPoint[] {
+export function getWHOCurve(metric: WHOMetricType, gender: 'boy' | 'girl' | 'undisclosed'): WHODataPoint[] {
   const isGirl = gender === 'girl';
   switch (metric) {
     case 'weight':
@@ -171,6 +218,8 @@ export function getWHOCurve(metric: MetricType, gender: 'boy' | 'girl' | 'undisc
       return isGirl ? WHO_GIRLS_LENGTH : WHO_BOYS_LENGTH;
     case 'headCircumference':
       return isGirl ? WHO_GIRLS_HC : WHO_BOYS_HC;
+    case 'bmi':
+      return isGirl ? WHO_GIRLS_BMI : WHO_BOYS_BMI;
   }
 }
 
@@ -179,7 +228,7 @@ export function getWHOCurve(metric: MetricType, gender: 'boy' | 'girl' | 'undisc
  */
 export function getInterpolatedWHOPoint(
   ageMonths: number,
-  metric: MetricType,
+  metric: WHOMetricType,
   gender: 'boy' | 'girl' | 'undisclosed'
 ): WHODataPoint {
   const curve = getWHOCurve(metric, gender);
@@ -218,7 +267,7 @@ export function getInterpolatedWHOPoint(
 export function calculatePercentile(
   value: number,
   ageMonths: number,
-  metric: MetricType,
+  metric: WHOMetricType,
   gender: 'boy' | 'girl' | 'undisclosed'
 ): { percentile: number; zScore: number; p50: number } {
   const point = getInterpolatedWHOPoint(ageMonths, metric, gender);

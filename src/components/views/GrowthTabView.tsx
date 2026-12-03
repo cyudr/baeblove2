@@ -12,6 +12,7 @@ import {
 import { formatAgeFromBirthDate } from '../../utils/ageCalculator';
 import { InteractiveGrowthChart } from '../charts/InteractiveGrowthChart';
 import { FetalBiometricsChart } from '../charts/FetalBiometricsChart';
+import { GrowthSecondaryCharts } from '../charts/GrowthSecondaryCharts';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { AskGeminiModal } from '../modals/AskGeminiModal';
 import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
@@ -872,6 +873,16 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           )}
         </div>
       )}
+
+      {/* Secondary Compact Charts: Length, Cranial, BMI & Temperature */}
+      <GrowthSecondaryCharts
+        profile={activeProfile}
+        babyMeasurements={mergedBabyMeasurements}
+        fetalMeasurements={activeFetalMeasurements}
+        growthRecords={filteredGrowth}
+        unitSystem={unitSystem}
+        onOpenLogModal={activeProfile ? onOpenLogModal : undefined}
+      />
 
       {/* Logged Daily Growth Table */}
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">

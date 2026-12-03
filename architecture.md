@@ -109,7 +109,7 @@ The application is a **full-stack TypeScript single-page application (SPA)** bui
 │   ├── data/
 │   │   ├── fetalStandards.ts     # Hadlock weeks 12–40 curves, dynamic EFW equations, fruit guide
 │   │   ├── formulaSources.ts     # Clinical citations & profile-scoped formula definitions
-│   │   ├── growthStandards.ts    # WHO 2006 0–36m LMS tables, Box-Cox Z-score, normal CDF, units
+│   │   ├── growthStandards.ts    # WHO 2006 0–36m LMS tables (Weight/Length/HC/BMI), Z-score, normal CDF, units
 │   │   ├── milestonesData.ts     # CDC/AAP 2–36m 4-domain milestones, tips, consult red flags
 │   │   ├── recipeData.ts         # Curated infant and maternal-fetal recipes
 │   │   └── stagesExpectationsData.ts # 52-week/0–36m baby & weeks 4–42 fetal stage guides
@@ -117,8 +117,8 @@ The application is a **full-stack TypeScript single-page application (SPA)** bui
 │       ├── auth/                 # PasswordGate
 │       ├── layout/               # Navbar, MobileTabBar
 │       ├── common/               # DiaperLoadControl, FeedingMethodSelect, StoolSelect, RemarkTooltipCell
-│       ├── charts/               # InteractiveGrowthChart, FetalBiometricsChart, RoutineTrendCharts,
-│       │                         # GrowthVelocityCard, MilestoneRadarProgress
+│       ├── charts/               # InteractiveGrowthChart, FetalBiometricsChart, GrowthSecondaryCharts,
+│       │                         # RoutineTrendCharts, GrowthVelocityCard, MilestoneRadarProgress
 │       ├── views/                # GrowthDashboardView, GrowthTabView, RoutineView, FetalHubView,
 │       │                         # MilestonesView, StagesAndMilestonesView, StagesAndWishesView, HistoryLogsView
 │       └── modals/               # 15 modals (AskGemini, MassImport, OptimizeHistory, FormulaSource,
@@ -203,12 +203,13 @@ The application intentionally uses no `localStorage` or `sessionStorage` (only t
 - Constants: `DAYS_PER_WEEK = 7`, `DAYS_PER_MONTH = 30.4375`, `WEEKS_PER_MONTH = 30.4375 / 7`.
 - Exposes `selectAutoAgeUnit` to automatically choose `days`, `weeks`, or `months` for growth chart X-axes based on the child's age span.
 
-### 6.2 WHO 2006 Child Growth Standards & Cole (1995) Weight Projection (`src/data/growthStandards.ts`, `InteractiveGrowthChart.tsx`)
-- Embeds WHO 2006 0–36 month reference tables for boys and girls across **Weight (kg)**, **Length/Height (cm)**, and **Head Circumference (cm)** with LMS (`L`, `M`, `S`) parameters and `p3`, `p15`, `p50`, `p85`, `p97` curves.
+### 6.2 WHO 2006 Child Growth Standards & Cole (1995) Weight Projection (`src/data/growthStandards.ts`, `InteractiveGrowthChart.tsx`, `GrowthSecondaryCharts.tsx`)
+- Embeds WHO 2006 0–36 month reference tables (`WHOMetricType = MetricType | 'bmi'`) for boys and girls across **Weight (kg)**, **Length/Height (cm)**, **Head Circumference (cm)**, and **BMI-for-age (kg/m²)** (`WHO_BOYS_BMI`, `WHO_GIRLS_BMI`) with LMS (`L`, `M`, `S`) parameters and `p3`, `p15`, `p50`, `p85`, `p97` curves.
 - Linearly interpolates `L`, `M`, `S` between monthly grid points for exact continuous age lookup.
 - Computes Box-Cox Z-score:
   - $Z = \frac{(X / M)^L - 1}{L \cdot S}$ when $L \neq 0$, or $Z = \frac{\ln(X / M)}{S}$ when $L = 0$.
 - Converts Z-score to exact percentile ($0.1\%$–$99.9\%$) using the Abramowitz & Stegun normal CDF approximation.
+- **Secondary Compact Growth Charts (`GrowthSecondaryCharts.tsx`)**: Renders four compact pure-SVG trend cards (**Length**, **Cranial**, **BMI**, and **Temperature**) in a responsive 2×2 grid below the primary chart. `MiniBmiCard` pairs same-day weight & length entries (falling back to nearest length within ±14 days when weight is logged independently, plus birth weight/length enrichment) and evaluates WHO BMI-for-age percentiles via `calculatePercentile(..., 'bmi', gender)`.
 - **Literature-Based Weight Projection & $\pm 1\text{ SE}$ Envelope (`InteractiveGrowthChart.tsx`)**:
   - Replaces linear extrapolation with the **Cole (1995) / Argyle (2003) Conditional WHO LMS Growth Model** (*Arch Dis Child* 1995;73(1):8–16) using the empirical log-age autocorrelation kernel:
     $$r(t_1, t_2) = \left(\frac{t_1 + t_0}{t_2 + t_0}\right)^k \quad (t_0 = 1.0\text{ mo},\; k = 0.42)$$
@@ -226,15 +227,15 @@ The application intentionally uses no `localStorage` or `sessionStorage` (only t
 - `formulaSources.ts` scopes displayed equations by profile type so fetal EFW/GA equations appear exclusively in `fetal` profiles and WHO/feeding standards appear exclusively in `baby` profiles.
 
 ### 6.4 Care & Routine Interpreter (`src/utils/careInterpreter.ts`)
-- **Unified Growth Merging (`mergeProfileGrowthMeasurements`)**: Combines `BabyMeasurement` pediatric checkups (`entries`) with `GrowthRecord` daily weight/length logs (`growth`), deduplicating matching date/value pairs and recalculating exact ages so WHO charts plot a single continuous curve.
+- **Unified Growth Merging (`mergeProfileGrowthMeasurements`)**: Combines `BabyMeasurement` pediatric checkups (`entries`) with `GrowthRecord` daily weight/length logs (`growth`), includes profile birth weight/length/head-circumference fallbacks when no checkups exist, deduplicates matching date/value pairs, and recalculates exact UTC ages so primary and secondary WHO charts stay synced to the latest logged date.
 - **Weight-Based Milk Intake Target**:
   - Formula: `150–200 mL/kg/day` clinical band; default target positioned at `80%` along the band (`190 mL/kg/day`) divided by `DEFAULT_MILK_FORMULA.feedsPerDay = 6` (user-adjustable in `RoutineView`).
   - **Day 6 Eligibility Gate**: `MIN_MILK_TARGET_AGE_DAYS = 6` (`isMilkTargetEligibleOnDate`). Returns ineligible for Days 0–5 so newborn colostrum/transitional days are never benchmarked against full-volume targets.
   - **Daily Weight Interpolation (`buildDailyWeightResolver`)**: Resolves historical weight for any date by linearly interpolating between the nearest preceding and succeeding weight entries (or falling back to birth weight).
-- **Next Feed Timing Recommendation (`computeNextFeedRecommendation`)**:
+- **Next Feed Timing & Last Diaper Summary (`computeNextFeedRecommendation`, `RoutineView.tsx`)**:
   - Clusters split/top-up feeds within `45 min` into feeding sessions and extracts valid inter-feed intervals (`45m–10h`) over the recent 14-day window (up to 30 intervals).
   - Computes observed feeding rhythm (preferring same time-of-day $\pm 3\text{h}$ median blended 75/25 with overall median) and blends it with the configured feed-count cadence (`24h / feedsPerDay`).
-  - Adjusts the recommended next feed interval by pacing today's remaining daily milk target gap (`dailyTargetMl - todayTotalMl`) and remaining feed count (`feedsPerDay - todayFeedCount`) against remaining day duration, plus last-feed volume deviation vs. per-feed target; also exposes full **Last Feed** metadata (time, elapsed duration, volume, feed duration).
+  - Adjusts the recommended next feed interval by pacing today's remaining daily milk target gap (`dailyTargetMl - todayTotalMl`) and remaining feed count (`feedsPerDay - todayFeedCount`) against remaining day duration, plus last-feed volume deviation vs. per-feed target; exposes full **Last Feed** metadata (time, elapsed duration, volume, feed duration) paired in `RoutineView` with **Last Diaper** change metadata (timestamp, elapsed time ago, diaper type, load, and stool code).
 - **Occurrence-Based Diaper & Hydration Benchmark**:
   - Counts each diaper record strictly as **1 occurrence** (ignoring `x1`/`x2`/`x3` load multipliers in output totals so chart bars reflect change frequency).
   - Aggregates daily wet output as **`wet + mixed`** and evaluates against the **`>= 6/day`** newborn/infant hydration threshold.
@@ -242,9 +243,9 @@ The application intentionally uses no `localStorage` or `sessionStorage` (only t
   - Extracts consecutive inter-feed intervals (45-min clustering, `45m–18h` valid window) and inter-diaper intervals (`>=5m` de-duplication, up to `24h` window) bucketed by completion date, computing box-plot quantiles across Daily, Weekly, and Monthly granularities.
 - **Statistical Aggregation**: Computes Daily totals (including ordered per-feed entries for bar dividers), Weekly/Monthly **box-plot quantiles (`min`, `Q1`, `median`, `Q3`, `max`, `mean`)**, feeding volume splits (`EBM` vs `Formula`), and `(date, time)` duplicate conflict detection.
 
-### 6.5 Chart Scaling, Auto-Zoom & Gesture Zoom (`src/utils/chartZoom.ts`, `InteractiveGrowthChart.tsx`)
-- `computeAutoZoomRange`: Calculates a tight 200%-focused X/Y viewport around logged data plus adjacent reference curves.
-- `computeNiceAxisScale` & `buildNiceTicksWithStep`: Produces clean `1 / 2 / 2.5 / 5 × 10^n` tick intervals directly in the active display unit (`metric` or `imperial`) so labels never show awkward decimal conversion artifacts.
+### 6.5 Chart Scaling, Auto-Zoom & Gesture Zoom (`src/utils/chartZoom.ts`, `InteractiveGrowthChart.tsx`, `RoutineTrendCharts.tsx`)
+- `computeAutoZoomRange`: Calculates a tight 200%-focused X/Y viewport around logged data plus adjacent reference curves (used across both primary and secondary growth charts).
+- `computeNiceAxisScale` & `buildNiceTicksWithStep`: Produces clean `1 / 2 / 2.5 / 5 × 10^n` tick intervals directly in the active display unit (`metric` or `imperial`) so labels never show awkward decimal conversion artifacts; also powers the dynamically auto-zooming pinned Y-axis on `RoutineIntervalTrendChart`.
 - **Interactive Pinch-to-Zoom & Trackpad Zoom**: `InteractiveGrowthChart` binds native non-passive `touchstart`/`touchmove` (2-finger pinch + pan anchored at midpoint) and `Ctrl+wheel` handlers to dynamically adjust `customXRange` between a 2-day minimum span and the 36-month domain.
 
 ---

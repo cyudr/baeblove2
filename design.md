@@ -143,9 +143,10 @@ Escalates visually with intensity across `x1` through `x5+` (rendered in `font-m
 2. **Growth (`GrowthTabView`)**:
    - **Collapsible Log Card** (`Add Daily Growth & Vitals`) with **Retrieve Last** and **Edit Last** shortcuts, duplicate `(date, time)` conflict warnings, and quick links to **Ask Gemini**, **Mass Import**, and **Optimize History**.
    - Full-width `InteractiveGrowthChart` (baby) or `FetalBiometricsChart` (fetal) with metric switcher (`Weight`, `Length`, `Head` / `EFW`, `BPD`, `HC`, `AC`, `FL`).
+   - **Secondary Compact Charts Grid (`GrowthSecondaryCharts`)**: A responsive 2×2 grid (`grid-cols-1 md:grid-cols-2`) directly below the primary chart showing **Length**, **Cranial** (Head Circumference), **BMI** (WHO BMI-for-age), and **Temperature** side by side with single-tap/hover point inspection.
    - Filterable daily growth & vitals ledger with `RemarkTooltipCell` popovers and auth-gated edit/delete actions.
 3. **Routine (`RoutineView`)**:
-   - **Routine Header Card**: Displays a two-row feeding cadence summary — **Row 1: Next Feed** (predicted timing & recommended mL blending observed rhythm, configured `feedsPerDay` cadence, and today's daily target gap) directly above **Row 2: Last Feed** (timestamp, elapsed time ago, and volume/duration).
+   - **Routine Header Card**: Displays a compact multi-row care summary — **Next Feed** (predicted timing & recommended mL blending observed rhythm, configured `feedsPerDay` cadence, and today's daily target gap), **Last Feed** (timestamp, elapsed time ago, and volume/duration), and **Last Diaper** (timestamp, elapsed time ago, diaper type, load multiplier, and stool code).
    - **Collapsible Log Card** (`Add Feeding & Diaper Record`) with EBM (`mL`), Formula (`mL`), Feed Duration (`min`), `FeedingMethodSelect`, Diaper Type (`wet`/`dirty`/`mixed`), `DiaperLoadControl` (`x1`, `x2`, `x3`...), `StoolSelect` (`M`/`G`/`GY`/`Y`), and Remark.
    - Configurable weight-based Milk Intake Target progress bar (default `150–200 mL/kg/day`, `80%` target = `190 mL/kg/day`, `6` feeds/day, **active Day 6 onwards only**) featuring subtle horizontal/vertical dividers for logged feeds and projected remaining feeds.
    - `RoutineTrendCharts`: 3 synchronized visualization suites — **Feeding Rhythms (Milk Intake)**, **Diaper Output**, and **Feeding & Diaper Time Intervals** — each supporting Daily (`7D`/`14D`/`30D`/`All`), Weekly (`4W`/`8W`/`12W`/`All`), and Monthly (`3M`/`6M`/`12M`/`All`) granularities.
@@ -185,7 +186,14 @@ All charts are rendered as **custom responsive pure-SVG visualizations** (zero h
       - Row 3: Reference `Band:` range at the scrubbed age
 - **Clean Scrubber Interaction**: `InteractiveGrowthChart` deliberately omits floating SVG tooltip overlays in favor of the persistent crosshair guide line + highlighted node + fixed top summary strip, ensuring finger scrubbing and pinch-zooming on mobile are never obscured.
 
-### 6.2 Routine Trend Charts (`RoutineTrendCharts`)
+### 6.2 Secondary Compact Growth Charts (`GrowthSecondaryCharts`)
+Rendered as four single-elevation cards in a balanced 2×2 responsive grid (`grid-cols-1 md:grid-cols-2 gap-4`) directly beneath the primary clinical growth chart in `GrowthTabView`, each featuring auto-zoomed X/Y axes, tabular numerals, unboxed `·`-separated metadata, and a fixed-height (`h-[18px]`) hover/tap point readout strip:
+- **Length** (Teal accent): Plots length/height measurements over adaptive age with a shaded WHO 15th–85th percentile band and dashed 50th median line (or ultrasound CRL/FL in `mm` for fetal profiles), unit-aware (`cm`/`in`).
+- **Cranial** (Violet accent): Plots head circumference measurements (including automatic `birthHeadCircumferenceCm` fallback) against the WHO 15th–85th percentile band and 50th median (or ultrasound HC in `mm` for fetal profiles).
+- **BMI** (Sky accent): Computes infant Body Mass Index (`kg/m²`) from same-day weight & length pairs (or pairs weight with the nearest length within ±14 days, transparently annotated in the readout) plotted against the official WHO 2006 BMI-for-age 15th–85th percentile band and 50th median.
+- **Temperature** (Amber line + severity-colored points): Plots daily temperature logs (`°C` with `°F` readout) over a shaded normal baseline band (`36.0–37.4°C`) and a rose dashed fever threshold line (`38.0°C`), coloring each point by clinical severity (`sky` Low, `emerald` Normal, `amber` Elevated, `rose` Fever).
+
+### 6.3 Routine Trend Charts (`RoutineTrendCharts`)
 All three routine charts share consistent granularity selectors (**Daily**: `7D / 14D / 30D / All`; **Weekly**: `4W / 8W / 12W / All`; **Monthly**: `3M / 6M / 12M / All`) and separated hover vs. persistent tap-selection state (`hoveredKey ?? selectedKey`) so **the first tap reliably locks/inspects a bar or box-plot** on touch devices without immediately untapping.
 - **Feeding Rhythms / Milk Intake Visualization**:
   - **Daily View**: Stacked vertical bars (**Emerald** = EBM `emb_mL`, **Sky** = Formula `formula_mL`) with **subtle horizontal feed dividers** marking each logged feed session inside the bar, plus a translucent **projected remaining feed stack with subtle projected feed dividers** up to the daily target on the active day.
@@ -197,9 +205,9 @@ All three routine charts share consistent granularity selectors (**Daily**: `7D 
   - **Pink Dashed Hydration Benchmark Line**: Horizontal pink dashed reference line at **`6/day`** evaluating **`wet + mixed >= 6/day`** across both daily bar and weekly/monthly box-plot views.
 - **Feeding & Diaper Time Intervals Visualization (`RoutineIntervalTrendChart`)**:
   - Unified chart comparing **inter-feed time intervals** and **inter-diaper time intervals** (in hours/minutes) across Daily (`7D / 14D / 30D / All`), Weekly (`4W / 8W / 12W / All`), and Monthly (`3M / 6M / 12M / All`) views.
-  - Features interactive series toggles (`Feeds` / `Diapers`), distribution box-and-whisker markers, and a **pink dashed target feed cadence line** (`24h / feedsPerDay`).
+  - Features a **permanently pinned Y-axis** that stays visible during horizontal scrolling and **auto-zooms dynamically** to the active data range (using `computeNiceAxisScale`), alongside interactive series toggles (`Feeds` / `Diapers`), distribution box-and-whisker markers, and a **pink dashed target feed cadence line** (`24h / feedsPerDay`).
 
-### 6.3 Clinical Rate & Progress Cards
+### 6.4 Clinical Rate & Progress Cards
 - **`GrowthVelocityCard`**: Displays daily weight gain (`g/day`) and monthly length velocity (`cm/mo`) benchmarked against age-appropriate pediatric velocity norms.
 - **`MilestoneRadarProgress`**: 4-domain horizontal progress bars color-coded by CDC developmental category (`movement` amber, `language` sky, `cognitive` emerald, `social` rose).
 

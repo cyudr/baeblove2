@@ -233,6 +233,50 @@ export function mergeProfileGrowthMeasurements(
     }
   }
 
+  // If no head circumference data exists in checkups, include the profile's birth head circumference
+  const hasAnyHc = mergedWithOrder.some(
+    ({ item: m }) =>
+      typeof m.headCircumferenceCm === 'number' &&
+      Number.isFinite(m.headCircumferenceCm) &&
+      m.headCircumferenceCm > 0
+  );
+  if (
+    !hasAnyHc &&
+    typeof profile.birthHeadCircumferenceCm === 'number' &&
+    Number.isFinite(profile.birthHeadCircumferenceCm) &&
+    profile.birthHeadCircumferenceCm > 0
+  ) {
+    const birthDateStr = profile.dateOfEvent?.slice(0, 10) || '';
+    const existingBirthIdx = mergedWithOrder.findIndex(
+      ({ item: m }) =>
+        (m.ageInDays ?? m.ageInMonths * DAYS_PER_MONTH) === 0 ||
+        (birthDateStr && m.date.slice(0, 10) === birthDateStr)
+    );
+    if (existingBirthIdx >= 0) {
+      mergedWithOrder[existingBirthIdx] = {
+        ...mergedWithOrder[existingBirthIdx],
+        item: {
+          ...mergedWithOrder[existingBirthIdx].item,
+          headCircumferenceCm: profile.birthHeadCircumferenceCm,
+        },
+      };
+    } else if (birthDateStr) {
+      mergedWithOrder.push({
+        item: {
+          id: `profile-birth-hc-${profile.id}`,
+          profileId: profile.id,
+          date: birthDateStr,
+          ageInDays: 0,
+          ageInMonths: 0,
+          ageInWeeks: 0,
+          headCircumferenceCm: profile.birthHeadCircumferenceCm,
+          notes: 'Birth head circumference (from profile)',
+        },
+        sortKey: `${birthDateStr}T00:00:00-00000`,
+      });
+    }
+  }
+
   return mergedWithOrder
     .sort((a, b) => {
       const aDays = a.item.ageInDays ?? a.item.ageInMonths * DAYS_PER_MONTH;
