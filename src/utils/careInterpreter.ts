@@ -546,7 +546,7 @@ export const DEFAULT_MILK_FORMULA: MilkFormulaConfig = {
   minMlPerKg: 150,
   maxMlPerKg: 200,
   feedsPerDay: 6,
-  targetRangePct: 80,
+  targetRangePct: 50,
 };
 
 export const MIN_MILK_TARGET_AGE_DAYS = 6;
@@ -1452,7 +1452,7 @@ export function interpretRoutineTable(
       ? Math.round(todayBucket.totalMl / todayBucket.feedCount)
       : null;
 
-  // Weight-based milk intake formula: x to y mL/kg/day (defaults 150–200), target at z% in [x, y] (default 80%)
+  // Weight-based milk intake formula: x to y mL/kg/day (defaults 150–200), target at z% in [x, y] (default 50%)
   // Applies from Day 6 onwards only.
   const rawMin = Number.isFinite(formulaConfig.minMlPerKg) && formulaConfig.minMlPerKg > 0
     ? formulaConfig.minMlPerKg

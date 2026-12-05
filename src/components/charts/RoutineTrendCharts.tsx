@@ -3112,6 +3112,50 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     [barFeedTimeMarkers]
   );
 
+  const barVolumeSegments = useMemo(() => {
+    const segs: Array<{
+      id: string;
+      kind: 'actual' | 'projected';
+      volumeMl: number;
+      leftPct: number;
+      widthPct: number;
+    }> = [];
+
+    let cumMl = 0;
+    const entries = routineInsights.todayBucket.feedEntries ?? [];
+    entries.forEach((entry, idx) => {
+      const vol = Math.max(0, entry.totalMl);
+      if (vol <= 0) return;
+      const startMl = cumMl;
+      const endMl = cumMl + vol;
+      cumMl = endMl;
+      const leftPct = (startMl / progressScaleMax) * 100;
+      const widthPct = ((endMl - startMl) / progressScaleMax) * 100;
+      segs.push({
+        id: `vol-actual-${idx}`,
+        kind: 'actual',
+        volumeMl: Math.round(vol),
+        leftPct,
+        widthPct,
+      });
+    });
+
+    projectedBarPlan.segments.forEach((seg, idx) => {
+      if (seg.volumeMl <= 0) return;
+      const leftPct = (seg.startMl / progressScaleMax) * 100;
+      const widthPct = ((seg.endMl - seg.startMl) / progressScaleMax) * 100;
+      segs.push({
+        id: `vol-proj-${idx}`,
+        kind: 'projected',
+        volumeMl: Math.round(seg.volumeMl),
+        leftPct,
+        widthPct,
+      });
+    });
+
+    return segs;
+  }, [routineInsights.todayBucket.feedEntries, progressScaleMax, projectedBarPlan.segments]);
+
   const loggedFillTotalPct = Math.min(100, ebmBarPct + formulaBarPct);
   const projectedBarWidthPct =
     projectedBarPlan.projectedFeedCount > 0 && targetMl !== null && targetMl > 0
@@ -3237,7 +3281,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             )}
 
             <div
-              className="relative w-full h-3 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden flex"
+              className="relative w-full h-5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden flex"
               role="progressbar"
               aria-label="Current milk intake against recommended daily target"
               aria-valuenow={totalMl}
@@ -3297,6 +3341,23 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                   />
                 );
               })}
+
+              {/* Unit-free per-feed volume labels inside each actual & projected slice */}
+              {barVolumeSegments.map((seg) =>
+                seg.widthPct >= 5.5 ? (
+                  <span
+                    key={seg.id}
+                    style={{ left: `${seg.leftPct}%`, width: `${seg.widthPct}%` }}
+                    className={`pointer-events-none select-none absolute inset-y-0 px-0.5 flex items-center justify-center overflow-hidden text-[10px] leading-none font-mono tabular-nums z-10 ${
+                      seg.kind === 'actual'
+                        ? 'font-bold text-stone-950/90'
+                        : 'font-semibold text-emerald-800/80 dark:text-emerald-200/80'
+                    }`}
+                  >
+                    {seg.volumeMl}
+                  </span>
+                ) : null
+              )}
 
               {/* Recommended target reference line when current intake exceeds target */}
               {targetMarkerPct !== null && (
