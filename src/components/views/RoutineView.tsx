@@ -26,6 +26,7 @@ import {
 } from '../../utils/careInterpreter';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { AskGeminiModal } from '../modals/AskGeminiModal';
+import { MilkPrepReferenceModal } from '../modals/MilkPrepReferenceModal';
 import { StoolSelect } from '../common/StoolSelect';
 import { DiaperLoadControl } from '../common/DiaperLoadControl';
 import { FeedingMethodSelect } from '../common/FeedingMethodSelect';
@@ -48,6 +49,7 @@ import {
   ChevronDown,
   AlertTriangle,
   Clock,
+  Beaker,
 } from 'lucide-react';
 
 const DIAPER_PRESETS = ['Wet', 'Dirty', 'Mixed'] as const;
@@ -114,6 +116,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
   // Editable Milk Intake Formula state (x–y mL/kg/day, feeds/day, z% target in range)
   const [isFormulaModalOpen, setIsFormulaModalOpen] = useState(false);
+  const [isMilkPrepModalOpen, setIsMilkPrepModalOpen] = useState(false);
   const [minRateInput, setMinRateInput] = useState<string>(String(DEFAULT_MILK_FORMULA.minMlPerKg));
   const [maxRateInput, setMaxRateInput] = useState<string>(String(DEFAULT_MILK_FORMULA.maxMlPerKg));
   const [feedsPerDayInput, setFeedsPerDayInput] = useState<string>(
@@ -1182,14 +1185,25 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsFormulaModalOpen(true)}
-            className="px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>Formula &amp; Config</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsMilkPrepModalOpen(true)}
+              className="px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+            >
+              <Beaker className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+              <span>Prep Reference</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsFormulaModalOpen(true)}
+              className="px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Formula &amp; Config</span>
+            </button>
+          </div>
         </div>
 
         {currentWeightKg !== null &&
@@ -1748,6 +1762,12 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             applyEditRoutine(target);
           }
         }}
+      />
+
+      <MilkPrepReferenceModal
+        isOpen={isMilkPrepModalOpen}
+        onClose={() => setIsMilkPrepModalOpen(false)}
+        recommendedFeedMl={routineInsights.recommendedFeedMl}
       />
 
       <AskGeminiModal
