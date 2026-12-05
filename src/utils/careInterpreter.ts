@@ -1133,10 +1133,15 @@ export function buildWeeklyRoutineBoxPlots(
     let mixedTotal = 0;
     let dirtyTotal = 0;
 
+    const liveTodayStr = formatLocalDateYMD(new Date());
+
     for (let dayIdx = 0; dayIdx < 7; dayIdx++) {
       const d = new Date(start);
       d.setDate(d.getDate() + dayIdx);
-      const bucket = bucketMap.get(formatLocalDateYMD(d));
+      const dayKey = formatLocalDateYMD(d);
+      // Exclude live current date (partial day) from weekly daily-total averages & distributions
+      if (dayKey === liveTodayStr) continue;
+      const bucket = bucketMap.get(dayKey);
       if (!bucket) continue;
 
       if (bucket.totalMl > 0) {
@@ -1243,7 +1248,11 @@ export function buildMonthlyRoutineBoxPlots(
     let mixedTotal = 0;
     let dirtyTotal = 0;
 
+    const liveTodayStr = formatLocalDateYMD(new Date());
+
     for (const bucket of monthBuckets) {
+      // Exclude live current date (partial day) from monthly daily-total averages & distributions
+      if (bucket.date === liveTodayStr) continue;
       if (bucket.totalMl > 0) {
         milkDailyValues.push(bucket.totalMl);
         ebmTotalMl += bucket.ebmMl;
@@ -1427,7 +1436,8 @@ export function interpretRoutineTable(
   // Build 7-day series ending on focusDate
   const dailySeries = buildDailyRoutineSeries(records, 7, focusDate);
 
-  const daysWithFeeds = dailySeries.filter((d) => d.totalMl > 0);
+  // Exclude live current date (partial day) from multi-day average milk calculation
+  const daysWithFeeds = dailySeries.filter((d) => d.date !== todayStr && d.totalMl > 0);
   const sevenDayAvgMl =
     daysWithFeeds.length > 0
       ? Math.round(daysWithFeeds.reduce((sum, d) => sum + d.totalMl, 0) / daysWithFeeds.length)
@@ -1588,11 +1598,13 @@ export function interpretRoutineTable(
 export interface NextFeedRecommendation {
   recommendedTime: string;
   recommendedDate: string;
+  recommendedTimestampMs: number;
   isToday: boolean;
   isTomorrow: boolean;
   isDue: boolean;
   intervalMin: number;
   intervalLabel: string;
+  subsequentIntervalMin: number;
   rhythmIntervalMin: number;
   rhythmIntervalLabel: string;
   cadenceIntervalMin: number;
@@ -1894,6 +1906,13 @@ export function computeNextFeedRecommendation(
     minSafeInterval,
     Math.min(MAX_INTERVAL_MIN, Math.round((baselineIntervalMin + combinedRawAdj) / 5) * 5)
   );
+  const subsequentIntervalMin = Math.max(
+    minSafeInterval,
+    Math.min(
+      MAX_INTERVAL_MIN,
+      Math.round((baselineIntervalMin + Math.max(-45, Math.min(25, rawDailyGapAdjMin))) / 5) * 5
+    )
+  );
   const gapAdjustmentMin = adjustedIntervalMin - baselineIntervalMin;
 
   const nextFeedMs = latestSessionMs + adjustedIntervalMin * 60_000;
@@ -1926,11 +1945,13 @@ export function computeNextFeedRecommendation(
   return {
     recommendedTime,
     recommendedDate,
+    recommendedTimestampMs: nextFeedMs,
     isToday,
     isTomorrow,
     isDue,
     intervalMin: adjustedIntervalMin,
     intervalLabel: formatDurationHm(adjustedIntervalMin),
+    subsequentIntervalMin,
     rhythmIntervalMin,
     rhythmIntervalLabel: formatDurationHm(rhythmIntervalMin),
     cadenceIntervalMin,

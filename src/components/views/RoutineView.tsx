@@ -734,7 +734,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     <span className="text-[10px] font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500">
                       Last Feed
                     </span>
-                    <span className="font-mono font-semibold text-stone-700 dark:text-stone-300 whitespace-nowrap">
+                    <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300 [text-shadow:0_0_10px_rgba(16,185,129,0.55)] dark:[text-shadow:0_0_12px_rgba(52,211,153,0.85)] whitespace-nowrap">
                       {nextFeedRecommendation.lastFeedIsToday
                         ? nextFeedRecommendation.lastFeedTime
                         : `${nextFeedRecommendation.lastFeedDate.slice(5)} ${nextFeedRecommendation.lastFeedTime}`}
@@ -1277,6 +1277,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         growthRecords={profileGrowthRecords}
         babyMeasurements={activeBabyMeasurements}
         feedsPerDay={milkFormulaConfig.feedsPerDay}
+        nextFeedRecommendation={nextFeedRecommendation}
       />
 
       {/* Recent Routine Entries Table */}

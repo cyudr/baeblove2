@@ -13,6 +13,7 @@ import {
   buildMonthlyRoutineIntervalBoxPlots,
   buildWeeklyRoutineBoxPlots,
   buildWeeklyRoutineIntervalBoxPlots,
+  computeNextFeedRecommendation,
   DEFAULT_MILK_FORMULA,
   isMilkTargetEligibleOnDate,
   type BoxPlotStats,
@@ -20,6 +21,7 @@ import {
   type DailyRoutineIntervalBucket,
   type DailySpanOption,
   type MonthlySpanOption,
+  type NextFeedRecommendation,
   type PeriodRoutineIntervalBucket,
   type ResolvedDailyWeight,
   type RoutineChartGranularity,
@@ -106,11 +108,22 @@ function computeLoggedFeedBoundariesMl(
   return boundaries;
 }
 
+interface ProjectedFeedSegment {
+  startMl: number;
+  endMl: number;
+  volumeMl: number;
+}
+
 function computeProjectedFeedPlan(
   currentTotalMl: number,
   targetMl: number | null,
   recommendedFeedMl: number | null
-): { projectedEndMl: number; boundariesMl: number[]; projectedFeedCount: number } {
+): {
+  projectedEndMl: number;
+  boundariesMl: number[];
+  projectedFeedCount: number;
+  segments: ProjectedFeedSegment[];
+} {
   if (
     targetMl === null ||
     !Number.isFinite(targetMl) ||
@@ -119,28 +132,77 @@ function computeProjectedFeedPlan(
     !Number.isFinite(recommendedFeedMl) ||
     recommendedFeedMl <= 0
   ) {
-    return { projectedEndMl: currentTotalMl, boundariesMl: [], projectedFeedCount: 0 };
+    return { projectedEndMl: currentTotalMl, boundariesMl: [], projectedFeedCount: 0, segments: [] };
   }
 
   const step = Math.max(10, recommendedFeedMl);
   const boundariesMl: number[] = [];
+  const segments: ProjectedFeedSegment[] = [];
   let cursor = Math.max(0, currentTotalMl);
   let count = 0;
 
   while (cursor < targetMl - 0.5 && count < 24) {
+    const startMl = cursor;
     const remaining = targetMl - cursor;
     // Absorb a small final remainder (<= 20% over one feed) so projected dividers stay clean
     if (remaining <= step * 1.2) {
       cursor = targetMl;
+      segments.push({ startMl, endMl: cursor, volumeMl: Math.round(cursor - startMl) });
       count += 1;
       break;
     }
     cursor += step;
     boundariesMl.push(cursor);
+    segments.push({ startMl, endMl: cursor, volumeMl: Math.round(cursor - startMl) });
     count += 1;
   }
 
-  return { projectedEndMl: targetMl, boundariesMl, projectedFeedCount: count };
+  return { projectedEndMl: targetMl, boundariesMl, projectedFeedCount: count, segments };
+}
+
+function formatLocalHHMM(dateObj: Date): string {
+  return `${String(dateObj.getHours()).padStart(2, '0')}:${String(dateObj.getMinutes()).padStart(2, '0')}`;
+}
+
+function formatLocalYMD(dateObj: Date): string {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function layoutRowLabelPositions(
+  items: Array<{ id: string; anchorPct: number }>,
+  minGapPct = 13
+): Map<string, number> {
+  const map = new Map<string, number>();
+  if (items.length === 0) return map;
+
+  const sorted = [...items].sort((a, b) => a.anchorPct - b.anchorPct);
+  const pos = sorted.map((it) => Math.max(5, Math.min(95, it.anchorPct)));
+
+  for (let i = 1; i < pos.length; i++) {
+    if (pos[i] - pos[i - 1] < minGapPct) {
+      pos[i] = pos[i - 1] + minGapPct;
+    }
+  }
+
+  const overflow = pos[pos.length - 1] - 95;
+  if (overflow > 0) {
+    for (let i = 0; i < pos.length; i++) {
+      pos[i] = Math.max(4, pos[i] - overflow);
+    }
+    for (let i = pos.length - 2; i >= 0; i--) {
+      if (pos[i + 1] - pos[i] < minGapPct) {
+        pos[i] = Math.max(4, pos[i + 1] - minGapPct);
+      }
+    }
+  }
+
+  sorted.forEach((it, idx) => {
+    map.set(it.id, pos[idx]);
+  });
+  return map;
 }
 
 interface PeriodIndexBadge {
@@ -920,8 +982,9 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
   }, [granularity, dailySeries.length]);
 
   const dailyAvgMl = useMemo(() => {
-    const active = dailySeries.filter((d) => d.totalMl > 0);
-    if (active.length === 0) return 0;
+    const liveTodayStr = formatLocalYMD(new Date());
+    const active = dailySeries.filter((d) => d.date !== liveTodayStr && d.totalMl > 0);
+    if (active.length === 0) return null;
     return Math.round(active.reduce((s, d) => s + d.totalMl, 0) / active.length);
   }, [dailySeries]);
 
@@ -1152,7 +1215,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
 
   const summaryRight = useMemo(() => {
     if (granularity === 'daily') {
-      return `Avg ${dailyAvgMl} mL/d`;
+      return dailyAvgMl !== null ? `Avg ${dailyAvgMl} mL/d` : 'Avg —';
     }
     const populated = periodBuckets.filter((p) => p.milkStats !== null);
     if (populated.length === 0) return 'No data';
@@ -1169,7 +1232,10 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
           <span className="text-[11px] font-bold text-stone-700 dark:text-stone-200">
             {titleLabel}
           </span>
-          <span className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400">
+          <span
+            className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400"
+            title="Excludes today's live partial day"
+          >
             · {summaryRight}
           </span>
         </div>
@@ -1649,8 +1715,9 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
   }, [granularity, dailySeries.length]);
 
   const dailyAvgDiapers = useMemo(() => {
-    const active = dailySeries.filter((d) => d.totalDiapers > 0);
-    if (active.length === 0) return 0;
+    const liveTodayStr = formatLocalYMD(new Date());
+    const active = dailySeries.filter((d) => d.date !== liveTodayStr && d.totalDiapers > 0);
+    if (active.length === 0) return null;
     return Math.round((active.reduce((s, d) => s + d.totalDiapers, 0) / active.length) * 10) / 10;
   }, [dailySeries]);
 
@@ -1692,7 +1759,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
 
   const summaryRight = useMemo(() => {
     if (granularity === 'daily') {
-      return `Avg ${dailyAvgDiapers}/d`;
+      return dailyAvgDiapers !== null ? `Avg ${dailyAvgDiapers}/d` : 'Avg —';
     }
     const populated = periodBuckets.filter((p) => p.diaperStats !== null);
     if (populated.length === 0) return 'No data';
@@ -1710,7 +1777,10 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
           <span className="text-xs font-bold text-stone-700 dark:text-stone-200">
             {titleLabel}
           </span>
-          <span className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400">
+          <span
+            className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400"
+            title="Excludes today's live partial day"
+          >
             · {summaryRight}
           </span>
         </div>
@@ -2844,6 +2914,7 @@ interface RoutineSummaryAndChartsGridProps {
   growthRecords?: GrowthRecord[];
   babyMeasurements?: BabyMeasurement[];
   feedsPerDay?: number;
+  nextFeedRecommendation?: NextFeedRecommendation | null;
 }
 
 export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridProps> = ({
@@ -2853,6 +2924,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   growthRecords = [],
   babyMeasurements = [],
   feedsPerDay = DEFAULT_MILK_FORMULA.feedsPerDay,
+  nextFeedRecommendation,
 }) => {
   const focusDate = routineInsights.todayBucket.date;
   const birthDate =
@@ -2918,6 +2990,126 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   const projectedBarPlan = useMemo(
     () => computeProjectedFeedPlan(totalMl, targetMl, routineInsights.recommendedFeedMl),
     [totalMl, targetMl, routineInsights.recommendedFeedMl]
+  );
+
+  const resolvedNextFeed = useMemo(() => {
+    if (nextFeedRecommendation !== undefined) return nextFeedRecommendation;
+    return computeNextFeedRecommendation(
+      records,
+      routineInsights.recommendedFeedMl,
+      feedsPerDay,
+      new Date(),
+      { dailyTargetMl: routineInsights.estimatedTargetMl }
+    );
+  }, [
+    nextFeedRecommendation,
+    records,
+    routineInsights.recommendedFeedMl,
+    routineInsights.estimatedTargetMl,
+    feedsPerDay,
+  ]);
+
+  const barFeedTimeMarkers = useMemo(() => {
+    interface BarTimeMarker {
+      id: string;
+      kind: 'actual' | 'projected';
+      timeLabel: string;
+      tooltip: string;
+      anchorPct: number;
+      row: 'top' | 'bottom';
+      isDue: boolean;
+    }
+
+    const raw: Array<Omit<BarTimeMarker, 'row'>> = [];
+
+    // 1. Actual logged feeds positioned at each feed slice midpoint
+    let cumMl = 0;
+    const entries = routineInsights.todayBucket.feedEntries ?? [];
+    entries.forEach((entry, idx) => {
+      const vol = Math.max(0, entry.totalMl);
+      if (vol <= 0) return;
+      const startMl = cumMl;
+      const endMl = cumMl + vol;
+      cumMl = endMl;
+      const anchorPct = Math.max(1, Math.min(99, (((startMl + endMl) / 2) / progressScaleMax) * 100));
+      const cleanTime = entry.time ? entry.time.slice(0, 5) : '';
+      if (!cleanTime) return;
+      raw.push({
+        id: `actual-${idx}-${cleanTime}`,
+        kind: 'actual',
+        timeLabel: cleanTime,
+        tooltip: `Logged feed #${idx + 1} · ${cleanTime} (${vol} mL)`,
+        anchorPct,
+        isDue: false,
+      });
+    });
+
+    // 2. Projected remaining feeds aligned with Next Feed suggestion & formula cadence
+    const canShowProjectedTimes =
+      projectedBarPlan.segments.length > 0 &&
+      resolvedNextFeed !== null &&
+      (routineInsights.isToday || resolvedNextFeed.lastFeedDate === focusDate);
+
+    if (canShowProjectedTimes && resolvedNextFeed) {
+      const firstMs = resolvedNextFeed.recommendedTimestampMs;
+      const stepMs = Math.max(45, resolvedNextFeed.subsequentIntervalMin) * 60_000;
+
+      projectedBarPlan.segments.forEach((seg, idx) => {
+        const tsMs = idx === 0 ? firstMs : firstMs + idx * stepMs;
+        const d = new Date(tsMs);
+        const dateYmd = formatLocalYMD(d);
+        const hhmm = idx === 0 ? resolvedNextFeed.recommendedTime : formatLocalHHMM(d);
+        const crossesNextDay = dateYmd > focusDate;
+        const anchorPct = Math.max(
+          1,
+          Math.min(99, (((seg.startMl + seg.endMl) / 2) / progressScaleMax) * 100)
+        );
+        raw.push({
+          id: `proj-${idx}-${hhmm}`,
+          kind: 'projected',
+          timeLabel: hhmm,
+          tooltip: `Projected feed #${idx + 1} · ${crossesNextDay ? `${dateYmd.slice(5)} ` : ''}${hhmm} (~${seg.volumeMl} mL)`,
+          anchorPct,
+          isDue: idx === 0 && resolvedNextFeed.isDue,
+        });
+      });
+    }
+
+    // Alternate labels up (top) and down (bottom) across actual -> projected feeds
+    const markers: BarTimeMarker[] = raw.map((item, idx) => ({
+      ...item,
+      row: idx % 2 === 0 ? 'top' : 'bottom',
+    }));
+
+    const topLayout = layoutRowLabelPositions(
+      markers.filter((m) => m.row === 'top').map((m) => ({ id: m.id, anchorPct: m.anchorPct })),
+      13
+    );
+    const bottomLayout = layoutRowLabelPositions(
+      markers.filter((m) => m.row === 'bottom').map((m) => ({ id: m.id, anchorPct: m.anchorPct })),
+      13
+    );
+
+    return markers.map((m) => ({
+      ...m,
+      labelPct: (m.row === 'top' ? topLayout.get(m.id) : bottomLayout.get(m.id)) ?? m.anchorPct,
+    }));
+  }, [
+    routineInsights.todayBucket.feedEntries,
+    routineInsights.isToday,
+    focusDate,
+    progressScaleMax,
+    projectedBarPlan.segments,
+    resolvedNextFeed,
+  ]);
+
+  const topBarMarkers = useMemo(
+    () => barFeedTimeMarkers.filter((m) => m.row === 'top'),
+    [barFeedTimeMarkers]
+  );
+  const bottomBarMarkers = useMemo(
+    () => barFeedTimeMarkers.filter((m) => m.row === 'bottom'),
+    [barFeedTimeMarkers]
   );
 
   const loggedFillTotalPct = Math.min(100, ebmBarPct + formulaBarPct);
@@ -3010,75 +3202,142 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             )}
           </div>
 
-          <div
-            className="relative w-full h-3 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden flex"
-            role="progressbar"
-            aria-label="Current milk intake against recommended daily target"
-            aria-valuenow={totalMl}
-            aria-valuemin={0}
-            aria-valuemax={targetMl ?? Math.max(1, totalMl)}
-          >
-            {totalMl > 0 && (
-              <>
-                {ebmBarPct > 0 && (
-                  <div
-                    className="h-full bg-emerald-500 dark:bg-emerald-400 transition-all"
-                    style={{ width: `${ebmBarPct}%` }}
-                    title={`EBM: ${ebmMl} mL (${routineInsights.ebmSharePct}%)`}
-                  />
-                )}
-                {formulaBarPct > 0 && (
-                  <div
-                    className="h-full bg-amber-400 dark:bg-amber-500 transition-all"
-                    style={{ width: `${formulaBarPct}%` }}
-                    title={`Formula: ${formulaMl} mL (${routineInsights.formulaSharePct}%)`}
-                  />
-                )}
-              </>
+          {/* Horizontal Intake Bar with Alternating Up/Down Actual & Projected Feed Time Labels */}
+          <div className="space-y-0.5">
+            {topBarMarkers.length > 0 && (
+              <div className="relative w-full h-[18px] select-none" aria-hidden="true">
+                {topBarMarkers.map((m) => (
+                  <React.Fragment key={m.id}>
+                    <span
+                      title={m.tooltip}
+                      style={{ left: `${m.labelPct}%` }}
+                      className={`absolute bottom-1.5 -translate-x-1/2 text-[9px] leading-none font-mono tabular-nums whitespace-nowrap ${
+                        m.kind === 'actual'
+                          ? 'font-semibold text-black dark:text-stone-100'
+                          : m.isDue
+                            ? 'font-bold text-amber-700 dark:text-amber-300 [text-shadow:0_0_8px_rgba(245,158,11,0.65)] dark:[text-shadow:0_0_10px_rgba(251,191,36,0.9)]'
+                            : 'font-bold text-sky-700 dark:text-sky-300 [text-shadow:0_0_8px_rgba(14,165,233,0.65)] dark:[text-shadow:0_0_10px_rgba(56,189,248,0.9)]'
+                      }`}
+                    >
+                      {m.timeLabel}
+                    </span>
+                    <span
+                      style={{ left: `${m.anchorPct}%` }}
+                      className={`pointer-events-none absolute bottom-0 -translate-x-1/2 w-px h-1 ${
+                        m.kind === 'actual'
+                          ? 'bg-black/45 dark:bg-stone-300/50'
+                          : m.isDue
+                            ? 'bg-amber-500/70 dark:bg-amber-300/80'
+                            : 'bg-sky-500/70 dark:bg-sky-300/80'
+                      }`}
+                    />
+                  </React.Fragment>
+                ))}
+              </div>
             )}
 
-            {/* Subtle projected remaining feeds region */}
-            {projectedBarWidthPct > 0 && (
-              <div
-                className="h-full bg-emerald-500/10 dark:bg-emerald-400/12 transition-all"
-                style={{ width: `${projectedBarWidthPct}%` }}
-                title={`Projected: ~${projectedBarPlan.projectedFeedCount} remaining feed${
-                  projectedBarPlan.projectedFeedCount === 1 ? '' : 's'
-                } (${gapMl} mL to target)`}
-              />
-            )}
+            <div
+              className="relative w-full h-3 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden flex"
+              role="progressbar"
+              aria-label="Current milk intake against recommended daily target"
+              aria-valuenow={totalMl}
+              aria-valuemin={0}
+              aria-valuemax={targetMl ?? Math.max(1, totalMl)}
+            >
+              {totalMl > 0 && (
+                <>
+                  {ebmBarPct > 0 && (
+                    <div
+                      className="h-full bg-emerald-500 dark:bg-emerald-400 transition-all"
+                      style={{ width: `${ebmBarPct}%` }}
+                      title={`EBM: ${ebmMl} mL (${routineInsights.ebmSharePct}%)`}
+                    />
+                  )}
+                  {formulaBarPct > 0 && (
+                    <div
+                      className="h-full bg-amber-400 dark:bg-amber-500 transition-all"
+                      style={{ width: `${formulaBarPct}%` }}
+                      title={`Formula: ${formulaMl} mL (${routineInsights.formulaSharePct}%)`}
+                    />
+                  )}
+                </>
+              )}
 
-            {/* Subtle vertical dividers separating individual logged feeds */}
-            {loggedBarBoundariesMl.map((cumMl, idx) => {
-              const leftPct = Math.min(99.5, (cumMl / progressScaleMax) * 100);
-              return (
+              {/* Subtle projected remaining feeds region */}
+              {projectedBarWidthPct > 0 && (
                 <div
-                  key={`bar-logged-div-${idx}`}
-                  className="pointer-events-none absolute inset-y-0 w-[1px] bg-white/60 dark:bg-stone-950/50 z-10"
-                  style={{ left: `${leftPct}%` }}
+                  className="h-full bg-emerald-500/10 dark:bg-emerald-400/12 transition-all"
+                  style={{ width: `${projectedBarWidthPct}%` }}
+                  title={`Projected: ~${projectedBarPlan.projectedFeedCount} remaining feed${
+                    projectedBarPlan.projectedFeedCount === 1 ? '' : 's'
+                  } (${gapMl} mL to target)`}
                 />
-              );
-            })}
+              )}
 
-            {/* Subtle vertical dashed dividers separating projected remaining feeds */}
-            {projectedBarPlan.boundariesMl.map((cumMl, idx) => {
-              const leftPct = Math.min(99.5, (cumMl / progressScaleMax) * 100);
-              return (
+              {/* Subtle vertical dividers separating individual logged feeds */}
+              {loggedBarBoundariesMl.map((cumMl, idx) => {
+                const leftPct = Math.min(99.5, (cumMl / progressScaleMax) * 100);
+                return (
+                  <div
+                    key={`bar-logged-div-${idx}`}
+                    className="pointer-events-none absolute inset-y-0 w-[1px] bg-white/60 dark:bg-stone-950/50 z-10"
+                    style={{ left: `${leftPct}%` }}
+                  />
+                );
+              })}
+
+              {/* Subtle vertical dashed dividers separating projected remaining feeds */}
+              {projectedBarPlan.boundariesMl.map((cumMl, idx) => {
+                const leftPct = Math.min(99.5, (cumMl / progressScaleMax) * 100);
+                return (
+                  <div
+                    key={`bar-proj-div-${idx}`}
+                    className="pointer-events-none absolute inset-y-0 border-l border-dashed border-emerald-600/35 dark:border-emerald-300/35 z-10"
+                    style={{ left: `${leftPct}%` }}
+                  />
+                );
+              })}
+
+              {/* Recommended target reference line when current intake exceeds target */}
+              {targetMarkerPct !== null && (
                 <div
-                  key={`bar-proj-div-${idx}`}
-                  className="pointer-events-none absolute inset-y-0 border-l border-dashed border-emerald-600/35 dark:border-emerald-300/35 z-10"
-                  style={{ left: `${leftPct}%` }}
+                  className="pointer-events-none absolute inset-y-0 w-0.5 bg-stone-900/75 dark:bg-white/85 z-20"
+                  style={{ left: `${targetMarkerPct}%` }}
+                  title={`Recommended target: ${targetMl} mL`}
                 />
-              );
-            })}
+              )}
+            </div>
 
-            {/* Recommended target reference line when current intake exceeds target */}
-            {targetMarkerPct !== null && (
-              <div
-                className="pointer-events-none absolute inset-y-0 w-0.5 bg-stone-900/75 dark:bg-white/85 z-20"
-                style={{ left: `${targetMarkerPct}%` }}
-                title={`Recommended target: ${targetMl} mL`}
-              />
+            {bottomBarMarkers.length > 0 && (
+              <div className="relative w-full h-[18px] select-none" aria-hidden="true">
+                {bottomBarMarkers.map((m) => (
+                  <React.Fragment key={m.id}>
+                    <span
+                      style={{ left: `${m.anchorPct}%` }}
+                      className={`pointer-events-none absolute top-0 -translate-x-1/2 w-px h-1 ${
+                        m.kind === 'actual'
+                          ? 'bg-black/45 dark:bg-stone-300/50'
+                          : m.isDue
+                            ? 'bg-amber-500/70 dark:bg-amber-300/80'
+                            : 'bg-sky-500/70 dark:bg-sky-300/80'
+                      }`}
+                    />
+                    <span
+                      title={m.tooltip}
+                      style={{ left: `${m.labelPct}%` }}
+                      className={`absolute top-1.5 -translate-x-1/2 text-[9px] leading-none font-mono tabular-nums whitespace-nowrap ${
+                        m.kind === 'actual'
+                          ? 'font-semibold text-black dark:text-stone-100'
+                          : m.isDue
+                            ? 'font-bold text-amber-700 dark:text-amber-300 [text-shadow:0_0_8px_rgba(245,158,11,0.65)] dark:[text-shadow:0_0_10px_rgba(251,191,36,0.9)]'
+                            : 'font-bold text-sky-700 dark:text-sky-300 [text-shadow:0_0_8px_rgba(14,165,233,0.65)] dark:[text-shadow:0_0_10px_rgba(56,189,248,0.9)]'
+                      }`}
+                    >
+                      {m.timeLabel}
+                    </span>
+                  </React.Fragment>
+                ))}
+              </div>
             )}
           </div>
 
