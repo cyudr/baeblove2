@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Baby, Clock, Droplets, Timer } from 'lucide-react';
+import { Baby, Calendar, ChevronLeft, ChevronRight, Clock, Droplets, Timer } from 'lucide-react';
 import type { BabyMeasurement, ChildProfile, GrowthRecord, RoutineRecord } from '../../types';
 import { UnitConverter } from '../../data/growthStandards';
 import { parseCalendarDateUTC } from '../../utils/ageCalculator';
 import { computeNiceAxisScale, formatCompactNumber } from '../../utils/chartZoom';
 import {
+  buildDailyRoutineBucketMap,
   buildDailyRoutineIntervalSeries,
   buildDailyRoutineIntervalSummary,
   buildDailyRoutineSeries,
@@ -15,6 +16,7 @@ import {
   buildWeeklyRoutineIntervalBoxPlots,
   computeNextFeedRecommendation,
   DEFAULT_MILK_FORMULA,
+  FEED_SESSION_MERGE_GAP_MIN,
   isMilkTargetEligibleOnDate,
   type BoxPlotStats,
   type DailyRoutineBucket,
@@ -169,6 +171,27 @@ function formatLocalYMD(dateObj: Date): string {
   const m = String(dateObj.getMonth() + 1).padStart(2, '0');
   const d = String(dateObj.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+function shiftLocalYMD(ymd: string, deltaDays: number): string {
+  const [y, m, d] = ymd.split('-').map((n) => parseInt(n, 10));
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return ymd;
+  const shifted = new Date(y, m - 1, d + deltaDays, 12, 0, 0, 0);
+  return formatLocalYMD(shifted);
+}
+
+function formatMilkCardDateLabel(ymd: string, todayStr: string): string {
+  if (ymd === todayStr) return 'Today';
+  if (ymd === shiftLocalYMD(todayStr, -1)) return 'Yesterday';
+  const [y, m, d] = ymd.split('-').map((n) => parseInt(n, 10));
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return ymd;
+  const dateObj = new Date(y, m - 1, d, 12, 0, 0, 0);
+  const currentYear = parseInt(todayStr.slice(0, 4), 10);
+  return dateObj.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    ...(y !== currentYear ? { year: 'numeric' } : {}),
+  });
 }
 
 function layoutRowLabelPositions(
@@ -2927,8 +2950,49 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   nextFeedRecommendation,
 }) => {
   const focusDate = routineInsights.todayBucket.date;
+  const todayStr = formatLocalYMD(new Date());
+  const maxSelectableMilkDate = focusDate > todayStr ? focusDate : todayStr;
   const birthDate =
     profile?.type === 'baby' && profile.dateOfEvent ? profile.dateOfEvent.slice(0, 10) : null;
+
+  const [selectedMilkDate, setSelectedMilkDate] = useState<string | null>(null);
+  const milkDateInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setSelectedMilkDate(null);
+  }, [profile?.id]);
+
+  const routineBucketMap = useMemo(() => buildDailyRoutineBucketMap(records), [records]);
+
+  const minSelectableMilkDate = useMemo(() => {
+    let earliest: string | null = birthDate;
+    for (const dateKey of routineBucketMap.keys()) {
+      if (!earliest || dateKey < earliest) {
+        earliest = dateKey;
+      }
+    }
+    return earliest;
+  }, [birthDate, routineBucketMap]);
+
+  const activeMilkDate = selectedMilkDate ?? focusDate;
+  const isViewingDefaultMilkDay = activeMilkDate === focusDate;
+  const canStepMilkPrev = !minSelectableMilkDate || activeMilkDate > minSelectableMilkDate;
+  const canStepMilkNext = activeMilkDate < maxSelectableMilkDate;
+
+  const handleStepMilkDay = (deltaDays: number) => {
+    const nextDate = shiftLocalYMD(activeMilkDate, deltaDays);
+    if (nextDate > maxSelectableMilkDate) return;
+    if (minSelectableMilkDate && nextDate < minSelectableMilkDate) return;
+    setSelectedMilkDate(nextDate === focusDate ? null : nextDate);
+  };
+
+  const handleJumpMilkDate = (pickedDate: string) => {
+    if (!pickedDate || !/^\d{4}-\d{2}-\d{2}$/.test(pickedDate)) return;
+    let clamped = pickedDate;
+    if (clamped > maxSelectableMilkDate) clamped = maxSelectableMilkDate;
+    if (minSelectableMilkDate && clamped < minSelectableMilkDate) clamped = minSelectableMilkDate;
+    setSelectedMilkDate(clamped === focusDate ? null : clamped);
+  };
 
   const resolveWeightForDate = useMemo(
     () => buildDailyWeightResolver(growthRecords, babyMeasurements, profile),
@@ -2962,34 +3026,133 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     Number.isFinite(feedsPerDay) && feedsPerDay > 0 ? 24 / feedsPerDay : null;
   const wetPlusMixed =
     routineInsights.todayBucket.wetDiapers + routineInsights.todayBucket.mixedDiapers;
-  const totalMl = routineInsights.todayBucket.totalMl;
-  const ebmMl = routineInsights.todayBucket.ebmMl;
-  const formulaMl = routineInsights.todayBucket.formulaMl;
-  const targetMl = routineInsights.estimatedTargetMl;
+
+  // Per-day Milk Intake bucket & weight-resolved target calculations for activeMilkDate
+  const milkBucket = useMemo<DailyRoutineBucket>(() => {
+    if (activeMilkDate === focusDate) return routineInsights.todayBucket;
+    return (
+      routineBucketMap.get(activeMilkDate) ?? {
+        date: activeMilkDate,
+        ebmMl: 0,
+        formulaMl: 0,
+        totalMl: 0,
+        feedCount: 0,
+        feedEntries: [],
+        totalDurationMin: 0,
+        avgDurationMin: null,
+        wetDiapers: 0,
+        dirtyDiapers: 0,
+        mixedDiapers: 0,
+        totalDiapers: 0,
+      }
+    );
+  }, [activeMilkDate, focusDate, routineInsights.todayBucket, routineBucketMap]);
+
+  const milkTargets = useMemo(() => {
+    if (activeMilkDate === focusDate) {
+      return {
+        eligible: routineInsights.milkTargetEligible,
+        estimatedTargetMl: routineInsights.estimatedTargetMl,
+        targetMinMl: routineInsights.targetMinMl,
+        targetMaxMl: routineInsights.targetMaxMl,
+        recommendedFeedMl: routineInsights.recommendedFeedMl,
+        perFeedMinMl: routineInsights.perFeedMinMl,
+        perFeedMaxMl: routineInsights.perFeedMaxMl,
+      };
+    }
+
+    const eligible = isMilkTargetEligibleOnDate(activeMilkDate, birthDate);
+    if (!eligible) {
+      return {
+        eligible: false,
+        estimatedTargetMl: null,
+        targetMinMl: null,
+        targetMaxMl: null,
+        recommendedFeedMl: null,
+        perFeedMinMl: null,
+        perFeedMaxMl: null,
+      };
+    }
+
+    const resolvedWeight = resolveWeightForDate(activeMilkDate);
+    if (!resolvedWeight || !Number.isFinite(resolvedWeight.weightKg) || resolvedWeight.weightKg <= 0) {
+      return {
+        eligible: true,
+        estimatedTargetMl: null,
+        targetMinMl: null,
+        targetMaxMl: null,
+        recommendedFeedMl: null,
+        perFeedMinMl: null,
+        perFeedMaxMl: null,
+      };
+    }
+
+    const safeFeeds =
+      Number.isFinite(feedsPerDay) && feedsPerDay > 0
+        ? feedsPerDay
+        : DEFAULT_MILK_FORMULA.feedsPerDay;
+    const effectiveRateMlPerKg =
+      routineInsights.effectiveTargetMlPerKg ??
+      (routineInsights.minRateMlPerKg + routineInsights.maxRateMlPerKg) / 2;
+    const targetMinMl = Math.round(resolvedWeight.weightKg * routineInsights.minRateMlPerKg);
+    const targetMaxMl = Math.round(resolvedWeight.weightKg * routineInsights.maxRateMlPerKg);
+    const estimatedTargetMl = Math.round(resolvedWeight.weightKg * effectiveRateMlPerKg);
+    return {
+      eligible: true,
+      estimatedTargetMl,
+      targetMinMl,
+      targetMaxMl,
+      recommendedFeedMl: Math.round(estimatedTargetMl / safeFeeds),
+      perFeedMinMl: Math.round(targetMinMl / safeFeeds),
+      perFeedMaxMl: Math.round(targetMaxMl / safeFeeds),
+    };
+  }, [
+    activeMilkDate,
+    focusDate,
+    birthDate,
+    resolveWeightForDate,
+    feedsPerDay,
+    routineInsights.milkTargetEligible,
+    routineInsights.estimatedTargetMl,
+    routineInsights.targetMinMl,
+    routineInsights.targetMaxMl,
+    routineInsights.recommendedFeedMl,
+    routineInsights.perFeedMinMl,
+    routineInsights.perFeedMaxMl,
+    routineInsights.minRateMlPerKg,
+    routineInsights.maxRateMlPerKg,
+    routineInsights.effectiveTargetMlPerKg,
+  ]);
+
+  const totalMl = milkBucket.totalMl;
+  const ebmMl = milkBucket.ebmMl;
+  const formulaMl = milkBucket.formulaMl;
+  const milkEbmSharePct = totalMl > 0 ? Math.round((ebmMl / totalMl) * 100) : 0;
+  const milkFormulaSharePct = totalMl > 0 ? 100 - milkEbmSharePct : 0;
+  const targetMl = milkTargets.estimatedTargetMl;
+  const milkTargetProgressPct =
+    targetMl !== null && targetMl > 0
+      ? Math.min(200, Math.round((totalMl / targetMl) * 100))
+      : null;
   const gapMl = targetMl !== null && targetMl > 0 ? targetMl - totalMl : null;
   const progressScaleMax =
     targetMl !== null && targetMl > 0 ? Math.max(targetMl, totalMl) : Math.max(1, totalMl);
   const ebmBarPct =
     targetMl !== null && targetMl > 0
       ? Math.min(100, (ebmMl / progressScaleMax) * 100)
-      : routineInsights.ebmSharePct;
+      : milkEbmSharePct;
   const formulaBarPct =
     targetMl !== null && targetMl > 0
       ? Math.min(Math.max(0, 100 - ebmBarPct), (formulaMl / progressScaleMax) * 100)
-      : routineInsights.formulaSharePct;
+      : milkFormulaSharePct;
   const targetMarkerPct =
     targetMl !== null && targetMl > 0 && totalMl > targetMl
       ? Math.round((targetMl / progressScaleMax) * 100)
       : null;
 
   const loggedBarBoundariesMl = useMemo(
-    () => computeLoggedFeedBoundariesMl(routineInsights.todayBucket.feedEntries, totalMl),
-    [routineInsights.todayBucket.feedEntries, totalMl]
-  );
-
-  const projectedBarPlan = useMemo(
-    () => computeProjectedFeedPlan(totalMl, targetMl, routineInsights.recommendedFeedMl),
-    [totalMl, targetMl, routineInsights.recommendedFeedMl]
+    () => computeLoggedFeedBoundariesMl(milkBucket.feedEntries, totalMl),
+    [milkBucket.feedEntries, totalMl]
   );
 
   const resolvedNextFeed = useMemo(() => {
@@ -3009,6 +3172,19 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     feedsPerDay,
   ]);
 
+  const showProjectedForMilkDay =
+    activeMilkDate === todayStr ||
+    (isViewingDefaultMilkDay &&
+      (routineInsights.isToday || resolvedNextFeed?.lastFeedDate === focusDate));
+
+  const projectedBarPlan = useMemo(
+    () =>
+      showProjectedForMilkDay
+        ? computeProjectedFeedPlan(totalMl, targetMl, milkTargets.recommendedFeedMl)
+        : { projectedEndMl: totalMl, boundariesMl: [], projectedFeedCount: 0, segments: [] },
+    [showProjectedForMilkDay, totalMl, targetMl, milkTargets.recommendedFeedMl]
+  );
+
   const barFeedTimeMarkers = useMemo(() => {
     interface BarTimeMarker {
       id: string;
@@ -3024,7 +3200,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
 
     // 1. Actual logged feeds positioned at each feed slice midpoint
     let cumMl = 0;
-    const entries = routineInsights.todayBucket.feedEntries ?? [];
+    const entries = milkBucket.feedEntries ?? [];
     entries.forEach((entry, idx) => {
       const vol = Math.max(0, entry.totalMl);
       if (vol <= 0) return;
@@ -3046,20 +3222,20 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
 
     // 2. Projected remaining feeds aligned with Next Feed suggestion & formula cadence
     const canShowProjectedTimes =
+      showProjectedForMilkDay &&
       projectedBarPlan.segments.length > 0 &&
-      resolvedNextFeed !== null &&
-      (routineInsights.isToday || resolvedNextFeed.lastFeedDate === focusDate);
+      resolvedNextFeed !== null;
 
     if (canShowProjectedTimes && resolvedNextFeed) {
       const firstMs = resolvedNextFeed.recommendedTimestampMs;
-      const stepMs = Math.max(45, resolvedNextFeed.subsequentIntervalMin) * 60_000;
+      const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, resolvedNextFeed.subsequentIntervalMin) * 60_000;
 
       projectedBarPlan.segments.forEach((seg, idx) => {
         const tsMs = idx === 0 ? firstMs : firstMs + idx * stepMs;
         const d = new Date(tsMs);
         const dateYmd = formatLocalYMD(d);
         const hhmm = idx === 0 ? resolvedNextFeed.recommendedTime : formatLocalHHMM(d);
-        const crossesNextDay = dateYmd > focusDate;
+        const crossesNextDay = dateYmd > activeMilkDate;
         const anchorPct = Math.max(
           1,
           Math.min(99, (((seg.startMl + seg.endMl) / 2) / progressScaleMax) * 100)
@@ -3095,9 +3271,9 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
       labelPct: (m.row === 'top' ? topLayout.get(m.id) : bottomLayout.get(m.id)) ?? m.anchorPct,
     }));
   }, [
-    routineInsights.todayBucket.feedEntries,
-    routineInsights.isToday,
-    focusDate,
+    milkBucket.feedEntries,
+    showProjectedForMilkDay,
+    activeMilkDate,
     progressScaleMax,
     projectedBarPlan.segments,
     resolvedNextFeed,
@@ -3122,7 +3298,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     }> = [];
 
     let cumMl = 0;
-    const entries = routineInsights.todayBucket.feedEntries ?? [];
+    const entries = milkBucket.feedEntries ?? [];
     entries.forEach((entry, idx) => {
       const vol = Math.max(0, entry.totalMl);
       if (vol <= 0) return;
@@ -3154,29 +3330,91 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     });
 
     return segs;
-  }, [routineInsights.todayBucket.feedEntries, progressScaleMax, projectedBarPlan.segments]);
+  }, [milkBucket.feedEntries, progressScaleMax, projectedBarPlan.segments]);
 
   const loggedFillTotalPct = Math.min(100, ebmBarPct + formulaBarPct);
   const projectedBarWidthPct =
     projectedBarPlan.projectedFeedCount > 0 && targetMl !== null && targetMl > 0
       ? Math.max(0, Math.min(100, (projectedBarPlan.projectedEndMl / progressScaleMax) * 100) - loggedFillTotalPct)
       : 0;
+  const activeMilkDateLabel = formatMilkCardDateLabel(activeMilkDate, todayStr);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
       {/* Milk Intake Summary Card */}
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 shadow-xs flex flex-col justify-between transition-colors">
         <div>
-          <div className="flex items-center justify-between gap-2 text-xs font-bold text-stone-700 dark:text-stone-200">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-stone-700 dark:text-stone-200">
             <span className="flex items-center gap-2">
               <Droplets className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>Milk Intake ({routineInsights.activeDateLabel})</span>
+              <span>Milk Intake</span>
             </span>
-            {routineInsights.targetProgressPct !== null && (
-              <span className="text-[11px] font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
-                {routineInsights.targetProgressPct}% of target
-              </span>
-            )}
+
+            {/* Day Flip (< / >) & Jump-to-Day Control */}
+            <div className="flex items-center gap-1">
+              <div className="inline-flex items-center rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/70 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => handleStepMilkDay(-1)}
+                  disabled={!canStepMilkPrev}
+                  aria-label="Previous day"
+                  title="Previous day"
+                  className="p-1 rounded-md text-stone-600 dark:text-stone-300 hover:bg-white dark:hover:bg-stone-700 hover:text-stone-900 dark:hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+
+                <label
+                  title={`Jump to date (${activeMilkDate})`}
+                  onClick={() => {
+                    const el = milkDateInputRef.current;
+                    if (el && typeof el.showPicker === 'function') {
+                      try {
+                        el.showPicker();
+                      } catch {
+                        // Fallback to native input click
+                      }
+                    }
+                  }}
+                  className="relative inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-mono tabular-nums font-semibold text-stone-700 dark:text-stone-200 hover:bg-white dark:hover:bg-stone-700 transition-colors cursor-pointer select-none"
+                >
+                  <Calendar className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>{activeMilkDateLabel}</span>
+                  <input
+                    ref={milkDateInputRef}
+                    type="date"
+                    value={activeMilkDate}
+                    min={minSelectableMilkDate ?? undefined}
+                    max={maxSelectableMilkDate}
+                    onChange={(e) => handleJumpMilkDate(e.target.value)}
+                    aria-label="Jump to milk intake date"
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => handleStepMilkDay(1)}
+                  disabled={!canStepMilkNext}
+                  aria-label="Next day"
+                  title="Next day"
+                  className="p-1 rounded-md text-stone-600 dark:text-stone-300 hover:bg-white dark:hover:bg-stone-700 hover:text-stone-900 dark:hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              {!isViewingDefaultMilkDay && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedMilkDate(null)}
+                  className="px-1.5 py-1 rounded-lg text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer"
+                  title={`Return to ${routineInsights.activeDateLabel}`}
+                >
+                  {routineInsights.isToday ? 'Today' : 'Latest'}
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-baseline justify-between gap-2 mt-2">
@@ -3184,12 +3422,19 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
               {totalMl}{' '}
               <span className="text-base font-bold font-sans text-stone-400">mL</span>
             </div>
-            {targetMl !== null && targetMl > 0 && (
-              <div className="text-xs font-mono tabular-nums text-stone-500 dark:text-stone-400">
-                Rec.{' '}
-                <strong className="text-stone-800 dark:text-stone-200">{targetMl} mL</strong>
-              </div>
-            )}
+            <div className="flex items-baseline gap-2.5 text-xs font-mono tabular-nums text-stone-500 dark:text-stone-400">
+              {targetMl !== null && targetMl > 0 && (
+                <span>
+                  Rec.{' '}
+                  <strong className="text-stone-800 dark:text-stone-200">{targetMl} mL</strong>
+                </span>
+              )}
+              {milkTargetProgressPct !== null && (
+                <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                  {milkTargetProgressPct}%
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-1 tabular-nums">
@@ -3202,18 +3447,23 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             <strong className="font-mono text-amber-700 dark:text-amber-400">
               {formulaMl} mL
             </strong>
+            {' · '}
+            <strong className="font-mono text-stone-700 dark:text-stone-200">
+              {milkBucket.feedCount}
+            </strong>{' '}
+            feed{milkBucket.feedCount === 1 ? '' : 's'}
           </div>
 
-          {routineInsights.recommendedFeedMl !== null &&
-            routineInsights.perFeedMinMl !== null &&
-            routineInsights.perFeedMaxMl !== null && (
+          {milkTargets.recommendedFeedMl !== null &&
+            milkTargets.perFeedMinMl !== null &&
+            milkTargets.perFeedMaxMl !== null && (
               <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-2 tabular-nums">
                 Per-feed target:{' '}
                 <strong className="font-mono text-stone-800 dark:text-stone-200">
-                  {routineInsights.recommendedFeedMl} mL
+                  {milkTargets.recommendedFeedMl} mL
                 </strong>{' '}
                 <span className="text-stone-400">
-                  ({routineInsights.perFeedMinMl}–{routineInsights.perFeedMaxMl} mL)
+                  ({milkTargets.perFeedMinMl}–{milkTargets.perFeedMaxMl} mL)
                 </span>
               </div>
             )}
@@ -3234,14 +3484,14 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                 }`}
               >
                 {gapMl > 0
-                  ? `${gapMl} mL remaining`
+                  ? `${gapMl} mL ${showProjectedForMilkDay ? 'remaining' : 'below target'}`
                   : gapMl === 0
                     ? 'Target reached'
                     : `+${Math.abs(gapMl)} mL above target`}
               </span>
             ) : (
               <span className="text-[10px] font-sans text-stone-400 dark:text-stone-500">
-                Log weight for target gap
+                {!milkTargets.eligible ? 'Targets start Day 6' : 'Log weight for target gap'}
               </span>
             )}
           </div>
@@ -3283,7 +3533,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             <div
               className="relative w-full h-5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden flex"
               role="progressbar"
-              aria-label="Current milk intake against recommended daily target"
+              aria-label={`Milk intake on ${activeMilkDate} against recommended daily target`}
               aria-valuenow={totalMl}
               aria-valuemin={0}
               aria-valuemax={targetMl ?? Math.max(1, totalMl)}
@@ -3294,14 +3544,14 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                     <div
                       className="h-full bg-emerald-500 dark:bg-emerald-400 transition-all"
                       style={{ width: `${ebmBarPct}%` }}
-                      title={`EBM: ${ebmMl} mL (${routineInsights.ebmSharePct}%)`}
+                      title={`EBM: ${ebmMl} mL (${milkEbmSharePct}%)`}
                     />
                   )}
                   {formulaBarPct > 0 && (
                     <div
                       className="h-full bg-amber-400 dark:bg-amber-500 transition-all"
                       style={{ width: `${formulaBarPct}%` }}
-                      title={`Formula: ${formulaMl} mL (${routineInsights.formulaSharePct}%)`}
+                      title={`Formula: ${formulaMl} mL (${milkFormulaSharePct}%)`}
                     />
                   )}
                 </>
@@ -3406,11 +3656,11 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="inline-flex items-center gap-1">
                 <span className="w-2 h-2 rounded-xs bg-emerald-500 dark:bg-emerald-400" />
-                EBM {routineInsights.ebmSharePct}%
+                EBM {milkEbmSharePct}%
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="w-2 h-2 rounded-xs bg-amber-400 dark:bg-amber-500" />
-                Formula {routineInsights.formulaSharePct}%
+                Formula {milkFormulaSharePct}%
               </span>
               {gapMl !== null && gapMl > 0 && (
                 <span className="inline-flex items-center gap-1">
@@ -3422,9 +3672,9 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                 </span>
               )}
             </div>
-            {routineInsights.targetMinMl && routineInsights.targetMaxMl && (
+            {milkTargets.targetMinMl && milkTargets.targetMaxMl && (
               <span>
-                Range {routineInsights.targetMinMl}–{routineInsights.targetMaxMl} mL
+                Range {milkTargets.targetMinMl}–{milkTargets.targetMaxMl} mL
               </span>
             )}
           </div>

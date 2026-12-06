@@ -927,43 +927,131 @@ function parseLocalDateYMD(ymd: string): Date {
   return new Date(y, m - 1, d, 12, 0, 0, 0);
 }
 
+export const FEED_SESSION_MERGE_GAP_MIN = 60;
+const FEED_SESSION_MERGE_GAP_MS = FEED_SESSION_MERGE_GAP_MIN * 60_000;
+
+export interface ClusteredFeedSession {
+  startMs: number | null;
+  lastRawMs: number | null;
+  dateKey: string;
+  time: string;
+  ebmMl: number;
+  formulaMl: number;
+  totalMl: number;
+  durationMin: number;
+  recordCount: number;
+  sortKey: string;
+}
+
+function formatLocalHHMMFromDate(date: Date): string {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+/**
+ * Clusters consecutive feed records logged within a 60-minute gap (<= 60 min)
+ * into a single feeding session anchored at the session's start time and date.
+ */
+export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSession[] {
+  interface RawFeedEvent {
+    ts: number;
+    ebmMl: number;
+    formulaMl: number;
+    durationMin: number;
+    createdAt: string;
+    id: number;
+  }
+
+  const timedEvents: RawFeedEvent[] = [];
+  const untimedSessions: ClusteredFeedSession[] = [];
+
+  for (const r of records) {
+    const ebmMl = Math.max(0, r.emb_mL ?? 0);
+    const formulaMl = Math.max(0, r.formula_mL ?? 0);
+    const durationMin = Math.max(0, r.feed_duration_min ?? 0);
+    const totalMl = ebmMl + formulaMl;
+    if (totalMl <= 0 && durationMin <= 0) continue;
+
+    const ts = parseRoutineRecordLocalTimestamp(r);
+    if (ts !== null) {
+      timedEvents.push({
+        ts,
+        ebmMl,
+        formulaMl,
+        durationMin,
+        createdAt: r.created_at || '',
+        id: r.id,
+      });
+    } else {
+      const dateKey = getRoutineRecordDate(r);
+      const fallbackTime =
+        normalizeRoutineTimeHHMM(r.time) || (r.created_at ? r.created_at.slice(11, 16) : '');
+      untimedSessions.push({
+        startMs: null,
+        lastRawMs: null,
+        dateKey,
+        time: fallbackTime,
+        ebmMl,
+        formulaMl,
+        totalMl,
+        durationMin,
+        recordCount: 1,
+        sortKey: `9999999999999999|${dateKey}|${fallbackTime || '99:99'}|${r.created_at || ''}|${String(r.id).padStart(10, '0')}`,
+      });
+    }
+  }
+
+  timedEvents.sort((a, b) => {
+    if (a.ts !== b.ts) return a.ts - b.ts;
+    if (a.createdAt !== b.createdAt) return a.createdAt.localeCompare(b.createdAt);
+    return a.id - b.id;
+  });
+
+  const sessions: ClusteredFeedSession[] = [];
+  let prevRawTs: number | null = null;
+
+  for (const ev of timedEvents) {
+    if (prevRawTs === null || ev.ts - prevRawTs > FEED_SESSION_MERGE_GAP_MS) {
+      const startDate = new Date(ev.ts);
+      const dateKey = formatLocalDateYMD(startDate);
+      const time = formatLocalHHMMFromDate(startDate);
+      sessions.push({
+        startMs: ev.ts,
+        lastRawMs: ev.ts,
+        dateKey,
+        time,
+        ebmMl: ev.ebmMl,
+        formulaMl: ev.formulaMl,
+        totalMl: ev.ebmMl + ev.formulaMl,
+        durationMin: ev.durationMin,
+        recordCount: 1,
+        sortKey: `${String(ev.ts).padStart(16, '0')}|${String(ev.id).padStart(10, '0')}`,
+      });
+    } else {
+      const current = sessions[sessions.length - 1];
+      current.ebmMl += ev.ebmMl;
+      current.formulaMl += ev.formulaMl;
+      current.totalMl += ev.ebmMl + ev.formulaMl;
+      current.durationMin += ev.durationMin;
+      current.recordCount += 1;
+      current.lastRawMs = ev.ts;
+    }
+    prevRawTs = ev.ts;
+  }
+
+  return [...sessions, ...untimedSessions];
+}
+
 export function buildDailyRoutineBucketMap(records: RoutineRecord[]): Map<string, DailyRoutineBucket> {
   const bucketMap = new Map<string, DailyRoutineBucket>();
 
+  // 1. Aggregate diaper outputs per calendar date (independent of feed session merging)
   for (const r of records) {
     const dateKey = getRoutineRecordDate(r);
     const bucket = bucketMap.get(dateKey) ?? emptyBucket(dateKey);
 
-    const ebm = Math.max(0, r.emb_mL ?? 0);
-    const formula = Math.max(0, r.formula_mL ?? 0);
-    const duration = Math.max(0, r.feed_duration_min ?? 0);
-
-    const feedTotal = ebm + formula;
-    bucket.ebmMl += ebm;
-    bucket.formulaMl += formula;
-    bucket.totalMl += feedTotal;
-
-    if (feedTotal > 0 || duration > 0) {
-      bucket.feedCount += 1;
-    }
-    if (feedTotal > 0) {
-      const normalizedTime = normalizeRoutineTimeHHMM(r.time);
-      const fallbackTime = r.created_at ? r.created_at.slice(11, 16) : '';
-      const timeLabel = normalizedTime || fallbackTime;
-      bucket.feedEntries.push({
-        sortKey: `${timeLabel || '99:99'}|${r.created_at || ''}|${String(r.id).padStart(10, '0')}`,
-        time: timeLabel,
-        ebmMl: ebm,
-        formulaMl: formula,
-        totalMl: feedTotal,
-      });
-    }
-    if (duration > 0) {
-      bucket.totalDurationMin += duration;
-    }
-
     const diaperKind = classifyDiaperValue(r.diaper);
     const hasStool = Boolean(r.stool && r.stool.trim().length > 0);
+    let hasDiaper = false;
     if (diaperKind === 'wet') {
       if (hasStool) {
         bucket.mixedDiapers += 1;
@@ -971,20 +1059,53 @@ export function buildDailyRoutineBucketMap(records: RoutineRecord[]): Map<string
         bucket.wetDiapers += 1;
       }
       bucket.totalDiapers += 1;
+      hasDiaper = true;
     } else if (diaperKind === 'dirty') {
       bucket.dirtyDiapers += 1;
       bucket.totalDiapers += 1;
+      hasDiaper = true;
     } else if (diaperKind === 'mixed') {
       bucket.mixedDiapers += 1;
       bucket.totalDiapers += 1;
+      hasDiaper = true;
     } else if (r.diaper && r.diaper.trim().length > 0 && r.diaper.trim().toLowerCase() !== 'dry') {
       bucket.totalDiapers += 1;
+      hasDiaper = true;
     } else if (hasStool) {
       bucket.dirtyDiapers += 1;
       bucket.totalDiapers += 1;
+      hasDiaper = true;
     }
 
-    bucketMap.set(dateKey, bucket);
+    if (hasDiaper || bucketMap.has(dateKey)) {
+      bucketMap.set(dateKey, bucket);
+    }
+  }
+
+  // 2. Aggregate merged 60-minute feed sessions into their session start date
+  const feedSessions = clusterFeedSessions(records);
+  for (const session of feedSessions) {
+    const bucket = bucketMap.get(session.dateKey) ?? emptyBucket(session.dateKey);
+
+    bucket.ebmMl += session.ebmMl;
+    bucket.formulaMl += session.formulaMl;
+    bucket.totalMl += session.totalMl;
+    bucket.feedCount += 1;
+
+    if (session.totalMl > 0) {
+      bucket.feedEntries.push({
+        sortKey: session.sortKey,
+        time: session.time,
+        ebmMl: session.ebmMl,
+        formulaMl: session.formulaMl,
+        totalMl: session.totalMl,
+      });
+    }
+    if (session.durationMin > 0) {
+      bucket.totalDurationMin += session.durationMin;
+    }
+
+    bucketMap.set(session.dateKey, bucket);
   }
 
   for (const bucket of bucketMap.values()) {
@@ -1491,20 +1612,24 @@ export function interpretRoutineTable(
       ? Math.min(200, Math.round((todayBucket.totalMl / estimatedTargetMl) * 100))
       : null;
 
-  // Latest feeding timestamp label
-  const feedRecords = records.filter(
-    (r) => (r.emb_mL ?? 0) > 0 || (r.formula_mL ?? 0) > 0 || (r.feed_duration_min ?? 0) > 0
-  );
+  // Latest feeding session label (merged within 60-minute gap)
+  const clusteredSessions = clusterFeedSessions(records);
   let lastFeedLabel: string | null = null;
-  if (feedRecords.length > 0) {
-    const latestFeed = [...feedRecords].sort((a, b) => {
-      const aKey = `${getRoutineRecordDate(a)}T${a.time || a.created_at.slice(11, 19)}`;
-      const bKey = `${getRoutineRecordDate(b)}T${b.time || b.created_at.slice(11, 19)}`;
-      return bKey.localeCompare(aKey);
-    })[0];
-    const vol = (latestFeed.emb_mL ?? 0) + (latestFeed.formula_mL ?? 0);
-    const timeDisplay = latestFeed.time ? latestFeed.time.slice(0, 5) : latestFeed.created_at.slice(11, 16);
-    lastFeedLabel = `${getRoutineRecordDate(latestFeed)} · ${timeDisplay}${vol > 0 ? ` (${vol} mL)` : ''}`;
+  if (clusteredSessions.length > 0) {
+    const timedSessions = clusteredSessions.filter((s) => s.startMs !== null);
+    const latestSession =
+      timedSessions.length > 0
+        ? timedSessions[timedSessions.length - 1]
+        : [...clusteredSessions].sort((a, b) =>
+            `${b.dateKey}T${b.time}`.localeCompare(`${a.dateKey}T${a.time}`)
+          )[0];
+    const detailText =
+      latestSession.totalMl > 0
+        ? ` (${latestSession.totalMl} mL)`
+        : latestSession.durationMin > 0
+          ? ` (${latestSession.durationMin} min)`
+          : '';
+    lastFeedLabel = `${latestSession.dateKey} · ${latestSession.time || '—'}${detailText}`;
   }
 
   const insights: string[] = [];
@@ -1680,8 +1805,8 @@ export interface NextFeedTargetGapContext {
  * Predicts the next feeding time from the baby's past feeding rhythm, configured target feed count
  * (feedsPerDay that the per-feed volume target is derived from), latest feed, and current feed target gap,
  * paired with the existing calculated per-feed recommended milk volume (mL).
- * - Clusters split/top-up logs within 45 min into a single feed session (start-to-start).
- * - Uses valid inter-feed gaps (45 min to 10 hours) from recent history (14-day window, up to 30 gaps).
+ * - Clusters split/top-up logs within 60 min into a single feed session (start-to-start).
+ * - Uses valid inter-feed gaps (60 min to 10 hours) from recent history (14-day window, up to 30 gaps).
  * - Blends observed rhythm (time-of-day matched or recent median) with the configured feedsPerDay cadence
  *   (24h / feedsPerDay) so timing and per-feed mL target stay aligned with the chosen daily feed count.
  * - Adjusts timing gently using today's remaining feed count (feedsPerDay - todayFeedCount),
@@ -1694,55 +1819,18 @@ export function computeNextFeedRecommendation(
   now: Date = new Date(),
   targetGapContext?: NextFeedTargetGapContext
 ): NextFeedRecommendation | null {
-  const feedEvents: Array<{ ts: number; volMl: number; durationMin: number }> = [];
+  const sessions = clusterFeedSessions(records).filter(
+    (s): s is ClusteredFeedSession & { startMs: number } => s.startMs !== null
+  );
 
-  for (const r of records) {
-    const volMl = Math.max(0, r.emb_mL ?? 0) + Math.max(0, r.formula_mL ?? 0);
-    const durationMin = Math.max(0, r.feed_duration_min ?? 0);
-    const isFeed = volMl > 0 || durationMin > 0;
-    if (!isFeed) continue;
-    const ts = parseRoutineRecordLocalTimestamp(r);
-    if (ts !== null) {
-      feedEvents.push({ ts, volMl, durationMin });
-    }
-  }
-
-  if (feedEvents.length === 0) return null;
-
-  feedEvents.sort((a, b) => a.ts - b.ts);
-
-  // Cluster feeds within 45 minutes into one session anchored at session start time
-  const CLUSTER_GAP_MS = 45 * 60_000;
-  const sessions: Array<{ startMs: number; totalMl: number; totalDurationMin: number }> = [];
-  let prevRawTs = feedEvents[0].ts;
-  sessions.push({
-    startMs: feedEvents[0].ts,
-    totalMl: feedEvents[0].volMl,
-    totalDurationMin: feedEvents[0].durationMin,
-  });
-
-  for (let i = 1; i < feedEvents.length; i++) {
-    const ev = feedEvents[i];
-    if (ev.ts - prevRawTs >= CLUSTER_GAP_MS) {
-      sessions.push({
-        startMs: ev.ts,
-        totalMl: ev.volMl,
-        totalDurationMin: ev.durationMin,
-      });
-    } else {
-      const current = sessions[sessions.length - 1];
-      current.totalMl += ev.volMl;
-      current.totalDurationMin += ev.durationMin;
-    }
-    prevRawTs = ev.ts;
-  }
+  if (sessions.length === 0) return null;
 
   const latestSession = sessions[sessions.length - 1];
   const latestSessionMs = latestSession.startMs;
   const latestSessionDate = new Date(latestSessionMs);
 
-  // Extract valid inter-feed intervals (45 min .. 10 hours)
-  const MIN_INTERVAL_MIN = 45;
+  // Extract valid inter-feed intervals (60 min .. 10 hours)
+  const MIN_INTERVAL_MIN = FEED_SESSION_MERGE_GAP_MIN;
   const MAX_INTERVAL_MIN = 600;
   const allIntervals: Array<{ startHour: number; diffMin: number; endMs: number }> = [];
 
@@ -1812,12 +1900,10 @@ export function computeNextFeedRecommendation(
   const lastFeedDate = formatLocalDateYMD(latestSessionDate);
   const lastFeedIsToday = lastFeedDate === todayStr;
 
-  const todayFeedCount = sessions.filter(
-    (s) => formatLocalDateYMD(new Date(s.startMs)) === todayStr
-  ).length;
+  const todayFeedCount = sessions.filter((s) => s.dateKey === todayStr).length;
   const remainingFeedsCount = Math.max(0, Number((safeFeedsPerDay - todayFeedCount).toFixed(1)));
 
-  // Compute today's total milk directly from records if not provided
+  // Compute today's total milk from merged sessions if not provided
   const dailyTargetMl =
     targetGapContext?.dailyTargetMl && targetGapContext.dailyTargetMl > 0
       ? targetGapContext.dailyTargetMl
@@ -1829,13 +1915,9 @@ export function computeNextFeedRecommendation(
       : null;
 
   if (todayTotalMl === null && dailyTargetMl !== null) {
-    let sum = 0;
-    for (const r of records) {
-      if (getRoutineRecordDate(r) === todayStr) {
-        sum += Math.max(0, r.emb_mL ?? 0) + Math.max(0, r.formula_mL ?? 0);
-      }
-    }
-    todayTotalMl = sum;
+    todayTotalMl = sessions
+      .filter((s) => s.dateKey === todayStr)
+      .reduce((sum, s) => sum + s.totalMl, 0);
   }
 
   const dailyGapMl =
@@ -1969,7 +2051,7 @@ export function computeNextFeedRecommendation(
     lastFeedDate,
     lastFeedIsToday,
     lastFeedMl: latestSession.totalMl,
-    lastFeedDurationMin: latestSession.totalDurationMin,
+    lastFeedDurationMin: latestSession.durationMin,
     elapsedSinceLastMin,
     elapsedSinceLastLabel,
     recommendedMl: recommendedFeedMl,
@@ -2119,29 +2201,21 @@ function emptyIntervalBucket(date: string): DailyRoutineIntervalBucket {
 /**
  * Extracts consecutive time intervals (in hours) between feeding sessions and between diaper
  * changes, bucketed by the local calendar date on which each interval completes.
- * - Feeding sessions cluster split/top-up entries within 45 min (matching next-feed rhythm)
- *   and keep intervals between 45 min and 18 hours.
+ * - Feeding sessions cluster split/top-up entries within 60 min (matching next-feed rhythm)
+ *   and keep intervals between 60 min and 18 hours.
  * - Diaper changes ignore sub-5-minute duplicate timestamps and keep intervals up to 24 hours.
  */
 export function buildDailyRoutineIntervalSummary(records: RoutineRecord[]): RoutineIntervalSummary {
-  const feedTimestamps: number[] = [];
   const diaperTimestamps: number[] = [];
 
   for (const r of records) {
     const ts = parseRoutineRecordLocalTimestamp(r);
     if (ts === null) continue;
-
-    const isFeed =
-      (r.emb_mL ?? 0) > 0 || (r.formula_mL ?? 0) > 0 || (r.feed_duration_min ?? 0) > 0;
-    if (isFeed) {
-      feedTimestamps.push(ts);
-    }
     if (isDiaperChangeRecord(r)) {
       diaperTimestamps.push(ts);
     }
   }
 
-  feedTimestamps.sort((a, b) => a - b);
   diaperTimestamps.sort((a, b) => a - b);
 
   const dailyMap = new Map<string, DailyRoutineIntervalBucket>();
@@ -2154,28 +2228,21 @@ export function buildDailyRoutineIntervalSummary(records: RoutineRecord[]): Rout
     return bucket;
   };
 
-  // Cluster feeds within 45 min into sessions anchored at session start
-  const FEED_CLUSTER_GAP_MS = 45 * 60_000;
-  const FEED_MIN_INTERVAL_MIN = 45;
+  // Cluster feeds within 60 min into sessions anchored at session start
+  const FEED_MIN_INTERVAL_MIN = FEED_SESSION_MERGE_GAP_MIN;
   const FEED_MAX_INTERVAL_MIN = 18 * 60;
   let latestFeedIntervalHours: number | null = null;
 
-  if (feedTimestamps.length >= 2) {
-    const feedSessions: number[] = [feedTimestamps[0]];
-    let prevRawTs = feedTimestamps[0];
-    for (let i = 1; i < feedTimestamps.length; i++) {
-      const ts = feedTimestamps[i];
-      if (ts - prevRawTs >= FEED_CLUSTER_GAP_MS) {
-        feedSessions.push(ts);
-      }
-      prevRawTs = ts;
-    }
+  const feedSessions = clusterFeedSessions(records).filter(
+    (s): s is ClusteredFeedSession & { startMs: number } => s.startMs !== null
+  );
 
+  if (feedSessions.length >= 2) {
     for (let i = 1; i < feedSessions.length; i++) {
-      const diffMin = (feedSessions[i] - feedSessions[i - 1]) / 60_000;
+      const diffMin = (feedSessions[i].startMs - feedSessions[i - 1].startMs) / 60_000;
       if (diffMin >= FEED_MIN_INTERVAL_MIN && diffMin <= FEED_MAX_INTERVAL_MIN) {
         const hours = Math.round((diffMin / 60) * 100) / 100;
-        const dateKey = formatLocalDateYMD(new Date(feedSessions[i]));
+        const dateKey = feedSessions[i].dateKey;
         ensureBucket(dateKey).feedIntervalsHours.push(hours);
         latestFeedIntervalHours = hours;
       }

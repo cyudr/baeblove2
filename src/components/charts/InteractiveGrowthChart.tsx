@@ -146,6 +146,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
   const [showProjection, setShowProjection] = useState<boolean>(true);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const currentXRangeRef = useRef<[number, number]>([0, 12 * DAYS_PER_MONTH]);
+  const isCustomZoomedRef = useRef<boolean>(false);
   const pinchStateRef = useRef<{
     initialDist: number;
     initialMidRatio: number;
@@ -281,6 +282,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
   const [xMinDays, xMaxDays] = customXRange ?? baseXRange;
   currentXRangeRef.current = [xMinDays, xMaxDays];
   const isCustomZoomed = customXRange !== null;
+  isCustomZoomedRef.current = isCustomZoomed;
 
   const xSpanDays = Math.max(0.0001, xMaxDays - xMinDays);
 
@@ -892,21 +894,40 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     };
 
     const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey) return;
-      e.preventDefault();
-      const [curMin, curMax] = currentXRangeRef.current;
-      const curSpan = Math.max(MIN_PINCH_SPAN_DAYS, curMax - curMin);
-      const zoomFactor = Math.exp(e.deltaY * 0.008);
-      const nextSpan = Math.max(
-        MIN_PINCH_SPAN_DAYS,
-        Math.min(DOMAIN_MAX_DAYS, curSpan * zoomFactor)
-      );
-      const focusRatio = clientXToPlotRatio(e.clientX);
-      const anchorDay = curMin + focusRatio * curSpan;
-      const nextRange = clampRange(anchorDay - focusRatio * nextSpan, nextSpan);
-      setScrubberState(null);
-      setHoveredPoint(null);
-      setCustomXRange(nextRange);
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const [curMin, curMax] = currentXRangeRef.current;
+        const curSpan = Math.max(MIN_PINCH_SPAN_DAYS, curMax - curMin);
+        const zoomFactor = Math.exp(e.deltaY * 0.008);
+        const nextSpan = Math.max(
+          MIN_PINCH_SPAN_DAYS,
+          Math.min(DOMAIN_MAX_DAYS, curSpan * zoomFactor)
+        );
+        const focusRatio = clientXToPlotRatio(e.clientX);
+        const anchorDay = curMin + focusRatio * curSpan;
+        const nextRange = clampRange(anchorDay - focusRatio * nextSpan, nextSpan);
+        setScrubberState(null);
+        setHoveredPoint(null);
+        setCustomXRange(nextRange);
+        return;
+      }
+
+      if (
+        isCustomZoomedRef.current &&
+        Math.abs(e.deltaX) > Math.abs(e.deltaY) &&
+        Math.abs(e.deltaX) > 0
+      ) {
+        const rect = svg.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        e.preventDefault();
+        const [curMin, curMax] = currentXRangeRef.current;
+        const curSpan = Math.max(MIN_PINCH_SPAN_DAYS, curMax - curMin);
+        const panDelta = (e.deltaX / rect.width) * curSpan;
+        const nextRange = clampRange(curMin + panDelta, curSpan);
+        setScrubberState(null);
+        setHoveredPoint(null);
+        setCustomXRange(nextRange);
+      }
     };
 
     svg.addEventListener('touchstart', onTouchStart, { passive: false });

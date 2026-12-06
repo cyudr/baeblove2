@@ -878,8 +878,10 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
       <GrowthSecondaryCharts
         profile={activeProfile}
         babyMeasurements={mergedBabyMeasurements}
+        pediatricMeasurements={activeBabyMeasurements}
         fetalMeasurements={activeFetalMeasurements}
         growthRecords={filteredGrowth}
+        allGrowthRecords={profileGrowthRecords}
         unitSystem={unitSystem}
         onOpenLogModal={activeProfile ? onOpenLogModal : undefined}
       />
