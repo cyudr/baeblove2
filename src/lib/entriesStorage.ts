@@ -1,4 +1,5 @@
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
+import { APP_CONFIG } from '../appConfig';
 import { supabase, ENTRIES_TABLE } from './supabase';
 import type {
   ChildProfile,
@@ -515,7 +516,7 @@ export function parseEntryId(rowId: string): ParsedEntryId | null {
 export async function fetchAllEntries(): Promise<EntryRow[] | null> {
   if (!supabase) return null;
 
-  const PAGE_SIZE = 1000;
+  const PAGE_SIZE = APP_CONFIG.storage.pageSize;
   const allRaw: RawDbEntryRow[] = [];
   let from = 0;
 

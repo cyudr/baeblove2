@@ -4,6 +4,7 @@ import type { BabyMeasurement, ChildProfile, GrowthRecord, RoutineRecord } from 
 import { UnitConverter } from '../../data/growthStandards';
 import { parseCalendarDateUTC } from '../../utils/ageCalculator';
 import { computeNiceAxisScale, formatCompactNumber } from '../../utils/chartZoom';
+import { APP_CONFIG } from '../../appConfig';
 import {
   buildDailyRoutineBucketMap,
   buildDailyRoutineIntervalSeries,
@@ -32,32 +33,10 @@ import {
   type WeeklySpanOption,
 } from '../../utils/careInterpreter';
 
-const DAILY_SPANS: { value: DailySpanOption; label: string }[] = [
-  { value: 7, label: '7D' },
-  { value: 14, label: '14D' },
-  { value: 30, label: '30D' },
-  { value: 'all', label: 'All' },
-];
-
-const WEEKLY_SPANS: { value: WeeklySpanOption; label: string }[] = [
-  { value: 4, label: '4W' },
-  { value: 8, label: '8W' },
-  { value: 12, label: '12W' },
-  { value: 'all', label: 'All' },
-];
-
-const MONTHLY_SPANS: { value: MonthlySpanOption; label: string }[] = [
-  { value: 3, label: '3M' },
-  { value: 6, label: '6M' },
-  { value: 12, label: '12M' },
-  { value: 'all', label: 'All' },
-];
-
-const GRANULARITY_OPTIONS: { value: RoutineChartGranularity; label: string }[] = [
-  { value: 'daily', label: 'Daily' },
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'monthly', label: 'Monthly' },
-];
+const DAILY_SPANS = APP_CONFIG.charts.routineSpans.daily;
+const WEEKLY_SPANS = APP_CONFIG.charts.routineSpans.weekly;
+const MONTHLY_SPANS = APP_CONFIG.charts.routineSpans.monthly;
+const GRANULARITY_OPTIONS = APP_CONFIG.charts.routineSpans.granularity;
 
 function computeNiceAxisMax(rawMax: number, minFloor: number): number {
   const safe = Math.max(minFloor, rawMax);
@@ -143,11 +122,12 @@ function computeProjectedFeedPlan(
   let cursor = Math.max(0, currentTotalMl);
   let count = 0;
 
-  while (cursor < targetMl - 0.5 && count < 24) {
+  const { maxProjectedSlices, projectedRemainderAbsorbRatio } = APP_CONFIG.feeding.nextFeedPrediction;
+  while (cursor < targetMl - 0.5 && count < maxProjectedSlices) {
     const startMl = cursor;
     const remaining = targetMl - cursor;
-    // Absorb a small final remainder (<= 20% over one feed) so projected dividers stay clean
-    if (remaining <= step * 1.2) {
+    // Absorb a small final remainder so projected dividers stay clean
+    if (remaining <= step * projectedRemainderAbsorbRatio) {
       cursor = targetMl;
       segments.push({ startMl, endMl: cursor, volumeMl: Math.round(cursor - startMl) });
       count += 1;
@@ -3259,11 +3239,11 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
 
     const topLayout = layoutRowLabelPositions(
       markers.filter((m) => m.row === 'top').map((m) => ({ id: m.id, anchorPct: m.anchorPct })),
-      13
+      APP_CONFIG.charts.milkIntakeBar.timeLabelMinGapPct
     );
     const bottomLayout = layoutRowLabelPositions(
       markers.filter((m) => m.row === 'bottom').map((m) => ({ id: m.id, anchorPct: m.anchorPct })),
-      13
+      APP_CONFIG.charts.milkIntakeBar.timeLabelMinGapPct
     );
 
     return markers.map((m) => ({
@@ -3594,7 +3574,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
 
               {/* Unit-free per-feed volume labels inside each actual & projected slice */}
               {barVolumeSegments.map((seg) =>
-                seg.widthPct >= 5.5 ? (
+                seg.widthPct >= APP_CONFIG.charts.milkIntakeBar.insideVolumeMinWidthPct ? (
                   <span
                     key={seg.id}
                     style={{ left: `${seg.leftPct}%`, width: `${seg.widthPct}%` }}

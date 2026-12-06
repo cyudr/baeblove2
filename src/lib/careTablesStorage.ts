@@ -1,4 +1,5 @@
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
+import { APP_CONFIG } from '../appConfig';
 import { supabase, GROWTH_TABLE, ROUTINE_TABLE, NOTES_TABLE } from './supabase';
 import { getProfileNumericId } from './entriesStorage';
 import type {
@@ -240,7 +241,7 @@ async function fetchAllTableRowsPaginated(
 ): Promise<Record<string, unknown>[] | null> {
   if (!supabase) return null;
 
-  const PAGE_SIZE = 1000;
+  const PAGE_SIZE = APP_CONFIG.storage.pageSize;
   let lastError: { message: string; details?: string | null; hint?: string | null; code?: string | null } | null = null;
 
   for (const orderSpec of orderings) {

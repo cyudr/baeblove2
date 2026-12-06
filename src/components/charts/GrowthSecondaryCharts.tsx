@@ -25,6 +25,7 @@ import {
   selectAutoAgeUnit,
 } from '../../utils/ageCalculator';
 import { classifyTemperature, getGrowthRecordDate } from '../../utils/careInterpreter';
+import { APP_CONFIG } from '../../appConfig';
 import type {
   BabyMeasurement,
   ChildProfile,
@@ -33,8 +34,8 @@ import type {
   UnitSystem,
 } from '../../types';
 
-const DOMAIN_MAX_DAYS = 36 * DAYS_PER_MONTH;
-const MS_PER_DAY = 86_400_000;
+const DOMAIN_MAX_DAYS = APP_CONFIG.charts.growthDomainMaxMonths * DAYS_PER_MONTH;
+const MS_PER_DAY = APP_CONFIG.calendar.msPerDay;
 
 function interpolateWHO(rawCurve: WHODataPoint[], month: number): WHODataPoint {
   if (rawCurve.length === 0) {
@@ -471,7 +472,7 @@ const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
     return computeAutoZoomRange(xs, {
       domainMin: 0,
       domainMax: DOMAIN_MAX_DAYS,
-      minSpan: 2,
+      minSpan: APP_CONFIG.charts.growthMinPinchSpanDays,
       emptyRange: [0, 12 * DAYS_PER_MONTH],
       singlePointAnchorAtOrigin: true,
       singlePointFallbackSpan: 14,
@@ -1534,7 +1535,7 @@ const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
     return computeAutoZoomRange(xs, {
       domainMin: 0,
       domainMax: DOMAIN_MAX_DAYS,
-      minSpan: 2,
+      minSpan: APP_CONFIG.charts.growthMinPinchSpanDays,
       emptyRange: [0, 12 * DAYS_PER_MONTH],
       singlePointAnchorAtOrigin: true,
       singlePointFallbackSpan: 14,
@@ -1681,7 +1682,7 @@ const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
     padRight: pad.right,
     domainMin: 0,
     domainMax: DOMAIN_MAX_DAYS,
-    minSpan: 2,
+    minSpan: APP_CONFIG.charts.growthMinPinchSpanDays,
     currentRangeRef: currentXRangeRef,
     isCustomZoomedRef,
     pinchStateRef,

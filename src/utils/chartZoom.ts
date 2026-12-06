@@ -1,3 +1,5 @@
+import { APP_CONFIG } from '../appConfig';
+
 export interface AutoZoomOptions {
   domainMin: number;
   domainMax: number;
@@ -56,7 +58,7 @@ export function computeAutoZoomRange(
       if (spanFromOrigin > 1e-6) {
         const targetMax = Math.min(
           domainMax,
-          domainMin + Math.max(minSpan, spanFromOrigin * 2)
+          domainMin + Math.max(minSpan, spanFromOrigin * APP_CONFIG.charts.autoZoomRangeMultiplier)
         );
         return [domainMin, targetMax];
       }
@@ -80,8 +82,11 @@ export function computeAutoZoomRange(
     return [start, end];
   }
 
-  // 200% of the available data's time range
-  const targetSpan = Math.min(maxPossibleSpan, Math.max(minSpan, dataSpan * 2));
+  // 200% of the available data's time range (configurable via APP_CONFIG.charts.autoZoomRangeMultiplier)
+  const targetSpan = Math.min(
+    maxPossibleSpan,
+    Math.max(minSpan, dataSpan * APP_CONFIG.charts.autoZoomRangeMultiplier)
+  );
   const pad = (targetSpan - dataSpan) / 2;
 
   let start = minVal - pad;

@@ -3,7 +3,13 @@
  * Provides safe persistence for user profiles, session tokens, and preferences.
  */
 
-export function setCookie(name: string, value: string, days = 365): void {
+import { APP_CONFIG } from '../appConfig';
+
+export function setCookie(
+  name: string,
+  value: string,
+  days: number = APP_CONFIG.auth.defaultCookieDays
+): void {
   if (typeof document === 'undefined') return;
   try {
     const expires = new Date();
@@ -42,7 +48,11 @@ export function deleteCookie(name: string): void {
   }
 }
 
-export function setJSONCookie<T>(name: string, data: T, days = 365): void {
+export function setJSONCookie<T>(
+  name: string,
+  data: T,
+  days: number = APP_CONFIG.auth.defaultCookieDays
+): void {
   try {
     const jsonStr = JSON.stringify(data);
     setCookie(name, jsonStr, days);

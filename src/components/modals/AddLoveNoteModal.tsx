@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import { X, Heart, Sparkles, Send } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -9,7 +10,7 @@ interface AddLoveNoteModalProps {
   defaultStageLabel?: string;
 }
 
-const EMOJI_OPTIONS = ['💖', '🌟', '✨', '🌱', '🧸', '🌈', '🥑', '🌙', '☀️', '🦋'];
+const EMOJI_OPTIONS = APP_CONFIG.ui.loveNotes.emojiOptions;
 
 export const AddLoveNoteModal: React.FC<AddLoveNoteModalProps> = ({
   isOpen,
@@ -18,9 +19,9 @@ export const AddLoveNoteModal: React.FC<AddLoveNoteModalProps> = ({
 }) => {
   const { activeProfile, addLoveNote } = useApp();
 
-  const [author, setAuthor] = useState('Mama');
+  const [author, setAuthor] = useState<string>(APP_CONFIG.ui.loveNotes.defaultAuthor);
   const [stageLabel, setStageLabel] = useState(defaultStageLabel);
-  const [selectedEmoji, setSelectedEmoji] = useState('💖');
+  const [selectedEmoji, setSelectedEmoji] = useState<string>(APP_CONFIG.ui.loveNotes.defaultEmoji);
   const [content, setContent] = useState('');
 
   if (!isOpen || !activeProfile) return null;

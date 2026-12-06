@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import {
   FETAL_WEEK_DATA,
@@ -58,7 +59,10 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
   const ga = activeProfile
     ? calculateGestationalAgeWithSettings(activeProfile.dateOfEvent, formulaSettings)
     : { weeks: 28, days: 0, totalDays: 196, methodUsed: 'Naegele (280d)' };
-  const currentWeek = Math.max(4, Math.min(42, ga.weeks || 28));
+  const currentWeek = Math.max(
+    APP_CONFIG.clinical.fetal.minWeek,
+    Math.min(APP_CONFIG.clinical.fetal.maxWeek, ga.weeks || 28)
+  );
 
   const [selectedWeek, setSelectedWeek] = useState<number>(currentWeek);
 
@@ -110,7 +114,8 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
     const nextCount = kickCount + 1;
     setKickCount(nextCount);
 
-    if (nextCount === 10) {
+    const kickTarget = APP_CONFIG.clinical.fetal.kickCounterTarget;
+    if (nextCount === kickTarget) {
       setIsCounting(false);
       confetti({
         particleCount: 50,
@@ -122,9 +127,9 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
         date: new Date().toISOString().split('T')[0],
         startTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         durationSeconds: elapsedSeconds,
-        kicksCount: 10,
+        kicksCount: kickTarget,
         targetReached: true,
-        notes: kickNotes || 'Target of 10 kicks reached successfully.',
+        notes: kickNotes || `Target of ${kickTarget} kicks reached successfully.`,
       });
     }
   };
@@ -146,7 +151,7 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
     FETAL_WEEK_DATA.find((w) => w.week === selectedWeek) ||
     FETAL_WEEK_DATA[FETAL_WEEK_DATA.length - 1];
 
-  const daysUntilDue = Math.max(0, 280 - ga.totalDays);
+  const daysUntilDue = Math.max(0, APP_CONFIG.clinical.fetal.standardGestationDays - ga.totalDays);
 
   return (
     <div className="space-y-6">

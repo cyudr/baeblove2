@@ -5,6 +5,7 @@ import {
   formatAdaptiveAgeFromDays,
   parseCalendarDateUTC,
 } from '../../utils/ageCalculator';
+import { APP_CONFIG } from '../../appConfig';
 import { Activity, ArrowUpRight, Scale, Ruler } from 'lucide-react';
 
 interface GrowthVelocityCardProps {
@@ -43,7 +44,7 @@ export const GrowthVelocityCard: React.FC<GrowthVelocityCardProps> = ({
   const prevUtc = parseCalendarDateUTC(previous.date);
   const diffDays =
     latestUtc !== null && prevUtc !== null
-      ? Math.max(1, Math.round((latestUtc - prevUtc) / 86_400_000))
+      ? Math.max(1, Math.round((latestUtc - prevUtc) / APP_CONFIG.calendar.msPerDay))
       : Math.max(
           1,
           Math.round(

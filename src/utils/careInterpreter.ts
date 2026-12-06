@@ -1,3 +1,11 @@
+import {
+  APP_CONFIG,
+  type DailySpanOption,
+  type MilkFormulaConfig,
+  type MonthlySpanOption,
+  type RoutineChartGranularity,
+  type WeeklySpanOption,
+} from '../appConfig';
 import { calculatePercentile, UnitConverter } from '../data/growthStandards';
 import { getAllProfileNumericIds } from '../lib/entriesStorage';
 import {
@@ -7,6 +15,14 @@ import {
   parseCalendarDateUTC,
 } from './ageCalculator';
 import type { BabyMeasurement, ChildProfile, GrowthRecord, NoteRecord, RoutineRecord } from '../types';
+
+export type {
+  DailySpanOption,
+  MilkFormulaConfig,
+  MonthlySpanOption,
+  RoutineChartGranularity,
+  WeeklySpanOption,
+};
 
 export function doesRecordMatchProfile(
   record: { profile_id?: string | number | null; name?: string | null } | null | undefined,
@@ -298,35 +314,36 @@ export interface TempClassification {
 
 export function classifyTemperature(tempC: number): TempClassification {
   const f = Math.round(((tempC * 9) / 5 + 32) * 10) / 10;
+  const { lowMaxExclusive, normalMaxInclusive, feverMinInclusive } = APP_CONFIG.clinical.temperatureC;
 
-  if (tempC < 36.0) {
+  if (tempC < lowMaxExclusive) {
     return {
       severity: 'low',
       label: 'Low Temp',
-      guidance: 'Below normal infant range (36.0–37.4°C). Re-check temperature and ensure warm layering.',
+      guidance: `Below normal infant range (${lowMaxExclusive.toFixed(1)}–${normalMaxInclusive.toFixed(1)}°C). Re-check temperature and ensure warm layering.`,
       fahrenheit: f,
     };
   }
-  if (tempC <= 37.4) {
+  if (tempC <= normalMaxInclusive) {
     return {
       severity: 'normal',
       label: 'Normal',
-      guidance: 'Within healthy infant baseline temperature range (36.0–37.4°C).',
+      guidance: `Within healthy infant baseline temperature range (${lowMaxExclusive.toFixed(1)}–${normalMaxInclusive.toFixed(1)}°C).`,
       fahrenheit: f,
     };
   }
-  if (tempC < 38.0) {
+  if (tempC < feverMinInclusive) {
     return {
       severity: 'elevated',
       label: 'Mildly Elevated',
-      guidance: 'Borderline elevation (37.5–37.9°C). Re-check in 30–60 minutes and keep baby comfortably hydrated.',
+      guidance: `Borderline elevation (${(normalMaxInclusive + 0.1).toFixed(1)}–${(feverMinInclusive - 0.1).toFixed(1)}°C). Re-check in 30–60 minutes and keep baby comfortably hydrated.`,
       fahrenheit: f,
     };
   }
   return {
     severity: 'fever',
     label: 'Fever',
-    guidance: 'Temperature ≥ 38.0°C (100.4°F). Contact your pediatrician promptly, especially for infants under 3 months.',
+    guidance: `Temperature ≥ ${feverMinInclusive.toFixed(1)}°C (100.4°F). Contact your pediatrician promptly, especially for infants under 3 months.`,
     fahrenheit: f,
   };
 }
@@ -441,7 +458,9 @@ export function interpretGrowthTable(
   const tempValues = tempRows.map((r) => r.temperature as number);
   const minTempC = tempValues.length > 0 ? Math.min(...tempValues) : null;
   const maxTempC = tempValues.length > 0 ? Math.max(...tempValues) : null;
-  const feverEpisodes = tempValues.filter((t) => t >= 38.0).length;
+  const feverEpisodes = tempValues.filter(
+    (t) => t >= APP_CONFIG.clinical.temperatureC.feverMinInclusive
+  ).length;
 
   const insights: string[] = [];
 
@@ -535,21 +554,9 @@ export interface DailyRoutineBucket {
   totalDiapers: number;
 }
 
-export interface MilkFormulaConfig {
-  minMlPerKg: number;
-  maxMlPerKg: number;
-  feedsPerDay: number;
-  targetRangePct: number;
-}
+export const DEFAULT_MILK_FORMULA: MilkFormulaConfig = APP_CONFIG.feeding.defaultMilkFormula;
 
-export const DEFAULT_MILK_FORMULA: MilkFormulaConfig = {
-  minMlPerKg: 150,
-  maxMlPerKg: 200,
-  feedsPerDay: 6,
-  targetRangePct: 50,
-};
-
-export const MIN_MILK_TARGET_AGE_DAYS = 6;
+export const MIN_MILK_TARGET_AGE_DAYS = APP_CONFIG.feeding.minMilkTargetAgeDays;
 
 export function getAgeDaysOnDate(
   dateStr: string,
@@ -559,7 +566,7 @@ export function getAgeDaysOnDate(
   const dateUtc = parseCalendarDateUTC(dateStr);
   const birthUtc = parseCalendarDateUTC(birthDate);
   if (dateUtc === null || birthUtc === null) return null;
-  return Math.round((dateUtc - birthUtc) / 86_400_000);
+  return Math.round((dateUtc - birthUtc) / APP_CONFIG.calendar.msPerDay);
 }
 
 export function isMilkTargetEligibleOnDate(
@@ -596,10 +603,7 @@ export interface RoutineInterpretation {
   insights: string[];
 }
 
-export type RoutineChartGranularity = 'daily' | 'weekly' | 'monthly';
-export type DailySpanOption = 7 | 14 | 30 | 'all';
-export type WeeklySpanOption = 4 | 8 | 12 | 'all';
-export type MonthlySpanOption = 3 | 6 | 12 | 'all';
+
 
 export interface BoxPlotStats {
   count: number;
@@ -636,19 +640,9 @@ export function getRoutineRecordDate(record: RoutineRecord): string {
   return record.created_at.slice(0, 10);
 }
 
-export const STOOL_TYPE_OPTIONS = [
-  { code: 'M', label: 'M - Meconium' },
-  { code: 'G', label: 'G - Greenish' },
-  { code: 'GY', label: 'GY - Greenish Yellow' },
-  { code: 'Y', label: 'Y - Yellow' },
-] as const;
+export const STOOL_TYPE_OPTIONS = APP_CONFIG.diaper.stoolTypeOptions;
 
-export const FEEDING_METHOD_OPTIONS = [
-  { value: 'bottle', label: 'Bottle' },
-  { value: 'latch', label: 'Latch' },
-  { value: 'cup', label: 'Cup' },
-  { value: 'stringe', label: 'Stringe' },
-] as const;
+export const FEEDING_METHOD_OPTIONS = APP_CONFIG.feeding.methodOptions;
 
 export type FeedingMethodValue = (typeof FEEDING_METHOD_OPTIONS)[number]['value'];
 
@@ -728,7 +722,7 @@ export function normalizeRoutineTimeHHMM(raw: string | null | undefined): string
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 
-export const DEFAULT_DIAPER_LOAD = 'x1';
+export const DEFAULT_DIAPER_LOAD = APP_CONFIG.diaper.defaultLoad;
 
 export type StoolTypeCode = (typeof STOOL_TYPE_OPTIONS)[number]['code'];
 
@@ -927,7 +921,7 @@ function parseLocalDateYMD(ymd: string): Date {
   return new Date(y, m - 1, d, 12, 0, 0, 0);
 }
 
-export const FEED_SESSION_MERGE_GAP_MIN = 60;
+export const FEED_SESSION_MERGE_GAP_MIN = APP_CONFIG.feeding.sessionMergeGapMin;
 const FEED_SESSION_MERGE_GAP_MS = FEED_SESSION_MERGE_GAP_MIN * 60_000;
 
 export interface ClusteredFeedSession {
@@ -1675,10 +1669,11 @@ export function interpretRoutineTable(
   }
 
   if (todayBucket.totalDiapers > 0) {
+    const wetBenchmark = APP_CONFIG.diaper.dailyWetHydrationBenchmark;
     const hydrationNote =
-      effectiveWetCount >= 6
-        ? `Healthy hydration output (${effectiveWetCount}/6 wet + mixed diapers).`
-        : `Hydration output is ${effectiveWetCount}/6 wet + mixed diapers — continue monitoring toward the ≥6 wet + mixed/day benchmark.`;
+      effectiveWetCount >= wetBenchmark
+        ? `Healthy hydration output (${effectiveWetCount}/${wetBenchmark} wet + mixed diapers).`
+        : `Hydration output is ${effectiveWetCount}/${wetBenchmark} wet + mixed diapers — continue monitoring toward the ≥${wetBenchmark} wet + mixed/day benchmark.`;
     insights.push(
       `${hasToday ? 'Today' : focusDate}: ${todayBucket.totalDiapers} diaper change${todayBucket.totalDiapers === 1 ? '' : 's'} logged (${todayBucket.wetDiapers} wet, ${todayBucket.dirtyDiapers} dirty, ${todayBucket.mixedDiapers} mixed). ${hydrationNote}`
     );
@@ -1829,9 +1824,10 @@ export function computeNextFeedRecommendation(
   const latestSessionMs = latestSession.startMs;
   const latestSessionDate = new Date(latestSessionMs);
 
-  // Extract valid inter-feed intervals (60 min .. 10 hours)
+  // Extract valid inter-feed intervals (from APP_CONFIG.feeding.nextFeedPrediction)
+  const predCfg = APP_CONFIG.feeding.nextFeedPrediction;
   const MIN_INTERVAL_MIN = FEED_SESSION_MERGE_GAP_MIN;
-  const MAX_INTERVAL_MIN = 600;
+  const MAX_INTERVAL_MIN = predCfg.maxIntervalMin;
   const allIntervals: Array<{ startHour: number; diffMin: number; endMs: number }> = [];
 
   for (let i = 1; i < sessions.length; i++) {
@@ -1843,9 +1839,11 @@ export function computeNextFeedRecommendation(
     }
   }
 
-  const fourteenDaysMs = 14 * 86_400_000;
-  const recentWindow = allIntervals.filter((iv) => latestSessionMs - iv.endMs <= fourteenDaysMs);
-  const activePool = (recentWindow.length >= 3 ? recentWindow : allIntervals).slice(-30);
+  const recentWindowMs = predCfg.recentWindowDays * APP_CONFIG.calendar.msPerDay;
+  const recentWindow = allIntervals.filter((iv) => latestSessionMs - iv.endMs <= recentWindowMs);
+  const activePool = (
+    recentWindow.length >= predCfg.minTimeOfDaySamples ? recentWindow : allIntervals
+  ).slice(-predCfg.maxRecentIntervals);
 
   const safeFeedsPerDay =
     Number.isFinite(feedsPerDay) && feedsPerDay > 0
@@ -1868,13 +1866,15 @@ export function computeNextFeedRecommendation(
 
     const lastHour = latestSessionDate.getHours() + latestSessionDate.getMinutes() / 60;
     const sameWindow = activePool.filter(
-      (iv) => circularHourDistance(iv.startHour, lastHour) <= 3
+      (iv) => circularHourDistance(iv.startHour, lastHour) <= predCfg.timeOfDayWindowHours
     );
 
-    if (sameWindow.length >= 3) {
+    if (sameWindow.length >= predCfg.minTimeOfDaySamples) {
       const todSorted = sameWindow.map((iv) => iv.diffMin).sort((a, b) => a - b);
       const todMedian = interpolateQuantile(todSorted, 0.5);
-      rawRhythmMin = todMedian * 0.75 + overallMedian * 0.25;
+      rawRhythmMin =
+        todMedian * predCfg.timeOfDayMedianWeight +
+        overallMedian * (1 - predCfg.timeOfDayMedianWeight);
       sampleCount = sameWindow.length;
       rhythmSource = 'time-of-day';
     } else {
@@ -1892,7 +1892,12 @@ export function computeNextFeedRecommendation(
 
   // Blend observed past rhythm with the configured feed-count cadence (24h / feedsPerDay)
   // so that next-feed timing always reflects the feed count used for per-feed target volume.
-  const rhythmWeight = activePool.length >= 3 ? 0.65 : activePool.length > 0 ? 0.5 : 0;
+  const rhythmWeight =
+    activePool.length >= predCfg.minTimeOfDaySamples
+      ? predCfg.rhythmWeightHighSamples
+      : activePool.length > 0
+        ? predCfg.rhythmWeightLowSamples
+        : 0;
   const rawBaselineMin = rhythmWeight * rawRhythmMin + (1 - rhythmWeight) * rawCadenceMin;
   const baselineIntervalMin = Math.max(MIN_INTERVAL_MIN, Math.round(rawBaselineMin / 5) * 5);
 
@@ -1982,8 +1987,14 @@ export function computeNextFeedRecommendation(
     );
   }
 
-  const combinedRawAdj = Math.max(-50, Math.min(30, rawDailyGapAdjMin + rawLastFeedAdjMin));
-  const minSafeInterval = Math.min(baselineIntervalMin, Math.max(MIN_INTERVAL_MIN, 90));
+  const combinedRawAdj = Math.max(
+    predCfg.minAdjustmentMin,
+    Math.min(predCfg.maxAdjustmentMin, rawDailyGapAdjMin + rawLastFeedAdjMin)
+  );
+  const minSafeInterval = Math.min(
+    baselineIntervalMin,
+    Math.max(MIN_INTERVAL_MIN, predCfg.minSafeIntervalMin)
+  );
   const adjustedIntervalMin = Math.max(
     minSafeInterval,
     Math.min(MAX_INTERVAL_MIN, Math.round((baselineIntervalMin + combinedRawAdj) / 5) * 5)
@@ -2228,9 +2239,9 @@ export function buildDailyRoutineIntervalSummary(records: RoutineRecord[]): Rout
     return bucket;
   };
 
-  // Cluster feeds within 60 min into sessions anchored at session start
+  // Cluster feeds within configured gap into sessions anchored at session start
   const FEED_MIN_INTERVAL_MIN = FEED_SESSION_MERGE_GAP_MIN;
-  const FEED_MAX_INTERVAL_MIN = 18 * 60;
+  const FEED_MAX_INTERVAL_MIN = APP_CONFIG.feeding.intervalSummary.feedMaxIntervalMin;
   let latestFeedIntervalHours: number | null = null;
 
   const feedSessions = clusterFeedSessions(records).filter(
@@ -2249,10 +2260,10 @@ export function buildDailyRoutineIntervalSummary(records: RoutineRecord[]): Rout
     }
   }
 
-  // Diaper intervals: ignore near-duplicate (<5 min) timestamps, allow up to 24h
-  const DIAPER_CLUSTER_GAP_MS = 5 * 60_000;
-  const DIAPER_MIN_INTERVAL_MIN = 5;
-  const DIAPER_MAX_INTERVAL_MIN = 24 * 60;
+  // Diaper intervals: ignore near-duplicate timestamps within configured gap
+  const DIAPER_MIN_INTERVAL_MIN = APP_CONFIG.feeding.intervalSummary.diaperClusterGapMin;
+  const DIAPER_CLUSTER_GAP_MS = DIAPER_MIN_INTERVAL_MIN * 60_000;
+  const DIAPER_MAX_INTERVAL_MIN = APP_CONFIG.feeding.intervalSummary.diaperMaxIntervalMin;
   let latestDiaperIntervalHours: number | null = null;
 
   if (diaperTimestamps.length >= 2) {

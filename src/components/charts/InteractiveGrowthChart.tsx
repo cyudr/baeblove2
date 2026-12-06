@@ -27,11 +27,12 @@ import {
   getAgeAxisLabel,
   selectAutoAgeUnit,
 } from '../../utils/ageCalculator';
+import { APP_CONFIG } from '../../appConfig';
 import { Info, TrendingUp, Sliders, BookOpen, Calendar } from 'lucide-react';
 
 type GrowthZoomMode = 'auto' | 12 | 24 | 36;
 
-const DOMAIN_MAX_MONTHS = 36;
+const DOMAIN_MAX_MONTHS = APP_CONFIG.charts.growthDomainMaxMonths;
 const DOMAIN_MAX_DAYS = DOMAIN_MAX_MONTHS * DAYS_PER_MONTH;
 
 function interpolateWHOPoint(rawCurve: WHODataPoint[], month: number): WHODataPoint {
@@ -91,8 +92,8 @@ function zScoreFromWHOLMS(pt: WHODataPoint, weightKg: number): number {
 // Cole (1995) / Argyle (2003) log-age weight Z-score autocorrelation kernel for infants & toddlers:
 // r(t1, t2) = [(t1 + t0) / (t2 + t0)]^k, where t1 <= t2 in months, t0 = 1.0 mo, k = 0.42.
 // Matches Cole TJ, Arch Dis Child 1995;73(1):8-16 empirical infant weight correlations.
-const COLE_LOG_AGE_OFFSET_MONTHS = 1.0;
-const COLE_AUTOCORR_DECAY_K = 0.42;
+const COLE_LOG_AGE_OFFSET_MONTHS = APP_CONFIG.clinical.weightProjection.coleLogAgeOffsetMonths;
+const COLE_AUTOCORR_DECAY_K = APP_CONFIG.clinical.weightProjection.coleAutocorrDecayK;
 
 function coleWeightCorrelation(t1Months: number, t2Months: number): number {
   const a = Math.max(0, Math.min(t1Months, t2Months));
@@ -272,10 +273,10 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     return computeAutoZoomRange(sourceDays, {
       domainMin: 0,
       domainMax: DOMAIN_MAX_DAYS,
-      minSpan: 2,
+      minSpan: APP_CONFIG.charts.growthMinPinchSpanDays,
       emptyRange: [0, 12 * DAYS_PER_MONTH],
       singlePointAnchorAtOrigin: true,
-      singlePointFallbackSpan: 7,
+      singlePointFallbackSpan: APP_CONFIG.charts.growthSinglePointFallbackDays,
     });
   }, [zoomMode, metricDays, enrichedMeasurements]);
 
@@ -382,8 +383,15 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     const startWeight = lastObs.weightKg;
     const z1 = lastObs.zScore;
 
-    // Project forward within the visible domain (up to 6 months ahead, minimum 3 weeks)
-    const maxForwardDays = Math.max(21, Math.min(180, Math.max(totalObsSpan * 1.5, 45)));
+    // Project forward within the visible domain (configured via APP_CONFIG.clinical.weightProjection)
+    const projCfg = APP_CONFIG.clinical.weightProjection;
+    const maxForwardDays = Math.max(
+      projCfg.minForwardDays,
+      Math.min(
+        projCfg.maxForwardDays,
+        Math.max(totalObsSpan * projCfg.forwardSpanMultiplier, projCfg.defaultForwardDays)
+      )
+    );
     const endDay = Math.min(xMaxDays, DOMAIN_MAX_DAYS, startDay + maxForwardDays);
     if (endDay <= startDay + 0.5) return null;
 
@@ -392,7 +400,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     // With >= 2 longitudinal observations, channelZ smoothly reflects the child's established percentile channel.
     let channelZ = 0;
     if (obs.length >= 2) {
-      const recentObs = obs.filter((p) => startDay - p.day <= 180);
+      const recentObs = obs.filter((p) => startDay - p.day <= projCfg.recentLookbackDays);
       const pool = recentObs.length >= 2 ? recentObs : obs;
       let weightedZ = 0;
       let sumW = 0;
@@ -403,7 +411,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
         sumW += w;
       }
       const meanRecentZ = sumW > 0 ? weightedZ / sumW : z1;
-      const shrinkage = sumW / (sumW + 2.0);
+      const shrinkage = sumW / (sumW + projCfg.channelShrinkagePriorWeight);
       channelZ = shrinkage * meanRecentZ;
     }
 
@@ -818,7 +826,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     if (!svg) return;
 
     const usableW = width - padding.left - padding.right;
-    const MIN_PINCH_SPAN_DAYS = 2;
+    const MIN_PINCH_SPAN_DAYS = APP_CONFIG.charts.growthMinPinchSpanDays;
 
     const clientXToPlotRatio = (clientX: number): number => {
       const rect = svg.getBoundingClientRect();

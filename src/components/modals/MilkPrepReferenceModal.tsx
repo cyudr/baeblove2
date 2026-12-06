@@ -1,46 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Beaker, Scale, X } from 'lucide-react';
+import { APP_CONFIG } from '../../appConfig';
 
-interface ScoopPrepRow {
-  waterMl: number;
-  scoops: number;
-  powderG: number;
-  resultantMl: number;
-  note?: string;
-  caloriesKcal: number;
-}
-
-const STANDARD_SCOOP_ROWS: ScoopPrepRow[] = [
-  { waterMl: 30, scoops: 1, powderG: 4.4, resultantMl: 33.3, caloriesKcal: 22.0 },
-  { waterMl: 60, scoops: 2, powderG: 8.8, resultantMl: 66.7, caloriesKcal: 44.0 },
-  {
-    waterMl: 90,
-    scoops: 3,
-    powderG: 13.2,
-    resultantMl: 100.0,
-    note: 'exact on label',
-    caloriesKcal: 66.0,
-  },
-  { waterMl: 120, scoops: 4, powderG: 17.6, resultantMl: 133.3, caloriesKcal: 88.0 },
-  { waterMl: 150, scoops: 5, powderG: 22.0, resultantMl: 166.7, caloriesKcal: 110.0 },
-  {
-    waterMl: 180,
-    scoops: 6,
-    powderG: 26.4,
-    resultantMl: 200.0,
-    note: 'exact',
-    caloriesKcal: 132.0,
-  },
-  { waterMl: 210, scoops: 7, powderG: 30.8, resultantMl: 233.3, caloriesKcal: 154.0 },
-];
-
-// Tin ratio: 90 ml water + 13.2 g powder = 100 ml prepared (66.0 kcal)
-const WATER_ML_PER_ML = 0.9;
-const POWDER_G_PER_ML = 0.132;
-const KCAL_PER_ML = 0.66;
-const GRAMS_PER_SCOOP = 4.4;
-
-const PRESET_TARGET_VOLUMES = [50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 180, 200, 220];
+const MILK_PREP = APP_CONFIG.feeding.milkPrep;
+const STANDARD_SCOOP_ROWS = MILK_PREP.standardScoopRows;
+const WATER_ML_PER_ML = MILK_PREP.waterMlPerMl;
+const POWDER_G_PER_ML = MILK_PREP.powderGPerMl;
+const KCAL_PER_ML = MILK_PREP.kcalPerMl;
+const GRAMS_PER_SCOOP = MILK_PREP.gramsPerScoop;
+const PRESET_TARGET_VOLUMES = MILK_PREP.presetTargetVolumesMl;
 
 interface MilkPrepReferenceModalProps {
   isOpen: boolean;
@@ -56,7 +24,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
   const defaultTarget =
     recommendedFeedMl !== null && Number.isFinite(recommendedFeedMl) && recommendedFeedMl > 0
       ? Math.round(recommendedFeedMl)
-      : 100;
+      : MILK_PREP.defaultTargetVolumeMl;
 
   const [customTargetInput, setCustomTargetInput] = useState<string>(String(defaultTarget));
 
@@ -94,7 +62,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
   const parsedCustomTarget = useMemo(() => {
     const n = parseFloat(customTargetInput);
     if (!Number.isFinite(n) || n <= 0) return null;
-    return Math.min(500, n);
+    return Math.min(MILK_PREP.maxCustomVolumeMl, n);
   }, [customTargetInput]);
 
   const weighedRows = useMemo(() => {
@@ -102,8 +70,8 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
     if (
       recommendedFeedMl !== null &&
       Number.isFinite(recommendedFeedMl) &&
-      recommendedFeedMl >= 20 &&
-      recommendedFeedMl <= 350
+      recommendedFeedMl >= MILK_PREP.suggestedHighlightMinMl &&
+      recommendedFeedMl <= MILK_PREP.suggestedHighlightMaxMl
     ) {
       set.add(Math.round(recommendedFeedMl));
     }
@@ -286,8 +254,8 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                     <input
                       id="custom-milk-target-ml"
                       type="number"
-                      min="10"
-                      max="500"
+                      min={MILK_PREP.minCustomVolumeMl}
+                      max={MILK_PREP.maxCustomVolumeMl}
                       step="5"
                       value={customTargetInput}
                       onChange={(e) => setCustomTargetInput(e.target.value)}

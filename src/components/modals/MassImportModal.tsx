@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import {
   DEFAULT_DIAPER_LOAD,
@@ -46,7 +47,7 @@ import {
 export type MassImportTable = 'auto' | 'routine' | 'growth';
 type ImportSourceMode = 'tabular' | 'camera' | 'photo' | 'file';
 
-const DIAPER_PRESETS = ['Wet', 'Dirty', 'Mixed'] as const;
+const DIAPER_PRESETS = APP_CONFIG.diaper.presets;
 
 function tempBadgeClasses(severity: 'low' | 'normal' | 'elevated' | 'fever'): string {
   switch (severity) {
@@ -106,7 +107,7 @@ interface UploadedFileItem {
   binary?: BinaryAttachment;
 }
 
-const MAX_MULTI_FILES = 12;
+const MAX_MULTI_FILES = APP_CONFIG.ai.massImport.maxMultiFiles;
 
 interface MassImportModalProps {
   isOpen: boolean;
@@ -166,8 +167,8 @@ function createEmptyGrowthRow(defaultDate: string, defaultLogger: string, idx = 
   };
 }
 
-const IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
-const BINARY_FILE_MIMES = new Set(['application/pdf', ...IMAGE_MIMES]);
+const IMAGE_MIMES = new Set<string>(APP_CONFIG.ai.massImport.imageMimeTypes);
+const BINARY_FILE_MIMES = new Set<string>(APP_CONFIG.ai.massImport.binaryMimeTypes);
 
 // ============================================================================
 // Mass Import Gemini Prompts, Schemas, Normalizers & DB Duplicate Detection
@@ -1418,7 +1419,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
         attachments: attachmentsToSend,
       });
 
-      const response = await fetch('/api/gemini', {
+      const response = await fetch(APP_CONFIG.ai.geminiEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(geminiRequestBody),
@@ -1452,7 +1453,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
           apiPayload.error ||
             (plainDetail
               ? `Gemini analysis failed (HTTP ${response.status}): ${plainDetail}`
-              : `Gemini analysis failed (HTTP ${response.status}). Check /api/health to verify API connectivity.`)
+              : `Gemini analysis failed (HTTP ${response.status}). Check ${APP_CONFIG.ai.healthEndpoint} to verify API connectivity.`)
         );
         return;
       }

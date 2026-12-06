@@ -10,6 +10,7 @@ import {
   UnitConverter,
 } from '../../data/growthStandards';
 import { DEFAULT_MILK_FORMULA, MIN_MILK_TARGET_AGE_DAYS } from '../../utils/careInterpreter';
+import { DAYS_PER_MONTH } from '../../utils/ageCalculator';
 import {
   FetalFormulaId,
   GestationalMethodId,
@@ -187,7 +188,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
       ? calculatePercentile(parsedBabyHc, parsedBabyAge, 'headCircumference', babySandboxGender)
       : null;
 
-  const babySandboxAgeDays = parsedBabyAge * 30.4375;
+  const babySandboxAgeDays = parsedBabyAge * DAYS_PER_MONTH;
   const isSandboxMilkTargetEligible = babySandboxAgeDays >= MIN_MILK_TARGET_AGE_DAYS;
 
   const milkMinMl =

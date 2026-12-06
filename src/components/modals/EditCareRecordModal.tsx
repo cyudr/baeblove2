@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Droplets, Scale, X } from 'lucide-react';
+import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import {
   DEFAULT_DIAPER_LOAD,
@@ -16,7 +17,7 @@ import { DiaperLoadControl } from '../common/DiaperLoadControl';
 import { FeedingMethodSelect } from '../common/FeedingMethodSelect';
 import type { GrowthRecord, RoutineRecord } from '../../types';
 
-const DIAPER_PRESETS = ['Wet', 'Dirty', 'Mixed'] as const;
+const DIAPER_PRESETS = APP_CONFIG.diaper.presets;
 
 interface EditCareRecordModalProps {
   growthRecord: GrowthRecord | null;

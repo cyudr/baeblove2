@@ -12,6 +12,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import { EditAuthModal } from './EditAuthModal';
 import {
@@ -74,7 +75,7 @@ interface GrowthSuggestion {
 
 type OptimizationSuggestion = RoutineSuggestion | GrowthSuggestion;
 
-const BATCH_SIZE = 45;
+const BATCH_SIZE = APP_CONFIG.ai.optimizeHistory.batchSize;
 
 const OPTIMIZE_RESPONSE_SCHEMA = {
   type: 'OBJECT',
@@ -628,7 +629,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
           '\nReturn ONLY rows that benefit from a real improvement.',
         ].join('\n');
 
-        const response = await fetch('/api/gemini', {
+        const response = await fetch(APP_CONFIG.ai.geminiEndpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -636,7 +637,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
             systemInstruction: OPTIMIZE_SYSTEM_INSTRUCTION,
             responseMimeType: 'application/json',
             responseSchema: OPTIMIZE_RESPONSE_SCHEMA,
-            thinkingLevel: 'LOW',
+            thinkingLevel: APP_CONFIG.ai.optimizeHistory.thinkingLevel,
           }),
         });
 

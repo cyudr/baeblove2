@@ -1,0 +1,462 @@
+/**
+ * ============================================================================
+ * BaeLove Centralized Application Settings & Configuration (`src/appConfig.ts`)
+ * ============================================================================
+ *
+ * Single source of truth for all configurable constants, clinical thresholds,
+ * formula defaults, chart domains, storage/sync parameters, AI/import limits,
+ * and UI presets across the frontend codebase.
+ *
+ * Organisation:
+ *   1. UI & Theme Preferences          (`APP_CONFIG.ui`)
+ *   2. Authentication & Cookies        (`APP_CONFIG.auth`)
+ *   3. Database, Storage & Sync        (`APP_CONFIG.storage`)
+ *   4. Calendar & Age Axis Rules       (`APP_CONFIG.calendar`)
+ *   5. Feeding, Milk Targets & Prep    (`APP_CONFIG.feeding`)
+ *   6. Diaper, Hydration & Stool       (`APP_CONFIG.diaper`)
+ *   7. Clinical, Temperature & Fetal   (`APP_CONFIG.clinical`)
+ *   8. Charts, Zoom & Trend Spans      (`APP_CONFIG.charts`)
+ *   9. AI Assistant & Mass Import      (`APP_CONFIG.ai`)
+ */
+
+import type { FormulaSettings, UnitSystem } from './types';
+
+// ----------------------------------------------------------------------------
+// Shared Configuration Types
+// ----------------------------------------------------------------------------
+
+export interface MilkFormulaConfig {
+  /** Lower bound of recommended daily milk intake in mL per kg body weight. */
+  minMlPerKg: number;
+  /** Upper bound of recommended daily milk intake in mL per kg body weight. */
+  maxMlPerKg: number;
+  /** Target number of feeding sessions per day used for per-feed volume & cadence. */
+  feedsPerDay: number;
+  /** Target position within [minMlPerKg, maxMlPerKg] as a percentage (0–100). */
+  targetRangePct: number;
+}
+
+export interface ScoopPrepRow {
+  /** Cooled boiled water volume in mL. */
+  waterMl: number;
+  /** Number of level scoops. */
+  scoops: number;
+  /** Total powder weight in grams. */
+  powderG: number;
+  /** Resulting prepared milk volume in mL. */
+  resultantMl: number;
+  /** Optional label verification note (e.g. "exact on label"). */
+  note?: string;
+  /** Exact caloric content in kcal. */
+  caloriesKcal: number;
+}
+
+export type RoutineChartGranularity = 'daily' | 'weekly' | 'monthly';
+export type DailySpanOption = 7 | 14 | 30 | 'all';
+export type WeeklySpanOption = 4 | 8 | 12 | 'all';
+export type MonthlySpanOption = 3 | 6 | 12 | 'all';
+
+// ----------------------------------------------------------------------------
+// Master Configuration Object
+// ----------------------------------------------------------------------------
+
+export const APP_CONFIG = {
+  // ==========================================================================
+  // 1. UI & THEME PREFERENCES
+  // ==========================================================================
+  ui: {
+    /** Default measurement display system ('metric' = kg/cm/°C, 'imperial' = lb/in/°F). */
+    defaultUnitSystem: 'metric' as UnitSystem,
+
+    /** Local clock schedule for automatic Light / Dark theme switching. */
+    themeSchedule: {
+      /** Local hour (0–23, inclusive) when automatic Light mode starts (06:00). */
+      dayStartHour: 6,
+      /** Local hour (0–23, inclusive) when automatic Dark mode starts (19:00). */
+      nightStartHour: 19,
+      /** Interval (ms) to re-check local time while the app stays open (1 minute). */
+      pollIntervalMs: 60_000,
+    },
+
+    /** Responsive viewport breakpoints and fluid scale-factor bounds (`useViewportArea`). */
+    viewport: {
+      ssrFallbackWidth: 1200,
+      ssrFallbackHeight: 800,
+      mobileMaxPx: 768,
+      tabletMaxPx: 1024,
+      compactMaxWidthPx: 640,
+      compactMaxHeightPx: 680,
+      laptopMaxPx: 1440,
+      desktopMaxPx: 1920,
+      scaleReferenceWidthPx: 1280,
+      minScaleFactor: 0.88,
+      maxScaleFactor: 1.05,
+    },
+
+    /** Preset emojis & defaults for the Love Notes modal. */
+    loveNotes: {
+      emojiOptions: ['💖', '🌟', '✨', '🌱', '🧸', '🌈', '🥑', '🌙', '☀️', '🦋'] as const,
+      defaultAuthor: 'Mama' as string,
+      defaultEmoji: '💖' as string,
+    },
+  },
+
+  // ==========================================================================
+  // 2. AUTHENTICATION & COOKIES
+  // ==========================================================================
+  auth: {
+    /** Browser cookie name storing site-wide password gate unlock state. */
+    cookieName: 'bae_site_authenticated',
+    /** Number of days the authenticated site session cookie remains valid. */
+    sessionDurationDays: 30 as number,
+    /** Default expiration in days for general helper cookies (`cookieUtils`). */
+    defaultCookieDays: 365 as number,
+    /** Fallback confirmation words accepted for profile deletion when no `bae_Key` env var is set. */
+    deleteFallbackKeywords: ['DELETE', 'confirm'] as const,
+  },
+
+  // ==========================================================================
+  // 3. DATABASE, STORAGE & SYNC
+  // ==========================================================================
+  storage: {
+    /** Supabase table identifiers. */
+    tables: {
+      entries: 'entries' as const,
+      growth: 'growth' as const,
+      routine: 'routine' as const,
+      notes: 'notes' as const,
+    },
+    /** Maximum rows fetched per PostgREST paginated range request. */
+    pageSize: 1000,
+    /** Supabase Realtime client throttle (events per second). */
+    realtimeEventsPerSecond: 10,
+    /** Minimum interval (ms) between automatic visibility/focus background resyncs (20s). */
+    autoSyncThrottleMs: 20_000,
+  },
+
+  // ==========================================================================
+  // 4. CALENDAR & AGE AXIS RULES
+  // ==========================================================================
+  calendar: {
+    daysPerWeek: 7,
+    /** WHO clinical average month length: 365.25 / 12. */
+    daysPerMonth: 30.4375,
+    daysPerYear: 365.25,
+    msPerDay: 86_400_000,
+
+    /** Automatic X-axis unit selection thresholds (`selectAutoAgeUnit`). */
+    autoAgeAxisThresholds: {
+      daysMaxAge: 35,
+      daysMaxSpan: 24,
+      daysSpanMaxAge: 56,
+      weeksMaxAge: 140,
+      weeksMaxSpan: 84,
+      weeksSpanMaxAge: 210,
+      monthsMaxYears: 2,
+    },
+
+    /** Adaptive age string formatting cutoffs (`formatAdaptiveAgeFromDays`). */
+    adaptiveAgeLabelThresholds: {
+      /** Under 4 weeks (1–27 days) -> display in days. */
+      daysMaxExclusive: 28,
+      /** 4–16 weeks (28–111 days) -> display in weeks + days. */
+      weeksMaxExclusive: 112,
+      /** Under 2 years -> display in months + days; 2+ years -> years + months. */
+      monthsMaxYears: 2,
+    },
+  },
+
+  // ==========================================================================
+  // 5. FEEDING, MILK TARGETS & FORMULA PREPARATION
+  // ==========================================================================
+  feeding: {
+    /** Default weight-based daily milk intake formula parameters. */
+    defaultMilkFormula: {
+      minMlPerKg: 150,
+      maxMlPerKg: 200,
+      feedsPerDay: 6,
+      targetRangePct: 50,
+    } as MilkFormulaConfig,
+
+    /** Minimum infant age in days before weight-based milk intake targets apply (Day 6+). */
+    minMilkTargetAgeDays: 6,
+
+    /**
+     * Global feed-session merging gap (minutes).
+     * Consecutive feed records logged within <= 60 minutes are counted and summed
+     * as a single feeding session across all charts, averages, counts, and predictions.
+     */
+    sessionMergeGapMin: 60,
+
+    /** Next-feed timing recommendation & rhythm-blending model parameters. */
+    nextFeedPrediction: {
+      /** Upper bound for valid inter-feed rhythm intervals (10 hours). */
+      maxIntervalMin: 600,
+      /** Rolling lookback window (days) prioritized for observed feeding rhythm. */
+      recentWindowDays: 14,
+      /** Maximum number of recent inter-feed intervals included in rhythm median. */
+      maxRecentIntervals: 30,
+      /** Circular hour window (+/- hours) for time-of-day matched rhythm median. */
+      timeOfDayWindowHours: 3,
+      /** Minimum samples required in the time-of-day window to apply time-of-day weighting. */
+      minTimeOfDaySamples: 3,
+      /** Blend weight for time-of-day median vs overall median when enough samples exist. */
+      timeOfDayMedianWeight: 0.75,
+      /** Blend weight for observed rhythm vs configured `feedsPerDay` cadence (>= 3 samples). */
+      rhythmWeightHighSamples: 0.65,
+      /** Blend weight for observed rhythm vs configured `feedsPerDay` cadence (1–2 samples). */
+      rhythmWeightLowSamples: 0.5,
+      /** Floor for safe adjusted feeding interval (minutes). */
+      minSafeIntervalMin: 90,
+      /** Lower clamp (minutes) for combined daily-gap + last-feed timing adjustment. */
+      minAdjustmentMin: -50,
+      /** Upper clamp (minutes) for combined daily-gap + last-feed timing adjustment. */
+      maxAdjustmentMin: 30,
+      /**
+       * Ratio threshold to absorb a small trailing remainder into the final projected feed slice
+       * on the Intake vs Recommended horizontal bar (<= 120% of one per-feed target).
+       */
+      projectedRemainderAbsorbRatio: 1.2,
+      /** Maximum projected feed slices rendered on a single day bar. */
+      maxProjectedSlices: 24,
+    },
+
+    /** Interval trend chart bounds (Feeding & Diaper interval box plots). */
+    intervalSummary: {
+      /** Maximum inter-feed interval included in interval summaries (18 hours). */
+      feedMaxIntervalMin: 18 * 60,
+      /** Near-duplicate diaper timestamps within this gap (min) are merged as one change. */
+      diaperClusterGapMin: 5,
+      /** Maximum inter-diaper interval included in interval summaries (24 hours). */
+      diaperMaxIntervalMin: 24 * 60,
+    },
+
+    /** Standardized feeding method dropdown options. */
+    methodOptions: [
+      { value: 'bottle', label: 'Bottle' },
+      { value: 'latch', label: 'Latch' },
+      { value: 'cup', label: 'Cup' },
+      { value: 'stringe', label: 'Stringe' },
+    ] as const,
+
+    /** Formula tin scoop & weighed exact-volume preparation reference settings. */
+    milkPrep: {
+      /** Verified tin ratio: 90 ml water + 13.2 g powder = 100 ml prepared (66.0 kcal). */
+      waterMlPerMl: 0.9,
+      powderGPerMl: 0.132,
+      kcalPerMl: 0.66,
+      gramsPerScoop: 4.4,
+      defaultTargetVolumeMl: 100,
+      minCustomVolumeMl: 10,
+      maxCustomVolumeMl: 500,
+      suggestedHighlightMinMl: 20,
+      suggestedHighlightMaxMl: 350,
+      presetTargetVolumesMl: [50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 180, 200, 220] as const,
+      standardScoopRows: [
+        { waterMl: 30, scoops: 1, powderG: 4.4, resultantMl: 33.3, caloriesKcal: 22.0 },
+        { waterMl: 60, scoops: 2, powderG: 8.8, resultantMl: 66.7, caloriesKcal: 44.0 },
+        {
+          waterMl: 90,
+          scoops: 3,
+          powderG: 13.2,
+          resultantMl: 100.0,
+          note: 'exact on label',
+          caloriesKcal: 66.0,
+        },
+        { waterMl: 120, scoops: 4, powderG: 17.6, resultantMl: 133.3, caloriesKcal: 88.0 },
+        { waterMl: 150, scoops: 5, powderG: 22.0, resultantMl: 166.7, caloriesKcal: 110.0 },
+        {
+          waterMl: 180,
+          scoops: 6,
+          powderG: 26.4,
+          resultantMl: 200.0,
+          note: 'exact',
+          caloriesKcal: 132.0,
+        },
+        { waterMl: 210, scoops: 7, powderG: 30.8, resultantMl: 233.3, caloriesKcal: 154.0 },
+      ] as readonly ScoopPrepRow[],
+    },
+  },
+
+  // ==========================================================================
+  // 6. DIAPER, HYDRATION & STOOL
+  // ==========================================================================
+  diaper: {
+    /** Default diaper load multiplier for newly created logs. */
+    defaultLoad: 'x1' as string,
+    /** Quick-select diaper type preset buttons. */
+    presets: ['Wet', 'Dirty', 'Mixed'] as const,
+    /** Pediatric hydration benchmark: minimum healthy wet + mixed diapers per day. */
+    dailyWetHydrationBenchmark: 6,
+    /** Standardized infant stool color codes. */
+    stoolTypeOptions: [
+      { code: 'M', label: 'M - Meconium' },
+      { code: 'G', label: 'G - Greenish' },
+      { code: 'GY', label: 'GY - Greenish Yellow' },
+      { code: 'Y', label: 'Y - Yellow' },
+    ] as const,
+  },
+
+  // ==========================================================================
+  // 7. CLINICAL, TEMPERATURE, FETAL & GROWTH PROJECTION
+  // ==========================================================================
+  clinical: {
+    /** Infant body temperature severity thresholds (°C). */
+    temperatureC: {
+      /** Strictly below this value -> Low Temp (< 36.0°C). */
+      lowMaxExclusive: 36.0,
+      /** Up to and including this value -> Normal (36.0–37.4°C). */
+      normalMaxInclusive: 37.4,
+      /** At or above this value -> Fever (>= 38.0°C / 100.4°F); between normal & fever -> Mildly Elevated. */
+      feverMinInclusive: 38.0,
+    },
+
+    /** Default biometric & gestational formula settings (`AppContext` & `formulaSources`). */
+    defaultFormulaSettings: {
+      fetalEfwFormula: 'hadlock4',
+      gestationalMethod: 'naegele',
+      customGestationalDays: 280,
+      growthStandard: 'who',
+      customFormula: {
+        name: 'Custom Clinic Fit',
+        equationDescription: 'Custom polynomial fit for EFW',
+        baseIntercept: 1.35,
+        acCoeff: 0.042,
+        flCoeff: 0.174,
+        hcCoeff: 0.006,
+        bpdCoeff: 0.0006,
+        acFlInteractionCoeff: -0.0038,
+      },
+    } as FormulaSettings,
+
+    /** Fetal pregnancy & kick-counter clinical defaults. */
+    fetal: {
+      standardGestationDays: 280,
+      minWeek: 4,
+      maxWeek: 42,
+      /** Standard ACOG "Count to 10" kick-counting session target. */
+      kickCounterTarget: 10,
+    },
+
+    /**
+     * Cole (1995) Conditional WHO 2006 LMS weight-projection parameters
+     * (`InteractiveGrowthChart`): r(t1, t2) = [(t1 + t0) / (t2 + t0)]^k.
+     */
+    weightProjection: {
+      coleLogAgeOffsetMonths: 1.0,
+      coleAutocorrDecayK: 0.42,
+      minForwardDays: 21,
+      maxForwardDays: 180,
+      defaultForwardDays: 45,
+      forwardSpanMultiplier: 1.5,
+      recentLookbackDays: 180,
+      channelShrinkagePriorWeight: 2.0,
+    },
+  },
+
+  // ==========================================================================
+  // 8. CHARTS, ZOOM & TREND SPANS
+  // ==========================================================================
+  charts: {
+    /** Maximum baby growth chart age domain in months (0–36 months WHO curve). */
+    growthDomainMaxMonths: 36,
+    /** Minimum X-axis zoom span (days) when pinching/zooming baby growth charts. */
+    growthMinPinchSpanDays: 2,
+    /** Single-point auto-zoom fallback span (days) for baby growth charts. */
+    growthSinglePointFallbackDays: 7,
+    /** Minimum X-axis zoom span (weeks) when pinching/zooming fetal biometric charts. */
+    fetalMinPinchSpanWeeks: 2,
+    /** Single-point auto-zoom fallback span (weeks) for fetal biometric charts. */
+    fetalSinglePointFallbackWeeks: 6,
+    /** Auto-zoom multiplier relative to available data span (2 = 200% of data range). */
+    autoZoomRangeMultiplier: 2,
+
+    /** Routine trend chart span & granularity selector options. */
+    routineSpans: {
+      daily: [
+        { value: 7 as DailySpanOption, label: '7D' },
+        { value: 14 as DailySpanOption, label: '14D' },
+        { value: 30 as DailySpanOption, label: '30D' },
+        { value: 'all' as DailySpanOption, label: 'All' },
+      ],
+      weekly: [
+        { value: 4 as WeeklySpanOption, label: '4W' },
+        { value: 8 as WeeklySpanOption, label: '8W' },
+        { value: 12 as WeeklySpanOption, label: '12W' },
+        { value: 'all' as WeeklySpanOption, label: 'All' },
+      ],
+      monthly: [
+        { value: 3 as MonthlySpanOption, label: '3M' },
+        { value: 6 as MonthlySpanOption, label: '6M' },
+        { value: 12 as MonthlySpanOption, label: '12M' },
+        { value: 'all' as MonthlySpanOption, label: 'All' },
+      ],
+      granularity: [
+        { value: 'daily' as RoutineChartGranularity, label: 'Daily' },
+        { value: 'weekly' as RoutineChartGranularity, label: 'Weekly' },
+        { value: 'monthly' as RoutineChartGranularity, label: 'Monthly' },
+      ],
+    },
+
+    /** Milk Intake horizontal progress bar label spacing thresholds. */
+    milkIntakeBar: {
+      /** Minimum percentage separation between adjacent top/bottom time labels. */
+      timeLabelMinGapPct: 13,
+      /** Minimum slice width (%) required to print the unit-free volume label inside the bar. */
+      insideVolumeMinWidthPct: 5.5,
+    },
+  },
+
+  // ==========================================================================
+  // 9. AI ASSISTANT, MASS IMPORT & HISTORY OPTIMIZATION
+  // ==========================================================================
+  ai: {
+    /** Server-side proxy endpoint for Gemini requests. */
+    geminiEndpoint: '/api/gemini',
+    /** Server-side health check endpoint. */
+    healthEndpoint: '/api/health',
+
+    /** History cleanup / optimization batching parameters (`OptimizeHistoryModal`). */
+    optimizeHistory: {
+      batchSize: 45,
+      thinkingLevel: 'LOW' as const,
+    },
+
+    /** Multi-file & photo recognition limits (`MassImportModal`). */
+    massImport: {
+      maxMultiFiles: 12,
+      imageMimeTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const,
+      binaryMimeTypes: [
+        'application/pdf',
+        'image/png',
+        'image/jpeg',
+        'image/webp',
+        'image/gif',
+      ] as const,
+    },
+
+    /** Maximum recent rows serialized into Gemini chat context (`geminiContextBuilder`). */
+    contextLimits: {
+      maxGrowthRows: 40,
+      maxClinicalMeasurements: 25,
+      maxRoutineRows: 60,
+      maxNotes: 10,
+    },
+
+    /** Suggested quick-start questions shown in the Ask Gemini modal. */
+    starterPrompts: {
+      growth: [
+        'Summarize recent weight & length trends and WHO percentiles.',
+        'How is the daily weight gain rate (g/day) looking?',
+        'Review recent temperature logs and any patterns to watch.',
+        'Compare growth progress with recent feeding intake.',
+      ],
+      routine: [
+        "Summarize today's milk intake vs recommended daily target.",
+        'Review recent diaper output and stool color patterns.',
+        'How do feeding volumes and durations trend over recent days?',
+        'Is feeding intake aligning well with recent weight gain?',
+      ],
+    },
+  },
+} as const;

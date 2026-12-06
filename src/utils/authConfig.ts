@@ -1,9 +1,10 @@
+import { APP_CONFIG } from '../appConfig';
 import { getCookie, setCookie, deleteCookie } from './cookieUtils';
 
 declare const __BAEPASS_KEY__: string | undefined;
 declare const __BAE_KEYS__: Record<string, string> | undefined;
 
-export const AUTH_COOKIE_NAME = 'bae_site_authenticated';
+export const AUTH_COOKIE_NAME = APP_CONFIG.auth.cookieName;
 
 /**
  * Checks whether password protection is enabled (1) or disabled (0).
@@ -102,7 +103,7 @@ export function isUserAuthenticated(): boolean {
  * Marks the user as authenticated in browser cookies (valid for 30 days).
  */
 export function authenticateUser(): void {
-  setCookie(AUTH_COOKIE_NAME, '1', 30);
+  setCookie(AUTH_COOKIE_NAME, '1', APP_CONFIG.auth.sessionDurationDays);
 }
 
 /**
@@ -157,7 +158,12 @@ export function verifyDeletionPassword(attempt: string): { isValid: boolean; err
   }
 
   // Fallback when no bae_Key passwords are set in env
-  if (clean.toUpperCase() === 'DELETE' || clean.toLowerCase() === 'confirm') {
+  const normalizedClean = clean.toLowerCase();
+  if (
+    APP_CONFIG.auth.deleteFallbackKeywords.some(
+      (kw) => kw.toLowerCase() === normalizedClean
+    )
+  ) {
     return { isValid: true };
   }
 

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import { UnitConverter } from '../../data/growthStandards';
 import {
@@ -52,7 +53,7 @@ import {
   Beaker,
 } from 'lucide-react';
 
-const DIAPER_PRESETS = ['Wet', 'Dirty', 'Mixed'] as const;
+const DIAPER_PRESETS = APP_CONFIG.diaper.presets;
 
 function getCurrentDateStr(): string {
   const now = new Date();

@@ -1,9 +1,10 @@
+import { APP_CONFIG } from '../appConfig';
 import { formatCompactNumber } from './chartZoom';
 
-export const DAYS_PER_WEEK = 7;
-export const DAYS_PER_MONTH = 30.4375; // 365.25 / 12 (WHO clinical average month)
-export const DAYS_PER_YEAR = 365.25;
-export const WEEKS_PER_MONTH = DAYS_PER_MONTH / DAYS_PER_WEEK; // 4.3482142857...
+export const DAYS_PER_WEEK = APP_CONFIG.calendar.daysPerWeek;
+export const DAYS_PER_MONTH = APP_CONFIG.calendar.daysPerMonth;
+export const DAYS_PER_YEAR = APP_CONFIG.calendar.daysPerYear;
+export const WEEKS_PER_MONTH = DAYS_PER_MONTH / DAYS_PER_WEEK;
 
 export type AgeAxisUnit = 'days' | 'weeks' | 'months' | 'years';
 export type AgeAxisScaleMode = 'auto' | AgeAxisUnit;
@@ -65,7 +66,7 @@ export function computeExactAgeFromBirth(
   const recordUtc = parseCalendarDateUTC(recordDateStr ?? getLocalTodayDateStr());
   if (birthUtc === null || recordUtc === null) return null;
 
-  const rawDays = Math.round((recordUtc - birthUtc) / 86_400_000);
+  const rawDays = Math.round((recordUtc - birthUtc) / APP_CONFIG.calendar.msPerDay);
   const totalDays = Math.max(0, rawDays);
 
   const birthDate = new Date(birthUtc);
@@ -146,14 +147,15 @@ export function ageUnitToDays(value: number, unit: AgeAxisUnit): number {
 export function selectAutoAgeUnit(maxDays: number, spanDays?: number): AgeAxisUnit {
   const safeMax = Math.max(0, maxDays);
   const safeSpan = spanDays !== undefined ? Math.max(0, spanDays) : safeMax;
+  const t = APP_CONFIG.calendar.autoAgeAxisThresholds;
 
-  if (safeMax <= 35 || (safeSpan <= 24 && safeMax <= 56)) {
+  if (safeMax <= t.daysMaxAge || (safeSpan <= t.daysMaxSpan && safeMax <= t.daysSpanMaxAge)) {
     return 'days';
   }
-  if (safeMax <= 140 || (safeSpan <= 84 && safeMax <= 210)) {
+  if (safeMax <= t.weeksMaxAge || (safeSpan <= t.weeksMaxSpan && safeMax <= t.weeksSpanMaxAge)) {
     return 'weeks';
   }
-  if (safeMax <= DAYS_PER_YEAR * 2) {
+  if (safeMax <= DAYS_PER_YEAR * t.monthsMaxYears) {
     return 'months';
   }
   return 'years';
@@ -234,13 +236,13 @@ export function formatAdaptiveAgeFromDays(
   }
 
   // Under 4 weeks (1 – 27 days) -> Days
-  if (safeDays < 28) {
+  if (safeDays < APP_CONFIG.calendar.adaptiveAgeLabelThresholds.daysMaxExclusive) {
     const d = Number.isInteger(safeDays) ? String(safeDays) : formatCompactNumber(safeDays, 1);
     return compact ? `${d}d` : `${d} ${Number(d) === 1 ? 'day' : 'days'}`;
   }
 
   // 4 weeks to ~16 weeks (28 – 111 days) -> Weeks + Days
-  if (safeDays < 112) {
+  if (safeDays < APP_CONFIG.calendar.adaptiveAgeLabelThresholds.weeksMaxExclusive) {
     const wholeWeeks = Math.floor(safeDays / DAYS_PER_WEEK);
     const remDays = Math.round(safeDays - wholeWeeks * DAYS_PER_WEEK);
     if (remDays === 7) {
@@ -253,7 +255,7 @@ export function formatAdaptiveAgeFromDays(
   }
 
   // ~4 months to < 2 years -> Months (+ days when exact calendar dates known)
-  if (safeDays < DAYS_PER_YEAR * 2) {
+  if (safeDays < DAYS_PER_YEAR * APP_CONFIG.calendar.adaptiveAgeLabelThresholds.monthsMaxYears) {
     if (exactCal) {
       const totalCalMonths = exactCal.calendarYears * 12 + exactCal.calendarMonths;
       if (exactCal.calendarDays === 0) {

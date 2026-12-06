@@ -1,9 +1,10 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { APP_CONFIG } from '../appConfig';
 
-export const ENTRIES_TABLE = 'entries' as const;
-export const GROWTH_TABLE = 'growth' as const;
-export const ROUTINE_TABLE = 'routine' as const;
-export const NOTES_TABLE = 'notes' as const;
+export const ENTRIES_TABLE = APP_CONFIG.storage.tables.entries;
+export const GROWTH_TABLE = APP_CONFIG.storage.tables.growth;
+export const ROUTINE_TABLE = APP_CONFIG.storage.tables.routine;
+export const NOTES_TABLE = APP_CONFIG.storage.tables.notes;
 
 function stripWrappingQuotes(value: string | undefined): string {
   if (!value) return '';
@@ -64,7 +65,7 @@ export const supabase: SupabaseClient | null = hasValidConfig
   ? createClient(supabaseUrl, supabaseKey, {
       realtime: {
         params: {
-          eventsPerSecond: 10,
+          eventsPerSecond: APP_CONFIG.storage.realtimeEventsPerSecond,
         },
       },
     })

@@ -17,6 +17,7 @@ import {
   NoteRecord,
   NewNoteRecordInput,
 } from '../types';
+import { APP_CONFIG } from '../appConfig';
 import { DEFAULT_FORMULA_SETTINGS } from '../data/formulaSources';
 import { computeExactAgeFromBirth } from '../utils/ageCalculator';
 import {
@@ -67,8 +68,8 @@ import {
 
 export function getSystemOrTimeTheme(): ThemeMode {
   const hour = new Date().getHours();
-  // Daytime is 6:00 AM (06:00) to 6:59 PM (18:59). Nighttime is 7:00 PM (19:00) to 5:59 AM.
-  return hour >= 6 && hour < 19 ? 'light' : 'dark';
+  const { dayStartHour, nightStartHour } = APP_CONFIG.ui.themeSchedule;
+  return hour >= dayStartHour && hour < nightStartHour ? 'light' : 'dark';
 }
 
 interface AppContextType {
@@ -267,7 +268,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const theme: ThemeMode = themeOverride ?? systemOrTimeTheme;
   const isThemeOverridden = themeOverride !== null;
 
-  const [unitSystem, setUnitSystemState] = useState<UnitSystem>('metric');
+  const [unitSystem, setUnitSystemState] = useState<UnitSystem>(APP_CONFIG.ui.defaultUnitSystem);
   const [formulaSettings, setFormulaSettings] = useState<FormulaSettings>(DEFAULT_FORMULA_SETTINGS);
   const [babyMeasurements, setBabyMeasurements] = useState<BabyMeasurement[]>([]);
   const [fetalMeasurements, setFetalMeasurements] = useState<FetalMeasurement[]>([]);
@@ -280,7 +281,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isEntriesLoading, setIsEntriesLoading] = useState<boolean>(true);
   const [isCareTablesLoading, setIsCareTablesLoading] = useState<boolean>(false);
 
-  // Keep system-time theme up to date as local clock crosses 6:00 AM / 7:00 PM
+  // Keep system-time theme up to date as local clock crosses configured day/night boundary
   useEffect(() => {
     const syncTimeTheme = () => {
       setSystemOrTimeTheme((prev) => {
@@ -288,7 +289,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return prev === next ? prev : next;
       });
     };
-    const intervalId = window.setInterval(syncTimeTheme, 60_000);
+    const intervalId = window.setInterval(syncTimeTheme, APP_CONFIG.ui.themeSchedule.pollIntervalMs);
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState !== 'hidden') {
         syncTimeTheme();
@@ -1214,7 +1215,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Keep synced data up to date when returning to the tab, focusing the window, or reconnecting online
   const lastAutoSyncRef = useRef<number>(Date.now());
   useEffect(() => {
-    const AUTO_SYNC_THROTTLE_MS = 20_000;
+    const AUTO_SYNC_THROTTLE_MS = APP_CONFIG.storage.autoSyncThrottleMs;
     const maybeSyncLatest = () => {
       if (document.visibilityState === 'hidden') return;
       const now = Date.now();

@@ -1,3 +1,4 @@
+import { APP_CONFIG } from '../appConfig';
 import type {
   BabyMeasurement,
   ChildProfile,
@@ -109,7 +110,7 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
         `${growthSummary.feverEpisodes > 0 ? `, feverLogs=${growthSummary.feverEpisodes}` : ''}`
     );
 
-    const recentGrowth = growthRecords.slice(0, 40);
+    const recentGrowth = growthRecords.slice(0, APP_CONFIG.ai.contextLimits.maxGrowthRows);
     lines.push('Recent daily growth rows (newest first):');
     for (const g of recentGrowth) {
       const d = getGrowthRecordDate(g);
@@ -135,7 +136,7 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
   if (activeProfile?.type === 'baby' && babyMeasurements.length > 0) {
     lines.push('');
     lines.push(`=== PEDIATRIC CHECKUP MEASUREMENTS (${babyMeasurements.length} records) ===`);
-    for (const m of babyMeasurements.slice(-25)) {
+    for (const m of babyMeasurements.slice(-APP_CONFIG.ai.contextLimits.maxClinicalMeasurements)) {
       const exact = computeExactAgeFromBirth(activeProfile.dateOfEvent, m.date);
       const ageLabel = formatAgeFromBirthDate(activeProfile.dateOfEvent, m.date, true);
       const exactMonths = exact ? exact.exactMonths : m.ageInMonths;
@@ -163,7 +164,7 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
   } else if (activeProfile?.type === 'fetal' && fetalMeasurements.length > 0) {
     lines.push('');
     lines.push(`=== FETAL ULTRASOUND MEASUREMENTS (${fetalMeasurements.length} records) ===`);
-    for (const m of fetalMeasurements.slice(-25)) {
+    for (const m of fetalMeasurements.slice(-APP_CONFIG.ai.contextLimits.maxClinicalMeasurements)) {
       const parts: string[] = [`${m.date} (GA ${m.gestationalWeeks}w${m.gestationalDays}d)`];
       if (m.efwGrams !== undefined) parts.push(`EFW=${m.efwGrams}g`);
       if (m.bpdMm !== undefined) parts.push(`BPD=${m.bpdMm}mm`);
@@ -196,7 +197,7 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
       `Latest Day (${tb.date}): totalMilk=${tb.totalMl}mL ` +
         `(EBM=${tb.ebmMl}mL, Formula=${tb.formulaMl}mL), ` +
         `feeds=${tb.feedCount}, avgDuration=${tb.avgDurationMin ?? 'n/a'}min, ` +
-        `diapers=${tb.totalDiapers} (wet=${tb.wetDiapers}, mixed=${tb.mixedDiapers}, wetPlusMixed=${tb.wetDiapers + tb.mixedDiapers}/6 hydration benchmark, dirty=${tb.dirtyDiapers})` +
+        `diapers=${tb.totalDiapers} (wet=${tb.wetDiapers}, mixed=${tb.mixedDiapers}, wetPlusMixed=${tb.wetDiapers + tb.mixedDiapers}/${APP_CONFIG.diaper.dailyWetHydrationBenchmark} hydration benchmark, dirty=${tb.dirtyDiapers})` +
         `${routineSummary.targetMinMl !== null && routineSummary.targetMaxMl !== null ? `, estimatedDailyTarget=${routineSummary.targetMinMl}–${routineSummary.targetMaxMl}mL` : ''}` +
         `${routineSummary.estimatedTargetMl !== null ? ` (target=${routineSummary.estimatedTargetMl}mL)` : ''}`
     );
@@ -210,7 +211,7 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
       }
     }
 
-    const recentRoutine = routineRecords.slice(0, 60);
+    const recentRoutine = routineRecords.slice(0, APP_CONFIG.ai.contextLimits.maxRoutineRows);
     lines.push('Recent routine rows (newest first):');
     for (const r of recentRoutine) {
       const d = getRoutineRecordDate(r);
@@ -235,9 +236,10 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
 
   // Notes (optional context)
   if (noteRecords.length > 0) {
+    const maxNotes = APP_CONFIG.ai.contextLimits.maxNotes;
     lines.push('');
-    lines.push(`=== RECENT CARE NOTES (${Math.min(10, noteRecords.length)} of ${noteRecords.length}) ===`);
-    for (const n of noteRecords.slice(0, 10)) {
+    lines.push(`=== RECENT CARE NOTES (${Math.min(maxNotes, noteRecords.length)} of ${noteRecords.length}) ===`);
+    for (const n of noteRecords.slice(0, maxNotes)) {
       const dateStr = n.created_at.slice(0, 10);
       const body = [n.notes, n.remark ? `(remark: ${n.remark})` : ''].filter(Boolean).join(' ');
       if (body) lines.push(`- ${dateStr}: ${body}`);

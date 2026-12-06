@@ -1,3 +1,4 @@
+import { APP_CONFIG } from '../appConfig';
 import { FormulaSettings, FetalFormulaId, CustomFormulaConfig } from '../types';
 
 export interface FormulaDocumentation {
@@ -84,22 +85,7 @@ export const FORMULA_CATALOG: FormulaDocumentation[] = [
   },
 ];
 
-export const DEFAULT_FORMULA_SETTINGS: FormulaSettings = {
-  fetalEfwFormula: 'hadlock4',
-  gestationalMethod: 'naegele',
-  customGestationalDays: 280,
-  growthStandard: 'who',
-  customFormula: {
-    name: 'Custom Clinic Fit',
-    equationDescription: 'Custom polynomial fit for EFW',
-    baseIntercept: 1.35,
-    acCoeff: 0.042,
-    flCoeff: 0.174,
-    hcCoeff: 0.006,
-    bpdCoeff: 0.0006,
-    acFlInteractionCoeff: -0.0038,
-  },
-};
+export const DEFAULT_FORMULA_SETTINGS: FormulaSettings = APP_CONFIG.clinical.defaultFormulaSettings;
 
 /**
  * Calculate Estimated Fetal Weight in grams using selected formula

@@ -14,6 +14,7 @@ import {
   formatCompactNumber,
 } from '../../utils/chartZoom';
 import { parseCalendarDateUTC } from '../../utils/ageCalculator';
+import { APP_CONFIG } from '../../appConfig';
 import { Info, BookOpen } from 'lucide-react';
 
 interface FetalBiometricsChartProps {
@@ -159,8 +160,14 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
       if ((!Number.isFinite(totalWeeks) || totalWeeks <= 0) && dueUtc !== null) {
         const scanUtc = parseCalendarDateUTC(m.date);
         if (scanUtc !== null) {
-          const daysUntilDue = Math.round((dueUtc - scanUtc) / 86_400_000);
-          const gestDays = Math.max(0, Math.min(294, 280 - daysUntilDue));
+          const daysUntilDue = Math.round((dueUtc - scanUtc) / APP_CONFIG.calendar.msPerDay);
+          const gestDays = Math.max(
+            0,
+            Math.min(
+              APP_CONFIG.clinical.fetal.maxWeek * APP_CONFIG.calendar.daysPerWeek,
+              APP_CONFIG.clinical.fetal.standardGestationDays - daysUntilDue
+            )
+          );
           totalWeeks = gestDays / 7;
         }
       }
@@ -192,10 +199,10 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
     return computeAutoZoomRange(sourceWeeks, {
       domainMin: domainMinWeek,
       domainMax: domainMaxWeek,
-      minSpan: 2,
+      minSpan: APP_CONFIG.charts.fetalMinPinchSpanWeeks,
       emptyRange: [domainMinWeek, domainMaxWeek],
       singlePointAnchorAtOrigin: false,
-      singlePointFallbackSpan: 6,
+      singlePointFallbackSpan: APP_CONFIG.charts.fetalSinglePointFallbackWeeks,
     });
   }, [zoomMode, enrichedMeasurements, currentCfg]);
 
@@ -203,7 +210,7 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
   currentWeekRangeRef.current = [minWeek, maxWeek];
 
   const weekSpan = Math.max(0.0001, maxWeek - minWeek);
-  const MIN_PINCH_SPAN_WEEKS = 2;
+  const MIN_PINCH_SPAN_WEEKS = APP_CONFIG.charts.fetalMinPinchSpanWeeks;
 
   const clampWeekRange = useCallback(
     (startW: number, endW: number): [number, number] => {

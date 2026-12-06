@@ -15,6 +15,7 @@ import {
   buildGeminiSystemInstruction,
   type GeminiChatFocus,
 } from '../../utils/geminiContextBuilder';
+import { APP_CONFIG } from '../../appConfig';
 import { formatAgeFromBirthDate, getLocalTodayDateStr } from '../../utils/ageCalculator';
 
 interface ChatMessage {
@@ -29,20 +30,7 @@ interface AskGeminiModalProps {
   focus: GeminiChatFocus;
 }
 
-const STARTER_PROMPTS: Record<GeminiChatFocus, string[]> = {
-  growth: [
-    'Summarize recent weight & length trends and WHO percentiles.',
-    'How is the daily weight gain rate (g/day) looking?',
-    'Review recent temperature logs and any patterns to watch.',
-    'Compare growth progress with recent feeding intake.',
-  ],
-  routine: [
-    "Summarize today's milk intake vs recommended daily target.",
-    'Review recent diaper output and stool color patterns.',
-    'How do feeding volumes and durations trend over recent days?',
-    'Is feeding intake aligning well with recent weight gain?',
-  ],
-};
+const STARTER_PROMPTS: Record<GeminiChatFocus, readonly string[]> = APP_CONFIG.ai.starterPrompts;
 
 /**
  * Safe inline markdown formatter (bold **...** and inline code `...`) rendered purely as React nodes.
@@ -242,7 +230,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
     setIsSending(true);
 
     try {
-      const response = await fetch('/api/gemini', {
+      const response = await fetch(APP_CONFIG.ai.geminiEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -301,7 +289,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
     setIsSending(true);
     void (async () => {
       try {
-        const response = await fetch('/api/gemini', {
+        const response = await fetch(APP_CONFIG.ai.geminiEndpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
