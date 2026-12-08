@@ -112,12 +112,12 @@ export const APP_CONFIG = {
       defaultWordPct: 100,
       defaultFigurePct: 100,
       minPct: 75,
-      maxPct: 130,
+      maxPct: 200,
       stepPct: 5,
       presets: [80, 90, 100, 110, 120] as const,
       /** Combined (overall × word) root font-size clamp bounds (%). */
       effectiveWordMinPct: 70,
-      effectiveWordMaxPct: 155,
+      effectiveWordMaxPct: 200,
       /** Combined (overall × figure) SVG figure scale clamp bounds. */
       effectiveFigureMinScale: 0.7,
       effectiveFigureMaxScale: 1.55,
