@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight, Clock, Droplets, Heart } from 'lucide-react';
 import type { BreastfeedingScheduleSettings, BreastfeedingSession } from '../../types';
 import {
@@ -117,8 +117,10 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
   const bfSpanDefaults = APP_CONFIG.breastfeeding.defaultChartSpans;
   const { displayZoom } = useApp();
   const figureScale = getFigureZoomScale(displayZoom);
-  const chartBoxRef = useRef<HTMLDivElement | null>(null);
-  const measuredChartW = useChartContainerWidth(chartBoxRef, bfChartCfg.fallbackWidthPx);
+  const volScrollRef = useRef<HTMLDivElement | null>(null);
+  const durScrollRef = useRef<HTMLDivElement | null>(null);
+  const measuredVolW = useChartContainerWidth(volScrollRef, bfChartCfg.fallbackWidthPx);
+  const measuredDurW = useChartContainerWidth(durScrollRef, bfChartCfg.fallbackWidthPx);
   const todayStr = useMemo(() => formatLocalYMD(new Date()), []);
   const [focusedDate, setFocusedDate] = useState<string>(todayStr);
 
@@ -504,20 +506,46 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
     </div>
   );
 
-  // Dynamic SVG dimensions aligned to viewing width + figure zoom
-  const svgW = Math.max(bfChartCfg.minWidthPx, Math.min(bfChartCfg.maxWidthPx, measuredChartW));
-  const svgH = Math.round(
-    Math.max(
-      bfChartCfg.minHeightPx,
-      Math.min(bfChartCfg.maxHeightPx, svgW * bfChartCfg.heightAspectRatio)
-    ) * figureScale
-  );
-  const padL = svgW < bfChartCfg.compactBreakpointPx ? 34 : 42;
-  const padR = 12;
+  // Pinned Y-axis + horizontally scrollable plot geometry (matching Routine trend charts)
+  const yAxisW = 42;
+  const svgH = Math.round(bfChartCfg.baseHeightPx * figureScale);
+  const padL = 6;
+  const padR = 10;
   const padT = 14;
   const padB = 30;
-  const plotW = Math.max(120, svgW - padL - padR);
   const plotH = Math.max(80, svgH - padT - padB);
+
+  const volMinColPx =
+    volGranularity === 'daily' ? bfChartCfg.dailyMinColPx : bfChartCfg.periodMinColPx;
+  const volSvgW = Math.max(
+    bfChartCfg.minWidthPx,
+    measuredVolW,
+    padL + padR + volBuckets.length * volMinColPx
+  );
+  const volPlotW = Math.max(120, volSvgW - padL - padR);
+
+  const durMinColPx =
+    durGranularity === 'daily' ? bfChartCfg.dailyMinColPx : bfChartCfg.periodMinColPx;
+  const durSvgW = Math.max(
+    bfChartCfg.minWidthPx,
+    measuredDurW,
+    padL + padR + durBuckets.length * durMinColPx
+  );
+  const durPlotW = Math.max(120, durSvgW - padL - padR);
+
+  useEffect(() => {
+    const el = volScrollRef.current;
+    if (el) {
+      el.scrollLeft = el.scrollWidth;
+    }
+  }, [volGranularity, volBuckets.length, volSvgW]);
+
+  useEffect(() => {
+    const el = durScrollRef.current;
+    if (el) {
+      el.scrollLeft = el.scrollWidth;
+    }
+  }, [durGranularity, durBuckets.length, durSvgW]);
 
   const yTicks = (maxVal: number) => [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(maxVal * t));
 
@@ -717,9 +745,9 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
           </div>
 
           {/* Right Trend Chart */}
-          <div ref={chartBoxRef} className="lg:col-span-8 min-w-0 p-5 flex flex-col justify-between gap-3">
+          <div className="lg:col-span-8 min-w-0 p-5 flex flex-col justify-between gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-3 text-[11px] text-stone-500 dark:text-stone-400">
+              <div className="flex flex-wrap items-center gap-3 text-[11px] text-stone-500 dark:text-stone-400">
                 <span className="font-bold text-stone-800 dark:text-stone-200 text-xs">
                   Expression Volume Trend (mL)
                 </span>
@@ -731,6 +759,12 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                   <span className="w-2.5 h-2.5 rounded-xs bg-sky-500 inline-block" />
                   Hand
                 </span>
+                {volGranularity === 'daily' && schedule.dailyVolumeTargetMl > 0 && (
+                  <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-mono">
+                    <span className="w-3 border-t border-dashed border-emerald-500 inline-block" />
+                    Goal {schedule.dailyVolumeTargetMl} mL
+                  </span>
+                )}
               </div>
               {renderSpanControls(
                 volGranularity,
@@ -749,158 +783,186 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                 Log expression sessions to view volume trends.
               </div>
             ) : (
-              <div className="relative w-full min-w-0 overflow-hidden">
-                <svg
-                  viewBox={`0 0 ${svgW} ${svgH}`}
-                  className="w-full h-auto block select-none"
-                  role="img"
-                  aria-label="Expression volume trend chart"
-                >
-                  {/* Grid & Y labels */}
-                  {yTicks(volMax).map((val) => {
-                    const y = padT + plotH - (val / volMax) * plotH;
-                    return (
-                      <g key={val}>
-                        <line
-                          x1={padL}
-                          x2={svgW - padR}
-                          y1={y}
-                          y2={y}
-                          className="stroke-stone-200/80 dark:stroke-stone-800"
-                          strokeDasharray={val === 0 ? undefined : '3 3'}
-                        />
-                        <text
-                          x={padL - 6}
-                          y={y + 3.5}
-                          textAnchor="end"
-                          className="fill-stone-400 dark:fill-stone-500 text-[10px] font-mono"
-                        >
-                          {val}
-                        </text>
-                      </g>
-                    );
-                  })}
-
-                  {/* Daily goal reference line */}
-                  {volGranularity === 'daily' &&
-                    schedule.dailyVolumeTargetMl > 0 &&
-                    schedule.dailyVolumeTargetMl <= volMax && (
-                      <g>
-                        <line
-                          x1={padL}
-                          x2={svgW - padR}
-                          y1={padT + plotH - (schedule.dailyVolumeTargetMl / volMax) * plotH}
-                          y2={padT + plotH - (schedule.dailyVolumeTargetMl / volMax) * plotH}
-                          className="stroke-emerald-500/70 dark:stroke-emerald-400/70"
-                          strokeWidth={1.25}
-                          strokeDasharray="5 4"
-                        />
-                        <text
-                          x={svgW - padR}
-                          y={padT + plotH - (schedule.dailyVolumeTargetMl / volMax) * plotH - 4}
-                          textAnchor="end"
-                          className="fill-emerald-600 dark:fill-emerald-400 text-[9px] font-mono font-semibold"
-                        >
-                          Goal {schedule.dailyVolumeTargetMl} mL
-                        </text>
-                      </g>
-                    )}
-
-                  {/* Bars */}
-                  {volBuckets.map((b, idx) => {
-                    const slotW = plotW / Math.max(1, volBuckets.length);
-                    const barW = Math.min(28, Math.max(6, slotW * 0.58));
-                    const cx = padL + idx * slotW + slotW / 2;
-                    const x = cx - barW / 2;
-
-                    const pumpH = (b.pumpMl / volMax) * plotH;
-                    const handH = (b.handMl / volMax) * plotH;
-                    const pumpY = padT + plotH - pumpH;
-                    const handY = pumpY - handH;
-
-                    const volLabelStride = Math.max(
-                      1,
-                      Math.ceil(bfChartCfg.minLabelPx / Math.max(1, slotW))
-                    );
-                    const showLabel =
-                      idx === 0 || idx === volBuckets.length - 1 || idx % volLabelStride === 0;
-
-                    const isHovered = hoveredVolIdx === idx;
-                    const isFocused =
-                      volGranularity === 'daily'
-                        ? b.key === focusedDate
-                        : b.key === pinnedVolKey;
-
-                    return (
-                      <g
-                        key={b.key}
-                        onMouseEnter={() => setHoveredVolIdx(idx)}
-                        onMouseLeave={() => setHoveredVolIdx(null)}
-                        onClick={() => {
-                          if (volGranularity === 'daily') {
-                            setFocusedDate(b.key);
-                            setPinnedVolKey(b.key);
-                          } else {
-                            setPinnedVolKey(b.key);
-                          }
-                        }}
-                        className="cursor-pointer"
-                      >
-                        <rect
-                          x={padL + idx * slotW}
-                          y={padT}
-                          width={slotW}
-                          height={plotH}
-                          fill="transparent"
-                        />
-                        {(isHovered || isFocused) && (
-                          <rect
-                            x={x - 3}
-                            y={padT}
-                            width={barW + 6}
-                            height={plotH}
-                            rx={6}
-                            className="fill-stone-100/80 dark:fill-stone-800/60"
+              <div className="relative w-full min-w-0">
+                {/* Pinned Y-axis + Horizontally scrollable plot (matching Routine charts) */}
+                <div className="w-full flex items-start">
+                  <svg
+                    width={yAxisW}
+                    height={svgH}
+                    viewBox={`0 0 ${yAxisW} ${svgH}`}
+                    className="shrink-0 block select-none"
+                    aria-hidden="true"
+                  >
+                    <line
+                      x1={yAxisW - 0.5}
+                      x2={yAxisW - 0.5}
+                      y1={padT}
+                      y2={padT + plotH}
+                      className="stroke-stone-200 dark:stroke-stone-800"
+                      strokeWidth={1}
+                    />
+                    {yTicks(volMax).map((val) => {
+                      const y = padT + plotH - (val / volMax) * plotH;
+                      return (
+                        <g key={`vol-y-${val}`}>
+                          <line
+                            x1={yAxisW - 4}
+                            x2={yAxisW}
+                            y1={y}
+                            y2={y}
+                            className="stroke-stone-300 dark:stroke-stone-700"
+                            strokeWidth={1}
                           />
-                        )}
-                        {b.pumpMl > 0 && (
-                          <rect
-                            x={x}
-                            y={pumpY}
-                            width={barW}
-                            height={Math.max(1, pumpH)}
-                            rx={b.handMl > 0 ? 0 : 4}
-                            className="fill-emerald-500 dark:fill-emerald-400 transition-opacity"
-                          />
-                        )}
-                        {b.handMl > 0 && (
-                          <rect
-                            x={x}
-                            y={handY}
-                            width={barW}
-                            height={Math.max(1, handH)}
-                            rx={4}
-                            className="fill-sky-500 dark:fill-sky-400 transition-opacity"
-                          />
-                        )}
-                        {showLabel && (
                           <text
-                            x={cx}
-                            y={svgH - 8}
-                            textAnchor="middle"
-                            className={`text-[10px] font-mono ${
-                              isFocused
-                                ? 'fill-emerald-700 dark:fill-emerald-300 font-bold'
-                                : 'fill-stone-400 dark:fill-stone-500'
-                            }`}
+                            x={yAxisW - 6}
+                            y={y + 3.5}
+                            textAnchor="end"
+                            className="fill-stone-400 dark:fill-stone-500 text-[10px] font-mono tabular-nums"
                           >
-                            {b.label}
+                            {val}
                           </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+
+                  <div ref={volScrollRef} className="flex-1 min-w-0 overflow-x-auto pb-1">
+                    <svg
+                      width={volSvgW}
+                      height={svgH}
+                      viewBox={`0 0 ${volSvgW} ${svgH}`}
+                      className="block select-none"
+                      role="img"
+                      aria-label="Expression volume trend chart"
+                    >
+                      {/* Horizontal gridlines synced with pinned Y-axis */}
+                      {yTicks(volMax).map((val) => {
+                        const y = padT + plotH - (val / volMax) * plotH;
+                        return (
+                          <line
+                            key={val}
+                            x1={0}
+                            x2={volSvgW - padR}
+                            y1={y}
+                            y2={y}
+                            className="stroke-stone-200/80 dark:stroke-stone-800"
+                            strokeDasharray={val === 0 ? undefined : '3 3'}
+                          />
+                        );
+                      })}
+
+                      {/* Daily goal reference line */}
+                      {volGranularity === 'daily' &&
+                        schedule.dailyVolumeTargetMl > 0 &&
+                        schedule.dailyVolumeTargetMl <= volMax && (
+                          <line
+                            x1={0}
+                            x2={volSvgW - padR}
+                            y1={padT + plotH - (schedule.dailyVolumeTargetMl / volMax) * plotH}
+                            y2={padT + plotH - (schedule.dailyVolumeTargetMl / volMax) * plotH}
+                            className="stroke-emerald-500/70 dark:stroke-emerald-400/70"
+                            strokeWidth={1.25}
+                            strokeDasharray="5 4"
+                          />
                         )}
-                      </g>
-                    );
-                  })}
-                </svg>
+
+                      {/* Bars */}
+                      {volBuckets.map((b, idx) => {
+                        const slotW = volPlotW / Math.max(1, volBuckets.length);
+                        const barW = Math.min(28, Math.max(12, slotW * 0.56));
+                        const cx = padL + idx * slotW + slotW / 2;
+                        const x = cx - barW / 2;
+
+                        const pumpH = (b.pumpMl / volMax) * plotH;
+                        const handH = (b.handMl / volMax) * plotH;
+                        const pumpY = padT + plotH - pumpH;
+                        const handY = pumpY - handH;
+
+                        const volLabelStride = Math.max(
+                          1,
+                          Math.ceil(bfChartCfg.minLabelPx / Math.max(1, slotW))
+                        );
+                        const showLabel =
+                          idx === 0 || idx === volBuckets.length - 1 || idx % volLabelStride === 0;
+
+                        const isHovered = hoveredVolIdx === idx;
+                        const isFocused =
+                          volGranularity === 'daily'
+                            ? b.key === focusedDate
+                            : b.key === pinnedVolKey;
+
+                        return (
+                          <g
+                            key={b.key}
+                            onMouseEnter={() => setHoveredVolIdx(idx)}
+                            onMouseLeave={() => setHoveredVolIdx(null)}
+                            onClick={() => {
+                              if (volGranularity === 'daily') {
+                                setFocusedDate(b.key);
+                                setPinnedVolKey(b.key);
+                              } else {
+                                setPinnedVolKey(b.key);
+                              }
+                            }}
+                            className="cursor-pointer"
+                          >
+                            <rect
+                              x={padL + idx * slotW}
+                              y={padT}
+                              width={slotW}
+                              height={plotH}
+                              fill="transparent"
+                            />
+                            {(isHovered || isFocused) && (
+                              <rect
+                                x={x - 3}
+                                y={padT}
+                                width={barW + 6}
+                                height={plotH}
+                                rx={6}
+                                className="fill-stone-100/80 dark:fill-stone-800/60"
+                              />
+                            )}
+                            {b.pumpMl > 0 && (
+                              <rect
+                                x={x}
+                                y={pumpY}
+                                width={barW}
+                                height={Math.max(1, pumpH)}
+                                rx={b.handMl > 0 ? 0 : 4}
+                                className="fill-emerald-500 dark:fill-emerald-400 transition-opacity"
+                              />
+                            )}
+                            {b.handMl > 0 && (
+                              <rect
+                                x={x}
+                                y={handY}
+                                width={barW}
+                                height={Math.max(1, handH)}
+                                rx={4}
+                                className="fill-sky-500 dark:fill-sky-400 transition-opacity"
+                              />
+                            )}
+                            {showLabel && (
+                              <text
+                                x={cx}
+                                y={svgH - 8}
+                                textAnchor="middle"
+                                className={`text-[10px] font-mono ${
+                                  isFocused
+                                    ? 'fill-emerald-700 dark:fill-emerald-300 font-bold'
+                                    : 'fill-stone-400 dark:fill-stone-500'
+                                }`}
+                              >
+                                {b.label}
+                              </text>
+                            )}
+                          </g>
+                        );
+                      })}
+                    </svg>
+                  </div>
+                </div>
 
                 {/* Always-mounted fixed-height detail bar so clicking/hovering never resizes card */}
                 <div className="mt-2 h-9 px-3 rounded-xl bg-stone-50 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 flex items-center justify-between gap-3 text-[11px] tabular-nums overflow-x-auto whitespace-nowrap">
@@ -1078,131 +1140,169 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                 Log latching or expression sessions to view duration trends.
               </div>
             ) : (
-              <div className="relative w-full min-w-0 overflow-hidden">
-                <svg
-                  viewBox={`0 0 ${svgW} ${svgH}`}
-                  className="w-full h-auto block select-none"
-                  role="img"
-                  aria-label="Latching and expression duration trend chart"
-                >
-                  {yTicks(durMax).map((val) => {
-                    const y = padT + plotH - (val / durMax) * plotH;
-                    return (
-                      <g key={val}>
-                        <line
-                          x1={padL}
-                          x2={svgW - padR}
-                          y1={y}
-                          y2={y}
-                          className="stroke-stone-200/80 dark:stroke-stone-800"
-                          strokeDasharray={val === 0 ? undefined : '3 3'}
-                        />
-                        <text
-                          x={padL - 6}
-                          y={y + 3.5}
-                          textAnchor="end"
-                          className="fill-stone-400 dark:fill-stone-500 text-[10px] font-mono"
-                        >
-                          {val}m
-                        </text>
-                      </g>
-                    );
-                  })}
-
-                  {durBuckets.map((b, idx) => {
-                    const slotW = plotW / Math.max(1, durBuckets.length);
-                    const barW = Math.min(28, Math.max(6, slotW * 0.58));
-                    const cx = padL + idx * slotW + slotW / 2;
-                    const x = cx - barW / 2;
-
-                    const latchH = (b.latchDurationMin / durMax) * plotH;
-                    const exprH = (b.expressionDurationMin / durMax) * plotH;
-                    const latchY = padT + plotH - latchH;
-                    const exprY = latchY - exprH;
-
-                    const durLabelStride = Math.max(
-                      1,
-                      Math.ceil(bfChartCfg.minLabelPx / Math.max(1, slotW))
-                    );
-                    const showLabel =
-                      idx === 0 || idx === durBuckets.length - 1 || idx % durLabelStride === 0;
-
-                    const isHovered = hoveredDurIdx === idx;
-                    const isFocused =
-                      durGranularity === 'daily'
-                        ? b.key === focusedDate
-                        : b.key === pinnedDurKey;
-
-                    return (
-                      <g
-                        key={b.key}
-                        onMouseEnter={() => setHoveredDurIdx(idx)}
-                        onMouseLeave={() => setHoveredDurIdx(null)}
-                        onClick={() => {
-                          if (durGranularity === 'daily') {
-                            setFocusedDate(b.key);
-                            setPinnedDurKey(b.key);
-                          } else {
-                            setPinnedDurKey(b.key);
-                          }
-                        }}
-                        className="cursor-pointer"
-                      >
-                        <rect
-                          x={padL + idx * slotW}
-                          y={padT}
-                          width={slotW}
-                          height={plotH}
-                          fill="transparent"
-                        />
-                        {(isHovered || isFocused) && (
-                          <rect
-                            x={x - 3}
-                            y={padT}
-                            width={barW + 6}
-                            height={plotH}
-                            rx={6}
-                            className="fill-stone-100/80 dark:fill-stone-800/60"
+              <div className="relative w-full min-w-0">
+                {/* Pinned Y-axis + Horizontally scrollable plot (matching Routine charts) */}
+                <div className="w-full flex items-start">
+                  <svg
+                    width={yAxisW}
+                    height={svgH}
+                    viewBox={`0 0 ${yAxisW} ${svgH}`}
+                    className="shrink-0 block select-none"
+                    aria-hidden="true"
+                  >
+                    <line
+                      x1={yAxisW - 0.5}
+                      x2={yAxisW - 0.5}
+                      y1={padT}
+                      y2={padT + plotH}
+                      className="stroke-stone-200 dark:stroke-stone-800"
+                      strokeWidth={1}
+                    />
+                    {yTicks(durMax).map((val) => {
+                      const y = padT + plotH - (val / durMax) * plotH;
+                      return (
+                        <g key={`dur-y-${val}`}>
+                          <line
+                            x1={yAxisW - 4}
+                            x2={yAxisW}
+                            y1={y}
+                            y2={y}
+                            className="stroke-stone-300 dark:stroke-stone-700"
+                            strokeWidth={1}
                           />
-                        )}
-                        {b.latchDurationMin > 0 && (
-                          <rect
-                            x={x}
-                            y={latchY}
-                            width={barW}
-                            height={Math.max(1, latchH)}
-                            rx={b.expressionDurationMin > 0 ? 0 : 4}
-                            className="fill-amber-500 dark:fill-amber-400"
-                          />
-                        )}
-                        {b.expressionDurationMin > 0 && (
-                          <rect
-                            x={x}
-                            y={exprY}
-                            width={barW}
-                            height={Math.max(1, exprH)}
-                            rx={4}
-                            className="fill-teal-500 dark:fill-teal-400"
-                          />
-                        )}
-                        {showLabel && (
                           <text
-                            x={cx}
-                            y={svgH - 8}
-                            textAnchor="middle"
-                            className={`text-[10px] font-mono ${
-                              isFocused
-                                ? 'fill-amber-700 dark:fill-amber-300 font-bold'
-                                : 'fill-stone-400 dark:fill-stone-500'
-                            }`}
+                            x={yAxisW - 6}
+                            y={y + 3.5}
+                            textAnchor="end"
+                            className="fill-stone-400 dark:fill-stone-500 text-[10px] font-mono tabular-nums"
                           >
-                            {b.label}
+                            {val}m
                           </text>
-                        )}
-                      </g>
-                    );
-                  })}
-                </svg>
+                        </g>
+                      );
+                    })}
+                  </svg>
+
+                  <div ref={durScrollRef} className="flex-1 min-w-0 overflow-x-auto pb-1">
+                    <svg
+                      width={durSvgW}
+                      height={svgH}
+                      viewBox={`0 0 ${durSvgW} ${svgH}`}
+                      className="block select-none"
+                      role="img"
+                      aria-label="Latching and expression duration trend chart"
+                    >
+                      {yTicks(durMax).map((val) => {
+                        const y = padT + plotH - (val / durMax) * plotH;
+                        return (
+                          <line
+                            key={val}
+                            x1={0}
+                            x2={durSvgW - padR}
+                            y1={y}
+                            y2={y}
+                            className="stroke-stone-200/80 dark:stroke-stone-800"
+                            strokeDasharray={val === 0 ? undefined : '3 3'}
+                          />
+                        );
+                      })}
+
+                      {durBuckets.map((b, idx) => {
+                        const slotW = durPlotW / Math.max(1, durBuckets.length);
+                        const barW = Math.min(28, Math.max(12, slotW * 0.56));
+                        const cx = padL + idx * slotW + slotW / 2;
+                        const x = cx - barW / 2;
+
+                        const latchH = (b.latchDurationMin / durMax) * plotH;
+                        const exprH = (b.expressionDurationMin / durMax) * plotH;
+                        const latchY = padT + plotH - latchH;
+                        const exprY = latchY - exprH;
+
+                        const durLabelStride = Math.max(
+                          1,
+                          Math.ceil(bfChartCfg.minLabelPx / Math.max(1, slotW))
+                        );
+                        const showLabel =
+                          idx === 0 || idx === durBuckets.length - 1 || idx % durLabelStride === 0;
+
+                        const isHovered = hoveredDurIdx === idx;
+                        const isFocused =
+                          durGranularity === 'daily'
+                            ? b.key === focusedDate
+                            : b.key === pinnedDurKey;
+
+                        return (
+                          <g
+                            key={b.key}
+                            onMouseEnter={() => setHoveredDurIdx(idx)}
+                            onMouseLeave={() => setHoveredDurIdx(null)}
+                            onClick={() => {
+                              if (durGranularity === 'daily') {
+                                setFocusedDate(b.key);
+                                setPinnedDurKey(b.key);
+                              } else {
+                                setPinnedDurKey(b.key);
+                              }
+                            }}
+                            className="cursor-pointer"
+                          >
+                            <rect
+                              x={padL + idx * slotW}
+                              y={padT}
+                              width={slotW}
+                              height={plotH}
+                              fill="transparent"
+                            />
+                            {(isHovered || isFocused) && (
+                              <rect
+                                x={x - 3}
+                                y={padT}
+                                width={barW + 6}
+                                height={plotH}
+                                rx={6}
+                                className="fill-stone-100/80 dark:fill-stone-800/60"
+                              />
+                            )}
+                            {b.latchDurationMin > 0 && (
+                              <rect
+                                x={x}
+                                y={latchY}
+                                width={barW}
+                                height={Math.max(1, latchH)}
+                                rx={b.expressionDurationMin > 0 ? 0 : 4}
+                                className="fill-amber-500 dark:fill-amber-400"
+                              />
+                            )}
+                            {b.expressionDurationMin > 0 && (
+                              <rect
+                                x={x}
+                                y={exprY}
+                                width={barW}
+                                height={Math.max(1, exprH)}
+                                rx={4}
+                                className="fill-teal-500 dark:fill-teal-400"
+                              />
+                            )}
+                            {showLabel && (
+                              <text
+                                x={cx}
+                                y={svgH - 8}
+                                textAnchor="middle"
+                                className={`text-[10px] font-mono ${
+                                  isFocused
+                                    ? 'fill-amber-700 dark:fill-amber-300 font-bold'
+                                    : 'fill-stone-400 dark:fill-stone-500'
+                                }`}
+                              >
+                                {b.label}
+                              </text>
+                            )}
+                          </g>
+                        );
+                      })}
+                    </svg>
+                  </div>
+                </div>
 
                 {/* Always-mounted fixed-height detail bar so clicking/hovering never resizes card */}
                 <div className="mt-2 h-9 px-3 rounded-xl bg-stone-50 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 flex items-center justify-between gap-3 text-[11px] tabular-nums overflow-x-auto whitespace-nowrap">
