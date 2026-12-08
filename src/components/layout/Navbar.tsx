@@ -5,15 +5,11 @@ import {
   Baby,
   HeartPulse,
   Plus,
-  FileText,
   ChevronDown,
   Sparkles,
   Check,
-  BookOpen,
   Sun,
   Moon,
-  Lock,
-  MoreHorizontal,
   LayoutDashboard,
   LineChart,
   History,
@@ -21,6 +17,7 @@ import {
   Droplets,
   Pencil,
   RefreshCw,
+  Settings,
 } from 'lucide-react';
 import { DeleteProfileModal } from '../modals/DeleteProfileModal';
 import { GraduateFetalModal } from '../modals/GraduateFetalModal';
@@ -31,10 +28,6 @@ interface NavbarProps {
   setActiveTab: (tab: string) => void;
   onOpenProfileModal: () => void;
   onOpenEditProfileModal: (profile: ChildProfile) => void;
-  onOpenExportModal: () => void;
-  onOpenFormulaModal: () => void;
-  isPasswordProtected?: boolean;
-  onLockPortal?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -42,17 +35,12 @@ export const Navbar: React.FC<NavbarProps> = ({
   setActiveTab,
   onOpenProfileModal,
   onOpenEditProfileModal,
-  onOpenExportModal,
-  onOpenFormulaModal,
-  isPasswordProtected = false,
-  onLockPortal,
 }) => {
   const {
     profiles,
     activeProfileId,
     activeProfile,
     setActiveProfileId,
-    formulaSettings,
     theme,
     toggleTheme,
     systemOrTimeTheme,
@@ -65,7 +53,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   const isRefreshing = isEntriesLoading || isCareTablesLoading;
 
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
-  const [toolsDropdownOpen, setToolsDropdownOpen] = useState(false);
 
   const [profileToDelete, setProfileToDelete] = useState<ChildProfile | null>(null);
   const [fetalProfileToGraduate, setFetalProfileToGraduate] = useState<ChildProfile | null>(null);
@@ -76,7 +63,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'charts', label: 'Growth', icon: LineChart },
     { id: 'routine', label: 'Routine', icon: Droplets },
     { id: 'stages-milestones', label: 'Stages & Milestones', icon: Sparkles },
-    { id: 'logs', label: 'History', icon: History },
   ];
 
   return (
@@ -252,6 +238,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <Plus className="w-3.5 h-3.5 text-stone-500 dark:text-stone-400" />
                     <span>Add New Profile</span>
                   </button>
+
+                  <button
+                    onClick={() => {
+                      setProfileDropdownOpen(false);
+                      setActiveTab('settings');
+                    }}
+                    className="w-full px-3.5 py-2 text-left text-xs text-stone-700 dark:text-stone-200 hover:text-stone-900 dark:hover:text-white hover:bg-stone-50 dark:hover:bg-stone-700/60 flex items-center gap-2 font-medium cursor-pointer"
+                  >
+                    <Settings className="w-3.5 h-3.5 text-stone-500 dark:text-stone-400" />
+                    <span>Settings &amp; Profiles</span>
+                  </button>
                 </div>
               </>
             )}
@@ -317,84 +314,21 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </button>
 
-          {/* Quick Clinical Formulas Button */}
+          {/* Settings & Profiles Tab Button (Top-Right Corner) */}
           <button
-            onClick={onOpenFormulaModal}
-            title={
-              activeProfile?.type === 'fetal'
-                ? `Fetal formulas: ${formulaSettings.fetalEfwFormula.toUpperCase()} & ${formulaSettings.gestationalMethod}`
-                : activeProfile?.type === 'baby'
-                  ? 'Pediatric formulas: WHO 2006 LMS & Feeding Targets'
-                  : 'Clinical formulas & scientific sources'
-            }
-            className="hidden sm:flex items-center gap-1 px-2.5 h-8 text-xs font-semibold text-stone-700 dark:text-stone-300 hover:text-amber-900 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 transition-colors cursor-pointer shadow-2xs"
+            type="button"
+            onClick={() => setActiveTab('settings')}
+            title="Settings & Profiles (Lock/Unlock, Formulas, Report & Export)"
+            aria-label="Settings & Profiles"
+            className={`flex items-center justify-center gap-1.5 h-8 px-2.5 text-xs font-semibold rounded-xl border transition-colors shadow-2xs whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'settings'
+                ? 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 border-stone-900 dark:border-stone-100'
+                : 'bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700 hover:text-stone-900 dark:hover:text-white'
+            }`}
           >
-            <BookOpen className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-            <span className="text-[11px] hidden lg:inline">Formulas</span>
+            <Settings className="w-3.5 h-3.5 shrink-0" />
+            <span className="text-[11px] hidden sm:inline">Settings</span>
           </button>
-
-          {/* Quick Medical Report / Print Button */}
-          <button
-            onClick={onOpenExportModal}
-            title="Export clinical report & data backup"
-            className="hidden sm:flex items-center gap-1 px-2.5 h-8 text-xs font-semibold text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 transition-colors cursor-pointer shadow-2xs"
-          >
-            <FileText className="w-3.5 h-3.5 text-stone-500 dark:text-stone-400" />
-            <span className="text-[11px] hidden lg:inline">Report</span>
-          </button>
-
-          {/* Lock Portal Button (if protected) */}
-          {isPasswordProtected && onLockPortal && (
-            <button
-              onClick={onLockPortal}
-              title="Lock site portal (Requires password to re-enter)"
-              className="w-8 h-8 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900 flex items-center justify-center transition-colors shadow-2xs cursor-pointer"
-            >
-              <Lock className="w-4 h-4 text-amber-700 dark:text-amber-400" />
-            </button>
-          )}
-
-          {/* Mobile More Tools Menu button (Formulas & Report on mobile) */}
-          <div className="relative sm:hidden">
-            <button
-              onClick={() => setToolsDropdownOpen(!toolsDropdownOpen)}
-              className="w-8 h-8 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 flex items-center justify-center transition-colors shadow-2xs"
-              title="More options"
-            >
-              <MoreHorizontal className="w-4 h-4" />
-            </button>
-
-            {toolsDropdownOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-10"
-                  onClick={() => setToolsDropdownOpen(false)}
-                />
-                <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-stone-800 rounded-2xl shadow-xl border border-stone-200 dark:border-stone-700 py-1.5 z-20 animate-in fade-in duration-100">
-                  <button
-                    onClick={() => {
-                      setToolsDropdownOpen(false);
-                      onOpenFormulaModal();
-                    }}
-                    className="w-full px-3 py-2 text-left text-xs text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700 flex items-center gap-2 font-medium"
-                  >
-                    <BookOpen className="w-4 h-4 text-amber-600" />
-                    <span>Clinical Formulas</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      setToolsDropdownOpen(false);
-                      onOpenExportModal();
-                    }}
-                    className="w-full px-3 py-2 text-left text-xs text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700 flex items-center gap-2 font-medium"
-                  >
-                    <FileText className="w-4 h-4 text-emerald-600" />
-                    <span>Clinical Report</span>
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
         </div>
       </div>
     </header>

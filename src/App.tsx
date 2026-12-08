@@ -21,7 +21,10 @@ import {
 } from './components/views/StagesAndMilestonesView';
 import { GrowthTabView } from './components/views/GrowthTabView';
 import { RoutineView } from './components/views/RoutineView';
-import { HistoryLogsView } from './components/views/HistoryLogsView';
+import {
+  SettingsAndProfilesView,
+  type SettingsSubTab,
+} from './components/views/SettingsAndProfilesView';
 import { LogMeasurementModal } from './components/modals/LogMeasurementModal';
 import { ProfileModal } from './components/modals/ProfileModal';
 import { ExportReportModal } from './components/modals/ExportReportModal';
@@ -46,6 +49,7 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [stagesMilestonesSubTab, setStagesMilestonesSubTab] =
     useState<StagesMilestonesSubTab>('stages');
+  const [settingsSubTab, setSettingsSubTab] = useState<SettingsSubTab>('profiles');
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
   const [editingBabyMeasurement, setEditingBabyMeasurement] = useState<BabyMeasurement | null>(null);
   const [editingFetalMeasurement, setEditingFetalMeasurement] = useState<FetalMeasurement | null>(null);
@@ -114,6 +118,18 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
       setActiveTab('routine');
       return;
     }
+    if (tab === 'logs' || tab === 'history') {
+      setSettingsSubTab('history');
+      setActiveTab('settings');
+      return;
+    }
+    if (tab === 'settings') {
+      if (activeTab !== 'settings') {
+        setSettingsSubTab('profiles');
+      }
+      setActiveTab('settings');
+      return;
+    }
     setActiveTab(tab);
   };
 
@@ -170,10 +186,6 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
         setActiveTab={navigateToTab}
         onOpenProfileModal={openNewProfileModal}
         onOpenEditProfileModal={(profile) => openEditProfileModal(profile)}
-        onOpenExportModal={() => setIsExportModalOpen(true)}
-        onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
-        isPasswordProtected={isPasswordProtected}
-        onLockPortal={onLockPortal}
       />
 
       {/* Main Content Area */}
@@ -220,16 +232,22 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
           />
         )}
 
-        {activeTab === 'logs' && (
-          <HistoryLogsView
+        {activeTab === 'settings' && (
+          <SettingsAndProfilesView
+            subTab={settingsSubTab}
+            setSubTab={setSettingsSubTab}
+            onOpenProfileModal={openNewProfileModal}
+            onOpenEditProfileModal={(profile) => openEditProfileModal(profile)}
+            onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
+            onOpenExportModal={() => setIsExportModalOpen(true)}
+            onNavigateTab={navigateToTab}
+            isPasswordProtected={isPasswordProtected}
+            onLockPortal={onLockPortal}
             onOpenLogModal={openNewLogModal}
             onEditBabyMeasurement={openEditBabyMeasurementModal}
             onEditFetalMeasurement={openEditFetalMeasurementModal}
             onEditRoutineRecord={handleEditRoutineFromHistory}
             onEditGrowthRecord={handleEditGrowthFromHistory}
-            onNavigateTab={navigateToTab}
-            onOpenEditProfileModal={() => openEditProfileModal(activeProfile)}
-            onOpenExportModal={() => setIsExportModalOpen(true)}
           />
         )}
       </main>

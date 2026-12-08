@@ -1,5 +1,14 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Ruler, CircleDot, Thermometer, Activity, Plus, TrendingUp } from 'lucide-react';
+import {
+  Ruler,
+  CircleDot,
+  Thermometer,
+  Activity,
+  Plus,
+  TrendingUp,
+  ChevronRight,
+  X,
+} from 'lucide-react';
 import {
   calculatePercentile,
   getWHOCurve,
@@ -3007,6 +3016,8 @@ interface GrowthSecondaryChartsProps {
   onOpenLogModal?: () => void;
 }
 
+type SecondaryMetricPopupKey = 'length' | 'bmi' | 'temperature' | 'cranial';
+
 export const GrowthSecondaryCharts: React.FC<GrowthSecondaryChartsProps> = ({
   profile,
   babyMeasurements,
@@ -3020,44 +3031,556 @@ export const GrowthSecondaryCharts: React.FC<GrowthSecondaryChartsProps> = ({
   const { theme } = useApp();
   const isDark = theme === 'dark';
   const isFetal = profile?.type === 'fetal';
+  const [activePopupMetric, setActivePopupMetric] = useState<SecondaryMetricPopupKey | null>(null);
+
+  useEffect(() => {
+    if (!activePopupMetric) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActivePopupMetric(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activePopupMetric]);
+
+  const effectivePediatric = pediatricMeasurements ?? babyMeasurements;
+  const effectiveAllGrowth = allGrowthRecords ?? growthRecords;
+
+  // 1. Latest Length summary
+  const lengthSummary = useMemo(() => {
+    if (isFetal) {
+      const valid = fetalMeasurements.filter((m) => m.flMm && m.flMm > 0);
+      const latest = valid[valid.length - 1];
+      return {
+        valueLabel: latest?.flMm ? `${latest.flMm} mm` : '—',
+        subLabel: latest?.date ? `FL · ${latest.date}` : 'No ultrasound FL',
+        percentile: null as number | null,
+        count: valid.length,
+      };
+    }
+
+    const valid = babyMeasurements.filter((m) => m.lengthCm !== undefined && m.lengthCm > 0);
+    const latest = valid[valid.length - 1];
+    const resolvedCm =
+      latest?.lengthCm ??
+      (profile?.birthLengthCm && profile.birthLengthCm > 0 ? profile.birthLengthCm : undefined);
+    const ageMonths = latest ? latest.ageInMonths : 0;
+    const dateStr =
+      latest?.date ?? (resolvedCm !== undefined && profile?.dateOfEvent ? profile.dateOfEvent.slice(0, 10) : null);
+    const isFromBirth =
+      resolvedCm !== undefined && (!latest || latest.id.startsWith('profile-birth-length-'));
+    const pct =
+      profile && resolvedCm !== undefined
+        ? calculatePercentile(resolvedCm, ageMonths, 'length', profile.gender).percentile
+        : null;
+
+    return {
+      valueLabel:
+        resolvedCm !== undefined ? UnitConverter.formatLength(resolvedCm, unitSystem) : '—',
+      subLabel: dateStr ? (isFromBirth ? `Birth · ${dateStr}` : dateStr) : 'No log yet',
+      percentile: pct,
+      count: valid.length,
+    };
+  }, [isFetal, fetalMeasurements, babyMeasurements, profile, unitSystem]);
+
+  // 2. Latest Cranial (Head Circumference) summary
+  const cranialSummary = useMemo(() => {
+    if (isFetal) {
+      const valid = fetalMeasurements.filter((m) => m.hcMm && m.hcMm > 0);
+      const latest = valid[valid.length - 1];
+      return {
+        valueLabel: latest?.hcMm ? `${latest.hcMm} mm` : '—',
+        subLabel: latest?.date ? `HC · ${latest.date}` : 'No ultrasound HC',
+        percentile: null as number | null,
+        count: valid.length,
+      };
+    }
+
+    const valid = babyMeasurements.filter(
+      (m) => m.headCircumferenceCm !== undefined && m.headCircumferenceCm > 0
+    );
+    const latest = valid[valid.length - 1];
+    const resolvedCm =
+      latest?.headCircumferenceCm ??
+      (profile?.birthHeadCircumferenceCm && profile.birthHeadCircumferenceCm > 0
+        ? profile.birthHeadCircumferenceCm
+        : undefined);
+    const ageMonths = latest ? latest.ageInMonths : 0;
+    const dateStr =
+      latest?.date ?? (resolvedCm !== undefined && profile?.dateOfEvent ? profile.dateOfEvent.slice(0, 10) : null);
+    const isFromBirth = !latest && resolvedCm !== undefined;
+    const pct =
+      profile && resolvedCm !== undefined
+        ? calculatePercentile(resolvedCm, ageMonths, 'headCircumference', profile.gender).percentile
+        : null;
+
+    return {
+      valueLabel:
+        resolvedCm !== undefined ? UnitConverter.formatLength(resolvedCm, unitSystem) : '—',
+      subLabel: dateStr ? (isFromBirth ? `Birth · ${dateStr}` : dateStr) : 'No log yet',
+      percentile: pct,
+      count: valid.length,
+    };
+  }, [isFetal, fetalMeasurements, babyMeasurements, profile, unitSystem]);
+
+  // 3. Latest BMI summary (strictly on dates where length data is available)
+  const bmiSummary = useMemo(() => {
+    if (!profile || isFetal) {
+      return {
+        valueLabel: '—',
+        subLabel: isFetal ? 'Postnatal only' : 'Add profile',
+        percentile: null as number | null,
+        count: 0,
+      };
+    }
+
+    const lengthByDate = new Map<string, number>();
+    const weightByDate = new Map<string, number>();
+
+    const birthDate = profile.dateOfEvent ? profile.dateOfEvent.slice(0, 10) : null;
+    if (birthDate) {
+      if (profile.birthLengthCm && profile.birthLengthCm > 0) {
+        lengthByDate.set(birthDate, profile.birthLengthCm);
+      }
+      if (profile.birthWeightKg && profile.birthWeightKg > 0) {
+        weightByDate.set(birthDate, profile.birthWeightKg);
+      }
+    }
+
+    for (const m of effectivePediatric) {
+      const d = m.date.slice(0, 10);
+      if (m.lengthCm !== undefined && m.lengthCm > 0) lengthByDate.set(d, m.lengthCm);
+      if (m.weightKg !== undefined && m.weightKg > 0) weightByDate.set(d, m.weightKg);
+    }
+
+    const sortedGrowth = [...effectiveAllGrowth].sort((a, b) => {
+      const ak = `${getGrowthRecordDate(a)}T${a.time ?? a.created_at.slice(11, 19)}`;
+      const bk = `${getGrowthRecordDate(b)}T${b.time ?? b.created_at.slice(11, 19)}`;
+      return ak.localeCompare(bk);
+    });
+    for (const r of sortedGrowth) {
+      const d = getGrowthRecordDate(r);
+      if (r.daily_length !== null && r.daily_length > 0) lengthByDate.set(d, r.daily_length);
+      if (r.daily_weight !== null && r.daily_weight > 0) weightByDate.set(d, r.daily_weight);
+    }
+
+    const sortedWeightDates = Array.from(weightByDate.keys()).sort();
+    const sortedLengthDates = Array.from(lengthByDate.keys()).sort();
+
+    let latestValid: { bmi: number; percentile: number; date: string } | null = null;
+    let count = 0;
+
+    for (const d of sortedLengthDates) {
+      const lenCm = lengthByDate.get(d);
+      if (!lenCm || lenCm <= 0) continue;
+
+      let wKg = weightByDate.get(d);
+      if (wKg === undefined) {
+        for (let i = sortedWeightDates.length - 1; i >= 0; i--) {
+          if (sortedWeightDates[i] <= d) {
+            wKg = weightByDate.get(sortedWeightDates[i]);
+            break;
+          }
+        }
+      }
+      if (wKg === undefined || wKg <= 0) continue;
+
+      const lengthM = lenCm / 100;
+      const bmi = wKg / (lengthM * lengthM);
+      if (!Number.isFinite(bmi) || bmi <= 0 || bmi > 60) continue;
+
+      const exactAge = computeExactAgeFromBirth(profile.dateOfEvent, d);
+      const ageMonths = exactAge ? exactAge.exactMonths : 0;
+      const { percentile } = calculatePercentile(bmi, ageMonths, 'bmi', profile.gender);
+      count += 1;
+      latestValid = { bmi, percentile, date: d };
+    }
+
+    if (!latestValid) {
+      return {
+        valueLabel: '—',
+        subLabel: 'Log weight + length',
+        percentile: null as number | null,
+        count: 0,
+      };
+    }
+
+    return {
+      valueLabel: `${latestValid.bmi.toFixed(1)} kg/m²`,
+      subLabel: latestValid.date,
+      percentile: latestValid.percentile,
+      count,
+    };
+  }, [profile, isFetal, effectivePediatric, effectiveAllGrowth]);
+
+  // 4. Latest Temperature summary
+  const tempSummary = useMemo(() => {
+    const valid = growthRecords
+      .filter((r) => r.temperature !== null && Number.isFinite(r.temperature) && r.temperature > 0)
+      .sort((a, b) => {
+        const ak = `${getGrowthRecordDate(a)}T${a.time ?? a.created_at.slice(11, 19)}`;
+        const bk = `${getGrowthRecordDate(b)}T${b.time ?? b.created_at.slice(11, 19)}`;
+        return ak.localeCompare(bk);
+      });
+
+    if (valid.length === 0) {
+      return {
+        valueLabel: '—',
+        statusLabel: null as string | null,
+        severity: null as 'low' | 'normal' | 'elevated' | 'fever' | null,
+        subLabel: 'No temp logged',
+        rangeLabel: null as string | null,
+        count: 0,
+      };
+    }
+
+    const latest = valid[valid.length - 1];
+    const tempC = latest.temperature as number;
+    const cls = classifyTemperature(tempC);
+    const temps = valid.map((r) => r.temperature as number);
+    const minC = Math.min(...temps);
+    const maxC = Math.max(...temps);
+
+    return {
+      valueLabel:
+        unitSystem === 'imperial' ? `${cls.fahrenheit.toFixed(1)}°F` : `${tempC.toFixed(1)}°C`,
+      statusLabel: cls.label,
+      severity: cls.severity,
+      subLabel: getGrowthRecordDate(latest),
+      rangeLabel:
+        unitSystem === 'imperial'
+          ? `${((minC * 9) / 5 + 32).toFixed(1)}–${((maxC * 9) / 5 + 32).toFixed(1)}°F`
+          : `${minC.toFixed(1)}–${maxC.toFixed(1)}°C`,
+      count: valid.length,
+    };
+  }, [growthRecords, unitSystem]);
+
+  const tempSeverityTextClass = (severity: 'low' | 'normal' | 'elevated' | 'fever' | null) => {
+    if (severity === 'normal') return 'text-emerald-700 dark:text-emerald-400';
+    if (severity === 'elevated') return 'text-amber-700 dark:text-amber-400';
+    if (severity === 'fever') return 'text-rose-700 dark:text-rose-400';
+    if (severity === 'low') return 'text-sky-700 dark:text-sky-400';
+    return 'text-stone-400 dark:text-stone-500';
+  };
+
+  const popupTabs: Array<{
+    key: SecondaryMetricPopupKey;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { key: 'length', label: 'Length', icon: Ruler },
+    { key: 'bmi', label: 'BMI', icon: Activity },
+    { key: 'temperature', label: 'Temperature', icon: Thermometer },
+    { key: 'cranial', label: 'Cranial', icon: CircleDot },
+  ];
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <MiniWhoMetricCard
-        title="Length"
-        subtitle={isFetal ? 'Ultrasound CRL / Femur Length' : 'Height / Length vs WHO 3–97th'}
-        metric="length"
-        accent="teal"
-        profile={profile}
-        measurements={babyMeasurements}
-        fetalMeasurements={fetalMeasurements}
-        unitSystem={unitSystem}
-        isDark={isDark}
-        onOpenLogModal={onOpenLogModal}
-      />
+    <>
+      {/* Single Concise Card for Length, BMI, Temperature & Cranial */}
+      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+        <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-stone-900 dark:text-white">
+              Length, BMI, Temperature &amp; Cranial
+            </h3>
+            <p className="text-xs text-stone-500 dark:text-stone-400">
+              Select any metric to open its full interactive chart and percentile details
+            </p>
+          </div>
+          <span className="text-[11px] font-medium text-stone-400 dark:text-stone-500">
+            Tap for chart pop-up
+          </span>
+        </div>
 
-      <MiniWhoMetricCard
-        title="Cranial"
-        subtitle={isFetal ? 'Ultrasound Head Circumference (HC)' : 'Head Circumference vs WHO 3–97th'}
-        metric="headCircumference"
-        accent="violet"
-        profile={profile}
-        measurements={babyMeasurements}
-        fetalMeasurements={fetalMeasurements}
-        unitSystem={unitSystem}
-        isDark={isDark}
-        onOpenLogModal={onOpenLogModal}
-      />
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-stone-100 dark:divide-stone-800">
+          {/* 1. Length */}
+          <button
+            type="button"
+            onClick={() => setActivePopupMetric('length')}
+            className="p-4 sm:p-5 text-left flex flex-col justify-between gap-2.5 hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors cursor-pointer group min-w-0"
+          >
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 truncate">
+                <Ruler className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+                <span>Length</span>
+              </span>
+              <span className="text-xs font-mono tabular-nums font-bold text-teal-700 dark:text-teal-400 shrink-0">
+                {lengthSummary.percentile !== null ? `${lengthSummary.percentile}%` : '—'}
+              </span>
+            </div>
 
-      <MiniBmiCard
-        profile={profile}
-        pediatricMeasurements={pediatricMeasurements ?? babyMeasurements}
-        allGrowthRecords={allGrowthRecords ?? growthRecords}
-        isDark={isDark}
-        onOpenLogModal={onOpenLogModal}
-      />
+            <div>
+              <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white leading-tight truncate group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors">
+                {lengthSummary.valueLabel}
+              </div>
+              <div className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1 truncate">
+                {lengthSummary.subLabel}
+              </div>
+            </div>
 
-      <MiniTemperatureCard growthRecords={growthRecords} isDark={isDark} />
-    </div>
+            <div className="space-y-1.5">
+              <div className="w-full h-1.5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-teal-500 rounded-full transition-all duration-300"
+                  style={{
+                    width: `${
+                      lengthSummary.percentile !== null
+                        ? Math.min(100, Math.max(4, lengthSummary.percentile))
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] font-semibold text-teal-700 dark:text-teal-400">
+                <span>View chart</span>
+                <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </div>
+            </div>
+          </button>
+
+          {/* 2. BMI */}
+          <button
+            type="button"
+            onClick={() => setActivePopupMetric('bmi')}
+            className="p-4 sm:p-5 text-left flex flex-col justify-between gap-2.5 hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors cursor-pointer group min-w-0"
+          >
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 truncate">
+                <Activity className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                <span>BMI</span>
+              </span>
+              <span className="text-xs font-mono tabular-nums font-bold text-sky-700 dark:text-sky-400 shrink-0">
+                {bmiSummary.percentile !== null ? `${bmiSummary.percentile}%` : '—'}
+              </span>
+            </div>
+
+            <div>
+              <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white leading-tight truncate group-hover:text-sky-700 dark:group-hover:text-sky-300 transition-colors">
+                {bmiSummary.valueLabel}
+              </div>
+              <div className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1 truncate">
+                {bmiSummary.subLabel}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="w-full h-1.5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-sky-500 rounded-full transition-all duration-300"
+                  style={{
+                    width: `${
+                      bmiSummary.percentile !== null
+                        ? Math.min(100, Math.max(4, bmiSummary.percentile))
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] font-semibold text-sky-700 dark:text-sky-400">
+                <span>View chart</span>
+                <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </div>
+            </div>
+          </button>
+
+          {/* 3. Temperature */}
+          <button
+            type="button"
+            onClick={() => setActivePopupMetric('temperature')}
+            className="p-4 sm:p-5 text-left flex flex-col justify-between gap-2.5 hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors cursor-pointer group min-w-0"
+          >
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 truncate">
+                <Thermometer className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span>Temperature</span>
+              </span>
+              {tempSummary.statusLabel && (
+                <span
+                  className={`text-[11px] font-semibold truncate ${tempSeverityTextClass(
+                    tempSummary.severity
+                  )}`}
+                >
+                  {tempSummary.statusLabel}
+                </span>
+              )}
+            </div>
+
+            <div>
+              <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white leading-tight truncate group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors">
+                {tempSummary.valueLabel}
+              </div>
+              <div className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1 truncate">
+                {tempSummary.subLabel}
+                {tempSummary.rangeLabel ? ` · ${tempSummary.rangeLabel}` : ''}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="w-full h-1.5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    tempSummary.severity === 'fever'
+                      ? 'bg-rose-500 w-full'
+                      : tempSummary.severity === 'elevated'
+                        ? 'bg-amber-500 w-3/4'
+                        : tempSummary.severity === 'normal'
+                          ? 'bg-emerald-500 w-1/2'
+                          : tempSummary.severity === 'low'
+                            ? 'bg-sky-500 w-1/4'
+                            : 'w-0'
+                  }`}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                <span>View chart</span>
+                <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </div>
+            </div>
+          </button>
+
+          {/* 4. Cranial */}
+          <button
+            type="button"
+            onClick={() => setActivePopupMetric('cranial')}
+            className="p-4 sm:p-5 text-left flex flex-col justify-between gap-2.5 hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors cursor-pointer group min-w-0"
+          >
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 truncate">
+                <CircleDot className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
+                <span>Cranial</span>
+              </span>
+              <span className="text-xs font-mono tabular-nums font-bold text-violet-700 dark:text-violet-400 shrink-0">
+                {cranialSummary.percentile !== null ? `${cranialSummary.percentile}%` : '—'}
+              </span>
+            </div>
+
+            <div>
+              <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white leading-tight truncate group-hover:text-violet-700 dark:group-hover:text-violet-300 transition-colors">
+                {cranialSummary.valueLabel}
+              </div>
+              <div className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1 truncate">
+                {cranialSummary.subLabel}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="w-full h-1.5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-violet-500 rounded-full transition-all duration-300"
+                  style={{
+                    width: `${
+                      cranialSummary.percentile !== null
+                        ? Math.min(100, Math.max(4, cranialSummary.percentile))
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] font-semibold text-violet-700 dark:text-violet-400">
+                <span>View chart</span>
+                <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      {/* Interactive Detail Chart Pop-Up Modal */}
+      {activePopupMetric && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs overflow-y-auto"
+          onClick={() => setActivePopupMetric(null)}
+        >
+          <div
+            className="bg-stone-50 dark:bg-stone-950 rounded-3xl max-w-3xl w-full shadow-2xl border border-stone-200 dark:border-stone-800 overflow-hidden my-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Top Bar with Metric Switcher */}
+            <div className="px-4 sm:px-5 py-3.5 bg-white dark:bg-stone-900 border-b border-stone-200 dark:border-stone-800 flex items-center justify-between gap-2">
+              <div className="overflow-x-auto -mx-1 px-1">
+                <div className="inline-flex items-center gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl">
+                  {popupTabs.map((tab) => {
+                    const Icon = tab.icon;
+                    const isSelected = activePopupMetric === tab.key;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => setActivePopupMetric(tab.key)}
+                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                          isSelected
+                            ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
+                            : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setActivePopupMetric(null)}
+                aria-label="Close growth detail chart"
+                className="p-2 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors shrink-0 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Active Full Interactive Chart */}
+            <div className="p-3 sm:p-4 max-h-[82vh] overflow-y-auto">
+              {activePopupMetric === 'length' && (
+                <MiniWhoMetricCard
+                  title="Length"
+                  subtitle={isFetal ? 'Ultrasound CRL / Femur Length' : 'Height / Length vs WHO 3–97th'}
+                  metric="length"
+                  accent="teal"
+                  profile={profile}
+                  measurements={babyMeasurements}
+                  fetalMeasurements={fetalMeasurements}
+                  unitSystem={unitSystem}
+                  isDark={isDark}
+                  onOpenLogModal={onOpenLogModal}
+                />
+              )}
+
+              {activePopupMetric === 'bmi' && (
+                <MiniBmiCard
+                  profile={profile}
+                  pediatricMeasurements={effectivePediatric}
+                  allGrowthRecords={effectiveAllGrowth}
+                  isDark={isDark}
+                  onOpenLogModal={onOpenLogModal}
+                />
+              )}
+
+              {activePopupMetric === 'temperature' && (
+                <MiniTemperatureCard growthRecords={growthRecords} isDark={isDark} />
+              )}
+
+              {activePopupMetric === 'cranial' && (
+                <MiniWhoMetricCard
+                  title="Cranial"
+                  subtitle={
+                    isFetal ? 'Ultrasound Head Circumference (HC)' : 'Head Circumference vs WHO 3–97th'
+                  }
+                  metric="headCircumference"
+                  accent="violet"
+                  profile={profile}
+                  measurements={babyMeasurements}
+                  fetalMeasurements={fetalMeasurements}
+                  unitSystem={unitSystem}
+                  isDark={isDark}
+                  onOpenLogModal={onOpenLogModal}
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 };

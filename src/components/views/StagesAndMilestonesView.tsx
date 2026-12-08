@@ -59,6 +59,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
     addNoteRecord,
     editNoteRecord,
     removeNoteRecord,
+    isEditUnlocked,
   } = useApp();
 
   // Ad hoc note composer state (linked to Supabase public."notes" table)
@@ -273,7 +274,13 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
               <div className="inline-flex items-center gap-1 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setPendingAuthNote(note)}
+                  onClick={() => {
+                    if (isEditUnlocked) {
+                      applyEditNote(note);
+                    } else {
+                      setPendingAuthNote(note);
+                    }
+                  }}
                   className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                   title="Authenticate with bae_Key to edit note"
                 >

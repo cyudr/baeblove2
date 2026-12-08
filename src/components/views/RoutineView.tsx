@@ -87,6 +87,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     addRoutineRecord,
     editRoutineRecord,
     removeRoutineRecord,
+    isEditUnlocked,
   } = useApp();
 
   const [loggerFilter, setLoggerFilter] = useState<string>('all');
@@ -541,6 +542,10 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   };
 
   const requestEditRoutine = (row: RoutineRecord) => {
+    if (isEditUnlocked) {
+      applyEditRoutine(row);
+      return;
+    }
     setPendingAuthRecord(row);
   };
 

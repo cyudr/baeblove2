@@ -188,6 +188,9 @@ interface AppContextType {
   exportDataJSON: () => string;
   importDataJSON: (jsonStr: string) => boolean;
   isCookieStorageEnabled: boolean;
+  isEditUnlocked: boolean;
+  unlockEditing: () => void;
+  lockEditing: () => void;
 }
 
 
@@ -280,6 +283,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [noteRecords, setNoteRecords] = useState<NoteRecord[]>([]);
   const [isEntriesLoading, setIsEntriesLoading] = useState<boolean>(true);
   const [isCareTablesLoading, setIsCareTablesLoading] = useState<boolean>(false);
+  const [isEditUnlocked, setIsEditUnlocked] = useState<boolean>(false);
+  const unlockEditing = useCallback(() => setIsEditUnlocked(true), []);
+  const lockEditing = useCallback(() => setIsEditUnlocked(false), []);
 
   // Keep system-time theme up to date as local clock crosses configured day/night boundary
   useEffect(() => {
@@ -1606,6 +1612,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         exportDataJSON,
         importDataJSON,
         isCookieStorageEnabled: false,
+        isEditUnlocked,
+        unlockEditing,
+        lockEditing,
       }}
     >
       {children}

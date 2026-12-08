@@ -143,6 +143,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     deleteBabyMeasurement,
     deleteFetalMeasurement,
     unitSystem,
+    isEditUnlocked,
   } = useApp();
 
   const [activeSubTab, setActiveSubTab] = useState<HistorySubTab>('all');
@@ -156,6 +157,28 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
   const [optimizeScope, setOptimizeScope] = useState<OptimizeScope | null>(null);
   const [isDuplicateScanOpen, setIsDuplicateScanOpen] = useState(false);
   const [showDuplicatesOnly, setShowDuplicatesOnly] = useState(false);
+
+  const executeEditAction = (action: PendingEditAction) => {
+    if (action.kind === 'routine') {
+      setEditingGrowthInHistory(null);
+      setEditingRoutineInHistory(action.record);
+    } else if (action.kind === 'growth') {
+      setEditingRoutineInHistory(null);
+      setEditingGrowthInHistory(action.record);
+    } else if (action.kind === 'baby') {
+      onEditBabyMeasurement?.(action.record);
+    } else if (action.kind === 'fetal') {
+      onEditFetalMeasurement?.(action.record);
+    }
+  };
+
+  useEffect(() => {
+    if (pendingEditAction && isEditUnlocked) {
+      const action = pendingEditAction;
+      setPendingEditAction(null);
+      executeEditAction(action);
+    }
+  }, [pendingEditAction, isEditUnlocked]);
 
   const isBaby = activeProfile?.type === 'baby';
   const hasAttachedFetal = Boolean(isBaby && activeProfile?.attachedFetalProfileId);
@@ -1577,7 +1600,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
 
       {/* bae_Key Authentication Modal before editing any History entry */}
       <EditAuthModal
-        isOpen={Boolean(pendingEditAction)}
+        isOpen={Boolean(pendingEditAction) && !isEditUnlocked}
         title="Authenticate to Edit History"
         description={
           pendingEditAction?.kind === 'routine'
@@ -1595,17 +1618,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
           if (!pendingEditAction) return;
           const action = pendingEditAction;
           setPendingEditAction(null);
-          if (action.kind === 'routine') {
-            setEditingGrowthInHistory(null);
-            setEditingRoutineInHistory(action.record);
-          } else if (action.kind === 'growth') {
-            setEditingRoutineInHistory(null);
-            setEditingGrowthInHistory(action.record);
-          } else if (action.kind === 'baby') {
-            onEditBabyMeasurement?.(action.record);
-          } else if (action.kind === 'fetal') {
-            onEditFetalMeasurement?.(action.record);
-          }
+          executeEditAction(action);
         }}
       />
 

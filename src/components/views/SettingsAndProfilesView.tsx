@@ -1,0 +1,706 @@
+import React, { useState } from 'react';
+import { useApp } from '../../context/AppContext';
+import { APP_CONFIG } from '../../appConfig';
+import type {
+  BabyMeasurement,
+  ChildProfile,
+  FetalMeasurement,
+  GrowthRecord,
+  RoutineRecord,
+} from '../../types';
+import { calculateGestationalAge } from '../../data/fetalStandards';
+import {
+  computeExactAgeFromBirth,
+  formatAdaptiveAgeFromDays,
+  getLocalTodayDateStr,
+} from '../../utils/ageCalculator';
+import { HistoryLogsView } from './HistoryLogsView';
+import { DeleteProfileModal } from '../modals/DeleteProfileModal';
+import { GraduateFetalModal } from '../modals/GraduateFetalModal';
+import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
+import { EditAuthModal } from '../modals/EditAuthModal';
+import {
+  Baby,
+  BookOpen,
+  Check,
+  FileText,
+  HeartPulse,
+  History,
+  Lock,
+  Moon,
+  Pencil,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Sun,
+  Trash2,
+  Unlock,
+} from 'lucide-react';
+
+export type SettingsSubTab = 'profiles' | 'history' | 'clinical' | 'security' | 'preferences';
+
+interface SettingsAndProfilesViewProps {
+  subTab: SettingsSubTab;
+  setSubTab: (tab: SettingsSubTab) => void;
+  onOpenProfileModal: () => void;
+  onOpenEditProfileModal: (profile: ChildProfile) => void;
+  onOpenFormulaModal: () => void;
+  onOpenExportModal: () => void;
+  onNavigateTab: (tab: string) => void;
+  isPasswordProtected?: boolean;
+  onLockPortal?: () => void;
+  // HistoryLogsView callbacks
+  onOpenLogModal: () => void;
+  onEditBabyMeasurement?: (measurement: BabyMeasurement) => void;
+  onEditFetalMeasurement?: (measurement: FetalMeasurement) => void;
+  onEditRoutineRecord?: (record: RoutineRecord) => void;
+  onEditGrowthRecord?: (record: GrowthRecord) => void;
+}
+
+export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = ({
+  subTab,
+  setSubTab,
+  onOpenProfileModal,
+  onOpenEditProfileModal,
+  onOpenFormulaModal,
+  onOpenExportModal,
+  onNavigateTab,
+  isPasswordProtected = false,
+  onLockPortal,
+  onOpenLogModal,
+  onEditBabyMeasurement,
+  onEditFetalMeasurement,
+  onEditRoutineRecord,
+  onEditGrowthRecord,
+}) => {
+  const {
+    profiles,
+    activeProfileId,
+    activeProfile,
+    setActiveProfileId,
+    unitSystem,
+    setUnitSystem,
+    formulaSettings,
+    theme,
+    setTheme,
+    systemOrTimeTheme,
+    isThemeOverridden,
+    isEntriesLoading,
+    isCareTablesLoading,
+    refreshAllData,
+    isEditUnlocked,
+    unlockEditing,
+    lockEditing,
+  } = useApp();
+
+  const [profileToDelete, setProfileToDelete] = useState<ChildProfile | null>(null);
+  const [fetalProfileToGraduate, setFetalProfileToGraduate] = useState<ChildProfile | null>(null);
+  const [babyProfileForHistory, setBabyProfileForHistory] = useState<ChildProfile | null>(null);
+  const [isUnlockEditModalOpen, setIsUnlockEditModalOpen] = useState(false);
+
+  const isRefreshing = isEntriesLoading || isCareTablesLoading;
+  const todayStr = getLocalTodayDateStr();
+  const isPregnancyProfile = activeProfile?.type === 'fetal';
+  const formulasTitle = isPregnancyProfile
+    ? 'Fetal Development Formulas & Clinical Sources'
+    : 'Infant & Toddler Growth Formulas & Sources';
+  const formulasSummary = isPregnancyProfile
+    ? `${formulaSettings.fetalEfwFormula.toUpperCase()} EFW · ${formulaSettings.gestationalMethod} dating`
+    : 'WHO 2006 LMS percentiles · Daily feeding targets';
+
+  const formatScheduleHour = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
+
+  const getProfileAgeSummary = (p: ChildProfile): string => {
+    if (p.type === 'baby') {
+      const exact = computeExactAgeFromBirth(p.dateOfEvent, todayStr);
+      const ageText = exact
+        ? formatAdaptiveAgeFromDays(exact.totalDays, {
+            birthDateStr: p.dateOfEvent,
+            recordDateStr: todayStr,
+          })
+        : 'Newborn';
+      return `Born ${p.dateOfEvent.slice(0, 10)} · ${ageText}`;
+    }
+    const ga = calculateGestationalAge(p.dateOfEvent);
+    return `Due ${p.dateOfEvent.slice(0, 10)} · Week ${ga.weeks}, Day ${ga.days}`;
+  };
+
+  const subTabs: Array<{
+    id: SettingsSubTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: 'profiles', label: 'Profiles', icon: Baby },
+    { id: 'history', label: 'History', icon: History },
+    { id: 'clinical', label: 'Formulas & Export', icon: BookOpen },
+    { id: 'security', label: 'Security & Lock', icon: ShieldCheck },
+    { id: 'preferences', label: 'Preferences', icon: SlidersHorizontal },
+  ];
+
+  return (
+    <>
+      <div className="space-y-5">
+        {/* Page Header + Segmented Sub-Tabs */}
+        <div className="flex flex-col gap-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h1 className="text-xl sm:text-2xl font-black text-stone-900 dark:text-white tracking-tight">
+                Settings &amp; Profiles
+              </h1>
+              <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400 mt-0.5">
+                Manage family profiles, history logs, clinical formulas, reports, and access locks.
+              </p>
+            </div>
+
+            {subTab === 'profiles' && (
+              <button
+                type="button"
+                onClick={onOpenProfileModal}
+                className="self-start sm:self-auto px-4 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add New Profile</span>
+              </button>
+            )}
+          </div>
+
+          {/* Sub-Tab Bar */}
+          <div className="overflow-x-auto -mx-1 px-1 pb-0.5">
+            <div className="inline-flex items-center gap-1 p-1 bg-stone-200/70 dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800">
+              {subTabs.map((item) => {
+                const Icon = item.icon;
+                const isActive = subTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSubTab(item.id)}
+                    className={`px-3.5 py-2 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                      isActive
+                        ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-white shadow-2xs font-bold'
+                        : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-stone-800/60'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        isActive
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-stone-400 dark:text-stone-500'
+                      }`}
+                    />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* ============================================================== */}
+        {/* SUB-TAB 1: FAMILY PROFILES                                     */}
+        {/* ============================================================== */}
+        {subTab === 'profiles' && (
+          <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+            <div className="px-5 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                  <Baby className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-bold text-stone-900 dark:text-white">
+                    Family Profiles
+                  </h2>
+                  <p className="text-xs text-stone-500 dark:text-stone-400 font-mono tabular-nums">
+                    {profiles.length} {profiles.length === 1 ? 'profile' : 'profiles'} synced
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {profiles.length === 0 ? (
+              <div className="p-8 text-center space-y-3">
+                <p className="text-sm font-semibold text-stone-800 dark:text-stone-200">
+                  No baby or pregnancy profiles yet
+                </p>
+                <p className="text-xs text-stone-500 dark:text-stone-400 max-w-md mx-auto">
+                  Create a profile to calibrate WHO growth standards, daily milk targets, stages, and clinical reports.
+                </p>
+                <button
+                  type="button"
+                  onClick={onOpenProfileModal}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add First Profile</span>
+                </button>
+              </div>
+            ) : (
+              <div className="divide-y divide-stone-100 dark:divide-stone-800">
+                {profiles.map((p) => {
+                  const isActive = p.id === activeProfileId;
+                  return (
+                    <div
+                      key={p.id}
+                      className={`px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3 transition-colors ${
+                        isActive ? 'bg-emerald-50/40 dark:bg-emerald-950/20' : ''
+                      }`}
+                    >
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div
+                          className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                            p.type === 'baby'
+                              ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300'
+                          }`}
+                        >
+                          {p.type === 'baby' ? (
+                            <Baby className="w-5 h-5" />
+                          ) : (
+                            <HeartPulse className="w-5 h-5" />
+                          )}
+                        </div>
+
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-sm font-bold text-stone-900 dark:text-white truncate">
+                              {p.name}
+                            </span>
+                            {isActive && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Active</span>
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-500 dark:text-stone-400 mt-0.5 tabular-nums">
+                            <span>{p.type === 'baby' ? 'Baby' : 'Pregnancy'}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="capitalize">
+                              {p.gender === 'undisclosed' ? 'Surprise' : p.gender}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span>{getProfileAgeSummary(p)}</span>
+                            {p.attachedFetalProfileId && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="text-amber-700 dark:text-amber-400 font-medium">
+                                  Attached in-womb journey
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-wrap shrink-0">
+                        {!isActive && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveProfileId(p.id)}
+                            className="px-3 py-1.5 text-xs font-semibold text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+                          >
+                            Set Active
+                          </button>
+                        )}
+
+                        {p.type === 'fetal' && (
+                          <button
+                            type="button"
+                            onClick={() => setFetalProfileToGraduate(p)}
+                            className="px-3 py-1.5 text-xs font-semibold text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 rounded-xl transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            <span>Graduate to Baby</span>
+                          </button>
+                        )}
+
+                        {p.type === 'baby' && p.attachedFetalProfileId && (
+                          <button
+                            type="button"
+                            onClick={() => setBabyProfileForHistory(p)}
+                            className="px-3 py-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 border border-amber-200 dark:border-amber-800 rounded-xl transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                          >
+                            <History className="w-3.5 h-3.5" />
+                            <span>In-Womb History</span>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => onOpenEditProfileModal(p)}
+                          className="px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-50 dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setProfileToDelete(p)}
+                          aria-label={`Delete profile ${p.name}`}
+                          title={`Delete profile: ${p.name}`}
+                          className="p-2 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-xl border border-transparent hover:border-rose-200 dark:hover:border-rose-900 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ============================================================== */}
+        {/* SUB-TAB 2: HISTORY LOGS                                        */}
+        {/* ============================================================== */}
+        {subTab === 'history' && (
+          <HistoryLogsView
+            onOpenLogModal={onOpenLogModal}
+            onEditBabyMeasurement={onEditBabyMeasurement}
+            onEditFetalMeasurement={onEditFetalMeasurement}
+            onEditRoutineRecord={onEditRoutineRecord}
+            onEditGrowthRecord={onEditGrowthRecord}
+            onNavigateTab={onNavigateTab}
+            onOpenEditProfileModal={
+              activeProfile ? () => onOpenEditProfileModal(activeProfile) : undefined
+            }
+            onOpenExportModal={onOpenExportModal}
+          />
+        )}
+
+        {/* ============================================================== */}
+        {/* SUB-TAB 3: CLINICAL REFERENCES & DATA EXPORT                   */}
+        {/* ============================================================== */}
+        {subTab === 'clinical' && (
+          <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+            <div className="px-5 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0">
+                <BookOpen className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm sm:text-base font-bold text-stone-900 dark:text-white">
+                  Clinical References &amp; Reports
+                </h2>
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  Growth standards, calculation formulas, and data backup
+                </p>
+              </div>
+            </div>
+
+            <div className="divide-y divide-stone-100 dark:divide-stone-800">
+              {/* Infant & Toddler Growth Formulas & Sources */}
+              <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-stone-900 dark:text-white">
+                    {formulasTitle}
+                  </div>
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                    {formulasSummary}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenFormulaModal}
+                  className="self-start sm:self-auto px-3.5 py-2 text-xs font-bold text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 border border-amber-200 dark:border-amber-800 rounded-xl transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>Open Formulas</span>
+                </button>
+              </div>
+
+              {/* Clinical Growth Summary & Data Export */}
+              <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-stone-900 dark:text-white">
+                    Clinical Growth Summary &amp; Data Export
+                  </div>
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                    Pediatrician visit report, print view, and JSON backup or restore
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenExportModal}
+                  disabled={!activeProfile}
+                  className="self-start sm:self-auto px-3.5 py-2 text-xs font-bold text-stone-800 dark:text-stone-100 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Open Export</span>
+                </button>
+              </div>
+
+              {/* Cloud Data Sync */}
+              <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-stone-900 dark:text-white">
+                    Supabase Cloud Sync
+                  </div>
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                    Reload profiles, growth logs, routine entries, and notes from the database
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void refreshAllData()}
+                  disabled={isRefreshing}
+                  className="self-start sm:self-auto px-3.5 py-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 rounded-xl transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                  <span>{isRefreshing ? 'Syncing...' : 'Refresh Data'}</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ============================================================== */}
+        {/* SUB-TAB 4: SECURITY & ACCESS LOCK                              */}
+        {/* ============================================================== */}
+        {subTab === 'security' && (
+          <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+            <div className="px-5 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-2xl bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-200 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm sm:text-base font-bold text-stone-900 dark:text-white">
+                  Security &amp; Access Lock
+                </h2>
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  Lock or unlock record editing and site portal access
+                </p>
+              </div>
+            </div>
+
+            <div className="divide-y divide-stone-100 dark:divide-stone-800">
+              {/* Edit Lock / Unlock Toggle */}
+              <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-stone-900 dark:text-white">
+                      Edit Protection
+                    </span>
+                    <span
+                      className={`text-xs font-semibold ${
+                        isEditUnlocked
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-amber-700 dark:text-amber-400'
+                      }`}
+                    >
+                      · {isEditUnlocked ? 'Unlocked' : 'Locked'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                    {isEditUnlocked
+                      ? 'Editing existing growth, routine, history, and note records is unlocked for this session.'
+                      : 'Passkey (bae_Key) is required before editing existing records.'}
+                  </p>
+                </div>
+
+                {isEditUnlocked ? (
+                  <button
+                    type="button"
+                    onClick={lockEditing}
+                    className="self-start sm:self-auto px-3.5 py-2 text-xs font-bold text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 border border-amber-300 dark:border-amber-800 rounded-xl transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>Lock Editing</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setIsUnlockEditModalOpen(true)}
+                    className="self-start sm:self-auto px-3.5 py-2 text-xs font-bold text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 border border-emerald-300 dark:border-emerald-800 rounded-xl transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Unlock className="w-3.5 h-3.5" />
+                    <span>Unlock Editing</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Portal Lock */}
+              <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-stone-900 dark:text-white">
+                      Portal Access Gate
+                    </span>
+                    <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+                      · {isPasswordProtected ? 'Password Active' : 'Open Access'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                    {isPasswordProtected
+                      ? 'Lock the site portal immediately; re-entering requires the portal password.'
+                      : 'Site-wide password gate is disabled in the current environment.'}
+                  </p>
+                </div>
+
+                {isPasswordProtected && onLockPortal ? (
+                  <button
+                    type="button"
+                    onClick={onLockPortal}
+                    className="self-start sm:self-auto px-3.5 py-2 text-xs font-bold text-amber-950 dark:text-amber-200 bg-amber-100 dark:bg-amber-950/80 hover:bg-amber-200 dark:hover:bg-amber-900 border border-amber-300 dark:border-amber-800 rounded-xl transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>Lock Portal</span>
+                  </button>
+                ) : (
+                  <span className="text-xs font-medium text-stone-400 dark:text-stone-500 whitespace-nowrap shrink-0">
+                    Not enabled
+                  </span>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ============================================================== */}
+        {/* SUB-TAB 5: DISPLAY PREFERENCES                                 */}
+        {/* ============================================================== */}
+        {subTab === 'preferences' && (
+          <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+            <div className="px-5 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-2xl bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-200 flex items-center justify-center shrink-0">
+                <SlidersHorizontal className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm sm:text-base font-bold text-stone-900 dark:text-white">
+                  Display Preferences
+                </h2>
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  Units and appearance across charts and logs
+                </p>
+              </div>
+            </div>
+
+            <div className="divide-y divide-stone-100 dark:divide-stone-800">
+              {/* Unit System */}
+              <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm font-bold text-stone-900 dark:text-white">
+                    Measurement Units
+                  </div>
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                    Applies to weight, length, head circumference, and temperature
+                  </p>
+                </div>
+                <div className="inline-flex items-center gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl self-start sm:self-auto shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setUnitSystem('metric')}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                      unitSystem === 'metric'
+                        ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                        : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                    }`}
+                  >
+                    Metric (kg, cm)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUnitSystem('imperial')}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                      unitSystem === 'imperial'
+                        ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                        : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                    }`}
+                  >
+                    Imperial (lb, in)
+                  </button>
+                </div>
+              </div>
+
+              {/* Appearance */}
+              <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm font-bold text-stone-900 dark:text-white">
+                    Appearance
+                  </div>
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 tabular-nums">
+                    {isThemeOverridden
+                      ? `Manual override · Auto schedule (${formatScheduleHour(APP_CONFIG.ui.themeSchedule.dayStartHour)}–${formatScheduleHour(APP_CONFIG.ui.themeSchedule.nightStartHour)}) is ${systemOrTimeTheme}`
+                      : `Auto by local time (${formatScheduleHour(APP_CONFIG.ui.themeSchedule.dayStartHour)} Light · ${formatScheduleHour(APP_CONFIG.ui.themeSchedule.nightStartHour)} Dark)`}
+                  </p>
+                </div>
+                <div className="inline-flex items-center gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl self-start sm:self-auto shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setTheme('light')}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                      theme === 'light'
+                        ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                        : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <Sun className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Light</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTheme('dark')}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                      theme === 'dark'
+                        ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                        : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <Moon className="w-3.5 h-3.5 text-indigo-400" />
+                    <span>Dark</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+      </div>
+
+      {/* Unlock Editing Modal */}
+      <EditAuthModal
+        isOpen={isUnlockEditModalOpen}
+        title="Unlock Editing for Session"
+        description="Enter your bae_Key passkey to unlock editing across Growth, Routine, History, and Notes until you lock it again."
+        onClose={() => setIsUnlockEditModalOpen(false)}
+        onAuthenticated={() => {
+          unlockEditing();
+          setIsUnlockEditModalOpen(false);
+        }}
+      />
+
+      {/* Delete Profile Modal */}
+      {profileToDelete && (
+        <DeleteProfileModal
+          isOpen={!!profileToDelete}
+          onClose={() => setProfileToDelete(null)}
+          profileToDelete={profileToDelete}
+        />
+      )}
+
+      {/* Graduate Fetal Modal */}
+      {fetalProfileToGraduate && (
+        <GraduateFetalModal
+          isOpen={!!fetalProfileToGraduate}
+          onClose={() => setFetalProfileToGraduate(null)}
+          fetalProfile={fetalProfileToGraduate}
+          onGraduated={() => {
+            setFetalProfileToGraduate(null);
+            onNavigateTab('dashboard');
+          }}
+        />
+      )}
+
+      {/* Attached Prenatal History Review Modal */}
+      {babyProfileForHistory && (
+        <AttachedPrenatalHistoryModal
+          isOpen={!!babyProfileForHistory}
+          onClose={() => setBabyProfileForHistory(null)}
+          babyProfile={babyProfileForHistory}
+        />
+      )}
+    </>
+  );
+};

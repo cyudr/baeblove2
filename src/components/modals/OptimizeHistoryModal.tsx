@@ -498,7 +498,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
   growthRecords,
   onClose,
 }) => {
-  const { editRoutineRecord, editGrowthRecord } = useApp();
+  const { editRoutineRecord, editGrowthRecord, isEditUnlocked } = useApp();
 
   const [scope, setScope] = useState<OptimizeScope>(initialScope);
   const [rowLimit, setRowLimit] = useState<'60' | '120' | 'all'>('60');
@@ -1030,7 +1030,13 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
                 <button
                   type="button"
                   disabled={selectedCount === 0 || isApplying || isAnalyzing}
-                  onClick={() => setIsAuthModalOpen(true)}
+                  onClick={() => {
+                    if (isEditUnlocked) {
+                      void applySelectedEdits();
+                    } else {
+                      setIsAuthModalOpen(true);
+                    }
+                  }}
                   className="px-4 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {isApplying ? (

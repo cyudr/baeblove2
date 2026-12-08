@@ -4,7 +4,6 @@ import {
   Sparkles,
   LineChart,
   Droplets,
-  ClipboardList,
 } from 'lucide-react';
 
 interface MobileTabBarProps {
@@ -21,7 +20,6 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
     { id: 'charts', label: 'Growth', icon: LineChart },
     { id: 'routine', label: 'Routine', icon: Droplets },
     { id: 'stages-milestones', label: 'Stages', icon: Sparkles },
-    { id: 'logs', label: 'History', icon: ClipboardList },
   ];
 
   return (

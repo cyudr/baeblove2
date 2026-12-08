@@ -98,6 +98,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     addGrowthRecord,
     editGrowthRecord,
     removeGrowthRecord,
+    isEditUnlocked,
   } = useApp();
 
   const [loggerFilter, setLoggerFilter] = useState<string>('all');
@@ -303,6 +304,10 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   };
 
   const requestEditGrowth = (row: GrowthRecord) => {
+    if (isEditUnlocked) {
+      applyEditGrowth(row);
+      return;
+    }
     setPendingAuthRecord(row);
   };
 
