@@ -115,6 +115,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const [pendingAuthRecord, setPendingAuthRecord] = useState<RoutineRecord | null>(null);
   const [isAskGeminiOpen, setIsAskGeminiOpen] = useState(false);
   const [isLogCardExpanded, setIsLogCardExpanded] = useState(false);
+  const [isRoutineTableExpanded, setIsRoutineTableExpanded] = useState(false);
+  const foldedLogLimit = APP_CONFIG.ui.foldedLogPreviewCount;
 
   // Editable Milk Intake Formula state (x–y mL/kg/day, feeds/day, z% target in range)
   const [isFormulaModalOpen, setIsFormulaModalOpen] = useState(false);
@@ -136,6 +138,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
   useEffect(() => {
     setLoggerFilter('all');
+    setIsRoutineTableExpanded(false);
   }, [activeProfile?.id]);
 
   useEffect(() => {
@@ -1303,24 +1306,48 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       {/* Recent Routine Entries Table */}
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
         <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
-            Logged Routine Entries ({filteredRoutine.length})
-          </h3>
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs transition-colors">
-            <Filter className="w-3.5 h-3.5 text-stone-400" />
-            <select
-              aria-label="Filter routine records by person who logged them"
-              value={loggerFilter}
-              onChange={(e) => setLoggerFilter(e.target.value)}
-              className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer"
-            >
-              <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">All Loggers</option>
-              {availableLoggers.map((n) => (
-                <option key={n} value={n} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
-                  {n}
-                </option>
-              ))}
-            </select>
+          <div>
+            <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
+              Logged Routine Entries ({filteredRoutine.length})
+            </h3>
+            {filteredRoutine.length > foldedLogLimit && !isRoutineTableExpanded && (
+              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                Showing last {foldedLogLimit} of {filteredRoutine.length} entries
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs transition-colors">
+              <Filter className="w-3.5 h-3.5 text-stone-400" />
+              <select
+                aria-label="Filter routine records by person who logged them"
+                value={loggerFilter}
+                onChange={(e) => setLoggerFilter(e.target.value)}
+                className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer"
+              >
+                <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">All Loggers</option>
+                {availableLoggers.map((n) => (
+                  <option key={n} value={n} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {filteredRoutine.length > foldedLogLimit && (
+              <button
+                type="button"
+                onClick={() => setIsRoutineTableExpanded((prev) => !prev)}
+                aria-expanded={isRoutineTableExpanded}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200/80 dark:hover:bg-stone-700/80 border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer"
+              >
+                <span>{isRoutineTableExpanded ? 'Fold' : 'Expand'}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                    isRoutineTableExpanded ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+            )}
           </div>
         </div>
         {filteredRoutine.length === 0 ? (
@@ -1347,7 +1374,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-                {filteredRoutine.map((row) => {
+                {(isRoutineTableExpanded ? filteredRoutine : filteredRoutine.slice(0, foldedLogLimit)).map((row) => {
                   const totalVol = (row.emb_mL ?? 0) + (row.formula_mL ?? 0);
                   const methodLabel = formatFeedingMethodLabel(row.feeding_method);
                   return (
@@ -1464,6 +1491,24 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               </tbody>
             </table>
           </div>
+        )}
+        {filteredRoutine.length > foldedLogLimit && (
+          <button
+            type="button"
+            onClick={() => setIsRoutineTableExpanded((prev) => !prev)}
+            className="w-full px-5 py-2.5 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <span>
+              {isRoutineTableExpanded
+                ? `Fold to last ${foldedLogLimit} entries`
+                : `Expand all ${filteredRoutine.length} entries (+${filteredRoutine.length - foldedLogLimit} more)`}
+            </span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                isRoutineTableExpanded ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
         )}
       </div>
 

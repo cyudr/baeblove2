@@ -61,9 +61,12 @@ interface CardDetailPopupModalProps {
   type: PopupCardType | null;
   profile: ChildProfile;
   unitSystem: UnitSystem;
+  chartContent?: React.ReactNode;
   data?: {
     weightKg?: number;
     weightPct?: number;
+    weightVelocityLabel?: string;
+    weightZScore?: string;
     lengthCm?: number;
     lengthPct?: number;
     headCircumferenceCm?: number;
@@ -75,6 +78,11 @@ interface CardDetailPopupModalProps {
     gestationalWeeks?: number;
     gestationalDays?: number;
     efwGrams?: number;
+    fetalBpdMm?: number;
+    fetalHcMm?: number;
+    fetalAcMm?: number;
+    fetalFlMm?: number;
+    fetalScanDate?: string;
     fruitEmoji?: string;
     fruitName?: string;
     fruitLength?: string;
@@ -105,11 +113,13 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
   type,
   profile,
   unitSystem,
+  chartContent,
   data = {},
 }) => {
   if (!isOpen || !type) return null;
 
   const isBaby = profile.type === 'baby';
+  const hasChart = Boolean(chartContent);
 
   return (
     <div
@@ -117,7 +127,9 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-lg bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh] transition-all"
+        className={`relative w-full ${
+          hasChart ? 'max-w-4xl' : 'max-w-lg'
+        } bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] transition-all`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header with profile-based tint */}
@@ -248,9 +260,11 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     Gain Velocity
                   </div>
                   <div className="font-bold text-stone-900 dark:text-white mt-1 text-sm">
-                    +110g to 160g / wk
+                    {data.weightVelocityLabel || 'Track ≥2 dates'}
                   </div>
-                  <p className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5">Healthy steady curve</p>
+                  <p className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5">
+                    {data.weightVelocityLabel ? 'Measured between latest weights' : 'Log multiple weights to compute'}
+                  </p>
                 </div>
 
                 <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/70 dark:border-stone-700/60">
@@ -259,11 +273,13 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     Z-Score
                   </div>
                   <div className="font-bold text-stone-900 dark:text-white mt-1 text-sm">
-                    +0.12 SD
+                    {data.weightZScore || '—'}
                   </div>
-                  <p className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5">Optimal growth trajectory</p>
+                  <p className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5">WHO LMS standard deviation</p>
                 </div>
               </div>
+
+              {chartContent && <div className="space-y-3">{chartContent}</div>}
 
               {/* Actionable Recommendations */}
               <div className="space-y-2">
@@ -353,6 +369,8 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                 </div>
               </div>
 
+              {chartContent && <div className="space-y-3">{chartContent}</div>}
+
               <div className="space-y-2">
                 <div className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">
                   Recommendations for Stature
@@ -413,6 +431,8 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   The soft spot on the crown naturally closes between 9 and 18 months, accommodating dramatic brain volume expansion.
                 </p>
               </div>
+
+              {chartContent && <div className="space-y-3">{chartContent}</div>}
 
               <div className="space-y-2">
                 <div className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">
@@ -562,6 +582,8 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                 </p>
               </div>
 
+              {chartContent && <div className="space-y-3">{chartContent}</div>}
+
               <div className="space-y-2">
                 <div className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">
                   Week 28 Clinical Recommendations
@@ -605,15 +627,17 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
 
               <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/70 dark:border-stone-700/60 text-xs">
                 <div className="font-semibold text-stone-900 dark:text-white mb-1.5">
-                  Ultrasound Biometrics Parameters:
+                  Ultrasound Biometrics Parameters{data.fetalScanDate ? ` (${data.fetalScanDate})` : ''}:
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-[11px] text-stone-600 dark:text-stone-300">
-                  <div><strong>BPD:</strong> 72 mm (Biparietal Diameter)</div>
-                  <div><strong>HC:</strong> 263 mm (Head Circumference)</div>
-                  <div><strong>AC:</strong> 245 mm (Abdominal Circ.)</div>
-                  <div><strong>FL:</strong> 54 mm (Femur Length)</div>
+                  <div><strong>BPD:</strong> {data.fetalBpdMm ? `${data.fetalBpdMm} mm` : '—'} (Biparietal Diameter)</div>
+                  <div><strong>HC:</strong> {data.fetalHcMm ? `${data.fetalHcMm} mm` : '—'} (Head Circumference)</div>
+                  <div><strong>AC:</strong> {data.fetalAcMm ? `${data.fetalAcMm} mm` : '—'} (Abdominal Circ.)</div>
+                  <div><strong>FL:</strong> {data.fetalFlMm ? `${data.fetalFlMm} mm` : '—'} (Femur Length)</div>
                 </div>
               </div>
+
+              {chartContent && <div className="space-y-3">{chartContent}</div>}
 
               <div className="space-y-2">
                 <div className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">
@@ -640,9 +664,11 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   Size of an {data.fruitName || 'Eggplant'}
                 </h4>
                 <p className="text-xs text-rose-800 dark:text-rose-300 mt-1 font-medium">
-                  Length: {data.fruitLength || '~37.6 cm (14.8 in)'} · Weight: ~1,040 g
+                  Length: {data.fruitLength || '~37.6 cm (14.8 in)'} · Weight: {data.efwGrams ? UnitConverter.formatFetalWeight(data.efwGrams, unitSystem) : '~1,040 g'}
                 </p>
               </div>
+
+              {chartContent && <div className="space-y-3">{chartContent}</div>}
 
               <div className="space-y-2">
                 <div className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">
@@ -1393,6 +1419,8 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                 </div>
               )}
 
+              {chartContent && <div className="space-y-3">{chartContent}</div>}
+
               <div className="space-y-2.5 text-xs">
                 {data.pointerEvidence && (
                   <div className="p-3.5 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/60 dark:border-stone-700/60 space-y-1">
@@ -1502,6 +1530,8 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   The anterior (diamond-shaped) fontanelle on top of baby's head allows rapid brain expansion during the first 18 months, typically closing between 9 and 18 months of age.
                 </p>
               </div>
+
+              {chartContent && <div className="space-y-3">{chartContent}</div>}
 
               <div className="space-y-2 text-xs">
                 <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/60 dark:border-stone-700/60 space-y-1">

@@ -99,6 +99,9 @@ export const APP_CONFIG = {
       defaultAuthor: 'Mama' as string,
       defaultEmoji: '💖' as string,
     },
+
+    /** Maximum number of most recent entries displayed in foldable log cards before clicking Expand. */
+    foldedLogPreviewCount: 5,
   },
 
   // ==========================================================================

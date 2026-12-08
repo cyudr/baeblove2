@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import { calculatePercentile, UnitConverter } from '../../data/growthStandards';
 import {
@@ -139,9 +140,15 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   const [pendingAuthEdit, setPendingAuthEdit] = useState<PendingAuthEdit | null>(null);
   const [isAskGeminiOpen, setIsAskGeminiOpen] = useState(false);
   const [isLogCardExpanded, setIsLogCardExpanded] = useState(false);
+  const [isClinicalLogsExpanded, setIsClinicalLogsExpanded] = useState(false);
+  const [isDailyGrowthExpanded, setIsDailyGrowthExpanded] = useState(false);
+
+  const foldedLogLimit = APP_CONFIG.ui.foldedLogPreviewCount;
 
   useEffect(() => {
     setLoggerFilter('all');
+    setIsClinicalLogsExpanded(false);
+    setIsDailyGrowthExpanded(false);
   }, [activeProfile?.id]);
 
   useEffect(() => {
@@ -187,6 +194,38 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     const target = loggerFilter.trim().toLowerCase();
     return profileGrowthRecords.filter((g) => (g.name ?? '').trim().toLowerCase() === target);
   }, [profileGrowthRecords, loggerFilter]);
+
+  const sortedClinicalBabyMeasurements = useMemo(
+    () => [...activeBabyMeasurements].reverse(),
+    [activeBabyMeasurements]
+  );
+
+  const sortedClinicalFetalMeasurements = useMemo(
+    () => [...activeFetalMeasurements].reverse(),
+    [activeFetalMeasurements]
+  );
+
+  const visibleClinicalBabyMeasurements = useMemo(
+    () =>
+      isClinicalLogsExpanded
+        ? sortedClinicalBabyMeasurements
+        : sortedClinicalBabyMeasurements.slice(0, foldedLogLimit),
+    [sortedClinicalBabyMeasurements, isClinicalLogsExpanded, foldedLogLimit]
+  );
+
+  const visibleClinicalFetalMeasurements = useMemo(
+    () =>
+      isClinicalLogsExpanded
+        ? sortedClinicalFetalMeasurements
+        : sortedClinicalFetalMeasurements.slice(0, foldedLogLimit),
+    [sortedClinicalFetalMeasurements, isClinicalLogsExpanded, foldedLogLimit]
+  );
+
+  const visibleFilteredGrowth = useMemo(
+    () =>
+      isDailyGrowthExpanded ? filteredGrowth : filteredGrowth.slice(0, foldedLogLimit),
+    [filteredGrowth, isDailyGrowthExpanded, foldedLogLimit]
+  );
 
   const growthInsights = useMemo(
     () => interpretGrowthTable(filteredGrowth, activeProfile),
@@ -927,7 +966,14 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
       />
 
       {/* Clinical Measurement Logs & Visit History */}
-      {activeProfile && (
+      {activeProfile && (() => {
+        const clinicalTotal =
+          activeProfile.type === 'baby'
+            ? sortedClinicalBabyMeasurements.length
+            : sortedClinicalFetalMeasurements.length;
+        const canExpandClinical = clinicalTotal > foldedLogLimit;
+        const hiddenClinicalCount = Math.max(0, clinicalTotal - foldedLogLimit);
+        return (
         <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
           <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
@@ -936,26 +982,46 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               ) : (
                 <HeartPulse className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               )}
-              <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider truncate">
-                Clinical Measurement Logs &amp; Visit History (
-                {activeProfile.type === 'baby'
-                  ? activeBabyMeasurements.length
-                  : activeFetalMeasurements.length}
-                )
-              </h3>
+              <div className="min-w-0">
+                <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider truncate">
+                  Clinical Measurement Logs &amp; Visit History ({clinicalTotal})
+                </h3>
+                {canExpandClinical && !isClinicalLogsExpanded && (
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                    Showing last {foldedLogLimit} of {clinicalTotal} entries
+                  </p>
+                )}
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={onOpenLogModal}
-              className="text-xs font-semibold text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white hover:underline flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{activeProfile.type === 'baby' ? 'Add Checkup' : 'Add Ultrasound'}</span>
-            </button>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={onOpenLogModal}
+                className="text-xs font-semibold text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white hover:underline flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{activeProfile.type === 'baby' ? 'Add Checkup' : 'Add Ultrasound'}</span>
+              </button>
+              {canExpandClinical && (
+                <button
+                  type="button"
+                  onClick={() => setIsClinicalLogsExpanded((prev) => !prev)}
+                  aria-expanded={isClinicalLogsExpanded}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200/80 dark:hover:bg-stone-700/80 border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer"
+                >
+                  <span>{isClinicalLogsExpanded ? 'Fold' : 'Expand'}</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                      isClinicalLogsExpanded ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+              )}
+            </div>
           </div>
 
           {activeProfile.type === 'baby' ? (
-            activeBabyMeasurements.length === 0 ? (
+            sortedClinicalBabyMeasurements.length === 0 ? (
               <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
                 No pediatric checkups recorded yet for {activeProfile.name}.
               </div>
@@ -976,7 +1042,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-                    {activeBabyMeasurements.map((m) => {
+                    {visibleClinicalBabyMeasurements.map((m) => {
                       const exactAge = computeExactAgeFromBirth(activeProfile.dateOfEvent, m.date);
                       const exactMonths = exactAge ? exactAge.exactMonths : m.ageInMonths;
                       const exactDays = exactAge
@@ -1071,7 +1137,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 </table>
               </div>
             )
-          ) : activeFetalMeasurements.length === 0 ? (
+          ) : sortedClinicalFetalMeasurements.length === 0 ? (
             <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
               No ultrasound scans logged yet for {activeProfile.name}.
             </div>
@@ -1095,7 +1161,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-                  {activeFetalMeasurements.map((m) => {
+                  {visibleClinicalFetalMeasurements.map((m) => {
                     const deleteKey = `fetal-m-${m.id}`;
                     return (
                       <tr
@@ -1179,30 +1245,74 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               </table>
             </div>
           )}
+
+          {canExpandClinical && (
+            <button
+              type="button"
+              onClick={() => setIsClinicalLogsExpanded((prev) => !prev)}
+              className="w-full px-5 py-2.5 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <span>
+                {isClinicalLogsExpanded
+                  ? `Fold to last ${foldedLogLimit} entries`
+                  : `Expand all ${clinicalTotal} entries (+${hiddenClinicalCount} more)`}
+              </span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                  isClinicalLogsExpanded ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+          )}
         </div>
-      )}
+        );
+      })()}
 
       {/* Logged Daily Growth Table */}
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
         <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
-            Logged Daily Growth Entries ({filteredGrowth.length})
-          </h3>
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs transition-colors">
-            <Filter className="w-3.5 h-3.5 text-stone-400" />
-            <select
-              aria-label="Filter growth records by person who logged them"
-              value={loggerFilter}
-              onChange={(e) => setLoggerFilter(e.target.value)}
-              className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer"
-            >
-              <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">All Loggers</option>
-              {availableLoggers.map((n) => (
-                <option key={n} value={n} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
-                  {n}
-                </option>
-              ))}
-            </select>
+          <div>
+            <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
+              Logged Daily Growth Entries ({filteredGrowth.length})
+            </h3>
+            {filteredGrowth.length > foldedLogLimit && !isDailyGrowthExpanded && (
+              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                Showing last {foldedLogLimit} of {filteredGrowth.length} entries
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs transition-colors">
+              <Filter className="w-3.5 h-3.5 text-stone-400" />
+              <select
+                aria-label="Filter growth records by person who logged them"
+                value={loggerFilter}
+                onChange={(e) => setLoggerFilter(e.target.value)}
+                className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer"
+              >
+                <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">All Loggers</option>
+                {availableLoggers.map((n) => (
+                  <option key={n} value={n} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {filteredGrowth.length > foldedLogLimit && (
+              <button
+                type="button"
+                onClick={() => setIsDailyGrowthExpanded((prev) => !prev)}
+                aria-expanded={isDailyGrowthExpanded}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200/80 dark:hover:bg-stone-700/80 border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer"
+              >
+                <span>{isDailyGrowthExpanded ? 'Fold' : 'Expand'}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                    isDailyGrowthExpanded ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+            )}
           </div>
         </div>
         {filteredGrowth.length === 0 ? (
@@ -1225,7 +1335,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-                {filteredGrowth.map((row) => {
+                {visibleFilteredGrowth.map((row) => {
                   const tempInfo =
                     row.temperature !== null ? classifyTemperature(row.temperature) : null;
                   const recordDateStr = getGrowthRecordDate(row);
@@ -1325,6 +1435,24 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               </tbody>
             </table>
           </div>
+        )}
+        {filteredGrowth.length > foldedLogLimit && (
+          <button
+            type="button"
+            onClick={() => setIsDailyGrowthExpanded((prev) => !prev)}
+            className="w-full px-5 py-2.5 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <span>
+              {isDailyGrowthExpanded
+                ? `Fold to last ${foldedLogLimit} entries`
+                : `Expand all ${filteredGrowth.length} entries (+${filteredGrowth.length - foldedLogLimit} more)`}
+            </span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                isDailyGrowthExpanded ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
         )}
       </div>
 

@@ -39,6 +39,7 @@ import {
   Thermometer,
   Clock,
   Timer,
+  Pencil,
 } from 'lucide-react';
 import {
   CardDetailPopupModal,
@@ -46,9 +47,22 @@ import {
 } from '../modals/CardDetailPopupModal';
 import { GraduateFetalModal } from '../modals/GraduateFetalModal';
 import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
+import { InteractiveGrowthChart } from '../charts/InteractiveGrowthChart';
+import { FetalBiometricsChart } from '../charts/FetalBiometricsChart';
+import {
+  MiniWhoMetricCard,
+  MiniBmiCard,
+  MiniTemperatureCard,
+} from '../charts/GrowthSecondaryCharts';
+import {
+  FeedingVolumeTrendChart,
+  DiaperOutputTrendChart,
+  RoutineIntervalTrendChart,
+} from '../charts/RoutineTrendCharts';
 import {
   DEFAULT_MILK_FORMULA,
   buildDailyRoutineIntervalSummary,
+  buildDailyWeightResolver,
   classifyTemperature,
   computeLastDiaperSummary,
   computeNextFeedRecommendation,
@@ -94,9 +108,23 @@ function formatCountdownMin(minutes: number): string {
   return `${m}m`;
 }
 
+type OverviewPopupChartKind =
+  | 'baby-weight'
+  | 'baby-length'
+  | 'baby-head'
+  | 'baby-bmi-temp'
+  | 'fetal-biometrics'
+  | 'routine-milk'
+  | 'routine-next-feed'
+  | 'routine-diaper'
+  | 'routine-7d-rhythm'
+  | null;
+
 export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
+  onOpenLogModal,
   onNavigateTab,
   onOpenProfileModal,
+  onOpenEditProfileModal,
   onOpenFormulaModal,
   onOpenLoveNoteModal,
 }) => {
@@ -114,10 +142,14 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     toggleMilestone,
     unitSystem,
     formulaSettings,
+    theme,
   } = useApp();
 
-  // Popup modal state for pointer details
+  const isDark = theme === 'dark';
+
+  // Popup modal state for pointer details & embedded full charts
   const [popupType, setPopupType] = useState<PopupCardType | null>(null);
+  const [popupChartKind, setPopupChartKind] = useState<OverviewPopupChartKind>(null);
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const [selectedMilestoneItem, setSelectedMilestoneItem] = useState<MilestoneItem | undefined>(
     undefined
@@ -172,6 +204,12 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
       growthRecords
     );
   }, [activeProfile, activeBabyMeasurements, growthRecords]);
+
+  // Date-resolved weight helper for the full FeedingVolumeTrendChart inside Routine popups
+  const resolveWeightForDate = useMemo(
+    () => buildDailyWeightResolver(profileGrowthRecords, activeBabyMeasurements, activeProfile),
+    [profileGrowthRecords, activeBabyMeasurements, activeProfile]
+  );
 
   // Latest temperature logged in growth table
   const latestTempInfo = useMemo(() => {
@@ -504,10 +542,11 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     activeKickSessions.length > 0 ? activeKickSessions[activeKickSessions.length - 1] : null;
 
   // Popup helpers
-  const openPopup = (type: PopupCardType) => {
+  const openPopup = (type: PopupCardType, chartKind: OverviewPopupChartKind = null) => {
     setSelectedMilestoneItem(undefined);
     setCustomPointerData({});
     setPopupType(type);
+    setPopupChartKind(chartKind);
     setIsPopupOpen(true);
   };
 
@@ -515,6 +554,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     setSelectedMilestoneItem(item);
     setCustomPointerData({});
     setPopupType('milestone-detail');
+    setPopupChartKind(null);
     setIsPopupOpen(true);
   };
 
@@ -526,7 +566,8 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     whenToConsult?: string,
     badge?: string,
     category?: string,
-    metrics?: Array<{ label: string; value: string; sub?: string }>
+    metrics?: Array<{ label: string; value: string; sub?: string }>,
+    chartKind: OverviewPopupChartKind = null
   ) => {
     setSelectedMilestoneItem(undefined);
     setCustomPointerData({
@@ -540,6 +581,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
       pointerCategory: category,
     });
     setPopupType('pointer-detail');
+    setPopupChartKind(chartKind);
     setIsPopupOpen(true);
   };
 
@@ -558,110 +600,221 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     <>
       <div className="space-y-5 select-none">
         {/* ============================================================== */}
-        {/* COMPACT PROFILE HEADER BANNER                                  */}
+        {/* HERO COCKPIT PROFILE HEADER CARD                               */}
         {/* ============================================================== */}
         <section
           id="card-cockpit"
-          className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 px-5 py-4 sm:px-6 sm:py-5 shadow-xs transition-colors"
+          className={`relative overflow-hidden rounded-3xl border p-5 sm:p-6 md:p-7 shadow-xs transition-colors ${
+            isBaby
+              ? 'bg-white dark:bg-stone-900 bg-linear-to-br from-emerald-50/90 via-teal-50/50 to-amber-50/50 dark:from-emerald-950/40 dark:via-stone-900 dark:to-teal-950/35 border-emerald-200/70 dark:border-emerald-900/50'
+              : 'bg-white dark:bg-stone-900 bg-linear-to-br from-rose-50/90 via-amber-50/60 to-orange-50/50 dark:from-rose-950/40 dark:via-stone-900 dark:to-amber-950/35 border-rose-200/70 dark:border-rose-900/50'
+          }`}
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-            <div className="flex items-center gap-3.5 min-w-0">
+          {/* Decorative ambient glow orb */}
+          <div
+            className={`absolute -top-14 -right-14 w-52 h-52 rounded-full blur-2xl pointer-events-none ${
+              isBaby
+                ? 'bg-emerald-200/40 dark:bg-emerald-500/10'
+                : 'bg-rose-200/40 dark:bg-rose-500/10'
+            }`}
+          />
+
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            {/* Left: Interactive Stage Emblem & Profile Identity */}
+            <div className="flex items-start sm:items-center gap-4 min-w-0">
               <button
                 type="button"
                 onClick={() => openPopup(isBaby ? 'baby-stage' : 'fetal-heartbeat')}
-                title="View active stage overview"
-                className={`w-12 h-12 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-xs transition-transform hover:scale-105 cursor-pointer ${
+                title={isBaby ? 'View active stage overview' : 'View fetal cardiac rhythm & physiology'}
+                className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm transition-transform hover:scale-105 active:scale-95 cursor-pointer ${
                   isBaby
                     ? 'bg-linear-to-br from-emerald-600 to-teal-700 dark:from-emerald-500 dark:to-teal-600'
                     : 'bg-linear-to-br from-rose-600 to-amber-600 dark:from-rose-500 dark:to-amber-500'
                 }`}
               >
-                {isBaby ? <Baby className="w-6 h-6" /> : <HeartPulse className="w-6 h-6" />}
+                {isBaby ? (
+                  <Baby className="w-7 h-7 sm:w-8 sm:h-8" />
+                ) : (
+                  <HeartPulse className="w-7 h-7 sm:w-8 sm:h-8 animate-pulse" />
+                )}
               </button>
 
-              <div className="min-w-0">
-                <h1 className="text-xl sm:text-2xl font-black text-stone-900 dark:text-white tracking-tight truncate">
-                  {activeProfile.name}
-                </h1>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-500 dark:text-stone-400 mt-0.5 tabular-nums">
-                  <span className="font-semibold text-stone-800 dark:text-stone-200">
-                    {isBaby
-                      ? `${currentBabyAgeLabel} (Week ${currentBabyWeeks})`
-                      : `Week ${gestationalAgeInfo?.weeks}, Day ${gestationalAgeInfo?.days}`}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="capitalize">
-                    {activeProfile.gender === 'undisclosed' ? 'Surprise' : activeProfile.gender}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    {isBaby
-                      ? `Born ${activeProfile.dateOfEvent.slice(0, 10)}`
-                      : `Due ${activeProfile.dateOfEvent.slice(0, 10)} (${daysToDueDate}d left)`}
-                  </span>
-                  <span aria-hidden="true">·</span>
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => openPopup(isBaby ? 'baby-stage' : 'fetal-gestational-age', !isBaby ? 'fetal-biometrics' : null)}
+                    className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border transition-colors cursor-pointer ${
                       isBaby
-                        ? openPointerModal(
-                            'Biological Profile & Calibration',
-                            `Current active profile: ${activeProfile.name}, biological gender: ${activeProfile.gender}. Growth calculations calibrate directly against WHO 2006 reference percentiles for ${activeProfile.gender === 'girl' ? 'girls' : 'boys'}.`,
-                            'WHO Child Growth Standards (2006) provide sex-specific LMS parameters to model biological differences in weight, stature, and cranial expansion.',
-                            [
-                              'Verify birth date accuracy for exact age normalization',
-                              'Switch between metric or imperial units in Settings',
-                              'Export pediatric growth summary from Settings for checkup visits',
-                            ],
-                            'Contact your pediatrician if weight or length crosses more than two major percentile canals.',
-                            'Profile Metadata',
-                            'Clinical Calibration'
-                          )
-                        : openPointerModal(
-                            'Prenatal Profile & Calibration',
-                            `Current active pregnancy profile: ${activeProfile.name}. Fetal weight and biometric curves calibrate against ${formulaSettings.fetalEfwFormula.toUpperCase()} ultrasound regression standards and ${formulaSettings.gestationalMethod} gestational dating.`,
-                            'Fetal biometric reference curves (BPD, HC, AC, FL, and EFW) are calibrated by gestational week from ultrasound regression standards.',
-                            [
-                              'Verify estimated due date accuracy for gestational week alignment',
-                              'Log serial ultrasound measurements as scans are completed',
-                              'Configure your preferred EFW formula in Settings → Formulas',
-                            ],
-                            'Share serial ultrasound biometrics with your OB-GYN provider.',
-                            'Profile Metadata',
-                            'Obstetric Calibration'
-                          )
-                    }
-                    className="text-emerald-700 dark:text-emerald-400 hover:underline font-medium cursor-pointer"
+                        ? 'bg-emerald-100/80 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/70 hover:bg-emerald-200/70'
+                        : 'bg-rose-100/80 dark:bg-rose-950/70 text-rose-900 dark:text-rose-300 border-rose-200/80 dark:border-rose-800/70 hover:bg-rose-200/70'
+                    }`}
                   >
-                    {isBaby ? 'WHO 2006' : formulaSettings.fetalEfwFormula.toUpperCase()}
+                    {isBaby
+                      ? `${currentBabyAgeLabel} · Week ${currentBabyWeeks}`
+                      : `Trimester ${currentTrimester} · Week ${gestationalAgeInfo?.weeks}, Day ${gestationalAgeInfo?.days}`}
                   </button>
+                  <span className="text-xs font-medium text-stone-500 dark:text-stone-400 capitalize">
+                    {activeProfile.gender === 'undisclosed' ? 'Surprise' : activeProfile.gender}
+                  </span>
                 </div>
+
+                <h1 className="text-2xl sm:text-3xl font-black text-stone-900 dark:text-white tracking-tight truncate">
+                  {activeProfile.name}
+                </h1>
+
+                <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-300 font-medium leading-snug max-w-2xl">
+                  {isBaby
+                    ? `${activeBabyWeekStage?.stageTitle || `Week ${currentBabyWeeks} Growth`} · Born ${activeProfile.dateOfEvent.slice(0, 10)}`
+                    : `${activeFetalStage?.fruitEmoji || '🌱'} Size of a ${activeFetalStage?.fruitComparison || 'growing baby'} · Due ${activeProfile.dateOfEvent.slice(0, 10)} (${daysToDueDate}d remaining)`}
+                </p>
               </div>
             </div>
 
-            {(!isBaby || activeProfile.attachedFetalProfileId) && (
-              <div className="flex items-center gap-2 self-start sm:self-auto shrink-0 flex-wrap">
-                {!isBaby && (
-                  <button
-                    type="button"
-                    onClick={() => setIsGraduateModalOpen(true)}
-                    className="px-3.5 py-2 text-xs font-bold rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-                  >
-                    <Baby className="w-3.5 h-3.5" />
-                    <span>Graduate to Baby</span>
-                  </button>
-                )}
+            {/* Right: Primary Profile & Logging Actions */}
+            <div className="flex items-center gap-2 self-start md:self-center shrink-0 flex-wrap">
+              {!isBaby && (
+                <button
+                  type="button"
+                  onClick={() => setIsGraduateModalOpen(true)}
+                  className="px-3.5 py-2 text-xs font-bold rounded-xl bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-xs transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <Baby className="w-3.5 h-3.5" />
+                  <span>Graduate to Baby</span>
+                </button>
+              )}
 
-                {isBaby && activeProfile.attachedFetalProfileId && (
+              {isBaby && activeProfile.attachedFetalProfileId && (
+                <button
+                  type="button"
+                  onClick={() => setIsHistoryModalOpen(true)}
+                  className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-amber-100/80 hover:bg-amber-200/80 dark:bg-amber-950/60 dark:hover:bg-amber-900 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <History className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
+                  <span>In-Womb Journey</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onOpenLogModal}
+                className="px-3.5 py-2 text-xs font-bold rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white text-white dark:text-stone-900 shadow-xs transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{isBaby ? 'Log Checkup' : 'Log Ultrasound'}</span>
+              </button>
+
+              {onOpenEditProfileModal && (
+                <button
+                  type="button"
+                  onClick={onOpenEditProfileModal}
+                  className="p-2 text-xs font-semibold rounded-xl bg-white/80 dark:bg-stone-800/80 hover:bg-white dark:hover:bg-stone-800 border border-stone-200/80 dark:border-stone-700 text-stone-600 dark:text-stone-300 transition-colors cursor-pointer"
+                  title="Edit profile details"
+                  aria-label="Edit profile details"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Bottom Interactive Cockpit Strip */}
+          <div
+            className={`relative z-10 mt-4 pt-3.5 border-t flex flex-wrap items-center justify-between gap-2.5 text-xs ${
+              isBaby
+                ? 'border-emerald-200/60 dark:border-emerald-900/40'
+                : 'border-rose-200/60 dark:border-rose-900/40'
+            }`}
+          >
+            {isBaby ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openPopup('awake-window-detail')}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/75 dark:bg-stone-800/70 hover:bg-white dark:hover:bg-stone-800 border border-stone-200/70 dark:border-stone-700/70 text-stone-700 dark:text-stone-200 font-semibold transition-colors cursor-pointer"
+                >
+                  <Clock className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                  <span>Awake Windows</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openPopup('fontanelle-detail', 'baby-head')}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/75 dark:bg-stone-800/70 hover:bg-white dark:hover:bg-stone-800 border border-stone-200/70 dark:border-stone-700/70 text-stone-700 dark:text-stone-200 font-semibold transition-colors cursor-pointer"
+                >
+                  <Brain className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                  <span>Fontanelle Check</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    openPointerModal(
+                      'Biological Profile & Calibration',
+                      `Current active profile: ${activeProfile.name}, biological gender: ${activeProfile.gender}. Growth calculations calibrate directly against WHO 2006 reference percentiles for ${activeProfile.gender === 'girl' ? 'girls' : 'boys'}.`,
+                      'WHO Child Growth Standards (2006) provide sex-specific LMS parameters to model biological differences in weight, stature, and cranial expansion.',
+                      [
+                        'Verify birth date accuracy for exact age normalization',
+                        'Switch between metric or imperial units in Settings',
+                        'Export pediatric growth summary from Settings for checkup visits',
+                      ],
+                      'Contact your pediatrician if weight or length crosses more than two major percentile canals.',
+                      'Profile Metadata',
+                      'Clinical Calibration'
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/75 dark:bg-stone-800/70 hover:bg-white dark:hover:bg-stone-800 border border-stone-200/70 dark:border-stone-700/70 text-emerald-800 dark:text-emerald-300 font-semibold transition-colors cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>WHO 2006 Standard</span>
+                </button>
+              </div>
+            ) : (
+              <div className="w-full space-y-2.5">
+                <div className="flex items-center justify-between text-[11px] font-medium text-stone-600 dark:text-stone-300 tabular-nums">
+                  <span>Gestation Progress</span>
+                  <span className="font-bold text-rose-800 dark:text-rose-300">
+                    {pregnancyPercent}% · {daysToDueDate} days to due date
+                  </span>
+                </div>
+                <div className="w-full h-2 bg-white/80 dark:bg-stone-800 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-linear-to-r from-rose-500 to-amber-500 rounded-full transition-all duration-500"
+                    style={{ width: `${Math.max(4, pregnancyPercent)}%` }}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
                   <button
                     type="button"
-                    onClick={() => setIsHistoryModalOpen(true)}
-                    className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    onClick={() => openPopup('fetal-heartbeat')}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/75 dark:bg-stone-800/70 hover:bg-white dark:hover:bg-stone-800 border border-stone-200/70 dark:border-stone-700/70 text-rose-800 dark:text-rose-300 font-semibold transition-colors cursor-pointer"
                   >
-                    <History className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
-                    <span>In-Womb Journey</span>
+                    <HeartPulse className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                    <span>Fetal Heartbeat</span>
                   </button>
-                )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openPointerModal(
+                        'Prenatal Profile & Calibration',
+                        `Current active pregnancy profile: ${activeProfile.name}. Fetal weight and biometric curves calibrate against ${formulaSettings.fetalEfwFormula.toUpperCase()} ultrasound regression standards and ${formulaSettings.gestationalMethod} gestational dating.`,
+                        'Fetal biometric reference curves (BPD, HC, AC, FL, and EFW) are calibrated by gestational week from ultrasound regression standards.',
+                        [
+                          'Verify estimated due date accuracy for gestational week alignment',
+                          'Log serial ultrasound measurements as scans are completed',
+                          'Configure your preferred EFW formula in Settings → Formulas',
+                        ],
+                        'Share serial ultrasound biometrics with your OB-GYN provider.',
+                        'Profile Metadata',
+                        'Obstetric Calibration'
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/75 dark:bg-stone-800/70 hover:bg-white dark:hover:bg-stone-800 border border-stone-200/70 dark:border-stone-700/70 text-amber-900 dark:text-amber-300 font-semibold transition-colors cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <span>{formulaSettings.fetalEfwFormula.toUpperCase()} Calibration</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -724,7 +877,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
               {/* Weight */}
               <button
                 type="button"
-                onClick={() => openPopup('baby-weight')}
+                onClick={() => openPopup('baby-weight', 'baby-weight')}
                 className="p-4 sm:p-5 text-left flex flex-col justify-between gap-2.5 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer group"
               >
                 <div className="flex items-center justify-between gap-1.5">
@@ -765,7 +918,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
               {/* Length */}
               <button
                 type="button"
-                onClick={() => openPopup('baby-length')}
+                onClick={() => openPopup('baby-length', 'baby-length')}
                 className="p-4 sm:p-5 text-left flex flex-col justify-between gap-2.5 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer group"
               >
                 <div className="flex items-center justify-between gap-1.5">
@@ -804,7 +957,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
               {/* Head Circumference */}
               <button
                 type="button"
-                onClick={() => openPopup('fontanelle-detail')}
+                onClick={() => openPopup('baby-head', 'baby-head')}
                 className="p-4 sm:p-5 text-left flex flex-col justify-between gap-2.5 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer group"
               >
                 <div className="flex items-center justify-between gap-1.5">
@@ -899,7 +1052,8 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                             },
                           ]
                         : []),
-                    ]
+                    ],
+                    'baby-bmi-temp'
                   );
                 }}
                 className="p-4 sm:p-5 text-left flex flex-col justify-between gap-2.5 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer group"
@@ -960,7 +1114,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
               {/* Gestational Age */}
               <button
                 type="button"
-                onClick={() => openPopup('fetal-gestational-age')}
+                onClick={() => openPopup('fetal-gestational-age', 'fetal-biometrics')}
                 className="p-4 sm:p-5 text-left flex flex-col justify-between gap-2.5 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-1.5">
@@ -991,7 +1145,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
               {/* EFW */}
               <button
                 type="button"
-                onClick={() => openPopup('fetal-efw')}
+                onClick={() => openPopup('fetal-efw', 'fetal-biometrics')}
                 className="p-4 sm:p-5 text-left flex flex-col justify-between gap-2.5 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-1.5">
@@ -1037,7 +1191,8 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                       { label: 'HC', value: latestFetalM?.hcMm ? `${latestFetalM.hcMm} mm` : '—', sub: 'Head Circumference' },
                       { label: 'AC', value: latestFetalM?.acMm ? `${latestFetalM.acMm} mm` : '—', sub: 'Abdominal Circumference' },
                       { label: 'FL', value: latestFetalM?.flMm ? `${latestFetalM.flMm} mm` : '—', sub: 'Femur Length' },
-                    ]
+                    ],
+                    'fetal-biometrics'
                   )
                 }
                 className="p-4 sm:p-5 text-left flex flex-col justify-between gap-2.5 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer"
@@ -1060,7 +1215,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
               {/* Botanical Scale */}
               <button
                 type="button"
-                onClick={() => openPopup('fetal-size')}
+                onClick={() => openPopup('fetal-size', 'fetal-biometrics')}
                 className="p-4 sm:p-5 text-left flex flex-col justify-between gap-2.5 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer"
               >
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300">
@@ -1215,7 +1370,8 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                         value: `${formulaMl} ml`,
                         sub: totalMl > 0 ? `${Math.round((formulaMl / totalMl) * 100)}% of day` : '0%',
                       },
-                    ]
+                    ],
+                    'routine-milk'
                   );
                 }}
                 className="p-4 sm:p-5 bg-white dark:bg-stone-900 hover:bg-stone-50/90 dark:hover:bg-stone-800/50 text-left flex flex-col justify-between gap-2.5 transition-colors cursor-pointer group min-w-0"
@@ -1339,7 +1495,8 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                           ? `${formatHoursHm(focusIntervalBucket.feedStats.min)}–${formatHoursHm(focusIntervalBucket.feedStats.max)} range`
                           : 'Latest interval',
                       },
-                    ]
+                    ],
+                    'routine-next-feed'
                   );
                 }}
                 className="p-4 sm:p-5 bg-white dark:bg-stone-900 hover:bg-stone-50/90 dark:hover:bg-stone-800/50 text-left flex flex-col justify-between gap-2.5 transition-colors cursor-pointer group min-w-0"
@@ -1457,7 +1614,8 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                           ? `${formatHoursHm(focusIntervalBucket.diaperStats.min)}–${formatHoursHm(focusIntervalBucket.diaperStats.max)} range`
                           : 'Latest interval',
                       },
-                    ]
+                    ],
+                    'routine-diaper'
                   );
                 }}
                 className="p-4 sm:p-5 bg-white dark:bg-stone-900 hover:bg-stone-50/90 dark:hover:bg-stone-800/50 text-left flex flex-col justify-between gap-2.5 transition-colors cursor-pointer group min-w-0"
@@ -1558,7 +1716,8 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                         value: activeDiaperGap,
                         sub: 'Between diaper changes',
                       },
-                    ]
+                    ],
+                    'routine-7d-rhythm'
                   );
                 }}
                 className="p-4 sm:p-5 bg-white dark:bg-stone-900 hover:bg-stone-50/90 dark:hover:bg-stone-800/50 text-left flex flex-col justify-between gap-2.5 transition-colors cursor-pointer group min-w-0"
@@ -1942,16 +2101,178 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
         </section>
       </div>
 
-      {/* Interactive Pop-up Card for Pointers & Detailed Recommendations */}
+      {/* Interactive Pop-up Card for Pointers, Details & Full Charts */}
       <CardDetailPopupModal
         isOpen={isPopupOpen}
-        onClose={() => setIsPopupOpen(false)}
+        onClose={() => {
+          setIsPopupOpen(false);
+          setPopupChartKind(null);
+        }}
         type={popupType}
         profile={activeProfile}
         unitSystem={unitSystem}
+        chartContent={(() => {
+          if (!isPopupOpen || !popupChartKind) return undefined;
+          const focusDate = routineInsights.todayBucket.date;
+          const targetCadenceHours =
+            DEFAULT_MILK_FORMULA.feedsPerDay > 0 ? 24 / DEFAULT_MILK_FORMULA.feedsPerDay : null;
+
+          const handleOpenFormulaFromPopup = onOpenFormulaModal
+            ? () => {
+                setIsPopupOpen(false);
+                setPopupChartKind(null);
+                onOpenFormulaModal();
+              }
+            : undefined;
+          const handleOpenLogFromPopup = () => {
+            setIsPopupOpen(false);
+            setPopupChartKind(null);
+            onOpenLogModal();
+          };
+
+          switch (popupChartKind) {
+            case 'baby-weight':
+              return (
+                <InteractiveGrowthChart
+                  profile={activeProfile}
+                  measurements={mergedBabyMeasurements}
+                  unitSystem={unitSystem}
+                  onOpenFormulaModal={handleOpenFormulaFromPopup}
+                />
+              );
+            case 'baby-length':
+              return (
+                <MiniWhoMetricCard
+                  title="Length"
+                  subtitle="Height / Length vs WHO 3–97th"
+                  metric="length"
+                  accent="teal"
+                  profile={activeProfile}
+                  measurements={mergedBabyMeasurements}
+                  fetalMeasurements={activeFetalMeasurements}
+                  unitSystem={unitSystem}
+                  isDark={isDark}
+                  onOpenLogModal={handleOpenLogFromPopup}
+                />
+              );
+            case 'baby-head':
+              return (
+                <MiniWhoMetricCard
+                  title="Cranial"
+                  subtitle="Head Circumference vs WHO 3–97th"
+                  metric="headCircumference"
+                  accent="violet"
+                  profile={activeProfile}
+                  measurements={mergedBabyMeasurements}
+                  fetalMeasurements={activeFetalMeasurements}
+                  unitSystem={unitSystem}
+                  isDark={isDark}
+                  onOpenLogModal={handleOpenLogFromPopup}
+                />
+              );
+            case 'baby-bmi-temp':
+              return (
+                <div className="space-y-4">
+                  <MiniBmiCard
+                    profile={activeProfile}
+                    pediatricMeasurements={activeBabyMeasurements}
+                    allGrowthRecords={profileGrowthRecords}
+                    isDark={isDark}
+                    onOpenLogModal={handleOpenLogFromPopup}
+                  />
+                  <MiniTemperatureCard growthRecords={profileGrowthRecords} isDark={isDark} />
+                </div>
+              );
+            case 'fetal-biometrics':
+              return (
+                <FetalBiometricsChart
+                  profile={activeProfile}
+                  measurements={activeFetalMeasurements}
+                  unitSystem={unitSystem}
+                  onOpenFormulaModal={handleOpenFormulaFromPopup}
+                />
+              );
+            case 'routine-milk':
+              return (
+                <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-4">
+                  <FeedingVolumeTrendChart
+                    records={profileRoutineRecords}
+                    estimatedTargetMl={routineInsights.estimatedTargetMl}
+                    recommendedFeedMl={routineInsights.recommendedFeedMl}
+                    targetMinMl={routineInsights.targetMinMl}
+                    targetMaxMl={routineInsights.targetMaxMl}
+                    minRateMlPerKg={routineInsights.minRateMlPerKg}
+                    maxRateMlPerKg={routineInsights.maxRateMlPerKg}
+                    effectiveTargetMlPerKg={routineInsights.effectiveTargetMlPerKg}
+                    focusDate={focusDate}
+                    birthDate={birthDateShort}
+                    resolveWeightForDate={resolveWeightForDate}
+                  />
+                </div>
+              );
+            case 'routine-next-feed':
+              return (
+                <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-4">
+                  <RoutineIntervalTrendChart
+                    records={profileRoutineRecords}
+                    focusDate={focusDate}
+                    birthDate={birthDateShort}
+                    targetFeedCadenceHours={targetCadenceHours}
+                  />
+                </div>
+              );
+            case 'routine-diaper':
+              return (
+                <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-4">
+                  <DiaperOutputTrendChart
+                    records={profileRoutineRecords}
+                    focusDate={focusDate}
+                    birthDate={birthDateShort}
+                  />
+                </div>
+              );
+            case 'routine-7d-rhythm':
+              return (
+                <div className="space-y-4">
+                  <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-4">
+                    <FeedingVolumeTrendChart
+                      records={profileRoutineRecords}
+                      estimatedTargetMl={routineInsights.estimatedTargetMl}
+                      recommendedFeedMl={routineInsights.recommendedFeedMl}
+                      targetMinMl={routineInsights.targetMinMl}
+                      targetMaxMl={routineInsights.targetMaxMl}
+                      minRateMlPerKg={routineInsights.minRateMlPerKg}
+                      maxRateMlPerKg={routineInsights.maxRateMlPerKg}
+                      effectiveTargetMlPerKg={routineInsights.effectiveTargetMlPerKg}
+                      focusDate={focusDate}
+                      birthDate={birthDateShort}
+                      resolveWeightForDate={resolveWeightForDate}
+                    />
+                  </div>
+                  <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-4">
+                    <RoutineIntervalTrendChart
+                      records={profileRoutineRecords}
+                      focusDate={focusDate}
+                      birthDate={birthDateShort}
+                      targetFeedCadenceHours={targetCadenceHours}
+                    />
+                  </div>
+                </div>
+              );
+            default:
+              return undefined;
+          }
+        })()}
         data={{
           weightKg: resolvedWeightKg,
           weightPct: weightPct?.percentile,
+          weightVelocityLabel: weightVelocityInfo
+            ? `${weightVelocityInfo.gPerDay >= 0 ? '+' : ''}${weightVelocityInfo.gPerDay} g/day`
+            : undefined,
+          weightZScore:
+            weightPct !== null
+              ? `${weightPct.zScore >= 0 ? '+' : ''}${weightPct.zScore.toFixed(2)} SD`
+              : undefined,
           lengthCm: resolvedLengthCm,
           lengthPct: lengthPct?.percentile,
           headCircumferenceCm: resolvedHcCm,
@@ -1962,7 +2283,12 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
           currentBabyMonth,
           gestationalWeeks: gestationalAgeInfo?.weeks || 28,
           gestationalDays: gestationalAgeInfo?.days || 0,
-          efwGrams: latestFetalM?.efwGrams || 1040,
+          efwGrams: latestFetalM?.efwGrams,
+          fetalBpdMm: latestFetalM?.bpdMm,
+          fetalHcMm: latestFetalM?.hcMm,
+          fetalAcMm: latestFetalM?.acMm,
+          fetalFlMm: latestFetalM?.flMm,
+          fetalScanDate: latestFetalM?.date,
           fruitEmoji: activeFetalStage?.fruitEmoji || '🌱',
           fruitName: activeFetalStage?.fruitComparison || 'Growing',
           fruitLength: activeFetalStage?.babyLength || '—',

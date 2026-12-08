@@ -329,7 +329,7 @@ interface MiniWhoScrubber {
   nearestMeasurement?: MiniWhoPoint & { x: number; y: number };
 }
 
-const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
+export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
   title,
   subtitle,
   metric,
@@ -1318,7 +1318,7 @@ interface BmiScrubber {
   nearestMeasurement?: BmiPoint & { x: number; y: number };
 }
 
-const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
+export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
   profile,
   pediatricMeasurements,
   allGrowthRecords,
@@ -2278,7 +2278,7 @@ interface TempScrubber {
   nearestReading?: TempPoint & { x: number; y: number };
 }
 
-const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growthRecords, isDark }) => {
+export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growthRecords, isDark }) => {
   const uid = useId().replace(/:/g, '');
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [customXRange, setCustomXRange] = useState<[number, number] | null>(null);

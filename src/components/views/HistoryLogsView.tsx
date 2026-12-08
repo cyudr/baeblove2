@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import { calculatePercentile, UnitConverter } from '../../data/growthStandards';
 import {
@@ -39,6 +40,7 @@ import {
   CheckCircle2,
   X,
   Wand2,
+  ChevronDown,
 } from 'lucide-react';
 import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
 import { EditAuthModal } from '../modals/EditAuthModal';
@@ -157,6 +159,12 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
   const [optimizeScope, setOptimizeScope] = useState<OptimizeScope | null>(null);
   const [isDuplicateScanOpen, setIsDuplicateScanOpen] = useState(false);
   const [showDuplicatesOnly, setShowDuplicatesOnly] = useState(false);
+  const [isRoutineHistoryExpanded, setIsRoutineHistoryExpanded] = useState(false);
+  const [isGrowthHistoryExpanded, setIsGrowthHistoryExpanded] = useState(false);
+  const [isClinicalHistoryExpanded, setIsClinicalHistoryExpanded] = useState(false);
+  const [isAttachedFetalExpanded, setIsAttachedFetalExpanded] = useState(false);
+
+  const foldedLogLimit = APP_CONFIG.ui.foldedLogPreviewCount;
 
   const executeEditAction = (action: PendingEditAction) => {
     if (action.kind === 'routine') {
@@ -187,6 +195,10 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
 
   useEffect(() => {
     setLoggerFilter('all');
+    setIsRoutineHistoryExpanded(false);
+    setIsGrowthHistoryExpanded(false);
+    setIsClinicalHistoryExpanded(false);
+    setIsAttachedFetalExpanded(false);
   }, [activeProfile?.id]);
 
   // Scope routine & growth history to the active profile loaded from "entries" via profile_id
@@ -503,14 +515,26 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     [filteredFetalMeasurements, isDuplicateScanOpen, showDuplicatesOnly, duplicateRowKeys]
   );
 
-  const renderRoutineTable = () => (
+  const renderRoutineTable = () => {
+    const canExpand = displayedRoutine.length > foldedLogLimit;
+    const visibleRows = isRoutineHistoryExpanded
+      ? displayedRoutine
+      : displayedRoutine.slice(0, foldedLogLimit);
+    return (
     <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
       <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Droplets className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
-            Routine Data History ({displayedRoutine.length})
-          </h3>
+          <div>
+            <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
+              Routine Data History ({displayedRoutine.length})
+            </h3>
+            {canExpand && !isRoutineHistoryExpanded && (
+              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                Showing last {foldedLogLimit} of {displayedRoutine.length} entries
+              </p>
+            )}
+          </div>
         </div>
         <div className="flex items-center gap-3">
           <button
@@ -529,6 +553,21 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Log Routine</span>
+            </button>
+          )}
+          {canExpand && (
+            <button
+              type="button"
+              onClick={() => setIsRoutineHistoryExpanded((prev) => !prev)}
+              aria-expanded={isRoutineHistoryExpanded}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200/80 dark:hover:bg-stone-700/80 border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer"
+            >
+              <span>{isRoutineHistoryExpanded ? 'Fold' : 'Expand'}</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                  isRoutineHistoryExpanded ? 'rotate-180' : ''
+                }`}
+              />
             </button>
           )}
         </div>
@@ -560,7 +599,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-              {displayedRoutine.map((row) => {
+              {visibleRows.map((row) => {
                 const totalVol = (row.emb_mL ?? 0) + (row.formula_mL ?? 0);
                 const methodLabel = formatFeedingMethodLabel(row.feeding_method);
                 const deleteKey = `routine-${row.id}`;
@@ -689,17 +728,48 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
           </table>
         </div>
       )}
+      {canExpand && (
+        <button
+          type="button"
+          onClick={() => setIsRoutineHistoryExpanded((prev) => !prev)}
+          className="w-full px-5 py-2.5 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+        >
+          <span>
+            {isRoutineHistoryExpanded
+              ? `Fold to last ${foldedLogLimit} entries`
+              : `Expand all ${displayedRoutine.length} entries (+${displayedRoutine.length - foldedLogLimit} more)`}
+          </span>
+          <ChevronDown
+            className={`w-3.5 h-3.5 transition-transform duration-200 ${
+              isRoutineHistoryExpanded ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+      )}
     </div>
-  );
+    );
+  };
 
-  const renderGrowthTable = () => (
+  const renderGrowthTable = () => {
+    const canExpand = displayedGrowth.length > foldedLogLimit;
+    const visibleRows = isGrowthHistoryExpanded
+      ? displayedGrowth
+      : displayedGrowth.slice(0, foldedLogLimit);
+    return (
     <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
       <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Scale className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-          <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
-            Growth Data History ({displayedGrowth.length})
-          </h3>
+          <div>
+            <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
+              Growth Data History ({displayedGrowth.length})
+            </h3>
+            {canExpand && !isGrowthHistoryExpanded && (
+              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                Showing last {foldedLogLimit} of {displayedGrowth.length} entries
+              </p>
+            )}
+          </div>
         </div>
         <div className="flex items-center gap-3">
           <button
@@ -718,6 +788,21 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Log Growth</span>
+            </button>
+          )}
+          {canExpand && (
+            <button
+              type="button"
+              onClick={() => setIsGrowthHistoryExpanded((prev) => !prev)}
+              aria-expanded={isGrowthHistoryExpanded}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200/80 dark:hover:bg-stone-700/80 border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer"
+            >
+              <span>{isGrowthHistoryExpanded ? 'Fold' : 'Expand'}</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                  isGrowthHistoryExpanded ? 'rotate-180' : ''
+                }`}
+              />
             </button>
           )}
         </div>
@@ -745,7 +830,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-              {displayedGrowth.map((row) => {
+              {visibleRows.map((row) => {
                 const tempInfo =
                   row.temperature !== null ? classifyTemperature(row.temperature) : null;
                 const deleteKey = `growth-${row.id}`;
@@ -857,8 +942,27 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
           </table>
         </div>
       )}
+      {canExpand && (
+        <button
+          type="button"
+          onClick={() => setIsGrowthHistoryExpanded((prev) => !prev)}
+          className="w-full px-5 py-2.5 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+        >
+          <span>
+            {isGrowthHistoryExpanded
+              ? `Fold to last ${foldedLogLimit} entries`
+              : `Expand all ${displayedGrowth.length} entries (+${displayedGrowth.length - foldedLogLimit} more)`}
+          </span>
+          <ChevronDown
+            className={`w-3.5 h-3.5 transition-transform duration-200 ${
+              isGrowthHistoryExpanded ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+      )}
     </div>
-  );
+    );
+  };
 
   const renderClinicalTable = () => {
     if (!activeProfile) {
@@ -869,6 +973,17 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
       );
     }
 
+    const newestBabyRows = [...displayedBabyMeasurements].reverse();
+    const newestFetalRows = [...displayedFetalMeasurements].reverse();
+    const clinicalTotal = isBaby ? newestBabyRows.length : newestFetalRows.length;
+    const canExpand = clinicalTotal > foldedLogLimit;
+    const visibleBabyRows = isClinicalHistoryExpanded
+      ? newestBabyRows
+      : newestBabyRows.slice(0, foldedLogLimit);
+    const visibleFetalRows = isClinicalHistoryExpanded
+      ? newestFetalRows
+      : newestFetalRows.slice(0, foldedLogLimit);
+
     return (
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
         <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
@@ -878,24 +993,48 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
             ) : (
               <HeartPulse className="w-4 h-4 text-amber-600 dark:text-amber-400" />
             )}
-            <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
-              {isBaby
-                ? `Pediatric Checkups (${activeBabyMeasurements.length})`
-                : `Ultrasound Scans (${activeFetalMeasurements.length})`}
-            </h3>
+            <div>
+              <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
+                {isBaby
+                  ? `Pediatric Checkups (${newestBabyRows.length})`
+                  : `Ultrasound Scans (${newestFetalRows.length})`}
+              </h3>
+              {canExpand && !isClinicalHistoryExpanded && (
+                <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                  Showing last {foldedLogLimit} of {clinicalTotal} entries
+                </p>
+              )}
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={onOpenLogModal}
-            className="text-xs font-semibold text-stone-700 dark:text-stone-300 hover:underline flex items-center gap-1 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{isBaby ? 'Add Checkup' : 'Add Ultrasound'}</span>
-          </button>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onOpenLogModal}
+              className="text-xs font-semibold text-stone-700 dark:text-stone-300 hover:underline flex items-center gap-1 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{isBaby ? 'Add Checkup' : 'Add Ultrasound'}</span>
+            </button>
+            {canExpand && (
+              <button
+                type="button"
+                onClick={() => setIsClinicalHistoryExpanded((prev) => !prev)}
+                aria-expanded={isClinicalHistoryExpanded}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200/80 dark:hover:bg-stone-700/80 border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer"
+              >
+                <span>{isClinicalHistoryExpanded ? 'Fold' : 'Expand'}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                    isClinicalHistoryExpanded ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+            )}
+          </div>
         </div>
 
         {isBaby ? (
-          displayedBabyMeasurements.length === 0 ? (
+          newestBabyRows.length === 0 ? (
             <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
               {isDuplicateScanOpen && showDuplicatesOnly
                 ? 'No duplicate pediatric checkups found.'
@@ -918,7 +1057,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-                  {displayedBabyMeasurements.map((m) => {
+                  {visibleBabyRows.map((m) => {
                     const exactAge = computeExactAgeFromBirth(activeProfile.dateOfEvent, m.date);
                     const exactMonths = exactAge ? exactAge.exactMonths : m.ageInMonths;
                     const exactDays = exactAge
@@ -1023,7 +1162,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
               </table>
             </div>
           )
-        ) : displayedFetalMeasurements.length === 0 ? (
+        ) : newestFetalRows.length === 0 ? (
           <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
             {isDuplicateScanOpen && showDuplicatesOnly
               ? 'No duplicate ultrasound scans found.'
@@ -1049,7 +1188,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-                {displayedFetalMeasurements.map((m) => {
+                {visibleFetalRows.map((m) => {
                   const deleteKey = `fetal-m-${m.id}`;
                   const isDup = isDuplicateScanOpen && duplicateRowKeys.has(deleteKey);
                   return (
@@ -1143,29 +1282,77 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
             </table>
           </div>
         )}
+        {canExpand && (
+          <button
+            type="button"
+            onClick={() => setIsClinicalHistoryExpanded((prev) => !prev)}
+            className="w-full px-5 py-2.5 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <span>
+              {isClinicalHistoryExpanded
+                ? `Fold to last ${foldedLogLimit} entries`
+                : `Expand all ${clinicalTotal} entries (+${clinicalTotal - foldedLogLimit} more)`}
+            </span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                isClinicalHistoryExpanded ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+        )}
       </div>
     );
   };
 
-  const renderAttachedFetalTable = () => (
+  const renderAttachedFetalTable = () => {
+    const newestAttached = [...attachedFetalScans].reverse();
+    const canExpand = newestAttached.length > foldedLogLimit;
+    const visibleAttached = isAttachedFetalExpanded
+      ? newestAttached
+      : newestAttached.slice(0, foldedLogLimit);
+    return (
     <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
       <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <HeartPulse className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-          <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
-            Attached Ultrasound Scans ({attachedFetalScans.length})
-          </h3>
+          <div>
+            <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
+              Attached Ultrasound Scans ({newestAttached.length})
+            </h3>
+            {canExpand && !isAttachedFetalExpanded && (
+              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                Showing last {foldedLogLimit} of {newestAttached.length} entries
+              </p>
+            )}
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setIsHistoryModalOpen(true)}
-          className="text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline flex items-center gap-1 cursor-pointer"
-        >
-          <span>Review Full Prenatal Journey</span>
-          <ArrowRight className="w-3 h-3" />
-        </button>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setIsHistoryModalOpen(true)}
+            className="text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline flex items-center gap-1 cursor-pointer"
+          >
+            <span>Review Full Prenatal Journey</span>
+            <ArrowRight className="w-3 h-3" />
+          </button>
+          {canExpand && (
+            <button
+              type="button"
+              onClick={() => setIsAttachedFetalExpanded((prev) => !prev)}
+              aria-expanded={isAttachedFetalExpanded}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200/80 dark:hover:bg-stone-700/80 border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer"
+            >
+              <span>{isAttachedFetalExpanded ? 'Fold' : 'Expand'}</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                  isAttachedFetalExpanded ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+          )}
+        </div>
       </div>
-      {attachedFetalScans.length === 0 ? (
+      {newestAttached.length === 0 ? (
         <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
           No attached ultrasound scans found for this baby profile.
         </div>
@@ -1186,7 +1373,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300 font-mono">
-              {attachedFetalScans.map((m) => (
+              {visibleAttached.map((m) => (
                 <tr key={m.id} className="hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors">
                   <td className="py-3.5 px-4 font-sans font-bold text-stone-900 dark:text-white whitespace-nowrap">
                     {m.date}
@@ -1213,8 +1400,27 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
           </table>
         </div>
       )}
+      {canExpand && (
+        <button
+          type="button"
+          onClick={() => setIsAttachedFetalExpanded((prev) => !prev)}
+          className="w-full px-5 py-2.5 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+        >
+          <span>
+            {isAttachedFetalExpanded
+              ? `Fold to last ${foldedLogLimit} entries`
+              : `Expand all ${newestAttached.length} entries (+${newestAttached.length - foldedLogLimit} more)`}
+          </span>
+          <ChevronDown
+            className={`w-3.5 h-3.5 transition-transform duration-200 ${
+              isAttachedFetalExpanded ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+      )}
     </div>
-  );
+    );
+  };
 
   return (
     <div className="space-y-6">
