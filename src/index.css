@@ -4,9 +4,13 @@
 
 :root {
   color-scheme: light;
+  --bae-overall-zoom: 1;
+  --bae-word-zoom: 1;
+  --bae-figure-zoom: 1;
 }
 
 :root.dark {
   color-scheme: dark;
 }
+
 

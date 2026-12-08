@@ -4,6 +4,8 @@ import type { BabyMeasurement, ChildProfile, GrowthRecord, RoutineRecord } from 
 import { UnitConverter } from '../../data/growthStandards';
 import { parseCalendarDateUTC } from '../../utils/ageCalculator';
 import { computeNiceAxisScale, formatCompactNumber } from '../../utils/chartZoom';
+import { useApp } from '../../context/AppContext';
+import { getFigureZoomScale, useChartContainerWidth } from '../../hooks/useChartContainerWidth';
 import { APP_CONFIG } from '../../appConfig';
 import {
   buildDailyRoutineBucketMap,
@@ -502,27 +504,23 @@ const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
   onHoverKey,
   onSelectKey,
 }) => {
-  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const { displayZoom } = useApp();
+  const figureScale = getFigureZoomScale(displayZoom);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const measuredWidth = useChartContainerWidth(containerRef, 520);
 
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el) {
-      el.scrollLeft = el.scrollWidth;
-    }
-  }, [periods.length]);
-
-  const svgHeight = 166;
+  const svgHeight = Math.round(166 * figureScale);
   const padTop = 14;
   const padBottom = 36;
   const padLeft = 36;
   const padRight = 10;
   const plotHeight = svgHeight - padTop - padBottom;
 
-  const slotWidth = periods.length <= 6 ? 68 : periods.length <= 10 ? 54 : 46;
-  const minSvgWidth = Math.max(300, padLeft + padRight + periods.length * slotWidth);
-  const plotWidth = minSvgWidth - padLeft - padRight;
+  const minSvgWidth = Math.max(240, measuredWidth);
+  const plotWidth = Math.max(120, minSvgWidth - padLeft - padRight);
   const colStep = periods.length > 0 ? plotWidth / periods.length : plotWidth;
-  const boxWidth = Math.max(14, Math.min(26, colStep * 0.44));
+  const boxWidth = Math.max(8, Math.min(26, colStep * 0.46));
+  const labelStride = Math.max(1, Math.ceil(38 / Math.max(1, colStep)));
 
   const yOf = (val: number) => {
     const clamped = Math.max(0, Math.min(axisMax, val));
@@ -599,11 +597,10 @@ const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
   );
 
   return (
-    <div ref={scrollRef} className="w-full overflow-x-auto pb-1">
+    <div ref={containerRef} className="w-full min-w-0 overflow-hidden pb-1">
       <svg
         viewBox={`0 0 ${minSvgWidth} ${svgHeight}`}
-        className="w-full h-[166px] select-none"
-        style={{ minWidth: periods.length > 6 ? `${minSvgWidth}px` : undefined }}
+        className="w-full h-auto block select-none"
         role="img"
         aria-label={`Box plot chart in ${unitLabel}`}
       >
@@ -799,29 +796,33 @@ const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
               )}
 
               {/* X-axis period date label + week/month number below */}
-              <text
-                x={cx}
-                y={svgHeight - 19}
-                textAnchor="middle"
-                className={`text-[9px] font-mono ${
-                  isHovered
-                    ? 'fill-stone-900 dark:fill-white font-bold'
-                    : 'fill-stone-400 dark:fill-stone-500'
-                }`}
-              >
-                {period.label}
-              </text>
-              {getSubLabel?.(period) && (
-                <text
-                  x={cx}
-                  y={svgHeight - 7}
-                  textAnchor="middle"
-                  className={`text-[8.5px] font-mono font-semibold ${
-                    isHovered ? 'fill-stone-800 dark:fill-stone-100' : subLabelFillClass
-                  }`}
-                >
-                  {getSubLabel(period)}
-                </text>
+              {(idx % labelStride === 0 || idx === periods.length - 1 || isHovered) && (
+                <>
+                  <text
+                    x={cx}
+                    y={svgHeight - 19}
+                    textAnchor="middle"
+                    className={`text-[9px] font-mono ${
+                      isHovered
+                        ? 'fill-stone-900 dark:fill-white font-bold'
+                        : 'fill-stone-400 dark:fill-stone-500'
+                    }`}
+                  >
+                    {period.label}
+                  </text>
+                  {getSubLabel?.(period) && (
+                    <text
+                      x={cx}
+                      y={svgHeight - 7}
+                      textAnchor="middle"
+                      className={`text-[8.5px] font-mono font-semibold ${
+                        isHovered ? 'fill-stone-800 dark:fill-stone-100' : subLabelFillClass
+                      }`}
+                    >
+                      {getSubLabel(period)}
+                    </text>
+                  )}
+                </>
               )}
             </g>
           );
@@ -942,11 +943,15 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
   const [granularity, setGranularity] = useState<RoutineChartGranularity>('daily');
   const [dailySpan, setDailySpan] = useState<DailySpanOption>(7);
   const [weeklySpan, setWeeklySpan] = useState<WeeklySpanOption>(4);
+  const { displayZoom } = useApp();
+  const figureScale = getFigureZoomScale(displayZoom);
   const [monthlySpan, setMonthlySpan] = useState<MonthlySpanOption>(6);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const activeKey = hoveredKey ?? selectedKey;
   const dailyScrollRef = useRef<HTMLDivElement | null>(null);
+  const dailyContainerW = useChartContainerWidth(dailyScrollRef, 520);
+  const dailyBarHeightPx = Math.round(96 * figureScale);
 
   const handleToggleSelectKey = (key: string) => {
     setSelectedKey((prev) => {
@@ -1363,19 +1368,15 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
 
       {/* Chart body */}
       {granularity === 'daily' ? (
-        <div ref={dailyScrollRef} className="w-full overflow-x-auto pb-1">
-          <div
-            className="relative flex items-end justify-between"
-            style={{
-              minWidth: dailySeries.length > 9 ? `${dailySeries.length * 38}px` : undefined,
-            }}
-          >
+        <div ref={dailyScrollRef} className="w-full min-w-0 overflow-hidden pb-1">
+          <div className="relative flex items-end justify-between w-full min-w-0">
             {/* Dynamic pink dotted min/max & green dotted recommended lines based on daily weight */}
             {(dailyMinPath || dailyMaxPath || dailyRecommendedPath) && (
               <svg
                 viewBox={`0 0 ${Math.max(1, dailySeries.length) * 100} 100`}
                 preserveAspectRatio="none"
-                className="pointer-events-none absolute left-0 right-0 top-4 h-24 w-full z-20 overflow-visible"
+                className="pointer-events-none absolute left-0 right-0 top-4 w-full z-20 overflow-visible"
+                style={{ height: `${dailyBarHeightPx}px` }}
                 aria-hidden="true"
               >
                 {dailyMinPath && (
@@ -1445,7 +1446,11 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                   ? Math.min(100, Math.max(0, (dayTarget.targetMl / safeAxisMax) * 100))
                   : null;
               const isSelected = activeKey === bucket.date;
-              const showTopValue = dailySeries.length <= 14 || isSelected;
+              const colPx = dailyContainerW / Math.max(1, dailySeries.length);
+              const labelStride = Math.max(1, Math.ceil(34 / Math.max(1, colPx)));
+              const showXLabel =
+                idx % labelStride === 0 || idx === dailySeries.length - 1 || isSelected;
+              const showTopValue = (colPx >= 26 && dailySeries.length <= 14) || isSelected;
               const tooltipRec = dayTarget
                 ? ` · Rec. ${dayTarget.targetMl} mL${
                     dayTarget.minMl !== null && dayTarget.maxMl !== null
@@ -1473,15 +1478,18 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                     if (e.pointerType === 'mouse') setHoveredKey(null);
                   }}
                   onClick={() => handleToggleSelectKey(bucket.date)}
-                  className={`relative z-10 flex-1 min-w-[30px] flex flex-col items-center rounded-lg px-0.5 transition-colors cursor-pointer ${
+                  className={`relative z-10 flex-1 min-w-0 flex flex-col items-center rounded-lg px-0.5 transition-colors cursor-pointer ${
                     isSelected ? 'bg-emerald-50/70 dark:bg-emerald-950/30' : ''
                   }`}
                   title={`${bucket.date}${dayBadge ? ` (${dayBadge.full})` : ''}: ${bucket.totalMl} mL (EBM ${bucket.ebmMl} / Formula ${bucket.formulaMl})${tooltipRec}`}
                 >
-                  <span className="text-[8.5px] font-mono tabular-nums font-semibold text-stone-500 dark:text-stone-400 leading-none h-3 mb-1 flex items-end">
+                  <span className="text-[8.5px] font-mono tabular-nums font-semibold text-stone-500 dark:text-stone-400 leading-none h-3 mb-1 flex items-end whitespace-nowrap">
                     {showTopValue && bucket.totalMl > 0 ? bucket.totalMl : ''}
                   </span>
-                  <div className="relative w-full max-w-[22px] h-24">
+                  <div
+                    className="relative w-full max-w-[22px]"
+                    style={{ height: `${dailyBarHeightPx}px` }}
+                  >
                     <div className="relative w-full h-full flex flex-col justify-end bg-stone-100 dark:bg-stone-800 rounded-lg overflow-hidden">
                       {/* Projected remaining feeds bar segment on active day */}
                       {projectedHeightPct > 0.4 && (
@@ -1540,25 +1548,29 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                       />
                     )}
                   </div>
-                  <div className="mt-1 flex flex-col items-center leading-tight">
-                    <span
-                      className={`text-[9px] font-mono tabular-nums ${
-                        isSelected
-                          ? 'text-stone-900 dark:text-white font-bold'
-                          : 'text-stone-400 dark:text-stone-500'
-                      }`}
-                    >
-                      {dayLabel}
-                    </span>
-                    <span
-                      className={`text-[8.5px] font-mono tabular-nums font-semibold ${
-                        isSelected
-                          ? 'text-emerald-700 dark:text-emerald-300'
-                          : 'text-emerald-700/75 dark:text-emerald-400/75'
-                      }`}
-                    >
-                      {dayBadge ? dayBadge.short : '—'}
-                    </span>
+                  <div className="mt-1 h-[22px] flex flex-col items-center justify-start leading-tight">
+                    {showXLabel && (
+                      <>
+                        <span
+                          className={`text-[9px] font-mono tabular-nums whitespace-nowrap ${
+                            isSelected
+                              ? 'text-stone-900 dark:text-white font-bold'
+                              : 'text-stone-400 dark:text-stone-500'
+                          }`}
+                        >
+                          {dayLabel}
+                        </span>
+                        <span
+                          className={`text-[8.5px] font-mono tabular-nums font-semibold whitespace-nowrap ${
+                            isSelected
+                              ? 'text-emerald-700 dark:text-emerald-300'
+                              : 'text-emerald-700/75 dark:text-emerald-400/75'
+                          }`}
+                        >
+                          {dayBadge ? dayBadge.short : '—'}
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
               );
@@ -1672,6 +1684,8 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
   focusDate,
   birthDate = null,
 }) => {
+  const { displayZoom } = useApp();
+  const figureScale = getFigureZoomScale(displayZoom);
   const [granularity, setGranularity] = useState<RoutineChartGranularity>('daily');
   const [dailySpan, setDailySpan] = useState<DailySpanOption>(7);
   const [weeklySpan, setWeeklySpan] = useState<WeeklySpanOption>(4);
@@ -1680,6 +1694,8 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const activeKey = hoveredKey ?? selectedKey;
   const dailyScrollRef = useRef<HTMLDivElement | null>(null);
+  const dailyContainerW = useChartContainerWidth(dailyScrollRef, 520);
+  const dailyBarHeightPx = Math.round(96 * figureScale);
 
   const handleToggleSelectKey = (key: string) => {
     setSelectedKey((prev) => {
@@ -1882,23 +1898,18 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
 
       {/* Chart body */}
       {granularity === 'daily' ? (
-        <div ref={dailyScrollRef} className="w-full overflow-x-auto pb-1">
-          <div
-            className="relative flex items-end justify-between"
-            style={{
-              minWidth: dailySeries.length > 9 ? `${dailySeries.length * 38}px` : undefined,
-            }}
-          >
-            {/* 6-diaper pediatric hydration reference line (pixel-aligned to h-24 plot zone) */}
+        <div ref={dailyScrollRef} className="w-full min-w-0 overflow-hidden pb-1">
+          <div className="relative flex items-end justify-between w-full min-w-0">
+            {/* 6-diaper pediatric hydration reference line (pixel-aligned to dynamic bar plot zone) */}
             <div
               className="pointer-events-none absolute left-0 right-0 border-t border-dashed border-pink-500/80 dark:border-pink-400/80 z-20"
               style={{
-                top: `${16 + (1 - Math.min(1, 6 / dailyAxisMax)) * 96}px`,
+                top: `${16 + (1 - Math.min(1, 6 / dailyAxisMax)) * dailyBarHeightPx}px`,
               }}
               title="Pediatric hydration benchmark: ≥6 wet + mixed diapers/day"
             />
 
-            {dailySeries.map((bucket) => {
+            {dailySeries.map((bucket, idx) => {
               const wetHeight = Math.round((bucket.wetDiapers / dailyAxisMax) * 100);
               const mixedHeight = Math.round((bucket.mixedDiapers / dailyAxisMax) * 100);
               const dirtyHeight = Math.round((bucket.dirtyDiapers / dailyAxisMax) * 100);
@@ -1912,6 +1923,11 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
               const dayBadge = getDayIndexLabel(bucket.date, birthDate);
               const isSelected = activeKey === bucket.date;
               const effectiveWet = bucket.wetDiapers + bucket.mixedDiapers;
+              const colPx = dailyContainerW / Math.max(1, dailySeries.length);
+              const labelStride = Math.max(1, Math.ceil(34 / Math.max(1, colPx)));
+              const showXLabel =
+                idx % labelStride === 0 || idx === dailySeries.length - 1 || isSelected;
+              const showTopValue = (colPx >= 22 && dailySeries.length <= 20) || isSelected;
               return (
                 <div
                   key={bucket.date}
@@ -1922,21 +1938,24 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
                     if (e.pointerType === 'mouse') setHoveredKey(null);
                   }}
                   onClick={() => handleToggleSelectKey(bucket.date)}
-                  className={`relative z-10 flex-1 min-w-[30px] flex flex-col items-center rounded-lg px-0.5 transition-colors cursor-pointer ${
+                  className={`relative z-10 flex-1 min-w-0 flex flex-col items-center rounded-lg px-0.5 transition-colors cursor-pointer ${
                     isSelected ? 'bg-sky-50/70 dark:bg-sky-950/30' : ''
                   }`}
                   title={`${bucket.date}${dayBadge ? ` (${dayBadge.full})` : ''}: ${bucket.totalDiapers} changes (${effectiveWet}/6 wet+mixed — Wet ${bucket.wetDiapers}, Mixed ${bucket.mixedDiapers}, Dirty ${bucket.dirtyDiapers})`}
                 >
                   <span
-                    className={`text-[9.5px] font-mono tabular-nums font-semibold leading-none h-3 mb-1 flex items-end ${
+                    className={`text-[9px] font-mono tabular-nums font-semibold leading-none h-3 mb-1 flex items-end whitespace-nowrap ${
                       isSelected
                         ? 'text-stone-900 dark:text-white font-bold'
                         : 'text-stone-600 dark:text-stone-300'
                     }`}
                   >
-                    {bucket.totalDiapers > 0 ? bucket.totalDiapers : ''}
+                    {showTopValue && bucket.totalDiapers > 0 ? bucket.totalDiapers : ''}
                   </span>
-                  <div className="w-full max-w-[22px] h-24 flex flex-col justify-end bg-stone-100 dark:bg-stone-800 rounded-lg overflow-hidden">
+                  <div
+                    className="w-full max-w-[22px] flex flex-col justify-end bg-stone-100 dark:bg-stone-800 rounded-lg overflow-hidden"
+                    style={{ height: `${dailyBarHeightPx}px` }}
+                  >
                     {otherHeight > 0 && (
                       <div
                         className="w-full bg-stone-400 dark:bg-stone-500 transition-all"
@@ -1962,25 +1981,29 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
                       />
                     )}
                   </div>
-                  <div className="mt-1 flex flex-col items-center leading-tight">
-                    <span
-                      className={`text-[9px] font-mono tabular-nums ${
-                        isSelected
-                          ? 'text-stone-900 dark:text-white font-bold'
-                          : 'text-stone-400 dark:text-stone-500'
-                      }`}
-                    >
-                      {dayLabel}
-                    </span>
-                    <span
-                      className={`text-[8.5px] font-mono tabular-nums font-semibold ${
-                        isSelected
-                          ? 'text-sky-700 dark:text-sky-300'
-                          : 'text-sky-700/75 dark:text-sky-400/75'
-                      }`}
-                    >
-                      {dayBadge ? dayBadge.short : '—'}
-                    </span>
+                  <div className="mt-1 h-[22px] flex flex-col items-center justify-start leading-tight">
+                    {showXLabel && (
+                      <>
+                        <span
+                          className={`text-[9px] font-mono tabular-nums whitespace-nowrap ${
+                            isSelected
+                              ? 'text-stone-900 dark:text-white font-bold'
+                              : 'text-stone-400 dark:text-stone-500'
+                          }`}
+                        >
+                          {dayLabel}
+                        </span>
+                        <span
+                          className={`text-[8.5px] font-mono tabular-nums font-semibold whitespace-nowrap ${
+                            isSelected
+                              ? 'text-sky-700 dark:text-sky-300'
+                              : 'text-sky-700/75 dark:text-sky-400/75'
+                          }`}
+                        >
+                          {dayBadge ? dayBadge.short : '—'}
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
               );
@@ -2062,6 +2085,8 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
   birthDate = null,
   targetFeedCadenceHours = null,
 }) => {
+  const { displayZoom } = useApp();
+  const figureScale = getFigureZoomScale(displayZoom);
   const [granularity, setGranularity] = useState<RoutineChartGranularity>('daily');
   const [dailySpan, setDailySpan] = useState<DailySpanOption>(7);
   const [weeklySpan, setWeeklySpan] = useState<WeeklySpanOption>(4);
@@ -2128,8 +2153,8 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
     return () => window.removeEventListener('resize', updateWidth);
   }, []);
 
-  // Shared SVG geometry (pinned Y-axis SVG + horizontally scrollable plot SVG share exact vertical metrics)
-  const svgHeight = 172;
+  // Shared SVG geometry (pinned Y-axis SVG + dynamically fit-to-width plot SVG share exact vertical metrics)
+  const svgHeight = Math.round(172 * figureScale);
   const padTop = 14;
   const padBottom = 36;
   const yAxisWidth = 42;
@@ -2137,31 +2162,13 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
   const padRight = 10;
   const plotHeight = svgHeight - padTop - padBottom;
 
-  const slotWidth =
-    granularity === 'daily'
-      ? dailySeries.length <= 7
-        ? 58
-        : dailySeries.length <= 14
-          ? 44
-          : 38
-      : periodBuckets.length <= 6
-        ? 72
-        : periodBuckets.length <= 10
-          ? 58
-          : 50;
-
-  const minPlotSvgWidth = Math.max(260, padLeft + padRight + Math.max(1, itemCount) * slotWidth);
-  const effectivePlotSvgWidth = Math.max(minPlotSvgWidth, containerWidth || minPlotSvgWidth);
-  const plotWidth = effectivePlotSvgWidth - padLeft - padRight;
+  const effectivePlotSvgWidth = Math.max(200, containerWidth || 440);
+  const plotWidth = Math.max(120, effectivePlotSvgWidth - padLeft - padRight);
   const colStep = itemCount > 0 ? plotWidth / itemCount : plotWidth;
+  const xLabelStride = Math.max(1, Math.ceil(36 / Math.max(1, colStep)));
 
-  // Scroll to the latest periods on the right whenever granularity/span/width changes
   useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const nextScrollLeft = Math.max(0, el.scrollWidth - el.clientWidth);
-    el.scrollLeft = nextScrollLeft;
-    setScrollLeft(nextScrollLeft);
+    setScrollLeft(0);
   }, [granularity, itemCount, effectivePlotSvgWidth]);
 
   // Auto-zoom Y-axis in/out to tightly fit the visible data window (similar to WHO Growth Chart)
@@ -2564,17 +2571,14 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
           })}
         </svg>
 
-        {/* Horizontally scrollable plot area */}
+        {/* Fit-to-width plot area */}
         <div
           ref={scrollRef}
-          onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}
-          className="flex-1 min-w-0 overflow-x-auto pb-1"
+          className="flex-1 min-w-0 overflow-hidden pb-1"
         >
           <svg
-            width={effectivePlotSvgWidth}
-            height={svgHeight}
             viewBox={`0 0 ${effectivePlotSvgWidth} ${svgHeight}`}
-            className="block select-none"
+            className="w-full h-auto block select-none"
             role="img"
             aria-label="Feeding and diaper time interval trend chart in hours"
           >
@@ -2674,31 +2678,35 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                         />
                       )}
 
-                    {/* X-axis date + day index badge */}
-                    <text
-                      x={cx}
-                      y={svgHeight - 19}
-                      textAnchor="middle"
-                      className={`text-[9px] font-mono ${
-                        isSelected
-                          ? 'fill-stone-900 dark:fill-white font-bold'
-                          : 'fill-stone-400 dark:fill-stone-500'
-                      }`}
-                    >
-                      {dayLabel}
-                    </text>
-                    <text
-                      x={cx}
-                      y={svgHeight - 7}
-                      textAnchor="middle"
-                      className={`text-[8.5px] font-mono font-semibold ${
-                        isSelected
-                          ? 'fill-stone-800 dark:fill-stone-100'
-                          : 'fill-emerald-700/75 dark:fill-emerald-400/75'
-                      }`}
-                    >
-                      {dayBadge ? dayBadge.short : '—'}
-                    </text>
+                    {/* X-axis date + day index badge (auto-thinned to fit viewing width) */}
+                    {(idx % xLabelStride === 0 || idx === dailySeries.length - 1 || isSelected) && (
+                      <>
+                        <text
+                          x={cx}
+                          y={svgHeight - 19}
+                          textAnchor="middle"
+                          className={`text-[9px] font-mono ${
+                            isSelected
+                              ? 'fill-stone-900 dark:fill-white font-bold'
+                              : 'fill-stone-400 dark:fill-stone-500'
+                          }`}
+                        >
+                          {dayLabel}
+                        </text>
+                        <text
+                          x={cx}
+                          y={svgHeight - 7}
+                          textAnchor="middle"
+                          className={`text-[8.5px] font-mono font-semibold ${
+                            isSelected
+                              ? 'fill-stone-800 dark:fill-stone-100'
+                              : 'fill-emerald-700/75 dark:fill-emerald-400/75'
+                          }`}
+                        >
+                          {dayBadge ? dayBadge.short : '—'}
+                        </text>
+                      </>
+                    )}
                   </g>
                 );
               })}
@@ -2766,8 +2774,8 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                   : getMonthIndexLabel(period.key, birthDate)?.short;
               const bothShown = showFeeds && showDiapers;
               const pairBoxW = bothShown
-                ? Math.max(10, Math.min(18, colStep * 0.28))
-                : Math.max(14, Math.min(24, colStep * 0.42));
+                ? Math.max(4, Math.min(18, colStep * 0.28))
+                : Math.max(6, Math.min(24, colStep * 0.42));
               const pairOffset = bothShown ? pairBoxW * 0.62 : 0;
 
               return (
@@ -2835,31 +2843,35 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                     />
                   )}
 
-                  <text
-                    x={cx}
-                    y={svgHeight - 19}
-                    textAnchor="middle"
-                    className={`text-[9px] font-mono ${
-                      isSelected
-                        ? 'fill-stone-900 dark:fill-white font-bold'
-                        : 'fill-stone-400 dark:fill-stone-500'
-                    }`}
-                  >
-                    {period.label}
-                  </text>
-                  {subBadge && (
-                    <text
-                      x={cx}
-                      y={svgHeight - 7}
-                      textAnchor="middle"
-                      className={`text-[8.5px] font-mono font-semibold ${
-                        isSelected
-                          ? 'fill-stone-800 dark:fill-stone-100'
-                          : 'fill-emerald-700/75 dark:fill-emerald-400/75'
-                      }`}
-                    >
-                      {subBadge}
-                    </text>
+                  {(idx % xLabelStride === 0 || idx === periodBuckets.length - 1 || isSelected) && (
+                    <>
+                      <text
+                        x={cx}
+                        y={svgHeight - 19}
+                        textAnchor="middle"
+                        className={`text-[9px] font-mono ${
+                          isSelected
+                            ? 'fill-stone-900 dark:fill-white font-bold'
+                            : 'fill-stone-400 dark:fill-stone-500'
+                        }`}
+                      >
+                        {period.label}
+                      </text>
+                      {subBadge && (
+                        <text
+                          x={cx}
+                          y={svgHeight - 7}
+                          textAnchor="middle"
+                          className={`text-[8.5px] font-mono font-semibold ${
+                            isSelected
+                              ? 'fill-stone-800 dark:fill-stone-100'
+                              : 'fill-emerald-700/75 dark:fill-emerald-400/75'
+                          }`}
+                        >
+                          {subBadge}
+                        </text>
+                      )}
+                    </>
                   )}
                 </g>
               );
@@ -3790,7 +3802,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
           </div>
 
           {/* Diaper Output Interactive Chart */}
-          <div className="lg:col-span-8 p-5">
+          <div className="lg:col-span-8 min-w-0 p-5">
             <DiaperOutputTrendChart
               records={records}
               focusDate={focusDate}
@@ -3897,7 +3909,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
           </div>
 
           {/* Feeding & Diaper Time Interval Interactive Chart */}
-          <div className="lg:col-span-8 p-5">
+          <div className="lg:col-span-8 min-w-0 p-5">
             <RoutineIntervalTrendChart
               records={records}
               focusDate={focusDate}

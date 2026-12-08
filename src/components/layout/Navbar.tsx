@@ -2,11 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ChildProfile } from '../../types';
 import type { SettingsSubTab } from '../views/SettingsAndProfilesView';
+import { APP_CONFIG } from '../../appConfig';
+import type { DisplayZoomTarget } from '../../types';
 import {
   Baby,
   BookOpen,
   HeartPulse,
   Plus,
+  Minus,
   ChevronDown,
   ChevronRight,
   Sparkles,
@@ -22,7 +25,9 @@ import {
   Droplets,
   Pencil,
   RefreshCw,
+  RotateCcw,
   Settings,
+  ZoomIn,
 } from 'lucide-react';
 import { DeleteProfileModal } from '../modals/DeleteProfileModal';
 import { GraduateFetalModal } from '../modals/GraduateFetalModal';
@@ -58,12 +63,39 @@ export const Navbar: React.FC<NavbarProps> = ({
     isCareTablesLoading,
     refreshAllData,
     isEditUnlocked,
+    displayZoom,
+    updateDisplayZoom,
+    resetDisplayZoom,
   } = useApp();
 
   const isRefreshing = isEntriesLoading || isCareTablesLoading;
 
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [settingsDropdownOpen, setSettingsDropdownOpen] = useState(false);
+  const [zoomTarget, setZoomTarget] = useState<DisplayZoomTarget>('overall');
+
+  const activeZoomPct =
+    zoomTarget === 'overall'
+      ? displayZoom.overallPct
+      : zoomTarget === 'word'
+      ? displayZoom.wordPct
+      : displayZoom.figurePct;
+
+  const isAnyZoomModified =
+    displayZoom.overallPct !== APP_CONFIG.ui.zoom.defaultOverallPct ||
+    displayZoom.wordPct !== APP_CONFIG.ui.zoom.defaultWordPct ||
+    displayZoom.figurePct !== APP_CONFIG.ui.zoom.defaultFigurePct;
+
+  const adjustActiveZoom = (delta: number) => {
+    const next = activeZoomPct + delta;
+    if (zoomTarget === 'overall') {
+      updateDisplayZoom({ overallPct: next });
+    } else if (zoomTarget === 'word') {
+      updateDisplayZoom({ wordPct: next });
+    } else {
+      updateDisplayZoom({ figurePct: next });
+    }
+  };
 
   const [profileToDelete, setProfileToDelete] = useState<ChildProfile | null>(null);
   const [fetalProfileToGraduate, setFetalProfileToGraduate] = useState<ChildProfile | null>(null);
@@ -114,7 +146,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     {
       id: 'preferences',
       label: 'Preferences',
-      description: 'Units & appearance',
+      description: 'Units, zoom & appearance',
       icon: SlidersHorizontal,
     },
   ];
@@ -123,6 +155,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
     { id: 'charts', label: 'Growth', icon: LineChart },
     { id: 'routine', label: 'Routine', icon: Droplets },
+    { id: 'breastfeeding', label: 'Breastfeeding', icon: HeartPulse },
     { id: 'stages-milestones', label: 'Stages & Milestones', icon: Sparkles },
   ];
 
@@ -465,6 +498,91 @@ export const Navbar: React.FC<NavbarProps> = ({
                         </button>
                       );
                     })}
+                  </div>
+
+                  {/* Quick Percent Zoom Controls (Saved to Browser Cache & Cookies) */}
+                  <div className="mt-2 pt-2 border-t border-stone-200/80 dark:border-stone-700/80 px-1">
+                    <div className="flex items-center justify-between gap-2 mb-1.5 px-1">
+                      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                        <ZoomIn className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                        <span>Zoom (%)</span>
+                      </span>
+                      {isAnyZoomModified && (
+                        <button
+                          type="button"
+                          onClick={resetDisplayZoom}
+                          className="inline-flex items-center gap-1 text-[10px] font-semibold text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white transition-colors cursor-pointer"
+                          title="Reset all zoom values to 100%"
+                        >
+                          <RotateCcw className="w-2.5 h-2.5" />
+                          <span>Reset</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1 p-0.5 rounded-xl bg-stone-100 dark:bg-stone-900 border border-stone-200/70 dark:border-stone-700/70 mb-1.5">
+                      {(
+                        [
+                          { id: 'overall', label: 'Overall', value: displayZoom.overallPct },
+                          { id: 'word', label: 'Word', value: displayZoom.wordPct },
+                          { id: 'figure', label: 'Figure', value: displayZoom.figurePct },
+                        ] as const
+                      ).map((opt) => {
+                        const selected = zoomTarget === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setZoomTarget(opt.id)}
+                            className={`px-1.5 py-1 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
+                              selected
+                                ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-white shadow-2xs'
+                                : 'text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                            }`}
+                          >
+                            <div>{opt.label}</div>
+                            <div className="text-[9px] font-semibold opacity-75 tabular-nums">
+                              {opt.value}%
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-1.5 bg-stone-50 dark:bg-stone-900/60 border border-stone-200/80 dark:border-stone-700/80 rounded-xl px-1.5 py-1">
+                      <button
+                        type="button"
+                        onClick={() => adjustActiveZoom(-APP_CONFIG.ui.zoom.stepPct)}
+                        disabled={activeZoomPct <= APP_CONFIG.ui.zoom.minPct}
+                        aria-label={`Decrease ${zoomTarget} zoom`}
+                        className="w-7 h-7 rounded-lg bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (zoomTarget === 'overall') updateDisplayZoom({ overallPct: 100 });
+                          else if (zoomTarget === 'word') updateDisplayZoom({ wordPct: 100 });
+                          else updateDisplayZoom({ figurePct: 100 });
+                        }}
+                        title="Click to reset this zoom to 100%"
+                        className="flex-1 text-center text-xs font-extrabold text-stone-900 dark:text-white tabular-nums hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors cursor-pointer"
+                      >
+                        {activeZoomPct}%
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => adjustActiveZoom(APP_CONFIG.ui.zoom.stepPct)}
+                        disabled={activeZoomPct >= APP_CONFIG.ui.zoom.maxPct}
+                        aria-label={`Increase ${zoomTarget} zoom`}
+                        className="w-7 h-7 rounded-lg bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </>

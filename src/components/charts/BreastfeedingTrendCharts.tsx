@@ -1,0 +1,1161 @@
+import React, { useMemo, useRef, useState } from 'react';
+import { Calendar, ChevronLeft, ChevronRight, Clock, Droplets, Heart } from 'lucide-react';
+import type { BreastfeedingScheduleSettings, BreastfeedingSession } from '../../types';
+import {
+  APP_CONFIG,
+  type DailySpanOption,
+  type MonthlySpanOption,
+  type RoutineChartGranularity,
+  type WeeklySpanOption,
+} from '../../appConfig';
+import { parseCalendarDateUTC } from '../../utils/ageCalculator';
+import { useApp } from '../../context/AppContext';
+import { getFigureZoomScale, useChartContainerWidth } from '../../hooks/useChartContainerWidth';
+
+const DAILY_SPANS = APP_CONFIG.charts.routineSpans.daily;
+const WEEKLY_SPANS = APP_CONFIG.charts.routineSpans.weekly;
+const MONTHLY_SPANS = APP_CONFIG.charts.routineSpans.monthly;
+const GRANULARITY_OPTIONS = APP_CONFIG.charts.routineSpans.granularity;
+
+function formatLocalYMD(dateObj: Date): string {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function shiftLocalYMD(ymd: string, deltaDays: number): string {
+  const [y, m, d] = ymd.split('-').map((n) => parseInt(n, 10));
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return ymd;
+  const shifted = new Date(y, m - 1, d + deltaDays, 12, 0, 0, 0);
+  return formatLocalYMD(shifted);
+}
+
+function formatDayLabel(ymd: string, todayStr: string): string {
+  if (ymd === todayStr) return 'Today';
+  if (ymd === shiftLocalYMD(todayStr, -1)) return 'Yesterday';
+  const [y, m, d] = ymd.split('-').map((n) => parseInt(n, 10));
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return ymd;
+  const dateObj = new Date(y, m - 1, d, 12, 0, 0, 0);
+  const currentYear = parseInt(todayStr.slice(0, 4), 10);
+  return dateObj.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    ...(y !== currentYear ? { year: 'numeric' } : {}),
+  });
+}
+
+function formatShortDateAxis(ymd: string): string {
+  const [y, m, d] = ymd.split('-').map((n) => parseInt(n, 10));
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return ymd;
+  return `${m}/${d}`;
+}
+
+function getIsoWeekKey(ymd: string): { key: string; label: string } {
+  const utc = parseCalendarDateUTC(ymd);
+  if (utc === null) return { key: ymd, label: ymd };
+  const d = new Date(utc);
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1);
+  const weekNo = Math.ceil(((d.getTime() - yearStart) / 86_400_000 + 1) / 7);
+  const yr = d.getUTCFullYear();
+  return {
+    key: `${yr}-W${String(weekNo).padStart(2, '0')}`,
+    label: `W${weekNo}`,
+  };
+}
+
+function getMonthKey(ymd: string): { key: string; label: string } {
+  const [y, m] = ymd.split('-').map((n) => parseInt(n, 10));
+  if (!Number.isFinite(y) || !Number.isFinite(m)) return { key: ymd, label: ymd };
+  const d = new Date(y, m - 1, 1);
+  return {
+    key: `${y}-${String(m).padStart(2, '0')}`,
+    label: d.toLocaleDateString(undefined, { month: 'short' }),
+  };
+}
+
+function computeNiceAxisMax(rawMax: number, minFloor: number): number {
+  const safe = Math.max(minFloor, rawMax);
+  if (safe <= 20) return Math.ceil(safe / 5) * 5;
+  if (safe <= 60) return Math.ceil(safe / 10) * 10;
+  if (safe <= 150) return Math.ceil(safe / 30) * 30;
+  if (safe <= 500) return Math.ceil(safe / 100) * 100;
+  if (safe <= 1500) return Math.ceil(safe / 200) * 200;
+  return Math.ceil(safe / 500) * 500;
+}
+
+interface AggregatedBreastfeedingBucket {
+  key: string;
+  label: string;
+  subLabel: string;
+  pumpMl: number;
+  handMl: number;
+  totalMl: number;
+  leftMl: number;
+  rightMl: number;
+  expressionSessions: number;
+  expressionDurationMin: number;
+  latchSessions: number;
+  latchDurationMin: number;
+  leftLatchMin: number;
+  rightLatchMin: number;
+  daysInBucket: number;
+}
+
+interface BreastfeedingTrendChartsProps {
+  sessions: BreastfeedingSession[];
+  schedule: BreastfeedingScheduleSettings;
+}
+
+export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> = ({
+  sessions,
+  schedule,
+}) => {
+  const { displayZoom } = useApp();
+  const figureScale = getFigureZoomScale(displayZoom);
+  const chartBoxRef = useRef<HTMLDivElement | null>(null);
+  const measuredChartW = useChartContainerWidth(chartBoxRef, 620);
+  const todayStr = useMemo(() => formatLocalYMD(new Date()), []);
+  const [focusedDate, setFocusedDate] = useState<string>(todayStr);
+
+  // Volume chart controls
+  const [volGranularity, setVolGranularity] = useState<RoutineChartGranularity>('daily');
+  const [volDailySpan, setVolDailySpan] = useState<DailySpanOption>(14);
+  const [volWeeklySpan, setVolWeeklySpan] = useState<WeeklySpanOption>(8);
+  const [volMonthlySpan, setVolMonthlySpan] = useState<MonthlySpanOption>(6);
+  const [hoveredVolIdx, setHoveredVolIdx] = useState<number | null>(null);
+
+  // Duration chart controls
+  const [durGranularity, setDurGranularity] = useState<RoutineChartGranularity>('daily');
+  const [durDailySpan, setDurDailySpan] = useState<DailySpanOption>(14);
+  const [durWeeklySpan, setDurWeeklySpan] = useState<WeeklySpanOption>(8);
+  const [durMonthlySpan, setDurMonthlySpan] = useState<MonthlySpanOption>(6);
+  const [hoveredDurIdx, setHoveredDurIdx] = useState<number | null>(null);
+
+  // Daily summary for focusedDate
+  const focusedDaySummary = useMemo(() => {
+    const daySessions = sessions.filter((s) => s.date === focusedDate);
+    let pumpMl = 0;
+    let handMl = 0;
+    let leftMl = 0;
+    let rightMl = 0;
+    let expressionCount = 0;
+    let expressionMin = 0;
+    let latchCount = 0;
+    let latchMin = 0;
+    let leftLatchMin = 0;
+    let rightLatchMin = 0;
+
+    for (const s of daySessions) {
+      if (s.sessionType === 'expression') {
+        expressionCount += 1;
+        expressionMin += Math.max(0, s.durationMin || 0);
+        const vol = Math.max(0, s.volumeMl || 0);
+        if (s.method === 'hand') {
+          handMl += vol;
+        } else {
+          pumpMl += vol;
+        }
+        if (s.leftVolumeMl !== undefined || s.rightVolumeMl !== undefined) {
+          leftMl += Math.max(0, s.leftVolumeMl || 0);
+          rightMl += Math.max(0, s.rightVolumeMl || 0);
+        } else if (s.side === 'left') {
+          leftMl += vol;
+        } else if (s.side === 'right') {
+          rightMl += vol;
+        } else if (s.side === 'both') {
+          leftMl += vol / 2;
+          rightMl += vol / 2;
+        }
+      } else {
+        latchCount += 1;
+        const dur = Math.max(0, s.durationMin || 0);
+        latchMin += dur;
+        if (s.leftDurationMin !== undefined || s.rightDurationMin !== undefined) {
+          leftLatchMin += Math.max(0, s.leftDurationMin || 0);
+          rightLatchMin += Math.max(0, s.rightDurationMin || 0);
+        } else if (s.side === 'left') {
+          leftLatchMin += dur;
+        } else if (s.side === 'right') {
+          rightLatchMin += dur;
+        } else if (s.side === 'both') {
+          leftLatchMin += dur / 2;
+          rightLatchMin += dur / 2;
+        }
+      }
+    }
+
+    const totalMl = pumpMl + handMl;
+    const avgPerExpressionMl = expressionCount > 0 ? Math.round(totalMl / expressionCount) : 0;
+    const avgLatchMin = latchCount > 0 ? Math.round(latchMin / latchCount) : 0;
+    const avgExpressionMin = expressionCount > 0 ? Math.round(expressionMin / expressionCount) : 0;
+
+    return {
+      totalMl,
+      pumpMl,
+      handMl,
+      leftMl: Math.round(leftMl),
+      rightMl: Math.round(rightMl),
+      expressionCount,
+      expressionMin,
+      avgPerExpressionMl,
+      avgExpressionMin,
+      latchCount,
+      latchMin,
+      leftLatchMin: Math.round(leftLatchMin),
+      rightLatchMin: Math.round(rightLatchMin),
+      avgLatchMin,
+    };
+  }, [sessions, focusedDate]);
+
+  // Recommended next side based on the most recent latch session overall
+  const nextLatchSideHint = useMemo(() => {
+    const latestLatch = sessions.find((s) => s.sessionType === 'latch');
+    if (!latestLatch) return null;
+    if (latestLatch.side === 'left') {
+      return { recommended: 'Right', lastSide: 'Left', lastTime: latestLatch.time };
+    }
+    if (latestLatch.side === 'right') {
+      return { recommended: 'Left', lastSide: 'Right', lastTime: latestLatch.time };
+    }
+    // If both, recommend the side with fewer minutes logged in that session
+    if (
+      latestLatch.leftDurationMin !== undefined &&
+      latestLatch.rightDurationMin !== undefined &&
+      latestLatch.leftDurationMin !== latestLatch.rightDurationMin
+    ) {
+      const rec = latestLatch.leftDurationMin < latestLatch.rightDurationMin ? 'Left' : 'Right';
+      return { recommended: rec, lastSide: 'Both', lastTime: latestLatch.time };
+    }
+    return { recommended: 'Alternate', lastSide: 'Both', lastTime: latestLatch.time };
+  }, [sessions]);
+
+  // Shared aggregator builder
+  const buildBuckets = useMemo(() => {
+    return (
+      granularity: RoutineChartGranularity,
+      dailySpan: DailySpanOption,
+      weeklySpan: WeeklySpanOption,
+      monthlySpan: MonthlySpanOption
+    ): AggregatedBreastfeedingBucket[] => {
+      const dayMap = new Map<string, AggregatedBreastfeedingBucket>();
+
+      const ensureBucket = (key: string, label: string, subLabel: string) => {
+        let bucket = dayMap.get(key);
+        if (!bucket) {
+          bucket = {
+            key,
+            label,
+            subLabel,
+            pumpMl: 0,
+            handMl: 0,
+            totalMl: 0,
+            leftMl: 0,
+            rightMl: 0,
+            expressionSessions: 0,
+            expressionDurationMin: 0,
+            latchSessions: 0,
+            latchDurationMin: 0,
+            leftLatchMin: 0,
+            rightLatchMin: 0,
+            daysInBucket: 1,
+          };
+          dayMap.set(key, bucket);
+        }
+        return bucket;
+      };
+
+      if (granularity === 'daily') {
+        const spanDays =
+          dailySpan === 'all'
+            ? (() => {
+                if (sessions.length === 0) return 7;
+                const dates = sessions.map((s) => s.date).sort();
+                const earliest = parseCalendarDateUTC(dates[0]);
+                const latest = parseCalendarDateUTC(todayStr);
+                if (earliest === null || latest === null) return 14;
+                return Math.max(7, Math.min(90, Math.round((latest - earliest) / 86_400_000) + 1));
+              })()
+            : dailySpan;
+
+        for (let i = spanDays - 1; i >= 0; i--) {
+          const ymd = shiftLocalYMD(todayStr, -i);
+          ensureBucket(ymd, formatShortDateAxis(ymd), formatDayLabel(ymd, todayStr));
+        }
+
+        for (const s of sessions) {
+          const bucket = dayMap.get(s.date);
+          if (!bucket) continue;
+          if (s.sessionType === 'expression') {
+            bucket.expressionSessions += 1;
+            bucket.expressionDurationMin += Math.max(0, s.durationMin || 0);
+            const vol = Math.max(0, s.volumeMl || 0);
+            if (s.method === 'hand') bucket.handMl += vol;
+            else bucket.pumpMl += vol;
+            bucket.totalMl += vol;
+            if (s.leftVolumeMl !== undefined || s.rightVolumeMl !== undefined) {
+              bucket.leftMl += Math.max(0, s.leftVolumeMl || 0);
+              bucket.rightMl += Math.max(0, s.rightVolumeMl || 0);
+            } else if (s.side === 'left') {
+              bucket.leftMl += vol;
+            } else if (s.side === 'right') {
+              bucket.rightMl += vol;
+            } else {
+              bucket.leftMl += vol / 2;
+              bucket.rightMl += vol / 2;
+            }
+          } else {
+            bucket.latchSessions += 1;
+            const dur = Math.max(0, s.durationMin || 0);
+            bucket.latchDurationMin += dur;
+            if (s.leftDurationMin !== undefined || s.rightDurationMin !== undefined) {
+              bucket.leftLatchMin += Math.max(0, s.leftDurationMin || 0);
+              bucket.rightLatchMin += Math.max(0, s.rightDurationMin || 0);
+            } else if (s.side === 'left') {
+              bucket.leftLatchMin += dur;
+            } else if (s.side === 'right') {
+              bucket.rightLatchMin += dur;
+            } else {
+              bucket.leftLatchMin += dur / 2;
+              bucket.rightLatchMin += dur / 2;
+            }
+          }
+        }
+        return Array.from(dayMap.values());
+      }
+
+      // Weekly or Monthly grouping
+      const bucketDaysMap = new Map<string, Set<string>>();
+      for (const s of sessions) {
+        const meta = granularity === 'weekly' ? getIsoWeekKey(s.date) : getMonthKey(s.date);
+        const bucket = ensureBucket(meta.key, meta.label, meta.key);
+        let dateSet = bucketDaysMap.get(meta.key);
+        if (!dateSet) {
+          dateSet = new Set();
+          bucketDaysMap.set(meta.key, dateSet);
+        }
+        dateSet.add(s.date);
+
+        if (s.sessionType === 'expression') {
+          bucket.expressionSessions += 1;
+          bucket.expressionDurationMin += Math.max(0, s.durationMin || 0);
+          const vol = Math.max(0, s.volumeMl || 0);
+          if (s.method === 'hand') bucket.handMl += vol;
+          else bucket.pumpMl += vol;
+          bucket.totalMl += vol;
+        } else {
+          bucket.latchSessions += 1;
+          bucket.latchDurationMin += Math.max(0, s.durationMin || 0);
+        }
+      }
+
+      const sorted = Array.from(dayMap.values()).sort((a, b) => a.key.localeCompare(b.key));
+      for (const b of sorted) {
+        b.daysInBucket = Math.max(1, bucketDaysMap.get(b.key)?.size ?? 1);
+      }
+
+      const limit =
+        granularity === 'weekly'
+          ? weeklySpan === 'all'
+            ? sorted.length
+            : weeklySpan
+          : monthlySpan === 'all'
+            ? sorted.length
+            : monthlySpan;
+
+      return sorted.slice(-Math.max(1, limit));
+    };
+  }, [sessions, todayStr]);
+
+  const volBuckets = useMemo(
+    () => buildBuckets(volGranularity, volDailySpan, volWeeklySpan, volMonthlySpan),
+    [buildBuckets, volGranularity, volDailySpan, volWeeklySpan, volMonthlySpan]
+  );
+
+  const durBuckets = useMemo(
+    () => buildBuckets(durGranularity, durDailySpan, durWeeklySpan, durMonthlySpan),
+    [buildBuckets, durGranularity, durDailySpan, durWeeklySpan, durMonthlySpan]
+  );
+
+  // Chart geometry helpers
+  const volMax = useMemo(() => {
+    const dataMax = Math.max(0, ...volBuckets.map((b) => b.totalMl));
+    const goalRef = volGranularity === 'daily' ? schedule.dailyVolumeTargetMl : 0;
+    return computeNiceAxisMax(Math.max(dataMax, goalRef), 200);
+  }, [volBuckets, volGranularity, schedule.dailyVolumeTargetMl]);
+
+  const durMax = useMemo(() => {
+    const dataMax = Math.max(
+      0,
+      ...durBuckets.map((b) => b.latchDurationMin + b.expressionDurationMin)
+    );
+    return computeNiceAxisMax(dataMax, 60);
+  }, [durBuckets]);
+
+  const dailyGoalPct =
+    schedule.dailyVolumeTargetMl > 0
+      ? Math.min(100, Math.round((focusedDaySummary.totalMl / schedule.dailyVolumeTargetMl) * 100))
+      : 0;
+
+  const sessionGoalPct =
+    schedule.dailySessionsTarget > 0
+      ? Math.min(
+          100,
+          Math.round((focusedDaySummary.expressionCount / schedule.dailySessionsTarget) * 100)
+        )
+      : 0;
+
+  const totalLRMl = focusedDaySummary.leftMl + focusedDaySummary.rightMl;
+  const leftMlPct = totalLRMl > 0 ? Math.round((focusedDaySummary.leftMl / totalLRMl) * 100) : 50;
+
+  const totalLRLatch = focusedDaySummary.leftLatchMin + focusedDaySummary.rightLatchMin;
+  const leftLatchPct =
+    totalLRLatch > 0 ? Math.round((focusedDaySummary.leftLatchMin / totalLRLatch) * 100) : 50;
+
+  const canStepForward = focusedDate < todayStr;
+
+  const renderSpanControls = (
+    granularity: RoutineChartGranularity,
+    setGranularity: (g: RoutineChartGranularity) => void,
+    dailySpan: DailySpanOption,
+    setDailySpan: (s: DailySpanOption) => void,
+    weeklySpan: WeeklySpanOption,
+    setWeeklySpan: (s: WeeklySpanOption) => void,
+    monthlySpan: MonthlySpanOption,
+    setMonthlySpan: (s: MonthlySpanOption) => void
+  ) => (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <div className="inline-flex items-center p-0.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700">
+        {GRANULARITY_OPTIONS.map((opt) => (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => setGranularity(opt.value)}
+            className={`px-2 py-1 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer ${
+              granularity === opt.value
+                ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
+            }`}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="inline-flex items-center p-0.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700">
+        {granularity === 'daily' &&
+          DAILY_SPANS.map((opt) => (
+            <button
+              key={String(opt.value)}
+              type="button"
+              onClick={() => setDailySpan(opt.value)}
+              className={`px-2 py-1 text-[11px] font-mono font-semibold rounded-lg transition-colors cursor-pointer ${
+                dailySpan === opt.value
+                  ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                  : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        {granularity === 'weekly' &&
+          WEEKLY_SPANS.map((opt) => (
+            <button
+              key={String(opt.value)}
+              type="button"
+              onClick={() => setWeeklySpan(opt.value)}
+              className={`px-2 py-1 text-[11px] font-mono font-semibold rounded-lg transition-colors cursor-pointer ${
+                weeklySpan === opt.value
+                  ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                  : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        {granularity === 'monthly' &&
+          MONTHLY_SPANS.map((opt) => (
+            <button
+              key={String(opt.value)}
+              type="button"
+              onClick={() => setMonthlySpan(opt.value)}
+              className={`px-2 py-1 text-[11px] font-mono font-semibold rounded-lg transition-colors cursor-pointer ${
+                monthlySpan === opt.value
+                  ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                  : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+      </div>
+    </div>
+  );
+
+  // Dynamic SVG dimensions aligned to viewing width + figure zoom
+  const svgW = Math.max(280, Math.min(880, measuredChartW));
+  const svgH = Math.round(Math.max(175, Math.min(230, svgW * 0.34)) * figureScale);
+  const padL = svgW < 380 ? 34 : 42;
+  const padR = 12;
+  const padT = 14;
+  const padB = 30;
+  const plotW = Math.max(120, svgW - padL - padR);
+  const plotH = Math.max(80, svgH - padT - padB);
+
+  const yTicks = (maxVal: number) => [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(maxVal * t));
+
+  return (
+    <div className="space-y-6">
+      {/* Row 1: Expression Output & Volume Trend */}
+      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-stone-100 dark:divide-stone-800">
+          {/* Left Summary Panel */}
+          <div className="lg:col-span-4 p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                  <Droplets className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-stone-900 dark:text-white">
+                    Expression Output
+                  </h3>
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                    Pump &amp; hand volume summary
+                  </p>
+                </div>
+              </div>
+
+              {/* Day Flipper */}
+              <div className="inline-flex items-center gap-0.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setFocusedDate((d) => shiftLocalYMD(d, -1))}
+                  className="p-1 rounded-lg text-stone-600 dark:text-stone-300 hover:bg-white dark:hover:bg-stone-700 transition-colors cursor-pointer"
+                  aria-label="Previous day"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <label className="relative px-1.5 py-0.5 text-[11px] font-semibold text-stone-800 dark:text-stone-200 cursor-pointer flex items-center gap-1 whitespace-nowrap">
+                  <Calendar className="w-3 h-3 text-stone-400" />
+                  <span>{formatDayLabel(focusedDate, todayStr)}</span>
+                  <input
+                    type="date"
+                    max={todayStr}
+                    value={focusedDate}
+                    onChange={(e) => {
+                      if (e.target.value) setFocusedDate(e.target.value);
+                    }}
+                    className="sr-only"
+                    aria-label="Select date for summary"
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={!canStepForward}
+                  onClick={() => setFocusedDate((d) => shiftLocalYMD(d, 1))}
+                  className="p-1 rounded-lg text-stone-600 dark:text-stone-300 hover:bg-white dark:hover:bg-stone-700 disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  aria-label="Next day"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Hero Metric + Daily Goal Progress */}
+            <div className="space-y-2">
+              <div className="flex items-baseline justify-between gap-2">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
+                    {focusedDaySummary.totalMl}
+                  </span>
+                  <span className="text-xs font-bold text-stone-500 dark:text-stone-400">
+                    / {schedule.dailyVolumeTargetMl} mL
+                  </span>
+                </div>
+                <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                  {dailyGoalPct}%
+                </span>
+              </div>
+
+              <div className="h-2.5 w-full rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden flex">
+                {focusedDaySummary.totalMl > 0 && (
+                  <>
+                    <div
+                      className="h-full bg-emerald-500 transition-all"
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          (focusedDaySummary.pumpMl / Math.max(schedule.dailyVolumeTargetMl, focusedDaySummary.totalMl)) * 100
+                        )}%`,
+                      }}
+                    />
+                    <div
+                      className="h-full bg-sky-500 transition-all"
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          (focusedDaySummary.handMl / Math.max(schedule.dailyVolumeTargetMl, focusedDaySummary.totalMl)) * 100
+                        )}%`,
+                      }}
+                    />
+                  </>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
+                <span>
+                  Pump:{' '}
+                  <strong className="font-mono text-emerald-700 dark:text-emerald-300">
+                    {focusedDaySummary.pumpMl} mL
+                  </strong>
+                </span>
+                <span>
+                  Hand:{' '}
+                  <strong className="font-mono text-sky-700 dark:text-sky-300">
+                    {focusedDaySummary.handMl} mL
+                  </strong>
+                </span>
+              </div>
+            </div>
+
+            {/* Sessions Progress & Average */}
+            <div className="pt-3 border-t border-stone-100 dark:border-stone-800 grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                  Daily Sessions
+                </div>
+                <div className="mt-0.5 font-mono font-bold text-stone-900 dark:text-white tabular-nums">
+                  {focusedDaySummary.expressionCount}{' '}
+                  <span className="text-stone-400 font-normal">
+                    / {schedule.dailySessionsTarget} ({sessionGoalPct}%)
+                  </span>
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                  Avg / Session
+                </div>
+                <div className="mt-0.5 font-mono font-bold text-stone-900 dark:text-white tabular-nums">
+                  {focusedDaySummary.avgPerExpressionMl > 0
+                    ? `${focusedDaySummary.avgPerExpressionMl} mL`
+                    : '—'}
+                </div>
+              </div>
+            </div>
+
+            {/* Left vs Right Balance */}
+            {totalLRMl > 0 && (
+              <div className="pt-3 border-t border-stone-100 dark:border-stone-800 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
+                  <span>
+                    Left: <strong className="font-mono text-stone-800 dark:text-stone-200">{focusedDaySummary.leftMl} mL</strong> ({leftMlPct}%)
+                  </span>
+                  <span>
+                    Right: <strong className="font-mono text-stone-800 dark:text-stone-200">{focusedDaySummary.rightMl} mL</strong> ({100 - leftMlPct}%)
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden flex">
+                  <div className="h-full bg-emerald-500/90" style={{ width: `${leftMlPct}%` }} />
+                  <div className="h-full bg-teal-400/90" style={{ width: `${100 - leftMlPct}%` }} />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Right Trend Chart */}
+          <div ref={chartBoxRef} className="lg:col-span-8 min-w-0 p-5 flex flex-col justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-3 text-[11px] text-stone-500 dark:text-stone-400">
+                <span className="font-bold text-stone-800 dark:text-stone-200 text-xs">
+                  Expression Volume Trend (mL)
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block" />
+                  Pump
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-xs bg-sky-500 inline-block" />
+                  Hand
+                </span>
+              </div>
+              {renderSpanControls(
+                volGranularity,
+                setVolGranularity,
+                volDailySpan,
+                setVolDailySpan,
+                volWeeklySpan,
+                setVolWeeklySpan,
+                volMonthlySpan,
+                setVolMonthlySpan
+              )}
+            </div>
+
+            {volBuckets.length === 0 ? (
+              <div className="h-44 flex items-center justify-center text-xs text-stone-400 dark:text-stone-500">
+                Log expression sessions to view volume trends.
+              </div>
+            ) : (
+              <div className="relative w-full min-w-0 overflow-hidden">
+                <svg
+                  viewBox={`0 0 ${svgW} ${svgH}`}
+                  className="w-full h-auto block select-none"
+                  role="img"
+                  aria-label="Expression volume trend chart"
+                >
+                  {/* Grid & Y labels */}
+                  {yTicks(volMax).map((val) => {
+                    const y = padT + plotH - (val / volMax) * plotH;
+                    return (
+                      <g key={val}>
+                        <line
+                          x1={padL}
+                          x2={svgW - padR}
+                          y1={y}
+                          y2={y}
+                          className="stroke-stone-200/80 dark:stroke-stone-800"
+                          strokeDasharray={val === 0 ? undefined : '3 3'}
+                        />
+                        <text
+                          x={padL - 6}
+                          y={y + 3.5}
+                          textAnchor="end"
+                          className="fill-stone-400 dark:fill-stone-500 text-[10px] font-mono"
+                        >
+                          {val}
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                  {/* Daily goal reference line */}
+                  {volGranularity === 'daily' &&
+                    schedule.dailyVolumeTargetMl > 0 &&
+                    schedule.dailyVolumeTargetMl <= volMax && (
+                      <g>
+                        <line
+                          x1={padL}
+                          x2={svgW - padR}
+                          y1={padT + plotH - (schedule.dailyVolumeTargetMl / volMax) * plotH}
+                          y2={padT + plotH - (schedule.dailyVolumeTargetMl / volMax) * plotH}
+                          className="stroke-emerald-500/70 dark:stroke-emerald-400/70"
+                          strokeWidth={1.25}
+                          strokeDasharray="5 4"
+                        />
+                        <text
+                          x={svgW - padR}
+                          y={padT + plotH - (schedule.dailyVolumeTargetMl / volMax) * plotH - 4}
+                          textAnchor="end"
+                          className="fill-emerald-600 dark:fill-emerald-400 text-[9px] font-mono font-semibold"
+                        >
+                          Goal {schedule.dailyVolumeTargetMl} mL
+                        </text>
+                      </g>
+                    )}
+
+                  {/* Bars */}
+                  {volBuckets.map((b, idx) => {
+                    const slotW = plotW / Math.max(1, volBuckets.length);
+                    const barW = Math.min(28, Math.max(6, slotW * 0.58));
+                    const cx = padL + idx * slotW + slotW / 2;
+                    const x = cx - barW / 2;
+
+                    const pumpH = (b.pumpMl / volMax) * plotH;
+                    const handH = (b.handMl / volMax) * plotH;
+                    const pumpY = padT + plotH - pumpH;
+                    const handY = pumpY - handH;
+
+                    const showLabel =
+                      volBuckets.length <= 12 ||
+                      idx === 0 ||
+                      idx === volBuckets.length - 1 ||
+                      idx % Math.ceil(volBuckets.length / 8) === 0;
+
+                    const isHovered = hoveredVolIdx === idx;
+                    const isFocused = volGranularity === 'daily' && b.key === focusedDate;
+
+                    return (
+                      <g
+                        key={b.key}
+                        onMouseEnter={() => setHoveredVolIdx(idx)}
+                        onMouseLeave={() => setHoveredVolIdx(null)}
+                        onClick={() => {
+                          setHoveredVolIdx(idx === hoveredVolIdx ? null : idx);
+                          if (volGranularity === 'daily') setFocusedDate(b.key);
+                        }}
+                        className="cursor-pointer"
+                      >
+                        <rect
+                          x={padL + idx * slotW}
+                          y={padT}
+                          width={slotW}
+                          height={plotH}
+                          fill="transparent"
+                        />
+                        {(isHovered || isFocused) && (
+                          <rect
+                            x={x - 3}
+                            y={padT}
+                            width={barW + 6}
+                            height={plotH}
+                            rx={6}
+                            className="fill-stone-100/80 dark:fill-stone-800/60"
+                          />
+                        )}
+                        {b.pumpMl > 0 && (
+                          <rect
+                            x={x}
+                            y={pumpY}
+                            width={barW}
+                            height={Math.max(1, pumpH)}
+                            rx={b.handMl > 0 ? 0 : 4}
+                            className="fill-emerald-500 dark:fill-emerald-400 transition-opacity"
+                          />
+                        )}
+                        {b.handMl > 0 && (
+                          <rect
+                            x={x}
+                            y={handY}
+                            width={barW}
+                            height={Math.max(1, handH)}
+                            rx={4}
+                            className="fill-sky-500 dark:fill-sky-400 transition-opacity"
+                          />
+                        )}
+                        {showLabel && (
+                          <text
+                            x={cx}
+                            y={svgH - 8}
+                            textAnchor="middle"
+                            className={`text-[10px] font-mono ${
+                              isFocused
+                                ? 'fill-emerald-700 dark:fill-emerald-300 font-bold'
+                                : 'fill-stone-400 dark:fill-stone-500'
+                            }`}
+                          >
+                            {b.label}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+                </svg>
+
+                {hoveredVolIdx !== null && volBuckets[hoveredVolIdx] && (
+                  <div className="mt-2 px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
+                    <span className="font-bold text-stone-900 dark:text-white">
+                      {volBuckets[hoveredVolIdx].subLabel}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-3 font-mono">
+                      <span className="font-bold text-stone-900 dark:text-white">
+                        Total {volBuckets[hoveredVolIdx].totalMl} mL
+                      </span>
+                      <span className="text-emerald-700 dark:text-emerald-300">
+                        Pump {volBuckets[hoveredVolIdx].pumpMl} mL
+                      </span>
+                      <span className="text-sky-700 dark:text-sky-300">
+                        Hand {volBuckets[hoveredVolIdx].handMl} mL
+                      </span>
+                      <span className="text-stone-500 dark:text-stone-400">
+                        {volBuckets[hoveredVolIdx].expressionSessions} session
+                        {volBuckets[hoveredVolIdx].expressionSessions === 1 ? '' : 's'}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Row 2: Latching & Duration Rhythm */}
+      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-stone-100 dark:divide-stone-800">
+          {/* Left Latching & Duration Summary */}
+          <div className="lg:col-span-4 p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                  <Heart className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-stone-900 dark:text-white">
+                    Latching &amp; Duration
+                  </h3>
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                    {formatDayLabel(focusedDate, todayStr)} nursing &amp; pumping time
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                  Latching Time
+                </div>
+                <div className="mt-0.5 flex items-baseline gap-1">
+                  <span className="text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
+                    {focusedDaySummary.latchMin}
+                  </span>
+                  <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+                    min
+                  </span>
+                </div>
+                <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
+                  {focusedDaySummary.latchCount} latch{focusedDaySummary.latchCount === 1 ? '' : 'es'}
+                  {focusedDaySummary.avgLatchMin > 0 ? ` · avg ${focusedDaySummary.avgLatchMin}m` : ''}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                  Expression Time
+                </div>
+                <div className="mt-0.5 flex items-baseline gap-1">
+                  <span className="text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
+                    {focusedDaySummary.expressionMin}
+                  </span>
+                  <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+                    min
+                  </span>
+                </div>
+                <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
+                  {focusedDaySummary.expressionCount} session{focusedDaySummary.expressionCount === 1 ? '' : 's'}
+                  {focusedDaySummary.avgExpressionMin > 0
+                    ? ` · avg ${focusedDaySummary.avgExpressionMin}m`
+                    : ''}
+                </div>
+              </div>
+            </div>
+
+            {/* Left vs Right Latch Balance */}
+            {totalLRLatch > 0 && (
+              <div className="pt-3 border-t border-stone-100 dark:border-stone-800 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
+                  <span>
+                    Left:{' '}
+                    <strong className="font-mono text-stone-800 dark:text-stone-200">
+                      {focusedDaySummary.leftLatchMin}m
+                    </strong>{' '}
+                    ({leftLatchPct}%)
+                  </span>
+                  <span>
+                    Right:{' '}
+                    <strong className="font-mono text-stone-800 dark:text-stone-200">
+                      {focusedDaySummary.rightLatchMin}m
+                    </strong>{' '}
+                    ({100 - leftLatchPct}%)
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden flex">
+                  <div className="h-full bg-amber-500" style={{ width: `${leftLatchPct}%` }} />
+                  <div className="h-full bg-orange-400" style={{ width: `${100 - leftLatchPct}%` }} />
+                </div>
+              </div>
+            )}
+
+            {/* Next Recommended Side */}
+            <div className="pt-3 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1.5 text-stone-600 dark:text-stone-300">
+                <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span>Next Latch Side</span>
+              </div>
+              {nextLatchSideHint ? (
+                <span className="font-bold text-amber-700 dark:text-amber-300 tabular-nums">
+                  Start on {nextLatchSideHint.recommended}
+                  <span className="font-normal text-stone-400 dark:text-stone-500 ml-1">
+                    (last: {nextLatchSideHint.lastSide})
+                  </span>
+                </span>
+              ) : (
+                <span className="text-stone-400 dark:text-stone-500">Log a latch first</span>
+              )}
+            </div>
+          </div>
+
+          {/* Right Duration Chart */}
+          <div className="lg:col-span-8 min-w-0 p-5 flex flex-col justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-3 text-[11px] text-stone-500 dark:text-stone-400">
+                <span className="font-bold text-stone-800 dark:text-stone-200 text-xs">
+                  Session Duration Trend (min)
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block" />
+                  Latching
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-xs bg-teal-500 inline-block" />
+                  Expression
+                </span>
+              </div>
+              {renderSpanControls(
+                durGranularity,
+                setDurGranularity,
+                durDailySpan,
+                setDurDailySpan,
+                durWeeklySpan,
+                setDurWeeklySpan,
+                durMonthlySpan,
+                setDurMonthlySpan
+              )}
+            </div>
+
+            {durBuckets.length === 0 ? (
+              <div className="h-44 flex items-center justify-center text-xs text-stone-400 dark:text-stone-500">
+                Log latching or expression sessions to view duration trends.
+              </div>
+            ) : (
+              <div className="relative w-full min-w-0 overflow-hidden">
+                <svg
+                  viewBox={`0 0 ${svgW} ${svgH}`}
+                  className="w-full h-auto block select-none"
+                  role="img"
+                  aria-label="Latching and expression duration trend chart"
+                >
+                  {yTicks(durMax).map((val) => {
+                    const y = padT + plotH - (val / durMax) * plotH;
+                    return (
+                      <g key={val}>
+                        <line
+                          x1={padL}
+                          x2={svgW - padR}
+                          y1={y}
+                          y2={y}
+                          className="stroke-stone-200/80 dark:stroke-stone-800"
+                          strokeDasharray={val === 0 ? undefined : '3 3'}
+                        />
+                        <text
+                          x={padL - 6}
+                          y={y + 3.5}
+                          textAnchor="end"
+                          className="fill-stone-400 dark:fill-stone-500 text-[10px] font-mono"
+                        >
+                          {val}m
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                  {durBuckets.map((b, idx) => {
+                    const slotW = plotW / Math.max(1, durBuckets.length);
+                    const barW = Math.min(28, Math.max(6, slotW * 0.58));
+                    const cx = padL + idx * slotW + slotW / 2;
+                    const x = cx - barW / 2;
+
+                    const latchH = (b.latchDurationMin / durMax) * plotH;
+                    const exprH = (b.expressionDurationMin / durMax) * plotH;
+                    const latchY = padT + plotH - latchH;
+                    const exprY = latchY - exprH;
+
+                    const showLabel =
+                      durBuckets.length <= 12 ||
+                      idx === 0 ||
+                      idx === durBuckets.length - 1 ||
+                      idx % Math.ceil(durBuckets.length / 8) === 0;
+
+                    const isHovered = hoveredDurIdx === idx;
+                    const isFocused = durGranularity === 'daily' && b.key === focusedDate;
+
+                    return (
+                      <g
+                        key={b.key}
+                        onMouseEnter={() => setHoveredDurIdx(idx)}
+                        onMouseLeave={() => setHoveredDurIdx(null)}
+                        onClick={() => {
+                          setHoveredDurIdx(idx === hoveredDurIdx ? null : idx);
+                          if (durGranularity === 'daily') setFocusedDate(b.key);
+                        }}
+                        className="cursor-pointer"
+                      >
+                        <rect
+                          x={padL + idx * slotW}
+                          y={padT}
+                          width={slotW}
+                          height={plotH}
+                          fill="transparent"
+                        />
+                        {(isHovered || isFocused) && (
+                          <rect
+                            x={x - 3}
+                            y={padT}
+                            width={barW + 6}
+                            height={plotH}
+                            rx={6}
+                            className="fill-stone-100/80 dark:fill-stone-800/60"
+                          />
+                        )}
+                        {b.latchDurationMin > 0 && (
+                          <rect
+                            x={x}
+                            y={latchY}
+                            width={barW}
+                            height={Math.max(1, latchH)}
+                            rx={b.expressionDurationMin > 0 ? 0 : 4}
+                            className="fill-amber-500 dark:fill-amber-400"
+                          />
+                        )}
+                        {b.expressionDurationMin > 0 && (
+                          <rect
+                            x={x}
+                            y={exprY}
+                            width={barW}
+                            height={Math.max(1, exprH)}
+                            rx={4}
+                            className="fill-teal-500 dark:fill-teal-400"
+                          />
+                        )}
+                        {showLabel && (
+                          <text
+                            x={cx}
+                            y={svgH - 8}
+                            textAnchor="middle"
+                            className={`text-[10px] font-mono ${
+                              isFocused
+                                ? 'fill-amber-700 dark:fill-amber-300 font-bold'
+                                : 'fill-stone-400 dark:fill-stone-500'
+                            }`}
+                          >
+                            {b.label}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+                </svg>
+
+                {hoveredDurIdx !== null && durBuckets[hoveredDurIdx] && (
+                  <div className="mt-2 px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
+                    <span className="font-bold text-stone-900 dark:text-white">
+                      {durBuckets[hoveredDurIdx].subLabel}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-3 font-mono">
+                      <span className="text-amber-700 dark:text-amber-300 font-semibold">
+                        Latch {durBuckets[hoveredDurIdx].latchDurationMin}m (
+                        {durBuckets[hoveredDurIdx].latchSessions})
+                      </span>
+                      <span className="text-teal-700 dark:text-teal-300 font-semibold">
+                        Expression {durBuckets[hoveredDurIdx].expressionDurationMin}m (
+                        {durBuckets[hoveredDurIdx].expressionSessions})
+                      </span>
+                      <span className="font-bold text-stone-800 dark:text-stone-200">
+                        Total{' '}
+                        {durBuckets[hoveredDurIdx].latchDurationMin +
+                          durBuckets[hoveredDurIdx].expressionDurationMin}
+                        m
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

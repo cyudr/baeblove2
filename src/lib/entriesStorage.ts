@@ -11,6 +11,9 @@ import type {
   FormulaSettings,
   ThemeMode,
   UnitSystem,
+  BreastfeedingSession,
+  MilkStashItem,
+  BreastfeedingScheduleSettings,
 } from '../types';
 
 export type EntryType =
@@ -20,9 +23,16 @@ export type EntryType =
   | 'completed_milestone'
   | 'kick_session'
   | 'love_note'
+  | 'breastfeeding_session'
+  | 'milk_stash_item'
   | 'setting';
 
-export type SettingKey = 'theme' | 'units' | 'formula_settings' | 'active_profile';
+export type SettingKey =
+  | 'theme'
+  | 'units'
+  | 'formula_settings'
+  | 'active_profile'
+  | 'breastfeeding_schedule';
 
 export interface EntryRow {
   id: string;
@@ -38,7 +48,7 @@ export interface EntryRow {
 
 export interface SettingPayload {
   key: SettingKey;
-  value: ThemeMode | UnitSystem | FormulaSettings | string;
+  value: ThemeMode | UnitSystem | FormulaSettings | BreastfeedingScheduleSettings | string;
 }
 
 /**
@@ -194,7 +204,9 @@ function hydratePayloadWithColumns(
     entryType === 'baby_measurement' ||
     entryType === 'fetal_measurement' ||
     entryType === 'completed_milestone' ||
-    entryType === 'kick_session'
+    entryType === 'kick_session' ||
+    entryType === 'breastfeeding_session' ||
+    entryType === 'milk_stash_item'
   ) {
     if ((!obj.loggedBy || typeof obj.loggedBy !== 'string' || !obj.loggedBy.trim()) && loggedBy) {
       obj.loggedBy = loggedBy;
@@ -366,6 +378,14 @@ export function makeLoveNoteEntryId(id: string): string {
   return `love_note:${id}`;
 }
 
+export function makeBreastfeedingSessionEntryId(id: string): string {
+  return `breastfeeding_session:${id}`;
+}
+
+export function makeMilkStashItemEntryId(id: string): string {
+  return `milk_stash_item:${id}`;
+}
+
 export function makeSettingEntryId(key: SettingKey): string {
   return `setting:${key}`;
 }
@@ -457,9 +477,39 @@ export function toLoveNoteRow(
   };
 }
 
+export function toBreastfeedingSessionRow(
+  session: BreastfeedingSession,
+  profileName?: string | null
+): EntryRow {
+  return {
+    id: makeBreastfeedingSessionEntryId(session.id),
+    entry_type: 'breastfeeding_session',
+    profile_id: session.profileId,
+    profile_name: normalizeOptionalText(profileName),
+    logged_by: normalizeOptionalText(session.loggedBy),
+    remark: normalizeOptionalText(session.notes),
+    payload: session,
+  };
+}
+
+export function toMilkStashItemRow(
+  item: MilkStashItem,
+  profileName?: string | null
+): EntryRow {
+  return {
+    id: makeMilkStashItemEntryId(item.id),
+    entry_type: 'milk_stash_item',
+    profile_id: item.profileId,
+    profile_name: normalizeOptionalText(profileName),
+    logged_by: normalizeOptionalText(item.loggedBy),
+    remark: normalizeOptionalText(item.notes),
+    payload: item,
+  };
+}
+
 export function toSettingRow(
   key: SettingKey,
-  value: ThemeMode | UnitSystem | FormulaSettings | string,
+  value: ThemeMode | UnitSystem | FormulaSettings | BreastfeedingScheduleSettings | string,
   profileName?: string | null,
   loggedBy?: string | null
 ): EntryRow {
@@ -502,6 +552,8 @@ export function parseEntryId(rowId: string): ParsedEntryId | null {
     prefix === 'fetal_measurement' ||
     prefix === 'kick_session' ||
     prefix === 'love_note' ||
+    prefix === 'breastfeeding_session' ||
+    prefix === 'milk_stash_item' ||
     prefix === 'setting'
   ) {
     return {

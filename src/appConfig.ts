@@ -102,6 +102,19 @@ export const APP_CONFIG = {
 
     /** Maximum number of most recent entries displayed in foldable log cards before clicking Expand. */
     foldedLogPreviewCount: 5,
+
+    /** Persistent percent zoom configuration (saved locally in browser cache & cookies). */
+    zoom: {
+      storageKey: 'bae_display_zoom_v1',
+      cookieName: 'bae_display_zoom_v1',
+      defaultOverallPct: 100,
+      defaultWordPct: 100,
+      defaultFigurePct: 100,
+      minPct: 75,
+      maxPct: 130,
+      stepPct: 5,
+      presets: [80, 90, 100, 110, 120] as const,
+    },
   },
 
   // ==========================================================================
@@ -279,6 +292,68 @@ export const APP_CONFIG = {
         { waterMl: 210, scoops: 7, powderG: 30.8, resultantMl: 233.3, caloriesKcal: 154.0 },
       ] as readonly ScoopPrepRow[],
     },
+  },
+
+  // ==========================================================================
+  // 5B. BREASTFEEDING, EXPRESSION SCHEDULING & MILK STORAGE INVENTORY
+  // ==========================================================================
+  breastfeeding: {
+    defaultSchedule: {
+      intervalHours: 3,
+      dailySessionsTarget: 8,
+      dailyVolumeTargetMl: 600,
+      preferredMethod: 'pump' as const,
+      firstSessionTime: '06:00',
+    },
+    intervalHoursBounds: {
+      min: 1,
+      max: 8,
+      step: 0.5,
+    },
+    /** CDC / AAP breastmilk storage freshness limits (in hours). */
+    storageShelfLifeHours: {
+      room: 4, // Up to 4 hours at room temp (<= 25°C / 77°F)
+      fridge: 96, // Up to 4 days at 4°C / 40°F
+      freezer: 4380, // Optimal 6 months in standard freezer (-18°C)
+      'deep-freezer': 8760, // Up to 12 months in deep freezer (-20°C)
+      thawedInFridge: 24, // Use within 24 hours once thawed in fridge
+    },
+    /** Warning threshold (hours remaining) to highlight batches as "Use Soon". */
+    expiringSoonThresholdHours: {
+      room: 1,
+      fridge: 24,
+      freezer: 336, // 14 days
+      'deep-freezer': 720, // 30 days
+      thawedInFridge: 6,
+    },
+    expressionMethods: [
+      { value: 'pump' as const, label: 'Pump' },
+      { value: 'hand' as const, label: 'Hand Expression' },
+    ],
+    breastSides: [
+      { value: 'left' as const, label: 'Left' },
+      { value: 'right' as const, label: 'Right' },
+      { value: 'both' as const, label: 'Both' },
+    ],
+    storageLocations: [
+      { value: 'fed-fresh' as const, label: 'Fed Fresh' },
+      { value: 'room' as const, label: 'Room Temp' },
+      { value: 'fridge' as const, label: 'Fridge' },
+      { value: 'freezer' as const, label: 'Freezer' },
+      { value: 'deep-freezer' as const, label: 'Deep Freezer' },
+    ],
+    stashLocations: [
+      { value: 'room' as const, label: 'Room Temp', guideline: 'Up to 4 hours (<= 25°C / 77°F)' },
+      { value: 'fridge' as const, label: 'Fridge', guideline: 'Up to 4 days (4°C / 40°F)' },
+      { value: 'freezer' as const, label: 'Freezer', guideline: 'Best within 6 months (-18°C / 0°F)' },
+      { value: 'deep-freezer' as const, label: 'Deep Freezer', guideline: 'Up to 12 months (-20°C / -4°F)' },
+    ],
+    comfortLevels: [
+      { value: 'comfortable' as const, label: 'Comfortable' },
+      { value: 'tender' as const, label: 'Tender' },
+      { value: 'engorged' as const, label: 'Engorged' },
+      { value: 'clogged' as const, label: 'Clogged / Firm' },
+    ],
   },
 
   // ==========================================================================

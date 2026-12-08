@@ -15,6 +15,7 @@ import {
   type WHODataPoint,
 } from '../../data/growthStandards';
 import { useApp } from '../../context/AppContext';
+import { getFigureZoomScale, useChartContainerWidth } from '../../hooks/useChartContainerWidth';
 import {
   buildNiceTicksWithStep,
   computeAutoZoomRange,
@@ -341,7 +342,11 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
   isDark,
   onOpenLogModal,
 }) => {
+  const { displayZoom } = useApp();
+  const figureScale = getFigureZoomScale(displayZoom);
   const uid = useId().replace(/:/g, '');
+  const chartBoxRef = useRef<HTMLDivElement | null>(null);
+  const measuredBoxW = useChartContainerWidth(chartBoxRef, 420);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [customXRange, setCustomXRange] = useState<[number, number] | null>(null);
   const currentXRangeRef = useRef<[number, number]>([0, 12 * DAYS_PER_MONTH]);
@@ -552,9 +557,17 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
     return buildNiceTicksWithStep(minU, maxU, stepsMap[effectiveUnit], 5);
   }, [isFetal, xMin, xMax, effectiveUnit]);
 
-  const svgW = 440;
-  const svgH = 196;
-  const pad = { top: 14, right: 28, bottom: 28, left: 46 };
+  const svgW = Math.max(200, Math.min(580, measuredBoxW));
+  const svgH = Math.round(Math.max(132, Math.min(206, svgW * 0.46)) * figureScale);
+  const pad = useMemo(
+    () => ({
+      top: 12,
+      right: svgW < 280 ? 18 : 26,
+      bottom: 24,
+      left: svgW < 280 ? 34 : 44,
+    }),
+    [svgW]
+  );
   const plotW = svgW - pad.left - pad.right;
   const plotH = svgH - pad.top - pad.bottom;
 
@@ -778,7 +791,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
       : 'border-violet-300 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/60 text-violet-800 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/60';
 
   return (
-    <div className="bg-white dark:bg-stone-900 rounded-2xl md:rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs flex flex-col justify-between gap-2.5 transition-colors">
+    <div className="min-w-0 overflow-hidden bg-white dark:bg-stone-900 rounded-2xl md:rounded-3xl border border-stone-200 dark:border-stone-800 p-2.5 sm:p-4 shadow-xs flex flex-col justify-between gap-2 transition-colors">
       {/* Header */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -1023,11 +1036,11 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
           )}
         </div>
       ) : (
-        <div className="w-full overflow-hidden select-none">
+        <div ref={chartBoxRef} className="w-full min-w-0 overflow-hidden select-none">
           <svg
             ref={svgRef}
             viewBox={`0 0 ${svgW} ${svgH}`}
-            className="w-full h-[180px] block cursor-crosshair touch-pan-y select-none"
+            className="w-full h-auto block cursor-crosshair touch-pan-y select-none"
             role="img"
             aria-label={`${title} trend chart`}
             onMouseMove={handleSvgMouseMove}
@@ -1325,7 +1338,11 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
   isDark,
   onOpenLogModal,
 }) => {
+  const { displayZoom } = useApp();
+  const figureScale = getFigureZoomScale(displayZoom);
   const uid = useId().replace(/:/g, '');
+  const chartBoxRef = useRef<HTMLDivElement | null>(null);
+  const measuredBoxW = useChartContainerWidth(chartBoxRef, 420);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [customXRange, setCustomXRange] = useState<[number, number] | null>(null);
   const currentXRangeRef = useRef<[number, number]>([0, 12 * DAYS_PER_MONTH]);
@@ -1608,9 +1625,17 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
     return buildNiceTicksWithStep(minU, maxU, stepsMap[effectiveUnit], 5);
   }, [xMin, xMax, effectiveUnit]);
 
-  const svgW = 440;
-  const svgH = 196;
-  const pad = { top: 14, right: 28, bottom: 28, left: 46 };
+  const svgW = Math.max(200, Math.min(580, measuredBoxW));
+  const svgH = Math.round(Math.max(132, Math.min(206, svgW * 0.46)) * figureScale);
+  const pad = useMemo(
+    () => ({
+      top: 12,
+      right: svgW < 280 ? 18 : 26,
+      bottom: 24,
+      left: svgW < 280 ? 34 : 44,
+    }),
+    [svgW]
+  );
   const plotW = svgW - pad.left - pad.right;
   const plotH = svgH - pad.top - pad.bottom;
 
@@ -1771,7 +1796,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
   const outerBandFill = isDark ? 'rgba(41, 37, 36, 0.55)' : 'rgba(244, 244, 245, 0.72)';
 
   return (
-    <div className="bg-white dark:bg-stone-900 rounded-2xl md:rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs flex flex-col justify-between gap-2.5 transition-colors">
+    <div className="min-w-0 overflow-hidden bg-white dark:bg-stone-900 rounded-2xl md:rounded-3xl border border-stone-200 dark:border-stone-800 p-2.5 sm:p-4 shadow-xs flex flex-col justify-between gap-2 transition-colors">
       {/* Header */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -1992,11 +2017,11 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
           )}
         </div>
       ) : (
-        <div className="w-full overflow-hidden select-none">
+        <div ref={chartBoxRef} className="w-full min-w-0 overflow-hidden select-none">
           <svg
             ref={svgRef}
             viewBox={`0 0 ${svgW} ${svgH}`}
-            className="w-full h-[180px] block cursor-crosshair touch-pan-y select-none"
+            className="w-full h-auto block cursor-crosshair touch-pan-y select-none"
             role="img"
             aria-label="BMI-for-age trend chart in kilograms per square meter"
             onMouseMove={handleSvgMouseMove}
@@ -2279,7 +2304,11 @@ interface TempScrubber {
 }
 
 export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growthRecords, isDark }) => {
+  const { displayZoom } = useApp();
+  const figureScale = getFigureZoomScale(displayZoom);
   const uid = useId().replace(/:/g, '');
+  const chartBoxRef = useRef<HTMLDivElement | null>(null);
+  const measuredBoxW = useChartContainerWidth(chartBoxRef, 420);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [customXRange, setCustomXRange] = useState<[number, number] | null>(null);
   const currentXRangeRef = useRef<[number, number]>([0, 1]);
@@ -2388,9 +2417,17 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
     return buildNiceTicksWithStep(xMin, xMax, [0.25, 0.5, 1, 2, 3, 5, 7, 14, 30, 60], 5);
   }, [xMin, xMax]);
 
-  const svgW = 440;
-  const svgH = 196;
-  const pad = { top: 14, right: 28, bottom: 28, left: 46 };
+  const svgW = Math.max(200, Math.min(580, measuredBoxW));
+  const svgH = Math.round(Math.max(132, Math.min(206, svgW * 0.46)) * figureScale);
+  const pad = useMemo(
+    () => ({
+      top: 12,
+      right: svgW < 280 ? 18 : 26,
+      bottom: 24,
+      left: svgW < 280 ? 34 : 44,
+    }),
+    [svgW]
+  );
   const plotW = svgW - pad.left - pad.right;
   const plotH = svgH - pad.top - pad.bottom;
 
@@ -2545,7 +2582,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
   const amberStroke = isDark ? '#fbbf24' : '#d97706';
 
   return (
-    <div className="bg-white dark:bg-stone-900 rounded-2xl md:rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs flex flex-col justify-between gap-2.5 transition-colors">
+    <div className="min-w-0 overflow-hidden bg-white dark:bg-stone-900 rounded-2xl md:rounded-3xl border border-stone-200 dark:border-stone-800 p-2.5 sm:p-4 shadow-xs flex flex-col justify-between gap-2 transition-colors">
       {/* Header */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -2761,11 +2798,11 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
           </p>
         </div>
       ) : (
-        <div className="w-full overflow-hidden select-none">
+        <div ref={chartBoxRef} className="w-full min-w-0 overflow-hidden select-none">
           <svg
             ref={svgRef}
             viewBox={`0 0 ${svgW} ${svgH}`}
-            className="w-full h-[180px] block cursor-crosshair touch-pan-y select-none"
+            className="w-full h-auto block cursor-crosshair touch-pan-y select-none"
             role="img"
             aria-label="Body temperature trend chart in degrees Celsius"
             onMouseMove={handleSvgMouseMove}
@@ -3032,8 +3069,11 @@ export const GrowthSecondaryCharts: React.FC<GrowthSecondaryChartsProps> = ({
   const effectiveAllGrowth = allGrowthRecords ?? growthRecords;
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      {/* 1. Length */}
+    <div className="grid grid-cols-2 gap-2.5 sm:gap-4 w-full min-w-0">
+      {/* 1. Temperature */}
+      <MiniTemperatureCard growthRecords={growthRecords} isDark={isDark} />
+
+      {/* 2. Length */}
       <MiniWhoMetricCard
         title="Length"
         subtitle={isFetal ? 'Ultrasound CRL / Femur Length' : 'Height / Length vs WHO 3–97th'}
@@ -3047,7 +3087,7 @@ export const GrowthSecondaryCharts: React.FC<GrowthSecondaryChartsProps> = ({
         onOpenLogModal={onOpenLogModal}
       />
 
-      {/* 2. BMI */}
+      {/* 3. BMI */}
       <MiniBmiCard
         profile={profile}
         pediatricMeasurements={effectivePediatric}
@@ -3055,9 +3095,6 @@ export const GrowthSecondaryCharts: React.FC<GrowthSecondaryChartsProps> = ({
         isDark={isDark}
         onOpenLogModal={onOpenLogModal}
       />
-
-      {/* 3. Temperature */}
-      <MiniTemperatureCard growthRecords={growthRecords} isDark={isDark} />
 
       {/* 4. Cranial */}
       <MiniWhoMetricCard

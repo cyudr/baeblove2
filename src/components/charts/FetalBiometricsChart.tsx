@@ -7,6 +7,7 @@ import {
 import { UnitConverter } from '../../data/growthStandards';
 import { FetalMeasurement, ChildProfile, UnitSystem } from '../../types';
 import { useApp } from '../../context/AppContext';
+import { getFigureZoomScale, useChartContainerWidth } from '../../hooks/useChartContainerWidth';
 import {
   computeAutoZoomRange,
   computeNiceAxisScale,
@@ -40,11 +41,14 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
   unitSystem,
   onOpenFormulaModal,
 }) => {
-  const { formulaSettings, theme } = useApp();
+  const { formulaSettings, theme, displayZoom } = useApp();
   const isDark = theme === 'dark';
+  const figureScale = getFigureZoomScale(displayZoom);
   const [selectedMetric, setSelectedMetric] = useState<FetalMetricKey>('efw');
   const [zoomMode, setZoomMode] = useState<FetalZoomMode>('auto');
   const [customWeekRange, setCustomWeekRange] = useState<[number, number] | null>(null);
+  const chartContainerRef = useRef<HTMLDivElement | null>(null);
+  const measuredContainerW = useChartContainerWidth(chartContainerRef, 760);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const currentWeekRangeRef = useRef<[number, number]>([12, 40]);
   const pinchStateRef = useRef<{
@@ -144,10 +148,18 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
 
   const currentCfg = metricConfig[selectedMetric];
 
-  // SVG dimensions
-  const width = 800;
-  const height = 420;
-  const padding = { top: 35, right: 38, bottom: 48, left: 66 };
+  // SVG dimensions dynamically adapted to viewing width + figure zoom
+  const width = Math.max(300, Math.min(1120, measuredContainerW));
+  const height = Math.round(Math.max(220, Math.min(410, width * 0.45)) * figureScale);
+  const padding = useMemo(
+    () => ({
+      top: 28,
+      right: width < 440 ? 18 : 34,
+      bottom: 42,
+      left: width < 440 ? 48 : 64,
+    }),
+    [width]
+  );
 
   const domainMinWeek = 12;
   const domainMaxWeek = 40;
@@ -865,12 +877,11 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
       </div>
 
       {/* SVG Canvas */}
-      <div className="relative mt-4 w-full overflow-hidden select-none">
+      <div ref={chartContainerRef} className="relative mt-3 w-full min-w-0 overflow-hidden select-none">
         <svg
           ref={svgRef}
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-auto cursor-crosshair touch-pan-y"
-          style={{ maxHeight: '420px' }}
+          className="w-full h-auto block cursor-crosshair touch-pan-y"
           onMouseMove={handleSvgMouseMove}
           onMouseLeave={() => {
             setHoveredPoint(null);

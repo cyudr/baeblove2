@@ -16,8 +16,13 @@ import {
   NewRoutineRecordInput,
   NoteRecord,
   NewNoteRecordInput,
+  BreastfeedingSession,
+  MilkStashItem,
+  BreastfeedingScheduleSettings,
+  DisplayZoomSettings,
 } from '../types';
 import { APP_CONFIG } from '../appConfig';
+import { getJSONCookie, setJSONCookie } from '../utils/cookieUtils';
 import { DEFAULT_FORMULA_SETTINGS } from '../data/formulaSources';
 import { computeExactAgeFromBirth } from '../utils/ageCalculator';
 import {
@@ -58,12 +63,16 @@ import {
   toMilestoneRow,
   toKickSessionRow,
   toLoveNoteRow,
+  toBreastfeedingSessionRow,
+  toMilkStashItemRow,
   toSettingRow,
   makeBabyMeasurementEntryId,
   makeFetalMeasurementEntryId,
   makeMilestoneEntryId,
   makeKickSessionEntryId,
   makeLoveNoteEntryId,
+  makeBreastfeedingSessionEntryId,
+  makeMilkStashItemEntryId,
 } from '../lib/entriesStorage';
 
 export function getSystemOrTimeTheme(): ThemeMode {
@@ -105,6 +114,10 @@ interface AppContextType {
 
   unitSystem: UnitSystem;
   setUnitSystem: (system: UnitSystem) => void;
+
+  displayZoom: DisplayZoomSettings;
+  updateDisplayZoom: (updates: Partial<DisplayZoomSettings>) => void;
+  resetDisplayZoom: () => void;
 
   formulaSettings: FormulaSettings;
   updateFormulaSettings: (updates: Partial<FormulaSettings>) => void;
@@ -152,6 +165,31 @@ interface AppContextType {
   activeLoveNotes: LoveNote[];
   addLoveNote: (note: Omit<LoveNote, 'id' | 'profileId'>) => void;
   deleteLoveNote: (id: string) => void;
+
+  breastfeedingSessions: BreastfeedingSession[];
+  activeBreastfeedingSessions: BreastfeedingSession[];
+  addBreastfeedingSession: (
+    session: Omit<BreastfeedingSession, 'id' | 'profileId'>
+  ) => Promise<{ session?: BreastfeedingSession; error?: string }>;
+  updateBreastfeedingSession: (
+    id: string,
+    updates: Partial<BreastfeedingSession>
+  ) => Promise<{ error?: string }>;
+  deleteBreastfeedingSession: (id: string) => Promise<{ error?: string }>;
+
+  milkStashItems: MilkStashItem[];
+  activeMilkStashItems: MilkStashItem[];
+  addMilkStashItem: (
+    item: Omit<MilkStashItem, 'id' | 'profileId'>
+  ) => Promise<{ item?: MilkStashItem; error?: string }>;
+  updateMilkStashItem: (
+    id: string,
+    updates: Partial<MilkStashItem>
+  ) => Promise<{ error?: string }>;
+  deleteMilkStashItem: (id: string) => Promise<{ error?: string }>;
+
+  breastfeedingSchedule: BreastfeedingScheduleSettings;
+  updateBreastfeedingSchedule: (updates: Partial<BreastfeedingScheduleSettings>) => void;
 
   growthRecords: GrowthRecord[];
   routineRecords: RoutineRecord[];
@@ -231,8 +269,11 @@ function buildEntryRows(data: {
   completedMilestones: CompletedMilestone[];
   kickSessions: KickSession[];
   loveNotes: LoveNote[];
+  breastfeedingSessions: BreastfeedingSession[];
+  milkStashItems: MilkStashItem[];
   unitSystem: UnitSystem;
   formulaSettings: FormulaSettings;
+  breastfeedingSchedule: BreastfeedingScheduleSettings;
   theme: ThemeMode;
   activeProfileId: string;
 }): EntryRow[] {
@@ -249,8 +290,15 @@ function buildEntryRows(data: {
     ...data.completedMilestones.map((m) => toMilestoneRow(m, profileNameById.get(m.profileId))),
     ...data.kickSessions.map((s) => toKickSessionRow(s, profileNameById.get(s.profileId))),
     ...data.loveNotes.map((n) => toLoveNoteRow(n, profileNameById.get(n.profileId))),
+    ...data.breastfeedingSessions.map((s) =>
+      toBreastfeedingSessionRow(s, profileNameById.get(s.profileId))
+    ),
+    ...data.milkStashItems.map((item) =>
+      toMilkStashItemRow(item, profileNameById.get(item.profileId))
+    ),
     toSettingRow('units', data.unitSystem),
     toSettingRow('formula_settings', data.formulaSettings),
+    toSettingRow('breastfeeding_schedule', data.breastfeedingSchedule),
     toSettingRow('theme', data.theme),
     toSettingRow('active_profile', data.activeProfileId, activeProfileName),
   ];
@@ -273,11 +321,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [unitSystem, setUnitSystemState] = useState<UnitSystem>(APP_CONFIG.ui.defaultUnitSystem);
   const [formulaSettings, setFormulaSettings] = useState<FormulaSettings>(DEFAULT_FORMULA_SETTINGS);
+  const [breastfeedingSchedule, setBreastfeedingSchedule] =
+    useState<BreastfeedingScheduleSettings>(APP_CONFIG.breastfeeding.defaultSchedule);
   const [babyMeasurements, setBabyMeasurements] = useState<BabyMeasurement[]>([]);
   const [fetalMeasurements, setFetalMeasurements] = useState<FetalMeasurement[]>([]);
   const [completedMilestones, setCompletedMilestones] = useState<CompletedMilestone[]>([]);
   const [kickSessions, setKickSessions] = useState<KickSession[]>([]);
   const [loveNotes, setLoveNotes] = useState<LoveNote[]>([]);
+  const [breastfeedingSessions, setBreastfeedingSessions] = useState<BreastfeedingSession[]>([]);
+  const [milkStashItems, setMilkStashItems] = useState<MilkStashItem[]>([]);
   const [growthRecords, setGrowthRecords] = useState<GrowthRecord[]>([]);
   const [routineRecords, setRoutineRecords] = useState<RoutineRecord[]>([]);
   const [noteRecords, setNoteRecords] = useState<NoteRecord[]>([]);
@@ -309,6 +361,116 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
   }, []);
+
+  const clampZoomPct = useCallback((value: unknown, fallback: number): number => {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return fallback;
+    const { minPct, maxPct, stepPct } = APP_CONFIG.ui.zoom;
+    const snapped = Math.round(n / stepPct) * stepPct;
+    return Math.max(minPct, Math.min(maxPct, snapped));
+  }, []);
+
+  const [displayZoom, setDisplayZoomState] = useState<DisplayZoomSettings>(() => {
+    const {
+      storageKey,
+      cookieName,
+      defaultOverallPct,
+      defaultWordPct,
+      defaultFigurePct,
+      minPct,
+      maxPct,
+      stepPct,
+    } = APP_CONFIG.ui.zoom;
+    const normalize = (raw: Partial<DisplayZoomSettings> | null | undefined): DisplayZoomSettings => {
+      const sanitize = (v: unknown, fb: number) => {
+        const num = Number(v);
+        if (!Number.isFinite(num)) return fb;
+        return Math.max(minPct, Math.min(maxPct, Math.round(num / stepPct) * stepPct));
+      };
+      return {
+        overallPct: sanitize(raw?.overallPct, defaultOverallPct),
+        wordPct: sanitize(raw?.wordPct, defaultWordPct),
+        figurePct: sanitize(raw?.figurePct, defaultFigurePct),
+      };
+    };
+    try {
+      const cached = window.localStorage.getItem(storageKey);
+      if (cached) {
+        return normalize(JSON.parse(cached) as Partial<DisplayZoomSettings>);
+      }
+    } catch {
+      // Ignore storage access errors (private mode / sandbox)
+    }
+    const cookieVal = getJSONCookie<Partial<DisplayZoomSettings>>(cookieName);
+    if (cookieVal) {
+      return normalize(cookieVal);
+    }
+    return {
+      overallPct: defaultOverallPct,
+      wordPct: defaultWordPct,
+      figurePct: defaultFigurePct,
+    };
+  });
+
+  const persistDisplayZoom = useCallback((next: DisplayZoomSettings) => {
+    const { storageKey, cookieName } = APP_CONFIG.ui.zoom;
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+    setJSONCookie(cookieName, next, APP_CONFIG.auth.defaultCookieDays);
+  }, []);
+
+  const updateDisplayZoom = useCallback(
+    (updates: Partial<DisplayZoomSettings>) => {
+      setDisplayZoomState((prev) => {
+        const next: DisplayZoomSettings = {
+          overallPct:
+            updates.overallPct !== undefined
+              ? clampZoomPct(updates.overallPct, prev.overallPct)
+              : prev.overallPct,
+          wordPct:
+            updates.wordPct !== undefined
+              ? clampZoomPct(updates.wordPct, prev.wordPct)
+              : prev.wordPct,
+          figurePct:
+            updates.figurePct !== undefined
+              ? clampZoomPct(updates.figurePct, prev.figurePct)
+              : prev.figurePct,
+        };
+        persistDisplayZoom(next);
+        return next;
+      });
+    },
+    [clampZoomPct, persistDisplayZoom]
+  );
+
+  const resetDisplayZoom = useCallback(() => {
+    const defaults: DisplayZoomSettings = {
+      overallPct: APP_CONFIG.ui.zoom.defaultOverallPct,
+      wordPct: APP_CONFIG.ui.zoom.defaultWordPct,
+      figurePct: APP_CONFIG.ui.zoom.defaultFigurePct,
+    };
+    setDisplayZoomState(defaults);
+    persistDisplayZoom(defaults);
+  }, [persistDisplayZoom]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const effectiveWordPct = Math.max(
+      70,
+      Math.min(155, Math.round((displayZoom.overallPct * displayZoom.wordPct) / 100))
+    );
+    const effectiveFigureScale = Math.max(
+      0.7,
+      Math.min(1.55, (displayZoom.overallPct * displayZoom.figurePct) / 10000)
+    );
+    root.style.fontSize = `${effectiveWordPct}%`;
+    root.style.setProperty('--bae-overall-zoom', String(displayZoom.overallPct / 100));
+    root.style.setProperty('--bae-word-zoom', String(displayZoom.wordPct / 100));
+    root.style.setProperty('--bae-figure-zoom', String(Number(effectiveFigureScale.toFixed(3))));
+  }, [displayZoom]);
 
   useEffect(() => {
     if (theme === 'dark') {
@@ -362,6 +524,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         break;
       }
+      case 'breastfeeding_session': {
+        const session = row.payload as BreastfeedingSession;
+        if (session?.id) {
+          setBreastfeedingSessions((prev) => upsertById(prev, session, true));
+        }
+        break;
+      }
+      case 'milk_stash_item': {
+        const item = row.payload as MilkStashItem;
+        if (item?.id) {
+          setMilkStashItems((prev) => upsertById(prev, item, true));
+        }
+        break;
+      }
       case 'setting': {
         const setting = row.payload as SettingPayload | undefined;
         if (!setting) break;
@@ -369,6 +545,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setUnitSystemState(setting.value);
         } else if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
           setFormulaSettings(setting.value as FormulaSettings);
+        } else if (
+          setting.key === 'breastfeeding_schedule' &&
+          setting.value &&
+          typeof setting.value === 'object'
+        ) {
+          setBreastfeedingSchedule({
+            ...APP_CONFIG.breastfeeding.defaultSchedule,
+            ...(setting.value as Partial<BreastfeedingScheduleSettings>),
+          });
         }
         break;
       }
@@ -416,6 +601,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setLoveNotes((prev) => prev.filter((n) => n.id !== parsed.itemId));
         break;
       }
+      case 'breastfeeding_session': {
+        setBreastfeedingSessions((prev) => prev.filter((s) => s.id !== parsed.itemId));
+        break;
+      }
+      case 'milk_stash_item': {
+        setMilkStashItems((prev) => prev.filter((item) => item.id !== parsed.itemId));
+        break;
+      }
       case 'setting':
         break;
     }
@@ -437,8 +630,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const loadedMilestones: CompletedMilestone[] = [];
         const loadedKicks: KickSession[] = [];
         const loadedLoveNotes: LoveNote[] = [];
+        const loadedBreastfeedingSessions: BreastfeedingSession[] = [];
+        const loadedMilkStashItems: MilkStashItem[] = [];
         let loadedUnits: UnitSystem | null = null;
         let loadedFormulaSettings: FormulaSettings | null = null;
+        let loadedBreastfeedingSchedule: BreastfeedingScheduleSettings | null = null;
         let loadedActiveProfileId: string | null = null;
 
         for (const row of rows) {
@@ -461,6 +657,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             case 'love_note':
               if (row.payload) loadedLoveNotes.push(row.payload as LoveNote);
               break;
+            case 'breastfeeding_session':
+              if (row.payload) loadedBreastfeedingSessions.push(row.payload as BreastfeedingSession);
+              break;
+            case 'milk_stash_item':
+              if (row.payload) loadedMilkStashItems.push(row.payload as MilkStashItem);
+              break;
             case 'setting': {
               const setting = row.payload as SettingPayload | undefined;
               if (!setting) break;
@@ -468,6 +670,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 loadedUnits = setting.value;
               } else if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
                 loadedFormulaSettings = setting.value as FormulaSettings;
+              } else if (
+                setting.key === 'breastfeeding_schedule' &&
+                setting.value &&
+                typeof setting.value === 'object'
+              ) {
+                loadedBreastfeedingSchedule = {
+                  ...APP_CONFIG.breastfeeding.defaultSchedule,
+                  ...(setting.value as Partial<BreastfeedingScheduleSettings>),
+                };
               } else if (setting.key === 'active_profile' && typeof setting.value === 'string') {
                 loadedActiveProfileId = setting.value;
               }
@@ -484,8 +695,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCompletedMilestones(loadedMilestones);
         setKickSessions(loadedKicks.reverse());
         setLoveNotes(loadedLoveNotes.reverse());
+        setBreastfeedingSessions(loadedBreastfeedingSessions.reverse());
+        setMilkStashItems(loadedMilkStashItems.reverse());
         if (loadedUnits) setUnitSystemState(loadedUnits);
         if (loadedFormulaSettings) setFormulaSettings(loadedFormulaSettings);
+        if (loadedBreastfeedingSchedule) setBreastfeedingSchedule(loadedBreastfeedingSchedule);
 
         if (loadedActiveProfileId && loadedProfiles.some((p) => p.id === loadedActiveProfileId)) {
           setActiveProfileIdState(loadedActiveProfileId);
@@ -618,6 +832,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const activeCompletedMilestones = completedMilestones.filter((m) => m.profileId === resolvedProfileId);
   const activeKickSessions = kickSessions.filter((k) => k.profileId === resolvedProfileId);
   const activeLoveNotes = loveNotes.filter((n) => n.profileId === resolvedProfileId);
+  const activeBreastfeedingSessions = breastfeedingSessions
+    .filter((s) => s.profileId === resolvedProfileId)
+    .sort((a, b) => {
+      const aKey = `${a.date}T${a.time || '00:00'}`;
+      const bKey = `${b.date}T${b.time || '00:00'}`;
+      return bKey.localeCompare(aKey);
+    });
+  const activeMilkStashItems = milkStashItems
+    .filter((item) => item.profileId === resolvedProfileId)
+    .sort((a, b) => {
+      const aKey = `${a.expressedDate}T${a.expressedTime || '00:00'}`;
+      const bKey = `${b.expressedDate}T${b.expressedTime || '00:00'}`;
+      return aKey.localeCompare(bKey); // FIFO: oldest first
+    });
 
   const setUnitSystem = (system: UnitSystem) => {
     setUnitSystemState(system);
@@ -799,6 +1027,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCompletedMilestones((prev) => prev.filter((m) => m.profileId !== id));
     setKickSessions((prev) => prev.filter((k) => k.profileId !== id));
     setLoveNotes((prev) => prev.filter((n) => n.profileId !== id));
+    setBreastfeedingSessions((prev) => prev.filter((s) => s.profileId !== id));
+    setMilkStashItems((prev) => prev.filter((item) => item.profileId !== id));
 
     void deleteEntriesByProfileId(id).then(() => {
       if (activeProfileId === id) {
@@ -1123,6 +1353,106 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void deleteEntryById(makeLoveNoteEntryId(id));
   };
 
+  const addBreastfeedingSession = async (
+    session: Omit<BreastfeedingSession, 'id' | 'profileId'>
+  ): Promise<{ session?: BreastfeedingSession; error?: string }> => {
+    const targetProfileId = resolvedProfileId || activeProfileId;
+    if (!targetProfileId) {
+      return { error: 'Select or create a profile first before logging breastfeeding sessions.' };
+    }
+    const newSession: BreastfeedingSession = {
+      ...session,
+      id: `bf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      profileId: targetProfileId,
+      createdAt: session.createdAt ?? new Date().toISOString(),
+    };
+    const result = await upsertEntry(
+      toBreastfeedingSessionRow(
+        newSession,
+        getProfileNameById(targetProfileId) ?? activeProfile?.name
+      )
+    );
+    if (result.error) {
+      return { error: result.error };
+    }
+    setBreastfeedingSessions((prev) => upsertById(prev, newSession, true));
+    return { session: newSession };
+  };
+
+  const updateBreastfeedingSession = async (
+    id: string,
+    updates: Partial<BreastfeedingSession>
+  ): Promise<{ error?: string }> => {
+    const existing = breastfeedingSessions.find((s) => s.id === id);
+    if (!existing) return { error: 'Session not found.' };
+    const updated: BreastfeedingSession = { ...existing, ...updates, id };
+    const result = await upsertEntry(
+      toBreastfeedingSessionRow(
+        updated,
+        getProfileNameById(updated.profileId) ?? activeProfile?.name
+      )
+    );
+    if (result.error) return { error: result.error };
+    setBreastfeedingSessions((prev) => prev.map((s) => (s.id === id ? updated : s)));
+    return {};
+  };
+
+  const deleteBreastfeedingSession = async (id: string): Promise<{ error?: string }> => {
+    setBreastfeedingSessions((prev) => prev.filter((s) => s.id !== id));
+    return deleteEntryById(makeBreastfeedingSessionEntryId(id));
+  };
+
+  const addMilkStashItem = async (
+    item: Omit<MilkStashItem, 'id' | 'profileId'>
+  ): Promise<{ item?: MilkStashItem; error?: string }> => {
+    const targetProfileId = resolvedProfileId || activeProfileId;
+    if (!targetProfileId) {
+      return { error: 'Select or create a profile first before adding milk stash.' };
+    }
+    const newItem: MilkStashItem = {
+      ...item,
+      id: `stash-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      profileId: targetProfileId,
+      createdAt: item.createdAt ?? new Date().toISOString(),
+    };
+    const result = await upsertEntry(
+      toMilkStashItemRow(newItem, getProfileNameById(targetProfileId) ?? activeProfile?.name)
+    );
+    if (result.error) {
+      return { error: result.error };
+    }
+    setMilkStashItems((prev) => upsertById(prev, newItem, true));
+    return { item: newItem };
+  };
+
+  const updateMilkStashItem = async (
+    id: string,
+    updates: Partial<MilkStashItem>
+  ): Promise<{ error?: string }> => {
+    const existing = milkStashItems.find((item) => item.id === id);
+    if (!existing) return { error: 'Stash item not found.' };
+    const updated: MilkStashItem = { ...existing, ...updates, id };
+    const result = await upsertEntry(
+      toMilkStashItemRow(updated, getProfileNameById(updated.profileId) ?? activeProfile?.name)
+    );
+    if (result.error) return { error: result.error };
+    setMilkStashItems((prev) => prev.map((item) => (item.id === id ? updated : item)));
+    return {};
+  };
+
+  const deleteMilkStashItem = async (id: string): Promise<{ error?: string }> => {
+    setMilkStashItems((prev) => prev.filter((item) => item.id !== id));
+    return deleteEntryById(makeMilkStashItemEntryId(id));
+  };
+
+  const updateBreastfeedingSchedule = (updates: Partial<BreastfeedingScheduleSettings>) => {
+    setBreastfeedingSchedule((prev) => {
+      const next: BreastfeedingScheduleSettings = { ...prev, ...updates };
+      void upsertEntry(toSettingRow('breastfeeding_schedule', next));
+      return next;
+    });
+  };
+
 
 
   const refreshCareTables = useCallback(async () => {
@@ -1154,8 +1484,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const loadedMilestones: CompletedMilestone[] = [];
         const loadedKicks: KickSession[] = [];
         const loadedLoveNotes: LoveNote[] = [];
+        const loadedBreastfeedingSessions: BreastfeedingSession[] = [];
+        const loadedMilkStashItems: MilkStashItem[] = [];
         let loadedUnits: UnitSystem | null = null;
         let loadedFormulaSettings: FormulaSettings | null = null;
+        let loadedBreastfeedingSchedule: BreastfeedingScheduleSettings | null = null;
         let loadedActiveProfileId: string | null = null;
 
         for (const row of rows) {
@@ -1178,6 +1511,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             case 'love_note':
               if (row.payload) loadedLoveNotes.push(row.payload as LoveNote);
               break;
+            case 'breastfeeding_session':
+              if (row.payload) loadedBreastfeedingSessions.push(row.payload as BreastfeedingSession);
+              break;
+            case 'milk_stash_item':
+              if (row.payload) loadedMilkStashItems.push(row.payload as MilkStashItem);
+              break;
             case 'setting': {
               const setting = row.payload as SettingPayload | undefined;
               if (!setting) break;
@@ -1185,6 +1524,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 loadedUnits = setting.value;
               } else if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
                 loadedFormulaSettings = setting.value as FormulaSettings;
+              } else if (
+                setting.key === 'breastfeeding_schedule' &&
+                setting.value &&
+                typeof setting.value === 'object'
+              ) {
+                loadedBreastfeedingSchedule = {
+                  ...APP_CONFIG.breastfeeding.defaultSchedule,
+                  ...(setting.value as Partial<BreastfeedingScheduleSettings>),
+                };
               } else if (setting.key === 'active_profile' && typeof setting.value === 'string') {
                 loadedActiveProfileId = setting.value;
               }
@@ -1199,9 +1547,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCompletedMilestones(loadedMilestones);
         setKickSessions(loadedKicks.reverse());
         setLoveNotes(loadedLoveNotes.reverse());
+        setBreastfeedingSessions(loadedBreastfeedingSessions.reverse());
+        setMilkStashItems(loadedMilkStashItems.reverse());
 
         if (loadedUnits) setUnitSystemState(loadedUnits);
         if (loadedFormulaSettings) setFormulaSettings(loadedFormulaSettings);
+        if (loadedBreastfeedingSchedule) setBreastfeedingSchedule(loadedBreastfeedingSchedule);
 
         setActiveProfileIdState((current) => {
           if (current && loadedProfiles.some((p) => p.id === current)) return current;
@@ -1490,6 +1841,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       completedMilestones,
       kickSessions,
       loveNotes,
+      breastfeedingSessions,
+      milkStashItems,
+      breastfeedingSchedule,
       growthRecords,
       routineRecords,
       noteRecords,
@@ -1509,6 +1863,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : completedMilestones;
       const nextKicks = Array.isArray(data.kickSessions) ? data.kickSessions : kickSessions;
       const nextNotes = Array.isArray(data.loveNotes) ? data.loveNotes : loveNotes;
+      const nextBfSessions = Array.isArray(data.breastfeedingSessions)
+        ? data.breastfeedingSessions
+        : breastfeedingSessions;
+      const nextStash = Array.isArray(data.milkStashItems) ? data.milkStashItems : milkStashItems;
+      const nextSchedule: BreastfeedingScheduleSettings =
+        data.breastfeedingSchedule && typeof data.breastfeedingSchedule === 'object'
+          ? { ...APP_CONFIG.breastfeeding.defaultSchedule, ...data.breastfeedingSchedule }
+          : breastfeedingSchedule;
       const nextUnits: UnitSystem =
         data.unitSystem === 'imperial' || data.unitSystem === 'metric'
           ? data.unitSystem
@@ -1521,6 +1883,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setCompletedMilestones(nextMilestones);
       setKickSessions(nextKicks);
       setLoveNotes(nextNotes);
+      setBreastfeedingSessions(nextBfSessions);
+      setMilkStashItems(nextStash);
+      setBreastfeedingSchedule(nextSchedule);
       setUnitSystemState(nextUnits);
       setActiveProfileIdState(nextActiveId);
 
@@ -1531,8 +1896,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         completedMilestones: nextMilestones,
         kickSessions: nextKicks,
         loveNotes: nextNotes,
+        breastfeedingSessions: nextBfSessions,
+        milkStashItems: nextStash,
         unitSystem: nextUnits,
         formulaSettings,
+        breastfeedingSchedule: nextSchedule,
         theme,
         activeProfileId: nextActiveId,
       });
@@ -1566,6 +1934,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isThemeOverridden,
         unitSystem,
         setUnitSystem,
+        displayZoom,
+        updateDisplayZoom,
+        resetDisplayZoom,
         formulaSettings,
         updateFormulaSettings,
         babyMeasurements,
@@ -1591,6 +1962,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeLoveNotes,
         addLoveNote,
         deleteLoveNote,
+        breastfeedingSessions,
+        activeBreastfeedingSessions,
+        addBreastfeedingSession,
+        updateBreastfeedingSession,
+        deleteBreastfeedingSession,
+        milkStashItems,
+        activeMilkStashItems,
+        addMilkStashItem,
+        updateMilkStashItem,
+        deleteMilkStashItem,
+        breastfeedingSchedule,
+        updateBreastfeedingSchedule,
         growthRecords,
         routineRecords,
         noteRecords,

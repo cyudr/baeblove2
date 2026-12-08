@@ -238,3 +238,69 @@ export interface NewNoteRecordInput {
   profile_id?: number | null;
 }
 
+export type BreastfeedingSessionType = 'expression' | 'latch';
+export type ExpressionMethod = 'pump' | 'hand';
+export type BreastSide = 'left' | 'right' | 'both';
+export type MilkStorageLocation = 'fed-fresh' | 'room' | 'fridge' | 'freezer' | 'deep-freezer';
+export type MilkStashLocation = 'room' | 'fridge' | 'freezer' | 'deep-freezer';
+export type MilkStashStatus = 'available' | 'thawing' | 'used' | 'discarded';
+export type BreastComfortLevel = 'comfortable' | 'tender' | 'engorged' | 'clogged';
+
+export interface BreastfeedingSession {
+  id: string;
+  profileId: string;
+  date: string; // YYYY-MM-DD
+  time: string; // HH:MM
+  sessionType: BreastfeedingSessionType;
+  method?: ExpressionMethod; // applicable when sessionType === 'expression'
+  side: BreastSide;
+  durationMin: number;
+  leftDurationMin?: number;
+  rightDurationMin?: number;
+  volumeMl?: number; // total mL for expression
+  leftVolumeMl?: number;
+  rightVolumeMl?: number;
+  storageLocation?: MilkStorageLocation;
+  stashItemId?: string;
+  comfortLevel?: BreastComfortLevel;
+  loggedBy?: string;
+  notes?: string;
+  createdAt?: string;
+}
+
+export interface MilkStashItem {
+  id: string;
+  profileId: string;
+  expressedDate: string; // YYYY-MM-DD
+  expressedTime: string; // HH:MM
+  initialVolumeMl: number;
+  remainingVolumeMl: number;
+  containerCount?: number;
+  containerLabel?: string;
+  location: MilkStashLocation;
+  status: MilkStashStatus;
+  thawedAt?: string; // ISO timestamp when moved from freezer to fridge (24h window)
+  usedAt?: string; // ISO timestamp when fully consumed or discarded
+  sourceSessionId?: string;
+  sourceMethod?: ExpressionMethod;
+  loggedBy?: string;
+  notes?: string;
+  createdAt?: string;
+}
+
+export interface BreastfeedingScheduleSettings {
+  intervalHours: number;
+  dailySessionsTarget: number;
+  dailyVolumeTargetMl: number;
+  preferredMethod: ExpressionMethod;
+  firstSessionTime: string; // HH:MM
+}
+
+export type DisplayZoomTarget = 'overall' | 'word' | 'figure';
+
+export interface DisplayZoomSettings {
+  overallPct: number;
+  wordPct: number;
+  figurePct: number;
+}
+

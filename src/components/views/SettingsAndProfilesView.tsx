@@ -27,16 +27,19 @@ import {
   HeartPulse,
   History,
   Lock,
+  Minus,
   Moon,
   Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Sun,
   Trash2,
   Unlock,
+  ZoomIn,
 } from 'lucide-react';
 
 export type SettingsSubTab = 'profiles' | 'history' | 'clinical' | 'security' | 'preferences';
@@ -82,6 +85,9 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     setActiveProfileId,
     unitSystem,
     setUnitSystem,
+    displayZoom,
+    updateDisplayZoom,
+    resetDisplayZoom,
     formulaSettings,
     theme,
     setTheme,
@@ -650,6 +656,143 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                     <Moon className="w-3.5 h-3.5 text-indigo-400" />
                     <span>Dark</span>
                   </button>
+                </div>
+              </div>
+
+              {/* Display Zoom (%) */}
+              <div className="p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-1.5 text-sm font-bold text-stone-900 dark:text-white">
+                      <ZoomIn className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <span>Display Zoom (%)</span>
+                    </div>
+                    <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                      Adjust overall scale, word sizing, or chart figure scale. Saved locally in browser cache &amp; cookies.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={resetDisplayZoom}
+                    disabled={
+                      displayZoom.overallPct === APP_CONFIG.ui.zoom.defaultOverallPct &&
+                      displayZoom.wordPct === APP_CONFIG.ui.zoom.defaultWordPct &&
+                      displayZoom.figurePct === APP_CONFIG.ui.zoom.defaultFigurePct
+                    }
+                    className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 disabled:opacity-45 transition-colors cursor-pointer shrink-0"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset all to 100%</span>
+                  </button>
+                </div>
+
+                {/* Quick Overall Presets */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 mr-1">
+                    Overall presets:
+                  </span>
+                  {APP_CONFIG.ui.zoom.presets.map((pct) => {
+                    const isActive =
+                      displayZoom.overallPct === pct &&
+                      displayZoom.wordPct === 100 &&
+                      displayZoom.figurePct === 100;
+                    return (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() =>
+                          updateDisplayZoom({ overallPct: pct, wordPct: 100, figurePct: 100 })
+                        }
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold tabular-nums border transition-colors cursor-pointer ${
+                          isActive
+                            ? 'bg-emerald-600 text-white border-emerald-600 dark:bg-emerald-500 dark:text-stone-950 dark:border-emerald-500'
+                            : 'bg-stone-50 dark:bg-stone-800/80 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700'
+                        }`}
+                      >
+                        {pct}%
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Individual Zoom Sliders */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {(
+                    [
+                      {
+                        key: 'overallPct' as const,
+                        label: 'Overall Zoom',
+                        hint: 'Scales both text and chart figures together',
+                        value: displayZoom.overallPct,
+                      },
+                      {
+                        key: 'wordPct' as const,
+                        label: 'Word Zoom',
+                        hint: 'Adjusts typography, labels, and tables',
+                        value: displayZoom.wordPct,
+                      },
+                      {
+                        key: 'figurePct' as const,
+                        label: 'Figure Zoom',
+                        hint: 'Adjusts chart heights while fitting width',
+                        value: displayZoom.figurePct,
+                      },
+                    ] as const
+                  ).map((row) => (
+                    <div
+                      key={row.key}
+                      className="rounded-2xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-950/50 p-3.5 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-stone-900 dark:text-white">
+                            {row.label}
+                          </div>
+                          <div className="text-[11px] text-stone-500 dark:text-stone-400 leading-snug">
+                            {row.hint}
+                          </div>
+                        </div>
+                        <span className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
+                          {row.value}%
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateDisplayZoom({ [row.key]: row.value - APP_CONFIG.ui.zoom.stepPct })
+                          }
+                          disabled={row.value <= APP_CONFIG.ui.zoom.minPct}
+                          aria-label={`Decrease ${row.label}`}
+                          className="w-7 h-7 rounded-lg bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 disabled:opacity-40 flex items-center justify-center shrink-0 cursor-pointer"
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                        <input
+                          type="range"
+                          min={APP_CONFIG.ui.zoom.minPct}
+                          max={APP_CONFIG.ui.zoom.maxPct}
+                          step={APP_CONFIG.ui.zoom.stepPct}
+                          value={row.value}
+                          onChange={(e) => updateDisplayZoom({ [row.key]: Number(e.target.value) })}
+                          aria-label={row.label}
+                          className="w-full accent-emerald-600 dark:accent-emerald-400 cursor-pointer"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateDisplayZoom({ [row.key]: row.value + APP_CONFIG.ui.zoom.stepPct })
+                          }
+                          disabled={row.value >= APP_CONFIG.ui.zoom.maxPct}
+                          aria-label={`Increase ${row.label}`}
+                          className="w-7 h-7 rounded-lg bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 disabled:opacity-40 flex items-center justify-center shrink-0 cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>

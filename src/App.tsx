@@ -21,6 +21,7 @@ import {
 } from './components/views/StagesAndMilestonesView';
 import { GrowthTabView } from './components/views/GrowthTabView';
 import { RoutineView } from './components/views/RoutineView';
+import { BreastfeedingView } from './components/views/BreastfeedingView';
 import {
   SettingsAndProfilesView,
   type SettingsSubTab,
@@ -226,6 +227,8 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
             onClearInitialEdit={() => setEditingRoutineRecord(null)}
           />
         )}
+
+        {activeTab === 'breastfeeding' && <BreastfeedingView />}
 
         {activeTab === 'stages-milestones' && (
           <StagesAndMilestonesView

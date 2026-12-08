@@ -8,6 +8,7 @@ import {
 } from '../../data/growthStandards';
 import { BabyMeasurement, ChildProfile, UnitSystem } from '../../types';
 import { useApp } from '../../context/AppContext';
+import { getFigureZoomScale, useChartContainerWidth } from '../../hooks/useChartContainerWidth';
 import {
   computeAutoZoomRange,
   computeNiceAxisScale,
@@ -137,14 +138,17 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
   unitSystem,
   onOpenFormulaModal,
 }) => {
-  const { theme } = useApp();
+  const { theme, displayZoom } = useApp();
   const isDark = theme === 'dark';
+  const figureScale = getFigureZoomScale(displayZoom);
   const [metric, setMetric] = useState<MetricType>('weight');
   const [zoomMode, setZoomMode] = useState<GrowthZoomMode>('auto');
   const [customXRange, setCustomXRange] = useState<[number, number] | null>(null);
   const [timeScaleMode, setTimeScaleMode] = useState<AgeAxisScaleMode>('auto');
   const [showBands, setShowBands] = useState<boolean>(true);
   const [showProjection, setShowProjection] = useState<boolean>(true);
+  const chartContainerRef = useRef<HTMLDivElement | null>(null);
+  const measuredContainerW = useChartContainerWidth(chartContainerRef, 760);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const currentXRangeRef = useRef<[number, number]>([0, 12 * DAYS_PER_MONTH]);
   const isCustomZoomedRef = useRef<boolean>(false);
@@ -321,10 +325,18 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       }));
   }, [rawCurve, xMinDays, xMaxDays, xSpanDays]);
 
-  // SVG dimensions & coordinate padding
-  const width = 800;
-  const height = 450;
-  const padding = { top: 35, right: 38, bottom: 48, left: 62 };
+  // SVG dimensions & coordinate padding dynamically adapted to viewing width + figure zoom
+  const width = Math.max(300, Math.min(1120, measuredContainerW));
+  const height = Math.round(Math.max(220, Math.min(420, width * 0.45)) * figureScale);
+  const padding = useMemo(
+    () => ({
+      top: 28,
+      right: width < 440 ? 18 : 34,
+      bottom: 42,
+      left: width < 440 ? 44 : 60,
+    }),
+    [width]
+  );
 
   // Convert underlying metric value (kg or cm) into the active Y-axis display unit
   const toDisplayY = useCallback(
@@ -1336,12 +1348,11 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       </div>
 
       {/* SVG Interactive Canvas */}
-      <div className="relative mt-4 w-full overflow-hidden select-none">
+      <div ref={chartContainerRef} className="relative mt-3 w-full min-w-0 overflow-hidden select-none">
         <svg
           ref={svgRef}
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-auto cursor-crosshair touch-pan-y"
-          style={{ maxHeight: '420px' }}
+          className="w-full h-auto block cursor-crosshair touch-pan-y"
           onMouseMove={handleSvgMouseMove}
           onMouseLeave={() => {
             setHoveredPoint(null);
