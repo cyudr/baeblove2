@@ -113,25 +113,27 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
   sessions,
   schedule,
 }) => {
+  const bfChartCfg = APP_CONFIG.charts.responsive.breastfeeding;
+  const bfSpanDefaults = APP_CONFIG.breastfeeding.defaultChartSpans;
   const { displayZoom } = useApp();
   const figureScale = getFigureZoomScale(displayZoom);
   const chartBoxRef = useRef<HTMLDivElement | null>(null);
-  const measuredChartW = useChartContainerWidth(chartBoxRef, 620);
+  const measuredChartW = useChartContainerWidth(chartBoxRef, bfChartCfg.fallbackWidthPx);
   const todayStr = useMemo(() => formatLocalYMD(new Date()), []);
   const [focusedDate, setFocusedDate] = useState<string>(todayStr);
 
   // Volume chart controls
   const [volGranularity, setVolGranularity] = useState<RoutineChartGranularity>('daily');
-  const [volDailySpan, setVolDailySpan] = useState<DailySpanOption>(14);
-  const [volWeeklySpan, setVolWeeklySpan] = useState<WeeklySpanOption>(8);
-  const [volMonthlySpan, setVolMonthlySpan] = useState<MonthlySpanOption>(6);
+  const [volDailySpan, setVolDailySpan] = useState<DailySpanOption>(bfSpanDefaults.daily);
+  const [volWeeklySpan, setVolWeeklySpan] = useState<WeeklySpanOption>(bfSpanDefaults.weekly);
+  const [volMonthlySpan, setVolMonthlySpan] = useState<MonthlySpanOption>(bfSpanDefaults.monthly);
   const [hoveredVolIdx, setHoveredVolIdx] = useState<number | null>(null);
 
   // Duration chart controls
   const [durGranularity, setDurGranularity] = useState<RoutineChartGranularity>('daily');
-  const [durDailySpan, setDurDailySpan] = useState<DailySpanOption>(14);
-  const [durWeeklySpan, setDurWeeklySpan] = useState<WeeklySpanOption>(8);
-  const [durMonthlySpan, setDurMonthlySpan] = useState<MonthlySpanOption>(6);
+  const [durDailySpan, setDurDailySpan] = useState<DailySpanOption>(bfSpanDefaults.daily);
+  const [durWeeklySpan, setDurWeeklySpan] = useState<WeeklySpanOption>(bfSpanDefaults.weekly);
+  const [durMonthlySpan, setDurMonthlySpan] = useState<MonthlySpanOption>(bfSpanDefaults.monthly);
   const [hoveredDurIdx, setHoveredDurIdx] = useState<number | null>(null);
 
   // Daily summary for focusedDate
@@ -275,8 +277,14 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                 const dates = sessions.map((s) => s.date).sort();
                 const earliest = parseCalendarDateUTC(dates[0]);
                 const latest = parseCalendarDateUTC(todayStr);
-                if (earliest === null || latest === null) return 14;
-                return Math.max(7, Math.min(90, Math.round((latest - earliest) / 86_400_000) + 1));
+                if (earliest === null || latest === null) return Number(bfSpanDefaults.daily) || 14;
+                return Math.max(
+                  7,
+                  Math.min(
+                    bfSpanDefaults.maxAllDailyDays,
+                    Math.round((latest - earliest) / APP_CONFIG.calendar.msPerDay) + 1
+                  )
+                );
               })()
             : dailySpan;
 
@@ -495,9 +503,14 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
   );
 
   // Dynamic SVG dimensions aligned to viewing width + figure zoom
-  const svgW = Math.max(280, Math.min(880, measuredChartW));
-  const svgH = Math.round(Math.max(175, Math.min(230, svgW * 0.34)) * figureScale);
-  const padL = svgW < 380 ? 34 : 42;
+  const svgW = Math.max(bfChartCfg.minWidthPx, Math.min(bfChartCfg.maxWidthPx, measuredChartW));
+  const svgH = Math.round(
+    Math.max(
+      bfChartCfg.minHeightPx,
+      Math.min(bfChartCfg.maxHeightPx, svgW * bfChartCfg.heightAspectRatio)
+    ) * figureScale
+  );
+  const padL = svgW < bfChartCfg.compactBreakpointPx ? 34 : 42;
   const padR = 12;
   const padT = 14;
   const padB = 30;
@@ -767,11 +780,12 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                     const pumpY = padT + plotH - pumpH;
                     const handY = pumpY - handH;
 
+                    const volLabelStride = Math.max(
+                      1,
+                      Math.ceil(bfChartCfg.minLabelPx / Math.max(1, slotW))
+                    );
                     const showLabel =
-                      volBuckets.length <= 12 ||
-                      idx === 0 ||
-                      idx === volBuckets.length - 1 ||
-                      idx % Math.ceil(volBuckets.length / 8) === 0;
+                      idx === 0 || idx === volBuckets.length - 1 || idx % volLabelStride === 0;
 
                     const isHovered = hoveredVolIdx === idx;
                     const isFocused = volGranularity === 'daily' && b.key === focusedDate;
@@ -1052,11 +1066,12 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                     const latchY = padT + plotH - latchH;
                     const exprY = latchY - exprH;
 
+                    const durLabelStride = Math.max(
+                      1,
+                      Math.ceil(bfChartCfg.minLabelPx / Math.max(1, slotW))
+                    );
                     const showLabel =
-                      durBuckets.length <= 12 ||
-                      idx === 0 ||
-                      idx === durBuckets.length - 1 ||
-                      idx % Math.ceil(durBuckets.length / 8) === 0;
+                      idx === 0 || idx === durBuckets.length - 1 || idx % durLabelStride === 0;
 
                     const isHovered = hoveredDurIdx === idx;
                     const isFocused = durGranularity === 'daily' && b.key === focusedDate;

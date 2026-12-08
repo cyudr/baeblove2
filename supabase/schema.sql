@@ -54,12 +54,15 @@ create table if not exists public.routine (
   stool varchar,
   name varchar,
   remark text,
-  feed_duration_min integer
+  feed_duration_min integer,
+  feeding_method varchar
 );
 
 alter table public.routine add column if not exists "diaper load" smallint;
 alter table public.routine add column if not exists stool varchar;
 alter table public.routine add column if not exists remark text;
+alter table public.routine add column if not exists feed_duration_min integer;
+alter table public.routine add column if not exists feeding_method varchar;
 create index if not exists routine_profile_id_idx on public.routine (profile_id);
 
 -- 4. Ad hoc notes table: "notes"

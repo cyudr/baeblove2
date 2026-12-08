@@ -200,10 +200,15 @@ function computeStashFreshness(item: MilkStashItem, nowMs: number): StashFreshne
 }
 
 function generateDailyScheduleSlots(firstTimeHHMM: string, intervalHours: number, count: number): string[] {
-  const [hRaw = 6, mRaw = 0] = (firstTimeHHMM || '06:00').split(':').map((n) => parseInt(n, 10));
+  const [hRaw = 6, mRaw = 0] = (firstTimeHHMM || APP_CONFIG.breastfeeding.defaultSchedule.firstSessionTime)
+    .split(':')
+    .map((n) => parseInt(n, 10));
   const startMin = (Number.isFinite(hRaw) ? hRaw : 6) * 60 + (Number.isFinite(mRaw) ? mRaw : 0);
-  const stepMin = Math.max(30, Math.round(intervalHours * 60));
-  const safeCount = Math.min(16, Math.max(1, count));
+  const stepMin = Math.max(
+    APP_CONFIG.breastfeeding.minScheduleSlotGapMin,
+    Math.round(intervalHours * 60)
+  );
+  const safeCount = Math.min(APP_CONFIG.breastfeeding.maxScheduleSlots, Math.max(1, count));
   const slots: string[] = [];
   for (let i = 0; i < safeCount; i++) {
     const t = (startMin + i * stepMin) % 1440;
@@ -263,7 +268,9 @@ export const BreastfeedingView: React.FC = () => {
   const isAnyTimerRunning = latchActiveSide !== null || exprRunning;
 
   useEffect(() => {
-    const intervalMs = isAnyTimerRunning ? 1000 : 30_000;
+    const intervalMs = isAnyTimerRunning
+      ? APP_CONFIG.breastfeeding.timerTickActiveMs
+      : APP_CONFIG.breastfeeding.clockRefreshIdleMs;
     const id = window.setInterval(() => {
       setNowMs(Date.now());
       if (latchActiveSide === 'left') {
@@ -2792,7 +2799,8 @@ export const BreastfeedingView: React.FC = () => {
                     value={breastfeedingSchedule.intervalHours}
                     onChange={(e) => {
                       const val = parseFloat(e.target.value);
-                      if (Number.isFinite(val) && val >= 1 && val <= 12) {
+                      const { min, max } = APP_CONFIG.breastfeeding.intervalHoursBounds;
+                      if (Number.isFinite(val) && val >= min && val <= max) {
                         updateBreastfeedingSchedule({ intervalHours: val });
                       }
                     }}
@@ -2807,7 +2815,10 @@ export const BreastfeedingView: React.FC = () => {
                     type="time"
                     value={breastfeedingSchedule.firstSessionTime}
                     onChange={(e) =>
-                      updateBreastfeedingSchedule({ firstSessionTime: e.target.value || '06:00' })
+                      updateBreastfeedingSchedule({
+                        firstSessionTime:
+                          e.target.value || APP_CONFIG.breastfeeding.defaultSchedule.firstSessionTime,
+                      })
                     }
                     className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
                   />
@@ -2818,13 +2829,14 @@ export const BreastfeedingView: React.FC = () => {
                   </label>
                   <input
                     type="number"
-                    min="1"
-                    max="16"
-                    step="1"
+                    min={APP_CONFIG.breastfeeding.sessionsTargetBounds.min}
+                    max={APP_CONFIG.breastfeeding.sessionsTargetBounds.max}
+                    step={APP_CONFIG.breastfeeding.sessionsTargetBounds.step}
                     value={breastfeedingSchedule.dailySessionsTarget}
                     onChange={(e) => {
                       const val = parseInt(e.target.value, 10);
-                      if (Number.isFinite(val) && val >= 1 && val <= 16) {
+                      const { min, max } = APP_CONFIG.breastfeeding.sessionsTargetBounds;
+                      if (Number.isFinite(val) && val >= min && val <= max) {
                         updateBreastfeedingSchedule({ dailySessionsTarget: val });
                       }
                     }}
@@ -2837,13 +2849,14 @@ export const BreastfeedingView: React.FC = () => {
                   </label>
                   <input
                     type="number"
-                    min="50"
-                    max="3000"
-                    step="25"
+                    min={APP_CONFIG.breastfeeding.volumeTargetBounds.min}
+                    max={APP_CONFIG.breastfeeding.volumeTargetBounds.max}
+                    step={APP_CONFIG.breastfeeding.volumeTargetBounds.step}
                     value={breastfeedingSchedule.dailyVolumeTargetMl}
                     onChange={(e) => {
                       const val = parseInt(e.target.value, 10);
-                      if (Number.isFinite(val) && val >= 50) {
+                      const { min, max } = APP_CONFIG.breastfeeding.volumeTargetBounds;
+                      if (Number.isFinite(val) && val >= min && val <= max) {
                         updateBreastfeedingSchedule({ dailyVolumeTargetMl: val });
                       }
                     }}

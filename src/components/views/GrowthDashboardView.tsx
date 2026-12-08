@@ -1011,16 +1011,21 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                     ? `Latest recorded temperature is ${tempDisplay} (${latestTempInfo.classification.label}) on ${latestTempInfo.date}.`
                     : 'No body temperature reading has been logged yet.';
 
+                  const tempCfg = APP_CONFIG.clinical.temperatureC;
+                  const elevatedMin = (tempCfg.normalMaxInclusive + 0.1).toFixed(1);
+                  const elevatedMax = (tempCfg.feverMinInclusive - 0.1).toFixed(1);
+                  const feverF = ((tempCfg.feverMinInclusive * 9) / 5 + 32).toFixed(1);
+
                   openPointerModal(
                     'Infant BMI & Body Temperature',
                     `${bmiDesc} ${tempDesc}`,
-                    'WHO 2006 BMI-for-age (0–24 months) evaluates weight-to-length proportionality alongside length velocity. Pediatric thermoregulation thresholds classify <36.5°C as low, 36.5–37.4°C as normal, 37.5–37.9°C as elevated, and ≥38.0°C (100.4°F) as fever.',
+                    `WHO 2006 BMI-for-age (0–24 months) evaluates weight-to-length proportionality alongside length velocity. Pediatric thermoregulation thresholds classify <${tempCfg.lowMaxExclusive.toFixed(1)}°C as low, ${tempCfg.lowMaxExclusive.toFixed(1)}–${tempCfg.normalMaxInclusive.toFixed(1)}°C as normal, ${elevatedMin}–${elevatedMax}°C as elevated, and ≥${tempCfg.feverMinInclusive.toFixed(1)}°C (${feverF}°F) as fever.`,
                     [
                       'Log recumbent length during monthly home checks or pediatric visits to register accurate BMI points',
                       'Use the same thermometer method (axillary or rectal) for consistent temperature trends',
                       'Evaluate temperature alongside feeding eagerness, alertness, and daily wet diaper count',
                     ],
-                    'Seek immediate pediatric evaluation for any temperature ≥38.0°C (100.4°F) in infants under 3 months, persistent fever, lethargy, or BMI crossing two major WHO percentile bands.',
+                    `Seek immediate pediatric evaluation for any temperature ≥${tempCfg.feverMinInclusive.toFixed(1)}°C (${feverF}°F) in infants under 3 months, persistent fever, lethargy, or BMI crossing two major WHO percentile bands.`,
                     'Growth & Vitals',
                     'BMI & Temperature Summary',
                     [

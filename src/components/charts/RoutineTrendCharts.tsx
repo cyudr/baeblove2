@@ -504,23 +504,24 @@ const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
   onHoverKey,
   onSelectKey,
 }) => {
+  const routineChartCfg = APP_CONFIG.charts.responsive.routine;
   const { displayZoom } = useApp();
   const figureScale = getFigureZoomScale(displayZoom);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const measuredWidth = useChartContainerWidth(containerRef, 520);
+  const measuredWidth = useChartContainerWidth(containerRef, routineChartCfg.fallbackWidthPx);
 
-  const svgHeight = Math.round(166 * figureScale);
+  const svgHeight = Math.round(routineChartCfg.boxPlotBaseHeightPx * figureScale);
   const padTop = 14;
   const padBottom = 36;
   const padLeft = 36;
   const padRight = 10;
   const plotHeight = svgHeight - padTop - padBottom;
 
-  const minSvgWidth = Math.max(240, measuredWidth);
+  const minSvgWidth = Math.max(routineChartCfg.minBoxPlotWidthPx, measuredWidth);
   const plotWidth = Math.max(120, minSvgWidth - padLeft - padRight);
   const colStep = periods.length > 0 ? plotWidth / periods.length : plotWidth;
   const boxWidth = Math.max(8, Math.min(26, colStep * 0.46));
-  const labelStride = Math.max(1, Math.ceil(38 / Math.max(1, colStep)));
+  const labelStride = Math.max(1, Math.ceil(routineChartCfg.boxPlotMinLabelPx / Math.max(1, colStep)));
 
   const yOf = (val: number) => {
     const clamped = Math.max(0, Math.min(axisMax, val));
@@ -949,9 +950,10 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const activeKey = hoveredKey ?? selectedKey;
+  const routineChartCfg = APP_CONFIG.charts.responsive.routine;
   const dailyScrollRef = useRef<HTMLDivElement | null>(null);
-  const dailyContainerW = useChartContainerWidth(dailyScrollRef, 520);
-  const dailyBarHeightPx = Math.round(96 * figureScale);
+  const dailyContainerW = useChartContainerWidth(dailyScrollRef, routineChartCfg.fallbackWidthPx);
+  const dailyBarHeightPx = Math.round(routineChartCfg.dailyBarBaseHeightPx * figureScale);
 
   const handleToggleSelectKey = (key: string) => {
     setSelectedKey((prev) => {
@@ -1447,7 +1449,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                   : null;
               const isSelected = activeKey === bucket.date;
               const colPx = dailyContainerW / Math.max(1, dailySeries.length);
-              const labelStride = Math.max(1, Math.ceil(34 / Math.max(1, colPx)));
+              const labelStride = Math.max(1, Math.ceil(routineChartCfg.dailyBarMinLabelPx / Math.max(1, colPx)));
               const showXLabel =
                 idx % labelStride === 0 || idx === dailySeries.length - 1 || isSelected;
               const showTopValue = (colPx >= 26 && dailySeries.length <= 14) || isSelected;
@@ -1693,9 +1695,11 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const activeKey = hoveredKey ?? selectedKey;
+  const routineChartCfg = APP_CONFIG.charts.responsive.routine;
+  const hydrationBenchmark = APP_CONFIG.diaper.dailyWetHydrationBenchmark;
   const dailyScrollRef = useRef<HTMLDivElement | null>(null);
-  const dailyContainerW = useChartContainerWidth(dailyScrollRef, 520);
-  const dailyBarHeightPx = Math.round(96 * figureScale);
+  const dailyContainerW = useChartContainerWidth(dailyScrollRef, routineChartCfg.fallbackWidthPx);
+  const dailyBarHeightPx = Math.round(routineChartCfg.dailyBarBaseHeightPx * figureScale);
 
   const handleToggleSelectKey = (key: string) => {
     setSelectedKey((prev) => {
@@ -1832,12 +1836,12 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
               <span>·</span>
               <span
                 className={`font-semibold ${
-                  hoveredDaily.wetDiapers + hoveredDaily.mixedDiapers >= 6
+                  hoveredDaily.wetDiapers + hoveredDaily.mixedDiapers >= hydrationBenchmark
                     ? 'text-emerald-700 dark:text-emerald-400'
                     : 'text-amber-700 dark:text-amber-400'
                 }`}
               >
-                {hoveredDaily.wetDiapers + hoveredDaily.mixedDiapers}/6 wet+mixed
+                {hoveredDaily.wetDiapers + hoveredDaily.mixedDiapers}/{hydrationBenchmark} wet+mixed
               </span>
               <span>
                 (Wet {hoveredDaily.wetDiapers}, Mixed {hoveredDaily.mixedDiapers}, Dirty{' '}
@@ -1900,13 +1904,13 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
       {granularity === 'daily' ? (
         <div ref={dailyScrollRef} className="w-full min-w-0 overflow-hidden pb-1">
           <div className="relative flex items-end justify-between w-full min-w-0">
-            {/* 6-diaper pediatric hydration reference line (pixel-aligned to dynamic bar plot zone) */}
+            {/* Pediatric hydration reference line (pixel-aligned to dynamic bar plot zone) */}
             <div
               className="pointer-events-none absolute left-0 right-0 border-t border-dashed border-pink-500/80 dark:border-pink-400/80 z-20"
               style={{
-                top: `${16 + (1 - Math.min(1, 6 / dailyAxisMax)) * dailyBarHeightPx}px`,
+                top: `${16 + (1 - Math.min(1, hydrationBenchmark / dailyAxisMax)) * dailyBarHeightPx}px`,
               }}
-              title="Pediatric hydration benchmark: ≥6 wet + mixed diapers/day"
+              title={`Pediatric hydration benchmark: ≥${hydrationBenchmark} wet + mixed diapers/day`}
             />
 
             {dailySeries.map((bucket, idx) => {
@@ -1924,7 +1928,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
               const isSelected = activeKey === bucket.date;
               const effectiveWet = bucket.wetDiapers + bucket.mixedDiapers;
               const colPx = dailyContainerW / Math.max(1, dailySeries.length);
-              const labelStride = Math.max(1, Math.ceil(34 / Math.max(1, colPx)));
+              const labelStride = Math.max(1, Math.ceil(routineChartCfg.dailyBarMinLabelPx / Math.max(1, colPx)));
               const showXLabel =
                 idx % labelStride === 0 || idx === dailySeries.length - 1 || isSelected;
               const showTopValue = (colPx >= 22 && dailySeries.length <= 20) || isSelected;
@@ -1941,7 +1945,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
                   className={`relative z-10 flex-1 min-w-0 flex flex-col items-center rounded-lg px-0.5 transition-colors cursor-pointer ${
                     isSelected ? 'bg-sky-50/70 dark:bg-sky-950/30' : ''
                   }`}
-                  title={`${bucket.date}${dayBadge ? ` (${dayBadge.full})` : ''}: ${bucket.totalDiapers} changes (${effectiveWet}/6 wet+mixed — Wet ${bucket.wetDiapers}, Mixed ${bucket.mixedDiapers}, Dirty ${bucket.dirtyDiapers})`}
+                  title={`${bucket.date}${dayBadge ? ` (${dayBadge.full})` : ''}: ${bucket.totalDiapers} changes (${effectiveWet}/${hydrationBenchmark} wet+mixed — Wet ${bucket.wetDiapers}, Mixed ${bucket.mixedDiapers}, Dirty ${bucket.dirtyDiapers})`}
                 >
                   <span
                     className={`text-[9px] font-mono tabular-nums font-semibold leading-none h-3 mb-1 flex items-end whitespace-nowrap ${
@@ -2065,7 +2069,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
         )}
         <span className="inline-flex items-center gap-1.5">
           <span className="w-3.5 border-t-[1.5px] border-dashed border-pink-500 dark:border-pink-400" />
-          <span>Benchmark: ≥6 wet + mixed/day</span>
+          <span>Benchmark: ≥{hydrationBenchmark} wet + mixed/day</span>
         </span>
       </div>
     </div>
@@ -2154,7 +2158,8 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
   }, []);
 
   // Shared SVG geometry (pinned Y-axis SVG + dynamically fit-to-width plot SVG share exact vertical metrics)
-  const svgHeight = Math.round(172 * figureScale);
+  const routineChartCfg = APP_CONFIG.charts.responsive.routine;
+  const svgHeight = Math.round(routineChartCfg.intervalBaseHeightPx * figureScale);
   const padTop = 14;
   const padBottom = 36;
   const yAxisWidth = 42;
@@ -2162,10 +2167,13 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
   const padRight = 10;
   const plotHeight = svgHeight - padTop - padBottom;
 
-  const effectivePlotSvgWidth = Math.max(200, containerWidth || 440);
+  const effectivePlotSvgWidth = Math.max(
+    routineChartCfg.minIntervalWidthPx,
+    containerWidth || routineChartCfg.intervalFallbackWidthPx
+  );
   const plotWidth = Math.max(120, effectivePlotSvgWidth - padLeft - padRight);
   const colStep = itemCount > 0 ? plotWidth / itemCount : plotWidth;
-  const xLabelStride = Math.max(1, Math.ceil(36 / Math.max(1, colStep)));
+  const xLabelStride = Math.max(1, Math.ceil(routineChartCfg.intervalMinLabelPx / Math.max(1, colStep)));
 
   useEffect(() => {
     setScrollLeft(0);
@@ -3755,13 +3763,13 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                 </span>
                 <span
                   className={`text-[11px] font-mono tabular-nums font-bold ${
-                    wetPlusMixed >= 6
+                    wetPlusMixed >= APP_CONFIG.diaper.dailyWetHydrationBenchmark
                       ? 'text-emerald-700 dark:text-emerald-400'
                       : 'text-stone-500 dark:text-stone-400'
                   }`}
-                  title="Counts both Wet and Mixed diapers toward the ≥6/day hydration benchmark"
+                  title={`Counts both Wet and Mixed diapers toward the ≥${APP_CONFIG.diaper.dailyWetHydrationBenchmark}/day hydration benchmark`}
                 >
-                  {wetPlusMixed}/6 wet+mixed
+                  {wetPlusMixed}/{APP_CONFIG.diaper.dailyWetHydrationBenchmark} wet+mixed
                 </span>
               </div>
               <div className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white mt-2">
@@ -3797,7 +3805,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             </div>
 
             <div className="mt-4 pt-2.5 border-t border-stone-100 dark:border-stone-800 text-[10px] text-stone-500 dark:text-stone-400">
-              Pediatric hydration benchmark: ≥6 wet + mixed diapers/day
+              Pediatric hydration benchmark: ≥{APP_CONFIG.diaper.dailyWetHydrationBenchmark} wet + mixed diapers/day
             </div>
           </div>
 
@@ -3904,7 +3912,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             </div>
 
             <div className="mt-4 pt-2.5 border-t border-stone-100 dark:border-stone-800 text-[10px] text-stone-500 dark:text-stone-400">
-              Feed sessions clustered within 45 min · Compares feeding vs. diaper spacing over time
+              Feed sessions clustered within {APP_CONFIG.feeding.sessionMergeGapMin} min · Compares feeding vs. diaper spacing over time
             </div>
           </div>
 

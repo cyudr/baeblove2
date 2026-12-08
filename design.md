@@ -1,277 +1,137 @@
-# Design System & UX Architecture — Sprout & Bloom (BaeLove Portal)
+# BaeLove — Product & UI Design Specification
 
-> **Document Scope**: Grounded in the full codebase of **Sprout & Bloom — Fetal & Baby Growth Tracker** (branded in-app as **BaeLove** / **BaeLove Portal**). Documents the visual language, persona-adaptive UX, color & glow token system, layout and navigation patterns, data visualizations, AI interaction flows, and clinical/accessibility conventions.
+## 1. Vision & Design Philosophy
 
----
+**BaeLove** is a warm, clinical-grade pregnancy, newborn, and infant care companion designed for parents, partners, and caregivers. It pairs authoritative pediatric and obstetric biometry (WHO 2006 Child Growth Standards, Hadlock fetal ultrasound curves, CDC/AAP breastmilk storage safety guidelines) with fast, low-friction daily logging for feeds, diapers, vitals, latching, milk expression, and stored breastmilk inventory.
 
-## 1. Product Identity & Dual-Persona Experience
-
-The application pairs **clinical-grade biometric tracking** (WHO 2006 child growth standards, Hadlock/INTERGROWTH-21st fetal ultrasound curves, CDC/AAP developmental milestones) with an intimate **family keepsake experience** (kick sessions, ad hoc notes, milestone cards, and love letters).
-
-### Dual Profile Modes (`ProfileType = 'fetal' | 'baby'`)
-Every view, chart, formula catalog, and KPI adapts automatically to the active `ChildProfile.type`:
-
-| Aspect | Pregnancy Mode (`fetal`) | Infant / Toddler Mode (`baby`) |
-| :--- | :--- | :--- |
-| **Primary Accent** | Warm **Amber / Gold** (`amber-500/600`) | Calm **Emerald / Teal** (`emerald-500/600`) |
-| **Core Metric Focus** | Gestational age (weeks + days), Estimated Fetal Weight (EFW), BPD, HC, AC, FL, CRL, maternal weight, fundal height | Weight, length/height, head circumference, body temperature, feeding volume (EBM + Formula), diaper output |
-| **Reference Curves** | Hadlock Weeks 12–40 (`5th`, `50th`, `95th` bands) | WHO 2006 0–36 Months (`3rd`, `15th`, `50th`, `85th`, `97th` bands) |
-| **Formula Modal Scope** | Fetal EFW equations (`Hadlock IV`, `Hadlock III`, `Shepard`, `INTERGROWTH-21st`, `Custom`) & Gestational Age methods (`Naegele`, `Mittendorf`, `Custom`) | WHO 2006 LMS Z-score / percentile standards & infant feeding/hydration clinical benchmarks |
-| **Stages & Milestones Hub** | Pregnancy week-by-week guide (Weeks 4–42), fruit/botanical size analogies, Kick Counter ("Count the Kicks"), maternal recipes, and Keepsake Wishes | 52-week & 0–36 month developmental expectations, CDC/AAP 4-domain milestone checklist, 4-pillar care plans, infant recipes, and Ad Hoc Notes |
-| **Lifecycle Transition** | Supports **Fetus → Baby Graduation** (`GraduateFetalModal`), converting a pregnancy profile into a live newborn profile while archiving and linking all prenatal ultrasound scans, kick sessions, and love letters (`attachedFetalProfileId` + `prenatalSnapshot`) | Graduated baby profiles expose an **Attached Prenatal History** viewer (`AttachedPrenatalHistoryModal`) directly from the profile switcher and overview |
+### Aesthetic Direction
+- **Editorial Clinical Warmth**: Warm stone neutrals (`stone-50` / `stone-950`) paired with calm semantic accents — **Emerald** (growth, milk intake, fresh stash), **Sky** (diaper hydration, hand expression), **Amber** (temperature, latching, use-soon alerts), **Teal/Violet** (length & cranial biometry), and **Rose** (pregnancy mode, fever & expiration alerts).
+- **Typographic Precision**: Sans-serif editorial headings paired with `font-mono tabular-nums` on every measurement, timer, volume, percentile, and timestamp so numbers remain vertically aligned during live updates.
+- **Automatic Circadian Theme**: Automatically shifts between **Light** (`06:00–18:59`) and **Dark** (`19:00–05:59`) local time (`APP_CONFIG.ui.themeSchedule`), with a manual override saved via the `theme` setting.
+- **Zero-Overflow Fit-to-Width Visuals & Persistent Display Zoom**: Every SVG and bar chart dynamically adapts to its exact container width via `ResizeObserver` (`useChartContainerWidth`) so no horizontal page overflow occurs at any screen width, while a persistent **Display Zoom (%)** system lets each device independently scale **Overall**, **Word**, and **Figure** sizes (`75%–130%` in `5%` steps, saved in browser `localStorage` and cookies).
 
 ---
 
-## 2. Visual Language & Color System
+## 2. Application Shell & Navigation
 
-### 2.1 Surface & Neutral Palette
-Built on Tailwind CSS v4 (`@import "tailwindcss";`) using warm **Stone** neutrals rather than sterile cool grays, reinforcing warmth while keeping high-contrast clinical legibility:
-
-- **Light Mode (`:root`)**:
-  - Page Canvas: `bg-stone-50`
-  - Primary Cards & Modals: `bg-white` with `border-stone-200/80`
-  - Subtle Nested Containers / Form Inputs: `bg-stone-50` / `bg-stone-100`
-  - Primary Text: `text-stone-900`; Secondary Text: `text-stone-600`; Muted/Meta: `text-stone-400` / `text-stone-500`
-- **Dark Mode (`:root.dark`, via `@custom-variant dark (&:where(.dark, .dark *));`)**:
-  - Page Canvas: `bg-stone-950`
-  - Primary Cards & Modals: `bg-stone-900` with `border-stone-800`
-  - Subtle Nested Containers / Form Inputs: `bg-stone-800` / `bg-stone-800/60`
-  - Primary Text: `text-white` / `text-stone-100`; Secondary Text: `text-stone-300`; Muted/Meta: `text-stone-400`
-
-### 2.2 Automatic Time-Based Theming
-The app uses an ambient circadian theme schedule (managed in `AppContext`) designed for late-night feedings and daytime pediatric checkups:
-- **Daytime (`06:00–18:59` local time)**: Automatic **Light Mode**.
-- **Nighttime (`19:00–05:59` local time)**: Automatic **Dark Mode**.
-- Re-evaluated every `60 seconds` as well as on window `focus` and `visibilitychange`.
-- **Manual Override**: Clicking the Sun/Moon toggle in the Navbar sets `isThemeOverridden = true` for the active browser session, overriding the circadian clock until reload.
-
-### 2.3 Clinical & Functional Accent Semantics
-Accents are strictly mapped to domain meaning so caregivers can scan dense logs without reading every label:
-
-| Domain / Signal | Color Family | Usage |
-| :--- | :--- | :--- |
-| **Baby Profile / Healthy Growth / EBM / Normal Temp** | **Emerald** (`emerald-500/600/400`) | Active baby badge, WHO 50th median curve, Expressed Breast Milk (`emb_mL`) bars, normal temperature (`36.0–37.4°C`), Day 6+ milk target met, cognitive milestones |
-| **Pregnancy Profile / Hadlock Median / Formulas / Warnings** | **Amber** (`amber-500/600/400`) | Active fetal badge, Hadlock 50th median, formula source indicator, elevated temperature (`37.5–37.9°C`), dirty diapers, movement milestones, keepsake wishes |
-| **Formula Milk / Bottle / Low Temp / Notes** | **Sky** (`sky-500/600/400`) | Formula milk (`formula_mL`) bars, bottle feeding method, low temperature (`<36.0°C`), language milestones, ad hoc notes |
-| **Fever / Kick Counter / Danger / Latch** | **Rose** (`rose-500/600/400`) | Fever alert (`>=38.0°C`), kick counter active state, delete profile/record confirmations, latch feeding method, social milestones |
-| **Clinical Benchmarks & Target Bounds** | **Pink** (`pink-500/400`) | Diaper hydration benchmark line (`>=6/day`), milk intake min/max dotted range lines (`150–200 mL/kg/day`), target feed cadence reference line (`24h / feedsPerDay`) |
-| **Mixed Diapers / Cup Feeding / AI Features** | **Purple / Violet / Indigo** (`purple-*`, `violet-*`, `indigo-*`) | Mixed diaper output, cup feeding method, Ask Gemini / Mass Import / Optimize History triggers, Cole weight projection curve & SE envelope |
+### Top Navigation Bar (`Navbar`)
+- **Primary Tabs (5 views)**:
+  1. `Overview` — High-level daily care snapshot with interactive drill-down popups.
+  2. `Growth` — Biometric WHO/fetal charts, 2×2 vitals grid, pediatric checkups, and daily growth logs.
+  3. `Routine` — Milk intake targets, feeding & diaper trend analytics, and quick routine logging.
+  4. `Breastfeeding` — Live latching & expression timers, expression schedule, breastmilk storage & inventory tracker, and output trends.
+  5. `Stages & Milestones` — Developmental stages, milestone checklists, and milestone completion records.
+- **Top-Right Utility Controls**:
+  - **Active Profile Switcher**: Instant toggle between pregnancy (`fetal`) and child (`baby`) profiles.
+  - **Quick Action Triggers**: Formula/Reference Guide, Ask Gemini AI, Mass Import, Love Notes.
+  - **Settings Dropdown**:
+    - Direct sub-tab shortcuts into the consolidated `Settings & Profiles` view (`Overview`, `Preferences`, `Profiles`, `History`, `Settings`).
+    - Inline **Percent Zoom (%)** control with target selector (`Overall`, `Word`, `Figure`), `-` / `+` 5% step buttons, live percentage readout, and `100%` reset.
+    - Quick Light/Dark theme toggle and sync status.
 
 ---
 
-## 3. Semantic Text-Glow Token System (Routine & Care Logs)
+## 3. View-by-View UX Design
 
-To keep dense routine tables (`RoutineView`, `HistoryLogsView`) and form selectors (`FeedingMethodSelect`, `DiaperLoadControl`, `StoolSelect`) visually calm and free of heavy boxed pills, categorical care values use **color-coded text with soft semantic text-shadow glow** (`[text-shadow:...]`) and **zero box fills or borders**:
+### 3.1 Overview Tab (`GrowthDashboardView`)
+- **Classic Profile Header Card**: Clean summary banner showing active profile identity, adaptive age (days / weeks+days / months+days / years+months) or gestational week progress bar, quick measurement logging, and Ask Gemini button.
+- **Growth Overview Grid**:
+  - Displays summary tiles for **Weight**, **Length**, **Cranial (Head Circumference)**, and **BMI & Temperature**.
+  - **Interactive Detail Popups**: Clicking any Growth Overview tile — including **BMI & Temperature** — opens a rich detail modal containing clinical interpretation, guidance bullets, key metrics, and the **full interactive chart** directly inside the popup rather than redirecting away from Overview.
+- **Routine Overview — 2×2 Interactive Grid**:
+  - Organized in a balanced **2×2 grid**: (1) **Milk Intake Today**, (2) **Next Feed Timing**, (3) **Diaper Output & Hydration**, and (4) **Feeding & Diaper Rhythm**.
+  - Clicking any Routine Overview card opens its full detail popup with summary KPIs, clinical context, and its **full interactive chart** (Milk Intake Trend, Diaper Trend, or Feed vs Diaper Interval chart).
+- **Pregnancy Mode (`fetal` profile)**:
+  - Displays gestational countdown, EFW/biometry summary cards, and an integrated ACOG **"Count to 10" Kick Counter** (`APP_CONFIG.clinical.fetal.kickCounterTarget`).
 
-### 3.1 Feeding Method (`getFeedingMethodBadgeClass`)
-| Value | Label | Light / Dark Text & Glow Family |
-| :--- | :--- | :--- |
-| `bottle` | Bottle | **Sky** (`text-sky-600 dark:text-sky-300` + sky glow) |
-| `latch` | Latch | **Rose** (`text-rose-600 dark:text-rose-300` + rose glow) |
-| `cup` | Cup | **Violet** (`text-violet-600 dark:text-violet-300` + violet glow) |
-| `stringe` | Stringe | **Teal** (`text-teal-600 dark:text-teal-300` + teal glow) |
-| Custom | *(user string)* | **Indigo** (`text-indigo-600 dark:text-indigo-300` + indigo glow) |
+### 3.2 Growth Tab (`GrowthTabView`)
+- **Concise Header Card**: Focused profile & quick-log bar (interpretation text removed for visual clarity).
+- **Primary Interactive Growth Chart (`InteractiveGrowthChart` / `FetalBiometricsChart`)**:
+  - Dynamically scales to 100% of viewing width (`APP_CONFIG.charts.responsive.growthMain` / `fetalMain`).
+  - Baby mode plots WHO 2006 3rd–97th and 15th–85th percentile bands, 50th median, exact logged points, hover/touch scrubber, pinch/wheel zoom, and **Cole (1995) conditional weight projection** (`APP_CONFIG.clinical.weightProjection`).
+- **Always-2×2 Vitals & Biometrics Chart Grid (`GrowthSecondaryCharts`)**:
+  - Permanently structured as a **2×2 grid** (`grid-cols-2`) that dynamically fits viewing width across mobile, tablet, and desktop.
+  - **Card Order (Temperature First)**:
+    1. **Temperature** — Normal zone (`36.0–37.4°C`), elevated band (`37.5–37.9°C`), and dashed fever line (`≥ 38.0°C`), driven by `APP_CONFIG.clinical.temperatureC`.
+    2. **Length** — WHO 2006 length-for-age curve & scrubber.
+    3. **BMI** — WHO 2006 BMI-for-age curve computed from matched weight + length dates.
+    4. **Cranial** — WHO 2006 head circumference curve & scrubber.
+- **Foldable Log Cards (Last 5 Entries Preview)**:
+  - **Clinical Measurement Logs & Visit History (`Pediatric Checkups`)** displayed **above** **Logged Daily Growth Entries**.
+  - Both cards are **foldable**, defaulting to the **last 5 entries** (`APP_CONFIG.ui.foldedLogPreviewCount = 5`) and expanding/collapsing smoothly with a single click anywhere on the card header or expand button.
 
-### 3.2 Diaper Type (`getDiaperTypeBadgeClass`)
-| Value | Meaning | Light / Dark Text & Glow Family |
-| :--- | :--- | :--- |
-| `wet` | Wet (urine) | **Blue** (`text-blue-600 dark:text-blue-300` + blue glow) |
-| `dirty` | Dirty (stool) | **Amber** (`text-amber-600 dark:text-amber-300` + amber glow) |
-| `mixed` | Mixed (wet + stool) | **Purple** (`text-purple-600 dark:text-purple-300` + purple glow) |
-| Custom | *(other)* | **Stone** (`text-stone-600 dark:text-stone-300` + stone glow) |
+### 3.3 Routine Tab (`RoutineView`)
+- **Concise Header Card**: Clean date selector, quick log bar, Milk Prep calculator trigger, and AI modal trigger (interpretation block removed).
+- **Milk Intake vs Recommended Progress Bar**:
+  - Weight-based pediatric daily range (`150–200 mL/kg/day`, `feedsPerDay = 6`, default `targetRangePct = 50%`, active from `Day 6+` via `APP_CONFIG.feeding.defaultMilkFormula`).
+  - Feeds logged within `60 min` (`APP_CONFIG.feeding.sessionMergeGapMin`) merge into a single session.
+  - Displays actual EBM/Formula slices plus projected remaining feeds using the rhythm-blended **Next Feed Prediction** model (`APP_CONFIG.feeding.nextFeedPrediction`).
+- **Dynamic Fit-to-Width Routine Trend Charts (`RoutineTrendCharts`)**:
+  - **Milk Intake Trend** (Daily stacked EBM/Formula bars + target overlays; Weekly/Monthly quartiles box plots).
+  - **Diaper Output Trend** (Daily stacked Wet/Mixed/Dirty bars + dashed `≥ 6 wet+mixed/day` hydration benchmark line from `APP_CONFIG.diaper.dailyWetHydrationBenchmark`; Weekly/Monthly box plots).
+  - **Feeding vs Diaper Interval Comparison** (Dual box plot / scatter comparison with smart X-axis label thinning driven by `APP_CONFIG.charts.responsive.routine`).
+- **Foldable Logged Routine Entries Card**:
+  - Defaults to the **last 5 entries** (`APP_CONFIG.ui.foldedLogPreviewCount = 5`), expandable with one click; supports filter, edit (protected by `EditAuthModal` / `bae_Key`), and delete.
 
-### 3.3 Diaper Load (`getDiaperLoadBadgeClass`)
-Escalates visually with intensity across `x1` through `x5+` (rendered in `font-mono font-bold`):
-| Load | Color Family | Visual Progression |
-| :--- | :--- | :--- |
-| `x1` | **Emerald** | Baseline / normal single load |
-| `x2` | **Sky** | Moderate double load |
-| `x3` | **Amber** | Heavy triple load |
-| `x4` | **Orange** | Very heavy quadruple load |
-| `x5+` | **Rose** | Peak / high-intensity load |
+### 3.4 Breastfeeding Tab (`BreastfeedingView` + `BreastfeedingTrendCharts`)
+Harmonized visually with the Routine tab's rounded card surfaces, pill toggles, and tabular-numeric hierarchy:
+- **Live Session Timer Card**:
+  - **Latching Mode**: Independent **Left** and **Right** live stopwatch clocks (`1s` active tick), automatic side switching, **Next Recommended Side** hint based on the last latch session, and one-tap save.
+  - **Expression Mode**: Live stopwatch for **Pump** or **Hand Expression**, side selector (`Left`, `Right`, `Both`), quick volume input (`mL`), and direct storage destination (`Fed Fresh`, `Room Temp`, `Fridge`, `Freezer`, `Deep Freezer`).
+- **Expression Schedule & Cadence Card**:
+  - Configures interval hours (`1–8h`, default `3h`), first session time (`06:00`), daily sessions target (`1–16`, default `8`), daily output goal (`50–3000 mL`, default `600 mL`), and preferred expression method (`pump` / `hand`).
+  - Displays live countdown to the next scheduled expression and today's generated time slots.
+- **Breastmilk Storage & Inventory Tracker**:
+  - Tracks every stored milk batch by location with built-in **CDC / AAP shelf-life guidelines** (`APP_CONFIG.breastfeeding.storageShelfLifeHours`):
+    - **Room Temp**: up to `4 hours` (warn `≤ 1h`)
+    - **Fridge**: up to `4 days / 96h` (warn `≤ 24h`)
+    - **Freezer**: optimal `6 months / 4380h` (warn `≤ 14d`)
+    - **Deep Freezer**: up to `12 months / 8760h` (warn `≤ 30d`)
+    - **Thawed in Fridge**: `24 hours` countdown from `thawedAt` (warn `≤ 6h`)
+  - **FIFO Freshness & Lifecycle Actions**:
+    - Auto-flags **Fresh**, **Use Soon**, and **Expired** batches; highlights oldest-first consumption.
+    - **Use / Deduct**: Supports partial or full volume deduction with an optional toggle to **auto-log a linked EBM feed into `public.routine`** so feeding analytics stay in sync automatically.
+    - **Move / Thaw / Discard**: Moving from Freezer/Deep Freezer to Fridge automatically starts the 24h `thawedAt` timer; Discard marks batch status without losing audit history.
+    - Auto-creation link: Logging an expression stored in Room/Fridge/Freezer/Deep Freezer automatically creates a linked stash batch (`sourceSessionId` ↔ `stashItemId`).
+- **Fit-to-Width Breastfeeding Trend Charts (`BreastfeedingTrendCharts`)**:
+  - **Expression Output Trend** (stacked Pump vs Hand mL + daily goal line + Left/Right balance).
+  - **Latching & Expression Duration Trend** (stacked Latching vs Expression minutes + Left/Right latch balance + Next Latch Side indicator).
+  - Both support `Daily` / `Weekly` / `Monthly` granularities and dynamically fit viewing width with automatic X-axis label thinning.
+- **Foldable Inventory & Session Log Cards**:
+  - Both **Milk Stash Inventory** and **Logged Breastfeeding Sessions** default to the **last 5 rows** (`APP_CONFIG.ui.foldedLogPreviewCount = 5`) and expand on click.
 
-### 3.4 Stool Color Code (`getStoolBadgeClass`)
-| Code | Clinical Label | Light / Dark Text & Glow Family |
-| :--- | :--- | :--- |
-| `M` | Meconium | **Zinc** (dark neutral glow) |
-| `G` | Greenish | **Green** (green glow) |
-| `GY` | Greenish Yellow | **Lime** (lime glow) |
-| `Y` | Yellow | **Yellow** (warm yellow glow) |
-| Custom | *(custom text)* | **Orange** (orange glow) |
-
-### 3.5 Temperature Classification (`classifyTemperature`)
-| Range (°C) | Label | Accent |
-| :--- | :--- | :--- |
-| `< 36.0` | Low | **Sky** |
-| `36.0 – 37.4` | Normal | **Emerald** |
-| `37.5 – 37.9` | Elevated | **Amber** |
-| `>= 38.0` | Fever | **Rose** |
-
----
-
-## 4. Typography & Numeric Conventions
-
-- **Font Families**: Clean system sans-serif UI typography paired with monospace (`font-mono`) for clinical measurements, dates, timestamps, percentiles, and load counters.
-- **Tabular Alignment**: Numeric KPIs, chart readouts, and table columns use `tabular-nums` / `font-mono` to prevent horizontal jitter during chart scrubbing or live updates.
-- **Clinical Unit Precision (`UnitConverter`)**:
-  - Metric Weight: up to **3 decimal places** (`kg`, e.g., `3.425 kg`) to preserve gram-level newborn tracking; imperial converts cleanly to `lb` / `oz`.
-  - Metric Length / Head Circumference: `cm` (`0.1` precision); imperial converts to `in`.
-  - Fetal Biometrics: `mm` for CRL/BPD/HC/AC/FL and `g` for EFW.
-- **Adaptive Age Formatting (`ageCalculator.ts`)**:
-  - Automatically formats age into natural clinical units depending on infant maturity: days (early newborn), weeks + days, months + days, or years + months, computed strictly via timezone-independent UTC calendar arithmetic.
-
----
-
-## 5. Layout, Navigation & Responsive Shell
-
-### 5.1 Application Shell (`App.tsx`, `Navbar.tsx`, `MobileTabBar.tsx`)
-- **Fixed Top Navigation (`Navbar`, `h-14`, `z-40`)**:
-  - Glassmorphic translucent surface (`bg-white/85 dark:bg-stone-900/85 backdrop-blur-md border-b`).
-  - **Left**: Brand mark (`BaeLove`) + interactive **Profile Switcher Dropdown** listing active profiles (`baby` / `fetal`) with quick actions to Add Profile, Edit Profile, Graduate Pregnancy → Baby, View Attached Prenatal History, or Delete Profile.
-  - **Center (Desktop `md+`)**: 5-tab segmented pill bar (`Overview`, `Growth`, `Routine`, `Stages & Milestones`, `History`).
-  - **Right**: Compact icon utilities — **Sync/Refresh**, **Theme Toggle**, **Formulas (`FormulaSourceModal`)**, **Export Report (`ExportReportModal`)**, **Lock Portal** (when `baepass_Key=1`), and mobile overflow menu.
-- **Fixed Bottom Navigation (`MobileTabBar`, `h-16`, `md:hidden`, `z-40`)**:
-  - 5-item mobile tab bar with safe-area padding (`pb-safe`) and `min-h-[44px]` touch targets for one-handed mobile logging during night feeds.
-- **Main Content Area**:
-  - Constrained centered container (`max-w-6xl` / responsive padding) with top offset for `Navbar` and bottom offset (`pb-24 md:pb-12`) for `MobileTabBar`.
-
-### 5.2 Primary Views & Sub-Navigation
-1. **Overview (`GrowthDashboardView`)**:
-   - Persona-aware hero banner (Baby age + latest weight/length/HC percentiles + Day 6+ milk & hydration summary; or Fetal gestational age + botanical fruit size analogy + latest EFW/ultrasound scan).
-   - Quick KPI cards clickable into `CardDetailPopupModal` (24 specialized clinical drill-down templates including 4-pillar care plans, recipes, and milestone guides).
-   - Embedded `GrowthVelocityCard`, `MilestoneRadarProgress`, and preview charts.
-2. **Growth (`GrowthTabView`)**:
-   - **Collapsible Log Card** (`Add Daily Growth & Vitals`) with **Retrieve Last** and **Edit Last** shortcuts, duplicate `(date, time)` conflict warnings, and quick links to **Ask Gemini**, **Mass Import**, and **Optimize History**.
-   - Full-width `InteractiveGrowthChart` (baby) or `FetalBiometricsChart` (fetal) with metric switcher (`Weight`, `Length`, `Head` / `EFW`, `BPD`, `HC`, `AC`, `FL`).
-   - **Secondary Compact Charts Grid (`GrowthSecondaryCharts`)**: A responsive 2×2 grid (`grid-cols-1 md:grid-cols-2`) directly below the primary chart showing **Length**, **Cranial** (Head Circumference), **BMI** (WHO BMI-for-age), and **Temperature** side by side with single-tap/hover point inspection.
-   - Filterable daily growth & vitals ledger with `RemarkTooltipCell` popovers and auth-gated edit/delete actions.
-3. **Routine (`RoutineView`)**:
-   - **Routine Header Card**: Displays a compact multi-row care summary — **Next Feed** (predicted timing & recommended mL blending observed rhythm, configured `feedsPerDay` cadence, and today's daily target gap), **Last Feed** (timestamp, elapsed time ago, and volume/duration), and **Last Diaper** (timestamp, elapsed time ago, diaper type, load multiplier, and stool code).
-   - **Collapsible Log Card** (`Add Feeding & Diaper Record`) with EBM (`mL`), Formula (`mL`), Feed Duration (`min`), `FeedingMethodSelect`, Diaper Type (`wet`/`dirty`/`mixed`), `DiaperLoadControl` (`x1`, `x2`, `x3`...), `StoolSelect` (`M`/`G`/`GY`/`Y`), and Remark.
-   - Configurable weight-based Milk Intake Target progress bar (default `150–200 mL/kg/day`, `80%` target = `190 mL/kg/day`, `6` feeds/day, **active Day 6 onwards only**) featuring subtle horizontal/vertical dividers for logged feeds and projected remaining feeds.
-   - `RoutineTrendCharts`: 3 synchronized visualization suites — **Feeding Rhythms (Milk Intake)**, **Diaper Output**, and **Feeding & Diaper Time Intervals** — each supporting Daily (`7D`/`14D`/`30D`/`All`), Weekly (`4W`/`8W`/`12W`/`All`), and Monthly (`3M`/`6M`/`12M`/`All`) granularities.
-   - Daily grouped routine ledger with semantic text-glow indicators and inline edit/delete triggers.
-4. **Stages & Milestones (`StagesAndMilestonesView`)**:
-   - 3-segment sub-navigation:
-     - **`stages`**: `StagesAndWishesView` — Week-by-week & month-by-month developmental guide, maternal/infant curated recipes, and Keepsake Wishes / Love Notes (`AddLoveNoteModal`).
-     - **`milestones`**: Renders `MilestonesView` (CDC/AAP 2–36m 4-domain checklist + custom milestones via `AddMilestoneModal` + red-flag consult guidance) for `baby` profiles, or `FetalHubView` (interactive Kick Counter + prenatal tracker) for `fetal` profiles.
-     - **`notes`**: Profile-scoped Ad Hoc Notes journal (`notes` table) with quick composer and search.
-5. **History (`HistoryLogsView`)**:
-   - Unified chronological archive combining Pediatric Checkups / Ultrasound Scans (`entries`), Daily Growth (`growth`), Daily Routine (`routine`), and Notes (`notes`), with search, category filtering, JSON export/import backup controls, and print report triggers.
+### 3.5 Settings & Profiles (`SettingsAndProfilesView`)
+- Consolidated 5-sub-tab hub (`Overview`, `Preferences`, `Profiles`, `History`, `Settings`).
+- **Preferences Sub-Tab**:
+  - Unit system toggle (`Metric` kg/cm/°C vs `Imperial` lb/in/°F).
+  - Theme selector (Auto schedule vs Manual Light/Dark).
+  - **Display Zoom (%)** card with quick presets (`80%`, `90%`, `100%`, `110%`, `120%`), independent sliders & `±5%` buttons for **Overall**, **Word**, and **Figure** zoom, live effective scale readout, and `Reset to 100%`.
+  - Backup JSON export / import (includes profiles, measurements, milestones, kicks, notes, breastfeeding sessions, milk stash, and settings).
 
 ---
 
-## 6. Data Visualization Design
+## 4. Tabulated Feature & Datapoint Persistence Map
 
-All charts are rendered as **custom responsive pure-SVG visualizations** (zero heavy third-party charting dependencies) to guarantee crisp clinical curves, exact display-unit ticks, and touch-friendly scrubbing.
+### Table A — New Features & Datapoints → Database & Browser Storage Connections
 
-### 6.1 WHO Growth & Fetal Biometrics Charts (`InteractiveGrowthChart`, `FetalBiometricsChart`)
-- **Canvas Geometry**: Responsive SVG (`viewBox="0 0 800 450"` for baby, `viewBox="0 0 800 420"` for fetal) with clean gridlines and 1:1 display-unit nice ticks (`computeNiceAxisScale` using `1 / 2 / 2.5 / 5` step progression).
-- **200% Auto-Zoom & Gesture Zoom (`computeAutoZoomRange`, `InteractiveGrowthChart`)**:
-  - Automatically zooms around the child's active data range and surrounding reference bands while supporting preset spans (`Auto`, `12m`, `24m`, `36m`).
-  - Supports **two-finger pinch-to-zoom (+ horizontal pan)** on touch devices and **`Ctrl + Wheel` trackpad zoom** anchored to the pointer/midpoint (clamped between a 2-day minimum span and the 36-month domain), with single-finger scrub suppression during pinch gestures and a quick **Reset Zoom** control.
-- **Reference Band Layering & Cole (1995) Weight Projection**:
-  - **Baby (WHO 2006)**: Soft outer band (`3rd–97th`), inner interquartile band (`15th–85th`), and crisp emerald median curve (`50th`).
-  - **Weight Projection & $\pm 1\text{ SE}$ Standard Error Zone**: On the Weight metric, overlays a toggleable (`Show Projection`) literature-based **Cole (1995) conditional WHO LMS projection curve** with a translucent **$\pm 1\text{ SE}$ confidence envelope** projecting forward from the latest weigh-in.
-  - **Fetal (Hadlock)**: Soft amber reference band (`5th–95th`) and amber median curve (`50th`).
-- **Fixed-Height 3-Row Summary Strip (`h-[76px]`) — Zero Floating Tooltip Clutter**:
-  - Positioned directly above the SVG canvas with a **locked height (`h-[76px]`)** to eliminate vertical layout shift when transitioning between idle (**Latest**) and active pointer/touch (**Scrubber**) states:
-    - **Latest Mode (3 rows)**:
-      - Row 1: Latest metric value + unit
-      - Row 2: Exact age + calculated percentile badge
-      - Row 3: Reference `Band:` range (3rd–97th / 5th–95th; concise label without redundant `"Expected"` prefix)
-    - **Scrubber Mode (3 rows)**:
-      - Row 1: Scrubber age + median/interpolated reference value
-      - Row 2: `Logged:` actual recorded value at/near scrubber point (or `Projected:` value + $\pm 1\text{ SE}$ range when scrubbing the forward projection zone)
-      - Row 3: Reference `Band:` range at the scrubbed age
-- **Clean Scrubber Interaction**: `InteractiveGrowthChart` deliberately omits floating SVG tooltip overlays in favor of the persistent crosshair guide line + highlighted node + fixed top summary strip, ensuring finger scrubbing and pinch-zooming on mobile are never obscured.
+| Feature / UI Surface | New Datapoints Captured | Persistence Layer & Target | Storage Key / Table Column | Cross-Feature Links | Config Reference (`src/appConfig.ts`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Breastfeeding Tab — Session Logger & Live Timers** (`BreastfeedingView`) | `sessionType` (`expression` \| `latch`), `method` (`pump` \| `hand`), `side` (`left` \| `right` \| `both`), `durationMin`, `leftDurationMin`, `rightDurationMin`, `volumeMl`, `leftVolumeMl`, `rightVolumeMl`, `storageLocation`, `stashItemId`, `comfortLevel`, `date`, `time`, `loggedBy`, `notes` | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime sync | `payload.__entry_type = 'breastfeeding_session'`; `payload.__entry_key = 'breastfeeding_session:<id>'`; top-level `profile_id`, `"profile name"`, `name`, `remark` | Auto-creates linked `milk_stash_item` (`stashItemId`) when stored; optional EBM feed sync to `public.routine` when `fed-fresh` | `APP_CONFIG.breastfeeding.*`, `APP_CONFIG.ui.foldedLogPreviewCount` |
+| **Breastfeeding Tab — Milk Stash Inventory** (`BreastfeedingView`) | `expressedDate`, `expressedTime`, `initialVolumeMl`, `remainingVolumeMl`, `containerCount`, `containerLabel`, `location` (`room` \| `fridge` \| `freezer` \| `deep-freezer`), `status` (`stored` \| `thawing` \| `used` \| `discarded`), `thawedAt`, `usedAt`, `sourceSessionId`, `sourceMethod`, `loggedBy`, `notes` | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime sync | `payload.__entry_type = 'milk_stash_item'`; `payload.__entry_key = 'milk_stash_item:<id>'`; top-level `profile_id`, `"profile name"`, `name`, `remark` | Links back to originating expression via `sourceSessionId`; **Use / Deduct** optionally writes an EBM feed into `public.routine` (`emb_mL`, `feeding_method`) | `APP_CONFIG.breastfeeding.storageShelfLifeHours`, `expiringSoonThresholdHours`, `stashLocations` |
+| **Breastfeeding Tab — Expression Schedule** (`BreastfeedingView`) | `intervalHours`, `dailySessionsTarget`, `dailyVolumeTargetMl`, `preferredMethod`, `firstSessionTime` | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime sync | `payload.__entry_type = 'setting'`; `payload.__entry_key = 'setting:breastfeeding_schedule'` | Drives live next-session countdown, daily schedule slots, and Daily Goal line on `BreastfeedingTrendCharts` | `APP_CONFIG.breastfeeding.defaultSchedule`, `intervalHoursBounds`, `sessionsTargetBounds`, `volumeTargetBounds` |
+| **Settings Dropdown & Preferences — Display Zoom (%)** (`Navbar`, `SettingsAndProfilesView`, `AppContext`) | `overallPct`, `wordPct`, `figurePct` (`75–130%`, step `5%`) | **Browser Cache & Cookies** (device-local; intentionally not synced to DB so desktop & phone scales stay independent) | `localStorage['bae_display_zoom_v1']` + Cookie `bae_display_zoom_v1` (`365d`, `SameSite=Lax`) | Sets root `documentElement.style.fontSize` (`70–155%`) and CSS vars `--bae-overall-zoom`, `--bae-word-zoom`, `--bae-figure-zoom` consumed by all charts | `APP_CONFIG.ui.zoom`, `APP_CONFIG.auth.defaultCookieDays` |
+| **Dynamic Fit-to-Width Charts & 2×2 Vitals Grid** (`InteractiveGrowthChart`, `FetalBiometricsChart`, `GrowthSecondaryCharts`, `RoutineTrendCharts`, `BreastfeedingTrendCharts`) | Runtime measured container width (`ResizeObserver`), effective figure zoom scale, Temperature-first 2×2 card order | **Ephemeral UI State** (computed live from DB records + `DisplayZoomSettings`) | React state in `useChartContainerWidth` | Reads live DB tables (`growth`, `routine`, `entries`) and scales dynamically with `--bae-figure-zoom` | `APP_CONFIG.charts.responsive.*`, `APP_CONFIG.clinical.temperatureC` |
 
-### 6.2 Secondary Compact Growth Charts (`GrowthSecondaryCharts`)
-Rendered as four single-elevation cards in a balanced 2×2 responsive grid (`grid-cols-1 md:grid-cols-2 gap-4`) directly beneath the primary clinical growth chart in `GrowthTabView`, each featuring auto-zoomed X/Y axes, tabular numerals, unboxed `·`-separated metadata, and a fixed-height (`h-[18px]`) hover/tap point readout strip:
-- **Length** (Teal accent): Plots length/height measurements over adaptive age with a shaded WHO 15th–85th percentile band and dashed 50th median line (or ultrasound CRL/FL in `mm` for fetal profiles), unit-aware (`cm`/`in`).
-- **Cranial** (Violet accent): Plots head circumference measurements (including automatic `birthHeadCircumferenceCm` fallback) against the WHO 15th–85th percentile band and 50th median (or ultrasound HC in `mm` for fetal profiles).
-- **BMI** (Sky accent): Computes infant Body Mass Index (`kg/m²`) from same-day weight & length pairs (or pairs weight with the nearest length within ±14 days, transparently annotated in the readout) plotted against the official WHO 2006 BMI-for-age 15th–85th percentile band and 50th median.
-- **Temperature** (Amber line + severity-colored points): Plots daily temperature logs (`°C` with `°F` readout) over a shaded normal baseline band (`36.0–37.4°C`) and a rose dashed fever threshold line (`38.0°C`), coloring each point by clinical severity (`sky` Low, `emerald` Normal, `amber` Elevated, `rose` Fever).
+### Table B — Existing Features & Datapoints → Existing Database Connections
 
-### 6.3 Routine Trend Charts (`RoutineTrendCharts`)
-All three routine charts share consistent granularity selectors (**Daily**: `7D / 14D / 30D / All`; **Weekly**: `4W / 8W / 12W / All`; **Monthly**: `3M / 6M / 12M / All`) and separated hover vs. persistent tap-selection state (`hoveredKey ?? selectedKey`) so **the first tap reliably locks/inspects a bar or box-plot** on touch devices without immediately untapping.
-- **Feeding Rhythms / Milk Intake Visualization**:
-  - **Daily View**: Stacked vertical bars (**Emerald** = EBM `emb_mL`, **Sky** = Formula `formula_mL`) with **subtle horizontal feed dividers** marking each logged feed session inside the bar, plus a translucent **projected remaining feed stack with subtle projected feed dividers** up to the daily target on the active day.
-  - **Clinical Range & Target Lines**: Slim **pink dotted min/max lines** (`150–200 mL/kg/day`) paired with an **emerald dotted recommended target line** (`80%` along range = `190 mL/kg/day`, default `6` feeds/day), dynamically interpolated from daily weight.
-  - **Day 6 Eligibility Rule (`MIN_MILK_TARGET_AGE_DAYS = 6`)**: Target lines, per-feed recommendations, and target attainment indicators are **only displayed from Day 6 onwards** (Days 0–5 newborn colostrum/transitional days intentionally omit full-volume targets).
-  - **Weekly & Monthly Views**: Custom **SVG Box-and-Whisker Plots** showing `min`, `Q1`, `median`, `Q3`, `max`, and `mean` daily intake per period.
-- **Diaper Output & Hydration Visualization**:
-  - Stacked bars displaying `Wet` (blue), `Mixed` (purple), and `Dirty` (amber) counts computed strictly by **occurrence count (1 per logged event, independent of `x1`/`x2`/`x3` load multipliers)**, with **total count numbers rendered directly above each bar** in daily view.
-  - **Pink Dashed Hydration Benchmark Line**: Horizontal pink dashed reference line at **`6/day`** evaluating **`wet + mixed >= 6/day`** across both daily bar and weekly/monthly box-plot views.
-- **Feeding & Diaper Time Intervals Visualization (`RoutineIntervalTrendChart`)**:
-  - Unified chart comparing **inter-feed time intervals** and **inter-diaper time intervals** (in hours/minutes) across Daily (`7D / 14D / 30D / All`), Weekly (`4W / 8W / 12W / All`), and Monthly (`3M / 6M / 12M / All`) views.
-  - Features a **permanently pinned Y-axis** that stays visible during horizontal scrolling and **auto-zooms dynamically** to the active data range (using `computeNiceAxisScale`), alongside interactive series toggles (`Feeds` / `Diapers`), distribution box-and-whisker markers, and a **pink dashed target feed cadence line** (`24h / feedsPerDay`).
-
-### 6.4 Clinical Rate & Progress Cards
-- **`GrowthVelocityCard`**: Displays daily weight gain (`g/day`) and monthly length velocity (`cm/mo`) benchmarked against age-appropriate pediatric velocity norms.
-- **`MilestoneRadarProgress`**: 4-domain horizontal progress bars color-coded by CDC developmental category (`movement` amber, `language` sky, `cognitive` emerald, `social` rose).
-
----
-
-## 7. Interaction Patterns, Modals & Micro-UX
-
-### 7.1 Modal Layering & Portal Tooltips
-- **Standard Modals (`z-50`)**: Backdrop-blurred overlays (`bg-stone-950/60 backdrop-blur-xs`) with sticky headers, scrollable content bodies, and explicit close controls.
-- **Auth Confirmation Modals (`EditAuthModal`, `DeleteProfileModal`, `z-[60]`)**: Stack cleanly above content modals when authorizing edits or deletions.
-- **Viewport-Clamped Portal Tooltips (`RemarkTooltipCell`, `z-[70]`)**: Rendered via `createPortal` into `document.body`, dynamically clamped to viewport edges so long caregiver remarks never clip inside horizontally scrolling tables.
-
-### 7.2 Ergonomic Form & Logging Conventions
-- **Global Enter-Key Blur (`App.tsx`)**: Pressing `Enter` inside text/number inputs gracefully blurs the field (dismissing mobile keyboards cleanly without unintended form resets).
-- **Quick-Fill Helpers**: Daily Growth and Routine forms provide `Retrieve Last` (copies prior values for fast logging) and `Edit Last` (jumps straight into editing the latest record).
-- **Duplicate Timestamp Guard**: Inline warning highlights when a new log matches an existing `(date, time)` entry in `GrowthTabView` or `RoutineView`.
-- **Celebratory Micro-Feedback (`canvas-confetti`)**: Subtle confetti bursts trigger on portal unlock (`PasswordGate`), reaching the 10th kick in `FetalHubView`, completing a developmental milestone, and saving a Love Note.
-
-### 7.3 AI-Assisted UX Flows
-AI tools appear strictly as purposeful, on-demand modal utilities rather than intrusive sidebars:
-1. **`AskGeminiModal`**: Contextual pediatric/prenatal Q&A (`focus: 'growth' | 'routine'`) pre-seeded with the active profile's real metrics, WHO percentiles, recent growth/routine logs, and notes. Renders responses via a custom **XSS-safe React inline markdown parser** (headings, lists, bold/italic/code, zero `dangerouslySetInnerHTML`).
-2. **`MassImportModal`**: Multimodal batch importer accepting pasted tabular notes, live camera capture, photo uploads, or PDFs/CSVs (up to 12 files). Presents an editable review grid with automatic database duplicate flagging before committing bulk inserts.
-3. **`OptimizeHistoryModal`**: Database hygiene auditor that scans routine/growth records in batches of 45 rows, proposing structured column extraction from free-text `remark` fields and presenting a field-by-field `before → after` diff table gated by `EditAuthModal`.
-
-### 7.4 Access Gates, Print & Clinical Disclaimers
-- **Site Portal Gate (`PasswordGate`)**: Full-screen warm stone/emerald passkey screen (active when `baepass_Key=1`) with show/hide toggle and 30-day session persistence.
-- **Edit & Destructive Safeguards**:
-  - Editing historical records triggers `EditAuthModal`.
-  - Deleting a profile requires 3-step verification in `DeleteProfileModal`: passkey entry + typing the exact profile name (or `"DELETE"`) + checking an explicit irreversible-action acknowledgement.
-- **Print & PDF Reports (`ExportReportModal`, `AttachedPrenatalHistoryModal`)**: Clean print-optimized clinical summaries (`window.print()` with `@media print` utility visibility classes) suitable for pediatrician or OB-GYN visits.
-- **Clinical Disclaimer**: Formula and AI modals explicitly communicate that percentiles, milk targets, and AI summaries are educational/informational aids and do not replace medical advice from a pediatrician or OB-GYN.
-
----
-
-## 8. Next To-Do: UX & Database Persistence Wiring Roadmap
-
-> **Scope**: Tracks user-facing inputs, editable formula controls, and interaction flows that need to be linked to Supabase tables/columns (see `architecture.md §10` for exact table and column definitions).
-
-### 8.1 High-Priority Formula & Preference Persistence
-- **Unified Milk Intake Formula Sync (`RoutineView`, `GrowthDashboardView`, `FormulaSourceModal`)**:
-  - Persist user-edited milk formula parameters (`minMlPerKg` / `x`, `maxMlPerKg` / `y`, `feedsPerDay`, `targetRangePct` / `z%`, plus optional `minAgeDays`) per profile in `public.formula_configs` via `AppContext`.
-  - Ensure edits made in `RoutineView`'s Milk Intake Formula modal immediately reflect across `GrowthDashboardView` summary KPIs and `FormulaSourceModal`'s Baby Sandbox instead of falling back to hardcoded defaults.
-- **Per-Profile Fetal & Clinical Formula Sync (`FormulaSourceModal`)**:
-  - Migrate fetal EFW formula selection, custom polynomial coefficients, and gestational age method from a global JSON row into per-profile `public.formula_configs`.
-  - Sync `FormulaSourceModal` local inputs whenever `formulaSettings` hydrates from Supabase or when switching profiles.
-- **Persistent Theme Override (`Navbar`, `AppContext`)**:
-  - Save and restore manual light/dark overrides (`theme_override`: `'light' | 'dark' | null`) in `public.user_preferences` (or `setting:theme`) so caregivers' night/day preference persists across reloads and devices.
-
-### 8.2 Form, Modal & Record Parity Fixes
-- **Routine `feeding_method` Schema Alignment**: Ensure `public.routine.feeding_method` is created in Postgres so `FeedingMethodSelect` values persist reliably across all environments.
-- **Pediatric Checkup & Daily Growth Parity (`LogMeasurementModal`, `GrowthTabView`)**:
-  - Preserve and save `temperature` when **editing** an existing baby checkup (currently cleared and ignored on edit), and keep mirrored `entries` ↔ `growth` rows in sync on update.
-  - Add `head_circumference` support to `public.growth` and `GrowthTabView` so head circumference can be logged and edited alongside daily weight and length.
-- **Fetal Kick Counter Drafts & Notes (`FetalHubView`)**:
-  - Render an input field bound to `kickNotes` so caregivers can annotate kick sessions.
-  - Support saving partial/in-progress kick sessions (`status: 'in_progress'`) so refreshing mid-count does not lose progress before reaching 10 kicks.
-- **Missing Settings Controls**:
-  - Expose UI switchers for `UnitSystem` (`metric` / `imperial`, currently DB-persisted with no Navbar/Settings button) and `growthStandard` (`WHO` / `CDC`, currently typed in `FormulaSettings` with no selector).
-  - Optionally expose advanced clinical thresholds (Day 6 milk target gate, Cole projection constants, temperature bands, diaper benchmark `6/day`) under an "Advanced Parameters" drawer in `FormulaSourceModal`.
-
-### 8.3 Optional Multi-Device UX Continuity & Lifecycle Integrity
-- **Persistent Ask Gemini Chat History (`AskGeminiModal`)**: Store and reload Q&A threads per `profile_id` and `focus` (`growth` / `routine`) in `public.gemini_chats` with a "New Chat / Clear History" action.
-- **Remember Chart & View Preferences (`RoutineTrendCharts`, `InteractiveGrowthChart`, `StagesAndWishesView`)**: Persist user-selected granularities (`Daily/Weekly/Monthly`), spans (`7D/14D/30D/All`, etc.), Time Interval toggles (`Feeds`/`Diapers`), active growth metric/zoom/projection toggles, and baby stage tracking mode (`weeks`/`months`) in `public.user_preferences`.
-- **Full Profile Deletion & JSON Backup Restore (`DeleteProfileModal`, `HistoryLogsView`)**:
-  - Cascade profile deletion cleanly across `entries`, `growth`, `routine`, `notes`, and any new profile-scoped tables.
-  - Extend `importDataJSON` / `exportDataJSON` to round-trip `growth`, `routine`, `notes`, and `formula_configs` completely.
-
+| Feature / UI Surface | Existing Datapoints | Persistence Layer & Target | Table Columns / Envelope Key | Cross-Feature Links | Config Reference (`src/appConfig.ts`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Daily Growth & Vitals** (`GrowthTabView`, `GrowthSecondaryCharts`, `Overview`) | `date`, `time`, `daily_weight` (kg), `daily_length` (cm), `temperature` (°C), `remark`, `name` (logger) | **Supabase Postgres** — Dedicated table `public.growth` | `id`, `created_at`, `profile_id` (bigint), `date`, `time`, `daily_weight`, `daily_length`, `temperature`, `remark`, `name` | Drives Weight/Length/BMI/Temperature charts, daily weight-gain velocity, and weight-based daily milk intake targets | `APP_CONFIG.storage.tables.growth`, `APP_CONFIG.clinical.temperatureC`, `APP_CONFIG.ui.foldedLogPreviewCount` |
+| **Daily Feeding & Diaper Routine** (`RoutineView`, `RoutineTrendCharts`, `Overview`) | `date`, `time`, `emb_mL`, `formula_mL`, `feed_duration_min`, `feeding_method`, `diaper`, `diaper load`, `stool`, `name`, `remark` | **Supabase Postgres** — Dedicated table `public.routine` | `id`, `created_at`, `profile_id` (bigint), `date`, `time`, `"emb_mL"`, `"formula_mL"`, `feed_duration_min`, `feeding_method`, `diaper`, `"diaper load"`, `stool`, `name`, `remark` | Feeds Routine 2×2 Overview popups, Intake vs Target bar, Diaper hydration chart, Interval chart; receives synced EBM rows from Milk Stash | `APP_CONFIG.storage.tables.routine`, `APP_CONFIG.feeding.*`, `APP_CONFIG.diaper.*` |
+| **Care Notes** (`Notes`, `HistoryLogsView`) | `notes`, `remark`, `name` (logger), `created_at` | **Supabase Postgres** — Dedicated table `public.notes` | `id`, `created_at`, `profile_id` (bigint), `name`, `notes`, `remark` | Surfaced in History & Gemini context builder | `APP_CONFIG.storage.tables.notes`, `APP_CONFIG.ai.contextLimits.maxNotes` |
+| **Child & Pregnancy Profiles** (`ProfileSwitcher`, `SettingsAndProfilesView`) | `id`, `name`, `type` (`fetal` \| `baby`), `dateOfEvent`, `gender`, `avatarColor`, `notes`, `createdAt`, `birthWeightKg`, `birthLengthCm`, `birthHeadCircumferenceCm` | **Supabase Postgres** (`public.entries` JSON envelope) | `payload.__entry_type = 'profile'`; `payload.__entry_key = 'profile:<id>'`; numeric `entries.id` bridges `profile_id` in dedicated tables | Master parent key for all measurements, milestones, sessions, stash, growth, routine, and notes | `APP_CONFIG.storage.tables.entries` |
+| **Clinical Pediatric Checkups** (`GrowthTabView`, `HistoryLogsView`, `InteractiveGrowthChart`) | `date`, `ageInMonths`, `ageInDays`, `weightKg`, `lengthCm`, `headCircumferenceCm`, `notes`, `loggedBy` | **Supabase Postgres** (`public.entries` JSON envelope) | `payload.__entry_type = 'baby_measurement'`; `payload.__entry_key = 'baby_measurement:<id>'` | Merged with `public.growth` on WHO charts; displayed in foldable **Pediatric Checkups** card above Daily Growth Entries | `APP_CONFIG.charts.*`, `APP_CONFIG.ui.foldedLogPreviewCount` |
+| **Fetal Ultrasound Scans** (`GrowthTabView`, `FetalBiometricsChart`) | `date`, `gestationalWeeks`, `gestationalDays`, `efwGrams`, `bpdMm`, `hcMm`, `acMm`, `flMm`, `crlMm`, `notes`, `loggedBy` | **Supabase Postgres** (`public.entries` JSON envelope) | `payload.__entry_type = 'fetal_measurement'`; `payload.__entry_key = 'fetal_measurement:<id>'` | Plots Hadlock/custom EFW and biometry curves (`12–40w`) | `APP_CONFIG.clinical.fetal.*`, `APP_CONFIG.clinical.defaultFormulaSettings` |
+| **Milestones, Kicks & Love Notes** (`MilestonesView`, `Overview`, `LoveNotesModal`) | `milestoneId`/`achievedDate`/`notes`; `kicksCount`/`durationMinutes`; `author`/`message`/`emoji` | **Supabase Postgres** (`public.entries` JSON envelope) | `completed_milestone:<profileId>:<milestoneId>`, `kick_session:<id>`, `love_note:<id>` | Profile-scoped developmental progress and keepsake notes | `APP_CONFIG.ui.loveNotes`, `APP_CONFIG.clinical.fetal.kickCounterTarget` |
+| **Synced App Settings** (`SettingsAndProfilesView`, `Navbar`, `FormulaSourceModal`) | `units` (`metric` \| `imperial`), `formula_settings` (EFW/gestation/WHO config), `active_profile`, `theme` (`light` \| `dark`) | **Supabase Postgres** (`public.entries` JSON envelope) | `payload.__entry_type = 'setting'`; keys `setting:units`, `setting:formula_settings`, `setting:active_profile`, `setting:theme` | Global workspace preferences synchronized across devices via Supabase Realtime | `APP_CONFIG.ui.defaultUnitSystem`, `APP_CONFIG.ui.themeSchedule`, `APP_CONFIG.clinical.defaultFormulaSettings` |
+| **Password Gate Session** (`PasswordGate`) | Authenticated boolean token (`'true'`) | **Browser Cookie** | Cookie `bae_site_authenticated` (`30d`, `SameSite=Lax`) | Unlocks workspace when `VITE_SITE_PASSWORD` / `bae_Key` gate is enabled | `APP_CONFIG.auth.cookieName`, `APP_CONFIG.auth.sessionDurationDays` |

@@ -44,6 +44,8 @@ import type {
 
 const DOMAIN_MAX_DAYS = APP_CONFIG.charts.growthDomainMaxMonths * DAYS_PER_MONTH;
 const MS_PER_DAY = APP_CONFIG.calendar.msPerDay;
+const SECONDARY_CHART_CFG = APP_CONFIG.charts.responsive.growthSecondaryGrid;
+const TEMP_THRESHOLDS = APP_CONFIG.clinical.temperatureC;
 
 function interpolateWHO(rawCurve: WHODataPoint[], month: number): WHODataPoint {
   if (rawCurve.length === 0) {
@@ -346,7 +348,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
   const figureScale = getFigureZoomScale(displayZoom);
   const uid = useId().replace(/:/g, '');
   const chartBoxRef = useRef<HTMLDivElement | null>(null);
-  const measuredBoxW = useChartContainerWidth(chartBoxRef, 420);
+  const measuredBoxW = useChartContainerWidth(chartBoxRef, SECONDARY_CHART_CFG.fallbackWidthPx);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [customXRange, setCustomXRange] = useState<[number, number] | null>(null);
   const currentXRangeRef = useRef<[number, number]>([0, 12 * DAYS_PER_MONTH]);
@@ -557,14 +559,22 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
     return buildNiceTicksWithStep(minU, maxU, stepsMap[effectiveUnit], 5);
   }, [isFetal, xMin, xMax, effectiveUnit]);
 
-  const svgW = Math.max(200, Math.min(580, measuredBoxW));
-  const svgH = Math.round(Math.max(132, Math.min(206, svgW * 0.46)) * figureScale);
+  const svgW = Math.max(
+    SECONDARY_CHART_CFG.minWidthPx,
+    Math.min(SECONDARY_CHART_CFG.maxWidthPx, measuredBoxW)
+  );
+  const svgH = Math.round(
+    Math.max(
+      SECONDARY_CHART_CFG.minHeightPx,
+      Math.min(SECONDARY_CHART_CFG.maxHeightPx, svgW * SECONDARY_CHART_CFG.heightAspectRatio)
+    ) * figureScale
+  );
   const pad = useMemo(
     () => ({
       top: 12,
-      right: svgW < 280 ? 18 : 26,
+      right: svgW < SECONDARY_CHART_CFG.compactBreakpointPx ? 18 : 26,
       bottom: 24,
-      left: svgW < 280 ? 34 : 44,
+      left: svgW < SECONDARY_CHART_CFG.compactBreakpointPx ? 34 : 44,
     }),
     [svgW]
   );
@@ -1342,7 +1352,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
   const figureScale = getFigureZoomScale(displayZoom);
   const uid = useId().replace(/:/g, '');
   const chartBoxRef = useRef<HTMLDivElement | null>(null);
-  const measuredBoxW = useChartContainerWidth(chartBoxRef, 420);
+  const measuredBoxW = useChartContainerWidth(chartBoxRef, SECONDARY_CHART_CFG.fallbackWidthPx);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [customXRange, setCustomXRange] = useState<[number, number] | null>(null);
   const currentXRangeRef = useRef<[number, number]>([0, 12 * DAYS_PER_MONTH]);
@@ -1625,14 +1635,22 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
     return buildNiceTicksWithStep(minU, maxU, stepsMap[effectiveUnit], 5);
   }, [xMin, xMax, effectiveUnit]);
 
-  const svgW = Math.max(200, Math.min(580, measuredBoxW));
-  const svgH = Math.round(Math.max(132, Math.min(206, svgW * 0.46)) * figureScale);
+  const svgW = Math.max(
+    SECONDARY_CHART_CFG.minWidthPx,
+    Math.min(SECONDARY_CHART_CFG.maxWidthPx, measuredBoxW)
+  );
+  const svgH = Math.round(
+    Math.max(
+      SECONDARY_CHART_CFG.minHeightPx,
+      Math.min(SECONDARY_CHART_CFG.maxHeightPx, svgW * SECONDARY_CHART_CFG.heightAspectRatio)
+    ) * figureScale
+  );
   const pad = useMemo(
     () => ({
       top: 12,
-      right: svgW < 280 ? 18 : 26,
+      right: svgW < SECONDARY_CHART_CFG.compactBreakpointPx ? 18 : 26,
       bottom: 24,
-      left: svgW < 280 ? 34 : 44,
+      left: svgW < SECONDARY_CHART_CFG.compactBreakpointPx ? 34 : 44,
     }),
     [svgW]
   );
@@ -2308,7 +2326,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
   const figureScale = getFigureZoomScale(displayZoom);
   const uid = useId().replace(/:/g, '');
   const chartBoxRef = useRef<HTMLDivElement | null>(null);
-  const measuredBoxW = useChartContainerWidth(chartBoxRef, 420);
+  const measuredBoxW = useChartContainerWidth(chartBoxRef, SECONDARY_CHART_CFG.fallbackWidthPx);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [customXRange, setCustomXRange] = useState<[number, number] | null>(null);
   const currentXRangeRef = useRef<[number, number]>([0, 1]);
@@ -2402,9 +2420,9 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
       .filter((p) => p.dayNum >= xMin - 1e-6 && p.dayNum <= xMax + 1e-6)
       .map((p) => p.tempC);
     const vals = visibleVals.length > 0 ? visibleVals : points.map((p) => p.tempC);
-    // Always keep normal baseline band (36.0–37.4°C) and fever reference (38.0°C) in comfortable view
-    const rawMin = vals.length > 0 ? Math.min(35.8, ...vals) : 35.5;
-    const rawMax = vals.length > 0 ? Math.max(38.1, ...vals) : 38.5;
+    // Always keep normal baseline band and fever reference from APP_CONFIG in comfortable view
+    const rawMin = vals.length > 0 ? Math.min(TEMP_THRESHOLDS.lowMaxExclusive - 0.2, ...vals) : TEMP_THRESHOLDS.lowMaxExclusive - 0.5;
+    const rawMax = vals.length > 0 ? Math.max(TEMP_THRESHOLDS.feverMinInclusive + 0.1, ...vals) : TEMP_THRESHOLDS.feverMinInclusive + 0.5;
     return computeNiceAxisScale(rawMin, rawMax, {
       targetTicks: 5,
       paddingRatio: 0.08,
@@ -2417,14 +2435,22 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
     return buildNiceTicksWithStep(xMin, xMax, [0.25, 0.5, 1, 2, 3, 5, 7, 14, 30, 60], 5);
   }, [xMin, xMax]);
 
-  const svgW = Math.max(200, Math.min(580, measuredBoxW));
-  const svgH = Math.round(Math.max(132, Math.min(206, svgW * 0.46)) * figureScale);
+  const svgW = Math.max(
+    SECONDARY_CHART_CFG.minWidthPx,
+    Math.min(SECONDARY_CHART_CFG.maxWidthPx, measuredBoxW)
+  );
+  const svgH = Math.round(
+    Math.max(
+      SECONDARY_CHART_CFG.minHeightPx,
+      Math.min(SECONDARY_CHART_CFG.maxHeightPx, svgW * SECONDARY_CHART_CFG.heightAspectRatio)
+    ) * figureScale
+  );
   const pad = useMemo(
     () => ({
       top: 12,
-      right: svgW < 280 ? 18 : 26,
+      right: svgW < SECONDARY_CHART_CFG.compactBreakpointPx ? 18 : 26,
       bottom: 24,
-      left: svgW < 280 ? 34 : 44,
+      left: svgW < SECONDARY_CHART_CFG.compactBreakpointPx ? 34 : 44,
     }),
     [svgW]
   );
@@ -2576,9 +2602,9 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
     }
   };
 
-  const yNormalTop = scaleY(37.4);
-  const yNormalBottom = scaleY(36.0);
-  const yFever = scaleY(38.0);
+  const yNormalTop = scaleY(TEMP_THRESHOLDS.normalMaxInclusive);
+  const yNormalBottom = scaleY(TEMP_THRESHOLDS.lowMaxExclusive);
+  const yFever = scaleY(TEMP_THRESHOLDS.feverMinInclusive);
   const amberStroke = isDark ? '#fbbf24' : '#d97706';
 
   return (
@@ -2603,7 +2629,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
             )}
           </div>
           <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 truncate">
-            Normal 36.0–37.4°C · Fever ≥ 38.0°C
+            Normal {TEMP_THRESHOLDS.lowMaxExclusive.toFixed(1)}–{TEMP_THRESHOLDS.normalMaxInclusive.toFixed(1)}°C · Fever ≥ {TEMP_THRESHOLDS.feverMinInclusive.toFixed(1)}°C
           </p>
         </div>
 
@@ -2671,11 +2697,13 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
                 <span className="font-sans truncate">Note: {hoveredPoint.remark}</span>
               ) : (
                 <>
-                  <span className="shrink-0">Normal: 36.0–37.4°C</span>
+                  <span className="shrink-0">
+                    Normal: {TEMP_THRESHOLDS.lowMaxExclusive.toFixed(1)}–{TEMP_THRESHOLDS.normalMaxInclusive.toFixed(1)}°C
+                  </span>
                   <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">
                     |
                   </span>
-                  <span className="shrink-0">Fever ≥ 38.0°C</span>
+                  <span className="shrink-0">Fever ≥ {TEMP_THRESHOLDS.feverMinInclusive.toFixed(1)}°C</span>
                 </>
               )}
             </div>
@@ -2723,13 +2751,15 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
             <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
               <span className="shrink-0">
                 <span className="font-sans">Normal: </span>
-                <strong className="text-stone-900 dark:text-white">36.0–37.4°C</strong>
+                <strong className="text-stone-900 dark:text-white">
+                  {TEMP_THRESHOLDS.lowMaxExclusive.toFixed(1)}–{TEMP_THRESHOLDS.normalMaxInclusive.toFixed(1)}°C
+                </strong>
               </span>
               <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">
                 |
               </span>
               <span className="truncate">
-                <span className="font-sans">Fever: </span>≥ 38.0°C
+                <span className="font-sans">Fever: </span>≥ {TEMP_THRESHOLDS.feverMinInclusive.toFixed(1)}°C
               </span>
             </div>
           </>
@@ -2887,18 +2917,19 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
                 fill={isDark ? 'rgba(16, 185, 129, 0.13)' : 'rgba(16, 185, 129, 0.11)'}
               />
 
-              {/* Fever threshold dashed line (38.0°C) */}
-              {38.0 >= yScale.min && 38.0 <= yScale.max && (
-                <line
-                  x1={pad.left}
-                  x2={svgW - pad.right}
-                  y1={yFever}
-                  y2={yFever}
-                  className="stroke-rose-500/75 dark:stroke-rose-400/75"
-                  strokeWidth={1.15}
-                  strokeDasharray="4 3"
-                />
-              )}
+              {/* Fever threshold dashed line */}
+              {TEMP_THRESHOLDS.feverMinInclusive >= yScale.min &&
+                TEMP_THRESHOLDS.feverMinInclusive <= yScale.max && (
+                  <line
+                    x1={pad.left}
+                    x2={svgW - pad.right}
+                    y1={yFever}
+                    y2={yFever}
+                    className="stroke-rose-500/75 dark:stroke-rose-400/75"
+                    strokeWidth={1.15}
+                    strokeDasharray="4 3"
+                  />
+                )}
 
               {/* Temperature line */}
               {linePath && (
@@ -2914,15 +2945,16 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
             </g>
 
             {/* Right-edge Fever threshold label */}
-            {38.0 >= yScale.min && 38.0 <= yScale.max && (
-              <text
-                x={svgW - pad.right + 3}
-                y={yFever + 3}
-                className="fill-rose-500 dark:fill-rose-400 text-[8px] font-mono font-semibold"
-              >
-                38°C
-              </text>
-            )}
+            {TEMP_THRESHOLDS.feverMinInclusive >= yScale.min &&
+              TEMP_THRESHOLDS.feverMinInclusive <= yScale.max && (
+                <text
+                  x={svgW - pad.right + 3}
+                  y={yFever + 3}
+                  className="fill-rose-500 dark:fill-rose-400 text-[8px] font-mono font-semibold"
+                >
+                  {TEMP_THRESHOLDS.feverMinInclusive.toFixed(0)}°C
+                </text>
+              )}
 
             {/* Axes */}
             <line

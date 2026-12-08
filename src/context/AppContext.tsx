@@ -459,12 +459,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     const root = document.documentElement;
     const effectiveWordPct = Math.max(
-      70,
-      Math.min(155, Math.round((displayZoom.overallPct * displayZoom.wordPct) / 100))
+      APP_CONFIG.ui.zoom.effectiveWordMinPct,
+      Math.min(
+        APP_CONFIG.ui.zoom.effectiveWordMaxPct,
+        Math.round((displayZoom.overallPct * displayZoom.wordPct) / 100)
+      )
     );
     const effectiveFigureScale = Math.max(
-      0.7,
-      Math.min(1.55, (displayZoom.overallPct * displayZoom.figurePct) / 10000)
+      APP_CONFIG.ui.zoom.effectiveFigureMinScale,
+      Math.min(
+        APP_CONFIG.ui.zoom.effectiveFigureMaxScale,
+        (displayZoom.overallPct * displayZoom.figurePct) / 10000
+      )
     );
     root.style.fontSize = `${effectiveWordPct}%`;
     root.style.setProperty('--bae-overall-zoom', String(displayZoom.overallPct / 100));

@@ -47,8 +47,9 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
   const [selectedMetric, setSelectedMetric] = useState<FetalMetricKey>('efw');
   const [zoomMode, setZoomMode] = useState<FetalZoomMode>('auto');
   const [customWeekRange, setCustomWeekRange] = useState<[number, number] | null>(null);
+  const chartCfg = APP_CONFIG.charts.responsive.fetalMain;
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
-  const measuredContainerW = useChartContainerWidth(chartContainerRef, 760);
+  const measuredContainerW = useChartContainerWidth(chartContainerRef, chartCfg.fallbackWidthPx);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const currentWeekRangeRef = useRef<[number, number]>([12, 40]);
   const pinchStateRef = useRef<{
@@ -149,16 +150,19 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
   const currentCfg = metricConfig[selectedMetric];
 
   // SVG dimensions dynamically adapted to viewing width + figure zoom
-  const width = Math.max(300, Math.min(1120, measuredContainerW));
-  const height = Math.round(Math.max(220, Math.min(410, width * 0.45)) * figureScale);
+  const width = Math.max(chartCfg.minWidthPx, Math.min(chartCfg.maxWidthPx, measuredContainerW));
+  const height = Math.round(
+    Math.max(chartCfg.minHeightPx, Math.min(chartCfg.maxHeightPx, width * chartCfg.heightAspectRatio)) *
+      figureScale
+  );
   const padding = useMemo(
     () => ({
       top: 28,
-      right: width < 440 ? 18 : 34,
+      right: width < chartCfg.compactBreakpointPx ? 18 : 34,
       bottom: 42,
-      left: width < 440 ? 48 : 64,
+      left: width < chartCfg.compactBreakpointPx ? 48 : 64,
     }),
-    [width]
+    [width, chartCfg.compactBreakpointPx]
   );
 
   const domainMinWeek = 12;

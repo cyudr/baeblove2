@@ -1,4 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react';
+import { APP_CONFIG } from '../appConfig';
 import type { DisplayZoomSettings } from '../types';
 
 /**
@@ -7,7 +8,7 @@ import type { DisplayZoomSettings } from '../types';
  */
 export function useChartContainerWidth(
   ref: RefObject<HTMLElement | null>,
-  fallbackWidth = 640
+  fallbackWidth: number = APP_CONFIG.charts.responsive.defaultFallbackWidthPx
 ): number {
   const [width, setWidth] = useState<number>(fallbackWidth);
 
@@ -15,10 +16,11 @@ export function useChartContainerWidth(
     const el = ref.current;
     if (!el) return;
 
+    const thresholdPx = APP_CONFIG.charts.responsive.resizeThresholdPx;
     const update = () => {
       const measured = Math.floor(el.getBoundingClientRect().width || el.clientWidth || 0);
       if (measured > 0) {
-        setWidth((prev) => (Math.abs(prev - measured) >= 2 ? measured : prev));
+        setWidth((prev) => (Math.abs(prev - measured) >= thresholdPx ? measured : prev));
       }
     };
 
@@ -42,5 +44,8 @@ export function useChartContainerWidth(
  */
 export function getFigureZoomScale(displayZoom: DisplayZoomSettings): number {
   const raw = (displayZoom.overallPct * displayZoom.figurePct) / 10000;
-  return Math.max(0.7, Math.min(1.55, raw));
+  return Math.max(
+    APP_CONFIG.ui.zoom.effectiveFigureMinScale,
+    Math.min(APP_CONFIG.ui.zoom.effectiveFigureMaxScale, raw)
+  );
 }

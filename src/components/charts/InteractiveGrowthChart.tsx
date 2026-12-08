@@ -147,8 +147,9 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
   const [timeScaleMode, setTimeScaleMode] = useState<AgeAxisScaleMode>('auto');
   const [showBands, setShowBands] = useState<boolean>(true);
   const [showProjection, setShowProjection] = useState<boolean>(true);
+  const chartCfg = APP_CONFIG.charts.responsive.growthMain;
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
-  const measuredContainerW = useChartContainerWidth(chartContainerRef, 760);
+  const measuredContainerW = useChartContainerWidth(chartContainerRef, chartCfg.fallbackWidthPx);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const currentXRangeRef = useRef<[number, number]>([0, 12 * DAYS_PER_MONTH]);
   const isCustomZoomedRef = useRef<boolean>(false);
@@ -326,16 +327,19 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
   }, [rawCurve, xMinDays, xMaxDays, xSpanDays]);
 
   // SVG dimensions & coordinate padding dynamically adapted to viewing width + figure zoom
-  const width = Math.max(300, Math.min(1120, measuredContainerW));
-  const height = Math.round(Math.max(220, Math.min(420, width * 0.45)) * figureScale);
+  const width = Math.max(chartCfg.minWidthPx, Math.min(chartCfg.maxWidthPx, measuredContainerW));
+  const height = Math.round(
+    Math.max(chartCfg.minHeightPx, Math.min(chartCfg.maxHeightPx, width * chartCfg.heightAspectRatio)) *
+      figureScale
+  );
   const padding = useMemo(
     () => ({
       top: 28,
-      right: width < 440 ? 18 : 34,
+      right: width < chartCfg.compactBreakpointPx ? 18 : 34,
       bottom: 42,
-      left: width < 440 ? 44 : 60,
+      left: width < chartCfg.compactBreakpointPx ? 44 : 60,
     }),
-    [width]
+    [width, chartCfg.compactBreakpointPx]
   );
 
   // Convert underlying metric value (kg or cm) into the active Y-axis display unit

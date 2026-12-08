@@ -9,6 +9,7 @@ import {
   getInterpolatedWHOPoint,
   UnitConverter,
 } from '../../data/growthStandards';
+import { APP_CONFIG } from '../../appConfig';
 import { DEFAULT_MILK_FORMULA, MIN_MILK_TARGET_AGE_DAYS } from '../../utils/careInterpreter';
 import { DAYS_PER_MONTH } from '../../utils/ageCalculator';
 import {
@@ -925,10 +926,17 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                   </h4>
                   <div className="font-mono text-[11px] p-2.5 bg-stone-50 dark:bg-stone-800 rounded-xl border border-stone-200/70 dark:border-stone-700 space-y-1 text-stone-800 dark:text-stone-200">
                     <div>°F = (°C × 9 / 5) + 32</div>
-                    <div>Low: &lt; 36.0°C · Normal: 36.0–37.4°C · Elevated: 37.5–37.9°C · Fever: ≥ 38.0°C</div>
+                    <div>
+                      Low: &lt; {APP_CONFIG.clinical.temperatureC.lowMaxExclusive.toFixed(1)}°C · Normal:{' '}
+                      {APP_CONFIG.clinical.temperatureC.lowMaxExclusive.toFixed(1)}–
+                      {APP_CONFIG.clinical.temperatureC.normalMaxInclusive.toFixed(1)}°C · Elevated:{' '}
+                      {(APP_CONFIG.clinical.temperatureC.normalMaxInclusive + 0.1).toFixed(1)}–
+                      {(APP_CONFIG.clinical.temperatureC.feverMinInclusive - 0.1).toFixed(1)}°C · Fever: ≥{' '}
+                      {APP_CONFIG.clinical.temperatureC.feverMinInclusive.toFixed(1)}°C
+                    </div>
                   </div>
                   <p className="text-stone-600 dark:text-stone-400">
-                    Standard pediatric clinical thresholds applied to daily temperature logs. For infants under 3 months, a temperature of 38.0°C (100.4°F) or higher warrants prompt medical evaluation.
+                    Standard pediatric clinical thresholds applied to daily temperature logs. For infants under 3 months, a temperature of {APP_CONFIG.clinical.temperatureC.feverMinInclusive.toFixed(1)}°C ({((APP_CONFIG.clinical.temperatureC.feverMinInclusive * 9) / 5 + 32).toFixed(1)}°F) or higher warrants prompt medical evaluation.
                   </p>
                 </div>
               </div>

@@ -13,9 +13,10 @@
  *   3. Database, Storage & Sync        (`APP_CONFIG.storage`)
  *   4. Calendar & Age Axis Rules       (`APP_CONFIG.calendar`)
  *   5. Feeding, Milk Targets & Prep    (`APP_CONFIG.feeding`)
+ *   5B. Breastfeeding & Milk Stash     (`APP_CONFIG.breastfeeding`)
  *   6. Diaper, Hydration & Stool       (`APP_CONFIG.diaper`)
  *   7. Clinical, Temperature & Fetal   (`APP_CONFIG.clinical`)
- *   8. Charts, Zoom & Trend Spans      (`APP_CONFIG.charts`)
+ *   8. Charts, Zoom & Responsive Sizing(`APP_CONFIG.charts`)
  *   9. AI Assistant & Mass Import      (`APP_CONFIG.ai`)
  */
 
@@ -114,6 +115,12 @@ export const APP_CONFIG = {
       maxPct: 130,
       stepPct: 5,
       presets: [80, 90, 100, 110, 120] as const,
+      /** Combined (overall × word) root font-size clamp bounds (%). */
+      effectiveWordMinPct: 70,
+      effectiveWordMaxPct: 155,
+      /** Combined (overall × figure) SVG figure scale clamp bounds. */
+      effectiveFigureMinScale: 0.7,
+      effectiveFigureMaxScale: 1.55,
     },
   },
 
@@ -310,6 +317,29 @@ export const APP_CONFIG = {
       max: 8,
       step: 0.5,
     },
+    sessionsTargetBounds: {
+      min: 1,
+      max: 16,
+      step: 1,
+    },
+    volumeTargetBounds: {
+      min: 50,
+      max: 3000,
+      step: 25,
+    },
+    /** Live timer & freshness countdown refresh cadences (ms). */
+    timerTickActiveMs: 1_000,
+    clockRefreshIdleMs: 30_000,
+    /** Expression schedule slot generation clamps. */
+    minScheduleSlotGapMin: 30,
+    maxScheduleSlots: 16,
+    /** Default Breastfeeding trend chart time windows and "All" daily cap. */
+    defaultChartSpans: {
+      daily: 14 as DailySpanOption,
+      weekly: 8 as WeeklySpanOption,
+      monthly: 6 as MonthlySpanOption,
+      maxAllDailyDays: 90,
+    },
     /** CDC / AAP breastmilk storage freshness limits (in hours). */
     storageShelfLifeHours: {
       room: 4, // Up to 4 hours at room temp (<= 25°C / 77°F)
@@ -482,6 +512,68 @@ export const APP_CONFIG = {
       timeLabelMinGapPct: 13,
       /** Minimum slice width (%) required to print the unit-free volume label inside the bar. */
       insideVolumeMinWidthPct: 5.5,
+    },
+
+    /** Dynamic fit-to-viewing-width SVG dimensions & label-stride thresholds across all chart suites. */
+    responsive: {
+      /** Minimum container width delta (px) before ResizeObserver updates state. */
+      resizeThresholdPx: 2,
+      /** Default fallback width (px) before first ResizeObserver measurement. */
+      defaultFallbackWidthPx: 640,
+      /** Primary Baby Growth WHO chart (`InteractiveGrowthChart`). */
+      growthMain: {
+        fallbackWidthPx: 760,
+        minWidthPx: 300,
+        maxWidthPx: 1120,
+        minHeightPx: 220,
+        maxHeightPx: 420,
+        heightAspectRatio: 0.45,
+        compactBreakpointPx: 440,
+      },
+      /** Primary Fetal Biometrics chart (`FetalBiometricsChart`). */
+      fetalMain: {
+        fallbackWidthPx: 760,
+        minWidthPx: 300,
+        maxWidthPx: 1120,
+        minHeightPx: 220,
+        maxHeightPx: 410,
+        heightAspectRatio: 0.45,
+        compactBreakpointPx: 440,
+      },
+      /** Always-2×2 Growth Vitals & Biometrics cards (Temperature, Length, BMI, Cranial). */
+      growthSecondaryGrid: {
+        fallbackWidthPx: 420,
+        minWidthPx: 200,
+        maxWidthPx: 580,
+        minHeightPx: 132,
+        maxHeightPx: 206,
+        heightAspectRatio: 0.46,
+        compactBreakpointPx: 280,
+      },
+      /** Routine feeding, diaper & interval charts (`RoutineTrendCharts`). */
+      routine: {
+        fallbackWidthPx: 520,
+        intervalFallbackWidthPx: 440,
+        minBoxPlotWidthPx: 240,
+        minIntervalWidthPx: 200,
+        boxPlotBaseHeightPx: 166,
+        dailyBarBaseHeightPx: 96,
+        intervalBaseHeightPx: 172,
+        boxPlotMinLabelPx: 38,
+        dailyBarMinLabelPx: 34,
+        intervalMinLabelPx: 36,
+      },
+      /** Breastfeeding output & duration trend charts (`BreastfeedingTrendCharts`). */
+      breastfeeding: {
+        fallbackWidthPx: 620,
+        minWidthPx: 280,
+        maxWidthPx: 880,
+        minHeightPx: 175,
+        maxHeightPx: 230,
+        heightAspectRatio: 0.34,
+        compactBreakpointPx: 380,
+        minLabelPx: 36,
+      },
     },
   },
 
