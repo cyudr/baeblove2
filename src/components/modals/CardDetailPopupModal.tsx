@@ -92,6 +92,7 @@ interface CardDetailPopupModalProps {
     pointerCategory?: string;
     pointerBadge?: string;
     pointerDesc?: string;
+    pointerMetrics?: Array<{ label: string; value: string; sub?: string }>;
     pointerEvidence?: string;
     pointerActionSteps?: string[];
     pointerWhenToConsult?: string;
@@ -1368,6 +1369,29 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   {data.pointerDesc}
                 </p>
               </div>
+
+              {data.pointerMetrics && data.pointerMetrics.length > 0 && (
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  {data.pointerMetrics.map((metric, idx) => (
+                    <div
+                      key={`${metric.label}-${idx}`}
+                      className="p-3 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/70 dark:border-stone-700/60"
+                    >
+                      <div className="text-[10px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                        {metric.label}
+                      </div>
+                      <div className="font-bold font-mono tabular-nums text-stone-900 dark:text-white mt-0.5 text-sm">
+                        {metric.value}
+                      </div>
+                      {metric.sub && (
+                        <div className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5">
+                          {metric.sub}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
 
               <div className="space-y-2.5 text-xs">
                 {data.pointerEvidence && (

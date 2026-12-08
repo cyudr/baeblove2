@@ -127,6 +127,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     pointerCategory?: string;
     pointerBadge?: string;
     pointerDesc?: string;
+    pointerMetrics?: Array<{ label: string; value: string; sub?: string }>;
     pointerEvidence?: string;
     pointerActionSteps?: string[];
     pointerWhenToConsult?: string;
@@ -261,6 +262,8 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
         bmi,
         percentile: pct.percentile,
         date: lenPoint.date,
+        weightKg: matchedWeight,
+        lengthCm: lenPoint.lengthCm,
       };
     }
     return null;
@@ -522,12 +525,14 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     actionSteps?: string[],
     whenToConsult?: string,
     badge?: string,
-    category?: string
+    category?: string,
+    metrics?: Array<{ label: string; value: string; sub?: string }>
   ) => {
     setSelectedMilestoneItem(undefined);
     setCustomPointerData({
       pointerTitle: title,
       pointerDesc: desc,
+      pointerMetrics: metrics,
       pointerEvidence: evidence,
       pointerActionSteps: actionSteps,
       pointerWhenToConsult: whenToConsult,
@@ -838,7 +843,65 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
               {/* BMI & Latest Temp */}
               <button
                 type="button"
-                onClick={() => onNavigateTab('charts')}
+                onClick={() => {
+                  const tempDisplay = latestTempInfo
+                    ? unitSystem === 'imperial'
+                      ? `${latestTempInfo.classification.fahrenheit.toFixed(1)}°F`
+                      : `${latestTempInfo.tempC.toFixed(1)}°C`
+                    : 'Not logged';
+
+                  const bmiDesc = latestBmiInfo
+                    ? `Latest BMI is ${latestBmiInfo.bmi.toFixed(1)} kg/m² (${latestBmiInfo.percentile}th WHO percentile), registered on ${latestBmiInfo.date} using ${UnitConverter.formatWeight(latestBmiInfo.weightKg, unitSystem)} and ${UnitConverter.formatLength(latestBmiInfo.lengthCm, unitSystem)}.`
+                    : 'No BMI registered yet. BMI is calculated on dates where recumbent length data is recorded via a growth log or pediatric visit.';
+
+                  const tempDesc = latestTempInfo
+                    ? `Latest recorded temperature is ${tempDisplay} (${latestTempInfo.classification.label}) on ${latestTempInfo.date}.`
+                    : 'No body temperature reading has been logged yet.';
+
+                  openPointerModal(
+                    'Infant BMI & Body Temperature',
+                    `${bmiDesc} ${tempDesc}`,
+                    'WHO 2006 BMI-for-age (0–24 months) evaluates weight-to-length proportionality alongside length velocity. Pediatric thermoregulation thresholds classify <36.5°C as low, 36.5–37.4°C as normal, 37.5–37.9°C as elevated, and ≥38.0°C (100.4°F) as fever.',
+                    [
+                      'Log recumbent length during monthly home checks or pediatric visits to register accurate BMI points',
+                      'Use the same thermometer method (axillary or rectal) for consistent temperature trends',
+                      'Evaluate temperature alongside feeding eagerness, alertness, and daily wet diaper count',
+                    ],
+                    'Seek immediate pediatric evaluation for any temperature ≥38.0°C (100.4°F) in infants under 3 months, persistent fever, lethargy, or BMI crossing two major WHO percentile bands.',
+                    'Growth & Vitals',
+                    'BMI & Temperature Summary',
+                    [
+                      {
+                        label: 'Latest BMI',
+                        value: latestBmiInfo ? `${latestBmiInfo.bmi.toFixed(1)} kg/m²` : '—',
+                        sub: latestBmiInfo
+                          ? `${latestBmiInfo.percentile}th %ile · ${latestBmiInfo.date}`
+                          : 'Log length + weight',
+                      },
+                      {
+                        label: 'Body Temperature',
+                        value: tempDisplay,
+                        sub: latestTempInfo
+                          ? `${latestTempInfo.classification.label} · ${latestTempInfo.date}`
+                          : 'No reading logged',
+                      },
+                      ...(latestBmiInfo
+                        ? [
+                            {
+                              label: 'Paired Weight',
+                              value: UnitConverter.formatWeight(latestBmiInfo.weightKg, unitSystem),
+                              sub: 'Used for BMI',
+                            },
+                            {
+                              label: 'Paired Length',
+                              value: UnitConverter.formatLength(latestBmiInfo.lengthCm, unitSystem),
+                              sub: `Recorded ${latestBmiInfo.date}`,
+                            },
+                          ]
+                        : []),
+                    ]
+                  );
+                }}
                 className="p-4 sm:p-5 text-left flex flex-col justify-between gap-2.5 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer group"
               >
                 <div className="flex items-center justify-between gap-1.5">
@@ -852,7 +915,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                 </div>
 
                 <div>
-                  <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white leading-tight">
+                  <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white leading-tight group-hover:text-sky-700 dark:group-hover:text-sky-300 transition-colors">
                     {latestBmiInfo ? (
                       <>
                         {latestBmiInfo.bmi.toFixed(1)}{' '}
@@ -884,8 +947,11 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                   </div>
                 </div>
 
-                <div className="text-[11px] font-mono tabular-nums text-stone-400 dark:text-stone-500 truncate">
-                  {latestBmiInfo ? `BMI on ${latestBmiInfo.date}` : 'Log length for BMI'}
+                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-stone-400 dark:text-stone-500 gap-1">
+                  <span className="truncate">
+                    {latestBmiInfo ? `BMI on ${latestBmiInfo.date}` : 'Log length for BMI'}
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0 text-stone-300 dark:text-stone-600 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors" />
                 </div>
               </button>
             </div>
@@ -952,7 +1018,28 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
               {/* Biometrics */}
               <button
                 type="button"
-                onClick={() => onNavigateTab('charts')}
+                onClick={() =>
+                  openPointerModal(
+                    'Ultrasound Fetal Biometrics',
+                    latestFetalM
+                      ? `Latest prenatal scan recorded on ${latestFetalM.date} at ${latestFetalM.gestationalWeeks}w ${latestFetalM.gestationalDays}d gestation.`
+                      : 'No ultrasound biometric measurements have been logged yet.',
+                    'Standard second- and third-trimester obstetric biometry combines Biparietal Diameter (BPD), Head Circumference (HC), Abdominal Circumference (AC), and Femur Length (FL) to estimate fetal weight and track symmetric growth.',
+                    [
+                      'Enter BPD, HC, AC, and FL in millimeters from your ultrasound report',
+                      'Compare serial scans 2–4 weeks apart to evaluate growth velocity',
+                    ],
+                    'Review any biometric discrepancy or percentile drop with your OB-GYN.',
+                    'Obstetric Biometry',
+                    'Ultrasound Scan Summary',
+                    [
+                      { label: 'BPD', value: latestFetalM?.bpdMm ? `${latestFetalM.bpdMm} mm` : '—', sub: 'Biparietal Diameter' },
+                      { label: 'HC', value: latestFetalM?.hcMm ? `${latestFetalM.hcMm} mm` : '—', sub: 'Head Circumference' },
+                      { label: 'AC', value: latestFetalM?.acMm ? `${latestFetalM.acMm} mm` : '—', sub: 'Abdominal Circumference' },
+                      { label: 'FL', value: latestFetalM?.flMm ? `${latestFetalM.flMm} mm` : '—', sub: 'Femur Length' },
+                    ]
+                  )
+                }
                 className="p-4 sm:p-5 text-left flex flex-col justify-between gap-2.5 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer"
               >
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300">
@@ -1066,78 +1153,206 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
               </button>
             </div>
 
-            {/* Unified 3-Column Body */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-stone-100 dark:divide-stone-800">
-              {/* Column 1: Milk Intake & Daily Target */}
-              <div className="p-4 sm:p-5 flex flex-col justify-between gap-3">
+            {/* Unified 2x2 Interactive Grid Body (Every tile opens a detail pop-up) */}
+            <div className="grid grid-cols-2 gap-px bg-stone-100 dark:bg-stone-800">
+              {/* Quadrant 1: Milk Intake & Daily Target */}
+              <button
+                type="button"
+                onClick={() => {
+                  const totalMl = routineInsights.todayBucket.totalMl;
+                  const ebmMl = routineInsights.todayBucket.ebmMl;
+                  const formulaMl = routineInsights.todayBucket.formulaMl;
+                  const feeds = routineInsights.todayBucket.feedCount;
+                  const targetRangeText =
+                    routineInsights.milkTargetEligible &&
+                    routineInsights.targetMinMl !== null &&
+                    routineInsights.targetMaxMl !== null
+                      ? `${routineInsights.targetMinMl}–${routineInsights.targetMaxMl} ml/day`
+                      : `Starts Day ${APP_CONFIG.feeding.minMilkTargetAgeDays}`;
+
+                  openPointerModal(
+                    `Daily Milk Intake (${routineInsights.activeDateLabel})`,
+                    `Logged ${totalMl} ml across ${feeds} ${feeds === 1 ? 'feed' : 'feeds'} (${ebmMl} ml EBM, ${formulaMl} ml Formula).${
+                      routineInsights.milkTargetEligible && routineInsights.estimatedTargetMl !== null
+                        ? ` Daily weight-calibrated target is ${routineInsights.estimatedTargetMl} ml (${routineInsights.targetProgressPct ?? 0}% reached).`
+                        : ''
+                    }`,
+                    `Feeds logged within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are consolidated as a single feeding session. Daily fluid needs are calibrated using pediatric weight-based intake (${DEFAULT_MILK_FORMULA.minMlPerKg}–${DEFAULT_MILK_FORMULA.maxMlPerKg} ml/kg/day) once past Day ${APP_CONFIG.feeding.minMilkTargetAgeDays}.`,
+                    [
+                      'Offer responsive feeds on early hunger cues (rooting, lip smacking, hands to mouth)',
+                      'Track EBM and formula splits to review tolerance and daily energy consistency',
+                      'Use the Routine tab to flip through past days or check scoop preparation ratios',
+                    ],
+                    'Consult your pediatrician if daily intake drops markedly over consecutive days, wet diapers fall below 6/day, or feeding is accompanied by persistent vomiting or lethargy.',
+                    'Feeding Summary',
+                    'Daily Milk Intake',
+                    [
+                      {
+                        label: 'Total Intake',
+                        value: `${totalMl} ml`,
+                        sub: `${feeds} ${feeds === 1 ? 'feed' : 'feeds'} logged`,
+                      },
+                      {
+                        label: 'Daily Target',
+                        value:
+                          routineInsights.milkTargetEligible &&
+                          routineInsights.estimatedTargetMl !== null
+                            ? `${routineInsights.estimatedTargetMl} ml`
+                            : '—',
+                        sub:
+                          routineInsights.milkTargetEligible &&
+                          routineInsights.targetProgressPct !== null
+                            ? `${routineInsights.targetProgressPct}% · ${targetRangeText}`
+                            : targetRangeText,
+                      },
+                      {
+                        label: 'EBM (Breastmilk)',
+                        value: `${ebmMl} ml`,
+                        sub: totalMl > 0 ? `${Math.round((ebmMl / totalMl) * 100)}% of day` : '0%',
+                      },
+                      {
+                        label: 'Formula',
+                        value: `${formulaMl} ml`,
+                        sub: totalMl > 0 ? `${Math.round((formulaMl / totalMl) * 100)}% of day` : '0%',
+                      },
+                    ]
+                  );
+                }}
+                className="p-4 sm:p-5 bg-white dark:bg-stone-900 hover:bg-stone-50/90 dark:hover:bg-stone-800/50 text-left flex flex-col justify-between gap-2.5 transition-colors cursor-pointer group min-w-0"
+              >
                 <div>
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="flex items-center gap-1.5 font-semibold text-stone-600 dark:text-stone-300">
+                  <div className="flex items-center justify-between gap-1.5 text-xs">
+                    <span className="flex items-center gap-1.5 font-semibold text-stone-600 dark:text-stone-300 truncate">
                       <Droplets className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
-                      <span>Milk Intake</span>
+                      <span className="truncate">Milk Intake</span>
                     </span>
                     {routineInsights.milkTargetEligible && routineInsights.targetProgressPct !== null ? (
-                      <span className="font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
-                        {routineInsights.targetProgressPct}% of target
+                      <span className="font-mono tabular-nums text-[11px] font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
+                        {routineInsights.targetProgressPct}%
                       </span>
                     ) : (
-                      <span className="text-[11px] text-stone-400 dark:text-stone-500">
+                      <span className="text-[10px] text-stone-400 dark:text-stone-500 shrink-0">
                         {!routineInsights.milkTargetEligible
-                          ? `Targets start Day ${APP_CONFIG.feeding.minMilkTargetAgeDays}`
-                          : 'No weight target'}
+                          ? `Day ${APP_CONFIG.feeding.minMilkTargetAgeDays}+`
+                          : '—'}
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-baseline gap-2 mt-1.5">
-                    <span className="text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
+                  <div className="flex items-baseline gap-1.5 mt-1.5 flex-wrap">
+                    <span className="text-xl sm:text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white group-hover:text-sky-700 dark:group-hover:text-sky-300 transition-colors">
                       {routineInsights.todayBucket.totalMl}
-                      <span className="text-sm font-sans font-semibold text-stone-400 ml-1">ml</span>
+                      <span className="text-xs font-sans font-semibold text-stone-400 ml-0.5">ml</span>
                     </span>
                     {routineInsights.milkTargetEligible && routineInsights.estimatedTargetMl !== null && (
-                      <span className="text-xs font-mono tabular-nums text-stone-500 dark:text-stone-400">
-                        / {routineInsights.estimatedTargetMl} ml
+                      <span className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400">
+                        / {routineInsights.estimatedTargetMl}
                       </span>
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5 text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400">
-                    <span>EBM {routineInsights.todayBucket.ebmMl} ml</span>
-                    <span aria-hidden="true">·</span>
-                    <span>Formula {routineInsights.todayBucket.formulaMl} ml</span>
+                  <div className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1 truncate">
+                    EBM {routineInsights.todayBucket.ebmMl} · Form {routineInsights.todayBucket.formulaMl}
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="w-full h-2 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
+                  <div className="w-full h-1.5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
                     <div
                       className="h-full bg-linear-to-r from-emerald-500 to-sky-500 rounded-full transition-all duration-300"
                       style={{ width: `${milkProgressBarPct}%` }}
                     />
                   </div>
-                  <div className="text-[11px] font-mono tabular-nums text-stone-400 dark:text-stone-500">
-                    {routineInsights.milkTargetEligible &&
-                    routineInsights.targetMinMl !== null &&
-                    routineInsights.targetMaxMl !== null
-                      ? `Range ${routineInsights.targetMinMl}–${routineInsights.targetMaxMl} ml`
-                      : routineInsights.avgMlPerFeed !== null
-                        ? `Avg ${routineInsights.avgMlPerFeed} ml per feed`
-                        : 'Log feeds to track daily intake'}
+                  <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-stone-400 dark:text-stone-500 gap-1">
+                    <span className="truncate">
+                      {routineInsights.milkTargetEligible &&
+                      routineInsights.targetMinMl !== null &&
+                      routineInsights.targetMaxMl !== null
+                        ? `${routineInsights.targetMinMl}–${routineInsights.targetMaxMl} ml`
+                        : `${routineInsights.todayBucket.feedCount} feeds`}
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 shrink-0 text-stone-300 dark:text-stone-600 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors" />
                   </div>
                 </div>
-              </div>
+              </button>
 
-              {/* Column 2: Next Feed & Cadence */}
-              <div className="p-4 sm:p-5 flex flex-col justify-between gap-3">
+              {/* Quadrant 2: Next Feed & Cadence */}
+              <button
+                type="button"
+                onClick={() => {
+                  const statusLabel = nextFeedRec
+                    ? nextFeedRec.isDue
+                      ? 'Due now'
+                      : nextFeedDeltaMin !== null && nextFeedDeltaMin > 0
+                        ? `In ${formatCountdownMin(nextFeedDeltaMin)}`
+                        : nextFeedRec.isTomorrow
+                          ? 'Scheduled tomorrow'
+                          : 'Upcoming'
+                    : 'No feed logged yet';
+
+                  const activeAvgGap = focusIntervalBucket?.feedStats
+                    ? formatHoursHm(focusIntervalBucket.feedStats.mean)
+                    : intervalSummary.latestFeedIntervalHours !== null
+                      ? formatHoursHm(intervalSummary.latestFeedIntervalHours)
+                      : '—';
+
+                  openPointerModal(
+                    'Next Feed & Feeding Rhythm',
+                    nextFeedRec
+                      ? `Recommended next feed at ${nextFeedRec.recommendedTime} (${statusLabel})${
+                          nextFeedRec.recommendedMl !== null ? ` with an estimated ${nextFeedRec.recommendedMl} ml` : ''
+                        }, based on the last feed at ${nextFeedRec.lastFeedTime} (${nextFeedRec.lastFeedMl} ml) and your baby's feeding cadence.`
+                      : 'Log a feed in the Routine tab to compute your baby’s next recommended feed window and cadence.',
+                    `Timing adapts to both your baby's observed feed gap and daily feeding schedule (~${DEFAULT_MILK_FORMULA.feedsPerDay} feeds/day). Separate logs within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are grouped as one feeding session so top-ups do not distort intervals.`,
+                    [
+                      'Watch for early hunger cues even if slightly ahead of the suggested clock time',
+                      'Top-up bottles within 60 minutes are automatically counted as the same feed',
+                      'Review the Milk Preparation Reference in the Routine tab for exact scoop-to-water ratios',
+                    ],
+                    'If your newborn sleeps beyond 4 hours without feeding in the early weeks, or shows weak sucking and low energy, check in with your pediatrician.',
+                    'Feeding Schedule',
+                    'Next Feed & Cadence',
+                    [
+                      {
+                        label: 'Recommended Time',
+                        value: nextFeedRec ? nextFeedRec.recommendedTime : '—',
+                        sub: statusLabel,
+                      },
+                      {
+                        label: 'Suggested Volume',
+                        value:
+                          nextFeedRec?.recommendedMl !== null &&
+                          nextFeedRec?.recommendedMl !== undefined
+                            ? `~${nextFeedRec.recommendedMl} ml`
+                            : '—',
+                        sub: 'Calibrated to target & rhythm',
+                      },
+                      {
+                        label: 'Last Feed',
+                        value: nextFeedRec ? nextFeedRec.lastFeedTime : '—',
+                        sub: nextFeedRec ? `${nextFeedRec.lastFeedMl} ml` : 'No recent feed',
+                      },
+                      {
+                        label: 'Avg Feed Gap',
+                        value: activeAvgGap,
+                        sub: focusIntervalBucket?.feedStats
+                          ? `${formatHoursHm(focusIntervalBucket.feedStats.min)}–${formatHoursHm(focusIntervalBucket.feedStats.max)} range`
+                          : 'Latest interval',
+                      },
+                    ]
+                  );
+                }}
+                className="p-4 sm:p-5 bg-white dark:bg-stone-900 hover:bg-stone-50/90 dark:hover:bg-stone-800/50 text-left flex flex-col justify-between gap-2.5 transition-colors cursor-pointer group min-w-0"
+              >
                 <div>
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="flex items-center gap-1.5 font-semibold text-stone-600 dark:text-stone-300">
+                  <div className="flex items-center justify-between gap-1.5 text-xs">
+                    <span className="flex items-center gap-1.5 font-semibold text-stone-600 dark:text-stone-300 truncate">
                       <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span>Next Feed &amp; Rhythm</span>
+                      <span className="truncate">Next Feed</span>
                     </span>
                     {nextFeedRec && (
                       <span
-                        className={`font-mono tabular-nums text-[11px] font-bold ${
+                        className={`font-mono tabular-nums text-[11px] font-bold shrink-0 ${
                           nextFeedRec.isDue
                             ? 'text-amber-700 dark:text-amber-400'
                             : 'text-emerald-700 dark:text-emerald-400'
@@ -1149,34 +1364,33 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                             ? `in ${formatCountdownMin(nextFeedDeltaMin)}`
                             : nextFeedRec.isTomorrow
                               ? 'Tomorrow'
-                              : 'Scheduled'}
+                              : 'Soon'}
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-baseline gap-2 mt-1.5">
-                    <span className="text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
+                  <div className="flex items-baseline gap-1.5 mt-1.5 flex-wrap">
+                    <span className="text-xl sm:text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors">
                       {nextFeedRec ? nextFeedRec.recommendedTime : '—'}
                     </span>
                     {nextFeedRec?.recommendedMl !== null && nextFeedRec?.recommendedMl !== undefined && (
-                      <span className="text-xs font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
+                      <span className="text-[11px] font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
                         ~{nextFeedRec.recommendedMl} ml
                       </span>
                     )}
                   </div>
 
-                  <div className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1.5 truncate">
+                  <div className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1 truncate">
                     {nextFeedRec
-                      ? `Last feed ${nextFeedRec.lastFeedTime} (${nextFeedRec.lastFeedMl} ml)`
-                      : 'No recent feed logged'}
+                      ? `Last ${nextFeedRec.lastFeedTime} (${nextFeedRec.lastFeedMl} ml)`
+                      : 'No recent feed'}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 pt-2 border-t border-stone-100 dark:border-stone-800">
-                  <Timer className="w-3.5 h-3.5 text-stone-400 shrink-0" />
-                  <span>
-                    Avg gap:{' '}
-                    <strong className="text-stone-800 dark:text-stone-200">
+                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-stone-400 dark:text-stone-500 gap-1">
+                  <span className="truncate">
+                    Gap:{' '}
+                    <strong className="text-stone-700 dark:text-stone-300">
                       {focusIntervalBucket?.feedStats
                         ? formatHoursHm(focusIntervalBucket.feedStats.mean)
                         : intervalSummary.latestFeedIntervalHours !== null
@@ -1184,56 +1398,208 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                           : '—'}
                     </strong>
                   </span>
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0 text-stone-300 dark:text-stone-600 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors" />
                 </div>
-              </div>
+              </button>
 
-              {/* Column 3: Diaper Output & Hydration */}
-              <div className="p-4 sm:p-5 flex flex-col justify-between gap-3">
+              {/* Quadrant 3: Diaper Output & Hydration */}
+              <button
+                type="button"
+                onClick={() => {
+                  const wet = routineInsights.todayBucket.wetDiapers;
+                  const mixed = routineInsights.todayBucket.mixedDiapers;
+                  const dirty = routineInsights.todayBucket.dirtyDiapers;
+                  const total = routineInsights.todayBucket.totalDiapers;
+                  const diaperGap = focusIntervalBucket?.diaperStats
+                    ? formatHoursHm(focusIntervalBucket.diaperStats.mean)
+                    : intervalSummary.latestDiaperIntervalHours !== null
+                      ? formatHoursHm(intervalSummary.latestDiaperIntervalHours)
+                      : '—';
+
+                  openPointerModal(
+                    `Diaper Output & Hydration (${routineInsights.activeDateLabel})`,
+                    `Recorded ${total} ${total === 1 ? 'change' : 'changes'} (${wet} wet, ${mixed} mixed, ${dirty} dirty). Combined wet + mixed count is ${wetPlusMixed} against the ≥${hydrationBenchmark}/day hydration benchmark.`,
+                    `Consistent wet diapers (≥${hydrationBenchmark} pale-yellow wet or mixed diapers per 24 hours once milk intake is established) is one of the most reliable bedside indicators of healthy infant hydration and kidney perfusion.`,
+                    [
+                      'Check diaper weight and urine color (pale yellow indicates strong hydration)',
+                      'Log wet, mixed, and dirty diapers separately to monitor bowel frequency changes',
+                      'Use barrier ointment promptly during frequent stool periods to protect skin',
+                    ],
+                    'Contact your pediatrician if wet diapers drop below 6 in 24 hours, urine appears dark/concentrated or shows brick-red urate crystals past day 5, or stools are white/chalky or contain blood.',
+                    'Hydration Tracker',
+                    'Diaper Output Summary',
+                    [
+                      {
+                        label: 'Hydration (Wet+Mixed)',
+                        value: `${wetPlusMixed} / ${hydrationBenchmark}`,
+                        sub: wetPlusMixed >= hydrationBenchmark ? 'On track' : `Goal ≥${hydrationBenchmark}/day`,
+                      },
+                      {
+                        label: 'Total Changes',
+                        value: `${total}`,
+                        sub: `Wet ${wet} · Mix ${mixed} · Dirty ${dirty}`,
+                      },
+                      {
+                        label: 'Last Diaper',
+                        value: lastDiaperSummary ? lastDiaperSummary.lastDiaperTime : '—',
+                        sub: lastDiaperSummary
+                          ? `${lastDiaperSummary.diaperLabel}${
+                              lastDiaperSummary.elapsedSinceLastLabel
+                                ? ` (${lastDiaperSummary.elapsedSinceLastLabel} ago)`
+                                : ''
+                            }`
+                          : 'No diaper logged',
+                      },
+                      {
+                        label: 'Avg Change Gap',
+                        value: diaperGap,
+                        sub: focusIntervalBucket?.diaperStats
+                          ? `${formatHoursHm(focusIntervalBucket.diaperStats.min)}–${formatHoursHm(focusIntervalBucket.diaperStats.max)} range`
+                          : 'Latest interval',
+                      },
+                    ]
+                  );
+                }}
+                className="p-4 sm:p-5 bg-white dark:bg-stone-900 hover:bg-stone-50/90 dark:hover:bg-stone-800/50 text-left flex flex-col justify-between gap-2.5 transition-colors cursor-pointer group min-w-0"
+              >
                 <div>
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="flex items-center gap-1.5 font-semibold text-stone-600 dark:text-stone-300">
+                  <div className="flex items-center justify-between gap-1.5 text-xs">
+                    <span className="flex items-center gap-1.5 font-semibold text-stone-600 dark:text-stone-300 truncate">
                       <Baby className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                      <span>Diaper Output</span>
+                      <span className="truncate">Diapers</span>
                     </span>
                     <span
-                      className={`font-mono tabular-nums text-[11px] font-bold ${
+                      className={`font-mono tabular-nums text-[11px] font-bold shrink-0 ${
                         wetPlusMixed >= hydrationBenchmark
                           ? 'text-emerald-700 dark:text-emerald-400'
                           : 'text-stone-500 dark:text-stone-400'
                       }`}
                     >
-                      {wetPlusMixed}/{hydrationBenchmark} wet+mixed
+                      {wetPlusMixed}/{hydrationBenchmark}
                     </span>
                   </div>
 
-                  <div className="flex items-baseline gap-2 mt-1.5">
-                    <span className="text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
+                  <div className="flex items-baseline gap-1.5 mt-1.5 flex-wrap">
+                    <span className="text-xl sm:text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors">
                       {routineInsights.todayBucket.totalDiapers}
                     </span>
-                    <span className="text-xs text-stone-500 dark:text-stone-400 font-medium">
-                      changes · {wetPlusMixed >= hydrationBenchmark ? 'Hydration on track' : `Goal ≥${hydrationBenchmark}`}
+                    <span className="text-[11px] text-stone-500 dark:text-stone-400 font-medium truncate">
+                      {wetPlusMixed >= hydrationBenchmark ? 'Hydrated' : `Goal ≥${hydrationBenchmark}`}
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5 text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400">
-                    <span>Wet {routineInsights.todayBucket.wetDiapers}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>Mixed {routineInsights.todayBucket.mixedDiapers}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>Dirty {routineInsights.todayBucket.dirtyDiapers}</span>
+                  <div className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1 truncate">
+                    W {routineInsights.todayBucket.wetDiapers} · M {routineInsights.todayBucket.mixedDiapers} · D{' '}
+                    {routineInsights.todayBucket.dirtyDiapers}
                   </div>
                 </div>
 
-                <div className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 pt-2 border-t border-stone-100 dark:border-stone-800 truncate">
-                  {lastDiaperSummary
-                    ? `Last: ${lastDiaperSummary.lastDiaperTime} · ${lastDiaperSummary.diaperLabel}${
-                        lastDiaperSummary.elapsedSinceLastLabel
-                          ? ` (${lastDiaperSummary.elapsedSinceLastLabel} ago)`
-                          : ''
-                      }`
-                    : 'No diaper logged yet'}
+                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-stone-400 dark:text-stone-500 gap-1">
+                  <span className="truncate">
+                    {lastDiaperSummary
+                      ? `Last ${lastDiaperSummary.lastDiaperTime} · ${lastDiaperSummary.diaperLabel}`
+                      : 'No diaper logged'}
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0 text-stone-300 dark:text-stone-600 group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors" />
                 </div>
-              </div>
+              </button>
+
+              {/* Quadrant 4: 7-Day Trend & Feed Averages */}
+              <button
+                type="button"
+                onClick={() => {
+                  const sevenDayAvg = routineInsights.sevenDayAvgMl;
+                  const avgPerFeed = routineInsights.avgMlPerFeed;
+                  const activeFeedGap = focusIntervalBucket?.feedStats
+                    ? formatHoursHm(focusIntervalBucket.feedStats.mean)
+                    : intervalSummary.latestFeedIntervalHours !== null
+                      ? formatHoursHm(intervalSummary.latestFeedIntervalHours)
+                      : '—';
+                  const activeDiaperGap = focusIntervalBucket?.diaperStats
+                    ? formatHoursHm(focusIntervalBucket.diaperStats.mean)
+                    : intervalSummary.latestDiaperIntervalHours !== null
+                      ? formatHoursHm(intervalSummary.latestDiaperIntervalHours)
+                      : '—';
+
+                  openPointerModal(
+                    '7-Day Intake Trend & Cadence',
+                    sevenDayAvg !== null
+                      ? `Rolling 7-day average milk intake is ${sevenDayAvg} ml/day${
+                          avgPerFeed !== null ? ` with an average of ${avgPerFeed} ml per feed` : ''
+                        }. Daily volumes naturally fluctuate by 10–15% around growth spurts and sleep consolidation.`
+                      : 'Continue logging feeds across several days to build your rolling 7-day intake and cadence baseline.',
+                    'Evaluating a 7-day rolling intake average smooths out single-day variations (such as cluster-feeding days or post-vaccination sleepy days) and gives pediatricians a clearer view of sustained caloric intake.',
+                    [
+                      'Compare the 7-day daily average against weight gain velocity on the Growth tab',
+                      'Notice whether larger average feed sizes naturally lengthen the gap between feeds',
+                      'Remember that feeds logged within 60 minutes are grouped as one feeding session',
+                    ],
+                    'Share your 7-day feeding summary with your pediatrician if weekly intake trends steadily downward or weight gain stalls.',
+                    '7-Day Analytics',
+                    'Feeding & Routine Trends',
+                    [
+                      {
+                        label: '7-Day Avg / Day',
+                        value: sevenDayAvg !== null ? `${sevenDayAvg} ml` : '—',
+                        sub: 'Rolling daily milk',
+                      },
+                      {
+                        label: 'Avg Per Feed',
+                        value: avgPerFeed !== null ? `${avgPerFeed} ml` : '—',
+                        sub: `${routineInsights.todayBucket.feedCount} feeds on ${routineInsights.activeDateLabel}`,
+                      },
+                      {
+                        label: 'Avg Feed Gap',
+                        value: activeFeedGap,
+                        sub: 'Between feed sessions',
+                      },
+                      {
+                        label: 'Avg Diaper Gap',
+                        value: activeDiaperGap,
+                        sub: 'Between diaper changes',
+                      },
+                    ]
+                  );
+                }}
+                className="p-4 sm:p-5 bg-white dark:bg-stone-900 hover:bg-stone-50/90 dark:hover:bg-stone-800/50 text-left flex flex-col justify-between gap-2.5 transition-colors cursor-pointer group min-w-0"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-1.5 text-xs">
+                    <span className="flex items-center gap-1.5 font-semibold text-stone-600 dark:text-stone-300 truncate">
+                      <Timer className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+                      <span className="truncate">7D Rhythm</span>
+                    </span>
+                    <span className="font-mono tabular-nums text-[11px] font-bold text-teal-700 dark:text-teal-400 shrink-0">
+                      {routineInsights.avgMlPerFeed !== null
+                        ? `${routineInsights.avgMlPerFeed} ml/f`
+                        : '—'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-baseline gap-1.5 mt-1.5 flex-wrap">
+                    <span className="text-xl sm:text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors">
+                      {routineInsights.sevenDayAvgMl !== null ? routineInsights.sevenDayAvgMl : '—'}
+                      {routineInsights.sevenDayAvgMl !== null && (
+                        <span className="text-xs font-sans font-semibold text-stone-400 ml-0.5">
+                          ml/d
+                        </span>
+                      )}
+                    </span>
+                  </div>
+
+                  <div className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1 truncate">
+                    7-day rolling daily avg
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-stone-400 dark:text-stone-500 gap-1">
+                  <span className="truncate">
+                    {routineInsights.todayBucket.feedCount} feeds · {routineInsights.todayBucket.totalDiapers}{' '}
+                    diapers
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0 text-stone-300 dark:text-stone-600 group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors" />
+                </div>
+              </button>
             </div>
 
             {/* Concise Footer Strip */}

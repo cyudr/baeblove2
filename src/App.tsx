@@ -213,6 +213,8 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
             onOpenLogModal={openNewLogModal}
             onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
             onOpenProfileModal={openNewProfileModal}
+            onEditBabyMeasurement={openEditBabyMeasurementModal}
+            onEditFetalMeasurement={openEditFetalMeasurementModal}
             initialEditRecord={editingGrowthRecord}
             onClearInitialEdit={() => setEditingGrowthRecord(null)}
           />

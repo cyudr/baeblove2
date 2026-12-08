@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { UnitConverter } from '../../data/growthStandards';
+import { calculatePercentile, UnitConverter } from '../../data/growthStandards';
 import {
   classifyTemperature,
   doesRecordMatchProfile,
@@ -9,14 +9,19 @@ import {
   mergeProfileGrowthMeasurements,
   normalizeRoutineTimeHHMM,
 } from '../../utils/careInterpreter';
-import { formatAgeFromBirthDate } from '../../utils/ageCalculator';
+import {
+  DAYS_PER_MONTH,
+  computeExactAgeFromBirth,
+  formatAdaptiveAgeFromDays,
+  formatAgeFromBirthDate,
+} from '../../utils/ageCalculator';
 import { InteractiveGrowthChart } from '../charts/InteractiveGrowthChart';
 import { FetalBiometricsChart } from '../charts/FetalBiometricsChart';
 import { GrowthSecondaryCharts } from '../charts/GrowthSecondaryCharts';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { AskGeminiModal } from '../modals/AskGeminiModal';
 import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
-import type { BabyMeasurement, GrowthRecord } from '../../types';
+import type { BabyMeasurement, FetalMeasurement, GrowthRecord } from '../../types';
 import {
   Scale,
   Ruler,
@@ -32,6 +37,8 @@ import {
   Lock,
   ChevronDown,
   AlertTriangle,
+  Baby,
+  HeartPulse,
 } from 'lucide-react';
 
 function getCurrentDateStr(): string {
@@ -78,14 +85,23 @@ interface GrowthTabViewProps {
   onOpenLogModal: () => void;
   onOpenFormulaModal: () => void;
   onOpenProfileModal?: () => void;
+  onEditBabyMeasurement?: (measurement: BabyMeasurement) => void;
+  onEditFetalMeasurement?: (measurement: FetalMeasurement) => void;
   initialEditRecord?: GrowthRecord | null;
   onClearInitialEdit?: () => void;
 }
+
+type PendingAuthEdit =
+  | { kind: 'growth'; record: GrowthRecord }
+  | { kind: 'baby'; record: BabyMeasurement }
+  | { kind: 'fetal'; record: FetalMeasurement };
 
 export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   onOpenLogModal,
   onOpenFormulaModal,
   onOpenProfileModal,
+  onEditBabyMeasurement,
+  onEditFetalMeasurement,
   initialEditRecord = null,
   onClearInitialEdit,
 }) => {
@@ -98,6 +114,8 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     addGrowthRecord,
     editGrowthRecord,
     removeGrowthRecord,
+    deleteBabyMeasurement,
+    deleteFetalMeasurement,
     isEditUnlocked,
   } = useApp();
 
@@ -117,7 +135,8 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   const [isSavingGrowth, setIsSavingGrowth] = useState(false);
 
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
-  const [pendingAuthRecord, setPendingAuthRecord] = useState<GrowthRecord | null>(null);
+  const [pendingClinicalDeleteKey, setPendingClinicalDeleteKey] = useState<string | null>(null);
+  const [pendingAuthEdit, setPendingAuthEdit] = useState<PendingAuthEdit | null>(null);
   const [isAskGeminiOpen, setIsAskGeminiOpen] = useState(false);
   const [isLogCardExpanded, setIsLogCardExpanded] = useState(false);
 
@@ -308,7 +327,23 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
       applyEditGrowth(row);
       return;
     }
-    setPendingAuthRecord(row);
+    setPendingAuthEdit({ kind: 'growth', record: row });
+  };
+
+  const requestEditBabyMeasurement = (m: BabyMeasurement) => {
+    if (isEditUnlocked) {
+      onEditBabyMeasurement?.(m);
+      return;
+    }
+    setPendingAuthEdit({ kind: 'baby', record: m });
+  };
+
+  const requestEditFetalMeasurement = (m: FetalMeasurement) => {
+    if (isEditUnlocked) {
+      onEditFetalMeasurement?.(m);
+      return;
+    }
+    setPendingAuthEdit({ kind: 'fetal', record: m });
   };
 
   const handleSaveGrowth = async (e: React.FormEvent) => {
@@ -879,7 +914,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
         </div>
       )}
 
-      {/* Secondary Compact Charts: Length, Cranial, BMI & Temperature */}
+      {/* Secondary Compact Charts: Length, BMI, Temperature & Cranial */}
       <GrowthSecondaryCharts
         profile={activeProfile}
         babyMeasurements={mergedBabyMeasurements}
@@ -890,6 +925,262 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
         unitSystem={unitSystem}
         onOpenLogModal={activeProfile ? onOpenLogModal : undefined}
       />
+
+      {/* Clinical Measurement Logs & Visit History */}
+      {activeProfile && (
+        <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+          <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              {activeProfile.type === 'baby' ? (
+                <Baby className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              ) : (
+                <HeartPulse className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              )}
+              <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider truncate">
+                Clinical Measurement Logs &amp; Visit History (
+                {activeProfile.type === 'baby'
+                  ? activeBabyMeasurements.length
+                  : activeFetalMeasurements.length}
+                )
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenLogModal}
+              className="text-xs font-semibold text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white hover:underline flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{activeProfile.type === 'baby' ? 'Add Checkup' : 'Add Ultrasound'}</span>
+            </button>
+          </div>
+
+          {activeProfile.type === 'baby' ? (
+            activeBabyMeasurements.length === 0 ? (
+              <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
+                No pediatric checkups recorded yet for {activeProfile.name}.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[11px] font-semibold">
+                      <th className="py-3 px-4">Date</th>
+                      <th className="py-3 px-4">Logged By</th>
+                      <th className="py-3 px-4">Age</th>
+                      <th className="py-3 px-4">Weight</th>
+                      <th className="py-3 px-4">Weight %ile</th>
+                      <th className="py-3 px-4">Length</th>
+                      <th className="py-3 px-4">Head Circ.</th>
+                      <th className="py-3 px-4">Notes &amp; Observations</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
+                    {activeBabyMeasurements.map((m) => {
+                      const exactAge = computeExactAgeFromBirth(activeProfile.dateOfEvent, m.date);
+                      const exactMonths = exactAge ? exactAge.exactMonths : m.ageInMonths;
+                      const exactDays = exactAge
+                        ? exactAge.totalDays
+                        : m.ageInDays ?? m.ageInMonths * DAYS_PER_MONTH;
+                      const ageLabel = formatAdaptiveAgeFromDays(exactDays, {
+                        birthDateStr: activeProfile.dateOfEvent,
+                        recordDateStr: m.date,
+                      });
+                      const weightPct = m.weightKg
+                        ? calculatePercentile(m.weightKg, exactMonths, 'weight', activeProfile.gender)
+                        : null;
+                      const deleteKey = `baby-m-${m.id}`;
+
+                      return (
+                        <tr
+                          key={m.id}
+                          className="hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors"
+                        >
+                          <td className="py-3.5 px-4 font-bold text-stone-900 dark:text-white whitespace-nowrap">
+                            {m.date}
+                            {m.pediatricianVisit && (
+                              <span className="block text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                                Well-child check
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">{m.loggedBy || '—'}</td>
+                          <td className="py-3.5 px-4 whitespace-nowrap font-mono">{ageLabel}</td>
+                          <td className="py-3.5 px-4 font-mono font-bold whitespace-nowrap">
+                            {m.weightKg ? UnitConverter.formatWeight(m.weightKg, unitSystem) : '—'}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            {weightPct ? (
+                              <span className="font-bold text-emerald-800 dark:text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-100/70 dark:bg-emerald-950/70 border border-emerald-200/60 dark:border-emerald-800/60">
+                                {weightPct.percentile}th %ile
+                              </span>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 font-mono whitespace-nowrap">
+                            {m.lengthCm ? UnitConverter.formatLength(m.lengthCm, unitSystem) : '—'}
+                          </td>
+                          <td className="py-3.5 px-4 font-mono whitespace-nowrap">
+                            {m.headCircumferenceCm
+                              ? UnitConverter.formatLength(m.headCircumferenceCm, unitSystem)
+                              : '—'}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <RemarkTooltipCell remark={m.notes} label="Notes" />
+                          </td>
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              {onEditBabyMeasurement && (
+                                <button
+                                  type="button"
+                                  onClick={() => requestEditBabyMeasurement(m)}
+                                  className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                                  title="Authenticate with bae_Key to edit measurement"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                              {pendingClinicalDeleteKey === deleteKey ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setPendingClinicalDeleteKey(null);
+                                    deleteBabyMeasurement(m.id);
+                                  }}
+                                  className="px-2 py-1 text-[10px] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
+                                >
+                                  Confirm
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setPendingClinicalDeleteKey(deleteKey)}
+                                  className="p-1.5 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                  title="Delete pediatric checkup"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )
+          ) : activeFetalMeasurements.length === 0 ? (
+            <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
+              No ultrasound scans logged yet for {activeProfile.name}.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[11px] font-semibold">
+                    <th className="py-3 px-4">Date</th>
+                    <th className="py-3 px-4">Logged By</th>
+                    <th className="py-3 px-4">Gestational Age</th>
+                    <th className="py-3 px-4">EFW (Weight)</th>
+                    <th className="py-3 px-4">BPD</th>
+                    <th className="py-3 px-4">HC</th>
+                    <th className="py-3 px-4">AC</th>
+                    <th className="py-3 px-4">FL</th>
+                    <th className="py-3 px-4">Fundal Ht.</th>
+                    <th className="py-3 px-4">Maternal Wt.</th>
+                    <th className="py-3 px-4">Clinic / Notes</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
+                  {activeFetalMeasurements.map((m) => {
+                    const deleteKey = `fetal-m-${m.id}`;
+                    return (
+                      <tr
+                        key={m.id}
+                        className="hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors"
+                      >
+                        <td className="py-3.5 px-4 font-bold text-stone-900 dark:text-white whitespace-nowrap">
+                          {m.date}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap">{m.loggedBy || '—'}</td>
+                        <td className="py-3.5 px-4 whitespace-nowrap font-mono font-bold text-amber-900 dark:text-amber-400">
+                          {m.gestationalWeeks}w {m.gestationalDays}d
+                        </td>
+                        <td className="py-3.5 px-4 font-mono font-bold text-emerald-800 dark:text-emerald-400 whitespace-nowrap">
+                          {m.efwGrams ? UnitConverter.formatFetalWeight(m.efwGrams, unitSystem) : '—'}
+                        </td>
+                        <td className="py-3.5 px-4 font-mono whitespace-nowrap">
+                          {m.bpdMm ? `${m.bpdMm} mm` : '—'}
+                        </td>
+                        <td className="py-3.5 px-4 font-mono whitespace-nowrap">
+                          {m.hcMm ? `${m.hcMm} mm` : '—'}
+                        </td>
+                        <td className="py-3.5 px-4 font-mono whitespace-nowrap">
+                          {m.acMm ? `${m.acMm} mm` : '—'}
+                        </td>
+                        <td className="py-3.5 px-4 font-mono whitespace-nowrap">
+                          {m.flMm ? `${m.flMm} mm` : '—'}
+                        </td>
+                        <td className="py-3.5 px-4 font-mono whitespace-nowrap">
+                          {m.fundalHeightCm ? `${m.fundalHeightCm} cm` : '—'}
+                        </td>
+                        <td className="py-3.5 px-4 font-mono whitespace-nowrap">
+                          {m.maternalWeightKg
+                            ? unitSystem === 'metric'
+                              ? `${m.maternalWeightKg} kg`
+                              : `${(m.maternalWeightKg * 2.20462).toFixed(1)} lb`
+                            : '—'}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <RemarkTooltipCell remark={m.notes || m.scanLocation} label="Clinic / Notes" />
+                        </td>
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1">
+                            {onEditFetalMeasurement && (
+                              <button
+                                type="button"
+                                onClick={() => requestEditFetalMeasurement(m)}
+                                className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                                title="Authenticate with bae_Key to edit ultrasound record"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {pendingClinicalDeleteKey === deleteKey ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPendingClinicalDeleteKey(null);
+                                  deleteFetalMeasurement(m.id);
+                                }}
+                                className="px-2 py-1 text-[10px] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
+                              >
+                                Confirm
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setPendingClinicalDeleteKey(deleteKey)}
+                                className="p-1.5 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                title="Delete ultrasound scan"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Logged Daily Growth Table */}
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
@@ -1037,21 +1328,36 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
         )}
       </div>
 
-      {/* bae_Key Authentication Modal for Editing Growth Entries */}
+      {/* bae_Key Authentication Modal for Editing Growth & Clinical Entries */}
       <EditAuthModal
-        isOpen={Boolean(pendingAuthRecord)}
-        title="Authenticate to Edit Growth Entry"
-        description={
-          pendingAuthRecord
-            ? `Enter your bae_Key passkey to edit growth record #${pendingAuthRecord.id} (${getGrowthRecordDate(pendingAuthRecord)}).`
-            : undefined
+        isOpen={Boolean(pendingAuthEdit)}
+        title={
+          pendingAuthEdit?.kind === 'baby'
+            ? 'Authenticate to Edit Clinical Checkup'
+            : pendingAuthEdit?.kind === 'fetal'
+              ? 'Authenticate to Edit Ultrasound Scan'
+              : 'Authenticate to Edit Growth Entry'
         }
-        onClose={() => setPendingAuthRecord(null)}
+        description={
+          pendingAuthEdit?.kind === 'growth'
+            ? `Enter your bae_Key passkey to edit growth record #${pendingAuthEdit.record.id} (${getGrowthRecordDate(pendingAuthEdit.record)}).`
+            : pendingAuthEdit?.kind === 'baby'
+              ? `Enter your bae_Key passkey to edit pediatric checkup on ${pendingAuthEdit.record.date}.`
+              : pendingAuthEdit?.kind === 'fetal'
+                ? `Enter your bae_Key passkey to edit ultrasound scan on ${pendingAuthEdit.record.date}.`
+                : undefined
+        }
+        onClose={() => setPendingAuthEdit(null)}
         onAuthenticated={() => {
-          if (pendingAuthRecord) {
-            const target = pendingAuthRecord;
-            setPendingAuthRecord(null);
-            applyEditGrowth(target);
+          if (!pendingAuthEdit) return;
+          const target = pendingAuthEdit;
+          setPendingAuthEdit(null);
+          if (target.kind === 'growth') {
+            applyEditGrowth(target.record);
+          } else if (target.kind === 'baby') {
+            onEditBabyMeasurement?.(target.record);
+          } else if (target.kind === 'fetal') {
+            onEditFetalMeasurement?.(target.record);
           }
         }}
       />
