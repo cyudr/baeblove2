@@ -20,7 +20,7 @@
  *   9. AI Assistant & Mass Import      (`APP_CONFIG.ai`)
  */
 
-import type { FormulaSettings, MilkFreshnessConfig, UnitSystem } from './types';
+import type { FormulaSettings, MilkFreshnessConfig, ThemePreference, UnitSystem } from './types';
 
 // ----------------------------------------------------------------------------
 // Shared Configuration Types
@@ -68,6 +68,18 @@ export const APP_CONFIG = {
   ui: {
     /** Default measurement display system ('metric' = kg/cm/°C, 'imperial' = lb/in/°F). */
     defaultUnitSystem: 'metric' as UnitSystem,
+
+    /** Default theme preference ('auto' follows local time schedule). */
+    defaultThemePreference: 'auto' as ThemePreference,
+
+    /** Browser cache & cookie storage keys for all Settings → Preferences tab configuration. */
+    preferencesCache: {
+      storageKey: 'bae_preferences_v1',
+      cookieName: 'bae_preferences_v1',
+      /** Session storage keys to keep the current tab across automatic page refreshes. */
+      sessionTabKey: 'bae_active_tab_v1',
+      sessionSettingsSubTabKey: 'bae_settings_subtab_v1',
+    },
 
     /** Local clock schedule for automatic Light / Dark theme switching. */
     themeSchedule: {
@@ -121,6 +133,19 @@ export const APP_CONFIG = {
       /** Combined (overall × figure) SVG figure scale clamp bounds. */
       effectiveFigureMinScale: 0.7,
       effectiveFigureMaxScale: 1.55,
+    },
+
+    /** Persistent page auto-refresh configuration (default 30 minutes, saved in browser cache). */
+    autoRefresh: {
+      defaultEnabled: true,
+      defaultIntervalMinutes: 30,
+      minMinutes: 1,
+      maxMinutes: 1440,
+      presetsMinutes: [5, 10, 15, 30, 60, 120] as const,
+      /** Polling cadence (ms) to check if the scheduled reload time has elapsed. */
+      checkIntervalMs: 10_000,
+      /** Brief defer window (ms) if the user is actively typing in an input field. */
+      typingDeferMs: 15_000,
     },
   },
 

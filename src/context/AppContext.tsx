@@ -10,6 +10,7 @@ import {
   LoveNote,
   FormulaSettings,
   ThemeMode,
+  ThemePreference,
   GrowthRecord,
   NewGrowthRecordInput,
   RoutineRecord,
@@ -21,6 +22,8 @@ import {
   BreastfeedingScheduleSettings,
   MilkFreshnessConfig,
   DisplayZoomSettings,
+  AutoRefreshSettings,
+  BrowserPreferencesCache,
 } from '../types';
 import { APP_CONFIG } from '../appConfig';
 import { getJSONCookie, setJSONCookie } from '../utils/cookieUtils';
@@ -108,6 +111,8 @@ interface AppContextType {
   getAttachedFetalLoveNotes: (babyProfileId: string) => LoveNote[];
 
   theme: ThemeMode;
+  themePreference: ThemePreference;
+  setThemePreference: (pref: ThemePreference) => void;
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
   systemOrTimeTheme: ThemeMode;
@@ -119,6 +124,11 @@ interface AppContextType {
   displayZoom: DisplayZoomSettings;
   updateDisplayZoom: (updates: Partial<DisplayZoomSettings>) => void;
   resetDisplayZoom: () => void;
+
+  autoRefresh: AutoRefreshSettings;
+  updateAutoRefresh: (updates: Partial<AutoRefreshSettings>) => void;
+  nextAutoRefreshAt: number | null;
+  resetPreferencesToDefaults: () => void;
 
   formulaSettings: FormulaSettings;
   updateFormulaSettings: (updates: Partial<FormulaSettings>) => void;
@@ -350,22 +360,123 @@ function mergeMilkFreshnessConfig(
   };
 }
 
+function sanitizeZoomSettings(
+  raw: Partial<DisplayZoomSettings> | null | undefined
+): DisplayZoomSettings {
+  const {
+    defaultOverallPct,
+    defaultWordPct,
+    defaultFigurePct,
+    minPct,
+    maxPct,
+    stepPct,
+  } = APP_CONFIG.ui.zoom;
+  const sanitize = (v: unknown, fb: number) => {
+    const num = Number(v);
+    if (!Number.isFinite(num)) return fb;
+    return Math.max(minPct, Math.min(maxPct, Math.round(num / stepPct) * stepPct));
+  };
+  return {
+    overallPct: sanitize(raw?.overallPct, defaultOverallPct),
+    wordPct: sanitize(raw?.wordPct, defaultWordPct),
+    figurePct: sanitize(raw?.figurePct, defaultFigurePct),
+  };
+}
+
+function sanitizeAutoRefreshSettings(
+  raw: Partial<AutoRefreshSettings> | null | undefined
+): AutoRefreshSettings {
+  const { defaultEnabled, defaultIntervalMinutes, minMinutes, maxMinutes } =
+    APP_CONFIG.ui.autoRefresh;
+  const parsedMin = Number(raw?.intervalMinutes);
+  const intervalMinutes = Number.isFinite(parsedMin)
+    ? Math.max(minMinutes, Math.min(maxMinutes, Math.round(parsedMin)))
+    : defaultIntervalMinutes;
+  const enabled = typeof raw?.enabled === 'boolean' ? raw.enabled : defaultEnabled;
+  return { enabled, intervalMinutes };
+}
+
+function readCachedPreferencesFromBrowser(): {
+  cache: Partial<BrowserPreferencesCache> | null;
+  hasExplicitUnitSystem: boolean;
+} {
+  const { storageKey, cookieName } = APP_CONFIG.ui.preferencesCache;
+  let parsed: Partial<BrowserPreferencesCache> | null = null;
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (raw) {
+      const json = JSON.parse(raw);
+      if (json && typeof json === 'object') {
+        parsed = json as Partial<BrowserPreferencesCache>;
+      }
+    }
+  } catch {
+    // Ignore storage access errors (private mode / sandbox)
+  }
+
+  if (!parsed) {
+    const cookieVal = getJSONCookie<Partial<BrowserPreferencesCache>>(cookieName);
+    if (cookieVal && typeof cookieVal === 'object') {
+      parsed = cookieVal;
+    }
+  }
+
+  const hasExplicitUnitSystem =
+    parsed?.unitSystem === 'metric' || parsed?.unitSystem === 'imperial';
+
+  return { cache: parsed, hasExplicitUnitSystem };
+}
+
+function writeCachedPreferencesToBrowser(prefs: BrowserPreferencesCache): void {
+  const { storageKey, cookieName } = APP_CONFIG.ui.preferencesCache;
+  const { storageKey: legacyZoomKey, cookieName: legacyZoomCookie } = APP_CONFIG.ui.zoom;
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(prefs));
+    window.localStorage.setItem(legacyZoomKey, JSON.stringify(prefs.displayZoom));
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+  setJSONCookie(cookieName, prefs, APP_CONFIG.auth.defaultCookieDays);
+  setJSONCookie(legacyZoomCookie, prefs.displayZoom, APP_CONFIG.auth.defaultCookieDays);
+}
+
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const initialBrowserPrefsRef = useRef<{
+    cache: Partial<BrowserPreferencesCache> | null;
+    hasExplicitUnitSystem: boolean;
+  } | null>(null);
+  if (initialBrowserPrefsRef.current === null) {
+    initialBrowserPrefsRef.current = readCachedPreferencesFromBrowser();
+  }
+  const hasLocalUnitPrefRef = useRef<boolean>(initialBrowserPrefsRef.current.hasExplicitUnitSystem);
+
   const [profiles, setProfiles] = useState<ChildProfile[]>([]);
   const [activeProfileId, setActiveProfileIdState] = useState<string>('');
 
   // Theme detection: daytime (6am-7pm) = light, night (7pm-6am) = dark
-  // Auto-detects based on local system time by default; user can override via toggle.
+  // Auto-detects based on local system time by default; user preference saved in browser cache.
   const [systemOrTimeTheme, setSystemOrTimeTheme] = useState<ThemeMode>(() =>
     getSystemOrTimeTheme()
   );
-  const [themeOverride, setThemeOverride] = useState<ThemeMode | null>(null);
-  const theme: ThemeMode = themeOverride ?? systemOrTimeTheme;
-  const isThemeOverridden = themeOverride !== null;
+  const [themePreference, setThemePreferenceState] = useState<ThemePreference>(() => {
+    const cached = initialBrowserPrefsRef.current?.cache?.themePreference;
+    if (cached === 'auto' || cached === 'light' || cached === 'dark') {
+      return cached;
+    }
+    return APP_CONFIG.ui.defaultThemePreference;
+  });
+  const theme: ThemeMode = themePreference === 'auto' ? systemOrTimeTheme : themePreference;
+  const isThemeOverridden = themePreference !== 'auto';
 
-  const [unitSystem, setUnitSystemState] = useState<UnitSystem>(APP_CONFIG.ui.defaultUnitSystem);
+  const [unitSystem, setUnitSystemState] = useState<UnitSystem>(() => {
+    const cached = initialBrowserPrefsRef.current?.cache?.unitSystem;
+    if (cached === 'metric' || cached === 'imperial') {
+      return cached;
+    }
+    return APP_CONFIG.ui.defaultUnitSystem;
+  });
   const [formulaSettings, setFormulaSettings] = useState<FormulaSettings>(DEFAULT_FORMULA_SETTINGS);
   const [breastfeedingSchedule, setBreastfeedingSchedule] =
     useState<BreastfeedingScheduleSettings>(APP_CONFIG.breastfeeding.defaultSchedule);
@@ -420,90 +531,152 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const [displayZoom, setDisplayZoomState] = useState<DisplayZoomSettings>(() => {
-    const {
-      storageKey,
-      cookieName,
-      defaultOverallPct,
-      defaultWordPct,
-      defaultFigurePct,
-      minPct,
-      maxPct,
-      stepPct,
-    } = APP_CONFIG.ui.zoom;
-    const normalize = (raw: Partial<DisplayZoomSettings> | null | undefined): DisplayZoomSettings => {
-      const sanitize = (v: unknown, fb: number) => {
-        const num = Number(v);
-        if (!Number.isFinite(num)) return fb;
-        return Math.max(minPct, Math.min(maxPct, Math.round(num / stepPct) * stepPct));
-      };
-      return {
-        overallPct: sanitize(raw?.overallPct, defaultOverallPct),
-        wordPct: sanitize(raw?.wordPct, defaultWordPct),
-        figurePct: sanitize(raw?.figurePct, defaultFigurePct),
-      };
-    };
+    const unifiedZoom = initialBrowserPrefsRef.current?.cache?.displayZoom;
+    if (unifiedZoom) {
+      return sanitizeZoomSettings(unifiedZoom);
+    }
+    const { storageKey, cookieName } = APP_CONFIG.ui.zoom;
     try {
       const cached = window.localStorage.getItem(storageKey);
       if (cached) {
-        return normalize(JSON.parse(cached) as Partial<DisplayZoomSettings>);
+        return sanitizeZoomSettings(JSON.parse(cached) as Partial<DisplayZoomSettings>);
       }
     } catch {
       // Ignore storage access errors (private mode / sandbox)
     }
     const cookieVal = getJSONCookie<Partial<DisplayZoomSettings>>(cookieName);
     if (cookieVal) {
-      return normalize(cookieVal);
+      return sanitizeZoomSettings(cookieVal);
     }
-    return {
-      overallPct: defaultOverallPct,
-      wordPct: defaultWordPct,
-      figurePct: defaultFigurePct,
-    };
+    return sanitizeZoomSettings(null);
   });
 
-  const persistDisplayZoom = useCallback((next: DisplayZoomSettings) => {
-    const { storageKey, cookieName } = APP_CONFIG.ui.zoom;
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {
-      // Ignore storage quota / privacy mode errors
+  const [autoRefresh, setAutoRefreshState] = useState<AutoRefreshSettings>(() =>
+    sanitizeAutoRefreshSettings(initialBrowserPrefsRef.current?.cache?.autoRefresh)
+  );
+  const [nextAutoRefreshAt, setNextAutoRefreshAt] = useState<number | null>(null);
+
+  // Save all Preferences tab config to browser cache (localStorage + cookie) whenever any preference changes
+  const isInitialPrefsSyncRef = useRef(true);
+  useEffect(() => {
+    if (isInitialPrefsSyncRef.current) {
+      isInitialPrefsSyncRef.current = false;
+      // Ensure unified cache exists on first load without overwriting unit-sync detection
+      if (initialBrowserPrefsRef.current?.cache) {
+        writeCachedPreferencesToBrowser({
+          unitSystem,
+          themePreference,
+          displayZoom,
+          autoRefresh,
+        });
+      }
+      return;
     }
-    setJSONCookie(cookieName, next, APP_CONFIG.auth.defaultCookieDays);
-  }, []);
+    writeCachedPreferencesToBrowser({
+      unitSystem,
+      themePreference,
+      displayZoom,
+      autoRefresh,
+    });
+  }, [unitSystem, themePreference, displayZoom, autoRefresh]);
 
   const updateDisplayZoom = useCallback(
     (updates: Partial<DisplayZoomSettings>) => {
-      setDisplayZoomState((prev) => {
-        const next: DisplayZoomSettings = {
-          overallPct:
-            updates.overallPct !== undefined
-              ? clampZoomPct(updates.overallPct, prev.overallPct)
-              : prev.overallPct,
-          wordPct:
-            updates.wordPct !== undefined
-              ? clampZoomPct(updates.wordPct, prev.wordPct)
-              : prev.wordPct,
-          figurePct:
-            updates.figurePct !== undefined
-              ? clampZoomPct(updates.figurePct, prev.figurePct)
-              : prev.figurePct,
-        };
-        persistDisplayZoom(next);
-        return next;
-      });
+      setDisplayZoomState((prev) => ({
+        overallPct:
+          updates.overallPct !== undefined
+            ? clampZoomPct(updates.overallPct, prev.overallPct)
+            : prev.overallPct,
+        wordPct:
+          updates.wordPct !== undefined
+            ? clampZoomPct(updates.wordPct, prev.wordPct)
+            : prev.wordPct,
+        figurePct:
+          updates.figurePct !== undefined
+            ? clampZoomPct(updates.figurePct, prev.figurePct)
+            : prev.figurePct,
+      }));
     },
-    [clampZoomPct, persistDisplayZoom]
+    [clampZoomPct]
   );
 
   const resetDisplayZoom = useCallback(() => {
-    const defaults: DisplayZoomSettings = {
-      overallPct: APP_CONFIG.ui.zoom.defaultOverallPct,
-      wordPct: APP_CONFIG.ui.zoom.defaultWordPct,
-      figurePct: APP_CONFIG.ui.zoom.defaultFigurePct,
+    setDisplayZoomState(sanitizeZoomSettings(null));
+  }, []);
+
+  const updateAutoRefresh = useCallback((updates: Partial<AutoRefreshSettings>) => {
+    setAutoRefreshState((prev) =>
+      sanitizeAutoRefreshSettings({
+        enabled: updates.enabled !== undefined ? updates.enabled : prev.enabled,
+        intervalMinutes:
+          updates.intervalMinutes !== undefined ? updates.intervalMinutes : prev.intervalMinutes,
+      })
+    );
+  }, []);
+
+  const resetPreferencesToDefaults = useCallback(() => {
+    const defaultUnits = APP_CONFIG.ui.defaultUnitSystem;
+    const defaultThemePref = APP_CONFIG.ui.defaultThemePreference;
+    const defaultZoom = sanitizeZoomSettings(null);
+    const defaultAutoRefresh = sanitizeAutoRefreshSettings(null);
+
+    hasLocalUnitPrefRef.current = true;
+    setUnitSystemState(defaultUnits);
+    setThemePreferenceState(defaultThemePref);
+    setDisplayZoomState(defaultZoom);
+    setAutoRefreshState(defaultAutoRefresh);
+
+    writeCachedPreferencesToBrowser({
+      unitSystem: defaultUnits,
+      themePreference: defaultThemePref,
+      displayZoom: defaultZoom,
+      autoRefresh: defaultAutoRefresh,
+    });
+    void upsertEntry(toSettingRow('units', defaultUnits));
+  }, []);
+
+  // Page Auto-Refresh scheduler (default 30 min; pauses briefly if typing in a form field)
+  useEffect(() => {
+    if (!autoRefresh.enabled) {
+      setNextAutoRefreshAt(null);
+      return;
+    }
+
+    const intervalMs = sanitizeAutoRefreshSettings(autoRefresh).intervalMinutes * 60_000;
+    let targetTimestamp = Date.now() + intervalMs;
+    setNextAutoRefreshAt(targetTimestamp);
+
+    const isActivelyTyping = (): boolean => {
+      const el = document.activeElement;
+      if (!el) return false;
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+        return !el.readOnly && !el.disabled;
+      }
+      if (el instanceof HTMLSelectElement) {
+        return !el.disabled;
+      }
+      return (el as HTMLElement).isContentEditable === true;
     };
-    setDisplayZoomState(defaults);
-    persistDisplayZoom(defaults);
-  }, [persistDisplayZoom]);
+
+    const checkAndReload = () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now < targetTimestamp) return;
+      if (isActivelyTyping()) {
+        targetTimestamp = now + APP_CONFIG.ui.autoRefresh.typingDeferMs;
+        setNextAutoRefreshAt(targetTimestamp);
+        return;
+      }
+      window.location.reload();
+    };
+
+    const timerId = window.setInterval(checkAndReload, APP_CONFIG.ui.autoRefresh.checkIntervalMs);
+    document.addEventListener('visibilitychange', checkAndReload);
+    return () => {
+      window.clearInterval(timerId);
+      document.removeEventListener('visibilitychange', checkAndReload);
+    };
+  }, [autoRefresh.enabled, autoRefresh.intervalMinutes]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -597,7 +770,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const setting = row.payload as SettingPayload | undefined;
         if (!setting) break;
         if (setting.key === 'units' && (setting.value === 'metric' || setting.value === 'imperial')) {
-          setUnitSystemState(setting.value);
+          if (!hasLocalUnitPrefRef.current) {
+            setUnitSystemState(setting.value);
+          }
         } else if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
           setFormulaSettings(setting.value as FormulaSettings);
         } else if (
@@ -769,7 +944,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setLoveNotes(loadedLoveNotes.reverse());
         setBreastfeedingSessions(loadedBreastfeedingSessions.reverse());
         setMilkStashItems(loadedMilkStashItems.reverse());
-        if (loadedUnits) setUnitSystemState(loadedUnits);
+        if (loadedUnits && !hasLocalUnitPrefRef.current) setUnitSystemState(loadedUnits);
         if (loadedFormulaSettings) setFormulaSettings(loadedFormulaSettings);
         if (loadedBreastfeedingSchedule) setBreastfeedingSchedule(loadedBreastfeedingSchedule);
         if (loadedMilkFreshnessConfig) setMilkFreshnessConfig(loadedMilkFreshnessConfig);
@@ -881,14 +1056,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void upsertEntry(toSettingRow('active_profile', id, getProfileNameById(id)));
   };
 
+  const setThemePreference = (pref: ThemePreference) => {
+    setSystemOrTimeTheme(getSystemOrTimeTheme());
+    setThemePreferenceState(pref);
+  };
+
   const setTheme = (newTheme: ThemeMode) => {
-    const currentAuto = getSystemOrTimeTheme();
-    setSystemOrTimeTheme(currentAuto);
-    setThemeOverride(newTheme === currentAuto ? null : newTheme);
+    setSystemOrTimeTheme(getSystemOrTimeTheme());
+    setThemePreferenceState(newTheme);
   };
 
   const toggleTheme = () => {
-    setTheme(theme === 'dark' ? 'light' : 'dark');
+    const currentAuto = getSystemOrTimeTheme();
+    const nextTheme: ThemeMode = theme === 'dark' ? 'light' : 'dark';
+    setSystemOrTimeTheme(currentAuto);
+    setThemePreferenceState(nextTheme === currentAuto ? 'auto' : nextTheme);
   };
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId) || profiles[0];
@@ -921,6 +1103,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
   const setUnitSystem = (system: UnitSystem) => {
+    hasLocalUnitPrefRef.current = true;
     setUnitSystemState(system);
     void upsertEntry(toSettingRow('units', system));
   };
@@ -1656,7 +1839,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setBreastfeedingSessions(loadedBreastfeedingSessions.reverse());
         setMilkStashItems(loadedMilkStashItems.reverse());
 
-        if (loadedUnits) setUnitSystemState(loadedUnits);
+        if (loadedUnits && !hasLocalUnitPrefRef.current) setUnitSystemState(loadedUnits);
         if (loadedFormulaSettings) setFormulaSettings(loadedFormulaSettings);
         if (loadedBreastfeedingSchedule) setBreastfeedingSchedule(loadedBreastfeedingSchedule);
         if (loadedMilkFreshnessConfig) setMilkFreshnessConfig(loadedMilkFreshnessConfig);
@@ -2042,6 +2225,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         getAttachedKickSessions,
         getAttachedFetalLoveNotes,
         theme,
+        themePreference,
+        setThemePreference,
         setTheme,
         toggleTheme,
         systemOrTimeTheme,
@@ -2051,6 +2236,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         displayZoom,
         updateDisplayZoom,
         resetDisplayZoom,
+        autoRefresh,
+        updateAutoRefresh,
+        nextAutoRefreshAt,
+        resetPreferencesToDefaults,
         formulaSettings,
         updateFormulaSettings,
         babyMeasurements,

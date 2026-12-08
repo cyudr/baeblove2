@@ -146,7 +146,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     {
       id: 'preferences',
       label: 'Preferences',
-      description: 'Units, zoom & appearance',
+      description: 'Units, theme, zoom & auto-refresh',
       icon: SlidersHorizontal,
     },
   ];

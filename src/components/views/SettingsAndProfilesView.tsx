@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { APP_CONFIG } from '../../appConfig';
 import type {
@@ -23,6 +23,7 @@ import {
   Baby,
   BookOpen,
   Check,
+  Clock,
   FileText,
   HeartPulse,
   History,
@@ -88,9 +89,13 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     displayZoom,
     updateDisplayZoom,
     resetDisplayZoom,
+    autoRefresh,
+    updateAutoRefresh,
+    nextAutoRefreshAt,
+    resetPreferencesToDefaults,
     formulaSettings,
-    theme,
-    setTheme,
+    themePreference,
+    setThemePreference,
     systemOrTimeTheme,
     isThemeOverridden,
     isEntriesLoading,
@@ -105,6 +110,40 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
   const [fetalProfileToGraduate, setFetalProfileToGraduate] = useState<ChildProfile | null>(null);
   const [babyProfileForHistory, setBabyProfileForHistory] = useState<ChildProfile | null>(null);
   const [isUnlockEditModalOpen, setIsUnlockEditModalOpen] = useState(false);
+  const [customRefreshDraft, setCustomRefreshDraft] = useState<string>(
+    String(autoRefresh.intervalMinutes)
+  );
+
+  useEffect(() => {
+    setCustomRefreshDraft(String(autoRefresh.intervalMinutes));
+  }, [autoRefresh.intervalMinutes]);
+
+  const commitCustomRefreshMinutes = () => {
+    const parsed = Number(customRefreshDraft);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setCustomRefreshDraft(String(autoRefresh.intervalMinutes));
+      return;
+    }
+    const clamped = Math.max(
+      APP_CONFIG.ui.autoRefresh.minMinutes,
+      Math.min(APP_CONFIG.ui.autoRefresh.maxMinutes, Math.round(parsed))
+    );
+    updateAutoRefresh({ enabled: true, intervalMinutes: clamped });
+    setCustomRefreshDraft(String(clamped));
+  };
+
+  const isAllPreferencesDefault =
+    unitSystem === APP_CONFIG.ui.defaultUnitSystem &&
+    themePreference === APP_CONFIG.ui.defaultThemePreference &&
+    displayZoom.overallPct === APP_CONFIG.ui.zoom.defaultOverallPct &&
+    displayZoom.wordPct === APP_CONFIG.ui.zoom.defaultWordPct &&
+    displayZoom.figurePct === APP_CONFIG.ui.zoom.defaultFigurePct &&
+    autoRefresh.enabled === APP_CONFIG.ui.autoRefresh.defaultEnabled &&
+    autoRefresh.intervalMinutes === APP_CONFIG.ui.autoRefresh.defaultIntervalMinutes;
+
+  const formattedNextRefreshTime = nextAutoRefreshAt
+    ? new Date(nextAutoRefreshAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : null;
 
   const isRefreshing = isEntriesLoading || isCareTablesLoading;
   const todayStr = getLocalTodayDateStr();
@@ -564,22 +603,35 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
         )}
 
         {/* ============================================================== */}
-        {/* SUB-TAB 5: DISPLAY PREFERENCES                                 */}
+        {/* SUB-TAB 5: DISPLAY & PAGE PREFERENCES                          */}
         {/* ============================================================== */}
         {subTab === 'preferences' && (
           <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-            <div className="px-5 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-2xl bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-200 flex items-center justify-center shrink-0">
-                <SlidersHorizontal className="w-4 h-4" />
+            <div className="px-5 py-4 border-b border-stone-100 dark:border-stone-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-2xl bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-200 flex items-center justify-center shrink-0">
+                  <SlidersHorizontal className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-bold text-stone-900 dark:text-white">
+                    Preferences
+                  </h2>
+                  <p className="text-xs text-stone-500 dark:text-stone-400">
+                    Units, appearance, page auto-refresh, and zoom — all saved in browser cache
+                  </p>
+                </div>
               </div>
-              <div>
-                <h2 className="text-sm sm:text-base font-bold text-stone-900 dark:text-white">
-                  Display Preferences
-                </h2>
-                <p className="text-xs text-stone-500 dark:text-stone-400">
-                  Units and appearance across charts and logs
-                </p>
-              </div>
+
+              <button
+                type="button"
+                onClick={resetPreferencesToDefaults}
+                disabled={isAllPreferencesDefault}
+                title="Reset units, appearance, page auto-refresh (30 min), and zoom back to defaults"
+                className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 disabled:opacity-45 transition-colors cursor-pointer shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Defaults</span>
+              </button>
             </div>
 
             <div className="divide-y divide-stone-100 dark:divide-stone-800">
@@ -627,16 +679,28 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                   </div>
                   <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 tabular-nums">
                     {isThemeOverridden
-                      ? `Manual override · Auto schedule (${formatScheduleHour(APP_CONFIG.ui.themeSchedule.dayStartHour)}–${formatScheduleHour(APP_CONFIG.ui.themeSchedule.nightStartHour)}) is ${systemOrTimeTheme}`
+                      ? `Manual ${themePreference === 'dark' ? 'Dark' : 'Light'} · Auto schedule (${formatScheduleHour(APP_CONFIG.ui.themeSchedule.dayStartHour)}–${formatScheduleHour(APP_CONFIG.ui.themeSchedule.nightStartHour)}) is ${systemOrTimeTheme}`
                       : `Auto by local time (${formatScheduleHour(APP_CONFIG.ui.themeSchedule.dayStartHour)} Light · ${formatScheduleHour(APP_CONFIG.ui.themeSchedule.nightStartHour)} Dark)`}
                   </p>
                 </div>
                 <div className="inline-flex items-center gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl self-start sm:self-auto shrink-0">
                   <button
                     type="button"
-                    onClick={() => setTheme('light')}
+                    onClick={() => setThemePreference('auto')}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                      theme === 'light'
+                      themePreference === 'auto'
+                        ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                        : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>Auto</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setThemePreference('light')}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                      themePreference === 'light'
                         ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
                         : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
                     }`}
@@ -646,9 +710,9 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                   </button>
                   <button
                     type="button"
-                    onClick={() => setTheme('dark')}
+                    onClick={() => setThemePreference('dark')}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                      theme === 'dark'
+                      themePreference === 'dark'
                         ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
                         : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
                     }`}
@@ -656,6 +720,109 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                     <Moon className="w-3.5 h-3.5 text-indigo-400" />
                     <span>Dark</span>
                   </button>
+                </div>
+              </div>
+
+              {/* Page Auto-Refresh */}
+              <div className="p-5 space-y-3.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-1.5 text-sm font-bold text-stone-900 dark:text-white">
+                      <RefreshCw className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <span>Page Auto-Refresh</span>
+                    </div>
+                    <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 tabular-nums">
+                      {autoRefresh.enabled
+                        ? `Reloads page every ${autoRefresh.intervalMinutes} min (pauses while typing)${
+                            formattedNextRefreshTime ? ` · Next around ${formattedNextRefreshTime}` : ''
+                          }`
+                        : `Auto-refresh is paused · Default interval is ${APP_CONFIG.ui.autoRefresh.defaultIntervalMinutes} min`}
+                    </p>
+                  </div>
+
+                  <div className="inline-flex items-center gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl self-start sm:self-auto shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => updateAutoRefresh({ enabled: true })}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                        autoRefresh.enabled
+                          ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                          : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                      }`}
+                    >
+                      On
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateAutoRefresh({ enabled: false })}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                        !autoRefresh.enabled
+                          ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                          : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                      }`}
+                    >
+                      Off
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 mr-1">
+                      Interval:
+                    </span>
+                    {APP_CONFIG.ui.autoRefresh.presetsMinutes.map((mins) => {
+                      const isActive = autoRefresh.enabled && autoRefresh.intervalMinutes === mins;
+                      const label = mins >= 60 && mins % 60 === 0 ? `${mins / 60}h` : `${mins}m`;
+                      return (
+                        <button
+                          key={mins}
+                          type="button"
+                          onClick={() => updateAutoRefresh({ enabled: true, intervalMinutes: mins })}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-bold tabular-nums border transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-emerald-600 text-white border-emerald-600 dark:bg-emerald-500 dark:text-stone-950 dark:border-emerald-500'
+                              : 'bg-stone-50 dark:bg-stone-800/80 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700'
+                          }`}
+                        >
+                          {label}
+                          {mins === APP_CONFIG.ui.autoRefresh.defaultIntervalMinutes ? ' (Default)' : ''}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+                    <label
+                      htmlFor="custom-auto-refresh-min"
+                      className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 whitespace-nowrap"
+                    >
+                      Custom:
+                    </label>
+                    <div className="inline-flex items-center rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 overflow-hidden">
+                      <input
+                        id="custom-auto-refresh-min"
+                        type="number"
+                        min={APP_CONFIG.ui.autoRefresh.minMinutes}
+                        max={APP_CONFIG.ui.autoRefresh.maxMinutes}
+                        step={1}
+                        value={customRefreshDraft}
+                        onChange={(e) => setCustomRefreshDraft(e.target.value)}
+                        onBlur={commitCustomRefreshMinutes}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            commitCustomRefreshMinutes();
+                          }
+                        }}
+                        aria-label="Custom auto-refresh interval in minutes"
+                        className="w-16 px-2.5 py-1 text-xs font-bold text-stone-900 dark:text-white bg-transparent text-right tabular-nums focus:outline-none"
+                      />
+                      <span className="pr-2.5 text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+                        min
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -668,7 +835,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                       <span>Display Zoom (%)</span>
                     </div>
                     <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-                      Adjust overall scale, word sizing, or chart figure scale. Saved locally in browser cache &amp; cookies.
+                      Adjust overall scale, word sizing, or chart figure scale independently on this browser.
                     </p>
                   </div>
                   <button
@@ -682,7 +849,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                     className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 disabled:opacity-45 transition-colors cursor-pointer shrink-0"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Reset all to 100%</span>
+                    <span>Reset zoom to 100%</span>
                   </button>
                 </div>
 

@@ -5,6 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { APP_CONFIG } from './appConfig';
 import type {
   BabyMeasurement,
   ChildProfile,
@@ -47,10 +48,49 @@ interface AppContentProps {
 function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
   const { activeProfile } = useApp();
 
-  const [activeTab, setActiveTab] = useState<string>('dashboard');
+  const VALID_TABS = new Set(['dashboard', 'charts', 'routine', 'breastfeeding', 'stages-milestones', 'settings']);
+  const VALID_SETTINGS_SUBTABS = new Set<SettingsSubTab>([
+    'profiles',
+    'history',
+    'clinical',
+    'security',
+    'preferences',
+  ]);
+
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    try {
+      const saved = window.sessionStorage.getItem(APP_CONFIG.ui.preferencesCache.sessionTabKey);
+      if (saved && VALID_TABS.has(saved)) return saved;
+    } catch {
+      // Ignore storage access errors
+    }
+    return 'dashboard';
+  });
   const [stagesMilestonesSubTab, setStagesMilestonesSubTab] =
     useState<StagesMilestonesSubTab>('stages');
-  const [settingsSubTab, setSettingsSubTab] = useState<SettingsSubTab>('profiles');
+  const [settingsSubTab, setSettingsSubTab] = useState<SettingsSubTab>(() => {
+    try {
+      const saved = window.sessionStorage.getItem(
+        APP_CONFIG.ui.preferencesCache.sessionSettingsSubTabKey
+      ) as SettingsSubTab | null;
+      if (saved && VALID_SETTINGS_SUBTABS.has(saved)) return saved;
+    } catch {
+      // Ignore storage access errors
+    }
+    return 'profiles';
+  });
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(APP_CONFIG.ui.preferencesCache.sessionTabKey, activeTab);
+      window.sessionStorage.setItem(
+        APP_CONFIG.ui.preferencesCache.sessionSettingsSubTabKey,
+        settingsSubTab
+      );
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [activeTab, settingsSubTab]);
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
   const [editingBabyMeasurement, setEditingBabyMeasurement] = useState<BabyMeasurement | null>(null);
   const [editingFetalMeasurement, setEditingFetalMeasurement] = useState<FetalMeasurement | null>(null);

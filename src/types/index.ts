@@ -342,6 +342,8 @@ export interface BreastfeedingScheduleSettings {
   firstSessionTime: string; // HH:MM
 }
 
+export type ThemePreference = 'auto' | ThemeMode;
+
 export type DisplayZoomTarget = 'overall' | 'word' | 'figure';
 
 export interface DisplayZoomSettings {
@@ -350,3 +352,14 @@ export interface DisplayZoomSettings {
   figurePct: number;
 }
 
+export interface AutoRefreshSettings {
+  enabled: boolean;
+  intervalMinutes: number;
+}
+
+export interface BrowserPreferencesCache {
+  unitSystem: UnitSystem;
+  themePreference: ThemePreference;
+  displayZoom: DisplayZoomSettings;
+  autoRefresh: AutoRefreshSettings;
+}
