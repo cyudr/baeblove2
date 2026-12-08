@@ -19,7 +19,7 @@
   1. `Overview` — High-level daily care snapshot with interactive drill-down popups.
   2. `Growth` — Biometric WHO/fetal charts, 2×2 vitals grid, pediatric checkups, and daily growth logs.
   3. `Routine` — Milk intake targets, feeding & diaper trend analytics, and quick routine logging.
-  4. `Breastfeeding` — Live latching & expression timers, expression schedule, breastmilk storage & inventory tracker, and output trends.
+  4. `Nursing` — Live latching & expression timers, expression schedule, breastmilk storage & inventory tracker with configurable freshness formulas, and output trends.
   5. `Stages & Milestones` — Developmental stages, milestone checklists, and milestone completion records.
 - **Top-Right Utility Controls**:
   - **Active Profile Switcher**: Instant toggle between pregnancy (`fetal`) and child (`baby`) profiles.
@@ -73,32 +73,34 @@
 - **Foldable Logged Routine Entries Card**:
   - Defaults to the **last 5 entries** (`APP_CONFIG.ui.foldedLogPreviewCount = 5`), expandable with one click; supports filter, edit (protected by `EditAuthModal` / `bae_Key`), and delete.
 
-### 3.4 Breastfeeding Tab (`BreastfeedingView` + `BreastfeedingTrendCharts`)
-Harmonized visually with the Routine tab's rounded card surfaces, pill toggles, and tabular-numeric hierarchy:
+### 3.4 Nursing Tab (`BreastfeedingView` + `BreastfeedingTrendCharts`)
+Harmonized visually with the Routine tab's rounded card surfaces, pill toggles, and tabular-numeric hierarchy (nav label **Nursing**, preserving internal tab ID `'breastfeeding'` and Supabase storage keys for seamless data continuity):
 - **Live Session Timer Card**:
+  - Includes a quick **Logged By** input defaulting to **`Mum`** (`APP_CONFIG.breastfeeding.defaultLoggedBy`).
   - **Latching Mode**: Independent **Left** and **Right** live stopwatch clocks (`1s` active tick), automatic side switching, **Next Recommended Side** hint based on the last latch session, and one-tap save.
   - **Expression Mode**: Live stopwatch for **Pump** or **Hand Expression**, side selector (`Left`, `Right`, `Both`), quick volume input (`mL`), and direct storage destination (`Fed Fresh`, `Room Temp`, `Fridge`, `Freezer`, `Deep Freezer`).
-- **Expression Schedule & Cadence Card**:
+- **Expression Schedule & Cadence Modal**:
   - Configures interval hours (`1–8h`, default `3h`), first session time (`06:00`), daily sessions target (`1–16`, default `8`), daily output goal (`50–3000 mL`, default `600 mL`), and preferred expression method (`pump` / `hand`).
   - Displays live countdown to the next scheduled expression and today's generated time slots.
 - **Breastmilk Storage & Inventory Tracker**:
-  - Tracks every stored milk batch by location with built-in **CDC / AAP shelf-life guidelines** (`APP_CONFIG.breastfeeding.storageShelfLifeHours`):
-    - **Room Temp**: up to `4 hours` (warn `≤ 1h`)
-    - **Fridge**: up to `4 days / 96h` (warn `≤ 24h`)
-    - **Freezer**: optimal `6 months / 4380h` (warn `≤ 14d`)
-    - **Deep Freezer**: up to `12 months / 8760h` (warn `≤ 30d`)
-    - **Thawed in Fridge**: `24 hours` countdown from `thawedAt` (warn `≤ 6h`)
-  - **FIFO Freshness & Lifecycle Actions**:
-    - Auto-flags **Fresh**, **Use Soon**, and **Expired** batches; highlights oldest-first consumption.
-    - **Use / Deduct**: Supports partial or full volume deduction with an optional toggle to **auto-log a linked EBM feed into `public.routine`** so feeding analytics stay in sync automatically.
-    - **Move / Thaw / Discard**: Moving from Freezer/Deep Freezer to Fridge automatically starts the 24h `thawedAt` timer; Discard marks batch status without losing audit history.
-    - Auto-creation link: Logging an expression stored in Room/Fridge/Freezer/Deep Freezer automatically creates a linked stash batch (`sourceSessionId` ↔ `stashItemId`).
-- **Fit-to-Width Breastfeeding Trend Charts (`BreastfeedingTrendCharts`)**:
+  - **Container Type & Auto `type_time` Batch Labels**: Add & Edit Stash Batch supports selecting a **Container Type** (`Storage Bag`, `Bottle`, `Glass Jar`, `Silicone Pouch`, `Freezer Cube Tray`, `Other`). Batch labels automatically default to `type_time` (e.g., `Bag_20261208-0930`, `Bottle_20261208-0930`) and stay synced with Container Type, Expressed Date, and Expressed Time unless manually overridden by the user (with an `"Auto"` reset button).
+  - **Configurable Freshness Formula & Per-Condition Rules (`MilkFreshnessConfig`)**:
+    - Accessible from both the header (**Freshness Config**) and Inventory card (**Freshness Formula**), persisted to Supabase (`setting:breastfeeding_freshness`) with a **Reset to CDC / AAP Defaults** action.
+    - Supports two selectable calculation formulas:
+      - **Weighted Shelf-Life Budget** (`cumulative_fraction`, default): `Remaining = (1 − Σ Δtᵢ / Lᵢ) × L_current` — deducts fractional shelf life consumed across every recorded movement condition and caps thawed batches at their thawed window.
+      - **Latest-Movement Anchor** (`movement_anchor`): `Remaining = L_active − (Now − t_anchor)` — calculates remaining time from the latest recorded movement/thaw timestamp (or expression time if unmoved).
+    - Editable **Max Shelf Life (hours)** and **Use Soon Warn (hours)** for all 6 storage conditions (CDC/AAP defaults: Room `4h` / warn `1h`, Fridge `96h` / warn `24h`, Freezer `4380h` / warn `336h`, Deep Freezer `8760h` / warn `720h`, Thawed in Fridge `24h` / warn `6h`, Thawed at Room `2h` / warn `0.5h`).
+  - **Inventory Movement Time Records & Lifecycle Actions**:
+    - Both the inline **Move / Thaw** bar and changing Location inside **Edit Stash Batch** provide an editable **Movement Date & Time** (defaulting to current time, user-overridable) and **Logged By** (default `Mum`). Each move appends to `movementHistory` (`MilkStashMovement[]`), updates `lastMovedAt`, and drives freshness calculation directly.
+    - Moving from Freezer/Deep Freezer to Fridge/Room automatically flags thawing (`thawedAt = movedAt`) and enforces the thawed shelf-life rule; refreezing after thawing displays a caution indicator.
+    - **Use / Deduct**: Supports partial or full volume deduction with editable **Use Date/Time** and **Logged By** (`Mum`), plus optional auto-sync of an EBM bottle entry into `public.routine`.
+    - Auto-creation link: Logging an expression stored in Room/Fridge/Freezer/Deep Freezer automatically creates a linked stash batch (`sourceSessionId` ↔ `stashItemId`) with inferred `containerType` and `type_time` batch label.
+- **Fit-to-Width Nursing Trend Charts (`BreastfeedingTrendCharts`)**:
   - **Expression Output Trend** (stacked Pump vs Hand mL + daily goal line + Left/Right balance).
   - **Latching & Expression Duration Trend** (stacked Latching vs Expression minutes + Left/Right latch balance + Next Latch Side indicator).
   - Both support `Daily` / `Weekly` / `Monthly` granularities and dynamically fit viewing width with automatic X-axis label thinning.
 - **Foldable Inventory & Session Log Cards**:
-  - Both **Milk Stash Inventory** and **Logged Breastfeeding Sessions** default to the **last 5 rows** (`APP_CONFIG.ui.foldedLogPreviewCount = 5`) and expand on click.
+  - Both **Milk Stash Inventory** and **Logged Nursing Sessions** default to the **last 5 rows** (`APP_CONFIG.ui.foldedLogPreviewCount = 5`) and expand on click.
 
 ### 3.5 Settings & Profiles (`SettingsAndProfilesView`)
 - Consolidated 5-sub-tab hub (`Overview`, `Preferences`, `Profiles`, `History`, `Settings`).
@@ -116,9 +118,10 @@ Harmonized visually with the Routine tab's rounded card surfaces, pill toggles, 
 
 | Feature / UI Surface | New Datapoints Captured | Persistence Layer & Target | Storage Key / Table Column | Cross-Feature Links | Config Reference (`src/appConfig.ts`) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Breastfeeding Tab — Session Logger & Live Timers** (`BreastfeedingView`) | `sessionType` (`expression` \| `latch`), `method` (`pump` \| `hand`), `side` (`left` \| `right` \| `both`), `durationMin`, `leftDurationMin`, `rightDurationMin`, `volumeMl`, `leftVolumeMl`, `rightVolumeMl`, `storageLocation`, `stashItemId`, `comfortLevel`, `date`, `time`, `loggedBy`, `notes` | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime sync | `payload.__entry_type = 'breastfeeding_session'`; `payload.__entry_key = 'breastfeeding_session:<id>'`; top-level `profile_id`, `"profile name"`, `name`, `remark` | Auto-creates linked `milk_stash_item` (`stashItemId`) when stored; optional EBM feed sync to `public.routine` when `fed-fresh` | `APP_CONFIG.breastfeeding.*`, `APP_CONFIG.ui.foldedLogPreviewCount` |
-| **Breastfeeding Tab — Milk Stash Inventory** (`BreastfeedingView`) | `expressedDate`, `expressedTime`, `initialVolumeMl`, `remainingVolumeMl`, `containerCount`, `containerLabel`, `location` (`room` \| `fridge` \| `freezer` \| `deep-freezer`), `status` (`stored` \| `thawing` \| `used` \| `discarded`), `thawedAt`, `usedAt`, `sourceSessionId`, `sourceMethod`, `loggedBy`, `notes` | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime sync | `payload.__entry_type = 'milk_stash_item'`; `payload.__entry_key = 'milk_stash_item:<id>'`; top-level `profile_id`, `"profile name"`, `name`, `remark` | Links back to originating expression via `sourceSessionId`; **Use / Deduct** optionally writes an EBM feed into `public.routine` (`emb_mL`, `feeding_method`) | `APP_CONFIG.breastfeeding.storageShelfLifeHours`, `expiringSoonThresholdHours`, `stashLocations` |
-| **Breastfeeding Tab — Expression Schedule** (`BreastfeedingView`) | `intervalHours`, `dailySessionsTarget`, `dailyVolumeTargetMl`, `preferredMethod`, `firstSessionTime` | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime sync | `payload.__entry_type = 'setting'`; `payload.__entry_key = 'setting:breastfeeding_schedule'` | Drives live next-session countdown, daily schedule slots, and Daily Goal line on `BreastfeedingTrendCharts` | `APP_CONFIG.breastfeeding.defaultSchedule`, `intervalHoursBounds`, `sessionsTargetBounds`, `volumeTargetBounds` |
+| **Nursing Tab — Session Logger & Live Timers** (`BreastfeedingView`) | `sessionType` (`expression` \| `latch`), `method` (`pump` \| `hand`), `side` (`left` \| `right` \| `both`), `durationMin`, `leftDurationMin`, `rightDurationMin`, `volumeMl`, `leftVolumeMl`, `rightVolumeMl`, `storageLocation`, `stashItemId`, `comfortLevel`, `date`, `time`, `loggedBy` (default `Mum`), `notes` | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime sync | `payload.__entry_type = 'breastfeeding_session'`; `payload.__entry_key = 'breastfeeding_session:<id>'`; top-level `profile_id`, `"profile name"`, `name`, `remark` | Auto-creates linked `milk_stash_item` (`stashItemId`) with `containerType` & `type_time` label when stored; optional EBM feed sync to `public.routine` when `fed-fresh` | `APP_CONFIG.breastfeeding.*`, `defaultLoggedBy`, `APP_CONFIG.ui.foldedLogPreviewCount` |
+| **Nursing Tab — Milk Stash Inventory & Movements** (`BreastfeedingView`) | `expressedDate`, `expressedTime`, `initialVolumeMl`, `remainingVolumeMl`, `containerCount`, `containerType` (`storage-bag` \| `bottle` \| `glass-jar` \| `silicone-pouch` \| `cube-tray` \| `other`), `containerLabel` (default `type_time`, overridable), `location` (`room` \| `fridge` \| `freezer` \| `deep-freezer`), `status` (`available` \| `thawing` \| `used` \| `discarded`), `thawedAt`, `lastMovedAt`, `movementHistory[]` (`fromLocation`, `toLocation`, `movedAt`, `loggedBy`), `usedAt`, `sourceSessionId`, `sourceMethod`, `loggedBy` (default `Mum`), `notes` | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime sync | `payload.__entry_type = 'milk_stash_item'`; `payload.__entry_key = 'milk_stash_item:<id>'`; top-level `profile_id`, `"profile name"`, `name`, `remark` | Links back to originating expression via `sourceSessionId`; `movementHistory` timestamps feed `computeStashFreshness`; **Use / Deduct** optionally writes an EBM feed into `public.routine` (`emb_mL`, `feeding_method`, `date`, `time`, `name`) | `APP_CONFIG.breastfeeding.containerTypes`, `defaultLoggedBy`, `defaultFreshnessConfig`, `stashLocations` |
+| **Nursing Tab — Storage Freshness Formula Config** (`BreastfeedingView`) | `calculationMode` (`cumulative_fraction` \| `movement_anchor`), `rules.{room,fridge,freezer,deep-freezer,thawedInFridge,thawedAtRoom}.{maxHours,warnHours}` | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime sync | `payload.__entry_type = 'setting'`; `payload.__entry_key = 'setting:breastfeeding_freshness'` | Drives live FIFO expiry sorting, status badges (`Fresh` / `Use Soon` / `Expired`), and 4-location limit labels across all devices | `APP_CONFIG.breastfeeding.defaultFreshnessConfig`, `storageShelfLifeHours`, `expiringSoonThresholdHours` |
+| **Nursing Tab — Expression Schedule** (`BreastfeedingView`) | `intervalHours`, `dailySessionsTarget`, `dailyVolumeTargetMl`, `preferredMethod`, `firstSessionTime` | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime sync | `payload.__entry_type = 'setting'`; `payload.__entry_key = 'setting:breastfeeding_schedule'` | Drives live next-session countdown, daily schedule slots, and Daily Goal line on `BreastfeedingTrendCharts` | `APP_CONFIG.breastfeeding.defaultSchedule`, `intervalHoursBounds`, `sessionsTargetBounds`, `volumeTargetBounds` |
 | **Settings Dropdown & Preferences — Display Zoom (%)** (`Navbar`, `SettingsAndProfilesView`, `AppContext`) | `overallPct`, `wordPct`, `figurePct` (`75–130%`, step `5%`) | **Browser Cache & Cookies** (device-local; intentionally not synced to DB so desktop & phone scales stay independent) | `localStorage['bae_display_zoom_v1']` + Cookie `bae_display_zoom_v1` (`365d`, `SameSite=Lax`) | Sets root `documentElement.style.fontSize` (`70–155%`) and CSS vars `--bae-overall-zoom`, `--bae-word-zoom`, `--bae-figure-zoom` consumed by all charts | `APP_CONFIG.ui.zoom`, `APP_CONFIG.auth.defaultCookieDays` |
 | **Dynamic Fit-to-Width Charts & 2×2 Vitals Grid** (`InteractiveGrowthChart`, `FetalBiometricsChart`, `GrowthSecondaryCharts`, `RoutineTrendCharts`, `BreastfeedingTrendCharts`) | Runtime measured container width (`ResizeObserver`), effective figure zoom scale, Temperature-first 2×2 card order | **Ephemeral UI State** (computed live from DB records + `DisplayZoomSettings`) | React state in `useChartContainerWidth` | Reads live DB tables (`growth`, `routine`, `entries`) and scales dynamically with `--bae-figure-zoom` | `APP_CONFIG.charts.responsive.*`, `APP_CONFIG.clinical.temperatureC` |
 

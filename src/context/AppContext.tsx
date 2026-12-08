@@ -19,6 +19,7 @@ import {
   BreastfeedingSession,
   MilkStashItem,
   BreastfeedingScheduleSettings,
+  MilkFreshnessConfig,
   DisplayZoomSettings,
 } from '../types';
 import { APP_CONFIG } from '../appConfig';
@@ -191,6 +192,14 @@ interface AppContextType {
   breastfeedingSchedule: BreastfeedingScheduleSettings;
   updateBreastfeedingSchedule: (updates: Partial<BreastfeedingScheduleSettings>) => void;
 
+  milkFreshnessConfig: MilkFreshnessConfig;
+  updateMilkFreshnessConfig: (
+    updates: Partial<Omit<MilkFreshnessConfig, 'rules'>> & {
+      rules?: Partial<MilkFreshnessConfig['rules']>;
+    }
+  ) => void;
+  resetMilkFreshnessConfig: () => void;
+
   growthRecords: GrowthRecord[];
   routineRecords: RoutineRecord[];
   noteRecords: NoteRecord[];
@@ -274,6 +283,7 @@ function buildEntryRows(data: {
   unitSystem: UnitSystem;
   formulaSettings: FormulaSettings;
   breastfeedingSchedule: BreastfeedingScheduleSettings;
+  milkFreshnessConfig: MilkFreshnessConfig;
   theme: ThemeMode;
   activeProfileId: string;
 }): EntryRow[] {
@@ -299,9 +309,45 @@ function buildEntryRows(data: {
     toSettingRow('units', data.unitSystem),
     toSettingRow('formula_settings', data.formulaSettings),
     toSettingRow('breastfeeding_schedule', data.breastfeedingSchedule),
+    toSettingRow('breastfeeding_freshness', data.milkFreshnessConfig),
     toSettingRow('theme', data.theme),
     toSettingRow('active_profile', data.activeProfileId, activeProfileName),
   ];
+}
+
+function mergeMilkFreshnessConfig(
+  incoming?: Partial<MilkFreshnessConfig> | null
+): MilkFreshnessConfig {
+  const def = APP_CONFIG.breastfeeding.defaultFreshnessConfig;
+  if (!incoming || typeof incoming !== 'object') {
+    return {
+      calculationMode: def.calculationMode,
+      rules: {
+        room: { ...def.rules.room },
+        fridge: { ...def.rules.fridge },
+        freezer: { ...def.rules.freezer },
+        'deep-freezer': { ...def.rules['deep-freezer'] },
+        thawedInFridge: { ...def.rules.thawedInFridge },
+        thawedAtRoom: { ...def.rules.thawedAtRoom },
+      },
+    };
+  }
+  const incRules = incoming.rules ?? ({} as Partial<MilkFreshnessConfig['rules']>);
+  return {
+    calculationMode:
+      incoming.calculationMode === 'movement_anchor' ||
+      incoming.calculationMode === 'cumulative_fraction'
+        ? incoming.calculationMode
+        : def.calculationMode,
+    rules: {
+      room: { ...def.rules.room, ...(incRules.room ?? {}) },
+      fridge: { ...def.rules.fridge, ...(incRules.fridge ?? {}) },
+      freezer: { ...def.rules.freezer, ...(incRules.freezer ?? {}) },
+      'deep-freezer': { ...def.rules['deep-freezer'], ...(incRules['deep-freezer'] ?? {}) },
+      thawedInFridge: { ...def.rules.thawedInFridge, ...(incRules.thawedInFridge ?? {}) },
+      thawedAtRoom: { ...def.rules.thawedAtRoom, ...(incRules.thawedAtRoom ?? {}) },
+    },
+  };
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -323,6 +369,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [formulaSettings, setFormulaSettings] = useState<FormulaSettings>(DEFAULT_FORMULA_SETTINGS);
   const [breastfeedingSchedule, setBreastfeedingSchedule] =
     useState<BreastfeedingScheduleSettings>(APP_CONFIG.breastfeeding.defaultSchedule);
+  const [milkFreshnessConfig, setMilkFreshnessConfig] = useState<MilkFreshnessConfig>(() =>
+    mergeMilkFreshnessConfig(null)
+  );
   const [babyMeasurements, setBabyMeasurements] = useState<BabyMeasurement[]>([]);
   const [fetalMeasurements, setFetalMeasurements] = useState<FetalMeasurement[]>([]);
   const [completedMilestones, setCompletedMilestones] = useState<CompletedMilestone[]>([]);
@@ -560,6 +609,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ...APP_CONFIG.breastfeeding.defaultSchedule,
             ...(setting.value as Partial<BreastfeedingScheduleSettings>),
           });
+        } else if (
+          setting.key === 'breastfeeding_freshness' &&
+          setting.value &&
+          typeof setting.value === 'object'
+        ) {
+          setMilkFreshnessConfig(
+            mergeMilkFreshnessConfig(setting.value as Partial<MilkFreshnessConfig>)
+          );
         }
         break;
       }
@@ -641,6 +698,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         let loadedUnits: UnitSystem | null = null;
         let loadedFormulaSettings: FormulaSettings | null = null;
         let loadedBreastfeedingSchedule: BreastfeedingScheduleSettings | null = null;
+        let loadedMilkFreshnessConfig: MilkFreshnessConfig | null = null;
         let loadedActiveProfileId: string | null = null;
 
         for (const row of rows) {
@@ -685,6 +743,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                   ...APP_CONFIG.breastfeeding.defaultSchedule,
                   ...(setting.value as Partial<BreastfeedingScheduleSettings>),
                 };
+              } else if (
+                setting.key === 'breastfeeding_freshness' &&
+                setting.value &&
+                typeof setting.value === 'object'
+              ) {
+                loadedMilkFreshnessConfig = mergeMilkFreshnessConfig(
+                  setting.value as Partial<MilkFreshnessConfig>
+                );
               } else if (setting.key === 'active_profile' && typeof setting.value === 'string') {
                 loadedActiveProfileId = setting.value;
               }
@@ -706,6 +772,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (loadedUnits) setUnitSystemState(loadedUnits);
         if (loadedFormulaSettings) setFormulaSettings(loadedFormulaSettings);
         if (loadedBreastfeedingSchedule) setBreastfeedingSchedule(loadedBreastfeedingSchedule);
+        if (loadedMilkFreshnessConfig) setMilkFreshnessConfig(loadedMilkFreshnessConfig);
 
         if (loadedActiveProfileId && loadedProfiles.some((p) => p.id === loadedActiveProfileId)) {
           setActiveProfileIdState(loadedActiveProfileId);
@@ -1459,6 +1526,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  const updateMilkFreshnessConfig = (
+    updates: Partial<Omit<MilkFreshnessConfig, 'rules'>> & {
+      rules?: Partial<MilkFreshnessConfig['rules']>;
+    }
+  ) => {
+    setMilkFreshnessConfig((prev) => {
+      const next: MilkFreshnessConfig = {
+        calculationMode: updates.calculationMode ?? prev.calculationMode,
+        rules: {
+          ...prev.rules,
+          ...(updates.rules ?? {}),
+        },
+      };
+      void upsertEntry(toSettingRow('breastfeeding_freshness', next));
+      return next;
+    });
+  };
+
+  const resetMilkFreshnessConfig = () => {
+    const defaults = mergeMilkFreshnessConfig(null);
+    setMilkFreshnessConfig(defaults);
+    void upsertEntry(toSettingRow('breastfeeding_freshness', defaults));
+  };
+
 
 
   const refreshCareTables = useCallback(async () => {
@@ -1495,6 +1586,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         let loadedUnits: UnitSystem | null = null;
         let loadedFormulaSettings: FormulaSettings | null = null;
         let loadedBreastfeedingSchedule: BreastfeedingScheduleSettings | null = null;
+        let loadedMilkFreshnessConfig: MilkFreshnessConfig | null = null;
         let loadedActiveProfileId: string | null = null;
 
         for (const row of rows) {
@@ -1539,6 +1631,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                   ...APP_CONFIG.breastfeeding.defaultSchedule,
                   ...(setting.value as Partial<BreastfeedingScheduleSettings>),
                 };
+              } else if (
+                setting.key === 'breastfeeding_freshness' &&
+                setting.value &&
+                typeof setting.value === 'object'
+              ) {
+                loadedMilkFreshnessConfig = mergeMilkFreshnessConfig(
+                  setting.value as Partial<MilkFreshnessConfig>
+                );
               } else if (setting.key === 'active_profile' && typeof setting.value === 'string') {
                 loadedActiveProfileId = setting.value;
               }
@@ -1559,6 +1659,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (loadedUnits) setUnitSystemState(loadedUnits);
         if (loadedFormulaSettings) setFormulaSettings(loadedFormulaSettings);
         if (loadedBreastfeedingSchedule) setBreastfeedingSchedule(loadedBreastfeedingSchedule);
+        if (loadedMilkFreshnessConfig) setMilkFreshnessConfig(loadedMilkFreshnessConfig);
 
         setActiveProfileIdState((current) => {
           if (current && loadedProfiles.some((p) => p.id === current)) return current;
@@ -1850,6 +1951,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       breastfeedingSessions,
       milkStashItems,
       breastfeedingSchedule,
+      milkFreshnessConfig,
       growthRecords,
       routineRecords,
       noteRecords,
@@ -1877,6 +1979,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         data.breastfeedingSchedule && typeof data.breastfeedingSchedule === 'object'
           ? { ...APP_CONFIG.breastfeeding.defaultSchedule, ...data.breastfeedingSchedule }
           : breastfeedingSchedule;
+      const nextFreshnessConfig: MilkFreshnessConfig =
+        data.milkFreshnessConfig && typeof data.milkFreshnessConfig === 'object'
+          ? mergeMilkFreshnessConfig(data.milkFreshnessConfig)
+          : milkFreshnessConfig;
       const nextUnits: UnitSystem =
         data.unitSystem === 'imperial' || data.unitSystem === 'metric'
           ? data.unitSystem
@@ -1892,6 +1998,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setBreastfeedingSessions(nextBfSessions);
       setMilkStashItems(nextStash);
       setBreastfeedingSchedule(nextSchedule);
+      setMilkFreshnessConfig(nextFreshnessConfig);
       setUnitSystemState(nextUnits);
       setActiveProfileIdState(nextActiveId);
 
@@ -1907,6 +2014,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         unitSystem: nextUnits,
         formulaSettings,
         breastfeedingSchedule: nextSchedule,
+        milkFreshnessConfig: nextFreshnessConfig,
         theme,
         activeProfileId: nextActiveId,
       });
@@ -1980,6 +2088,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteMilkStashItem,
         breastfeedingSchedule,
         updateBreastfeedingSchedule,
+        milkFreshnessConfig,
+        updateMilkFreshnessConfig,
+        resetMilkFreshnessConfig,
         growthRecords,
         routineRecords,
         noteRecords,

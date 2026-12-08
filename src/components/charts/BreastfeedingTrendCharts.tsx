@@ -128,6 +128,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
   const [volWeeklySpan, setVolWeeklySpan] = useState<WeeklySpanOption>(bfSpanDefaults.weekly);
   const [volMonthlySpan, setVolMonthlySpan] = useState<MonthlySpanOption>(bfSpanDefaults.monthly);
   const [hoveredVolIdx, setHoveredVolIdx] = useState<number | null>(null);
+  const [pinnedVolKey, setPinnedVolKey] = useState<string | null>(null);
 
   // Duration chart controls
   const [durGranularity, setDurGranularity] = useState<RoutineChartGranularity>('daily');
@@ -135,6 +136,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
   const [durWeeklySpan, setDurWeeklySpan] = useState<WeeklySpanOption>(bfSpanDefaults.weekly);
   const [durMonthlySpan, setDurMonthlySpan] = useState<MonthlySpanOption>(bfSpanDefaults.monthly);
   const [hoveredDurIdx, setHoveredDurIdx] = useState<number | null>(null);
+  const [pinnedDurKey, setPinnedDurKey] = useState<string | null>(null);
 
   // Daily summary for focusedDate
   const focusedDaySummary = useMemo(() => {
@@ -519,6 +521,32 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
 
   const yTicks = (maxVal: number) => [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(maxVal * t));
 
+  const activeVolBucket = useMemo(() => {
+    if (hoveredVolIdx !== null && volBuckets[hoveredVolIdx]) return volBuckets[hoveredVolIdx];
+    if (pinnedVolKey) {
+      const pinned = volBuckets.find((b) => b.key === pinnedVolKey);
+      if (pinned) return pinned;
+    }
+    if (volGranularity === 'daily') {
+      const focused = volBuckets.find((b) => b.key === focusedDate);
+      if (focused) return focused;
+    }
+    return volBuckets[volBuckets.length - 1] ?? null;
+  }, [hoveredVolIdx, pinnedVolKey, volBuckets, volGranularity, focusedDate]);
+
+  const activeDurBucket = useMemo(() => {
+    if (hoveredDurIdx !== null && durBuckets[hoveredDurIdx]) return durBuckets[hoveredDurIdx];
+    if (pinnedDurKey) {
+      const pinned = durBuckets.find((b) => b.key === pinnedDurKey);
+      if (pinned) return pinned;
+    }
+    if (durGranularity === 'daily') {
+      const focused = durBuckets.find((b) => b.key === focusedDate);
+      if (focused) return focused;
+    }
+    return durBuckets[durBuckets.length - 1] ?? null;
+  }, [hoveredDurIdx, pinnedDurKey, durBuckets, durGranularity, focusedDate]);
+
   return (
     <div className="space-y-6">
       {/* Row 1: Expression Output & Volume Trend */}
@@ -526,23 +554,23 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
         <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-stone-100 dark:divide-stone-800">
           {/* Left Summary Panel */}
           <div className="lg:col-span-4 p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
                 <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
                   <Droplets className="w-4 h-4" />
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold text-stone-900 dark:text-white">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-stone-900 dark:text-white truncate">
                     Expression Output
                   </h3>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
                     Pump &amp; hand volume summary
                   </p>
                 </div>
               </div>
 
               {/* Day Flipper */}
-              <div className="inline-flex items-center gap-0.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 p-0.5">
+              <div className="inline-flex items-center gap-0.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 p-0.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setFocusedDate((d) => shiftLocalYMD(d, -1))}
@@ -659,23 +687,33 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
               </div>
             </div>
 
-            {/* Left vs Right Balance */}
-            {totalLRMl > 0 && (
-              <div className="pt-3 border-t border-stone-100 dark:border-stone-800 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
-                  <span>
-                    Left: <strong className="font-mono text-stone-800 dark:text-stone-200">{focusedDaySummary.leftMl} mL</strong> ({leftMlPct}%)
-                  </span>
-                  <span>
-                    Right: <strong className="font-mono text-stone-800 dark:text-stone-200">{focusedDaySummary.rightMl} mL</strong> ({100 - leftMlPct}%)
-                  </span>
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden flex">
-                  <div className="h-full bg-emerald-500/90" style={{ width: `${leftMlPct}%` }} />
-                  <div className="h-full bg-teal-400/90" style={{ width: `${100 - leftMlPct}%` }} />
-                </div>
+            {/* Left vs Right Balance — always rendered to keep card height fixed */}
+            <div className="pt-3 border-t border-stone-100 dark:border-stone-800 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
+                <span>
+                  Left:{' '}
+                  <strong className="font-mono text-stone-800 dark:text-stone-200">
+                    {focusedDaySummary.leftMl} mL
+                  </strong>{' '}
+                  ({totalLRMl > 0 ? `${leftMlPct}%` : '—'})
+                </span>
+                <span>
+                  Right:{' '}
+                  <strong className="font-mono text-stone-800 dark:text-stone-200">
+                    {focusedDaySummary.rightMl} mL
+                  </strong>{' '}
+                  ({totalLRMl > 0 ? `${100 - leftMlPct}%` : '—'})
+                </span>
               </div>
-            )}
+              <div className="h-1.5 w-full rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden flex">
+                {totalLRMl > 0 && (
+                  <>
+                    <div className="h-full bg-emerald-500/90" style={{ width: `${leftMlPct}%` }} />
+                    <div className="h-full bg-teal-400/90" style={{ width: `${100 - leftMlPct}%` }} />
+                  </>
+                )}
+              </div>
+            </div>
           </div>
 
           {/* Right Trend Chart */}
@@ -788,7 +826,10 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                       idx === 0 || idx === volBuckets.length - 1 || idx % volLabelStride === 0;
 
                     const isHovered = hoveredVolIdx === idx;
-                    const isFocused = volGranularity === 'daily' && b.key === focusedDate;
+                    const isFocused =
+                      volGranularity === 'daily'
+                        ? b.key === focusedDate
+                        : b.key === pinnedVolKey;
 
                     return (
                       <g
@@ -796,8 +837,12 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                         onMouseEnter={() => setHoveredVolIdx(idx)}
                         onMouseLeave={() => setHoveredVolIdx(null)}
                         onClick={() => {
-                          setHoveredVolIdx(idx === hoveredVolIdx ? null : idx);
-                          if (volGranularity === 'daily') setFocusedDate(b.key);
+                          if (volGranularity === 'daily') {
+                            setFocusedDate(b.key);
+                            setPinnedVolKey(b.key);
+                          } else {
+                            setPinnedVolKey(b.key);
+                          }
                         }}
                         className="cursor-pointer"
                       >
@@ -857,28 +902,35 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                   })}
                 </svg>
 
-                {hoveredVolIdx !== null && volBuckets[hoveredVolIdx] && (
-                  <div className="mt-2 px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
-                    <span className="font-bold text-stone-900 dark:text-white">
-                      {volBuckets[hoveredVolIdx].subLabel}
+                {/* Always-mounted fixed-height detail bar so clicking/hovering never resizes card */}
+                <div className="mt-2 h-9 px-3 rounded-xl bg-stone-50 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 flex items-center justify-between gap-3 text-[11px] tabular-nums overflow-x-auto whitespace-nowrap">
+                  {activeVolBucket ? (
+                    <>
+                      <span className="font-bold text-stone-900 dark:text-white shrink-0">
+                        {activeVolBucket.subLabel}
+                      </span>
+                      <div className="flex items-center gap-3 font-mono shrink-0">
+                        <span className="font-bold text-stone-900 dark:text-white">
+                          Total {activeVolBucket.totalMl} mL
+                        </span>
+                        <span className="text-emerald-700 dark:text-emerald-300">
+                          Pump {activeVolBucket.pumpMl} mL
+                        </span>
+                        <span className="text-sky-700 dark:text-sky-300">
+                          Hand {activeVolBucket.handMl} mL
+                        </span>
+                        <span className="text-stone-500 dark:text-stone-400">
+                          {activeVolBucket.expressionSessions} session
+                          {activeVolBucket.expressionSessions === 1 ? '' : 's'}
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <span className="text-stone-400 dark:text-stone-500">
+                      Select a bar to inspect expression output
                     </span>
-                    <div className="flex flex-wrap items-center gap-3 font-mono">
-                      <span className="font-bold text-stone-900 dark:text-white">
-                        Total {volBuckets[hoveredVolIdx].totalMl} mL
-                      </span>
-                      <span className="text-emerald-700 dark:text-emerald-300">
-                        Pump {volBuckets[hoveredVolIdx].pumpMl} mL
-                      </span>
-                      <span className="text-sky-700 dark:text-sky-300">
-                        Hand {volBuckets[hoveredVolIdx].handMl} mL
-                      </span>
-                      <span className="text-stone-500 dark:text-stone-400">
-                        {volBuckets[hoveredVolIdx].expressionSessions} session
-                        {volBuckets[hoveredVolIdx].expressionSessions === 1 ? '' : 's'}
-                      </span>
-                    </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -890,16 +942,16 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
         <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-stone-100 dark:divide-stone-800">
           {/* Left Latching & Duration Summary */}
           <div className="lg:col-span-4 p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
                 <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
                   <Heart className="w-4 h-4" />
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold text-stone-900 dark:text-white">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-stone-900 dark:text-white truncate">
                     Latching &amp; Duration
                   </h3>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
                     {formatDayLabel(focusedDate, todayStr)} nursing &amp; pumping time
                   </p>
                 </div>
@@ -946,31 +998,33 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
               </div>
             </div>
 
-            {/* Left vs Right Latch Balance */}
-            {totalLRLatch > 0 && (
-              <div className="pt-3 border-t border-stone-100 dark:border-stone-800 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
-                  <span>
-                    Left:{' '}
-                    <strong className="font-mono text-stone-800 dark:text-stone-200">
-                      {focusedDaySummary.leftLatchMin}m
-                    </strong>{' '}
-                    ({leftLatchPct}%)
-                  </span>
-                  <span>
-                    Right:{' '}
-                    <strong className="font-mono text-stone-800 dark:text-stone-200">
-                      {focusedDaySummary.rightLatchMin}m
-                    </strong>{' '}
-                    ({100 - leftLatchPct}%)
-                  </span>
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden flex">
-                  <div className="h-full bg-amber-500" style={{ width: `${leftLatchPct}%` }} />
-                  <div className="h-full bg-orange-400" style={{ width: `${100 - leftLatchPct}%` }} />
-                </div>
+            {/* Left vs Right Latch Balance — always rendered to keep card height fixed */}
+            <div className="pt-3 border-t border-stone-100 dark:border-stone-800 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
+                <span>
+                  Left:{' '}
+                  <strong className="font-mono text-stone-800 dark:text-stone-200">
+                    {focusedDaySummary.leftLatchMin}m
+                  </strong>{' '}
+                  ({totalLRLatch > 0 ? `${leftLatchPct}%` : '—'})
+                </span>
+                <span>
+                  Right:{' '}
+                  <strong className="font-mono text-stone-800 dark:text-stone-200">
+                    {focusedDaySummary.rightLatchMin}m
+                  </strong>{' '}
+                  ({totalLRLatch > 0 ? `${100 - leftLatchPct}%` : '—'})
+                </span>
               </div>
-            )}
+              <div className="h-1.5 w-full rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden flex">
+                {totalLRLatch > 0 && (
+                  <>
+                    <div className="h-full bg-amber-500" style={{ width: `${leftLatchPct}%` }} />
+                    <div className="h-full bg-orange-400" style={{ width: `${100 - leftLatchPct}%` }} />
+                  </>
+                )}
+              </div>
+            </div>
 
             {/* Next Recommended Side */}
             <div className="pt-3 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between gap-2 text-xs">
@@ -1074,7 +1128,10 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                       idx === 0 || idx === durBuckets.length - 1 || idx % durLabelStride === 0;
 
                     const isHovered = hoveredDurIdx === idx;
-                    const isFocused = durGranularity === 'daily' && b.key === focusedDate;
+                    const isFocused =
+                      durGranularity === 'daily'
+                        ? b.key === focusedDate
+                        : b.key === pinnedDurKey;
 
                     return (
                       <g
@@ -1082,8 +1139,12 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                         onMouseEnter={() => setHoveredDurIdx(idx)}
                         onMouseLeave={() => setHoveredDurIdx(null)}
                         onClick={() => {
-                          setHoveredDurIdx(idx === hoveredDurIdx ? null : idx);
-                          if (durGranularity === 'daily') setFocusedDate(b.key);
+                          if (durGranularity === 'daily') {
+                            setFocusedDate(b.key);
+                            setPinnedDurKey(b.key);
+                          } else {
+                            setPinnedDurKey(b.key);
+                          }
                         }}
                         className="cursor-pointer"
                       >
@@ -1143,29 +1204,35 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                   })}
                 </svg>
 
-                {hoveredDurIdx !== null && durBuckets[hoveredDurIdx] && (
-                  <div className="mt-2 px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
-                    <span className="font-bold text-stone-900 dark:text-white">
-                      {durBuckets[hoveredDurIdx].subLabel}
+                {/* Always-mounted fixed-height detail bar so clicking/hovering never resizes card */}
+                <div className="mt-2 h-9 px-3 rounded-xl bg-stone-50 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 flex items-center justify-between gap-3 text-[11px] tabular-nums overflow-x-auto whitespace-nowrap">
+                  {activeDurBucket ? (
+                    <>
+                      <span className="font-bold text-stone-900 dark:text-white shrink-0">
+                        {activeDurBucket.subLabel}
+                      </span>
+                      <div className="flex items-center gap-3 font-mono shrink-0">
+                        <span className="text-amber-700 dark:text-amber-300 font-semibold">
+                          Latch {activeDurBucket.latchDurationMin}m ({activeDurBucket.latchSessions})
+                        </span>
+                        <span className="text-teal-700 dark:text-teal-300 font-semibold">
+                          Expression {activeDurBucket.expressionDurationMin}m (
+                          {activeDurBucket.expressionSessions})
+                        </span>
+                        <span className="font-bold text-stone-800 dark:text-stone-200">
+                          Total{' '}
+                          {activeDurBucket.latchDurationMin +
+                            activeDurBucket.expressionDurationMin}
+                          m
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <span className="text-stone-400 dark:text-stone-500">
+                      Select a bar to inspect duration details
                     </span>
-                    <div className="flex flex-wrap items-center gap-3 font-mono">
-                      <span className="text-amber-700 dark:text-amber-300 font-semibold">
-                        Latch {durBuckets[hoveredDurIdx].latchDurationMin}m (
-                        {durBuckets[hoveredDurIdx].latchSessions})
-                      </span>
-                      <span className="text-teal-700 dark:text-teal-300 font-semibold">
-                        Expression {durBuckets[hoveredDurIdx].expressionDurationMin}m (
-                        {durBuckets[hoveredDurIdx].expressionSessions})
-                      </span>
-                      <span className="font-bold text-stone-800 dark:text-stone-200">
-                        Total{' '}
-                        {durBuckets[hoveredDurIdx].latchDurationMin +
-                          durBuckets[hoveredDurIdx].expressionDurationMin}
-                        m
-                      </span>
-                    </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             )}
           </div>

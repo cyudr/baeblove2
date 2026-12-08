@@ -244,6 +244,13 @@ export type BreastSide = 'left' | 'right' | 'both';
 export type MilkStorageLocation = 'fed-fresh' | 'room' | 'fridge' | 'freezer' | 'deep-freezer';
 export type MilkStashLocation = 'room' | 'fridge' | 'freezer' | 'deep-freezer';
 export type MilkStashStatus = 'available' | 'thawing' | 'used' | 'discarded';
+export type MilkContainerType =
+  | 'storage-bag'
+  | 'bottle'
+  | 'glass-jar'
+  | 'silicone-pouch'
+  | 'cube-tray'
+  | 'other';
 export type BreastComfortLevel = 'comfortable' | 'tender' | 'engorged' | 'clogged';
 
 export interface BreastfeedingSession {
@@ -268,6 +275,15 @@ export interface BreastfeedingSession {
   createdAt?: string;
 }
 
+export interface MilkStashMovement {
+  id: string;
+  fromLocation: MilkStashLocation;
+  toLocation: MilkStashLocation;
+  movedAt: string; // YYYY-MM-DDTHH:mm local timestamp or ISO string
+  loggedBy?: string;
+  note?: string;
+}
+
 export interface MilkStashItem {
   id: string;
   profileId: string;
@@ -275,17 +291,47 @@ export interface MilkStashItem {
   expressedTime: string; // HH:MM
   initialVolumeMl: number;
   remainingVolumeMl: number;
+  containerType?: MilkContainerType;
   containerCount?: number;
-  containerLabel?: string;
+  containerLabel?: string; // defaults to `${type}_${time}` (user can override)
   location: MilkStashLocation;
   status: MilkStashStatus;
-  thawedAt?: string; // ISO timestamp when moved from freezer to fridge (24h window)
-  usedAt?: string; // ISO timestamp when fully consumed or discarded
+  lastMovedAt?: string; // latest inventory movement timestamp
+  movementHistory?: MilkStashMovement[];
+  thawedAt?: string; // timestamp when moved from freezer/deep-freezer to fridge or room
+  usedAt?: string; // timestamp when fully consumed or discarded
   sourceSessionId?: string;
   sourceMethod?: ExpressionMethod;
   loggedBy?: string;
   notes?: string;
   createdAt?: string;
+}
+
+export interface MilkStorageConditionRule {
+  /** Maximum safe storage duration in hours for this condition. */
+  maxHours: number;
+  /** Remaining hours threshold at or below which batch status becomes "Use Soon". */
+  warnHours: number;
+}
+
+export type MilkStorageConditionKey =
+  | 'room'
+  | 'fridge'
+  | 'freezer'
+  | 'deep-freezer'
+  | 'thawedInFridge'
+  | 'thawedAtRoom';
+
+export type MilkFreshnessCalculationMode = 'cumulative_fraction' | 'movement_anchor';
+
+export interface MilkFreshnessConfig {
+  /**
+   * 'cumulative_fraction': Deducts fractional shelf-life consumed in each storage segment
+   *   (1 - Σ segmentHours / maxHours(segmentLocation)), capped by thawed limits once thawed.
+   * 'movement_anchor': Measures shelf life directly from the latest movement (or expressed) timestamp.
+   */
+  calculationMode: MilkFreshnessCalculationMode;
+  rules: Record<MilkStorageConditionKey, MilkStorageConditionRule>;
 }
 
 export interface BreastfeedingScheduleSettings {

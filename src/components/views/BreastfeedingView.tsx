@@ -35,8 +35,13 @@ import type {
   BreastfeedingSession,
   BreastfeedingSessionType,
   ExpressionMethod,
+  MilkContainerType,
+  MilkFreshnessCalculationMode,
+  MilkFreshnessConfig,
   MilkStashItem,
   MilkStashLocation,
+  MilkStashMovement,
+  MilkStorageConditionKey,
   MilkStorageLocation,
 } from '../../types';
 
@@ -139,63 +144,247 @@ function formatComfortLabel(comfort?: BreastComfortLevel): string {
   }
 }
 
+function formatShortDurationLimit(hours: number): string {
+  if (!Number.isFinite(hours) || hours <= 0) return '0h';
+  if (hours < 48) {
+    return `${Number.isInteger(hours) ? hours : Number(hours.toFixed(1))}h`;
+  }
+  const days = hours / 24;
+  if (days < 60) {
+    return `${Number.isInteger(days) ? days : Number(days.toFixed(1))}d`;
+  }
+  const months = days / 30;
+  return `${Number.isInteger(months) ? months : Number(months.toFixed(1))}mo`;
+}
+
+function getContainerTypeMeta(type?: MilkContainerType) {
+  const list = APP_CONFIG.breastfeeding.containerTypes;
+  return list.find((c) => c.value === type) ?? list[0];
+}
+
+function inferContainerType(
+  item: Pick<MilkStashItem, 'containerType' | 'containerLabel' | 'location'>
+): MilkContainerType {
+  if (item.containerType) return item.containerType;
+  const label = (item.containerLabel || '').toLowerCase();
+  if (label.includes('bottle')) return 'bottle';
+  if (label.includes('jar') || label.includes('glass')) return 'glass-jar';
+  if (label.includes('pouch') || label.includes('silicone')) return 'silicone-pouch';
+  if (label.includes('tray') || label.includes('cube')) return 'cube-tray';
+  if (label.includes('bag')) return 'storage-bag';
+  return item.location === 'freezer' || item.location === 'deep-freezer'
+    ? 'storage-bag'
+    : 'bottle';
+}
+
+function buildDefaultBatchLabel(
+  containerType: MilkContainerType,
+  dateStr: string,
+  timeStr: string
+): string {
+  const code = getContainerTypeMeta(containerType).code;
+  const safeDate = (dateStr || getCurrentDateStr()).replace(/-/g, '');
+  const safeTime = (timeStr || getCurrentTimeStr()).slice(0, 5).replace(':', '');
+  return `${code}_${safeDate}-${safeTime}`;
+}
+
+function parseTimestampMs(raw?: string): number | null {
+  if (!raw) return null;
+  // Support local "YYYY-MM-DDTHH:mm" without timezone suffix as local wall clock
+  const localMatch = raw.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/);
+  if (localMatch && !raw.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
+    return parseLocalDateTimeMs(localMatch[1], localMatch[2]);
+  }
+  const parsed = Date.parse(raw);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+function formatCompactTimestamp(raw?: string): string {
+  const ms = parseTimestampMs(raw);
+  if (ms === null) return raw ?? '—';
+  const dt = new Date(ms);
+  const y = dt.getFullYear();
+  const mo = String(dt.getMonth() + 1).padStart(2, '0');
+  const d = String(dt.getDate()).padStart(2, '0');
+  const hh = String(dt.getHours()).padStart(2, '0');
+  const mm = String(dt.getMinutes()).padStart(2, '0');
+  const today = getCurrentDateStr();
+  const datePart = `${y}-${mo}-${d}`;
+  return datePart === today ? `${hh}:${mm}` : `${mo}-${d} ${hh}:${mm}`;
+}
+
+function getActiveConditionKey(
+  location: MilkStashLocation,
+  isThawed: boolean
+): MilkStorageConditionKey {
+  if (isThawed && location === 'fridge') return 'thawedInFridge';
+  if (isThawed && location === 'room') return 'thawedAtRoom';
+  return location;
+}
+
 interface StashFreshnessInfo {
   expiresAtMs: number;
   remainingMs: number;
   state: 'expired' | 'use-soon' | 'fresh';
   label: string;
   detail: string;
+  formulaSummary: string;
   isThawed: boolean;
+  refrozenWarning: boolean;
 }
 
-function computeStashFreshness(item: MilkStashItem, nowMs: number): StashFreshnessInfo {
-  const shelfLife = APP_CONFIG.breastfeeding.storageShelfLifeHours;
-  const warnThreshold = APP_CONFIG.breastfeeding.expiringSoonThresholdHours;
+function computeStashFreshness(
+  item: MilkStashItem,
+  nowMs: number,
+  config: MilkFreshnessConfig
+): StashFreshnessInfo {
+  const expressedMs = parseLocalDateTimeMs(item.expressedDate, item.expressedTime) ?? nowMs;
 
-  const isThawed = item.status === 'thawing' || Boolean(item.thawedAt);
-  let anchorMs = parseLocalDateTimeMs(item.expressedDate, item.expressedTime) ?? nowMs;
-  let maxHours: number = shelfLife[item.location];
-  let warnHours: number = warnThreshold[item.location];
+  const sortedMovements = [...(item.movementHistory ?? [])]
+    .map((m) => ({ m, ms: parseTimestampMs(m.movedAt) }))
+    .filter((entry): entry is { m: MilkStashMovement; ms: number } => entry.ms !== null)
+    .sort((a, b) => a.ms - b.ms);
 
-  if (isThawed && item.thawedAt) {
-    const thawedMs = Date.parse(item.thawedAt);
-    if (!Number.isNaN(thawedMs)) {
-      anchorMs = thawedMs;
-      maxHours = shelfLife.thawedInFridge;
-      warnHours = warnThreshold.thawedInFridge;
+  type Segment = { loc: MilkStashLocation; startMs: number; endMs: number; wasThawed: boolean };
+  const segments: Segment[] = [];
+
+  let currentLoc: MilkStashLocation =
+    sortedMovements.length > 0 ? sortedMovements[0].m.fromLocation : item.location;
+  let cursorMs = expressedMs;
+  let isThawed = false;
+  let thawedAnchorMs: number | null = null;
+  let refrozenWarning = false;
+  let lastMovementMs: number | null = null;
+
+  for (const { m, ms } of sortedMovements) {
+    const segEnd = Math.min(ms, nowMs);
+    if (segEnd > cursorMs) {
+      segments.push({ loc: currentLoc, startMs: cursorMs, endMs: segEnd, wasThawed: isThawed });
+    }
+    const movingFromFrozenToNonFrozen =
+      (currentLoc === 'freezer' || currentLoc === 'deep-freezer') &&
+      (m.toLocation === 'fridge' || m.toLocation === 'room');
+    if (movingFromFrozenToNonFrozen) {
+      isThawed = true;
+      thawedAnchorMs = ms;
+    }
+    if (isThawed && (m.toLocation === 'freezer' || m.toLocation === 'deep-freezer')) {
+      refrozenWarning = true;
+    }
+    currentLoc = m.toLocation;
+    cursorMs = Math.max(cursorMs, ms);
+    lastMovementMs = ms;
+  }
+
+  // Fallback for legacy batches with thawedAt / lastMovedAt but no movementHistory
+  if (sortedMovements.length === 0) {
+    const legacyThawMs = parseTimestampMs(item.thawedAt);
+    if ((item.status === 'thawing' || Boolean(item.thawedAt)) && legacyThawMs !== null) {
+      isThawed = true;
+      thawedAnchorMs = legacyThawMs;
+      lastMovementMs = legacyThawMs;
+      cursorMs = legacyThawMs;
+    } else if (item.lastMovedAt) {
+      const movedMs = parseTimestampMs(item.lastMovedAt);
+      if (movedMs !== null) {
+        lastMovementMs = movedMs;
+      }
     }
   }
 
-  const expiresAtMs = anchorMs + maxHours * 3_600_000;
-  const remainingMs = expiresAtMs - nowMs;
+  // Ensure final active segment reflects item's current location up to nowMs
+  if (nowMs > cursorMs) {
+    segments.push({
+      loc: item.location,
+      startMs: cursorMs,
+      endMs: nowMs,
+      wasThawed: isThawed,
+    });
+  }
 
-  if (remainingMs <= 0) {
+  const activeConditionKey = getActiveConditionKey(item.location, isThawed);
+  const activeRule = config.rules[activeConditionKey];
+  const safeMaxHours = Math.max(0.25, activeRule.maxHours);
+
+  let remainingHours: number;
+  let formulaSummary: string;
+
+  if (config.calculationMode === 'cumulative_fraction') {
+    let usedFraction = 0;
+    for (const seg of segments) {
+      const segKey = getActiveConditionKey(seg.loc, seg.wasThawed);
+      const segMax = Math.max(0.25, config.rules[segKey].maxHours);
+      const durHours = Math.max(0, seg.endMs - seg.startMs) / 3_600_000;
+      usedFraction += durHours / segMax;
+    }
+    const remainingFraction = 1 - usedFraction;
+    remainingHours = remainingFraction * safeMaxHours;
+
+    // Thawed milk in fridge/room can never exceed its configured thawed window
+    if (isThawed && (item.location === 'fridge' || item.location === 'room') && thawedAnchorMs !== null) {
+      const thawedRemHours = safeMaxHours - (nowMs - thawedAnchorMs) / 3_600_000;
+      remainingHours = Math.min(remainingHours, thawedRemHours);
+    }
+
+    const budgetPct = Math.max(0, Math.min(100, Math.round((remainingHours / safeMaxHours) * 100)));
+    formulaSummary =
+      isThawed && (item.location === 'fridge' || item.location === 'room')
+        ? `Thawed · ${budgetPct}%`
+        : `${budgetPct}% budget`;
+  } else {
+    // Latest-Movement Anchor mode
+    const anchorMs =
+      isThawed && (item.location === 'fridge' || item.location === 'room') && thawedAnchorMs !== null
+        ? thawedAnchorMs
+        : lastMovementMs ?? expressedMs;
+    const elapsedHours = (nowMs - anchorMs) / 3_600_000;
+    remainingHours = safeMaxHours - elapsedHours;
+    formulaSummary =
+      lastMovementMs !== null
+        ? `Moved ${formatCompactTimestamp(new Date(anchorMs).toISOString())}`
+        : `From ${item.expressedTime.slice(0, 5)}`;
+  }
+
+  const remainingMs = remainingHours * 3_600_000;
+  const expiresAtMs = nowMs + remainingMs;
+
+  if (remainingHours <= 0) {
     return {
       expiresAtMs,
       remainingMs,
       state: 'expired',
-      label: 'Expired',
+      label: refrozenWarning ? 'Refrozen · Expired' : 'Expired',
       detail: `${formatDurationRemaining(remainingMs)} ago`,
+      formulaSummary,
       isThawed,
+      refrozenWarning,
     };
   }
-  if (remainingMs <= warnHours * 3_600_000) {
+  if (remainingHours <= activeRule.warnHours) {
     return {
       expiresAtMs,
       remainingMs,
       state: 'use-soon',
-      label: isThawed ? 'Thawed · Use Soon' : 'Use Soon',
+      label: refrozenWarning
+        ? 'Refrozen · Caution'
+        : isThawed
+          ? 'Thawed · Use Soon'
+          : 'Use Soon',
       detail: `${formatDurationRemaining(remainingMs)} left`,
+      formulaSummary,
       isThawed,
+      refrozenWarning,
     };
   }
   return {
     expiresAtMs,
     remainingMs,
     state: 'fresh',
-    label: isThawed ? 'Thawed' : 'Fresh',
+    label: refrozenWarning ? 'Refrozen · Check' : isThawed ? 'Thawed' : 'Fresh',
     detail: `${formatDurationRemaining(remainingMs)} left`,
+    formulaSummary,
     isThawed,
+    refrozenWarning,
   };
 }
 
@@ -235,12 +424,16 @@ export const BreastfeedingView: React.FC = () => {
     deleteMilkStashItem,
     breastfeedingSchedule,
     updateBreastfeedingSchedule,
+    milkFreshnessConfig,
+    updateMilkFreshnessConfig,
+    resetMilkFreshnessConfig,
     addRoutineRecord,
     isEditUnlocked,
     unlockEditing,
   } = useApp();
 
   const foldedLogLimit = APP_CONFIG.ui.foldedLogPreviewCount;
+  const defaultLoggedBy = APP_CONFIG.breastfeeding.defaultLoggedBy;
 
   // Live clock tick (1s when any timer is active, 30s otherwise for countdowns & freshness)
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -254,6 +447,7 @@ export const BreastfeedingView: React.FC = () => {
   const [latchLeftSec, setLatchLeftSec] = useState<number>(0);
   const [latchRightSec, setLatchRightSec] = useState<number>(0);
   const [latchStartedAt, setLatchStartedAt] = useState<{ date: string; time: string } | null>(null);
+  const [timerLatchAlsoLogRoutine, setTimerLatchAlsoLogRoutine] = useState<boolean>(false);
   // Expression timer
   const [exprRunning, setExprRunning] = useState<boolean>(false);
   const [exprSec, setExprSec] = useState<number>(0);
@@ -383,7 +577,7 @@ export const BreastfeedingView: React.FC = () => {
   const [sessionType, setSessionType] = useState<BreastfeedingSessionType>('expression');
   const [formDate, setFormDate] = useState<string>(getCurrentDateStr);
   const [formTime, setFormTime] = useState<string>(getCurrentTimeStr);
-  const [formLoggedBy, setFormLoggedBy] = useState<string>('Mama');
+  const [formLoggedBy, setFormLoggedBy] = useState<string>(defaultLoggedBy);
   const [formMethod, setFormMethod] = useState<ExpressionMethod>(breastfeedingSchedule.preferredMethod);
   const [formSide, setFormSide] = useState<BreastSide>('both');
   const [formDurationMin, setFormDurationMin] = useState<string>('15');
@@ -480,7 +674,7 @@ export const BreastfeedingView: React.FC = () => {
     setSessionType(s.sessionType);
     setFormDate(s.date);
     setFormTime(s.time);
-    setFormLoggedBy(s.loggedBy || 'Mama');
+    setFormLoggedBy(s.loggedBy || defaultLoggedBy);
     setFormMethod(s.method || breastfeedingSchedule.preferredMethod);
     setFormSide(s.side);
     setFormDurationMin(String(s.durationMin));
@@ -505,7 +699,7 @@ export const BreastfeedingView: React.FC = () => {
     setSessionType(latest.sessionType);
     setFormDate(getCurrentDateStr());
     setFormTime(getCurrentTimeStr());
-    setFormLoggedBy(latest.loggedBy || 'Mama');
+    setFormLoggedBy(latest.loggedBy || defaultLoggedBy);
     setFormMethod(latest.method || breastfeedingSchedule.preferredMethod);
     setFormSide(latest.side);
     setFormDurationMin(String(latest.durationMin));
@@ -558,7 +752,7 @@ export const BreastfeedingView: React.FC = () => {
         rightVolumeMl: sessionType === 'expression' ? rightVolumeMl : undefined,
         storageLocation: sessionType === 'expression' ? formStorage : undefined,
         comfortLevel: formComfort,
-        loggedBy: formLoggedBy.trim() || undefined,
+        loggedBy: formLoggedBy.trim() || defaultLoggedBy,
         notes: formNotes.trim() || undefined,
       };
 
@@ -585,18 +779,21 @@ export const BreastfeedingView: React.FC = () => {
           formStorage !== 'fed-fresh' &&
           (volumeMl ?? 0) > 0
         ) {
+          const autoContainerType: MilkContainerType =
+            formStorage === 'freezer' || formStorage === 'deep-freezer' ? 'storage-bag' : 'bottle';
           const stashRes = await addMilkStashItem({
             expressedDate: payload.date,
             expressedTime: payload.time,
             initialVolumeMl: volumeMl ?? 0,
             remainingVolumeMl: volumeMl ?? 0,
             containerCount: 1,
-            containerLabel: formStorage === 'freezer' || formStorage === 'deep-freezer' ? 'Storage Bag' : 'Bottle',
+            containerType: autoContainerType,
+            containerLabel: buildDefaultBatchLabel(autoContainerType, payload.date, payload.time),
             location: formStorage,
             status: 'available',
             sourceSessionId: savedSession?.id,
             sourceMethod: formMethod,
-            loggedBy: payload.loggedBy,
+            loggedBy: payload.loggedBy || defaultLoggedBy,
             notes: payload.notes,
           });
           if (!stashRes.error && stashRes.item && savedSession) {
@@ -683,11 +880,13 @@ export const BreastfeedingView: React.FC = () => {
       setFormDurationMin(String(totalMin));
       setFormLeftDurMin(leftMin > 0 ? String(leftMin) : '');
       setFormRightDurMin(rightMin > 0 ? String(rightMin) : '');
+      setFormAlsoLogRoutine(timerLatchAlsoLogRoutine);
       setIsLogFormExpanded(true);
       resetLatchTimer();
       return;
     }
 
+    const resolvedLogger = formLoggedBy.trim() || defaultLoggedBy;
     setIsSavingTimer(true);
     try {
       const res = await addBreastfeedingSession({
@@ -699,13 +898,28 @@ export const BreastfeedingView: React.FC = () => {
         leftDurationMin: leftMin > 0 ? leftMin : undefined,
         rightDurationMin: rightMin > 0 ? rightMin : undefined,
         comfortLevel: 'comfortable',
-        loggedBy: formLoggedBy.trim() || 'Mama',
+        loggedBy: resolvedLogger,
       });
       if (res.error) {
         setTimerNotice(res.error);
       } else {
+        if (timerLatchAlsoLogRoutine && totalMin > 0) {
+          await addRoutineRecord({
+            profile_id: activeProfile?.id ?? null,
+            date: startDate,
+            time: startTime,
+            feed_duration_min: totalMin,
+            feeding_method: 'latch',
+            name: resolvedLogger,
+            remark: `Latch (${formatSideLabel(side)})`,
+          });
+        }
         resetLatchTimer();
-        setTimerNotice(`Saved ${totalMin}m latch session (${formatSideLabel(side)}).`);
+        setTimerNotice(
+          timerLatchAlsoLogRoutine
+            ? `Saved ${totalMin}m latch session (${formatSideLabel(side)}) & logged to Routine.`
+            : `Saved ${totalMin}m latch session (${formatSideLabel(side)}).`
+        );
       }
     } finally {
       setIsSavingTimer(false);
@@ -765,27 +979,29 @@ export const BreastfeedingView: React.FC = () => {
         volumeMl: parsedMl,
         storageLocation: exprQuickStorage,
         comfortLevel: 'comfortable',
-        loggedBy: formLoggedBy.trim() || 'Mama',
+        loggedBy: formLoggedBy.trim() || defaultLoggedBy,
       });
       if (res.error) {
         setTimerNotice(res.error);
       } else {
         if (exprQuickStorage !== 'fed-fresh' && parsedMl > 0) {
+          const autoContainerType: MilkContainerType =
+            exprQuickStorage === 'freezer' || exprQuickStorage === 'deep-freezer'
+              ? 'storage-bag'
+              : 'bottle';
           const stashRes = await addMilkStashItem({
             expressedDate: startDate,
             expressedTime: startTime,
             initialVolumeMl: parsedMl,
             remainingVolumeMl: parsedMl,
             containerCount: 1,
-            containerLabel:
-              exprQuickStorage === 'freezer' || exprQuickStorage === 'deep-freezer'
-                ? 'Storage Bag'
-                : 'Bottle',
+            containerType: autoContainerType,
+            containerLabel: buildDefaultBatchLabel(autoContainerType, startDate, startTime),
             location: exprQuickStorage,
             status: 'available',
             sourceSessionId: res.session?.id,
             sourceMethod: exprMethod,
-            loggedBy: formLoggedBy.trim() || 'Mama',
+            loggedBy: formLoggedBy.trim() || defaultLoggedBy,
           });
           if (!stashRes.error && stashRes.item && res.session) {
             await updateBreastfeedingSession(res.session.id, { stashItemId: stashRes.item.id });
@@ -810,13 +1026,22 @@ export const BreastfeedingView: React.FC = () => {
   const [isStashTableExpanded, setIsStashTableExpanded] = useState<boolean>(false);
   const [isStashFormOpen, setIsStashFormOpen] = useState<boolean>(false);
   const [editingStashId, setEditingStashId] = useState<string | null>(null);
+  const [editingStashOriginalLocation, setEditingStashOriginalLocation] =
+    useState<MilkStashLocation | null>(null);
   const [stashDate, setStashDate] = useState<string>(getCurrentDateStr);
   const [stashTime, setStashTime] = useState<string>(getCurrentTimeStr);
   const [stashVolumeMl, setStashVolumeMl] = useState<string>('120');
   const [stashContainerCount, setStashContainerCount] = useState<string>('1');
-  const [stashContainerLabel, setStashContainerLabel] = useState<string>('Storage Bag');
+  const [stashContainerType, setStashContainerType] = useState<MilkContainerType>('bottle');
+  const [stashContainerLabel, setStashContainerLabel] = useState<string>(() =>
+    buildDefaultBatchLabel('bottle', getCurrentDateStr(), getCurrentTimeStr())
+  );
+  const [isStashLabelOverridden, setIsStashLabelOverridden] = useState<boolean>(false);
   const [stashLocation, setStashLocation] = useState<MilkStashLocation>('fridge');
+  const [stashMoveDate, setStashMoveDate] = useState<string>(getCurrentDateStr);
+  const [stashMoveTime, setStashMoveTime] = useState<string>(getCurrentTimeStr);
   const [stashMethod, setStashMethod] = useState<ExpressionMethod>('pump');
+  const [stashLoggedBy, setStashLoggedBy] = useState<string>(defaultLoggedBy);
   const [stashNotes, setStashNotes] = useState<string>('');
   const [stashFormError, setStashFormError] = useState<string | null>(null);
   const [isSavingStash, setIsSavingStash] = useState<boolean>(false);
@@ -824,16 +1049,39 @@ export const BreastfeedingView: React.FC = () => {
   // Inline Use / Deduct & Move controls per stash row
   const [usingStashId, setUsingStashId] = useState<string | null>(null);
   const [useAmountMl, setUseAmountMl] = useState<string>('');
+  const [useDate, setUseDate] = useState<string>(getCurrentDateStr);
+  const [useTime, setUseTime] = useState<string>(getCurrentTimeStr);
+  const [useLoggedBy, setUseLoggedBy] = useState<string>(defaultLoggedBy);
   const [useAlsoLogRoutine, setUseAlsoLogRoutine] = useState<boolean>(true);
   const [movingStashId, setMovingStashId] = useState<string | null>(null);
+  const [moveDate, setMoveDate] = useState<string>(getCurrentDateStr);
+  const [moveTime, setMoveTime] = useState<string>(getCurrentTimeStr);
+  const [moveLoggedBy, setMoveLoggedBy] = useState<string>(defaultLoggedBy);
   const [confirmDeleteStashId, setConfirmDeleteStashId] = useState<string | null>(null);
+
+  const editingStashItem = useMemo(
+    () => (editingStashId ? activeMilkStashItems.find((i) => i.id === editingStashId) ?? null : null),
+    [editingStashId, activeMilkStashItems]
+  );
+
+  // Keep batch label auto-synced to type_time unless manually overridden
+  const syncAutoBatchLabel = (
+    nextType: MilkContainerType,
+    nextDate: string,
+    nextTime: string,
+    overridden = isStashLabelOverridden
+  ) => {
+    if (!overridden) {
+      setStashContainerLabel(buildDefaultBatchLabel(nextType, nextDate, nextTime));
+    }
+  };
 
   const enrichedStash = useMemo(() => {
     return activeMilkStashItems.map((item) => ({
       item,
-      freshness: computeStashFreshness(item, nowMs),
+      freshness: computeStashFreshness(item, nowMs, milkFreshnessConfig),
     }));
-  }, [activeMilkStashItems, nowMs]);
+  }, [activeMilkStashItems, nowMs, milkFreshnessConfig]);
 
   const activeStashEntries = useMemo(
     () =>
@@ -872,7 +1120,7 @@ export const BreastfeedingView: React.FC = () => {
       const cnt = Math.max(1, item.containerCount ?? 1);
       byLoc[item.location].ml += vol;
       byLoc[item.location].count += cnt;
-      if (item.status === 'thawing' || item.thawedAt) {
+      if (item.status === 'thawing' || freshness.isThawed) {
         byLoc[item.location].thawingCount += 1;
       }
       if (freshness.state === 'expired') {
@@ -901,27 +1149,45 @@ export const BreastfeedingView: React.FC = () => {
   }, [stashFilter, activeStashEntries, historyStashEntries]);
 
   const resetStashForm = () => {
+    const today = getCurrentDateStr();
+    const nowT = getCurrentTimeStr();
+    const defaultType: MilkContainerType = 'bottle';
     setEditingStashId(null);
-    setStashDate(getCurrentDateStr());
-    setStashTime(getCurrentTimeStr());
+    setEditingStashOriginalLocation(null);
+    setStashDate(today);
+    setStashTime(nowT);
     setStashVolumeMl('120');
     setStashContainerCount('1');
-    setStashContainerLabel('Storage Bag');
+    setStashContainerType(defaultType);
+    setStashContainerLabel(buildDefaultBatchLabel(defaultType, today, nowT));
+    setIsStashLabelOverridden(false);
     setStashLocation('fridge');
+    setStashMoveDate(today);
+    setStashMoveTime(nowT);
     setStashMethod('pump');
+    setStashLoggedBy(formLoggedBy.trim() || defaultLoggedBy);
     setStashNotes('');
     setStashFormError(null);
   };
 
   const openEditStash = (item: MilkStashItem) => {
+    const inferredType = inferContainerType(item);
+    const autoLabel = buildDefaultBatchLabel(inferredType, item.expressedDate, item.expressedTime);
+    const existingLabel = item.containerLabel?.trim() || autoLabel;
     setEditingStashId(item.id);
+    setEditingStashOriginalLocation(item.location);
     setStashDate(item.expressedDate);
     setStashTime(item.expressedTime);
     setStashVolumeMl(String(item.remainingVolumeMl));
     setStashContainerCount(String(item.containerCount ?? 1));
-    setStashContainerLabel(item.containerLabel || 'Storage Bag');
+    setStashContainerType(inferredType);
+    setStashContainerLabel(existingLabel);
+    setIsStashLabelOverridden(existingLabel !== autoLabel);
     setStashLocation(item.location);
+    setStashMoveDate(getCurrentDateStr());
+    setStashMoveTime(getCurrentTimeStr());
     setStashMethod(item.sourceMethod || 'pump');
+    setStashLoggedBy(item.loggedBy || defaultLoggedBy);
     setStashNotes(item.notes || '');
     setStashFormError(null);
     setIsStashFormOpen(true);
@@ -937,35 +1203,70 @@ export const BreastfeedingView: React.FC = () => {
       return;
     }
 
+    const safeDate = stashDate || getCurrentDateStr();
+    const safeTime = stashTime || getCurrentTimeStr();
+    const resolvedLabel =
+      stashContainerLabel.trim() || buildDefaultBatchLabel(stashContainerType, safeDate, safeTime);
+    const resolvedLogger = stashLoggedBy.trim() || defaultLoggedBy;
+
     setIsSavingStash(true);
     try {
       if (editingStashId) {
-        const res = await updateMilkStashItem(editingStashId, {
-          expressedDate: stashDate || getCurrentDateStr(),
-          expressedTime: stashTime || getCurrentTimeStr(),
+        const updates: Partial<Omit<MilkStashItem, 'id' | 'profileId'>> = {
+          expressedDate: safeDate,
+          expressedTime: safeTime,
           remainingVolumeMl: vol,
           containerCount: cnt,
-          containerLabel: stashContainerLabel.trim() || 'Bottle',
+          containerType: stashContainerType,
+          containerLabel: resolvedLabel,
           location: stashLocation,
           sourceMethod: stashMethod,
+          loggedBy: resolvedLogger,
           notes: stashNotes.trim() || undefined,
-        });
+        };
+
+        // If location changed during edit, append a movement record with user-editable timestamp
+        if (editingStashOriginalLocation && editingStashOriginalLocation !== stashLocation) {
+          const movedAt = `${stashMoveDate || getCurrentDateStr()}T${stashMoveTime || getCurrentTimeStr()}`;
+          const movingFromFrozenToNonFrozen =
+            (editingStashOriginalLocation === 'freezer' ||
+              editingStashOriginalLocation === 'deep-freezer') &&
+            (stashLocation === 'fridge' || stashLocation === 'room');
+          const newMovement: MilkStashMovement = {
+            id: `mv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            fromLocation: editingStashOriginalLocation,
+            toLocation: stashLocation,
+            movedAt,
+            loggedBy: resolvedLogger,
+          };
+          updates.movementHistory = [...(editingStashItem?.movementHistory ?? []), newMovement];
+          updates.lastMovedAt = movedAt;
+          if (movingFromFrozenToNonFrozen) {
+            updates.status = 'thawing';
+            updates.thawedAt = movedAt;
+          } else if (editingStashItem?.status === 'thawing') {
+            updates.status = 'available';
+          }
+        }
+
+        const res = await updateMilkStashItem(editingStashId, updates);
         if (res.error) {
           setStashFormError(res.error);
           return;
         }
       } else {
         const res = await addMilkStashItem({
-          expressedDate: stashDate || getCurrentDateStr(),
-          expressedTime: stashTime || getCurrentTimeStr(),
+          expressedDate: safeDate,
+          expressedTime: safeTime,
           initialVolumeMl: vol,
           remainingVolumeMl: vol,
           containerCount: cnt,
-          containerLabel: stashContainerLabel.trim() || 'Storage Bag',
+          containerType: stashContainerType,
+          containerLabel: resolvedLabel,
           location: stashLocation,
           status: 'available',
           sourceMethod: stashMethod,
-          loggedBy: formLoggedBy.trim() || 'Mama',
+          loggedBy: resolvedLogger,
           notes: stashNotes.trim() || undefined,
         });
         if (res.error) {
@@ -987,22 +1288,26 @@ export const BreastfeedingView: React.FC = () => {
     );
     const nextRemaining = Math.max(0, item.remainingVolumeMl - deductMl);
     const isFullyUsed = nextRemaining <= 0;
+    const safeUseDate = useDate || getCurrentDateStr();
+    const safeUseTime = useTime || getCurrentTimeStr();
+    const usedTimestamp = `${safeUseDate}T${safeUseTime}`;
+    const resolvedLogger = useLoggedBy.trim() || defaultLoggedBy;
 
     await updateMilkStashItem(item.id, {
       remainingVolumeMl: nextRemaining,
       status: isFullyUsed ? 'used' : item.status,
-      usedAt: isFullyUsed ? new Date().toISOString() : item.usedAt,
+      usedAt: isFullyUsed ? usedTimestamp : item.usedAt,
     });
 
     if (useAlsoLogRoutine) {
       await addRoutineRecord({
         profile_id: activeProfile?.id ?? null,
-        date: getCurrentDateStr(),
-        time: getCurrentTimeStr(),
+        date: safeUseDate,
+        time: safeUseTime,
         emb_mL: deductMl,
         feeding_method: 'bottle',
-        name: formLoggedBy.trim() || null,
-        remark: `From ${formatStorageLocationLabel(item.location)} stash (${item.expressedDate})`,
+        name: resolvedLogger,
+        remark: `From ${formatStorageLocationLabel(item.location)} stash (${item.containerLabel || item.expressedDate})`,
       });
     }
 
@@ -1011,23 +1316,38 @@ export const BreastfeedingView: React.FC = () => {
   };
 
   const handleMoveStashLocation = async (item: MilkStashItem, targetLoc: MilkStashLocation) => {
-    const movingFromFrozenToFridge =
+    if (item.location === targetLoc) return;
+    const movingFromFrozenToNonFrozen =
       (item.location === 'freezer' || item.location === 'deep-freezer') &&
       (targetLoc === 'fridge' || targetLoc === 'room');
+    const movedAt = `${moveDate || getCurrentDateStr()}T${moveTime || getCurrentTimeStr()}`;
+    const resolvedLogger = moveLoggedBy.trim() || defaultLoggedBy;
+    const newMovement: MilkStashMovement = {
+      id: `mv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      fromLocation: item.location,
+      toLocation: targetLoc,
+      movedAt,
+      loggedBy: resolvedLogger,
+    };
 
     await updateMilkStashItem(item.id, {
       location: targetLoc,
-      status: movingFromFrozenToFridge ? 'thawing' : 'available',
-      thawedAt: movingFromFrozenToFridge ? new Date().toISOString() : item.thawedAt,
+      status: movingFromFrozenToNonFrozen ? 'thawing' : 'available',
+      thawedAt: movingFromFrozenToNonFrozen ? movedAt : item.thawedAt,
+      lastMovedAt: movedAt,
+      movementHistory: [...(item.movementHistory ?? []), newMovement],
     });
     setMovingStashId(null);
   };
 
   const handleDiscardStash = async (item: MilkStashItem) => {
+    const safeUseDate = useDate || getCurrentDateStr();
+    const safeUseTime = useTime || getCurrentTimeStr();
     await updateMilkStashItem(item.id, {
       status: 'discarded',
-      usedAt: new Date().toISOString(),
+      usedAt: `${safeUseDate}T${safeUseTime}`,
     });
+    setUsingStashId(null);
   };
 
   // =========================================================================
@@ -1082,7 +1402,7 @@ export const BreastfeedingView: React.FC = () => {
             </div>
             <div>
               <h2 className="text-xl font-bold text-stone-900 dark:text-white">
-                Breastfeeding &amp; Expression
+                Nursing &amp; Expression
               </h2>
               <p className="text-xs text-stone-500 dark:text-stone-400">
                 Pump &amp; hand expression, latching timers, and breastmilk storage inventory
@@ -1180,7 +1500,7 @@ export const BreastfeedingView: React.FC = () => {
                 className="px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <Beaker className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                <span>Storage Guide</span>
+                <span>Freshness Config</span>
               </button>
               <button
                 type="button"
@@ -1212,29 +1532,42 @@ export const BreastfeedingView: React.FC = () => {
             </div>
           </div>
 
-          <div className="inline-flex items-center p-1 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700">
-            <button
-              type="button"
-              onClick={() => setTimerMode('latch')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                timerMode === 'latch'
-                  ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                  : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
-              }`}
-            >
-              Latching Timer
-            </button>
-            <button
-              type="button"
-              onClick={() => setTimerMode('expression')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                timerMode === 'expression'
-                  ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                  : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
-              }`}
-            >
-              Expression Timer
-            </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+              <span>Logged by</span>
+              <input
+                type="text"
+                value={formLoggedBy}
+                onChange={(e) => setFormLoggedBy(e.target.value)}
+                placeholder={defaultLoggedBy}
+                className="w-24 px-2.5 py-1.5 text-xs font-medium bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+              />
+            </label>
+
+            <div className="inline-flex items-center p-1 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700">
+              <button
+                type="button"
+                onClick={() => setTimerMode('latch')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  timerMode === 'latch'
+                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                    : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
+                }`}
+              >
+                Latching Timer
+              </button>
+              <button
+                type="button"
+                onClick={() => setTimerMode('expression')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  timerMode === 'expression'
+                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                    : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
+                }`}
+              >
+                Expression Timer
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1317,6 +1650,16 @@ export const BreastfeedingView: React.FC = () => {
                   {formatTimerClock(latchLeftSec + latchRightSec)}
                 </span>
               </div>
+
+              <label className="inline-flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={timerLatchAlsoLogRoutine}
+                  onChange={(e) => setTimerLatchAlsoLogRoutine(e.target.checked)}
+                  className="rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
+                />
+                <span>Also log latching duration in Routine tab</span>
+              </label>
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -1513,7 +1856,7 @@ export const BreastfeedingView: React.FC = () => {
             <h3 className="text-sm font-bold text-stone-900 dark:text-white flex items-center gap-2 whitespace-nowrap">
               <Plus className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>
-                {editingSessionId ? 'Edit Breastfeeding Session' : 'Log Breastfeeding Session'}
+                {editingSessionId ? 'Edit Nursing Session' : 'Log Nursing Session'}
               </span>
             </h3>
             {activeProfile && (
@@ -1620,7 +1963,7 @@ export const BreastfeedingView: React.FC = () => {
                   type="text"
                   value={formLoggedBy}
                   onChange={(e) => setFormLoggedBy(e.target.value)}
-                  placeholder="e.g. Mama"
+                  placeholder={`e.g. ${defaultLoggedBy}`}
                   className="w-full px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
                 />
               </div>
@@ -1984,6 +2327,14 @@ export const BreastfeedingView: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                onClick={() => setIsStorageGuideOpen(true)}
+                className="px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                <span>Freshness Formula</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   if (isStashFormOpen && !editingStashId) {
                     setIsStashFormOpen(false);
@@ -2007,28 +2358,28 @@ export const BreastfeedingView: React.FC = () => {
                 {
                   key: 'room' as const,
                   label: 'Room Temp',
-                  limit: '4h max',
+                  limit: `${formatShortDurationLimit(milkFreshnessConfig.rules.room.maxHours)} max`,
                   icon: Thermometer,
                   accent: 'text-amber-700 dark:text-amber-300',
                 },
                 {
                   key: 'fridge' as const,
                   label: 'Fridge',
-                  limit: '4d max',
+                  limit: `${formatShortDurationLimit(milkFreshnessConfig.rules.fridge.maxHours)} max`,
                   icon: Droplets,
                   accent: 'text-emerald-700 dark:text-emerald-300',
                 },
                 {
                   key: 'freezer' as const,
                   label: 'Freezer',
-                  limit: '6m optimal',
+                  limit: `${formatShortDurationLimit(milkFreshnessConfig.rules.freezer.maxHours)} max`,
                   icon: Snowflake,
                   accent: 'text-sky-700 dark:text-sky-300',
                 },
                 {
                   key: 'deep-freezer' as const,
                   label: 'Deep Freezer',
-                  limit: '12m max',
+                  limit: `${formatShortDurationLimit(milkFreshnessConfig.rules['deep-freezer'].maxHours)} max`,
                   icon: Archive,
                   accent: 'text-indigo-700 dark:text-indigo-300',
                 },
@@ -2120,7 +2471,7 @@ export const BreastfeedingView: React.FC = () => {
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Expressed Date
@@ -2128,21 +2479,84 @@ export const BreastfeedingView: React.FC = () => {
                   <input
                     type="date"
                     value={stashDate}
-                    onChange={(e) => setStashDate(e.target.value)}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setStashDate(next);
+                      syncAutoBatchLabel(stashContainerType, next, stashTime);
+                    }}
                     className="w-full px-2.5 py-2 text-xs bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    Time
+                    Expressed Time
                   </label>
                   <input
                     type="time"
                     value={stashTime}
-                    onChange={(e) => setStashTime(e.target.value)}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setStashTime(next);
+                      syncAutoBatchLabel(stashContainerType, stashDate, next);
+                    }}
                     className="w-full px-2.5 py-2 text-xs bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
                   />
                 </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                    Container Type
+                  </label>
+                  <select
+                    value={stashContainerType}
+                    onChange={(e) => {
+                      const next = e.target.value as MilkContainerType;
+                      setStashContainerType(next);
+                      syncAutoBatchLabel(next, stashDate, stashTime);
+                    }}
+                    className="w-full px-2.5 py-2 text-xs bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
+                  >
+                    {APP_CONFIG.breastfeeding.containerTypes.map((ct) => (
+                      <option key={ct.value} value={ct.value}>
+                        {ct.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                      Batch Label (type_time)
+                    </label>
+                    {isStashLabelOverridden && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsStashLabelOverridden(false);
+                          setStashContainerLabel(
+                            buildDefaultBatchLabel(stashContainerType, stashDate, stashTime)
+                          );
+                        }}
+                        className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+                      >
+                        Auto
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    value={stashContainerLabel}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setStashContainerLabel(val);
+                      setIsStashLabelOverridden(val.trim().length > 0);
+                    }}
+                    placeholder={buildDefaultBatchLabel(stashContainerType, stashDate, stashTime)}
+                    className="w-full px-2.5 py-2 text-xs font-mono bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Volume (mL)
@@ -2175,7 +2589,17 @@ export const BreastfeedingView: React.FC = () => {
                   </label>
                   <select
                     value={stashLocation}
-                    onChange={(e) => setStashLocation(e.target.value as MilkStashLocation)}
+                    onChange={(e) => {
+                      const nextLoc = e.target.value as MilkStashLocation;
+                      setStashLocation(nextLoc);
+                      if (
+                        editingStashOriginalLocation &&
+                        nextLoc !== editingStashOriginalLocation
+                      ) {
+                        setStashMoveDate(getCurrentDateStr());
+                        setStashMoveTime(getCurrentTimeStr());
+                      }
+                    }}
                     className="w-full px-2.5 py-2 text-xs bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
                   >
                     {APP_CONFIG.breastfeeding.stashLocations.map((loc) => (
@@ -2187,17 +2611,76 @@ export const BreastfeedingView: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    Label
+                    Logged By
                   </label>
                   <input
                     type="text"
-                    value={stashContainerLabel}
-                    onChange={(e) => setStashContainerLabel(e.target.value)}
-                    placeholder="e.g. Bag #4"
+                    value={stashLoggedBy}
+                    onChange={(e) => setStashLoggedBy(e.target.value)}
+                    placeholder={`e.g. ${defaultLoggedBy}`}
                     className="w-full px-2.5 py-2 text-xs bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
                   />
                 </div>
               </div>
+
+              {/* Movement Time Record when location changes during Edit */}
+              {editingStashId &&
+                editingStashOriginalLocation &&
+                stashLocation !== editingStashOriginalLocation && (
+                  <div className="p-3 rounded-xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/70 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span className="font-bold text-sky-900 dark:text-sky-200">
+                        Movement Record: {formatStorageLocationLabel(editingStashOriginalLocation)} →{' '}
+                        {formatStorageLocationLabel(stashLocation)}
+                      </span>
+                      <span className="text-sky-700 dark:text-sky-300">
+                        Used in freshness formula calculation
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-semibold text-sky-800 dark:text-sky-300 mb-0.5">
+                          Moved Date
+                        </label>
+                        <input
+                          type="date"
+                          value={stashMoveDate}
+                          onChange={(e) => setStashMoveDate(e.target.value)}
+                          className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-stone-900 border border-sky-200 dark:border-sky-800 text-stone-900 dark:text-white rounded-lg"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-sky-800 dark:text-sky-300 mb-0.5">
+                          Moved Time
+                        </label>
+                        <input
+                          type="time"
+                          value={stashMoveTime}
+                          onChange={(e) => setStashMoveTime(e.target.value)}
+                          className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-stone-900 border border-sky-200 dark:border-sky-800 text-stone-900 dark:text-white rounded-lg"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+              {/* Existing Movement History preview when editing */}
+              {editingStashItem && (editingStashItem.movementHistory?.length ?? 0) > 0 && (
+                <div className="px-3 py-2 rounded-xl bg-white dark:bg-stone-900/70 border border-stone-200 dark:border-stone-700 space-y-1">
+                  <div className="text-[10px] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                    Recorded Movement History ({editingStashItem.movementHistory?.length})
+                  </div>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-mono text-stone-600 dark:text-stone-300">
+                    {editingStashItem.movementHistory?.map((mv) => (
+                      <span key={mv.id}>
+                        {formatCompactTimestamp(mv.movedAt)}: {formatStorageLocationLabel(mv.fromLocation)} →{' '}
+                        {formatStorageLocationLabel(mv.toLocation)}
+                        {mv.loggedBy ? ` (${mv.loggedBy})` : ''}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
                 <input
@@ -2303,24 +2786,49 @@ export const BreastfeedingView: React.FC = () => {
                     <React.Fragment key={item.id}>
                       <tr className="hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors">
                         <td className="py-3 px-4 whitespace-nowrap font-bold text-stone-900 dark:text-white tabular-nums">
-                          <span>{item.expressedDate}</span>
-                          {item.expressedTime && (
-                            <span className="ml-1.5 font-mono text-[11px] text-stone-500 dark:text-stone-400 font-normal">
-                              {item.expressedTime.slice(0, 5)}
-                            </span>
+                          <div>
+                            <span>{item.expressedDate}</span>
+                            {item.expressedTime && (
+                              <span className="ml-1.5 font-mono text-[11px] text-stone-500 dark:text-stone-400 font-normal">
+                                {item.expressedTime.slice(0, 5)}
+                              </span>
+                            )}
+                          </div>
+                          {item.loggedBy && (
+                            <div className="text-[10px] font-normal text-stone-400 dark:text-stone-500">
+                              by {item.loggedBy}
+                            </div>
                           )}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
-                          <span className="font-semibold text-stone-800 dark:text-stone-200">
-                            {item.containerLabel || 'Batch'}
-                          </span>
-                          <span className="text-stone-400 dark:text-stone-500 ml-1.5 font-mono text-[11px]">
-                            ×{item.containerCount ?? 1}
-                            {item.sourceMethod ? ` · ${item.sourceMethod === 'hand' ? 'Hand' : 'Pump'}` : ''}
-                          </span>
+                          <div className="font-semibold font-mono text-stone-800 dark:text-stone-200">
+                            {item.containerLabel ||
+                              buildDefaultBatchLabel(
+                                inferContainerType(item),
+                                item.expressedDate,
+                                item.expressedTime
+                              )}
+                          </div>
+                          <div className="text-[10px] text-stone-400 dark:text-stone-500">
+                            {getContainerTypeMeta(inferContainerType(item)).label} · ×
+                            {item.containerCount ?? 1}
+                            {item.sourceMethod
+                              ? ` · ${item.sourceMethod === 'hand' ? 'Hand' : 'Pump'}`
+                              : ''}
+                          </div>
                         </td>
-                        <td className="py-3 px-4 whitespace-nowrap font-semibold text-stone-700 dark:text-stone-200">
-                          {formatStorageLocationLabel(item.location)}
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <div className="font-semibold text-stone-700 dark:text-stone-200">
+                            {formatStorageLocationLabel(item.location)}
+                          </div>
+                          {(item.lastMovedAt || (item.movementHistory?.length ?? 0) > 0) && (
+                            <div className="text-[10px] font-mono text-stone-400 dark:text-stone-500">
+                              Moved {formatCompactTimestamp(item.lastMovedAt ?? item.movementHistory?.[item.movementHistory.length - 1]?.movedAt)}
+                              {(item.movementHistory?.length ?? 0) > 1
+                                ? ` (${item.movementHistory?.length}×)`
+                                : ''}
+                            </div>
+                          )}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap font-mono font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
                           {item.remainingVolumeMl} mL
@@ -2332,26 +2840,31 @@ export const BreastfeedingView: React.FC = () => {
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap tabular-nums">
                           {isActive ? (
-                            <span
-                              className={`font-semibold ${
-                                freshness.state === 'expired'
-                                  ? 'text-rose-700 dark:text-rose-400'
-                                  : freshness.state === 'use-soon'
-                                    ? 'text-amber-700 dark:text-amber-300'
-                                    : 'text-emerald-700 dark:text-emerald-300'
-                              }`}
-                            >
-                              {freshness.label}
-                              <span className="font-mono font-normal text-stone-500 dark:text-stone-400 ml-1.5">
-                                · {freshness.detail}
+                            <div>
+                              <span
+                                className={`font-semibold ${
+                                  freshness.state === 'expired'
+                                    ? 'text-rose-700 dark:text-rose-400'
+                                    : freshness.state === 'use-soon'
+                                      ? 'text-amber-700 dark:text-amber-300'
+                                      : 'text-emerald-700 dark:text-emerald-300'
+                                }`}
+                              >
+                                {freshness.label}
+                                <span className="font-mono font-normal text-stone-500 dark:text-stone-400 ml-1.5">
+                                  · {freshness.detail}
+                                </span>
                               </span>
-                            </span>
+                              <div className="text-[10px] font-mono text-stone-400 dark:text-stone-500">
+                                {freshness.formulaSummary}
+                              </div>
+                            </div>
                           ) : (
                             <span className="text-stone-500 dark:text-stone-400 font-semibold">
                               {item.status === 'used' ? 'Used' : 'Discarded'}
                               {item.usedAt && (
                                 <span className="font-mono font-normal ml-1.5 text-[11px]">
-                                  · {item.usedAt.slice(0, 10)}
+                                  · {formatCompactTimestamp(item.usedAt)}
                                 </span>
                               )}
                             </span>
@@ -2368,8 +2881,13 @@ export const BreastfeedingView: React.FC = () => {
                                   type="button"
                                   onClick={() => {
                                     setMovingStashId(null);
+                                    if (!isUsing) {
+                                      setUseDate(getCurrentDateStr());
+                                      setUseTime(getCurrentTimeStr());
+                                      setUseLoggedBy(formLoggedBy.trim() || defaultLoggedBy);
+                                      setUseAmountMl(String(item.remainingVolumeMl));
+                                    }
                                     setUsingStashId(isUsing ? null : item.id);
-                                    setUseAmountMl(String(item.remainingVolumeMl));
                                   }}
                                   className="px-2 py-1 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900 border border-emerald-200 dark:border-emerald-800 rounded-lg transition-colors cursor-pointer"
                                 >
@@ -2379,6 +2897,11 @@ export const BreastfeedingView: React.FC = () => {
                                   type="button"
                                   onClick={() => {
                                     setUsingStashId(null);
+                                    if (!isMoving) {
+                                      setMoveDate(getCurrentDateStr());
+                                      setMoveTime(getCurrentTimeStr());
+                                      setMoveLoggedBy(formLoggedBy.trim() || defaultLoggedBy);
+                                    }
                                     setMovingStashId(isMoving ? null : item.id);
                                   }}
                                   className="p-1.5 text-stone-500 hover:text-stone-900 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
@@ -2438,23 +2961,45 @@ export const BreastfeedingView: React.FC = () => {
                         <tr className="bg-emerald-50/50 dark:bg-emerald-950/20">
                           <td colSpan={7} className="px-4 py-3">
                             <div className="flex flex-wrap items-center justify-between gap-3">
-                              <div className="flex flex-wrap items-center gap-3">
+                              <div className="flex flex-wrap items-center gap-2.5">
                                 <span className="text-xs font-bold text-stone-800 dark:text-stone-200">
-                                  Use from batch:
+                                  Use:
                                 </span>
-                                <div className="inline-flex items-center gap-1.5">
+                                <div className="inline-flex items-center gap-1">
                                   <input
                                     type="number"
                                     min="1"
                                     max={item.remainingVolumeMl}
                                     value={useAmountMl}
                                     onChange={(e) => setUseAmountMl(e.target.value)}
-                                    className="w-20 px-2.5 py-1 text-xs font-mono bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded-lg text-stone-900 dark:text-white"
+                                    className="w-18 px-2 py-1 text-xs font-mono bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded-lg text-stone-900 dark:text-white"
                                   />
-                                  <span className="text-xs text-stone-500">
+                                  <span className="text-[11px] text-stone-500">
                                     / {item.remainingVolumeMl} mL
                                   </span>
                                 </div>
+                                <input
+                                  type="date"
+                                  aria-label="Use date"
+                                  value={useDate}
+                                  onChange={(e) => setUseDate(e.target.value)}
+                                  className="px-2 py-1 text-xs bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded-lg text-stone-900 dark:text-white"
+                                />
+                                <input
+                                  type="time"
+                                  aria-label="Use time"
+                                  value={useTime}
+                                  onChange={(e) => setUseTime(e.target.value)}
+                                  className="px-2 py-1 text-xs bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded-lg text-stone-900 dark:text-white"
+                                />
+                                <input
+                                  type="text"
+                                  aria-label="Logged by"
+                                  value={useLoggedBy}
+                                  onChange={(e) => setUseLoggedBy(e.target.value)}
+                                  placeholder={defaultLoggedBy}
+                                  className="w-22 px-2 py-1 text-xs bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded-lg text-stone-900 dark:text-white"
+                                />
                                 <label className="inline-flex items-center gap-1.5 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
                                   <input
                                     type="checkbox"
@@ -2462,7 +3007,7 @@ export const BreastfeedingView: React.FC = () => {
                                     onChange={(e) => setUseAlsoLogRoutine(e.target.checked)}
                                     className="rounded border-stone-300 text-emerald-600"
                                   />
-                                  <span>Log fed EBM to Routine tab</span>
+                                  <span>Log EBM to Routine</span>
                                 </label>
                               </div>
                               <div className="flex items-center gap-2">
@@ -2493,20 +3038,61 @@ export const BreastfeedingView: React.FC = () => {
                         </tr>
                       )}
 
-                      {/* Inline Move / Thaw Bar */}
+                      {/* Inline Move / Thaw Bar with editable Movement Timestamp & Logged By */}
                       {isMoving && (
                         <tr className="bg-sky-50/50 dark:bg-sky-950/20">
                           <td colSpan={7} className="px-4 py-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="space-y-2.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-xs font-bold text-stone-800 dark:text-stone-200">
+                                    Movement time:
+                                  </span>
+                                  <input
+                                    type="date"
+                                    aria-label="Movement date"
+                                    value={moveDate}
+                                    onChange={(e) => setMoveDate(e.target.value)}
+                                    className="px-2 py-1 text-xs bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded-lg text-stone-900 dark:text-white"
+                                  />
+                                  <input
+                                    type="time"
+                                    aria-label="Movement time"
+                                    value={moveTime}
+                                    onChange={(e) => setMoveTime(e.target.value)}
+                                    className="px-2 py-1 text-xs bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded-lg text-stone-900 dark:text-white"
+                                  />
+                                  <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                                    <span>By</span>
+                                    <input
+                                      type="text"
+                                      value={moveLoggedBy}
+                                      onChange={(e) => setMoveLoggedBy(e.target.value)}
+                                      placeholder={defaultLoggedBy}
+                                      className="w-22 px-2 py-1 text-xs font-normal bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded-lg text-stone-900 dark:text-white"
+                                    />
+                                  </label>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => setMovingStashId(null)}
+                                  className="px-2.5 py-1 text-xs font-semibold text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 cursor-pointer"
+                                >
+                                  Close
+                                </button>
+                              </div>
+
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-xs font-bold text-stone-800 dark:text-stone-200">
                                   Move batch to:
                                 </span>
                                 {APP_CONFIG.breastfeeding.stashLocations.map((loc) => {
                                   const isCurrent = item.location === loc.value;
-                                  const willThaw =
-                                    (item.location === 'freezer' || item.location === 'deep-freezer') &&
-                                    loc.value === 'fridge';
+                                  const isFrozen =
+                                    item.location === 'freezer' ||
+                                    item.location === 'deep-freezer';
+                                  const willThawFridge = isFrozen && loc.value === 'fridge';
+                                  const willThawRoom = isFrozen && loc.value === 'room';
                                   return (
                                     <button
                                       key={loc.value}
@@ -2515,18 +3101,15 @@ export const BreastfeedingView: React.FC = () => {
                                       onClick={() => void handleMoveStashLocation(item, loc.value)}
                                       className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 hover:border-sky-400 text-stone-800 dark:text-stone-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                                     >
-                                      {willThaw ? 'Thaw in Fridge (24h)' : loc.label}
+                                      {willThawFridge
+                                        ? `Thaw in Fridge (${formatShortDurationLimit(milkFreshnessConfig.rules.thawedInFridge.maxHours)})`
+                                        : willThawRoom
+                                          ? `Thaw at Room (${formatShortDurationLimit(milkFreshnessConfig.rules.thawedAtRoom.maxHours)})`
+                                          : loc.label}
                                     </button>
                                   );
                                 })}
                               </div>
-                              <button
-                                type="button"
-                                onClick={() => setMovingStashId(null)}
-                                className="px-2.5 py-1 text-xs font-semibold text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 cursor-pointer"
-                              >
-                                Close
-                              </button>
                             </div>
                           </td>
                         </tr>
@@ -2560,12 +3143,12 @@ export const BreastfeedingView: React.FC = () => {
         schedule={breastfeedingSchedule}
       />
 
-      {/* Foldable Logged Breastfeeding Sessions Table (last 5 before Expand) */}
+      {/* Foldable Logged Nursing Sessions Table (last 5 before Expand) */}
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
         <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
-              Logged Breastfeeding Sessions ({filteredSessions.length})
+              Logged Nursing Sessions ({filteredSessions.length})
             </h3>
             {filteredSessions.length > foldedLogLimit && !isSessionTableExpanded && (
               <p className="text-[11px] text-stone-500 dark:text-stone-400">
@@ -2578,7 +3161,7 @@ export const BreastfeedingView: React.FC = () => {
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs">
               <Filter className="w-3.5 h-3.5 text-stone-400" />
               <select
-                aria-label="Filter breastfeeding sessions"
+                aria-label="Filter nursing sessions"
                 value={sessionFilter}
                 onChange={(e) => setSessionFilter(e.target.value as SessionFilterMode)}
                 className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer"
@@ -2611,7 +3194,7 @@ export const BreastfeedingView: React.FC = () => {
 
         {filteredSessions.length === 0 ? (
           <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
-            No breastfeeding or expression sessions logged yet. Start a live timer or log a session above.
+            No nursing or expression sessions logged yet. Start a live timer or log a session above.
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -2638,11 +3221,18 @@ export const BreastfeedingView: React.FC = () => {
                       className="hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors"
                     >
                       <td className="py-3 px-4 whitespace-nowrap font-bold text-stone-900 dark:text-white tabular-nums">
-                        <span>{s.date}</span>
-                        {s.time && (
-                          <span className="ml-1.5 font-mono text-[11px] text-stone-500 dark:text-stone-400 font-normal">
-                            {s.time.slice(0, 5)}
-                          </span>
+                        <div>
+                          <span>{s.date}</span>
+                          {s.time && (
+                            <span className="ml-1.5 font-mono text-[11px] text-stone-500 dark:text-stone-400 font-normal">
+                              {s.time.slice(0, 5)}
+                            </span>
+                          )}
+                        </div>
+                        {s.loggedBy && (
+                          <div className="text-[10px] font-normal text-stone-400 dark:text-stone-500">
+                            by {s.loggedBy}
+                          </div>
                         )}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap font-semibold">
@@ -2921,21 +3511,21 @@ export const BreastfeedingView: React.FC = () => {
         </div>
       )}
 
-      {/* Breastmilk Storage & Freshness Reference Modal */}
+      {/* Freshness Formula Config & Storage Guide Modal */}
       {isStorageGuideOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
           onClick={() => setIsStorageGuideOpen(false)}
         >
           <div
-            className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 w-full max-w-lg shadow-2xl overflow-hidden"
+            className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-6 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between">
+            <div className="px-6 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between sticky top-0 bg-white dark:bg-stone-900 z-10">
               <div className="flex items-center gap-2">
                 <Beaker className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                 <h3 className="text-sm font-bold text-stone-900 dark:text-white">
-                  Breastmilk Storage &amp; Freshness Reference (CDC / AAP)
+                  Storage Freshness Formula &amp; Condition Rules
                 </h3>
               </div>
               <button
@@ -2947,57 +3537,194 @@ export const BreastfeedingView: React.FC = () => {
               </button>
             </div>
 
-            <div className="p-6 space-y-4 text-xs">
-              <div className="overflow-x-auto rounded-2xl border border-stone-200 dark:border-stone-800">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-stone-50 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-[11px] font-semibold text-stone-500 dark:text-stone-400">
-                      <th className="py-2.5 px-3.5">Storage Location</th>
-                      <th className="py-2.5 px-3.5">Freshly Expressed</th>
-                      <th className="py-2.5 px-3.5">Previously Frozen (Thawed)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-                    <tr>
-                      <td className="py-2.5 px-3.5 font-semibold text-stone-900 dark:text-white">
-                        Room Temp (&le; 25°C / 77°F)
-                      </td>
-                      <td className="py-2.5 px-3.5 font-mono">Up to 4 hours</td>
-                      <td className="py-2.5 px-3.5 font-mono">1 – 2 hours</td>
-                    </tr>
-                    <tr>
-                      <td className="py-2.5 px-3.5 font-semibold text-stone-900 dark:text-white">
-                        Refrigerator (4°C / 40°F)
-                      </td>
-                      <td className="py-2.5 px-3.5 font-mono">Up to 4 days</td>
-                      <td className="py-2.5 px-3.5 font-mono">Up to 24 hours</td>
-                    </tr>
-                    <tr>
-                      <td className="py-2.5 px-3.5 font-semibold text-stone-900 dark:text-white">
-                        Standard Freezer (-18°C / 0°F)
-                      </td>
-                      <td className="py-2.5 px-3.5 font-mono">Best within 6 months</td>
-                      <td className="py-2.5 px-3.5 text-rose-600 dark:text-rose-400 font-semibold">
-                        Never refreeze
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="py-2.5 px-3.5 font-semibold text-stone-900 dark:text-white">
-                        Deep Freezer (-20°C / -4°F)
-                      </td>
-                      <td className="py-2.5 px-3.5 font-mono">Up to 12 months</td>
-                      <td className="py-2.5 px-3.5 text-rose-600 dark:text-rose-400 font-semibold">
-                        Never refreeze
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+            <div className="p-6 space-y-5 text-xs">
+              {/* Formula Calculation Mode Selector */}
+              <div className="space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                  Freshness Calculation Formula
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {(
+                    [
+                      {
+                        mode: 'cumulative_fraction' as MilkFreshnessCalculationMode,
+                        title: 'Weighted Shelf-Life Budget',
+                        equation: 'Remaining = (1 − Σ Δtᵢ / Lᵢ) × L_current',
+                        desc: 'Tracks cumulative fraction consumed across every recorded movement condition and caps thawed batches at their thawed window.',
+                      },
+                      {
+                        mode: 'movement_anchor' as MilkFreshnessCalculationMode,
+                        title: 'Latest-Movement Anchor',
+                        equation: 'Remaining = L_active − (Now − t_anchor)',
+                        desc: 'Anchors remaining freshness to the latest recorded movement or thaw timestamp (or expression time if unmoved).',
+                      },
+                    ] as const
+                  ).map((opt) => {
+                    const selected = milkFreshnessConfig.calculationMode === opt.mode;
+                    return (
+                      <button
+                        key={opt.mode}
+                        type="button"
+                        onClick={() =>
+                          updateMilkFreshnessConfig({ calculationMode: opt.mode })
+                        }
+                        className={`p-3 rounded-2xl border text-left transition-colors cursor-pointer space-y-1 ${
+                          selected
+                            ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/30'
+                            : 'border-stone-200 dark:border-stone-700 bg-stone-50/70 dark:bg-stone-800/40 hover:border-stone-300 dark:hover:border-stone-600'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-stone-900 dark:text-white">
+                            {opt.title}
+                          </span>
+                          {selected && (
+                            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                              Active
+                            </span>
+                          )}
+                        </div>
+                        <div className="font-mono text-[11px] text-sky-700 dark:text-sky-300">
+                          {opt.equation}
+                        </div>
+                        <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
+                          {opt.desc}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Editable Per-Condition Shelf Life & Warning Thresholds */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                    Condition Limits &amp; Status Thresholds
+                  </span>
+                  <span className="text-[11px] text-stone-500 dark:text-stone-400">
+                    Expired &le; 0h · Use Soon &le; Warn · Fresh &gt; Warn
+                  </span>
+                </div>
+                <div className="overflow-x-auto rounded-2xl border border-stone-200 dark:border-stone-800">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-stone-50 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+                        <th className="py-2.5 px-3.5">Storage Condition</th>
+                        <th className="py-2.5 px-3.5">Max Shelf Life (hours)</th>
+                        <th className="py-2.5 px-3.5">Use Soon Warn (hours)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
+                      {(
+                        [
+                          {
+                            key: 'room' as MilkStorageConditionKey,
+                            label: 'Room Temp (≤ 25°C / 77°F)',
+                            step: 0.5,
+                          },
+                          {
+                            key: 'fridge' as MilkStorageConditionKey,
+                            label: 'Refrigerator (4°C / 40°F)',
+                            step: 1,
+                          },
+                          {
+                            key: 'freezer' as MilkStorageConditionKey,
+                            label: 'Standard Freezer (-18°C / 0°F)',
+                            step: 24,
+                          },
+                          {
+                            key: 'deep-freezer' as MilkStorageConditionKey,
+                            label: 'Deep Freezer (-20°C / -4°F)',
+                            step: 24,
+                          },
+                          {
+                            key: 'thawedInFridge' as MilkStorageConditionKey,
+                            label: 'Thawed in Fridge',
+                            step: 1,
+                          },
+                          {
+                            key: 'thawedAtRoom' as MilkStorageConditionKey,
+                            label: 'Thawed at Room Temp',
+                            step: 0.5,
+                          },
+                        ] as const
+                      ).map(({ key, label, step }) => {
+                        const rule = milkFreshnessConfig.rules[key];
+                        return (
+                          <tr key={key}>
+                            <td className="py-2 px-3.5 font-semibold text-stone-900 dark:text-white">
+                              {label}
+                            </td>
+                            <td className="py-2 px-3.5">
+                              <div className="inline-flex items-center gap-2">
+                                <input
+                                  type="number"
+                                  min="0.5"
+                                  step={step}
+                                  value={rule.maxHours}
+                                  onChange={(e) => {
+                                    const val = parseFloat(e.target.value);
+                                    if (Number.isFinite(val) && val >= 0.5) {
+                                      updateMilkFreshnessConfig({
+                                        rules: {
+                                          ...milkFreshnessConfig.rules,
+                                          [key]: {
+                                            ...rule,
+                                            maxHours: val,
+                                            warnHours: Math.min(rule.warnHours, val),
+                                          },
+                                        },
+                                      });
+                                    }
+                                  }}
+                                  className="w-24 px-2.5 py-1.5 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-lg"
+                                />
+                                <span className="text-[11px] font-mono text-stone-400 dark:text-stone-500">
+                                  ({formatShortDurationLimit(rule.maxHours)})
+                                </span>
+                              </div>
+                            </td>
+                            <td className="py-2 px-3.5">
+                              <div className="inline-flex items-center gap-2">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step={step >= 24 ? 12 : 0.5}
+                                  value={rule.warnHours}
+                                  onChange={(e) => {
+                                    const val = parseFloat(e.target.value);
+                                    if (Number.isFinite(val) && val >= 0) {
+                                      updateMilkFreshnessConfig({
+                                        rules: {
+                                          ...milkFreshnessConfig.rules,
+                                          [key]: {
+                                            ...rule,
+                                            warnHours: Math.min(val, rule.maxHours),
+                                          },
+                                        },
+                                      });
+                                    }
+                                  }}
+                                  className="w-24 px-2.5 py-1.5 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-lg"
+                                />
+                                <span className="text-[11px] font-mono text-stone-400 dark:text-stone-500">
+                                  ({formatShortDurationLimit(rule.warnHours)})
+                                </span>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               <div className="space-y-1.5 text-[11px] text-stone-600 dark:text-stone-300">
                 <p>
-                  <strong className="text-stone-900 dark:text-white">FIFO Rotation:</strong>{' '}
-                  Always thaw and feed the oldest milk first. Moving a frozen batch to Fridge in the inventory automatically starts the 24-hour thawed countdown.
+                  <strong className="text-stone-900 dark:text-white">FIFO Rotation &amp; Thawing:</strong>{' '}
+                  Always thaw and feed oldest batches first. Moving a frozen batch to Fridge or Room records a movement timestamp and applies the thawed shelf-life limit; never refreeze thawed milk.
                 </p>
                 <p>
                   <strong className="text-stone-900 dark:text-white">Safe Warming:</strong>{' '}
@@ -3005,13 +3732,21 @@ export const BreastfeedingView: React.FC = () => {
                 </p>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-100 dark:border-stone-800">
+                <button
+                  type="button"
+                  onClick={resetMilkFreshnessConfig}
+                  className="px-3 py-2 text-xs font-semibold text-stone-600 dark:text-stone-300 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset to CDC / AAP Defaults</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setIsStorageGuideOpen(false)}
                   className="px-4 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl cursor-pointer"
                 >
-                  Close
+                  Done
                 </button>
               </div>
             </div>
@@ -3022,8 +3757,8 @@ export const BreastfeedingView: React.FC = () => {
       {/* bae_Key Edit Auth Modal */}
       <EditAuthModal
         isOpen={Boolean(pendingAuthAction)}
-        title="Authenticate to Edit Breastfeeding Record"
-        description="Enter your bae_Key passkey to edit existing breastfeeding sessions or milk stash batches."
+        title="Authenticate to Edit Nursing Record"
+        description="Enter your bae_Key passkey to edit existing nursing sessions or milk stash batches."
         onClose={() => setPendingAuthAction(null)}
         onAuthenticated={() => {
           unlockEditing();

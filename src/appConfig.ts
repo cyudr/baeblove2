@@ -20,7 +20,7 @@
  *   9. AI Assistant & Mass Import      (`APP_CONFIG.ai`)
  */
 
-import type { FormulaSettings, UnitSystem } from './types';
+import type { FormulaSettings, MilkFreshnessConfig, UnitSystem } from './types';
 
 // ----------------------------------------------------------------------------
 // Shared Configuration Types
@@ -340,6 +340,29 @@ export const APP_CONFIG = {
       monthly: 6 as MonthlySpanOption,
       maxAllDailyDays: 90,
     },
+    /** Default caregiver label for Nursing tab sessions, stash batches, and movements. */
+    defaultLoggedBy: 'Mum' as string,
+    /** Standardized milk storage container types & short codes used for default `type_time` batch labels. */
+    containerTypes: [
+      { value: 'storage-bag' as const, label: 'Storage Bag', code: 'Bag' },
+      { value: 'bottle' as const, label: 'Bottle', code: 'Bottle' },
+      { value: 'glass-jar' as const, label: 'Glass Jar', code: 'Jar' },
+      { value: 'silicone-pouch' as const, label: 'Silicone Pouch', code: 'Pouch' },
+      { value: 'cube-tray' as const, label: 'Freezer Tray', code: 'Tray' },
+      { value: 'other' as const, label: 'Other', code: 'Batch' },
+    ],
+    /** Default configurable freshness/status formula rules per storage condition (CDC / AAP baseline). */
+    defaultFreshnessConfig: {
+      calculationMode: 'cumulative_fraction',
+      rules: {
+        room: { maxHours: 4, warnHours: 1 },
+        fridge: { maxHours: 96, warnHours: 24 },
+        freezer: { maxHours: 4380, warnHours: 336 },
+        'deep-freezer': { maxHours: 8760, warnHours: 720 },
+        thawedInFridge: { maxHours: 24, warnHours: 6 },
+        thawedAtRoom: { maxHours: 2, warnHours: 0.5 },
+      },
+    } as MilkFreshnessConfig,
     /** CDC / AAP breastmilk storage freshness limits (in hours). */
     storageShelfLifeHours: {
       room: 4, // Up to 4 hours at room temp (<= 25°C / 77°F)
@@ -347,6 +370,7 @@ export const APP_CONFIG = {
       freezer: 4380, // Optimal 6 months in standard freezer (-18°C)
       'deep-freezer': 8760, // Up to 12 months in deep freezer (-20°C)
       thawedInFridge: 24, // Use within 24 hours once thawed in fridge
+      thawedAtRoom: 2, // Use within 2 hours once thawed at room temp
     },
     /** Warning threshold (hours remaining) to highlight batches as "Use Soon". */
     expiringSoonThresholdHours: {
@@ -355,6 +379,7 @@ export const APP_CONFIG = {
       freezer: 336, // 14 days
       'deep-freezer': 720, // 30 days
       thawedInFridge: 6,
+      thawedAtRoom: 0.5,
     },
     expressionMethods: [
       { value: 'pump' as const, label: 'Pump' },
