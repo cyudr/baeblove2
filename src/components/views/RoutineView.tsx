@@ -837,22 +837,6 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             </button>
           </div>
         </div>
-
-        {/* Routine Interpretation */}
-        <div className="pt-4 border-t border-stone-100 dark:border-stone-800">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-300 mb-2">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span>Routine Interpretation</span>
-          </div>
-          <ul className="space-y-1.5 text-xs leading-relaxed text-stone-700 dark:text-stone-300">
-            {routineInsights.insights.map((line, i) => (
-              <li key={i} className="flex items-start gap-2">
-                <span className="text-emerald-600 dark:text-emerald-400 font-bold mt-0.5 shrink-0">•</span>
-                <span>{line}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
       </div>
 
       {/* Record / Edit Routine Form */}

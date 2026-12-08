@@ -480,22 +480,6 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
             )}
           </div>
         </div>
-
-        {/* Growth & Vitals Interpretation */}
-        <div className="pt-4 border-t border-stone-100 dark:border-stone-800">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-300 mb-2">
-            <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-            <span>Growth &amp; Vitals Interpretation</span>
-          </div>
-          <ul className="space-y-1.5 text-xs leading-relaxed text-stone-700 dark:text-stone-300">
-            {growthInsights.insights.map((line, i) => (
-              <li key={i} className="flex items-start gap-2">
-                <span className="text-amber-600 dark:text-amber-400 font-bold mt-0.5 shrink-0">•</span>
-                <span>{line}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
       </div>
 
       {/* Record / Edit Daily Growth Form (Supabase "growth" table) */}
