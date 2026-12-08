@@ -184,6 +184,11 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
       <Navbar
         activeTab={activeTab}
         setActiveTab={navigateToTab}
+        settingsSubTab={settingsSubTab}
+        onSelectSettingsSubTab={(sub) => {
+          setSettingsSubTab(sub);
+          setActiveTab('settings');
+        }}
         onOpenProfileModal={openNewProfileModal}
         onOpenEditProfileModal={(profile) => openEditProfileModal(profile)}
       />

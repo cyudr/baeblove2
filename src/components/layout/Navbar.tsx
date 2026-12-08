@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ChildProfile } from '../../types';
+import type { SettingsSubTab } from '../views/SettingsAndProfilesView';
 import {
   Baby,
+  BookOpen,
   HeartPulse,
   Plus,
   ChevronDown,
+  ChevronRight,
   Sparkles,
   Check,
   Sun,
@@ -13,6 +16,8 @@ import {
   LayoutDashboard,
   LineChart,
   History,
+  ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   Droplets,
   Pencil,
@@ -26,6 +31,8 @@ import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryM
 interface NavbarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
+  settingsSubTab: SettingsSubTab;
+  onSelectSettingsSubTab: (subTab: SettingsSubTab) => void;
   onOpenProfileModal: () => void;
   onOpenEditProfileModal: (profile: ChildProfile) => void;
 }
@@ -33,6 +40,8 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   setActiveTab,
+  settingsSubTab,
+  onSelectSettingsSubTab,
   onOpenProfileModal,
   onOpenEditProfileModal,
 }) => {
@@ -48,15 +57,67 @@ export const Navbar: React.FC<NavbarProps> = ({
     isEntriesLoading,
     isCareTablesLoading,
     refreshAllData,
+    isEditUnlocked,
   } = useApp();
 
   const isRefreshing = isEntriesLoading || isCareTablesLoading;
 
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const [settingsDropdownOpen, setSettingsDropdownOpen] = useState(false);
 
   const [profileToDelete, setProfileToDelete] = useState<ChildProfile | null>(null);
   const [fetalProfileToGraduate, setFetalProfileToGraduate] = useState<ChildProfile | null>(null);
   const [babyProfileForHistory, setBabyProfileForHistory] = useState<ChildProfile | null>(null);
+
+  useEffect(() => {
+    if (!profileDropdownOpen && !settingsDropdownOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setProfileDropdownOpen(false);
+        setSettingsDropdownOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [profileDropdownOpen, settingsDropdownOpen]);
+
+  const settingsSubTabItems: Array<{
+    id: SettingsSubTab;
+    label: string;
+    description: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    {
+      id: 'profiles',
+      label: 'Profiles',
+      description: `${profiles.length} ${profiles.length === 1 ? 'profile' : 'profiles'} synced`,
+      icon: Baby,
+    },
+    {
+      id: 'history',
+      label: 'History',
+      description: 'Growth, routine & note logs',
+      icon: History,
+    },
+    {
+      id: 'clinical',
+      label: 'Formulas & Export',
+      description: 'Sources, reports & backup',
+      icon: BookOpen,
+    },
+    {
+      id: 'security',
+      label: 'Security & Lock',
+      description: isEditUnlocked ? 'Editing unlocked' : 'Editing locked',
+      icon: ShieldCheck,
+    },
+    {
+      id: 'preferences',
+      label: 'Preferences',
+      description: 'Units & appearance',
+      icon: SlidersHorizontal,
+    },
+  ];
 
   const navItems = [
     { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
@@ -89,7 +150,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Compact Profile Switcher Pill */}
           <div className="relative">
             <button
-              onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
+              onClick={() => {
+                setSettingsDropdownOpen(false);
+                setProfileDropdownOpen(!profileDropdownOpen);
+              }}
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-stone-200 dark:border-stone-700 hover:border-emerald-400 dark:hover:border-emerald-600 bg-stone-50/90 dark:bg-stone-800/90 text-xs font-semibold text-stone-800 dark:text-stone-200 transition-all shadow-2xs hover:bg-stone-100 dark:hover:bg-stone-700/80"
               title="Switch or manage profiles"
             >
@@ -314,21 +378,98 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </button>
 
-          {/* Settings & Profiles Tab Button (Top-Right Corner) */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('settings')}
-            title="Settings & Profiles (Lock/Unlock, Formulas, Report & Export)"
-            aria-label="Settings & Profiles"
-            className={`flex items-center justify-center gap-1.5 h-8 px-2.5 text-xs font-semibold rounded-xl border transition-colors shadow-2xs whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'settings'
-                ? 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 border-stone-900 dark:border-stone-100'
-                : 'bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700 hover:text-stone-900 dark:hover:text-white'
-            }`}
-          >
-            <Settings className="w-3.5 h-3.5 shrink-0" />
-            <span className="text-[11px] hidden sm:inline">Settings</span>
-          </button>
+          {/* Settings & Profiles Dropdown Button (Top-Right Corner) */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setProfileDropdownOpen(false);
+                setSettingsDropdownOpen((prev) => !prev);
+              }}
+              title="Settings & Profiles"
+              aria-label="Settings & Profiles"
+              aria-expanded={settingsDropdownOpen}
+              aria-haspopup="menu"
+              className={`flex items-center justify-center gap-1.5 h-8 px-2.5 text-xs font-semibold rounded-xl border transition-colors shadow-2xs whitespace-nowrap shrink-0 cursor-pointer ${
+                activeTab === 'settings' || settingsDropdownOpen
+                  ? 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 border-stone-900 dark:border-stone-100'
+                  : 'bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700 hover:text-stone-900 dark:hover:text-white'
+              }`}
+            >
+              <Settings className="w-3.5 h-3.5 shrink-0" />
+              <span className="text-[11px] hidden sm:inline">Settings</span>
+              <ChevronDown
+                className={`w-3 h-3 shrink-0 transition-transform duration-150 ${
+                  settingsDropdownOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {settingsDropdownOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-10"
+                  onClick={() => setSettingsDropdownOpen(false)}
+                />
+                <div
+                  role="menu"
+                  aria-label="Settings & Profiles sections"
+                  className="absolute right-0 mt-2 w-64 bg-white dark:bg-stone-800 rounded-2xl shadow-xl border border-stone-200 dark:border-stone-700 p-2 z-20 animate-in fade-in zoom-in-95 duration-150"
+                >
+                  <div className="px-2.5 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+                    Settings &amp; Profiles
+                  </div>
+                  <div className="space-y-1">
+                    {settingsSubTabItems.map((item) => {
+                      const Icon = item.icon;
+                      const isActive = activeTab === 'settings' && settingsSubTab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setSettingsDropdownOpen(false);
+                            onSelectSettingsSubTab(item.id);
+                          }}
+                          className={`w-full px-2.5 py-2 rounded-xl border text-left flex items-center justify-between gap-2.5 transition-all cursor-pointer ${
+                            isActive
+                              ? 'bg-emerald-50/80 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-stone-900 dark:text-white'
+                              : 'bg-stone-50/60 dark:bg-stone-900/40 border-stone-200/70 dark:border-stone-700/70 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700/70 hover:border-stone-300 dark:hover:border-stone-600'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div
+                              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                                isActive
+                                  ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-stone-950'
+                                  : 'bg-white dark:bg-stone-800 text-stone-600 dark:text-stone-300 border border-stone-200/80 dark:border-stone-700'
+                              }`}
+                            >
+                              <Icon className="w-3.5 h-3.5" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold leading-tight truncate">
+                                {item.label}
+                              </div>
+                              <div className="text-[10px] text-stone-500 dark:text-stone-400 leading-tight truncate mt-0.5">
+                                {item.description}
+                              </div>
+                            </div>
+                          </div>
+                          {isActive ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          ) : (
+                            <ChevronRight className="w-3.5 h-3.5 text-stone-400 dark:text-stone-500 shrink-0" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </header>

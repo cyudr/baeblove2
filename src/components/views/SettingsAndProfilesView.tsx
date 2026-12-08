@@ -166,35 +166,33 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
             )}
           </div>
 
-          {/* Sub-Tab Bar */}
-          <div className="overflow-x-auto -mx-1 px-1 pb-0.5">
-            <div className="inline-flex items-center gap-1 p-1 bg-stone-200/70 dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800">
-              {subTabs.map((item) => {
-                const Icon = item.icon;
-                const isActive = subTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setSubTab(item.id)}
-                    className={`px-3.5 py-2 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+          {/* Sub-Tab Navigation Buttons */}
+          <div className="flex flex-wrap items-center gap-2">
+            {subTabs.map((item) => {
+              const Icon = item.icon;
+              const isActive = subTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSubTab(item.id)}
+                  className={`px-3.5 py-2 text-xs rounded-xl border transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer shadow-2xs ${
+                    isActive
+                      ? 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 border-stone-900 dark:border-stone-100 font-bold'
+                      : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-800 hover:border-stone-300 dark:hover:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-800 font-semibold'
+                  }`}
+                >
+                  <Icon
+                    className={`w-3.5 h-3.5 shrink-0 ${
                       isActive
-                        ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-white shadow-2xs font-bold'
-                        : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-stone-800/60'
+                        ? 'text-emerald-400 dark:text-emerald-600'
+                        : 'text-stone-400 dark:text-stone-500'
                     }`}
-                  >
-                    <Icon
-                      className={`w-3.5 h-3.5 shrink-0 ${
-                        isActive
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-stone-400 dark:text-stone-500'
-                      }`}
-                    />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+                  />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
