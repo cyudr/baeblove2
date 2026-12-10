@@ -88,6 +88,37 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [settingsDropdownOpen, setSettingsDropdownOpen] = useState(false);
   const [songDropdownOpen, setSongDropdownOpen] = useState(false);
   const [zoomTarget, setZoomTarget] = useState<DisplayZoomTarget>('overall');
+  const [viewportWidth, setViewportWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerWidth : APP_CONFIG.ui.viewport.ssrFallbackWidth
+  );
+
+  useEffect(() => {
+    const handleResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const effectiveWordZoomRatio = Math.max(
+    APP_CONFIG.ui.zoom.effectiveWordMinPct / 100,
+    Math.min(
+      APP_CONFIG.ui.zoom.effectiveWordMaxPct / 100,
+      (displayZoom.overallPct * displayZoom.wordPct) / 10_000
+    )
+  );
+  // Effective available CSS width normalized by active rem zoom scale
+  const effectiveWidthPx = viewportWidth / effectiveWordZoomRatio;
+  const isDesktopLayout = viewportWidth >= APP_CONFIG.ui.viewport.mobileMaxPx;
+  const showInlineDesktopNav = isDesktopLayout && effectiveWidthPx >= 1180;
+  const showSecondaryDesktopNav = isDesktopLayout && !showInlineDesktopNav;
+  const showBrandTitle = effectiveWidthPx >= 460;
+  const showSongNameLabel = effectiveWidthPx >= 430;
+  const showSettingsLabel = effectiveWidthPx >= 520;
+  const showRefreshLabel = showInlineDesktopNav
+    ? effectiveWidthPx >= 1340
+    : effectiveWidthPx >= 860;
+  const showFullStagesLabel = showSecondaryDesktopNav
+    ? effectiveWidthPx >= 640
+    : effectiveWidthPx >= 1280;
 
   const activeZoomPct =
     zoomTarget === 'overall'
@@ -183,34 +214,36 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 z-40 w-full h-14 bg-white/92 dark:bg-stone-900/92 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800/80 shadow-xs transition-colors">
-      <div className="max-w-7xl mx-auto h-full px-3 sm:px-5 lg:px-8 flex items-center justify-between gap-2">
+      <header className="sticky top-0 left-0 right-0 z-40 w-full bg-white/92 dark:bg-stone-900/92 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800/80 shadow-xs transition-colors">
+      <div className="max-w-7xl mx-auto h-14 px-2.5 sm:px-5 lg:px-8 flex items-center justify-between gap-2 min-w-0">
         {/* Left: Brand & Compact Profile Pill */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
           <button
             onClick={() => setActiveTab('dashboard')}
-            className="flex items-center gap-2 cursor-pointer text-left hover:opacity-90 transition-opacity"
+            className="flex items-center gap-2 cursor-pointer text-left hover:opacity-90 transition-opacity shrink-0"
             title="BaeLove Home"
           >
-            <div className="w-8 h-8 rounded-xl bg-linear-to-tr from-emerald-700 via-teal-600 to-amber-600 flex items-center justify-center text-white shadow-xs">
+            <div className="w-8 h-8 rounded-xl bg-linear-to-tr from-emerald-700 via-teal-600 to-amber-600 flex items-center justify-center text-white shadow-xs shrink-0">
               <Sparkles className="w-4 h-4 text-emerald-100" />
             </div>
-            <div className="hidden xs:block">
-              <span className="font-black text-stone-900 dark:text-white tracking-tight text-sm">
-                BaeLove
-              </span>
-            </div>
+            {showBrandTitle && (
+              <div>
+                <span className="font-black text-stone-900 dark:text-white tracking-tight text-sm whitespace-nowrap">
+                  BaeLove
+                </span>
+              </div>
+            )}
           </button>
 
           {/* Compact Profile Switcher Pill */}
-          <div className="relative">
+          <div className="relative min-w-0">
             <button
               onClick={() => {
                 setSettingsDropdownOpen(false);
                 setSongDropdownOpen(false);
                 setProfileDropdownOpen(!profileDropdownOpen);
               }}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-stone-200 dark:border-stone-700 hover:border-emerald-400 dark:hover:border-emerald-600 bg-stone-50/90 dark:bg-stone-800/90 text-xs font-semibold text-stone-800 dark:text-stone-200 transition-all shadow-2xs hover:bg-stone-100 dark:hover:bg-stone-700/80"
+              className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-xl border border-stone-200 dark:border-stone-700 hover:border-emerald-400 dark:hover:border-emerald-600 bg-stone-50/90 dark:bg-stone-800/90 text-xs font-semibold text-stone-800 dark:text-stone-200 transition-all shadow-2xs hover:bg-stone-100 dark:hover:bg-stone-700/80"
               title="Switch or manage profiles"
             >
               {activeProfile?.type === 'fetal' ? (
@@ -218,7 +251,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               ) : (
                 <Baby className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
               )}
-              <span className="max-w-[75px] sm:max-w-[130px] truncate">
+              <span className="max-w-[72px] sm:max-w-[115px] truncate">
                 {activeProfile?.name?.split(' ')[0] || 'Add Profile'}
               </span>
               <ChevronDown className="w-3 h-3 text-stone-400 shrink-0" />
@@ -375,32 +408,44 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Center: Desktop Nav Pills (decluttered, compact, clean) */}
-        <nav className="hidden md:flex items-center p-1 bg-stone-100/90 dark:bg-stone-800/90 rounded-2xl border border-stone-200/60 dark:border-stone-700/60 space-x-0.5">
-          {navItems.map((item) => {
-            const isActive = activeTab === item.id;
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setActiveTab(item.id)}
-                className={`px-3 py-1 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 ${
-                  isActive
-                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
-                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-stone-700/50'
-                }`}
-              >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-400'}`} />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
+        {/* Center: Inline Desktop Nav Pills (shown when viewport + zoom fits comfortably in 1 row) */}
+        {showInlineDesktopNav && (
+          <nav
+            aria-label="Primary navigation"
+            className="flex items-center p-1 bg-stone-100/90 dark:bg-stone-800/90 rounded-2xl border border-stone-200/60 dark:border-stone-700/60 gap-0.5 min-w-0 max-w-full overflow-x-auto"
+          >
+            {navItems.map((item) => {
+              const isActive = activeTab === item.id;
+              const Icon = item.icon;
+              const displayLabel =
+                item.id === 'stages-milestones' && !showFullStagesLabel ? 'Stages' : item.label;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                    isActive
+                      ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
+                      : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-stone-700/50'
+                  }`}
+                >
+                  <Icon
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      isActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-400'
+                    }`}
+                  />
+                  <span>{displayLabel}</span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
 
-        {/* Right: Decluttered Action Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        {/* Right: Decluttered Action Controls (always pinned & visible, similar to mobile) */}
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {/* Top Bar Song Player: Play/Pause Button + Song Selection Dropdown */}
-          <div className="relative flex items-center rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 shadow-2xs h-8">
+          <div className="relative flex items-center rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 shadow-2xs h-8 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -449,7 +494,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-expanded={songDropdownOpen}
               aria-haspopup="menu"
               title="Select song & quick playback settings"
-              className="h-full px-2 flex items-center gap-1 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 rounded-r-[11px] transition-colors cursor-pointer"
+              className="h-full px-1.5 sm:px-2 flex items-center gap-1 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 rounded-r-[11px] transition-colors cursor-pointer"
             >
               <Music2
                 className={`w-3 h-3 shrink-0 ${
@@ -458,9 +503,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                     : 'text-stone-400 dark:text-stone-500'
                 }`}
               />
-              <span className="max-w-[64px] sm:max-w-[105px] truncate">
-                {currentSong?.songName || 'Songs'}
-              </span>
+              {showSongNameLabel && (
+                <span className="max-w-[60px] sm:max-w-[92px] xl:max-w-[105px] truncate">
+                  {currentSong?.songName || 'Songs'}
+                </span>
+              )}
               <ChevronDown
                 className={`w-3 h-3 text-stone-400 shrink-0 transition-transform duration-150 ${
                   songDropdownOpen ? 'rotate-180' : ''
@@ -632,16 +679,18 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             onClick={() => void refreshAllData()}
             disabled={isRefreshing}
-            title="Refresh all profile, growth, routine, nursing, songs, and notes data from Supabase"
+            title="Refresh all profile, growth, routine, nursing, songs, milk formula, and notes data from Supabase"
             aria-label="Refresh all data"
-            className="flex items-center justify-center gap-1 w-8 lg:w-auto lg:px-2.5 h-8 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:text-emerald-800 dark:hover:text-emerald-300 bg-stone-50 dark:bg-stone-800 hover:bg-emerald-50 dark:hover:bg-stone-700 rounded-xl border border-stone-200 dark:border-stone-700 transition-colors cursor-pointer shadow-2xs disabled:opacity-60"
+            className={`flex items-center justify-center gap-1 h-8 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:text-emerald-800 dark:hover:text-emerald-300 bg-stone-50 dark:bg-stone-800 hover:bg-emerald-50 dark:hover:bg-stone-700 rounded-xl border border-stone-200 dark:border-stone-700 transition-colors cursor-pointer shadow-2xs disabled:opacity-60 shrink-0 ${
+              showRefreshLabel ? 'px-2.5' : 'w-8'
+            }`}
           >
             <RefreshCw
-              className={`w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 ${
+              className={`w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 ${
                 isRefreshing ? 'animate-spin' : ''
               }`}
             />
-            <span className="text-[11px] hidden lg:inline">Refresh</span>
+            {showRefreshLabel && <span className="text-[11px] whitespace-nowrap">Refresh</span>}
           </button>
 
           {/* Light / Dark Mode Icon Toggle */}
@@ -653,7 +702,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 : `${theme === 'dark' ? 'Dark' : 'Light'} mode (Auto by system time). Click to override.`
             }
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-            className="w-8 h-8 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 flex items-center justify-center transition-colors shadow-2xs cursor-pointer"
+            className="w-8 h-8 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 flex items-center justify-center transition-colors shadow-2xs cursor-pointer shrink-0"
           >
             {theme === 'dark' ? (
               <Moon className="w-4 h-4 text-indigo-400 fill-indigo-400/20" />
@@ -663,7 +712,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
 
           {/* Settings & Profiles Dropdown Button (Top-Right Corner) */}
-          <div className="relative">
+          <div className="relative shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -675,14 +724,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-label="Settings & Profiles"
               aria-expanded={settingsDropdownOpen}
               aria-haspopup="menu"
-              className={`flex items-center justify-center gap-1.5 h-8 px-2.5 text-xs font-semibold rounded-xl border transition-colors shadow-2xs whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`flex items-center justify-center gap-1 h-8 px-2 sm:px-2.5 text-xs font-semibold rounded-xl border transition-colors shadow-2xs whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'settings' || settingsDropdownOpen
                   ? 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 border-stone-900 dark:border-stone-100'
                   : 'bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700 hover:text-stone-900 dark:hover:text-white'
               }`}
             >
               <Settings className="w-3.5 h-3.5 shrink-0" />
-              <span className="text-[11px] hidden sm:inline">Settings</span>
+              {showSettingsLabel && <span className="text-[11px]">Settings</span>}
               <ChevronDown
                 className={`w-3 h-3 shrink-0 transition-transform duration-150 ${
                   settingsDropdownOpen ? 'rotate-180' : ''
@@ -842,6 +891,44 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Dynamic Secondary Nav Strip for Compact / Split-Screen / Zoomed Desktop */}
+      {showSecondaryDesktopNav && (
+        <div className="border-t border-stone-200/70 dark:border-stone-800/80 bg-stone-50/75 dark:bg-stone-900/80">
+          <div className="max-w-7xl mx-auto px-2.5 sm:px-5 lg:px-8 py-1.5 flex items-center justify-center">
+            <nav
+              aria-label="Primary navigation"
+              className="flex items-center p-1 bg-stone-100/90 dark:bg-stone-800/90 rounded-2xl border border-stone-200/60 dark:border-stone-700/60 gap-0.5 max-w-full overflow-x-auto"
+            >
+              {navItems.map((item) => {
+                const isActive = activeTab === item.id;
+                const Icon = item.icon;
+                const displayLabel =
+                  item.id === 'stages-milestones' && !showFullStagesLabel ? 'Stages' : item.label;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveTab(item.id)}
+                    className={`px-3 py-1 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                      isActive
+                        ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
+                        : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-stone-700/50'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        isActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-400'
+                      }`}
+                    />
+                    <span>{displayLabel}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        </div>
+      )}
     </header>
 
     {/* Delete Profile Modal (Requirement 2) */}

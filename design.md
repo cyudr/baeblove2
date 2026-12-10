@@ -21,7 +21,8 @@
   3. `Routine` — Milk intake targets, feeding & diaper trend analytics, and quick routine logging.
   4. `Nursing` — Live latching & expression timers, expression schedule, breastmilk storage & inventory tracker with configurable freshness formulas, and output trends.
   5. `Stages & Milestones` — Developmental stages, milestone checklists, and milestone completion records.
-- **Top-Right Utility Controls**:
+- **Top-Right Utility Controls (Dynamic Responsive Layout)**:
+  - Sticky header dynamically switches between a single-row wide desktop layout and a clean two-row layout on compact/split-screen/zoomed desktop viewports so **Brand**, **Profile Switcher**, **Song Player**, **Refresh**, **Theme**, and **Settings** always stay visible without horizontal clipping.
   - **Active Profile Switcher**: Instant toggle between pregnancy (`fetal`) and child (`baby`) profiles.
   - **Top-Bar Song Player & Song Dropdown**: Compact one-tap **Play / Pause** button paired with a **Song Selection Dropdown** showing saved song names (up to 10 from `public.songs`), active playing indicator, quick Loop/Speed/Mute toggles, and a direct shortcut to `Settings → Song List`. Audio stays alive via a global persistent player while switching tabs.
   - **Refresh & Theme Toggle**: Manual Supabase sync button and quick Light/Dark theme override.
@@ -62,8 +63,9 @@
 
 ### 3.3 Routine Tab (`RoutineView`)
 - **Concise Header Card**: Clean date selector, quick log bar, Milk Prep calculator trigger, and AI modal trigger (interpretation block removed).
-- **Milk Intake vs Recommended Progress Bar**:
-  - Weight-based pediatric daily range (`150–200 mL/kg/day`, `feedsPerDay = 6`, default `targetRangePct = 50%`, active from `Day 6+` via `APP_CONFIG.feeding.defaultMilkFormula`).
+- **Milk Intake vs Recommended Progress Bar & Formula Config (`MilkFormulaConfig`)**:
+  - Weight-based pediatric daily range (default `150–200 mL/kg/day`, `feedsPerDay = 6`, `targetRangePct = 50%`, active from `Day 6+` via `APP_CONFIG.feeding.defaultMilkFormula`), editable & persisted per profile in Supabase (`public.songs_duplicate` / `milk_formula`) with **Save to DB** and **Reset Defaults** controls reflected across Routine, Overview, and Formula Sandbox.
+  - **Milk Preparation Reference (`ScoopPrepRow[]`)**: Standard scoop-based preparation table (default 7 tin rows retained in `APP_CONFIG.feeding.milkPrep.standardScoopRows`) supports inline editing, adding/removing rows persisted to Supabase, dynamic weighed target calculator ratio derivation, and **Reset Defaults**.
   - Feeds logged within `60 min` (`APP_CONFIG.feeding.sessionMergeGapMin`) merge into a single session.
   - Displays actual EBM/Formula slices plus projected remaining feeds using the rhythm-blended **Next Feed Prediction** model (`APP_CONFIG.feeding.nextFeedPrediction`).
 - **Dynamic Fit-to-Width Routine Trend Charts (`RoutineTrendCharts`)**:
@@ -127,6 +129,7 @@ Harmonized visually with the Routine tab's rounded card surfaces, pill toggles, 
 | **Nursing Schedule & Freshness Formula Settings** (`BreastfeedingView`) | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime | `setting:breastfeeding_schedule`, `setting:breastfeeding_freshness` | `APP_CONFIG.breastfeeding.defaultSchedule`, `defaultFreshnessConfig` |
 | **Daily Growth & Vitals** (`GrowthTabView`, `GrowthSecondaryCharts`, `Overview`) | **Supabase Postgres** — Dedicated table `public.growth` + Realtime | `public.growth` | `APP_CONFIG.storage.tables.growth`, `APP_CONFIG.clinical.temperatureC` |
 | **Daily Feeding & Diaper Routine** (`RoutineView`, `RoutineTrendCharts`, `Overview`) | **Supabase Postgres** — Dedicated table `public.routine` + Realtime | `public.routine` | `APP_CONFIG.storage.tables.routine`, `APP_CONFIG.feeding.*`, `APP_CONFIG.diaper.*` |
+| **Milk Intake Formula & Scoop Preparation** (`RoutineView`, `MilkPrepReferenceModal`, `Overview`, `FormulaSourceModal`) | **Supabase Postgres** — Dedicated table `public.songs_duplicate` (auto-fallback `milk_formula` / `milk_prep`) + Realtime; defaults retained in `APP_CONFIG` | `public.songs_duplicate` (`remark`: `'milk_formula_config'` / `'scoop_prep_row'`) | `APP_CONFIG.storage.tables.milkFormula`, `APP_CONFIG.feeding.defaultMilkFormula`, `APP_CONFIG.feeding.milkPrep.standardScoopRows` |
 | **Caregiver Notes** (`HistoryLogsView`) | **Supabase Postgres** — Dedicated table `public.notes` + Realtime | `public.notes` | `APP_CONFIG.storage.tables.notes` |
 | **Profiles, Clinical Checkups, Fetal Scans, Milestones, Kicks, Love Notes** | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime | `public.entries` | `APP_CONFIG.storage.tables.entries` |
 | **Browser Preferences Cache & Page Auto-Refresh** (`SettingsAndProfilesView`, `Navbar`) | **Browser Cache & Cookies** (`localStorage` + Cookie + `sessionStorage`) | `bae_preferences_v1`, `bae_active_tab_v1` | `APP_CONFIG.ui.preferencesCache`, `APP_CONFIG.ui.autoRefresh`, `APP_CONFIG.ui.zoom` |
@@ -170,6 +173,26 @@ Harmonized visually with the Routine tab's rounded card surfaces, pill toggles, 
 | `songURL` | `string \| null` | `songs."songURL"` | `json` *(rec: `text`)* | Validated http(s) YouTube/YT Music/audio URL; change `json` → `text` |
 | `remark` | `string \| null` | `songs.remark` | `text` | Optional note (e.g. bedtime lullaby) |
 | `profile_id` | `number \| null` | `songs.profile_id` | `int8` (`bigint`) | Links to profile numeric ID (`null` = shared across profiles) |
+
+#### 2B. Dedicated Table: `public.songs_duplicate` *(rec: rename to `milk_formula`)* (`MilkFormulaConfig` & `ScoopPrepRow`)
+
+| App Datapoint Name | App TypeScript Type | Database Table & Column | PostgreSQL Data Type | Notes / Schema Review |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `number` | `songs_duplicate.id` | `int8` (`bigint` PK) | Primary key |
+| `created_at` | `string` | `songs_duplicate.created_at` | `timestamptz` | Default `now()` |
+| `name` | `string \| null` | `songs_duplicate.name` | `varchar` | Caregiver label (default `'Mum'`) |
+| `profile_id` | `number \| null` | `songs_duplicate.profile_id` | `int8` (`bigint`) | Links to active profile numeric ID |
+| `remark` | `string \| null` | `songs_duplicate.remark` | `text` | Row kind discriminator: `'milk_formula_config'` or `'scoop_prep_row'` |
+| `MilkFormulaConfig.minMlPerKg` | `number` | `songs_duplicate."minMlPerKg"` | `int2` (`smallint`) | Default `150` mL/kg/day |
+| `MilkFormulaConfig.maxMlPerKg` | `number` | `songs_duplicate."maxMlPerKg"` | `int2` (`smallint`) | Default `200` mL/kg/day |
+| `MilkFormulaConfig.feedsPerDay` | `number` | `songs_duplicate."feedsPerDay"` | `int2` *(rec: `float4`)* | Default `6` (modal supports `0.5` steps) |
+| `MilkFormulaConfig.targetRangePct` | `number` | `songs_duplicate."targetRangePct"` | `int2` (`smallint`) | Default `50` (%) |
+| `ScoopPrepRow.waterMl` | `number` | `songs_duplicate."waterMl"` | `int2` (`smallint`) | Defaults `30..210` mL |
+| `ScoopPrepRow.scoops` | `number` | `songs_duplicate.scoops` | `int2` *(rec: `float4` if half-scoops)* | Defaults `1..7` scoops |
+| `ScoopPrepRow.powderG` | `number` | `songs_duplicate."powderG"` | `int2` *(rec: `float4`)* | Defaults `4.4..30.8` g — change to `float4` for decimals |
+| `ScoopPrepRow.resultantMl` | `number` | `songs_duplicate."resultantMl"` | `int2` *(rec: `float4`)* | Defaults `33.3..233.3` mL — change to `float4` for decimals |
+| `ScoopPrepRow.note` | `string \| undefined` | `songs_duplicate."prepNote"` | `text` | Optional label note (e.g. `'exact on label'`, `'exact'`) |
+| `ScoopPrepRow.caloriesKcal` | `number` | `songs_duplicate."caloriesKcal"` | `int2` *(rec: `float4`)* | Defaults `22.0..154.0` kcal — change to `float4` for decimals |
 
 #### 3. Dedicated Table: `public.growth` (`GrowthRecord`)
 

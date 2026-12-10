@@ -22,6 +22,8 @@ import {
   SongRecord,
   NewSongRecordInput,
   SongPlayerSettings,
+  MilkFormulaTableRecord,
+  NewMilkFormulaTableRecordInput,
   BreastfeedingSession,
   BreastfeedingSessionType,
   ExpressionMethod,
@@ -35,7 +37,7 @@ import {
   AutoRefreshSettings,
   BrowserPreferencesCache,
 } from '../types';
-import { APP_CONFIG } from '../appConfig';
+import { APP_CONFIG, type MilkFormulaConfig, type ScoopPrepRow } from '../appConfig';
 import { getJSONCookie, setJSONCookie } from '../utils/cookieUtils';
 import { DEFAULT_FORMULA_SETTINGS } from '../data/formulaSources';
 import { computeExactAgeFromBirth } from '../utils/ageCalculator';
@@ -67,6 +69,12 @@ import {
   updateSongRecord,
   deleteSongRecord,
   subscribeToSongs,
+  fetchMilkFormulaRecords,
+  insertMilkFormulaRecord,
+  insertMilkFormulaRecordsBulk,
+  updateMilkFormulaRecord,
+  deleteMilkFormulaRecordsByIds,
+  subscribeToMilkFormula,
 } from '../lib/careTablesStorage';
 import { doesRecordMatchProfile } from '../utils/careInterpreter';
 import { parseSongUrl } from '../utils/songUrlParser';
@@ -238,6 +246,21 @@ interface AppContextType {
   nursingRecords: NursingRecord[];
   songRecords: SongRecord[];
   activeSongs: SongRecord[];
+  milkFormulaRecords: MilkFormulaTableRecord[];
+  activeMilkFormulaConfig: MilkFormulaConfig;
+  hasCustomMilkFormulaConfig: boolean;
+  saveMilkFormulaConfig: (
+    config: MilkFormulaConfig,
+    loggedBy?: string
+  ) => Promise<{ error?: string; roundedForInt2?: boolean }>;
+  resetMilkFormulaConfigToDefaults: () => Promise<{ error?: string }>;
+  activeScoopPrepRows: ScoopPrepRow[];
+  hasCustomScoopPrepRows: boolean;
+  saveScoopPrepRows: (
+    rows: ScoopPrepRow[],
+    loggedBy?: string
+  ) => Promise<{ error?: string; roundedForInt2?: boolean }>;
+  resetScoopPrepRowsToDefaults: () => Promise<{ error?: string }>;
   isCareTablesLoading: boolean;
   refreshCareTables: () => Promise<void>;
   refreshAllData: () => Promise<void>;
@@ -668,6 +691,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [noteRecords, setNoteRecords] = useState<NoteRecord[]>([]);
   const [nursingRecords, setNursingRecords] = useState<NursingRecord[]>([]);
   const [songRecords, setSongRecords] = useState<SongRecord[]>([]);
+  const [milkFormulaRecords, setMilkFormulaRecords] = useState<MilkFormulaTableRecord[]>([]);
   const [songPlayerSettings, setSongPlayerSettingsState] = useState<SongPlayerSettings>(() =>
     sanitizeSongPlayerSettings(initialBrowserPrefsRef.current?.cache?.songPlayer)
   );
@@ -1209,20 +1233,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const loadCareTables = async () => {
       setIsCareTablesLoading(true);
       try {
-        const [loadedGrowth, loadedRoutine, loadedNotes, loadedNursing, loadedSongs] =
-          await Promise.all([
-            fetchGrowthRecords(),
-            fetchRoutineRecords(),
-            fetchNoteRecords(),
-            fetchNursingRecords(),
-            fetchSongRecords(),
-          ]);
+        const [
+          loadedGrowth,
+          loadedRoutine,
+          loadedNotes,
+          loadedNursing,
+          loadedSongs,
+          loadedMilkFormula,
+        ] = await Promise.all([
+          fetchGrowthRecords(),
+          fetchRoutineRecords(),
+          fetchNoteRecords(),
+          fetchNursingRecords(),
+          fetchSongRecords(),
+          fetchMilkFormulaRecords(),
+        ]);
         if (!isMounted) return;
         if (loadedGrowth !== null) setGrowthRecords(loadedGrowth);
         if (loadedRoutine !== null) setRoutineRecords(loadedRoutine);
         if (loadedNotes !== null) setNoteRecords(loadedNotes);
         if (loadedNursing !== null) setNursingRecords(loadedNursing);
         if (loadedSongs !== null) setSongRecords(loadedSongs);
+        if (loadedMilkFormula !== null) setMilkFormulaRecords(loadedMilkFormula);
       } finally {
         if (isMounted) setIsCareTablesLoading(false);
       }
@@ -1323,6 +1355,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
     });
 
+    const unsubscribeMilkFormula = subscribeToMilkFormula({
+      onUpsert: (record) => {
+        setMilkFormulaRecords((prev) => {
+          const exists = prev.some((r) => r.id === record.id);
+          const next = exists
+            ? prev.map((r) => (r.id === record.id ? record : r))
+            : [...prev, record];
+          return next.sort((a, b) => a.created_at.localeCompare(b.created_at));
+        });
+      },
+      onDelete: (id) => {
+        setMilkFormulaRecords((prev) => prev.filter((r) => r.id !== id));
+      },
+    });
+
     return () => {
       isMounted = false;
       unsubscribeEntries();
@@ -1331,6 +1378,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       unsubscribeNotes();
       unsubscribeNursing();
       unsubscribeSongs();
+      unsubscribeMilkFormula();
     };
   }, [applyRemoteUpsert, applyRemoteDelete]);
 
@@ -1401,6 +1449,98 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return doesRecordMatchProfile({ profile_id: song.profile_id, name: song.name }, activeProfile);
     })
     .slice(0, APP_CONFIG.songs.maxSongs);
+
+  const profileMilkFormulaRecords = milkFormulaRecords.filter((rec) => {
+    if (rec.profile_id === null || rec.profile_id === undefined) return true;
+    return doesRecordMatchProfile({ profile_id: rec.profile_id, name: rec.name }, activeProfile);
+  });
+
+  const isFormulaConfigTableRow = (rec: MilkFormulaTableRecord): boolean => {
+    if (rec.remark === 'milk_formula_config') return true;
+    if (rec.remark === 'scoop_prep_row') return false;
+    const hasFormula =
+      rec.minMlPerKg !== null ||
+      rec.maxMlPerKg !== null ||
+      rec.feedsPerDay !== null ||
+      rec.targetRangePct !== null;
+    const hasScoop =
+      rec.scoops !== null ||
+      rec.waterMl !== null ||
+      rec.powderG !== null ||
+      rec.resultantMl !== null ||
+      rec.caloriesKcal !== null;
+    return hasFormula && !hasScoop;
+  };
+
+  const isScoopPrepTableRow = (rec: MilkFormulaTableRecord): boolean => {
+    if (rec.remark === 'scoop_prep_row') return true;
+    if (rec.remark === 'milk_formula_config') return false;
+    return (
+      rec.scoops !== null ||
+      rec.waterMl !== null ||
+      rec.powderG !== null ||
+      rec.resultantMl !== null ||
+      rec.caloriesKcal !== null
+    );
+  };
+
+  const profileFormulaConfigRows = profileMilkFormulaRecords
+    .filter(isFormulaConfigTableRow)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+
+  const latestFormulaConfigRow =
+    profileFormulaConfigRows.length > 0
+      ? profileFormulaConfigRows[profileFormulaConfigRows.length - 1]
+      : null;
+
+  const activeMilkFormulaConfig: MilkFormulaConfig = latestFormulaConfigRow
+    ? {
+        minMlPerKg:
+          latestFormulaConfigRow.minMlPerKg !== null && latestFormulaConfigRow.minMlPerKg > 0
+            ? latestFormulaConfigRow.minMlPerKg
+            : APP_CONFIG.feeding.defaultMilkFormula.minMlPerKg,
+        maxMlPerKg:
+          latestFormulaConfigRow.maxMlPerKg !== null && latestFormulaConfigRow.maxMlPerKg > 0
+            ? latestFormulaConfigRow.maxMlPerKg
+            : APP_CONFIG.feeding.defaultMilkFormula.maxMlPerKg,
+        feedsPerDay:
+          latestFormulaConfigRow.feedsPerDay !== null && latestFormulaConfigRow.feedsPerDay > 0
+            ? Math.min(24, latestFormulaConfigRow.feedsPerDay)
+            : APP_CONFIG.feeding.defaultMilkFormula.feedsPerDay,
+        targetRangePct:
+          latestFormulaConfigRow.targetRangePct !== null
+            ? Math.min(100, Math.max(0, latestFormulaConfigRow.targetRangePct))
+            : APP_CONFIG.feeding.defaultMilkFormula.targetRangePct,
+      }
+    : APP_CONFIG.feeding.defaultMilkFormula;
+
+  const hasCustomMilkFormulaConfig = profileFormulaConfigRows.length > 0;
+
+  const profileScoopPrepRecords = profileMilkFormulaRecords.filter(isScoopPrepTableRow);
+  const customScoopPrepRows: ScoopPrepRow[] = profileScoopPrepRecords
+    .map((rec): ScoopPrepRow | null => {
+      const waterMl = rec.waterMl ?? 0;
+      const scoops = rec.scoops ?? 0;
+      const powderG = rec.powderG ?? 0;
+      const resultantMl = rec.resultantMl ?? 0;
+      const caloriesKcal = rec.caloriesKcal ?? 0;
+      if (waterMl <= 0 && scoops <= 0 && resultantMl <= 0) return null;
+      return {
+        waterMl,
+        scoops,
+        powderG,
+        resultantMl,
+        ...(rec.prepNote ? { note: rec.prepNote } : {}),
+        caloriesKcal,
+      };
+    })
+    .filter((row): row is ScoopPrepRow => row !== null)
+    .sort((a, b) => a.scoops - b.scoops || a.waterMl - b.waterMl);
+
+  const hasCustomScoopPrepRows = customScoopPrepRows.length > 0;
+  const activeScoopPrepRows: ScoopPrepRow[] = hasCustomScoopPrepRows
+    ? customScoopPrepRows
+    : [...APP_CONFIG.feeding.milkPrep.standardScoopRows];
 
   const currentSong: SongRecord | null =
     activeSongs.find((s) => s.id === songPlayerSettings.selectedSongId) ?? activeSongs[0] ?? null;
@@ -2156,19 +2296,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const refreshCareTables = useCallback(async () => {
     setIsCareTablesLoading(true);
     try {
-      const [loadedGrowth, loadedRoutine, loadedNotes, loadedNursing, loadedSongs] =
-        await Promise.all([
-          fetchGrowthRecords(),
-          fetchRoutineRecords(),
-          fetchNoteRecords(),
-          fetchNursingRecords(),
-          fetchSongRecords(),
-        ]);
+      const [
+        loadedGrowth,
+        loadedRoutine,
+        loadedNotes,
+        loadedNursing,
+        loadedSongs,
+        loadedMilkFormula,
+      ] = await Promise.all([
+        fetchGrowthRecords(),
+        fetchRoutineRecords(),
+        fetchNoteRecords(),
+        fetchNursingRecords(),
+        fetchSongRecords(),
+        fetchMilkFormulaRecords(),
+      ]);
       if (loadedGrowth !== null) setGrowthRecords(loadedGrowth);
       if (loadedRoutine !== null) setRoutineRecords(loadedRoutine);
       if (loadedNotes !== null) setNoteRecords(loadedNotes);
       if (loadedNursing !== null) setNursingRecords(loadedNursing);
       if (loadedSongs !== null) setSongRecords(loadedSongs);
+      if (loadedMilkFormula !== null) setMilkFormulaRecords(loadedMilkFormula);
     } finally {
       setIsCareTablesLoading(false);
     }
@@ -2644,6 +2792,149 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return deleteSongRecord(id);
   };
 
+  const saveMilkFormulaConfig = async (
+    config: MilkFormulaConfig,
+    loggedBy?: string
+  ): Promise<{ error?: string; roundedForInt2?: boolean }> => {
+    const cleanMin =
+      Number.isFinite(config.minMlPerKg) && config.minMlPerKg > 0
+        ? config.minMlPerKg
+        : APP_CONFIG.feeding.defaultMilkFormula.minMlPerKg;
+    const cleanMax =
+      Number.isFinite(config.maxMlPerKg) && config.maxMlPerKg > 0
+        ? config.maxMlPerKg
+        : APP_CONFIG.feeding.defaultMilkFormula.maxMlPerKg;
+    const cleanFeeds =
+      Number.isFinite(config.feedsPerDay) && config.feedsPerDay > 0
+        ? Math.min(24, config.feedsPerDay)
+        : APP_CONFIG.feeding.defaultMilkFormula.feedsPerDay;
+    const cleanTargetPct = Number.isFinite(config.targetRangePct)
+      ? Math.min(100, Math.max(0, config.targetRangePct))
+      : APP_CONFIG.feeding.defaultMilkFormula.targetRangePct;
+
+    const payload: NewMilkFormulaTableRecordInput = {
+      name: (loggedBy ?? '').trim() || APP_CONFIG.breastfeeding.defaultLoggedBy,
+      profile_id: activeProfile ? getProfileNumericId(activeProfile.id) : null,
+      remark: 'milk_formula_config',
+      minMlPerKg: cleanMin,
+      maxMlPerKg: cleanMax,
+      feedsPerDay: cleanFeeds,
+      targetRangePct: cleanTargetPct,
+      waterMl: null,
+      scoops: null,
+      powderG: null,
+      resultantMl: null,
+      prepNote: null,
+      caloriesKcal: null,
+    };
+
+    if (latestFormulaConfigRow) {
+      const result = await updateMilkFormulaRecord(latestFormulaConfigRow.id, payload);
+      if (result.error) {
+        return { error: result.error };
+      }
+      if (result.record) {
+        const saved = result.record;
+        setMilkFormulaRecords((prev) => prev.map((r) => (r.id === saved.id ? saved : r)));
+      }
+      return { roundedForInt2: result.roundedForInt2 };
+    }
+
+    const result = await insertMilkFormulaRecord(payload);
+    if (result.error || !result.record) {
+      return { error: result.error || 'Unable to save milk formula config.' };
+    }
+    const created = result.record;
+    setMilkFormulaRecords((prev) => {
+      const exists = prev.some((r) => r.id === created.id);
+      const next = exists
+        ? prev.map((r) => (r.id === created.id ? created : r))
+        : [...prev, created];
+      return next.sort((a, b) => a.created_at.localeCompare(b.created_at));
+    });
+    return { roundedForInt2: result.roundedForInt2 };
+  };
+
+  const resetMilkFormulaConfigToDefaults = async (): Promise<{ error?: string }> => {
+    const idsToDelete = profileFormulaConfigRows.map((r) => r.id);
+    if (idsToDelete.length === 0) return {};
+    const res = await deleteMilkFormulaRecordsByIds(idsToDelete);
+    if (res.error) return res;
+    const idSet = new Set(idsToDelete);
+    setMilkFormulaRecords((prev) => prev.filter((r) => !idSet.has(r.id)));
+    return {};
+  };
+
+  const saveScoopPrepRows = async (
+    rows: ScoopPrepRow[],
+    loggedBy?: string
+  ): Promise<{ error?: string; roundedForInt2?: boolean }> => {
+    const validRows = rows.filter(
+      (r) =>
+        Number.isFinite(r.waterMl) &&
+        r.waterMl > 0 &&
+        Number.isFinite(r.scoops) &&
+        r.scoops > 0 &&
+        Number.isFinite(r.resultantMl) &&
+        r.resultantMl > 0
+    );
+    if (validRows.length === 0) {
+      return { error: 'Add at least one valid scoop preparation row (water, scoops, and resultant volume > 0).' };
+    }
+
+    const profileNumericId = activeProfile ? getProfileNumericId(activeProfile.id) : null;
+    const author = (loggedBy ?? '').trim() || APP_CONFIG.breastfeeding.defaultLoggedBy;
+    const inputs: NewMilkFormulaTableRecordInput[] = validRows.map((row) => ({
+      name: author,
+      profile_id: profileNumericId,
+      remark: 'scoop_prep_row',
+      minMlPerKg: null,
+      maxMlPerKg: null,
+      feedsPerDay: null,
+      targetRangePct: null,
+      waterMl: row.waterMl,
+      scoops: row.scoops,
+      powderG: Number.isFinite(row.powderG) ? row.powderG : 0,
+      resultantMl: row.resultantMl,
+      prepNote: row.note?.trim() || null,
+      caloriesKcal: Number.isFinite(row.caloriesKcal) ? row.caloriesKcal : 0,
+    }));
+
+    const oldIds = profileScoopPrepRecords.map((r) => r.id);
+    const insertRes = await insertMilkFormulaRecordsBulk(inputs);
+    if (insertRes.error || insertRes.records.length === 0) {
+      return { error: insertRes.error || 'Unable to save scoop preparation rows.' };
+    }
+
+    if (oldIds.length > 0) {
+      const delRes = await deleteMilkFormulaRecordsByIds(oldIds);
+      if (delRes.error) {
+        console.warn('Inserted new scoop prep rows, but failed to clean up previous rows:', delRes.error);
+      }
+    }
+
+    const oldIdSet = new Set(oldIds);
+    setMilkFormulaRecords((prev) => {
+      const remaining = prev.filter((r) => !oldIdSet.has(r.id));
+      const byId = new Map<number, MilkFormulaTableRecord>();
+      for (const r of remaining) byId.set(r.id, r);
+      for (const r of insertRes.records) byId.set(r.id, r);
+      return Array.from(byId.values()).sort((a, b) => a.created_at.localeCompare(b.created_at));
+    });
+
+    return { roundedForInt2: insertRes.roundedForInt2 };
+  };
+
+  const resetScoopPrepRowsToDefaults = async (): Promise<{ error?: string }> => {
+    const idsToDelete = profileScoopPrepRecords.map((r) => r.id);
+    if (idsToDelete.length === 0) return {};
+    const res = await deleteMilkFormulaRecordsByIds(idsToDelete);
+    if (res.error) return res;
+    const idSet = new Set(idsToDelete);
+    setMilkFormulaRecords((prev) => prev.filter((r) => !idSet.has(r.id)));
+    return {};
+  };
+
   const exportDataJSON = (): string => {
     const fullData = {
       version: '1.0.0',
@@ -2657,6 +2948,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       breastfeedingSessions: activeBreastfeedingSessions,
       nursingRecords,
       songRecords,
+      milkFormulaRecords,
       songPlayerSettings,
       milkStashItems,
       breastfeedingSchedule,
@@ -2812,6 +3104,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         nursingRecords,
         songRecords,
         activeSongs,
+        milkFormulaRecords,
+        activeMilkFormulaConfig,
+        hasCustomMilkFormulaConfig,
+        saveMilkFormulaConfig,
+        resetMilkFormulaConfigToDefaults,
+        activeScoopPrepRows,
+        hasCustomScoopPrepRows,
+        saveScoopPrepRows,
+        resetScoopPrepRowsToDefaults,
         isCareTablesLoading,
         refreshCareTables,
         refreshAllData,

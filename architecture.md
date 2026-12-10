@@ -39,8 +39,9 @@ BaeLove is a **TypeScript React SPA** powered by **Vite 6** and **Tailwind CSS v
 │  • public.growth   (daily weight, length, temperature, logger, remark)       │
 │  • public.routine  (EBM mL, formula mL, duration, method, diapers, stool)    │
 │  • public.notes    (ad-hoc caregiver notes)                                  │
-│  • public.nursing  (expression & latching sessions, durations, volumes)      │
-│  • public.songs    (up to 10 playable lullaby / music URLs per family)       │
+│  • public.nursing         (expression & latching sessions, durations, vols)  │
+│  • public.songs           (up to 10 playable lullaby / music URLs)           │
+│  • public.songs_duplicate (MilkFormulaConfig & ScoopPrepRow; rec: milk_formula)│
 └──────────────────────────────────────────────────────────────────────────────┘
                                       ▲
 ┌─────────────────────────────────────┴────────────────────────────────────────┐
@@ -56,12 +57,12 @@ BaeLove is a **TypeScript React SPA** powered by **Vite 6** and **Tailwind CSS v
 
 | Path | Role & Key Responsibilities |
 | :--- | :--- |
-| `src/appConfig.ts` | Centralized configuration object (`APP_CONFIG`) for UI, Zoom, Auto-Refresh, Auth, Storage (`entries`, `growth`, `routine`, `notes`, `nursing`, `songs`), Calendar, Feeding, Breastfeeding/Stash, Diapers, Clinical Thresholds, Responsive/Scrolling Charts, AI limits, and Song Player settings. |
-| `src/types/index.ts` | Complete TypeScript domain contracts (`ChildProfile`, `BabyMeasurement`, `FetalMeasurement`, `GrowthRecord`, `RoutineRecord`, `NoteRecord`, `NursingRecord`, `SongRecord`, `SongPlayerSettings`, `BreastfeedingSession`, `MilkStashItem`, `MilkStashMovement`, `MilkContainerType`, `MilkFreshnessConfig`, `BreastfeedingScheduleSettings`, `DisplayZoomSettings`, `AutoRefreshSettings`, `FormulaSettings`). |
-| `src/context/AppContext.tsx` | Unified state store, Supabase hydration, Realtime subscriptions (`entries`, `growth`, `routine`, `notes`, `nursing`, `songs`), optimistic CRUD, song playback state & sleep timer, JSON backup export/import, circadian theme scheduler, and browser preferences cache (`bae_preferences_v1`). |
-| `src/lib/supabase.ts` | Supabase client initialization (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) and exported table constants (`ENTRIES_TABLE`, `GROWTH_TABLE`, `ROUTINE_TABLE`, `NOTES_TABLE`, `NURSING_TABLE`, `SONGS_TABLE`). |
+| `src/appConfig.ts` | Centralized configuration object (`APP_CONFIG`) for UI, Zoom, Auto-Refresh, Auth, Storage (`entries`, `growth`, `routine`, `notes`, `nursing`, `songs`, `milkFormula`), Calendar, Feeding (`defaultMilkFormula`, `milkPrep.standardScoopRows`), Breastfeeding/Stash, Diapers, Clinical Thresholds, Responsive/Scrolling Charts, AI limits, and Song Player settings. |
+| `src/types/index.ts` | Complete TypeScript domain contracts (`ChildProfile`, `BabyMeasurement`, `FetalMeasurement`, `GrowthRecord`, `RoutineRecord`, `NoteRecord`, `NursingRecord`, `SongRecord`, `MilkFormulaTableRecord`, `SongPlayerSettings`, `BreastfeedingSession`, `MilkStashItem`, `MilkStashMovement`, `MilkContainerType`, `MilkFreshnessConfig`, `BreastfeedingScheduleSettings`, `DisplayZoomSettings`, `AutoRefreshSettings`, `FormulaSettings`). |
+| `src/context/AppContext.tsx` | Unified state store, Supabase hydration, Realtime subscriptions (`entries`, `growth`, `routine`, `notes`, `nursing`, `songs`, `songs_duplicate`), optimistic CRUD, profile-scoped `activeMilkFormulaConfig` & `activeScoopPrepRows` with Save/Reset Defaults, song playback state & sleep timer, JSON backup export/import, circadian theme scheduler, and browser preferences cache (`bae_preferences_v1`). |
+| `src/lib/supabase.ts` | Supabase client initialization (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) and exported table constants (`ENTRIES_TABLE`, `GROWTH_TABLE`, `ROUTINE_TABLE`, `NOTES_TABLE`, `NURSING_TABLE`, `SONGS_TABLE`, `MILK_FORMULA_TABLE`). |
 | `src/lib/entriesStorage.ts` | Polymorphic repository for `public.entries` (52-bit FNV-1a deterministic bigint hashing, paginated fetching, upsert/delete, Realtime payload parsing for all 9 `EntryType` values and 7 `SettingKey` values incl. `song_player_settings`). |
-| `src/lib/careTablesStorage.ts` | Dedicated relational repositories for `public.growth`, `public.routine`, `public.notes`, `public.nursing`, and `public.songs`, including profile-ID bridging (`profileId` ↔ `entries.id`), `songURL` json/text compatibility, and Realtime listeners. |
+| `src/lib/careTablesStorage.ts` | Dedicated relational repositories for `public.growth`, `public.routine`, `public.notes`, `public.nursing`, `public.songs`, and `public.songs_duplicate` (`milk_formula` / `milk_prep` auto-fallback), including profile-ID bridging (`profileId` ↔ `entries.id`), `int2`/`float4` write resilience, `songURL` json/text compatibility, and Realtime listeners. |
 | `src/utils/songUrlParser.ts` | Strict URL validator & provider parser (http/https only, allowlisted YouTube/YouTube Music/Spotify/SoundCloud/Vimeo ID extraction and direct HTML5 audio detection). |
 | `src/components/common/GlobalSongPlayer.tsx` | Persistent cross-tab playback engine using YouTube IFrame Player API, native `<audio>`, and allowlisted embeds so audio continues uninterrupted across tabs with full loop, speed, volume, mute, auto-next, and sleep timer support. |
 | `src/hooks/useChartContainerWidth.ts` | `ResizeObserver` hook + `getFigureZoomScale()` helper driving responsive & horizontally scrollable charts across all tabs. |
@@ -136,6 +137,28 @@ All operational constants, clinical thresholds, storage identifiers, and respons
 
 ---
 
+### Table 2B — Dedicated Table: `public.songs_duplicate` *(rec: `milk_formula`)* (App → Database 1:1 Mapping)
+
+| App Datapoint (`MilkFormulaConfig` / `ScoopPrepRow`) | App TypeScript Type | DB Column (`songs_duplicate`) | PostgreSQL Type | Sync & Mapping Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `number` | `id` | `int8` (`bigint` PK) | Identity primary key (fallback `nextFallbackId` on `23502`) |
+| `created_at` | `string` (ISO-8601) | `created_at` | `timestamptz` | Default `now()` |
+| `name` | `string \| null` | `name` | `varchar` | Caregiver label (default `'Mum'`) |
+| `profile_id` | `number \| null` | `profile_id` | `int8` (`bigint`) | Active profile numeric ID (`entries.id`) |
+| `remark` | `string \| null` | `remark` | `text` | Row kind discriminator: `'milk_formula_config'` vs `'scoop_prep_row'` |
+| `MilkFormulaConfig.minMlPerKg` | `number` | `"minMlPerKg"` | `int2` (`smallint`) | Default `150` (`APP_CONFIG.feeding.defaultMilkFormula`) |
+| `MilkFormulaConfig.maxMlPerKg` | `number` | `"maxMlPerKg"` | `int2` (`smallint`) | Default `200` |
+| `MilkFormulaConfig.feedsPerDay` | `number` | `"feedsPerDay"` | `int2` *(rec: `float4`)* | Default `6`; auto-rounds on `22P02` if column is `int2` |
+| `MilkFormulaConfig.targetRangePct` | `number` | `"targetRangePct"` | `int2` (`smallint`) | Default `50` (`0–100`) |
+| `ScoopPrepRow.waterMl` | `number` | `"waterMl"` | `int2` (`smallint`) | Default rows `30..210` mL |
+| `ScoopPrepRow.scoops` | `number` | `scoops` | `int2` | Default rows `1..7` scoops |
+| `ScoopPrepRow.powderG` | `number` | `"powderG"` | `int2` *(rec: `float4`)* | Default rows `4.4..30.8` g; auto-rounds on `22P02` until changed to `float4` |
+| `ScoopPrepRow.resultantMl` | `number` | `"resultantMl"` | `int2` *(rec: `float4`)* | Default rows `33.3..233.3` mL; auto-rounds on `22P02` until changed to `float4` |
+| `ScoopPrepRow.note` | `string \| undefined` | `"prepNote"` | `text` | Optional label verification note (`'exact on label'`, `'exact'`) |
+| `ScoopPrepRow.caloriesKcal` | `number` | `"caloriesKcal"` | `int2` *(rec: `float4`)* | Default rows `22.0..154.0` kcal; auto-rounds on `22P02` until changed to `float4` |
+
+---
+
 ### Table 3 — Existing Dedicated Tables (`public.growth`, `public.routine`, `public.notes`) 1:1 Mapping
 
 | DB Table | App Interface | App Datapoint Name | App TypeScript Type | DB Column Name | PostgreSQL Type |
@@ -178,6 +201,7 @@ All operational constants, clinical thresholds, storage identifiers, and respons
 | `public.notes` | `id bigint` | `created_at timestamptz`, `profile_id bigint`, `name varchar`, `notes text`, `remark text` | `notes_profile_id_idx`, `replica identity full`, RLS + Realtime |
 | `public.nursing` | `id bigint` | `created_at timestamptz`, `profile_id bigint`, `date date`, `time time`, `name varchar`, `remark text`, `"sessionType" varchar`, `method varchar`, `side varchar`, `"durationMin" smallint`, `"leftDurationMin" smallint`, `"rightDurationMin" smallint`, `"volumeMl" smallint`, `"leftVolumeMl" smallint`, `"rightVolumeMl" smallint`, `"storageLocation" varchar`, `"stashItemId" varchar`, `"comfortLevel" varchar` | `nursing_profile_id_idx`, `replica identity full`, RLS + Realtime |
 | `public.songs` | `id bigint` | `created_at timestamptz`, `name varchar`, `"songName" varchar`, `"songURL" text`, `remark text`, `profile_id bigint` | `songs_profile_id_idx`, `replica identity full`, RLS + Realtime |
+| `public.songs_duplicate` *(rec: `milk_formula`)* | `id bigint` | `created_at timestamptz`, `name varchar`, `profile_id bigint`, `remark text`, `"minMlPerKg" smallint`, `"maxMlPerKg" smallint`, `"feedsPerDay" real`, `"targetRangePct" smallint`, `"waterMl" smallint`, `scoops smallint`, `"powderG" real`, `"resultantMl" real`, `"prepNote" text`, `"caloriesKcal" real` | `songs_duplicate_profile_id_idx`, `replica identity full`, RLS + Realtime |
 
 ---
 

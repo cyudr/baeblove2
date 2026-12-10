@@ -32,7 +32,13 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { activeProfile, formulaSettings, updateFormulaSettings, unitSystem } = useApp();
+  const {
+    activeProfile,
+    formulaSettings,
+    updateFormulaSettings,
+    unitSystem,
+    activeMilkFormulaConfig,
+  } = useApp();
 
   const isPregnancy = activeProfile?.type === 'fetal';
   const isBaby = activeProfile?.type === 'baby';
@@ -197,24 +203,24 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
     isSandboxMilkTargetEligible &&
     Number.isFinite(parsedBabyWeight) &&
     parsedBabyWeight > 0
-      ? Math.round(parsedBabyWeight * DEFAULT_MILK_FORMULA.minMlPerKg)
+      ? Math.round(parsedBabyWeight * activeMilkFormulaConfig.minMlPerKg)
       : null;
   const milkMaxMl =
     isBaby &&
     isSandboxMilkTargetEligible &&
     Number.isFinite(parsedBabyWeight) &&
     parsedBabyWeight > 0
-      ? Math.round(parsedBabyWeight * DEFAULT_MILK_FORMULA.maxMlPerKg)
+      ? Math.round(parsedBabyWeight * activeMilkFormulaConfig.maxMlPerKg)
       : null;
   const milkTargetMl =
     milkMinMl !== null && milkMaxMl !== null
       ? Math.round(
-          milkMinMl + (milkMaxMl - milkMinMl) * (DEFAULT_MILK_FORMULA.targetRangePct / 100)
+          milkMinMl + (milkMaxMl - milkMinMl) * (activeMilkFormulaConfig.targetRangePct / 100)
         )
       : null;
   const milkPerFeedMl =
     milkTargetMl !== null
-      ? Math.round(milkTargetMl / DEFAULT_MILK_FORMULA.feedsPerDay)
+      ? Math.round(milkTargetMl / activeMilkFormulaConfig.feedsPerDay)
       : null;
 
   return (
@@ -1107,7 +1113,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                   <div className="p-3.5 rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
                       <span className="font-bold text-stone-800 dark:text-stone-200">
-                        Estimated Milk Intake ({DEFAULT_MILK_FORMULA.minMlPerKg}–{DEFAULT_MILK_FORMULA.maxMlPerKg} mL/kg @ {DEFAULT_MILK_FORMULA.targetRangePct}%):
+                        Estimated Milk Intake ({activeMilkFormulaConfig.minMlPerKg}–{activeMilkFormulaConfig.maxMlPerKg} mL/kg @ {activeMilkFormulaConfig.targetRangePct}%):
                       </span>
                       <span className="ml-2 font-mono font-bold text-emerald-700 dark:text-emerald-400">
                         {milkTargetMl} mL/day
@@ -1117,7 +1123,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                       </span>
                     </div>
                     <div className="font-mono text-stone-700 dark:text-stone-300">
-                      ~<strong>{milkPerFeedMl} mL</strong> / feed ({DEFAULT_MILK_FORMULA.feedsPerDay} feeds/day)
+                      ~<strong>{milkPerFeedMl} mL</strong> / feed ({activeMilkFormulaConfig.feedsPerDay} feeds/day)
                     </div>
                   </div>
                 ) : !isSandboxMilkTargetEligible ? (

@@ -60,7 +60,6 @@ import {
   RoutineIntervalTrendChart,
 } from '../charts/RoutineTrendCharts';
 import {
-  DEFAULT_MILK_FORMULA,
   buildDailyRoutineIntervalSummary,
   buildDailyWeightResolver,
   classifyTemperature,
@@ -137,6 +136,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     activeLoveNotes,
     growthRecords,
     routineRecords,
+    activeMilkFormulaConfig,
     isEntriesLoading,
     addKickSession,
     toggleMilestone,
@@ -474,13 +474,13 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
   const routineInsights = interpretRoutineTable(
     profileRoutineRecords,
     resolvedWeightKg ?? null,
-    DEFAULT_MILK_FORMULA,
+    activeMilkFormulaConfig,
     isBaby ? activeProfile.dateOfEvent : null
   );
   const nextFeedRec = computeNextFeedRecommendation(
     profileRoutineRecords,
     routineInsights.recommendedFeedMl,
-    DEFAULT_MILK_FORMULA.feedsPerDay,
+    activeMilkFormulaConfig.feedsPerDay,
     new Date(),
     {
       dailyTargetMl: routineInsights.estimatedTargetMl,
@@ -1337,7 +1337,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                         ? ` Daily weight-calibrated target is ${routineInsights.estimatedTargetMl} ml (${routineInsights.targetProgressPct ?? 0}% reached).`
                         : ''
                     }`,
-                    `Feeds logged within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are consolidated as a single feeding session. Daily fluid needs are calibrated using pediatric weight-based intake (${DEFAULT_MILK_FORMULA.minMlPerKg}–${DEFAULT_MILK_FORMULA.maxMlPerKg} ml/kg/day) once past Day ${APP_CONFIG.feeding.minMilkTargetAgeDays}.`,
+                    `Feeds logged within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are consolidated as a single feeding session. Daily fluid needs are calibrated using pediatric weight-based intake (${activeMilkFormulaConfig.minMlPerKg}–${activeMilkFormulaConfig.maxMlPerKg} ml/kg/day) once past Day ${APP_CONFIG.feeding.minMilkTargetAgeDays}.`,
                     [
                       'Offer responsive feeds on early hunger cues (rooting, lip smacking, hands to mouth)',
                       'Track EBM and formula splits to review tolerance and daily energy consistency',
@@ -1464,7 +1464,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                           nextFeedRec.recommendedMl !== null ? ` with an estimated ${nextFeedRec.recommendedMl} ml` : ''
                         }, based on the last feed at ${nextFeedRec.lastFeedTime} (${nextFeedRec.lastFeedMl} ml) and your baby's feeding cadence.`
                       : 'Log a feed in the Routine tab to compute your baby’s next recommended feed window and cadence.',
-                    `Timing adapts to both your baby's observed feed gap and daily feeding schedule (~${DEFAULT_MILK_FORMULA.feedsPerDay} feeds/day). Separate logs within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are grouped as one feeding session so top-ups do not distort intervals.`,
+                    `Timing adapts to both your baby's observed feed gap and daily feeding schedule (~${activeMilkFormulaConfig.feedsPerDay} feeds/day). Separate logs within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are grouped as one feeding session so top-ups do not distort intervals.`,
                     [
                       'Watch for early hunger cues even if slightly ahead of the suggested clock time',
                       'Top-up bottles within 60 minutes are automatically counted as the same feed',
@@ -2120,7 +2120,9 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
           if (!isPopupOpen || !popupChartKind) return undefined;
           const focusDate = routineInsights.todayBucket.date;
           const targetCadenceHours =
-            DEFAULT_MILK_FORMULA.feedsPerDay > 0 ? 24 / DEFAULT_MILK_FORMULA.feedsPerDay : null;
+            activeMilkFormulaConfig.feedsPerDay > 0
+              ? 24 / activeMilkFormulaConfig.feedsPerDay
+              : null;
 
           const handleOpenFormulaFromPopup = onOpenFormulaModal
             ? () => {

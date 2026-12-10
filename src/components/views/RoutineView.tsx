@@ -87,6 +87,10 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     addRoutineRecord,
     editRoutineRecord,
     removeRoutineRecord,
+    activeMilkFormulaConfig,
+    hasCustomMilkFormulaConfig,
+    saveMilkFormulaConfig,
+    resetMilkFormulaConfigToDefaults,
     isEditUnlocked,
   } = useApp();
 
@@ -121,15 +125,42 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   // Editable Milk Intake Formula state (x–y mL/kg/day, feeds/day, z% target in range)
   const [isFormulaModalOpen, setIsFormulaModalOpen] = useState(false);
   const [isMilkPrepModalOpen, setIsMilkPrepModalOpen] = useState(false);
-  const [minRateInput, setMinRateInput] = useState<string>(String(DEFAULT_MILK_FORMULA.minMlPerKg));
-  const [maxRateInput, setMaxRateInput] = useState<string>(String(DEFAULT_MILK_FORMULA.maxMlPerKg));
+  const [minRateInput, setMinRateInput] = useState<string>(
+    String(activeMilkFormulaConfig.minMlPerKg)
+  );
+  const [maxRateInput, setMaxRateInput] = useState<string>(
+    String(activeMilkFormulaConfig.maxMlPerKg)
+  );
   const [feedsPerDayInput, setFeedsPerDayInput] = useState<string>(
-    String(DEFAULT_MILK_FORMULA.feedsPerDay)
+    String(activeMilkFormulaConfig.feedsPerDay)
   );
   const [targetPctInput, setTargetPctInput] = useState<string>(
-    String(DEFAULT_MILK_FORMULA.targetRangePct)
+    String(activeMilkFormulaConfig.targetRangePct)
   );
+  const [isSavingFormula, setIsSavingFormula] = useState(false);
+  const [formulaFeedback, setFormulaFeedback] = useState<{
+    type: 'success' | 'warning' | 'error';
+    message: string;
+  } | null>(null);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    setMinRateInput(String(activeMilkFormulaConfig.minMlPerKg));
+    setMaxRateInput(String(activeMilkFormulaConfig.maxMlPerKg));
+    setFeedsPerDayInput(String(activeMilkFormulaConfig.feedsPerDay));
+    setTargetPctInput(String(activeMilkFormulaConfig.targetRangePct));
+  }, [
+    activeMilkFormulaConfig.minMlPerKg,
+    activeMilkFormulaConfig.maxMlPerKg,
+    activeMilkFormulaConfig.feedsPerDay,
+    activeMilkFormulaConfig.targetRangePct,
+  ]);
+
+  useEffect(() => {
+    if (isFormulaModalOpen) {
+      setFormulaFeedback(null);
+    }
+  }, [isFormulaModalOpen]);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowTick(Date.now()), 60_000);
@@ -317,16 +348,65 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const lowFormulaRate = Math.min(milkFormulaConfig.minMlPerKg, milkFormulaConfig.maxMlPerKg);
   const highFormulaRate = Math.max(milkFormulaConfig.minMlPerKg, milkFormulaConfig.maxMlPerKg);
   const isFormulaCustomized =
+    hasCustomMilkFormulaConfig ||
     minRateInput !== String(DEFAULT_MILK_FORMULA.minMlPerKg) ||
     maxRateInput !== String(DEFAULT_MILK_FORMULA.maxMlPerKg) ||
     feedsPerDayInput !== String(DEFAULT_MILK_FORMULA.feedsPerDay) ||
     targetPctInput !== String(DEFAULT_MILK_FORMULA.targetRangePct);
 
-  const resetMilkFormula = () => {
-    setMinRateInput(String(DEFAULT_MILK_FORMULA.minMlPerKg));
-    setMaxRateInput(String(DEFAULT_MILK_FORMULA.maxMlPerKg));
-    setFeedsPerDayInput(String(DEFAULT_MILK_FORMULA.feedsPerDay));
-    setTargetPctInput(String(DEFAULT_MILK_FORMULA.targetRangePct));
+  const hasUnsavedFormulaChanges =
+    milkFormulaConfig.minMlPerKg !== activeMilkFormulaConfig.minMlPerKg ||
+    milkFormulaConfig.maxMlPerKg !== activeMilkFormulaConfig.maxMlPerKg ||
+    milkFormulaConfig.feedsPerDay !== activeMilkFormulaConfig.feedsPerDay ||
+    milkFormulaConfig.targetRangePct !== activeMilkFormulaConfig.targetRangePct;
+
+  const handleSaveMilkFormula = async () => {
+    setIsSavingFormula(true);
+    setFormulaFeedback(null);
+    try {
+      const res = await saveMilkFormulaConfig(
+        milkFormulaConfig,
+        loggedBy.trim() || APP_CONFIG.breastfeeding.defaultLoggedBy
+      );
+      if (res.error) {
+        setFormulaFeedback({ type: 'error', message: res.error });
+      } else if (res.roundedForInt2) {
+        setFormulaFeedback({
+          type: 'warning',
+          message:
+            'Saved to database (decimal values were rounded because the column type is int2 — switch decimal columns to float4 for exact decimals).',
+        });
+      } else {
+        setFormulaFeedback({
+          type: 'success',
+          message: 'Milk intake formula saved to database.',
+        });
+      }
+    } finally {
+      setIsSavingFormula(false);
+    }
+  };
+
+  const resetMilkFormula = async () => {
+    setIsSavingFormula(true);
+    setFormulaFeedback(null);
+    try {
+      const res = await resetMilkFormulaConfigToDefaults();
+      setMinRateInput(String(DEFAULT_MILK_FORMULA.minMlPerKg));
+      setMaxRateInput(String(DEFAULT_MILK_FORMULA.maxMlPerKg));
+      setFeedsPerDayInput(String(DEFAULT_MILK_FORMULA.feedsPerDay));
+      setTargetPctInput(String(DEFAULT_MILK_FORMULA.targetRangePct));
+      if (res.error) {
+        setFormulaFeedback({ type: 'error', message: res.error });
+      } else {
+        setFormulaFeedback({
+          type: 'success',
+          message: `Restored defaults (${DEFAULT_MILK_FORMULA.minMlPerKg}–${DEFAULT_MILK_FORMULA.maxMlPerKg} mL/kg, ${DEFAULT_MILK_FORMULA.feedsPerDay} feeds/day, ${DEFAULT_MILK_FORMULA.targetRangePct}%).`,
+        });
+      }
+    } finally {
+      setIsSavingFormula(false);
+    }
   };
 
   const routineInsights = useMemo(
@@ -1754,27 +1834,51 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     </div>
                   </div>
                 )}
+              {formulaFeedback && (
+                <div
+                  className={`rounded-xl px-3.5 py-2.5 text-xs border ${
+                    formulaFeedback.type === 'error'
+                      ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+                      : formulaFeedback.type === 'warning'
+                        ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300'
+                        : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                  }`}
+                >
+                  {formulaFeedback.message}
+                </div>
+              )}
             </div>
 
             {/* Modal Footer */}
-            <div className="px-5 py-3.5 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between gap-2 bg-stone-50/70 dark:bg-stone-900/80">
+            <div className="px-5 py-3.5 border-t border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 bg-stone-50/70 dark:bg-stone-900/80">
               <button
                 type="button"
-                onClick={resetMilkFormula}
-                disabled={!isFormulaCustomized}
+                onClick={() => void resetMilkFormula()}
+                disabled={!isFormulaCustomized || isSavingFormula}
                 className="px-3 py-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300 bg-white dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reset Defaults</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setIsFormulaModalOpen(false)}
-                className="px-4 py-1.5 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl transition-colors cursor-pointer"
-              >
-                Done
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleSaveMilkFormula()}
+                  disabled={isSavingFormula || (!hasUnsavedFormulaChanges && hasCustomMilkFormulaConfig)}
+                  className="px-3.5 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>{isSavingFormula ? 'Saving...' : 'Save to DB'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsFormulaModalOpen(false)}
+                  className="px-4 py-1.5 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl transition-colors cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
             </div>
           </div>
         </div>

@@ -349,6 +349,46 @@ export interface NewSongRecordInput {
   profile_id?: string | number | null;
 }
 
+/**
+ * Matches Supabase Postgres table for MilkFormulaConfig & ScoopPrepRow
+ * (currently `public."songs_duplicate"`, with automatic fallback to `milk_formula` / `milk_prep`).
+ * `profile_id` is int8 linking to the active profile's numeric ID (`entries.id`).
+ * `remark` discriminates row kind: `'milk_formula_config'` vs `'scoop_prep_row'`.
+ */
+export interface MilkFormulaTableRecord {
+  id: number;
+  created_at: string;
+  name: string | null;
+  profile_id: number | null;
+  remark: string | null;
+  minMlPerKg: number | null;
+  maxMlPerKg: number | null;
+  feedsPerDay: number | null;
+  targetRangePct: number | null;
+  waterMl: number | null;
+  scoops: number | null;
+  powderG: number | null;
+  resultantMl: number | null;
+  prepNote: string | null;
+  caloriesKcal: number | null;
+}
+
+export interface NewMilkFormulaTableRecordInput {
+  name?: string | null;
+  profile_id?: string | number | null;
+  remark?: string | null;
+  minMlPerKg?: number | null;
+  maxMlPerKg?: number | null;
+  feedsPerDay?: number | null;
+  targetRangePct?: number | null;
+  waterMl?: number | null;
+  scoops?: number | null;
+  powderG?: number | null;
+  resultantMl?: number | null;
+  prepNote?: string | null;
+  caloriesKcal?: number | null;
+}
+
 export type SongLoopMode = 'off' | 'one' | 'all';
 
 export interface SongPlayerSettings {
