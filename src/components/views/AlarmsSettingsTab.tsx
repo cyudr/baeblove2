@@ -5,6 +5,8 @@ import {
   BellOff,
   Calendar,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Moon,
   Pencil,
@@ -20,6 +22,7 @@ import {
 } from 'lucide-react';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
+import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import type {
   AlarmCategoryType,
@@ -138,7 +141,6 @@ export const AlarmsSettingsTab: React.FC = () => {
     activeProfile,
     activeAlarms,
     alarmPreferences,
-    alarmPreferencesSyncTarget,
     addAlarmRecord,
     editAlarmRecord,
     removeAlarmRecord,
@@ -149,6 +151,18 @@ export const AlarmsSettingsTab: React.FC = () => {
     isCareTablesLoading,
     isEditUnlocked,
   } = useApp();
+
+  const [isAlarmFormExpanded, setIsAlarmFormExpanded] = useState<boolean>(false);
+  const { resetAutoFoldTimer: resetAlarmFormAutoFold } = useAutoFoldTimer(
+    isAlarmFormExpanded,
+    () => setIsAlarmFormExpanded(false)
+  );
+
+  const [isPrefsCardExpanded, setIsPrefsCardExpanded] = useState<boolean>(false);
+  const { resetAutoFoldTimer: resetPrefsCardAutoFold } = useAutoFoldTimer(
+    isPrefsCardExpanded,
+    () => setIsPrefsCardExpanded(false)
+  );
 
   const defaultTime = useMemo(() => {
     const dt = new Date(Date.now() + 60 * 60_000);
@@ -334,6 +348,7 @@ export const AlarmsSettingsTab: React.FC = () => {
       setRemark(alarm.remark ?? '');
       setFormError(null);
       setFormSuccess(null);
+      setIsAlarmFormExpanded(true);
     });
   };
 
@@ -453,34 +468,54 @@ export const AlarmsSettingsTab: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      {/* 1. Summary & Add / Edit Alarm Card */}
-      <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-        <div className="px-5 py-4 border-b border-stone-100 dark:border-stone-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* 1. Care Alarms & Reminders (Auto-Foldable) */}
+      <section
+        onInput={resetAlarmFormAutoFold}
+        onFocusCapture={resetAlarmFormAutoFold}
+        onPointerDownCapture={resetAlarmFormAutoFold}
+        className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
+      >
+        <div
+          role="button"
+          tabIndex={0}
+          aria-expanded={isAlarmFormExpanded}
+          title={
+            isAlarmFormExpanded
+              ? `Fold card (auto-folds after ${APP_CONFIG.ui.logFormAutoFoldMinutes} min)`
+              : 'Expand card'
+          }
+          onClick={() => setIsAlarmFormExpanded((prev) => !prev)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setIsAlarmFormExpanded((prev) => !prev);
+            }
+          }}
+          className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer select-none ${
+            isAlarmFormExpanded ? 'border-b border-stone-100 dark:border-stone-800' : ''
+          }`}
+        >
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-2xl bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0">
               <AlarmClock className="w-4 h-4" />
             </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-sm sm:text-base font-bold text-stone-900 dark:text-white">
-                  Care Alarms &amp; Reminders
-                </h2>
-                {quietHoursActiveNow && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/80 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
-                    <Moon className="w-3 h-3" />
-                    Quiet Hours Active
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-stone-500 dark:text-stone-400">
-                {activeCount} active · {activeAlarms.length} total
-                {activeProfile?.name ? ` for ${activeProfile.name}` : ''} · Synced in real time with{' '}
-                <code className="text-[11px] font-mono">alarms</code>
-              </p>
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-stone-900 dark:text-white">
+                Care Alarms &amp; Reminders
+              </h2>
+              {quietHoursActiveNow && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/80 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                  <Moon className="w-3 h-3" />
+                  Quiet Hours Active
+                </span>
+              )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="flex flex-wrap items-center gap-2"
+            onClick={(e) => e.stopPropagation()}
+          >
             {notificationPermission !== 'granted' && notificationPermission !== 'unsupported' && (
               <button
                 type="button"
@@ -506,10 +541,23 @@ export const AlarmsSettingsTab: React.FC = () => {
               <RefreshCw className={`w-3.5 h-3.5 ${isCareTablesLoading ? 'animate-spin' : ''}`} />
               <span>Sync</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setIsAlarmFormExpanded((prev) => !prev)}
+              aria-label={isAlarmFormExpanded ? 'Fold Care Alarms & Reminders' : 'Expand Care Alarms & Reminders'}
+              className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+            >
+              {isAlarmFormExpanded ? (
+                <ChevronUp className="w-4 h-4" />
+              ) : (
+                <ChevronDown className="w-4 h-4" />
+              )}
+            </button>
           </div>
         </div>
 
         {/* Add / Edit Alarm Form */}
+        {isAlarmFormExpanded && (
         <form onSubmit={(e) => void handleSubmit(e)} className="p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
@@ -751,6 +799,7 @@ export const AlarmsSettingsTab: React.FC = () => {
             </button>
           </div>
         </form>
+        )}
       </section>
 
       {/* 2. Saved Alarms List */}
@@ -931,38 +980,77 @@ export const AlarmsSettingsTab: React.FC = () => {
         )}
       </section>
 
-      {/* 3. Alarm Preferences: Default Preferences, Quiet Hours & Auto-Cleanup */}
-      <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-        <div className="px-5 py-4 border-b border-stone-100 dark:border-stone-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
+      {/* 3. Alarm Preferences: Default Preferences, Quiet Hours & Auto-Cleanup (Auto-Foldable) */}
+      <section
+        onInput={resetPrefsCardAutoFold}
+        onFocusCapture={resetPrefsCardAutoFold}
+        onPointerDownCapture={resetPrefsCardAutoFold}
+        className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
+      >
+        <div
+          role="button"
+          tabIndex={0}
+          aria-expanded={isPrefsCardExpanded}
+          title={
+            isPrefsCardExpanded
+              ? `Fold card (auto-folds after ${APP_CONFIG.ui.logFormAutoFoldMinutes} min)`
+              : 'Expand card'
+          }
+          onClick={() => setIsPrefsCardExpanded((prev) => !prev)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setIsPrefsCardExpanded((prev) => !prev);
+            }
+          }}
+          className={`px-5 py-4 flex items-center justify-between gap-3 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer select-none ${
+            isPrefsCardExpanded ? 'border-b border-stone-100 dark:border-stone-800' : ''
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0">
               <SlidersHorizontal className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-bold text-stone-900 dark:text-white">
-                Alarm Preferences, Quiet Hours &amp; Auto-Cleanup
-              </h3>
-              <p className="text-xs text-stone-500 dark:text-stone-400">
-                Pre-connected to <code className="text-[11px] font-mono">appConfig</code> (
-                <code className="text-[11px] font-mono">remark = alarm_settings</code>)
-                {alarmPreferencesSyncTarget === 'appConfig'
-                  ? ' · Live'
-                  : ' · Fallback sync active until appConfig columns are added'}
-              </p>
-            </div>
+            <h3 className="text-sm sm:text-base font-bold text-stone-900 dark:text-white">
+              Alarm Preferences, Quiet Hours &amp; Auto-Cleanup
+            </h3>
           </div>
 
-          <button
-            type="button"
-            disabled={isSavingPrefs}
-            onClick={() => void handleResetPrefs()}
-            className="inline-flex items-center gap-1.5 self-start sm:self-center px-3 py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-xs font-semibold text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+          <div
+            className="flex items-center gap-2 shrink-0"
+            onClick={(e) => e.stopPropagation()}
           >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset Defaults</span>
-          </button>
+            {isPrefsCardExpanded && (
+              <button
+                type="button"
+                disabled={isSavingPrefs}
+                onClick={() => void handleResetPrefs()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-xs font-semibold text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Defaults</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsPrefsCardExpanded((prev) => !prev)}
+              aria-label={
+                isPrefsCardExpanded
+                  ? 'Fold Alarm Preferences, Quiet Hours & Auto-Cleanup'
+                  : 'Expand Alarm Preferences, Quiet Hours & Auto-Cleanup'
+              }
+              className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+            >
+              {isPrefsCardExpanded ? (
+                <ChevronUp className="w-4 h-4" />
+              ) : (
+                <ChevronDown className="w-4 h-4" />
+              )}
+            </button>
+          </div>
         </div>
 
+        {isPrefsCardExpanded && (
         <form onSubmit={(e) => void handleSavePrefs(e)} className="p-5 space-y-5">
           {/* Default Preferences */}
           <div className="space-y-3">
@@ -1251,6 +1339,7 @@ export const AlarmsSettingsTab: React.FC = () => {
             </button>
           </div>
         </form>
+        )}
       </section>
 
       <EditAuthModal
