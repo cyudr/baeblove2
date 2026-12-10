@@ -5,34 +5,12 @@ export interface AlarmRequest {
 }
 
 export interface AlarmTriggerResult {
-  method: 'android-clock' | 'calendar-alarm';
+  platform: 'android' | 'windows' | 'apple' | 'other';
   timeLabel: string;
 }
 
 function pad2(n: number): string {
   return String(Math.floor(Math.abs(n))).padStart(2, '0');
-}
-
-function formatIcsLocalDateTime(dt: Date): string {
-  return (
-    `${dt.getFullYear()}${pad2(dt.getMonth() + 1)}${pad2(dt.getDate())}` +
-    `T${pad2(dt.getHours())}${pad2(dt.getMinutes())}00`
-  );
-}
-
-function formatIcsUtcStamp(dt: Date): string {
-  return (
-    `${dt.getUTCFullYear()}${pad2(dt.getUTCMonth() + 1)}${pad2(dt.getUTCDate())}` +
-    `T${pad2(dt.getUTCHours())}${pad2(dt.getUTCMinutes())}${pad2(dt.getUTCSeconds())}Z`
-  );
-}
-
-function escapeIcsText(value: string): string {
-  return value
-    .replace(/\\/g, '\\\\')
-    .replace(/\r?\n/g, '\\n')
-    .replace(/,/g, '\\,')
-    .replace(/;/g, '\\;');
 }
 
 export function parseLocalDateTime(dateStr: string, timeStr: string): Date | null {
@@ -44,68 +22,24 @@ export function parseLocalDateTime(dateStr: string, timeStr: string): Date | nul
   return Number.isNaN(dt.getTime()) ? null : dt;
 }
 
-function downloadAlarmIcs(req: AlarmRequest): void {
-  const startDt = new Date(req.targetDate.getTime());
-  startDt.setSeconds(0, 0);
-  const endDt = new Date(startDt.getTime() + 5 * 60_000);
-  const nowDt = new Date();
-
-  const summary = escapeIcsText(req.title);
-  const description = escapeIcsText(req.notes || req.title);
-  const uid = `alarm-${startDt.getTime()}-${Math.random().toString(36).slice(2, 8)}@baelove.local`;
-
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//BaeLove//Care Alarm//EN',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
-    'BEGIN:VEVENT',
-    `UID:${uid}`,
-    `DTSTAMP:${formatIcsUtcStamp(nowDt)}`,
-    `DTSTART:${formatIcsLocalDateTime(startDt)}`,
-    `DTEND:${formatIcsLocalDateTime(endDt)}`,
-    `SUMMARY:${summary}`,
-    `DESCRIPTION:${description}`,
-    'BEGIN:VALARM',
-    'ACTION:DISPLAY',
-    `DESCRIPTION:${summary}`,
-    'TRIGGER:PT0M',
-    'END:VALARM',
-    'END:VEVENT',
-    'END:VCALENDAR',
-  ];
-
-  const blob = new Blob([`${lines.join('\r\n')}\r\n`], {
-    type: 'text/calendar;charset=utf-8',
-  });
-  const url = URL.createObjectURL(blob);
-  const slug = req.title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 32) || 'care-alarm';
-  const hhmm = `${pad2(startDt.getHours())}${pad2(startDt.getMinutes())}`;
-
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${slug}-${hhmm}.ics`;
-  link.style.display = 'none';
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-
-  window.setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 10_000);
+function triggerProtocolUri(uri: string): void {
+  const anchor = document.createElement('a');
+  anchor.href = uri;
+  anchor.rel = 'noopener noreferrer';
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
 }
 
 /**
- * Opens the device's native alarm / calendar-alert flow for the requested time.
- * - Android: launches Clock via `android.intent.action.SET_ALARM` with exact hour, minute, and label
- *   (automatically falling back to an `.ics` alarm file if the browser/iframe blocks `intent:`).
- * - iOS / macOS / Windows / Desktop: downloads/opens an RFC-5545 `.ics` file with a `VALARM`
- *   at `PT0M` (exact target time) so the native Calendar / Alert app opens pre-filled.
+ * Launches the device's native Clock / Set Alarm app directly (no .ics file download):
+ * - Android: opens native Clock Set Alarm screen pre-filled with exact hour, minute, and label
+ *   via `android.intent.action.SET_ALARM`.
+ * - Windows: opens the native Windows Clock / Alarms app via `ms-clock:` and copies the target
+ *   time to clipboard for quick entry.
+ * - iOS / iPadOS / macOS: invokes Apple's native Clock Alarms scheme (`clock-alarm://`) and
+ *   copies the target time to clipboard.
  */
 export function openDeviceAlarm(req: AlarmRequest): AlarmTriggerResult {
   const hour = req.targetDate.getHours();
@@ -113,7 +47,12 @@ export function openDeviceAlarm(req: AlarmRequest): AlarmTriggerResult {
   const timeLabel = `${pad2(hour)}:${pad2(minute)}`;
 
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const platformStr = typeof navigator !== 'undefined' ? navigator.platform || '' : '';
   const isAndroid = /android/i.test(ua);
+  const isWindows = /windows/i.test(ua) || /win/i.test(platformStr);
+  const isApple =
+    /iphone|ipad|ipod|macintosh|mac os x/i.test(ua) ||
+    (/mac/i.test(platformStr) && typeof navigator !== 'undefined');
 
   if (isAndroid) {
     const intentUri =
@@ -122,33 +61,28 @@ export function openDeviceAlarm(req: AlarmRequest): AlarmTriggerResult {
       `i.android.intent.extra.alarm.MINUTES=${minute};` +
       `S.android.intent.extra.alarm.MESSAGE=${encodeURIComponent(req.title)};` +
       `B.android.intent.extra.alarm.SKIP_UI=false;end`;
-
-    let leftPage = false;
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        leftPage = true;
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-
-    const anchor = document.createElement('a');
-    anchor.href = intentUri;
-    anchor.rel = 'noopener noreferrer';
-    anchor.style.display = 'none';
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-
-    window.setTimeout(() => {
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      if (!leftPage && document.visibilityState === 'visible') {
-        downloadAlarmIcs(req);
-      }
-    }, 1200);
-
-    return { method: 'android-clock', timeLabel };
+    triggerProtocolUri(intentUri);
+    return { platform: 'android', timeLabel };
   }
 
-  downloadAlarmIcs(req);
-  return { method: 'calendar-alarm', timeLabel };
+  // Copy exact time & title for OS clock schemes that don't accept URL time parameters
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    void navigator.clipboard.writeText(`${timeLabel} — ${req.title}`).catch(() => {
+      // Ignore clipboard permission errors
+    });
+  }
+
+  if (isWindows) {
+    triggerProtocolUri('ms-clock:');
+    return { platform: 'windows', timeLabel };
+  }
+
+  if (isApple) {
+    triggerProtocolUri('clock-alarm://');
+    return { platform: 'apple', timeLabel };
+  }
+
+  // Fallback native clock URI on other desktop OSes
+  triggerProtocolUri('clock-alarm://');
+  return { platform: 'other', timeLabel };
 }
