@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { parseSongUrl, type ParsedSongSource } from '../../utils/songUrlParser';
-import { unlockAlarmAudio } from '../../utils/alarmTrigger';
 import { ExternalLink, Music2, X } from 'lucide-react';
 
 interface YTPlayerInstance {
@@ -53,14 +52,21 @@ declare global {
   }
 }
 
+function isIPadOSBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isLegacyIPad = /iPad/i.test(ua);
+  const isModernIPadOS =
+    /Macintosh/i.test(ua) &&
+    typeof navigator.maxTouchPoints === 'number' &&
+    navigator.maxTouchPoints > 1;
+  return isLegacyIPad || isModernIPadOS;
+}
+
 function isSafariOrIOSBrowser(): boolean {
   if (typeof navigator === 'undefined') return false;
   const ua = navigator.userAgent || '';
-  const isIOS =
-    /iP(hone|ad|od)/i.test(ua) ||
-    (/Macintosh/i.test(ua) &&
-      typeof navigator.maxTouchPoints === 'number' &&
-      navigator.maxTouchPoints > 1);
+  const isIOS = /iP(hone|ad|od)/i.test(ua) || isIPadOSBrowser();
   const isSafari = /Safari/i.test(ua) && !/Chrome|CriOS|FxiOS|Edg|OPR|Android/i.test(ua);
   return isIOS || isSafari;
 }
@@ -208,6 +214,7 @@ export const GlobalSongPlayer: React.FC = () => {
     ? `${parsedSource?.videoId ?? ''}|${parsedSource?.playlistId ?? ''}`
     : '';
 
+  const isIPadOS = useMemo(() => isIPadOSBrowser(), []);
   const isSafari = useMemo(() => isSafariOrIOSBrowser(), []);
 
   const mountedRef = useRef<boolean>(true);
@@ -546,9 +553,6 @@ export const GlobalSongPlayer: React.FC = () => {
         isPlayingRef.current = true;
         safariPendingUnlockRef.current = false;
 
-        // Unlock WebKit audio session synchronously inside the user's click gesture
-        unlockAlarmAudio();
-
         const targetParsed = overrideSongUrl ? parseSongUrl(overrideSongUrl) : parsedSourceRef.current;
         if (!targetParsed?.isValid) return;
 
@@ -567,13 +571,8 @@ export const GlobalSongPlayer: React.FC = () => {
             } else {
               applyYtSettings(ytPlayerRef.current);
               try {
-                const currentState = ytPlayerRef.current.getPlayerState();
-                // On iPadOS Safari, if previously stuck in UNSTARTED (-1) or CUED (5), loadVideoById unsticks it reliably
-                if ((currentState === -1 || currentState === 5) && targetParsed.videoId) {
-                  ytPlayerRef.current.loadVideoById(targetParsed.videoId);
-                } else {
-                  ytPlayerRef.current.playVideo();
-                }
+                // Call playVideo() synchronously inside the tap gesture on the already-cued player
+                ytPlayerRef.current.playVideo();
               } catch {
                 // Ignore transient errors
               }
@@ -663,15 +662,17 @@ export const GlobalSongPlayer: React.FC = () => {
     }
   }, [isYouTube, clearRetryTimers]);
 
-  // Mount YouTube iframe lazily if user opens preview drawer before pressing Play,
-  // or if playback was triggered reactively (e.g. auto-next from another provider)
+  // Mount YouTube iframe:
+  // - On iPadOS: pre-warm silently (autoplay=0) so the first tap calls playVideo() synchronously inside the touch gesture.
+  // - On all other platforms: stay completely lazy (no background pre-warming) until Play or Preview is clicked.
   useEffect(() => {
     if (!isYouTube || !parsedSource) return;
-    if (!isSongPlaying && !showSongEmbedPreview) return;
+    if (!isIPadOS && !isSongPlaying && !showSongEmbedPreview) return;
     if (ytIframeRef.current) return;
 
     mountAndAttachYouTubeIframe(parsedSource, isSongPlaying);
   }, [
+    isIPadOS,
     isYouTube,
     parsedSource,
     isSongPlaying,
