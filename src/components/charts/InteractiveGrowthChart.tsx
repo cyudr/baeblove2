@@ -106,6 +106,13 @@ function coleWeightCorrelation(t1Months: number, t2Months: number): number {
   );
 }
 
+interface MovingAveragePoint {
+  day: number;
+  val: number;
+  zScore: number;
+  sampleCount: number;
+}
+
 interface WeightProjectionPoint {
   day: number;
   val: number;
@@ -124,6 +131,8 @@ interface WeightProjectionResult {
   windowDays: number;
   windowCount: number;
   anchorWeightKg: number;
+  movingAveragePoints: MovingAveragePoint[];
+  evaluateMovingAverageAtDay: (day: number) => MovingAveragePoint | null;
   points: WeightProjectionPoint[];
   evaluateAtDay: (day: number) => WeightProjectionPoint | null;
 }
@@ -202,6 +211,12 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       high: number;
       se: number;
       percentile: number;
+    };
+    movingAverage?: {
+      val: number;
+      percentile: number;
+      zScore: number;
+      sampleCount: number;
     };
   } | null>(null);
 
@@ -483,6 +498,48 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       if (pt) points.push(pt);
     }
 
+    // Rolling 14-day (2-week) moving average in age-normalized WHO LMS Z-space.
+    // Its terminal point at startDay matches (z1, startWeight) — the exact projection anchor.
+    const movingAveragePoints: MovingAveragePoint[] = obs.map((o) => {
+      const trailing = obs.filter(
+        (p) => p.day <= o.day + 1e-6 && o.day - p.day <= windowDays + 1e-6
+      );
+      const maZ = trailing.reduce((acc, p) => acc + p.zScore, 0) / trailing.length;
+      const whoPt = interpolateWHOPoint(rawCurve, o.month);
+      const val = Math.max(0.2, weightFromWHOLMS(whoPt, maZ));
+      return {
+        day: o.day,
+        val,
+        zScore: maZ,
+        sampleCount: trailing.length,
+      };
+    });
+
+    const evaluateMovingAverageAtDay = (day: number): MovingAveragePoint | null => {
+      if (movingAveragePoints.length === 0) return null;
+      const first = movingAveragePoints[0];
+      const last = movingAveragePoints[movingAveragePoints.length - 1];
+      if (day < first.day - 1e-6 || day > last.day + 1e-6) return null;
+      if (movingAveragePoints.length === 1) {
+        return Math.abs(day - first.day) <= 1e-4 ? first : null;
+      }
+      for (let i = 0; i < movingAveragePoints.length - 1; i++) {
+        const a = movingAveragePoints[i];
+        const b = movingAveragePoints[i + 1];
+        if (day >= a.day - 1e-6 && day <= b.day + 1e-6) {
+          const span = b.day - a.day;
+          const t = span > 1e-6 ? Math.max(0, Math.min(1, (day - a.day) / span)) : 0;
+          return {
+            day,
+            val: a.val + (b.val - a.val) * t,
+            zScore: a.zScore + (b.zScore - a.zScore) * t,
+            sampleCount: t >= 0.5 ? b.sampleCount : a.sampleCount,
+          };
+        }
+      }
+      return last;
+    };
+
     const endPt = points[points.length - 1];
     const avgSlopeKgPerDay =
       endPt && endDay > startDay ? (endPt.val - startWeight) / (endDay - startDay) : 0;
@@ -495,6 +552,8 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       windowDays,
       windowCount: effectiveWindowObs.length,
       anchorWeightKg: startWeight,
+      movingAveragePoints,
+      evaluateMovingAverageAtDay,
       points,
       evaluateAtDay,
     };
@@ -514,6 +573,11 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       weightProjection.points.forEach((pt) => {
         if (pt.day >= xMinDays - 1e-6 && pt.day <= xMaxDays + 1e-6) {
           visibleDisplayValues.push(toDisplayY(pt.low), toDisplayY(pt.high));
+        }
+      });
+      weightProjection.movingAveragePoints.forEach((pt) => {
+        if (pt.day >= xMinDays - 1e-6 && pt.day <= xMaxDays + 1e-6) {
+          visibleDisplayValues.push(toDisplayY(pt.val));
         }
       });
     }
@@ -687,7 +751,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       .join(' ');
   }, [validMeasurements]);
 
-  // SVG paths for weight projection center line and ±1 SE standard error zone
+  // SVG paths for weight projection center line, ±1 SE zone, and the 14-day moving average curve
   const projectionPaths = useMemo(() => {
     if (metric !== 'weight' || !showProjection || !weightProjection) return null;
     const pts = weightProjection.points;
@@ -709,12 +773,28 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       .map((p) => `${scaleX(p.day).toFixed(2)},${scaleY(p.low).toFixed(2)}`);
     const seZonePath = `M ${upperCoords.join(' L ')} L ${lowerCoords.join(' L ')} Z`;
 
+    const maPts = weightProjection.movingAveragePoints;
+    const movingAveragePath =
+      maPts.length >= 2
+        ? maPts
+            .map(
+              (p, i) =>
+                `${i === 0 ? 'M' : 'L'} ${scaleX(p.day).toFixed(2)} ${scaleY(p.val).toFixed(2)}`
+            )
+            .join(' ')
+        : '';
+    const anchorPt = maPts[maPts.length - 1];
     const lastPt = pts[pts.length - 1];
+
     return {
       centerPath,
       upperPath,
       lowerPath,
       seZonePath,
+      movingAveragePath,
+      hasMovingAverageLine: maPts.length >= 2,
+      anchorX: scaleX(anchorPt ? anchorPt.day : pts[0].day),
+      anchorY: scaleY(anchorPt ? anchorPt.val : pts[0].val),
       endX: scaleX(lastPt.day),
       endY: scaleY(lastPt.val),
       endVal: lastPt.val,
@@ -806,6 +886,37 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       }
     }
 
+    let movingAverage:
+      | {
+          val: number;
+          percentile: number;
+          zScore: number;
+          sampleCount: number;
+        }
+      | undefined;
+    if (
+      metric === 'weight' &&
+      showProjection &&
+      weightProjection &&
+      scrubbedDays <= weightProjection.startDay + 1e-4
+    ) {
+      const maPt = weightProjection.evaluateMovingAverageAtDay(scrubbedDays);
+      if (maPt) {
+        const { percentile } = calculatePercentile(
+          maPt.val,
+          scrubbedDays / DAYS_PER_MONTH,
+          'weight',
+          profile.gender
+        );
+        movingAverage = {
+          val: maPt.val,
+          percentile,
+          zScore: Number(maPt.zScore.toFixed(2)),
+          sampleCount: maPt.sampleCount,
+        };
+      }
+    }
+
     setScrubberState({
       days: scrubbedDays,
       svgX: scaleX(scrubbedDays),
@@ -829,6 +940,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
           }
         : undefined,
       projected,
+      movingAverage,
     });
   };
 
@@ -1007,6 +1119,11 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       forcedUnit: timeScaleMode === 'auto' ? undefined : timeScaleMode,
     });
   }, [scrubberState, timeScaleMode]);
+
+  const hoveredMovingAvg = useMemo(() => {
+    if (!hoveredPoint || metric !== 'weight' || !showProjection || !weightProjection) return null;
+    return weightProjection.evaluateMovingAverageAtDay(hoveredPoint.exactDays);
+  }, [hoveredPoint, metric, showProjection, weightProjection]);
 
   return (
     <div className="bg-white dark:bg-stone-900 rounded-2xl md:rounded-3xl border border-stone-200 dark:border-stone-800 p-4 md:p-6 shadow-xs transition-colors">
@@ -1248,7 +1365,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               </span>
             </div>
 
-            {/* Row 3: Percentile & Z-score */}
+            {/* Row 3: Percentile, Z-score & 14d MA */}
             <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
               <span className="shrink-0">
                 {hoveredPoint.percentile}th %ile
@@ -1257,6 +1374,14 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               <span className="shrink-0">
                 Z-score: {hoveredPoint.zScore > 0 ? `+${hoveredPoint.zScore}` : hoveredPoint.zScore}
               </span>
+              {hoveredMovingAvg && weightProjection && (
+                <>
+                  <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">|</span>
+                  <span className="text-amber-700 dark:text-amber-400 font-semibold truncate">
+                    {weightProjection.windowDays}d MA: {displayValue(hoveredMovingAvg.val)}
+                  </span>
+                </>
+              )}
             </div>
           </>
         ) : scrubberState ? (
@@ -1280,13 +1405,20 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               )}
             </div>
 
-            {/* Row 2: Logged measurement or Weight Projection */}
+            {/* Row 2: Logged measurement, 14d MA, or Weight Projection */}
             <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
               {scrubberState.nearestMeasurement ? (
                 <>
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
-                    Logged: {displayValue(scrubberState.nearestMeasurement.val)} ({scrubberState.nearestMeasurement.percentile}%)
-                  </span>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap shrink-0">
+                      Logged: {displayValue(scrubberState.nearestMeasurement.val)} ({scrubberState.nearestMeasurement.percentile}%)
+                    </span>
+                    {scrubberState.movingAverage && weightProjection && (
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+                        {weightProjection.windowDays}d MA: {displayValue(scrubberState.movingAverage.val)}
+                      </span>
+                    )}
+                  </div>
                   <span className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                     {scrubberState.nearestMeasurement.date}
                   </span>
@@ -1298,6 +1430,15 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                   </span>
                   <span className="text-[10px] font-mono tabular-nums text-indigo-700 dark:text-indigo-300 shrink-0 whitespace-nowrap">
                     ±SE: {displayValue(scrubberState.projected.low)}–{displayValue(scrubberState.projected.high)}
+                  </span>
+                </>
+              ) : scrubberState.movingAverage && weightProjection ? (
+                <>
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+                    {weightProjection.windowDays}d MA: {displayValue(scrubberState.movingAverage.val)} ({scrubberState.movingAverage.percentile}%)
+                  </span>
+                  <span className="text-[10px] text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
+                    Logged: —
                   </span>
                 </>
               ) : (
@@ -1322,13 +1463,18 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
           </>
         ) : latest ? (
           <>
-            {/* Row 1: Latest value */}
+            {/* Row 1: Latest value & active 14d MA anchor */}
             <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
               <div className="flex items-center gap-1.5 min-w-0 truncate">
                 <span className="font-bold text-stone-900 dark:text-white shrink-0">Latest:</span>
                 <span className="font-mono tabular-nums font-bold text-stone-900 dark:text-white shrink-0">
                   {displayValue(latest.val)}
                 </span>
+                {metric === 'weight' && showProjection && weightProjection && (
+                  <span className="text-[10px] font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400 truncate">
+                    · {weightProjection.windowDays}d MA: {displayValue(weightProjection.anchorWeightKg)}
+                  </span>
+                )}
               </div>
               <span className="hidden sm:inline text-[10px] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">
                 Pinch to zoom · Hover or touch to inspect
@@ -1618,6 +1764,37 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
             />
           )}
 
+          {/* 14-Day Moving Average Curve & Projection Anchor Point */}
+          {projectionPaths && projectionPaths.hasMovingAverageLine && (
+            <g clipPath="url(#whoPlotAreaClip)" className="pointer-events-none">
+              <path
+                d={projectionPaths.movingAveragePath}
+                fill="none"
+                stroke={isDark ? '#fbbf24' : '#d97706'}
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity="0.92"
+              />
+              {/* Subtle halo + anchor dot showing where 14d MA launches the Cole projection */}
+              <circle
+                cx={projectionPaths.anchorX}
+                cy={projectionPaths.anchorY}
+                r="4.5"
+                fill={isDark ? '#fbbf24' : '#d97706'}
+                opacity="0.22"
+              />
+              <circle
+                cx={projectionPaths.anchorX}
+                cy={projectionPaths.anchorY}
+                r="2.6"
+                fill={isDark ? '#fbbf24' : '#d97706'}
+                stroke={isDark ? '#1c1917' : '#ffffff'}
+                strokeWidth="1.25"
+              />
+            </g>
+          )}
+
           {/* Hover Point Precision Crosshair Guides to X and Y axes */}
           {hoveredPoint && (
             <g className="pointer-events-none">
@@ -1716,6 +1893,26 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                 strokeWidth="1.5"
                 strokeDasharray="4 3"
               />
+              {scrubberState.movingAverage && (
+                <circle
+                  cx={scrubberState.svgX}
+                  cy={scaleY(scrubberState.movingAverage.val)}
+                  r="3.2"
+                  fill={isDark ? '#fbbf24' : '#d97706'}
+                  stroke={isDark ? '#1c1917' : '#ffffff'}
+                  strokeWidth="1.25"
+                />
+              )}
+              {scrubberState.projected && (
+                <circle
+                  cx={scrubberState.svgX}
+                  cy={scaleY(scrubberState.projected.val)}
+                  r="3.2"
+                  fill={isDark ? '#818cf8' : '#4f46e5'}
+                  stroke={isDark ? '#1c1917' : '#ffffff'}
+                  strokeWidth="1.25"
+                />
+              )}
             </g>
           )}
 
@@ -1756,6 +1953,18 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
           </div>
           {projectionPaths && (
             <>
+              {projectionPaths.hasMovingAverageLine && (
+                <div
+                  className="flex items-center gap-1.5"
+                  title={`Rolling ${weightProjection?.windowDays ?? 14}-day (2-week) moving average in WHO LMS Z-space used to anchor the weight projection`}
+                >
+                  <span className="w-3 h-0.5 bg-amber-600 dark:bg-amber-400 rounded-full"></span>
+                  <span className="w-2 h-2 rounded-full bg-amber-600 dark:bg-amber-400 border border-white dark:border-stone-900"></span>
+                  <span className="text-stone-600 dark:text-stone-300">
+                    {weightProjection?.windowDays ?? 14}d Moving Avg
+                  </span>
+                </div>
+              )}
               <div className="flex items-center gap-1.5" title="Cole (1995) Conditional WHO LMS Weight Projection anchored on the last 14 days moving average (Arch Dis Child 73:8–16)">
                 <span className="w-3.5 border-t-2 border-dashed border-indigo-600 dark:border-indigo-400"></span>
                 <span className="text-stone-600 dark:text-stone-300">Weight Projection (14d MA · Cole LMS)</span>

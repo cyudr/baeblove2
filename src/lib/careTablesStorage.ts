@@ -1592,8 +1592,7 @@ export function subscribeToSongs(handlers: {
 }
 
 // ============================================================================
-// MILK FORMULA & SCOOP PREP TABLE CRUD + REALTIME
-// (`public.songs_duplicate`, with fallback to `milk_formula` / `milk_prep`)
+// MILK FORMULA & SCOOP PREP TABLE CRUD + REALTIME (`public."appConfig"`)
 // ============================================================================
 
 let resolvedMilkFormulaTable: string = MILK_FORMULA_TABLE;

@@ -183,10 +183,10 @@ export const APP_CONFIG = {
       notes: 'notes' as const,
       nursing: 'nursing' as const,
       songs: 'songs' as const,
-      milkFormula: 'songs_duplicate' as const,
+      milkFormula: 'appConfig' as const,
     },
-    /** Fallback table names checked automatically if `songs_duplicate` is renamed in Supabase. */
-    milkFormulaTableFallbacks: ['songs_duplicate', 'milk_formula', 'milk_prep'] as const,
+    /** Fallback table names checked automatically if `appConfig` uses another name in Supabase. */
+    milkFormulaTableFallbacks: ['appConfig', 'milk_formula', 'milk_prep'] as const,
     /** Maximum rows fetched per PostgREST paginated range request. */
     pageSize: 1000,
     /** Supabase Realtime client throttle (events per second). */

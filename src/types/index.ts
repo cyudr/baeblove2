@@ -350,8 +350,7 @@ export interface NewSongRecordInput {
 }
 
 /**
- * Matches Supabase Postgres table for MilkFormulaConfig & ScoopPrepRow
- * (currently `public."songs_duplicate"`, with automatic fallback to `milk_formula` / `milk_prep`).
+ * Matches Supabase Postgres table `public."appConfig"` for MilkFormulaConfig & ScoopPrepRow.
  * `profile_id` is int8 linking to the active profile's numeric ID (`entries.id`).
  * `remark` discriminates row kind: `'milk_formula_config'` vs `'scoop_prep_row'`.
  */
