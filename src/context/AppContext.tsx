@@ -313,6 +313,9 @@ interface AppContextType {
   stopSongPlayback: () => void;
   playNextSong: (fromAutoEnd?: boolean) => void;
   playPreviousSong: () => void;
+  registerSongPlaybackController: (
+    controller: { play: (songUrl?: string | null) => void; pause: () => void } | null
+  ) => void;
 
   isEntriesLoading: boolean;
   exportDataJSON: () => string;
@@ -696,6 +699,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     sanitizeSongPlayerSettings(initialBrowserPrefsRef.current?.cache?.songPlayer)
   );
   const [isSongPlaying, setIsSongPlaying] = useState<boolean>(false);
+  const isSongPlayingRef = useRef<boolean>(false);
+  isSongPlayingRef.current = isSongPlaying;
+  const songPlaybackControllerRef = useRef<{
+    play: (songUrl?: string | null) => void;
+    pause: () => void;
+  } | null>(null);
+  const registerSongPlaybackController = useCallback(
+    (controller: { play: (songUrl?: string | null) => void; pause: () => void } | null) => {
+      songPlaybackControllerRef.current = controller;
+    },
+    []
+  );
+  const refreshAllDataRef = useRef<(() => Promise<void>) | null>(null);
   const [songPlayRequestTick, setSongPlayRequestTick] = useState<number>(0);
   const [songPlayerStatus, setSongPlayerStatus] = useState<string | null>(null);
   const [sleepTimerRemainingSec, setSleepTimerRemainingSec] = useState<number | null>(null);
@@ -888,7 +904,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.clearInterval(intervalId);
   }, [isSongPlaying, songPlayerSettings.sleepTimerMin]);
 
-  // Page Auto-Refresh scheduler (default 30 min; pauses briefly if typing in a form field)
+  // Page Auto-Refresh scheduler (default 30 min; pauses while typing or playing music)
   useEffect(() => {
     if (!autoRefresh.enabled) {
       setNextAutoRefreshAt(null);
@@ -897,6 +913,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const intervalMs = sanitizeAutoRefreshSettings(autoRefresh).intervalMinutes * 60_000;
     let targetTimestamp = Date.now() + intervalMs;
+    let lastSoftRefreshAt = Date.now();
     setNextAutoRefreshAt(targetTimestamp);
 
     const isActivelyTyping = (): boolean => {
@@ -911,10 +928,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return (el as HTMLElement).isContentEditable === true;
     };
 
+    const isMediaActivelyPlaying = (): boolean => {
+      if (isSongPlayingRef.current) return true;
+      const audioEls = document.querySelectorAll('audio');
+      for (const el of Array.from(audioEls)) {
+        if (!el.paused && !el.ended) return true;
+      }
+      return false;
+    };
+
     const checkAndReload = () => {
       if (document.visibilityState !== 'visible') return;
       const now = Date.now();
       if (now < targetTimestamp) return;
+      if (isMediaActivelyPlaying()) {
+        // Never hard-reload while a song is playing; silently sync data instead
+        if (now - lastSoftRefreshAt >= intervalMs) {
+          lastSoftRefreshAt = now;
+          void refreshAllDataRef.current?.();
+        }
+        targetTimestamp = now + APP_CONFIG.ui.autoRefresh.typingDeferMs;
+        setNextAutoRefreshAt(targetTimestamp);
+        return;
+      }
       if (isActivelyTyping()) {
         targetTimestamp = now + APP_CONFIG.ui.autoRefresh.typingDeferMs;
         setNextAutoRefreshAt(targetTimestamp);
@@ -1550,11 +1586,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSongPlayerStatus(null);
       updateSongPlayerSettings({ selectedSongId: songId });
       if (autoPlay && songId !== null) {
+        const target = activeSongs.find((s) => s.id === songId);
+        isSongPlayingRef.current = true;
         setIsSongPlaying(true);
         setSongPlayRequestTick((t) => t + 1);
+        songPlaybackControllerRef.current?.play(target?.songURL ?? null);
       }
     },
-    [updateSongPlayerSettings]
+    [activeSongs, updateSongPlayerSettings]
   );
 
   const togglePlayCurrentSong = useCallback(() => {
@@ -1563,21 +1602,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (songPlayerSettings.selectedSongId !== currentSong.id) {
       updateSongPlayerSettings({ selectedSongId: currentSong.id });
     }
-    setIsSongPlaying((prev) => {
-      const next = !prev;
-      if (next) setSongPlayRequestTick((t) => t + 1);
-      return next;
-    });
+    const nextPlaying = !isSongPlayingRef.current;
+    isSongPlayingRef.current = nextPlaying;
+    setIsSongPlaying(nextPlaying);
+    if (nextPlaying) {
+      setSongPlayRequestTick((t) => t + 1);
+      songPlaybackControllerRef.current?.play(currentSong.songURL ?? null);
+    } else {
+      songPlaybackControllerRef.current?.pause();
+    }
   }, [currentSong, songPlayerSettings.selectedSongId, updateSongPlayerSettings]);
 
   const stopSongPlayback = useCallback(() => {
+    isSongPlayingRef.current = false;
     setIsSongPlaying(false);
     setSleepTimerRemainingSec(null);
+    songPlaybackControllerRef.current?.pause();
   }, []);
 
   const playNextSong = useCallback(
     (fromAutoEnd = false) => {
       if (activeSongs.length === 0) {
+        isSongPlayingRef.current = false;
         setIsSongPlaying(false);
         return;
       }
@@ -1594,6 +1640,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const candidate = currentIdx + 1;
         if (candidate >= activeSongs.length) {
           if (fromAutoEnd && songPlayerSettings.loopMode !== 'all') {
+            isSongPlayingRef.current = false;
             setIsSongPlaying(false);
             return;
           }
@@ -1606,8 +1653,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const target = activeSongs[nextIdx];
       if (target) {
         updateSongPlayerSettings({ selectedSongId: target.id });
+        isSongPlayingRef.current = true;
         setIsSongPlaying(true);
         setSongPlayRequestTick((t) => t + 1);
+        songPlaybackControllerRef.current?.play(target.songURL ?? null);
       }
     },
     [
@@ -1626,8 +1675,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const target = activeSongs[prevIdx];
     if (target) {
       updateSongPlayerSettings({ selectedSongId: target.id });
+      isSongPlayingRef.current = true;
       setIsSongPlaying(true);
       setSongPlayRequestTick((t) => t + 1);
+      songPlaybackControllerRef.current?.play(target.songURL ?? null);
     }
   }, [activeSongs, currentSong, updateSongPlayerSettings]);
 
@@ -2429,6 +2480,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     await Promise.all([refreshEntriesPromise, refreshCareTables()]);
   }, [refreshCareTables]);
+  refreshAllDataRef.current = refreshAllData;
 
   // Keep synced data up to date when returning to the tab, focusing the window, or reconnecting online
   const lastAutoSyncRef = useRef<number>(Date.now());
@@ -3147,6 +3199,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         stopSongPlayback,
         playNextSong,
         playPreviousSong,
+        registerSongPlaybackController,
         isEntriesLoading,
         exportDataJSON,
         importDataJSON,

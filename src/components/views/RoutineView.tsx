@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
+import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
 import { UnitConverter } from '../../data/growthStandards';
 import {
   computeLastDiaperSummary,
@@ -34,6 +35,7 @@ import { FeedingMethodSelect } from '../common/FeedingMethodSelect';
 import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
 import { RoutineSummaryAndChartsGrid } from '../charts/RoutineTrendCharts';
 import type { RoutineRecord } from '../../types';
+import { openDeviceAlarm, parseLocalDateTime } from '../../utils/alarmTrigger';
 import {
   Droplets,
   Plus,
@@ -50,6 +52,7 @@ import {
   ChevronDown,
   AlertTriangle,
   Clock,
+  AlarmClock,
   Beaker,
 } from 'lucide-react';
 
@@ -119,6 +122,10 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const [pendingAuthRecord, setPendingAuthRecord] = useState<RoutineRecord | null>(null);
   const [isAskGeminiOpen, setIsAskGeminiOpen] = useState(false);
   const [isLogCardExpanded, setIsLogCardExpanded] = useState(false);
+  const { resetAutoFoldTimer: resetRoutineAutoFold } = useAutoFoldTimer(
+    isLogCardExpanded,
+    () => setIsLogCardExpanded(false)
+  );
   const [isRoutineTableExpanded, setIsRoutineTableExpanded] = useState(false);
   const foldedLogLimit = APP_CONFIG.ui.foldedLogPreviewCount;
 
@@ -444,6 +451,30 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     () => computeLastDiaperSummary(profileRoutineRecords, new Date(nowTick)),
     [profileRoutineRecords, nowTick]
   );
+
+  const [alarmAddedLabel, setAlarmAddedLabel] = useState<string | null>(null);
+  const handleAddNextFeedAlarm = () => {
+    if (!nextFeedRecommendation) return;
+    const targetDate = parseLocalDateTime(
+      nextFeedRecommendation.recommendedDate,
+      nextFeedRecommendation.recommendedTime
+    );
+    if (!targetDate) return;
+    const babyLabel = activeProfile?.name ? ` — ${activeProfile.name}` : '';
+    const volumeNote =
+      routineInsights.recommendedFeedMl !== null
+        ? `Target: ${routineInsights.recommendedFeedMl} mL`
+        : 'Scheduled next feed';
+    const result = openDeviceAlarm({
+      title: `Next Feed${babyLabel}`,
+      targetDate,
+      notes: `${volumeNote} (estimated from recent feeding rhythm)`,
+    });
+    setAlarmAddedLabel(result.timeLabel);
+    window.setTimeout(() => {
+      setAlarmAddedLabel((curr) => (curr === result.timeLabel ? null : curr));
+    }, 2500);
+  };
 
   // Detect potentially duplicated or conflicting routine entry strictly by Date & Time
   const dateTimeCollision = useMemo<{
@@ -783,7 +814,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               >
                 {/* Row 1: Next Feed Recommendation */}
                 {(nextFeedRecommendation || routineInsights.recommendedFeedMl !== null) && (
-                  <div className="inline-flex items-center gap-1.5 text-xs">
+                  <div className="inline-flex flex-wrap items-center gap-1.5 text-xs">
                     <Clock
                       className={`w-3.5 h-3.5 shrink-0 ${
                         nextFeedRecommendation?.isDue
@@ -816,6 +847,26 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                       <span className="font-mono font-bold whitespace-nowrap text-emerald-700 dark:text-emerald-300 [text-shadow:0_0_10px_rgba(16,185,129,0.6)] dark:[text-shadow:0_0_12px_rgba(52,211,153,0.85)]">
                         {routineInsights.recommendedFeedMl} mL
                       </span>
+                    )}
+                    {nextFeedRecommendation && (
+                      <button
+                        type="button"
+                        onClick={handleAddNextFeedAlarm}
+                        title={`Open device alarm for Next Feed at ${nextFeedRecommendation.recommendedTime}`}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold border border-sky-200 dark:border-sky-800/80 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        {alarmAddedLabel ? (
+                          <>
+                            <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                            <span>Alarm {alarmAddedLabel}</span>
+                          </>
+                        ) : (
+                          <>
+                            <AlarmClock className="w-3 h-3" />
+                            <span>Add to Alarm</span>
+                          </>
+                        )}
+                      </button>
                     )}
                   </div>
                 )}
@@ -922,12 +973,20 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       {/* Record / Edit Routine Form */}
       <form
         onSubmit={handleSaveRoutine}
+        onInput={resetRoutineAutoFold}
+        onFocusCapture={resetRoutineAutoFold}
+        onPointerDownCapture={resetRoutineAutoFold}
         className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
       >
         <button
           type="button"
           onClick={() => setIsLogCardExpanded((prev) => !prev)}
           aria-expanded={isLogCardExpanded}
+          title={
+            isLogCardExpanded
+              ? `Fold card (auto-folds after ${APP_CONFIG.ui.logFormAutoFoldMinutes} min)`
+              : 'Expand card'
+          }
           className={`w-full p-5 md:p-6 flex items-center justify-between gap-3 text-left hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer ${
             isLogCardExpanded ? 'border-b border-stone-100 dark:border-stone-800' : ''
           }`}

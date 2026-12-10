@@ -155,6 +155,9 @@ export const APP_CONFIG = {
       /** Brief defer window (ms) if the user is actively typing in an input field. */
       typingDeferMs: 15_000,
     },
+
+    /** Minutes of inactivity before expanded Log Daily Growth / Routine / Nursing cards auto-fold. */
+    logFormAutoFoldMinutes: 15,
   },
 
   // ==========================================================================

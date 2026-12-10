@@ -98,6 +98,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     updateDisplayZoom,
     resetDisplayZoom,
     autoRefresh,
+    isSongPlaying,
     updateAutoRefresh,
     nextAutoRefreshAt,
     resetPreferencesToDefaults,
@@ -747,9 +748,11 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                     </div>
                     <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 tabular-nums">
                       {autoRefresh.enabled
-                        ? `Reloads page every ${autoRefresh.intervalMinutes} min (pauses while typing)${
-                            formattedNextRefreshTime ? ` · Next around ${formattedNextRefreshTime}` : ''
-                          }`
+                        ? isSongPlaying
+                          ? `Reloads page every ${autoRefresh.intervalMinutes} min · Paused while song is playing (data syncs in background)`
+                          : `Reloads page every ${autoRefresh.intervalMinutes} min (pauses while typing or playing music)${
+                              formattedNextRefreshTime ? ` · Next around ${formattedNextRefreshTime}` : ''
+                            }`
                         : `Auto-refresh is paused · Default interval is ${APP_CONFIG.ui.autoRefresh.defaultIntervalMinutes} min`}
                     </p>
                   </div>

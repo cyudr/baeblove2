@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlarmClock,
   AlertTriangle,
   Archive,
   ArrowRightLeft,
@@ -26,6 +27,8 @@ import {
 } from 'lucide-react';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
+import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
+import { openDeviceAlarm, parseLocalDateTime } from '../../utils/alarmTrigger';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
 import { BreastfeedingTrendCharts } from '../charts/BreastfeedingTrendCharts';
@@ -495,9 +498,12 @@ export const BreastfeedingView: React.FC = () => {
   const nextExpressionStatus = useMemo(() => {
     const intervalMs = Math.max(0.5, breastfeedingSchedule.intervalHours) * 3_600_000;
     if (!latestExpression) {
+      const todayStr = getCurrentDateStr();
+      const firstDt = parseLocalDateTime(todayStr, breastfeedingSchedule.firstSessionTime);
       return {
         hasLast: false,
         nextTimeLabel: breastfeedingSchedule.firstSessionTime,
+        nextDate: firstDt,
         isDue: false,
         countdownLabel: `Every ${breastfeedingSchedule.intervalHours}h`,
         lastElapsedLabel: null as string | null,
@@ -508,6 +514,7 @@ export const BreastfeedingView: React.FC = () => {
       return {
         hasLast: true,
         nextTimeLabel: '—',
+        nextDate: null as Date | null,
         isDue: false,
         countdownLabel: `Every ${breastfeedingSchedule.intervalHours}h`,
         lastElapsedLabel: null as string | null,
@@ -537,11 +544,28 @@ export const BreastfeedingView: React.FC = () => {
     return {
       hasLast: true,
       nextTimeLabel,
+      nextDate: nextDt,
       isDue,
       countdownLabel,
       lastElapsedLabel: formatElapsedCompact(nowMs - lastMs),
     };
   }, [latestExpression, breastfeedingSchedule, nowMs]);
+
+  const [expressionAlarmAddedLabel, setExpressionAlarmAddedLabel] = useState<string | null>(null);
+  const handleAddNextExpressionAlarm = () => {
+    if (!nextExpressionStatus.nextDate) return;
+    const babyLabel = activeProfile?.name ? ` — ${activeProfile.name}` : '';
+    const methodLabel = breastfeedingSchedule.preferredMethod === 'hand' ? 'Hand Expression' : 'Pump';
+    const result = openDeviceAlarm({
+      title: `Next Expression${babyLabel}`,
+      targetDate: nextExpressionStatus.nextDate,
+      notes: `${methodLabel} schedule (every ${breastfeedingSchedule.intervalHours}h)`,
+    });
+    setExpressionAlarmAddedLabel(result.timeLabel);
+    window.setTimeout(() => {
+      setExpressionAlarmAddedLabel((curr) => (curr === result.timeLabel ? null : curr));
+    }, 2500);
+  };
 
   const lastLatchInfo = useMemo(() => {
     if (!latestLatch) return null;
@@ -573,6 +597,10 @@ export const BreastfeedingView: React.FC = () => {
   // Foldable Log / Edit Breastfeeding Session Form State
   // =========================================================================
   const [isLogFormExpanded, setIsLogFormExpanded] = useState<boolean>(false);
+  const { resetAutoFoldTimer: resetNursingAutoFold } = useAutoFoldTimer(
+    isLogFormExpanded,
+    () => setIsLogFormExpanded(false)
+  );
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [sessionType, setSessionType] = useState<BreastfeedingSessionType>('expression');
   const [formDate, setFormDate] = useState<string>(getCurrentDateStr);
@@ -1414,7 +1442,7 @@ export const BreastfeedingView: React.FC = () => {
             {/* Live Telemetry Stack (Next Expression / Last Expression / Last Latch) */}
             <div className="flex flex-col items-start md:items-end gap-0.5 select-none">
               {/* Row 1: Next Expression */}
-              <div className="inline-flex items-center gap-1.5 text-xs tabular-nums">
+              <div className="inline-flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
                 <Clock
                   className={`w-3.5 h-3.5 shrink-0 ${
                     nextExpressionStatus.isDue
@@ -1444,6 +1472,26 @@ export const BreastfeedingView: React.FC = () => {
                 >
                   {nextExpressionStatus.countdownLabel}
                 </span>
+                {nextExpressionStatus.nextDate && (
+                  <button
+                    type="button"
+                    onClick={handleAddNextExpressionAlarm}
+                    title={`Open device alarm for Next Expression at ${nextExpressionStatus.nextTimeLabel}`}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold border border-sky-200 dark:border-sky-800/80 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    {expressionAlarmAddedLabel ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                        <span>Alarm {expressionAlarmAddedLabel}</span>
+                      </>
+                    ) : (
+                      <>
+                        <AlarmClock className="w-3 h-3" />
+                        <span>Add to Alarm</span>
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
 
               {/* Row 2: Last Expression */}
@@ -1842,12 +1890,20 @@ export const BreastfeedingView: React.FC = () => {
       {/* Foldable Log / Edit Breastfeeding Session Form — matches RoutineView */}
       <form
         onSubmit={handleSaveSessionForm}
+        onInput={resetNursingAutoFold}
+        onFocusCapture={resetNursingAutoFold}
+        onPointerDownCapture={resetNursingAutoFold}
         className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
       >
         <button
           type="button"
           onClick={() => setIsLogFormExpanded((prev) => !prev)}
           aria-expanded={isLogFormExpanded}
+          title={
+            isLogFormExpanded
+              ? `Fold card (auto-folds after ${APP_CONFIG.ui.logFormAutoFoldMinutes} min)`
+              : 'Expand card'
+          }
           className={`w-full p-5 md:p-6 flex items-center justify-between gap-3 text-left hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer ${
             isLogFormExpanded ? 'border-b border-stone-100 dark:border-stone-800' : ''
           }`}

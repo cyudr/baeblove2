@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
+import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
 import { calculatePercentile, UnitConverter } from '../../data/growthStandards';
 import {
   classifyTemperature,
@@ -140,6 +141,10 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   const [pendingAuthEdit, setPendingAuthEdit] = useState<PendingAuthEdit | null>(null);
   const [isAskGeminiOpen, setIsAskGeminiOpen] = useState(false);
   const [isLogCardExpanded, setIsLogCardExpanded] = useState(false);
+  const { resetAutoFoldTimer: resetGrowthAutoFold } = useAutoFoldTimer(
+    isLogCardExpanded,
+    () => setIsLogCardExpanded(false)
+  );
   const [isClinicalLogsExpanded, setIsClinicalLogsExpanded] = useState(false);
   const [isDailyGrowthExpanded, setIsDailyGrowthExpanded] = useState(false);
 
@@ -485,12 +490,20 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
       {/* Record / Edit Daily Growth Form (Supabase "growth" table) */}
       <form
         onSubmit={handleSaveGrowth}
+        onInput={resetGrowthAutoFold}
+        onFocusCapture={resetGrowthAutoFold}
+        onPointerDownCapture={resetGrowthAutoFold}
         className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
       >
         <button
           type="button"
           onClick={() => setIsLogCardExpanded((prev) => !prev)}
           aria-expanded={isLogCardExpanded}
+          title={
+            isLogCardExpanded
+              ? `Fold card (auto-folds after ${APP_CONFIG.ui.logFormAutoFoldMinutes} min)`
+              : 'Expand card'
+          }
           className={`w-full p-5 md:p-6 flex items-center justify-between gap-3 text-left hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer ${
             isLogCardExpanded ? 'border-b border-stone-100 dark:border-stone-800' : ''
           }`}

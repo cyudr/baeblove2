@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { parseSongUrl } from '../../utils/songUrlParser';
 import { ExternalLink, Music2, X } from 'lucide-react';
@@ -89,13 +89,12 @@ function loadYouTubeIframeApi(): Promise<YTNamespace> {
       document.head.appendChild(script);
     }
 
-    // Safety polling fallback in case the callback fired before attachment
     const poll = window.setInterval(() => {
       if (window.YT && typeof window.YT.Player === 'function') {
         window.clearInterval(poll);
         resolve(window.YT);
       }
-    }, 250);
+    }, 200);
 
     window.setTimeout(() => {
       window.clearInterval(poll);
@@ -132,6 +131,7 @@ export const GlobalSongPlayer: React.FC = () => {
     setSongPlayerStatus,
     showSongEmbedPreview,
     setShowSongEmbedPreview,
+    registerSongPlaybackController,
   } = useApp();
 
   const parsedSource = useMemo(
@@ -139,35 +139,163 @@ export const GlobalSongPlayer: React.FC = () => {
     [currentSong?.songURL]
   );
 
-  const isYouTube =
+  const isYouTube = Boolean(
     parsedSource?.isValid &&
-    (parsedSource.provider === 'youtube' || parsedSource.provider === 'youtube-music');
-  const isDirectAudio =
+      (parsedSource.provider === 'youtube' || parsedSource.provider === 'youtube-music')
+  );
+  const isDirectAudio = Boolean(
     parsedSource?.isValid &&
-    (parsedSource.provider === 'audio' || parsedSource.provider === 'external');
-  const isIframeWidget =
+      (parsedSource.provider === 'audio' || parsedSource.provider === 'external')
+  );
+  const isIframeWidget = Boolean(
     parsedSource?.isValid &&
-    (parsedSource.provider === 'spotify' ||
-      parsedSource.provider === 'soundcloud' ||
-      parsedSource.provider === 'vimeo');
-
-  const ytHostRef = useRef<HTMLDivElement | null>(null);
-  const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
-  const ytReadyRef = useRef<boolean>(false);
-  const loadedYtKeyRef = useRef<string>('');
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-
-  // Refs to latest callback/state values for YouTube event handlers
-  const settingsRef = useRef(songPlayerSettings);
-  const isPlayingRef = useRef(isSongPlaying);
-  const playNextRef = useRef(playNextSong);
-  settingsRef.current = songPlayerSettings;
-  isPlayingRef.current = isSongPlaying;
-  playNextRef.current = playNextSong;
+      (parsedSource.provider === 'spotify' ||
+        parsedSource.provider === 'soundcloud' ||
+        parsedSource.provider === 'vimeo')
+  );
 
   const ytSourceKey = isYouTube
     ? `${parsedSource?.videoId ?? ''}|${parsedSource?.playlistId ?? ''}`
     : '';
+
+  const mountedRef = useRef<boolean>(true);
+  const ytHostRef = useRef<HTMLDivElement | null>(null);
+  const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
+  const ytReadyRef = useRef<boolean>(false);
+  const ytInitializingRef = useRef<boolean>(false);
+  const loadedYtKeyRef = useRef<string>('');
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Refs to latest reactive values so YouTube callbacks & synchronous click handlers never read stale state
+  const settingsRef = useRef(songPlayerSettings);
+  const isPlayingRef = useRef(isSongPlaying);
+  const playNextRef = useRef(playNextSong);
+  const isYouTubeRef = useRef(isYouTube);
+  const isDirectAudioRef = useRef(isDirectAudio);
+  const parsedSourceRef = useRef(parsedSource);
+  const ytSourceKeyRef = useRef(ytSourceKey);
+  const lastPlayRequestAtRef = useRef<number>(0);
+  const lastImperativePlayAtRef = useRef<number>(0);
+
+  settingsRef.current = songPlayerSettings;
+  isPlayingRef.current = isSongPlaying;
+  playNextRef.current = playNextSong;
+  isYouTubeRef.current = isYouTube;
+  isDirectAudioRef.current = isDirectAudio;
+  parsedSourceRef.current = parsedSource;
+  ytSourceKeyRef.current = ytSourceKey;
+
+  const applyYtSettings = useCallback((player: YTPlayerInstance) => {
+    const cfg = settingsRef.current;
+    try {
+      player.setVolume(Math.max(0, Math.min(100, Math.round(cfg.volume))));
+      if (cfg.muted) player.mute();
+      else player.unMute();
+      player.setPlaybackRate(cfg.playbackRate);
+    } catch {
+      // Ignore transient YouTube API readiness errors
+    }
+  }, []);
+
+  const loadYtTrack = useCallback(
+    (player: YTPlayerInstance, shouldPlay: boolean) => {
+      const src = parsedSourceRef.current;
+      const key = ytSourceKeyRef.current;
+      if (!src || !key) return;
+      try {
+        if (shouldPlay) {
+          lastPlayRequestAtRef.current = Date.now();
+        }
+        if (src.videoId) {
+          if (shouldPlay) player.loadVideoById(src.videoId);
+          else player.cueVideoById(src.videoId);
+        } else if (src.playlistId) {
+          if (shouldPlay) player.loadPlaylist({ list: src.playlistId, listType: 'playlist' });
+          else player.cuePlaylist({ list: src.playlistId, listType: 'playlist' });
+        }
+        loadedYtKeyRef.current = key;
+        applyYtSettings(player);
+      } catch {
+        // Ignore transient API errors
+      }
+    },
+    [applyYtSettings]
+  );
+
+  // Register synchronous play/pause methods invoked directly inside the user's click gesture
+  // so browsers never block first-click audio playback due to async effect timing.
+  useEffect(() => {
+    registerSongPlaybackController({
+      play: (overrideSongUrl?: string | null) => {
+        const now = Date.now();
+        lastPlayRequestAtRef.current = now;
+        lastImperativePlayAtRef.current = now;
+
+        const targetParsed = overrideSongUrl ? parseSongUrl(overrideSongUrl) : parsedSourceRef.current;
+        if (!targetParsed?.isValid) return;
+
+        const targetIsYt =
+          targetParsed.provider === 'youtube' || targetParsed.provider === 'youtube-music';
+        const targetIsAudio =
+          targetParsed.provider === 'audio' || targetParsed.provider === 'external';
+
+        if (targetIsYt && ytPlayerRef.current && ytReadyRef.current) {
+          const targetKey = `${targetParsed.videoId ?? ''}|${targetParsed.playlistId ?? ''}`;
+          if (loadedYtKeyRef.current !== targetKey) {
+            try {
+              if (targetParsed.videoId) {
+                ytPlayerRef.current.loadVideoById(targetParsed.videoId);
+              } else if (targetParsed.playlistId) {
+                ytPlayerRef.current.loadPlaylist({
+                  list: targetParsed.playlistId,
+                  listType: 'playlist',
+                });
+              }
+              loadedYtKeyRef.current = targetKey;
+              applyYtSettings(ytPlayerRef.current);
+            } catch {
+              // Ignore transient errors
+            }
+          } else {
+            applyYtSettings(ytPlayerRef.current);
+            try {
+              ytPlayerRef.current.playVideo();
+            } catch {
+              // Ignore transient errors
+            }
+          }
+        } else if (targetIsAudio && audioRef.current && targetParsed.normalizedUrl) {
+          const audio = audioRef.current;
+          const cfg = settingsRef.current;
+          if (audio.src !== targetParsed.normalizedUrl) {
+            audio.src = targetParsed.normalizedUrl;
+            audio.load();
+          }
+          audio.volume = Math.max(0, Math.min(1, cfg.volume / 100));
+          audio.muted = cfg.muted;
+          audio.playbackRate = cfg.playbackRate;
+          audio.loop = cfg.loopMode === 'one';
+          void audio.play().catch(() => {
+            // Handled gracefully by effect if browser requires fallback
+          });
+        }
+      },
+      pause: () => {
+        lastPlayRequestAtRef.current = 0;
+        if (ytPlayerRef.current && ytReadyRef.current) {
+          try {
+            ytPlayerRef.current.pauseVideo();
+          } catch {
+            // Ignore transient errors
+          }
+        }
+        if (audioRef.current) {
+          audioRef.current.pause();
+        }
+      },
+    });
+    return () => registerSongPlaybackController(null);
+  }, [registerSongPlaybackController, applyYtSettings]);
 
   // Pause HTML5 audio if switching away from direct audio
   useEffect(() => {
@@ -187,68 +315,33 @@ export const GlobalSongPlayer: React.FC = () => {
     }
   }, [isYouTube]);
 
-  // Initialize & drive YouTube IFrame API player
+  // Lazy-initialize the YouTube IFrame API & player ONLY when user plays or opens preview
+  // (no background pre-warming). Uses component-lifetime mountedRef and a startup grace window
+  // so the warm-up gap and YouTube's initial cue/pause transition stay invisible to the user.
   useEffect(() => {
     if (!isYouTube || !parsedSource) return;
+    if (!isSongPlaying && !showSongEmbedPreview) return;
+    if (ytPlayerRef.current || ytInitializingRef.current) return;
 
-    let cancelled = false;
-    const videoId = parsedSource.videoId;
-    const playlistId = parsedSource.playlistId;
+    ytInitializingRef.current = true;
+    const initialVideoId = parsedSource.videoId;
+    const initialPlaylistId = parsedSource.playlistId;
+    const initialKey = ytSourceKey;
 
-    const applyYtSettings = (player: YTPlayerInstance) => {
-      const cfg = settingsRef.current;
-      try {
-        player.setVolume(Math.max(0, Math.min(100, Math.round(cfg.volume))));
-        if (cfg.muted) player.mute();
-        else player.unMute();
-        player.setPlaybackRate(cfg.playbackRate);
-      } catch {
-        // Ignore transient YouTube API readiness errors
-      }
-    };
-
-    const loadCurrentTrack = (player: YTPlayerInstance, shouldPlay: boolean) => {
-      try {
-        if (videoId) {
-          if (shouldPlay) player.loadVideoById(videoId);
-          else player.cueVideoById(videoId);
-        } else if (playlistId) {
-          if (shouldPlay) player.loadPlaylist({ list: playlistId, listType: 'playlist' });
-          else player.cuePlaylist({ list: playlistId, listType: 'playlist' });
-        }
-        loadedYtKeyRef.current = ytSourceKey;
-        applyYtSettings(player);
-      } catch {
-        // Ignore transient API errors
-      }
-    };
-
-    if (ytPlayerRef.current && ytReadyRef.current) {
-      if (loadedYtKeyRef.current !== ytSourceKey) {
-        loadCurrentTrack(ytPlayerRef.current, isSongPlaying);
-      } else {
-        applyYtSettings(ytPlayerRef.current);
-        try {
-          if (isSongPlaying) {
-            ytPlayerRef.current.playVideo();
-          } else {
-            ytPlayerRef.current.pauseVideo();
-          }
-        } catch {
-          // Ignore transient errors
-        }
-      }
-      return;
+    if (isPlayingRef.current) {
+      lastPlayRequestAtRef.current = Date.now();
     }
 
-    // Only bootstrap YouTube IFrame API when user plays or opens preview
-    if (!isSongPlaying && !showSongEmbedPreview) return;
-
-    setSongPlayerStatus('Loading YouTube player...');
     void loadYouTubeIframeApi()
       .then((YT) => {
-        if (cancelled || !ytHostRef.current) return;
-        if (ytPlayerRef.current) return;
+        if (!mountedRef.current || !ytHostRef.current) {
+          ytInitializingRef.current = false;
+          return;
+        }
+        if (ytPlayerRef.current) {
+          ytInitializingRef.current = false;
+          return;
+        }
 
         const targetEl = document.createElement('div');
         ytHostRef.current.replaceChildren(targetEl);
@@ -259,40 +352,70 @@ export const GlobalSongPlayer: React.FC = () => {
           rel: 0,
           modestbranding: 1,
           playsinline: 1,
+          enablejsapi: 1,
+          origin: window.location.origin,
         };
-        if (!videoId && playlistId) {
+        if (!initialVideoId && initialPlaylistId) {
           playerVars.listType = 'playlist';
-          playerVars.list = playlistId;
+          playerVars.list = initialPlaylistId;
         }
 
         const player = new YT.Player(targetEl, {
           height: '180',
           width: '320',
-          videoId: videoId ?? undefined,
+          videoId: initialVideoId ?? undefined,
           playerVars,
           events: {
             onReady: (ev) => {
-              if (cancelled) return;
+              if (!mountedRef.current) return;
               ytReadyRef.current = true;
-              loadedYtKeyRef.current = ytSourceKey;
+              ytInitializingRef.current = false;
+              loadedYtKeyRef.current = initialKey;
               applyYtSettings(ev.target);
               setSongPlayerStatus(null);
-              if (isPlayingRef.current) {
-                ev.target.playVideo();
+
+              // Sync seamlessly if user switched songs or pressed Play during warm-up
+              if (ytSourceKeyRef.current && ytSourceKeyRef.current !== initialKey) {
+                loadYtTrack(ev.target, isPlayingRef.current);
+              } else if (isPlayingRef.current) {
+                lastPlayRequestAtRef.current = Date.now();
+                try {
+                  ev.target.playVideo();
+                } catch {
+                  // Ignore transient errors
+                }
+                // Silent safety nudge in case YouTube finishes cueing right after onReady
+                window.setTimeout(() => {
+                  if (!mountedRef.current || !isPlayingRef.current || !ytPlayerRef.current) return;
+                  try {
+                    const st = ev.target.getPlayerState();
+                    if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) {
+                      lastPlayRequestAtRef.current = Date.now();
+                      ev.target.playVideo();
+                    }
+                  } catch {
+                    // Ignore transient errors
+                  }
+                }, 450);
               }
             },
             onStateChange: (ev) => {
-              if (cancelled) return;
+              if (!mountedRef.current) return;
               const state = ev.data;
               if (state === YT.PlayerState.PLAYING) {
                 setSongPlayerStatus(null);
                 applyYtSettings(ev.target);
                 setIsSongPlaying(true);
               } else if (state === YT.PlayerState.PAUSED) {
+                // Hide transient startup PAUSED emitted while YouTube warms up / cues the track
+                if (Date.now() - lastPlayRequestAtRef.current < 2500) {
+                  return;
+                }
                 setIsSongPlaying(false);
               } else if (state === YT.PlayerState.ENDED) {
                 const cfg = settingsRef.current;
                 if (cfg.loopMode === 'one') {
+                  lastPlayRequestAtRef.current = Date.now();
                   ev.target.seekTo(0, true);
                   ev.target.playVideo();
                 } else if (cfg.loopMode === 'all' || cfg.autoNext) {
@@ -303,7 +426,7 @@ export const GlobalSongPlayer: React.FC = () => {
               }
             },
             onError: (ev) => {
-              if (cancelled) return;
+              if (!mountedRef.current) return;
               setIsSongPlaying(false);
               setSongPlayerStatus(getYouTubeErrorMessage(ev.data));
             },
@@ -313,48 +436,76 @@ export const GlobalSongPlayer: React.FC = () => {
         ytPlayerRef.current = player;
       })
       .catch((err) => {
-        if (cancelled) return;
+        ytInitializingRef.current = false;
+        if (!mountedRef.current) return;
         setIsSongPlaying(false);
         setSongPlayerStatus(
           err instanceof Error ? err.message : 'Unable to load YouTube playback engine.'
         );
       });
-
-    return () => {
-      cancelled = true;
-    };
   }, [
     isYouTube,
     parsedSource,
     ytSourceKey,
     isSongPlaying,
-    songPlayRequestTick,
     showSongEmbedPreview,
+    applyYtSettings,
+    loadYtTrack,
     setIsSongPlaying,
     setSongPlayerStatus,
+  ]);
+
+  // Drive track changes & reactive play/pause on the already-initialized YouTube player
+  useEffect(() => {
+    if (!isYouTube || !ytPlayerRef.current || !ytReadyRef.current) return;
+
+    if (loadedYtKeyRef.current !== ytSourceKey) {
+      loadYtTrack(ytPlayerRef.current, isSongPlaying);
+      return;
+    }
+
+    // Avoid duplicate playVideo() when imperative click handler already triggered playback
+    if (isSongPlaying && Date.now() - lastImperativePlayAtRef.current < 180) {
+      return;
+    }
+
+    applyYtSettings(ytPlayerRef.current);
+    try {
+      if (isSongPlaying) {
+        lastPlayRequestAtRef.current = Date.now();
+        ytPlayerRef.current.playVideo();
+      } else {
+        ytPlayerRef.current.pauseVideo();
+      }
+    } catch {
+      // Ignore transient errors
+    }
+  }, [
+    isYouTube,
+    ytSourceKey,
+    isSongPlaying,
+    songPlayRequestTick,
+    applyYtSettings,
+    loadYtTrack,
   ]);
 
   // Apply live YouTube volume / mute / speed changes without reloading video
   useEffect(() => {
     if (!isYouTube || !ytPlayerRef.current || !ytReadyRef.current) return;
-    try {
-      ytPlayerRef.current.setVolume(Math.max(0, Math.min(100, Math.round(songPlayerSettings.volume))));
-      if (songPlayerSettings.muted) ytPlayerRef.current.mute();
-      else ytPlayerRef.current.unMute();
-      ytPlayerRef.current.setPlaybackRate(songPlayerSettings.playbackRate);
-    } catch {
-      // Ignore transient player state
-    }
+    applyYtSettings(ytPlayerRef.current);
   }, [
     isYouTube,
     songPlayerSettings.volume,
     songPlayerSettings.muted,
     songPlayerSettings.playbackRate,
+    applyYtSettings,
   ]);
 
   // Cleanup YouTube player on unmount
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (ytPlayerRef.current) {
         try {
           ytPlayerRef.current.destroy();
@@ -363,6 +514,7 @@ export const GlobalSongPlayer: React.FC = () => {
         }
         ytPlayerRef.current = null;
         ytReadyRef.current = false;
+        ytInitializingRef.current = false;
       }
     };
   }, []);
@@ -382,6 +534,10 @@ export const GlobalSongPlayer: React.FC = () => {
     audio.loop = songPlayerSettings.loopMode === 'one';
 
     if (isSongPlaying) {
+      if (!audio.paused) {
+        setSongPlayerStatus(null);
+        return;
+      }
       setSongPlayerStatus(null);
       void audio.play().catch(() => {
         setIsSongPlaying(false);
