@@ -4,16 +4,20 @@ import {
   Bell,
   BellRing,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   ExternalLink,
   Info,
   Moon,
+  SlidersHorizontal,
   Trash2,
   Volume2,
   X,
 } from 'lucide-react';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
+import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import type { AlarmRepeatRule, AlarmSoundPreset } from '../../types';
 import {
@@ -25,14 +29,18 @@ import {
   findActiveDbAlarmForCategory,
   formatDateYYYYMMDD,
   formatTimeHHMM,
+  getAlarmSoundLabel,
+  getRepeatRuleLabel,
   isAlarmEligibleForAutoCleanup,
   loadAppleShortcutConfig,
   loadScheduledAlarms,
   normalizeAlarmCategory,
   normalizeAlarmSound,
   normalizeRepeatRule,
+  parseLocalDateTime,
   playAlarmChime,
   removeScheduledAlarm,
+  resolveAlarmVolumePct,
   resolveEffectiveAlarmPlayback,
   resolveUpcomingAlarmDate,
   saveAppleShortcutConfig,
@@ -66,11 +74,21 @@ export const AlarmModalManager: React.FC = () => {
   } = useApp();
 
   const [pendingRequest, setPendingRequest] = useState<AlarmRequest | null>(null);
+  const [dateInput, setDateInput] = useState<string>('');
   const [timeInput, setTimeInput] = useState<string>('');
   const [labelInput, setLabelInput] = useState<string>('');
   const [soundInput, setSoundInput] = useState<AlarmSoundPreset>(alarmPreferences.defaultSound);
+  const [volumeInput, setVolumeInput] = useState<number>(
+    resolveAlarmVolumePct(alarmPreferences.defaultVolumePct, APP_CONFIG.alarms.defaultVolume)
+  );
   const [repeatInput, setRepeatInput] = useState<AlarmRepeatRule>(APP_CONFIG.alarms.defaultRepeatRule);
   const [snoozeInput, setSnoozeInput] = useState<number>(alarmPreferences.defaultSnoozeMinutes);
+  const [notesInput, setNotesInput] = useState<string>('');
+  const [isFormExpanded, setIsFormExpanded] = useState<boolean>(false);
+  const { resetAutoFoldTimer: resetModalFormAutoFold } = useAutoFoldTimer(
+    Boolean(pendingRequest) && isFormExpanded,
+    () => setIsFormExpanded(false)
+  );
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [copiedTime, setCopiedTime] = useState<boolean>(false);
@@ -114,13 +132,19 @@ export const AlarmModalManager: React.FC = () => {
           ? findActiveDbAlarmForCategory(activeAlarmsRef.current, req.category)
           : null;
       setPendingRequest(req);
+      setDateInput(formatDateYYYYMMDD(req.targetDate));
       setTimeInput(formatTimeHHMM(req.targetDate));
       setLabelInput(req.title);
       setSoundInput(normalizeAlarmSound(req.sound ?? matchedDb?.alarm_sound ?? prefs.defaultSound));
+      setVolumeInput(
+        resolveAlarmVolumePct(req.volumePct ?? matchedDb?.alarmVolume, prefs.defaultVolumePct)
+      );
       setRepeatInput(normalizeRepeatRule(req.repeatRule ?? matchedDb?.repeat_rule));
       setSnoozeInput(
         req.snoozeMinutes ?? matchedDb?.snooze_minutes ?? prefs.defaultSnoozeMinutes
       );
+      setNotesInput(req.notes ?? matchedDb?.remark ?? '');
+      setIsFormExpanded(false);
       setSaveError(null);
       setCopiedTime(false);
       setShowShortcutGuide(false);
@@ -228,7 +252,12 @@ export const AlarmModalManager: React.FC = () => {
         if (firedDbMinuteKeysRef.current.has(fireKey)) continue;
         firedDbMinuteKeysRef.current.add(fireKey);
 
-        const playback = resolveEffectiveAlarmPlayback(dbAlarm.alarm_sound, prefs, nowDate);
+        const playback = resolveEffectiveAlarmPlayback(
+          dbAlarm.alarm_sound,
+          prefs,
+          nowDate,
+          dbAlarm.alarmVolume
+        );
         const label = dbAlarm.alarm_label || 'Care Alarm';
         const repeatRule = normalizeRepeatRule(dbAlarm.repeat_rule);
         const category = dbAlarm.category
@@ -280,7 +309,7 @@ export const AlarmModalManager: React.FC = () => {
       const due = currentLocal.find((a) => !a.dbId && a.triggerAtMs <= nowMs);
       if (due) {
         removeScheduledAlarm(due.id);
-        const playback = resolveEffectiveAlarmPlayback(due.sound, prefs, nowDate);
+        const playback = resolveEffectiveAlarmPlayback(due.sound, prefs, nowDate, due.volumePct);
         triggerRinging({
           ...due,
           sound: playback.sound,
@@ -351,10 +380,14 @@ export const AlarmModalManager: React.FC = () => {
         });
     }
 
-    const resolvedDate = resolveUpcomingAlarmDate(timeInput, pendingRequest.targetDate);
+    const resolvedDate =
+      (dateInput.trim() ? parseLocalDateTime(dateInput.trim(), timeInput) : null) ??
+      resolveUpcomingAlarmDate(timeInput, pendingRequest.targetDate);
     const finalDateLabel = formatDateYYYYMMDD(resolvedDate);
     const finalTimeLabel = formatTimeHHMM(resolvedDate);
     const finalTitle = labelInput.trim() || pendingRequest.title;
+    const finalNotes = notesInput.trim() || null;
+    const finalVolume = resolveAlarmVolumePct(volumeInput, alarmPreferences.defaultVolumePct);
 
     if (isSupabaseConfigured) {
       setIsSaving(true);
@@ -365,10 +398,11 @@ export const AlarmModalManager: React.FC = () => {
               alarm_time: finalTimeLabel,
               alarm_label: finalTitle,
               alarm_sound: soundInput,
+              alarmVolume: finalVolume,
               repeat_rule: repeatInput,
               category: pendingRequest.category,
               snooze_minutes: snoozeInput,
-              remark: pendingRequest.notes ?? existingDbAlarm.remark,
+              remark: finalNotes,
               status: 'active',
             })
           : await addAlarmRecord({
@@ -376,10 +410,11 @@ export const AlarmModalManager: React.FC = () => {
               alarm_time: finalTimeLabel,
               alarm_label: finalTitle,
               alarm_sound: soundInput,
+              alarmVolume: finalVolume,
               repeat_rule: repeatInput,
               category: pendingRequest.category,
               snooze_minutes: snoozeInput,
-              remark: pendingRequest.notes ?? null,
+              remark: finalNotes,
               status: 'active',
             });
 
@@ -404,8 +439,9 @@ export const AlarmModalManager: React.FC = () => {
       id: `${pendingRequest.category}-${Date.now()}`,
       category: pendingRequest.category,
       title: finalTitle,
-      notes: pendingRequest.notes,
+      notes: finalNotes ?? undefined,
       sound: soundInput,
+      volumePct: finalVolume,
       repeatRule: repeatInput,
       snoozeMinutes: snoozeInput,
       timeLabel: finalTimeLabel,
@@ -485,7 +521,8 @@ export const AlarmModalManager: React.FC = () => {
 
   const previewDate =
     pendingRequest && timeInput
-      ? resolveUpcomingAlarmDate(timeInput, pendingRequest.targetDate)
+      ? ((dateInput.trim() ? parseLocalDateTime(dateInput.trim(), timeInput) : null) ??
+        resolveUpcomingAlarmDate(timeInput, pendingRequest.targetDate))
       : null;
 
   const cleanLabel = labelInput.trim() || pendingRequest?.title || 'Care Alarm';
@@ -505,25 +542,18 @@ export const AlarmModalManager: React.FC = () => {
           onClick={() => setPendingRequest(null)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-2xl overflow-hidden"
+            className="w-full max-w-sm rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="px-4 py-3 border-b border-stone-200/80 dark:border-stone-800 flex items-center justify-between gap-2 bg-sky-50/70 dark:bg-sky-950/30">
+            <div className="px-4 py-3 border-b border-stone-200/80 dark:border-stone-800 flex items-center justify-between gap-2 bg-sky-50/70 dark:bg-sky-950/30 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <div className="w-7 h-7 rounded-xl bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0">
                   <AlarmClock className="w-4 h-4" />
                 </div>
-                <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-stone-900 dark:text-white truncate">
-                    Set Alarm
-                  </h3>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
-                    {isSupabaseConfigured
-                      ? 'Synced to Alarms table · Confirm time & sound'
-                      : 'Confirm alarm time & alert sound'}
-                  </p>
-                </div>
+                <h3 className="text-sm font-bold text-stone-900 dark:text-white truncate">
+                  Set Alarm
+                </h3>
               </div>
               <button
                 type="button"
@@ -536,113 +566,221 @@ export const AlarmModalManager: React.FC = () => {
             </div>
 
             {/* Body */}
-            <div className="p-4 space-y-3.5">
-              {/* Time + Label + Sound */}
-              <div className="grid grid-cols-1 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
-                    Alarm Time
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="time"
-                      value={timeInput}
-                      onChange={(e) => setTimeInput(e.target.value)}
-                      className="flex-1 px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 text-lg font-mono font-bold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        playAlarmChime(soundInput, alarmPreferences.defaultVolumePct)
-                      }
-                      title="Preview selected alarm sound"
-                      className="inline-flex items-center gap-1 px-2.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors cursor-pointer shrink-0"
-                    >
-                      <Volume2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                      <span>Test</span>
-                    </button>
+            <div className="p-4 space-y-3.5 overflow-y-auto">
+              {/* Compact Pre-Filled Alarm Summary */}
+              <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-950/70 border border-stone-200/80 dark:border-stone-800 flex items-center justify-between gap-3">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-mono text-2xl font-black tabular-nums text-stone-900 dark:text-white leading-none">
+                      {timeInput || '--:--'}
+                    </span>
+                    {previewDate && (
+                      <span className="text-[11px] font-semibold text-sky-700 dark:text-sky-300 truncate">
+                        {formatCountdownShort(previewDate.getTime(), Date.now())}
+                      </span>
+                    )}
                   </div>
-                  {previewDate && (
-                    <p className="mt-1 text-[11px] text-stone-500 dark:text-stone-400">
-                      Rings {formatCountdownShort(previewDate.getTime(), Date.now())} (
-                      {previewDate.toLocaleDateString(undefined, {
-                        weekday: 'short',
-                        month: 'short',
-                        day: 'numeric',
-                      })}
-                      )
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
-                    Alarm Label
-                  </label>
-                  <input
-                    type="text"
-                    value={labelInput}
-                    onChange={(e) => setLabelInput(e.target.value)}
-                    placeholder="Next Feed"
-                    className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 text-xs font-semibold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
-                    Alarm Sound
-                  </label>
-                  <select
-                    value={soundInput}
-                    onChange={(e) => {
-                      const nextSound = normalizeAlarmSound(e.target.value);
-                      setSoundInput(nextSound);
-                      playAlarmChime(nextSound, alarmPreferences.defaultVolumePct);
-                    }}
-                    className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 text-xs font-semibold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
-                  >
-                    {APP_CONFIG.alarms.soundOptions.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
-                      Repeat
-                    </label>
-                    <select
-                      value={repeatInput}
-                      onChange={(e) => setRepeatInput(normalizeRepeatRule(e.target.value))}
-                      className="w-full px-2.5 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 text-xs font-semibold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
-                    >
-                      {APP_CONFIG.alarms.repeatRuleOptions.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="text-xs font-bold text-stone-800 dark:text-stone-200 truncate">
+                    {cleanLabel}
                   </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
-                      Snooze
-                    </label>
-                    <select
-                      value={snoozeInput}
-                      onChange={(e) => setSnoozeInput(Number(e.target.value) || 5)}
-                      className="w-full px-2.5 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 text-xs font-semibold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
-                    >
-                      {APP_CONFIG.alarms.snoozePresetsMinutes.map((mins) => (
-                        <option key={mins} value={mins}>
-                          {mins} min
-                        </option>
-                      ))}
-                    </select>
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-stone-500 dark:text-stone-400">
+                    {previewDate && (
+                      <span>
+                        {previewDate.toLocaleDateString(undefined, {
+                          weekday: 'short',
+                          month: 'short',
+                          day: 'numeric',
+                        })}
+                      </span>
+                    )}
+                    <span>·</span>
+                    <span>{getAlarmSoundLabel(soundInput)}</span>
+                    <span>·</span>
+                    <span className="font-mono">{volumeInput}%</span>
+                    <span>·</span>
+                    <span>{getRepeatRuleLabel(repeatInput)}</span>
+                    <span>·</span>
+                    <span>Snooze {snoozeInput}m</span>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => playAlarmChime(soundInput, volumeInput)}
+                  title="Preview alarm sound & volume"
+                  className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors cursor-pointer shrink-0"
+                >
+                  <Volume2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                  <span>Test</span>
+                </button>
+              </div>
+
+              {/* Auto-Folded Alarm Input Form */}
+              <div
+                onInput={resetModalFormAutoFold}
+                onFocusCapture={resetModalFormAutoFold}
+                onPointerDownCapture={resetModalFormAutoFold}
+                className="rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-950/40 overflow-hidden"
+              >
+                <button
+                  type="button"
+                  onClick={() => setIsFormExpanded((prev) => !prev)}
+                  aria-expanded={isFormExpanded}
+                  title={
+                    isFormExpanded
+                      ? `Fold alarm input form (auto-folds after ${APP_CONFIG.ui.logFormAutoFoldMinutes} min)`
+                      : 'Expand alarm input form'
+                  }
+                  className={`w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-stone-100/70 dark:hover:bg-stone-800/50 transition-colors cursor-pointer ${
+                    isFormExpanded ? 'border-b border-stone-200/80 dark:border-stone-800' : ''
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-700 dark:text-stone-200">
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                    <span>Alarm Input Form</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+                    <span>{isFormExpanded ? 'Fold' : 'Customize'}</span>
+                    {isFormExpanded ? (
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    )}
+                  </span>
+                </button>
+
+                {isFormExpanded && (
+                  <div className="p-3.5 space-y-3">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                          Alarm Date
+                        </label>
+                        <input
+                          type="date"
+                          value={dateInput}
+                          onChange={(e) => setDateInput(e.target.value)}
+                          className="w-full px-2.5 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-semibold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                          Alarm Time
+                        </label>
+                        <input
+                          type="time"
+                          value={timeInput}
+                          onChange={(e) => setTimeInput(e.target.value)}
+                          className="w-full px-2.5 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 font-mono text-sm font-bold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                        Alarm Label
+                      </label>
+                      <input
+                        type="text"
+                        value={labelInput}
+                        onChange={(e) => setLabelInput(e.target.value)}
+                        placeholder="Next Feed"
+                        className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-semibold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                        Alarm Sound
+                      </label>
+                      <select
+                        value={soundInput}
+                        onChange={(e) => {
+                          const nextSound = normalizeAlarmSound(e.target.value);
+                          setSoundInput(nextSound);
+                          playAlarmChime(nextSound, volumeInput);
+                        }}
+                        className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-semibold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                      >
+                        {APP_CONFIG.alarms.soundOptions.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                          Alarm Volume
+                        </label>
+                        <span className="text-[11px] font-mono font-bold text-sky-700 dark:text-sky-300">
+                          {volumeInput}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={5}
+                        value={volumeInput}
+                        onChange={(e) => setVolumeInput(Number(e.target.value))}
+                        onMouseUp={() => playAlarmChime(soundInput, volumeInput)}
+                        onTouchEnd={() => playAlarmChime(soundInput, volumeInput)}
+                        aria-label="Alarm volume"
+                        className="w-full accent-sky-600 cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                          Repeat
+                        </label>
+                        <select
+                          value={repeatInput}
+                          onChange={(e) => setRepeatInput(normalizeRepeatRule(e.target.value))}
+                          className="w-full px-2.5 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-semibold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                        >
+                          {APP_CONFIG.alarms.repeatRuleOptions.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                          Snooze
+                        </label>
+                        <select
+                          value={snoozeInput}
+                          onChange={(e) => setSnoozeInput(Number(e.target.value) || 5)}
+                          className="w-full px-2.5 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-semibold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                        >
+                          {APP_CONFIG.alarms.snoozePresetsMinutes.map((mins) => (
+                            <option key={mins} value={mins}>
+                              {mins} min
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                        Remark / Notes
+                      </label>
+                      <input
+                        type="text"
+                        value={notesInput}
+                        onChange={(e) => setNotesInput(e.target.value)}
+                        placeholder="Optional note..."
+                        className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-medium text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               {saveError && (

@@ -3014,6 +3014,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       alarm_time: cleanTime,
       alarm_label: cleanLabel,
       alarm_sound: (input.alarm_sound ?? '').trim() || alarmPreferences.defaultSound,
+      alarmVolume:
+        input.alarmVolume !== undefined && input.alarmVolume !== null && Number.isFinite(Number(input.alarmVolume))
+          ? Math.max(0, Math.min(100, Math.round(Number(input.alarmVolume))))
+          : (alarmPreferences.defaultVolumePct ?? APP_CONFIG.alarms.defaultVolume),
       status: (input.status ?? '').trim() || APP_CONFIG.alarms.defaultStatus,
       alarm_date: input.alarm_date !== undefined ? input.alarm_date : null,
       repeat_rule: (input.repeat_rule ?? '').trim() || APP_CONFIG.alarms.defaultRepeatRule,
@@ -3094,6 +3098,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                     'alarm_sound' in resolvedUpdates
                       ? (resolvedUpdates.alarm_sound ?? null)
                       : a.alarm_sound,
+                  alarmVolume:
+                    'alarmVolume' in resolvedUpdates
+                      ? (resolvedUpdates.alarmVolume ?? null)
+                      : a.alarmVolume,
                   status: 'status' in resolvedUpdates ? (resolvedUpdates.status ?? null) : a.status,
                   alarm_date:
                     'alarm_date' in resolvedUpdates

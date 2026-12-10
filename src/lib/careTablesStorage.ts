@@ -2258,12 +2258,21 @@ function normalizeIsoTimestamp(raw: string | null | undefined): string | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }
 
+function normalizeAlarmVolume(raw: unknown): number | null {
+  if (raw === null || raw === undefined || String(raw).trim() === '') return null;
+  const num = Number(raw);
+  if (!Number.isFinite(num)) return null;
+  return Math.max(0, Math.min(100, Math.round(num)));
+}
+
 function normalizeAlarmRow(raw: Record<string, unknown>): AlarmRecord {
   const rawProfileId = raw.profile_id ?? raw.profileID;
   const parsedProfileId =
     rawProfileId !== null && rawProfileId !== undefined && String(rawProfileId).trim() !== ''
       ? Number(rawProfileId)
       : null;
+
+  const rawVolume = raw.alarmVolume ?? raw.alarmvolume ?? raw.alarm_volume;
 
   return {
     id: Number(raw.id),
@@ -2277,6 +2286,7 @@ function normalizeAlarmRow(raw: Record<string, unknown>): AlarmRecord {
       raw.alarm_label !== null && raw.alarm_label !== undefined ? String(raw.alarm_label) : null,
     alarm_sound:
       raw.alarm_sound !== null && raw.alarm_sound !== undefined ? String(raw.alarm_sound) : null,
+    alarmVolume: normalizeAlarmVolume(rawVolume),
     status: raw.status !== null && raw.status !== undefined ? String(raw.status) : null,
     alarm_date:
       raw.alarm_date !== null && raw.alarm_date !== undefined
@@ -2333,9 +2343,14 @@ export async function insertAlarmRecord(
     return { record: null, error: MISSING_SUPABASE_ERROR };
   }
 
-  const buildPayload = (nonNullProfileId = false): Record<string, unknown> => {
+  const buildPayload = (
+    nonNullProfileId = false,
+    volumeColumn: 'alarmVolume' | 'alarmvolume' | null = 'alarmVolume'
+  ): Record<string, unknown> => {
     const numericProfileId = resolveNumericProfileId(input.profile_id);
-    return {
+    const resolvedVolume =
+      normalizeAlarmVolume(input.alarmVolume) ?? APP_CONFIG.alarms.defaultVolume;
+    const base: Record<string, unknown> = {
       name: toNullableText(input.name),
       remark: toNullableText(input.remark),
       profile_id: nonNullProfileId ? (numericProfileId ?? 0) : numericProfileId,
@@ -2351,10 +2366,24 @@ export async function insertAlarmRecord(
       ),
       last_triggered_at: normalizeIsoTimestamp(input.last_triggered_at),
     };
+    if (volumeColumn) {
+      base[volumeColumn] = resolvedVolume;
+    }
+    return base;
   };
 
-  const payload = buildPayload(false);
-  const res = await supabase.from(ALARMS_TABLE).insert([payload]).select('*');
+  let activeVolumeCol: 'alarmVolume' | 'alarmvolume' | null = 'alarmVolume';
+  let res = await supabase.from(ALARMS_TABLE).insert([buildPayload(false, activeVolumeCol)]).select('*');
+
+  if (res.error && isMissingColumnError(res.error)) {
+    activeVolumeCol = 'alarmvolume';
+    res = await supabase.from(ALARMS_TABLE).insert([buildPayload(false, activeVolumeCol)]).select('*');
+    if (res.error && isMissingColumnError(res.error)) {
+      activeVolumeCol = null;
+      res = await supabase.from(ALARMS_TABLE).insert([buildPayload(false, null)]).select('*');
+    }
+  }
+
   const row = Array.isArray(res.data)
     ? (res.data[0] as Record<string, unknown> | undefined)
     : undefined;
@@ -2366,7 +2395,7 @@ export async function insertAlarmRecord(
   if (res.error?.code === '23502') {
     const needsNonNullProfile = isNotNullColumnError(res.error, 'profile_id');
     const needsExplicitId = isNotNullColumnError(res.error, 'id') || !needsNonNullProfile;
-    const retryPayload = buildPayload(needsNonNullProfile);
+    const retryPayload = buildPayload(needsNonNullProfile, activeVolumeCol);
     const retryRowInput = needsExplicitId
       ? { id: nextFallbackId(), ...retryPayload }
       : retryPayload;
@@ -2406,27 +2435,55 @@ export async function updateAlarmRecord(
     return { record: null, error: MISSING_SUPABASE_ERROR };
   }
 
-  const payload: Record<string, unknown> = {};
-  if ('name' in updates) payload.name = toNullableText(updates.name);
-  if ('remark' in updates) payload.remark = toNullableText(updates.remark);
-  if ('profile_id' in updates) payload.profile_id = resolveNumericProfileId(updates.profile_id);
-  if ('alarm_time' in updates) payload.alarm_time = normalizeAlarmTimeForPg(updates.alarm_time);
-  if ('alarm_label' in updates) payload.alarm_label = toNullableText(updates.alarm_label);
-  if ('alarm_sound' in updates) payload.alarm_sound = toNullableText(updates.alarm_sound);
-  if ('status' in updates) payload.status = toNullableText(updates.status);
-  if ('alarm_date' in updates) payload.alarm_date = toNullableDate(updates.alarm_date);
-  if ('repeat_rule' in updates) payload.repeat_rule = toNullableText(updates.repeat_rule);
-  if ('category' in updates) payload.category = toNullableText(updates.category);
-  if ('snooze_minutes' in updates) payload.snooze_minutes = toNullableSmallInt(updates.snooze_minutes);
-  if ('last_triggered_at' in updates) {
-    payload.last_triggered_at = normalizeIsoTimestamp(updates.last_triggered_at);
-  }
+  const buildUpdatePayload = (
+    volumeColumn: 'alarmVolume' | 'alarmvolume' | null = 'alarmVolume'
+  ): Record<string, unknown> => {
+    const payload: Record<string, unknown> = {};
+    if ('name' in updates) payload.name = toNullableText(updates.name);
+    if ('remark' in updates) payload.remark = toNullableText(updates.remark);
+    if ('profile_id' in updates) payload.profile_id = resolveNumericProfileId(updates.profile_id);
+    if ('alarm_time' in updates) payload.alarm_time = normalizeAlarmTimeForPg(updates.alarm_time);
+    if ('alarm_label' in updates) payload.alarm_label = toNullableText(updates.alarm_label);
+    if ('alarm_sound' in updates) payload.alarm_sound = toNullableText(updates.alarm_sound);
+    if ('alarmVolume' in updates && volumeColumn) {
+      payload[volumeColumn] =
+        normalizeAlarmVolume(updates.alarmVolume) ?? APP_CONFIG.alarms.defaultVolume;
+    }
+    if ('status' in updates) payload.status = toNullableText(updates.status);
+    if ('alarm_date' in updates) payload.alarm_date = toNullableDate(updates.alarm_date);
+    if ('repeat_rule' in updates) payload.repeat_rule = toNullableText(updates.repeat_rule);
+    if ('category' in updates) payload.category = toNullableText(updates.category);
+    if ('snooze_minutes' in updates) payload.snooze_minutes = toNullableSmallInt(updates.snooze_minutes);
+    if ('last_triggered_at' in updates) {
+      payload.last_triggered_at = normalizeIsoTimestamp(updates.last_triggered_at);
+    }
+    return payload;
+  };
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from(ALARMS_TABLE)
-    .update(payload)
+    .update(buildUpdatePayload('alarmVolume'))
     .eq('id', id)
     .select('*');
+
+  if (error && 'alarmVolume' in updates && isMissingColumnError(error)) {
+    const retryLower = await supabase
+      .from(ALARMS_TABLE)
+      .update(buildUpdatePayload('alarmvolume'))
+      .eq('id', id)
+      .select('*');
+    data = retryLower.data;
+    error = retryLower.error;
+    if (error && isMissingColumnError(error)) {
+      const retryWithout = await supabase
+        .from(ALARMS_TABLE)
+        .update(buildUpdatePayload(null))
+        .eq('id', id)
+        .select('*');
+      data = retryWithout.data;
+      error = retryWithout.error;
+    }
+  }
 
   if (error) {
     const msg = formatSupabaseError(error, ALARMS_TABLE);

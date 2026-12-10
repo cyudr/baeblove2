@@ -471,6 +471,12 @@ export const BreastfeedingView: React.FC = () => {
 
   const isAnyTimerRunning = latchActiveSide !== null || exprRunning;
 
+  const [isLiveTimerExpanded, setIsLiveTimerExpanded] = useState<boolean>(false);
+  const { resetAutoFoldTimer: resetLiveTimerAutoFold } = useAutoFoldTimer(
+    isLiveTimerExpanded && !isAnyTimerRunning,
+    () => setIsLiveTimerExpanded(false)
+  );
+
   useEffect(() => {
     const intervalMs = isAnyTimerRunning
       ? APP_CONFIG.breastfeeding.timerTickActiveMs
@@ -1589,23 +1595,62 @@ export const BreastfeedingView: React.FC = () => {
       </div>
 
       {/* Live Session Timer Card (Latching L/R Stopwatch & Expression Stopwatch) */}
-      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 md:p-6 shadow-xs space-y-4 transition-colors">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+      <div
+        onInput={resetLiveTimerAutoFold}
+        onFocusCapture={resetLiveTimerAutoFold}
+        onPointerDownCapture={resetLiveTimerAutoFold}
+        className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
+      >
+        <button
+          type="button"
+          onClick={() => setIsLiveTimerExpanded((prev) => !prev)}
+          aria-expanded={isLiveTimerExpanded}
+          title={
+            isLiveTimerExpanded
+              ? `Fold card (auto-folds after ${APP_CONFIG.ui.logFormAutoFoldMinutes} min)`
+              : 'Expand card'
+          }
+          className={`w-full p-5 md:p-6 flex items-center justify-between gap-3 text-left hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer ${
+            isLiveTimerExpanded ? 'border-b border-stone-100 dark:border-stone-800' : ''
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
               <Timer className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-stone-900 dark:text-white">
-                Live Session Timer
-              </h3>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-sm font-bold text-stone-900 dark:text-white">
+                  Live Session Timer
+                </h3>
+                {!isLiveTimerExpanded && (latchLeftSec + latchRightSec > 0 || exprSec > 0) && (
+                  <span className="text-xs font-mono font-bold tabular-nums text-amber-700 dark:text-amber-300">
+                    {isAnyTimerRunning ? '● ' : ''}
+                    {timerMode === 'latch' && latchLeftSec + latchRightSec > 0
+                      ? formatTimerClock(latchLeftSec + latchRightSec)
+                      : exprSec > 0
+                        ? formatTimerClock(exprSec)
+                        : formatTimerClock(latchLeftSec + latchRightSec)}
+                  </span>
+                )}
+              </div>
               <p className="text-[11px] text-stone-500 dark:text-stone-400">
                 Track active latching per side or time a hand/pump expression session
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 dark:text-stone-400 shrink-0">
+            <span className="hidden sm:inline">{isLiveTimerExpanded ? 'Fold' : 'Expand'}</span>
+            <ChevronDown
+              className={`w-4 h-4 transition-transform ${isLiveTimerExpanded ? 'rotate-180' : ''}`}
+            />
+          </span>
+        </button>
+
+        {isLiveTimerExpanded && (
+        <div className="p-5 md:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-stone-500 dark:text-stone-400">
               <span>Logged by</span>
               <input
@@ -1642,7 +1687,6 @@ export const BreastfeedingView: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
 
         {timerMode === 'latch' ? (
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
@@ -1909,6 +1953,8 @@ export const BreastfeedingView: React.FC = () => {
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
+        )}
+        </div>
         )}
       </div>
 

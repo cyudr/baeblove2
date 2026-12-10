@@ -46,6 +46,7 @@ import {
   normalizeRepeatRule,
   playAlarmChime,
   resolveAlarmRecordDate,
+  resolveAlarmVolumePct,
   resolveUpcomingAlarmDate,
   unlockAlarmAudio,
 } from '../../utils/alarmTrigger';
@@ -181,6 +182,9 @@ export const AlarmsSettingsTab: React.FC = () => {
   const [alarmTime, setAlarmTime] = useState<string>(defaultTime);
   const [alarmLabel, setAlarmLabel] = useState<string>('');
   const [alarmSound, setAlarmSound] = useState<AlarmSoundPreset>(alarmPreferences.defaultSound);
+  const [alarmVolume, setAlarmVolume] = useState<number>(
+    resolveAlarmVolumePct(alarmPreferences.defaultVolumePct, APP_CONFIG.alarms.defaultVolume)
+  );
   const [alarmCategory, setAlarmCategory] = useState<AlarmCategoryType>(
     APP_CONFIG.alarms.defaultCategory
   );
@@ -228,9 +232,17 @@ export const AlarmsSettingsTab: React.FC = () => {
   useEffect(() => {
     if (editingAlarmId === null) {
       setAlarmSound(alarmPreferences.defaultSound);
+      setAlarmVolume(
+        resolveAlarmVolumePct(alarmPreferences.defaultVolumePct, APP_CONFIG.alarms.defaultVolume)
+      );
       setSnoozeMinutes(alarmPreferences.defaultSnoozeMinutes);
     }
-  }, [alarmPreferences.defaultSound, alarmPreferences.defaultSnoozeMinutes, editingAlarmId]);
+  }, [
+    alarmPreferences.defaultSound,
+    alarmPreferences.defaultVolumePct,
+    alarmPreferences.defaultSnoozeMinutes,
+    editingAlarmId,
+  ]);
 
   const runProtectedAction = (action: () => void) => {
     if (isEditUnlocked) {
@@ -247,6 +259,9 @@ export const AlarmsSettingsTab: React.FC = () => {
     setAlarmTime(defaultTime);
     setAlarmLabel('');
     setAlarmSound(alarmPreferences.defaultSound);
+    setAlarmVolume(
+      resolveAlarmVolumePct(alarmPreferences.defaultVolumePct, APP_CONFIG.alarms.defaultVolume)
+    );
     setAlarmCategory(APP_CONFIG.alarms.defaultCategory);
     setRepeatRule(APP_CONFIG.alarms.defaultRepeatRule);
     setSnoozeMinutes(alarmPreferences.defaultSnoozeMinutes);
@@ -292,6 +307,7 @@ export const AlarmsSettingsTab: React.FC = () => {
           alarm_time: alarmTime.trim(),
           alarm_label: alarmLabel.trim(),
           alarm_sound: alarmSound,
+          alarmVolume: resolveAlarmVolumePct(alarmVolume, alarmPreferences.defaultVolumePct),
           category: alarmCategory,
           repeat_rule: repeatRule,
           snooze_minutes: snoozeMinutes,
@@ -311,6 +327,7 @@ export const AlarmsSettingsTab: React.FC = () => {
           alarm_time: alarmTime.trim(),
           alarm_label: alarmLabel.trim(),
           alarm_sound: alarmSound,
+          alarmVolume: resolveAlarmVolumePct(alarmVolume, alarmPreferences.defaultVolumePct),
           category: alarmCategory,
           repeat_rule: repeatRule,
           snooze_minutes: snoozeMinutes,
@@ -338,6 +355,9 @@ export const AlarmsSettingsTab: React.FC = () => {
       setAlarmTime(alarm.alarm_time ?? defaultTime);
       setAlarmLabel(alarm.alarm_label ?? '');
       setAlarmSound(normalizeAlarmSound(alarm.alarm_sound));
+      setAlarmVolume(
+        resolveAlarmVolumePct(alarm.alarmVolume, alarmPreferences.defaultVolumePct)
+      );
       setAlarmCategory(normalizeAlarmCategory(alarm.category));
       setRepeatRule(normalizeRepeatRule(alarm.repeat_rule));
       setSnoozeMinutes(alarm.snooze_minutes ?? alarmPreferences.defaultSnoozeMinutes);
@@ -601,7 +621,7 @@ export const AlarmsSettingsTab: React.FC = () => {
             ))}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             <div>
               <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                 Alarm Date
@@ -651,7 +671,7 @@ export const AlarmsSettingsTab: React.FC = () => {
                   onChange={(e) => {
                     const next = normalizeAlarmSound(e.target.value);
                     setAlarmSound(next);
-                    playAlarmChime(next, prefsDraft.defaultVolumePct);
+                    playAlarmChime(next, alarmVolume);
                   }}
                   className="flex-1 min-w-0 px-2.5 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 text-xs font-semibold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
                 >
@@ -663,12 +683,37 @@ export const AlarmsSettingsTab: React.FC = () => {
                 </select>
                 <button
                   type="button"
-                  onClick={() => playAlarmChime(alarmSound, prefsDraft.defaultVolumePct)}
-                  title="Preview sound"
+                  onClick={() => playAlarmChime(alarmSound, alarmVolume)}
+                  title="Preview sound at selected volume"
                   className="p-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-sky-600 dark:text-sky-400 hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors cursor-pointer shrink-0"
                 >
                   <Volume2 className="w-4 h-4" />
                 </button>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                  Alarm Volume
+                </label>
+                <span className="text-[11px] font-mono font-bold text-sky-700 dark:text-sky-300">
+                  {alarmVolume}%
+                </span>
+              </div>
+              <div className="flex items-center pt-1.5">
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={alarmVolume}
+                  onChange={(e) => setAlarmVolume(Number(e.target.value))}
+                  onMouseUp={() => playAlarmChime(alarmSound, alarmVolume)}
+                  onTouchEnd={() => playAlarmChime(alarmSound, alarmVolume)}
+                  aria-label="Alarm volume"
+                  className="w-full accent-sky-600 cursor-pointer"
+                />
               </div>
             </div>
           </div>
@@ -802,185 +847,7 @@ export const AlarmsSettingsTab: React.FC = () => {
         )}
       </section>
 
-      {/* 2. Saved Alarms List */}
-      <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-        <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-stone-900 dark:text-white">
-            Scheduled Alarms ({filteredAlarms.length})
-          </h3>
-          <div className="inline-flex items-center gap-1 bg-stone-100 dark:bg-stone-800 p-1 rounded-xl">
-            {(
-              [
-                { id: 'all', label: 'All' },
-                { id: 'active', label: `Active (${activeCount})` },
-                { id: 'inactive', label: 'Paused & Past' },
-              ] as Array<{ id: AlarmFilter; label: string }>
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setFilterMode(opt.id)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                  filterMode === opt.id
-                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                    : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {filteredAlarms.length === 0 ? (
-          <div className="p-8 text-center space-y-1.5">
-            <AlarmClock className="w-8 h-8 text-stone-300 dark:text-stone-600 mx-auto" />
-            <p className="text-sm font-bold text-stone-700 dark:text-stone-300">
-              No alarms in this view
-            </p>
-            <p className="text-xs text-stone-500 dark:text-stone-400">
-              Add an alarm above or use <strong>Add to Alarm</strong> on the Routine or Nursing tab.
-            </p>
-          </div>
-        ) : (
-          <div className="divide-y divide-stone-100 dark:divide-stone-800">
-            {filteredAlarms.map((alarm) => {
-              const statusInfo = getStatusBadgeStyle(alarm.status);
-              const isLive =
-                (alarm.status ?? 'active').toLowerCase() === 'active' ||
-                (alarm.status ?? 'active').toLowerCase() === 'snoozed';
-              const countdown = isLive ? formatCountdownBadge(alarm) : null;
-              const dateChip = formatAlarmDateChip(alarm.alarm_date);
-              const normalizedRepeat = normalizeRepeatRule(alarm.repeat_rule);
-              const lastTriggeredLabel = formatLastTriggeredShort(alarm.last_triggered_at);
-
-              return (
-                <div
-                  key={alarm.id}
-                  className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors"
-                >
-                  <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-                    <div
-                      className={`px-3 py-1.5 rounded-xl text-center shrink-0 border ${
-                        isLive
-                          ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-200 border-sky-200 dark:border-sky-800/80'
-                          : 'bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 border-stone-200 dark:border-stone-700'
-                      }`}
-                    >
-                      <div className="font-mono text-base font-black tabular-nums leading-tight">
-                        {alarm.alarm_time || '--:--'}
-                      </div>
-                      {dateChip && (
-                        <div className="text-[10px] font-semibold opacity-80 flex items-center justify-center gap-0.5 mt-0.5">
-                          <Calendar className="w-2.5 h-2.5" />
-                          <span>{dateChip}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-bold text-stone-900 dark:text-white truncate">
-                          {alarm.alarm_label || 'Untitled Alarm'}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${statusInfo.className}`}
-                        >
-                          {statusInfo.label}
-                        </span>
-                        {alarm.category && (
-                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border border-stone-200/80 dark:border-stone-700">
-                            {getAlarmCategoryLabel(alarm.category)}
-                          </span>
-                        )}
-                        {normalizedRepeat !== 'once' && (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800/70">
-                            <Repeat className="w-2.5 h-2.5" />
-                            {getRepeatRuleLabel(normalizedRepeat)}
-                          </span>
-                        )}
-                        {countdown && (
-                          <span className="text-[11px] font-mono font-semibold text-sky-700 dark:text-sky-300">
-                            · {countdown}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-stone-500 dark:text-stone-400">
-                        <span className="inline-flex items-center gap-1">
-                          <Volume2 className="w-3 h-3 text-stone-400" />
-                          {getAlarmSoundLabel(alarm.alarm_sound)}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Clock className="w-3 h-3 text-stone-400" />
-                          Snooze {alarm.snooze_minutes ?? alarmPreferences.defaultSnoozeMinutes}m
-                        </span>
-                        {alarm.name && <span>· by {alarm.name}</span>}
-                        {lastTriggeredLabel && (
-                          <span className="text-stone-400 dark:text-stone-500">
-                            · Last rang {lastTriggeredLabel}
-                          </span>
-                        )}
-                        {alarm.remark && (
-                          <span className="text-stone-600 dark:text-stone-300 truncate max-w-xs">
-                            · {alarm.remark}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-                    <button
-                      type="button"
-                      onClick={() => void handleToggleAlarmActive(alarm)}
-                      title={isLive ? 'Pause alarm' : 'Activate alarm'}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer ${
-                        isLive
-                          ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
-                          : 'bg-stone-100 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-700'
-                      }`}
-                    >
-                      {isLive ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
-                      <span>{isLive ? 'On' : 'Off'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        playAlarmChime(alarm.alarm_sound, prefsDraft.defaultVolumePct)
-                      }
-                      title="Test alarm sound"
-                      className="p-1.5 rounded-xl border border-stone-200 dark:border-stone-700 text-stone-500 hover:text-sky-700 dark:hover:text-sky-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                    >
-                      <Volume2 className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleStartEdit(alarm)}
-                      title="Edit alarm"
-                      className="p-1.5 rounded-xl border border-stone-200 dark:border-stone-700 text-stone-500 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteAlarm(alarm)}
-                      title="Delete alarm"
-                      className="p-1.5 rounded-xl border border-stone-200 dark:border-stone-700 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* 3. Alarm Preferences: Default Preferences, Quiet Hours & Auto-Cleanup (Auto-Foldable) */}
+      {/* 2. Alarm Preferences: Default Preferences, Quiet Hours & Auto-Cleanup (Auto-Foldable) */}
       <section
         onInput={resetPrefsCardAutoFold}
         onFocusCapture={resetPrefsCardAutoFold}
@@ -1339,6 +1206,190 @@ export const AlarmsSettingsTab: React.FC = () => {
             </button>
           </div>
         </form>
+        )}
+      </section>
+
+      {/* 3. Saved Alarms List */}
+      <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+        <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-stone-900 dark:text-white">
+            Scheduled Alarms ({filteredAlarms.length})
+          </h3>
+          <div className="inline-flex items-center gap-1 bg-stone-100 dark:bg-stone-800 p-1 rounded-xl">
+            {(
+              [
+                { id: 'all', label: 'All' },
+                { id: 'active', label: `Active (${activeCount})` },
+                { id: 'inactive', label: 'Paused & Past' },
+              ] as Array<{ id: AlarmFilter; label: string }>
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setFilterMode(opt.id)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                  filterMode === opt.id
+                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                    : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {filteredAlarms.length === 0 ? (
+          <div className="p-8 text-center space-y-1.5">
+            <AlarmClock className="w-8 h-8 text-stone-300 dark:text-stone-600 mx-auto" />
+            <p className="text-sm font-bold text-stone-700 dark:text-stone-300">
+              No alarms in this view
+            </p>
+            <p className="text-xs text-stone-500 dark:text-stone-400">
+              Add an alarm above or use <strong>Add to Alarm</strong> on the Routine or Nursing tab.
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-stone-100 dark:divide-stone-800">
+            {filteredAlarms.map((alarm) => {
+              const statusInfo = getStatusBadgeStyle(alarm.status);
+              const isLive =
+                (alarm.status ?? 'active').toLowerCase() === 'active' ||
+                (alarm.status ?? 'active').toLowerCase() === 'snoozed';
+              const countdown = isLive ? formatCountdownBadge(alarm) : null;
+              const dateChip = formatAlarmDateChip(alarm.alarm_date);
+              const normalizedRepeat = normalizeRepeatRule(alarm.repeat_rule);
+              const lastTriggeredLabel = formatLastTriggeredShort(alarm.last_triggered_at);
+
+              return (
+                <div
+                  key={alarm.id}
+                  className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors"
+                >
+                  <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+                    <div
+                      className={`px-3 py-1.5 rounded-xl text-center shrink-0 border ${
+                        isLive
+                          ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-200 border-sky-200 dark:border-sky-800/80'
+                          : 'bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 border-stone-200 dark:border-stone-700'
+                      }`}
+                    >
+                      <div className="font-mono text-base font-black tabular-nums leading-tight">
+                        {alarm.alarm_time || '--:--'}
+                      </div>
+                      {dateChip && (
+                        <div className="text-[10px] font-semibold opacity-80 flex items-center justify-center gap-0.5 mt-0.5">
+                          <Calendar className="w-2.5 h-2.5" />
+                          <span>{dateChip}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-bold text-stone-900 dark:text-white truncate">
+                          {alarm.alarm_label || 'Untitled Alarm'}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${statusInfo.className}`}
+                        >
+                          {statusInfo.label}
+                        </span>
+                        {alarm.category && (
+                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border border-stone-200/80 dark:border-stone-700">
+                            {getAlarmCategoryLabel(alarm.category)}
+                          </span>
+                        )}
+                        {normalizedRepeat !== 'once' && (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800/70">
+                            <Repeat className="w-2.5 h-2.5" />
+                            {getRepeatRuleLabel(normalizedRepeat)}
+                          </span>
+                        )}
+                        {countdown && (
+                          <span className="text-[11px] font-mono font-semibold text-sky-700 dark:text-sky-300">
+                            · {countdown}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-stone-500 dark:text-stone-400">
+                        <span className="inline-flex items-center gap-1">
+                          <Volume2 className="w-3 h-3 text-stone-400" />
+                          {getAlarmSoundLabel(alarm.alarm_sound)} ·{' '}
+                          <span className="font-mono">
+                            {resolveAlarmVolumePct(alarm.alarmVolume, alarmPreferences.defaultVolumePct)}%
+                          </span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="w-3 h-3 text-stone-400" />
+                          Snooze {alarm.snooze_minutes ?? alarmPreferences.defaultSnoozeMinutes}m
+                        </span>
+                        {alarm.name && <span>· by {alarm.name}</span>}
+                        {lastTriggeredLabel && (
+                          <span className="text-stone-400 dark:text-stone-500">
+                            · Last rang {lastTriggeredLabel}
+                          </span>
+                        )}
+                        {alarm.remark && (
+                          <span className="text-stone-600 dark:text-stone-300 truncate max-w-xs">
+                            · {alarm.remark}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleAlarmActive(alarm)}
+                      title={isLive ? 'Pause alarm' : 'Activate alarm'}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer ${
+                        isLive
+                          ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+                          : 'bg-stone-100 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-700'
+                      }`}
+                    >
+                      {isLive ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
+                      <span>{isLive ? 'On' : 'Off'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        playAlarmChime(
+                          alarm.alarm_sound,
+                          resolveAlarmVolumePct(alarm.alarmVolume, prefsDraft.defaultVolumePct)
+                        )
+                      }
+                      title="Test alarm sound"
+                      className="p-1.5 rounded-xl border border-stone-200 dark:border-stone-700 text-stone-500 hover:text-sky-700 dark:hover:text-sky-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleStartEdit(alarm)}
+                      title="Edit alarm"
+                      className="p-1.5 rounded-xl border border-stone-200 dark:border-stone-700 text-stone-500 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteAlarm(alarm)}
+                      title="Delete alarm"
+                      className="p-1.5 rounded-xl border border-stone-200 dark:border-stone-700 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
       </section>
 

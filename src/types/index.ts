@@ -392,8 +392,8 @@ export interface AlarmPreferences {
 /**
  * Matches Supabase Postgres table: public."alarms"
  * Columns: id, created_at, name, remark, profile_id, alarm_time (time), alarm_label,
- *          alarm_sound, status, alarm_date (date), repeat_rule, category, snooze_minutes (int2),
- *          last_triggered_at (timestamptz)
+ *          alarm_sound, alarmVolume (0-100, default 80), status, alarm_date (date),
+ *          repeat_rule, category, snooze_minutes (int2), last_triggered_at (timestamptz)
  */
 export interface AlarmRecord {
   id: number;
@@ -404,6 +404,7 @@ export interface AlarmRecord {
   alarm_time: string | null; // Normalized HH:MM (stored as PostgreSQL `time`, e.g. HH:MM:00)
   alarm_label: string | null;
   alarm_sound: string | null;
+  alarmVolume: number | null; // 0-100 volume percentage for this specific alarm (default 80)
   status: string | null;
   alarm_date: string | null; // YYYY-MM-DD (stored as PostgreSQL `date`)
   repeat_rule: string | null; // 'once' | 'daily' | 'every_2h' | 'every_3h' | 'every_4h' | 'weekdays' | 'weekends'
@@ -419,6 +420,7 @@ export interface NewAlarmRecordInput {
   alarm_time?: string | null;
   alarm_label?: string | null;
   alarm_sound?: string | null;
+  alarmVolume?: number | null;
   status?: string | null;
   alarm_date?: string | null;
   repeat_rule?: string | null;

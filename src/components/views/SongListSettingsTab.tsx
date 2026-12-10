@@ -3,9 +3,12 @@ import { useApp } from '../../context/AppContext';
 import { APP_CONFIG } from '../../appConfig';
 import type { SongRecord } from '../../types';
 import { parseSongUrl } from '../../utils/songUrlParser';
+import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
 import {
   AlertCircle,
   Check,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   Eye,
   EyeOff,
@@ -66,6 +69,18 @@ export const SongListSettingsTab: React.FC = () => {
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
 
+  const [isControlsExpanded, setIsControlsExpanded] = useState(false);
+  const { resetAutoFoldTimer: resetControlsAutoFold } = useAutoFoldTimer(
+    isControlsExpanded,
+    () => setIsControlsExpanded(false)
+  );
+
+  const [isAddSongExpanded, setIsAddSongExpanded] = useState(false);
+  const { resetAutoFoldTimer: resetAddSongAutoFold } = useAutoFoldTimer(
+    isAddSongExpanded,
+    () => setIsAddSongExpanded(false)
+  );
+
   const maxSongs = APP_CONFIG.songs.maxSongs;
   const isAtCapacity = activeSongs.length >= maxSongs && editingSongId === null;
 
@@ -96,6 +111,7 @@ export const SongListSettingsTab: React.FC = () => {
     setRemark(song.remark ?? '');
     setFormError(null);
     setFormSuccess(null);
+    setIsAddSongExpanded(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -164,8 +180,32 @@ export const SongListSettingsTab: React.FC = () => {
       {/* ================================================================== */}
       {/* CARD 1: NOW PLAYING & PLAYBACK SETTINGS                            */}
       {/* ================================================================== */}
-      <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-        <div className="px-5 py-4 border-b border-stone-100 dark:border-stone-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section
+        onInput={resetControlsAutoFold}
+        onFocusCapture={resetControlsAutoFold}
+        onPointerDownCapture={resetControlsAutoFold}
+        className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
+      >
+        <div
+          role="button"
+          tabIndex={0}
+          aria-expanded={isControlsExpanded}
+          title={
+            isControlsExpanded
+              ? `Fold card (auto-folds after ${APP_CONFIG.ui.logFormAutoFoldMinutes} min)`
+              : 'Expand card'
+          }
+          onClick={() => setIsControlsExpanded((prev) => !prev)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setIsControlsExpanded((prev) => !prev);
+            }
+          }}
+          className={`px-5 py-4 flex items-center justify-between gap-3 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer select-none ${
+            isControlsExpanded ? 'border-b border-stone-100 dark:border-stone-800' : ''
+          }`}
+        >
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0">
               <Music2 className="w-4 h-4" />
@@ -180,8 +220,11 @@ export const SongListSettingsTab: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
-            {currentSong && (
+          <div
+            className="flex items-center gap-2 shrink-0"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {isControlsExpanded && currentSong && (
               <button
                 type="button"
                 onClick={() => setShowSongEmbedPreview((prev) => !prev)}
@@ -200,18 +243,38 @@ export const SongListSettingsTab: React.FC = () => {
                 )}
               </button>
             )}
+            {isControlsExpanded && (
+              <button
+                type="button"
+                onClick={resetSongPlayerSettings}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors cursor-pointer"
+                title="Reset loop, speed, volume, shuffle, and sleep timer to defaults"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Controls</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={resetSongPlayerSettings}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors cursor-pointer"
-              title="Reset loop, speed, volume, shuffle, and sleep timer to defaults"
+              onClick={() => setIsControlsExpanded((prev) => !prev)}
+              aria-label={
+                isControlsExpanded
+                  ? 'Fold Song List & Playback Controls'
+                  : 'Expand Song List & Playback Controls'
+              }
+              className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Controls</span>
+              {isControlsExpanded ? (
+                <ChevronUp className="w-4 h-4" />
+              ) : (
+                <ChevronDown className="w-4 h-4" />
+              )}
             </button>
           </div>
         </div>
 
+        {isControlsExpanded && (
+        <>
         {/* Now Playing Transport Bar */}
         <div className="p-5 border-b border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-950/40">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -485,13 +548,39 @@ export const SongListSettingsTab: React.FC = () => {
             </div>
           </div>
         </div>
+        </>
+        )}
       </section>
 
       {/* ================================================================== */}
       {/* CARD 2: ADD / EDIT SONG FORM                                       */}
       {/* ================================================================== */}
-      <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-        <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between gap-2">
+      <section
+        onInput={resetAddSongAutoFold}
+        onFocusCapture={resetAddSongAutoFold}
+        onPointerDownCapture={resetAddSongAutoFold}
+        className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
+      >
+        <div
+          role="button"
+          tabIndex={0}
+          aria-expanded={isAddSongExpanded}
+          title={
+            isAddSongExpanded
+              ? `Fold card (auto-folds after ${APP_CONFIG.ui.logFormAutoFoldMinutes} min)`
+              : 'Expand card'
+          }
+          onClick={() => setIsAddSongExpanded((prev) => !prev)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setIsAddSongExpanded((prev) => !prev);
+            }
+          }}
+          className={`px-5 py-3.5 flex items-center justify-between gap-2 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer select-none ${
+            isAddSongExpanded ? 'border-b border-stone-100 dark:border-stone-800' : ''
+          }`}
+        >
           <div>
             <h3 className="text-sm font-bold text-stone-900 dark:text-white">
               {editingSongId !== null ? 'Edit Saved Song' : 'Add Song to Playlist'}
@@ -500,18 +589,40 @@ export const SongListSettingsTab: React.FC = () => {
               Supports YouTube, YouTube Music, direct MP3/WAV/OGG audio links, Spotify, SoundCloud, and Vimeo (up to {maxSongs} songs)
             </p>
           </div>
-          {editingSongId !== null && (
+          <div
+            className="flex items-center gap-2 shrink-0"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {editingSongId !== null && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 rounded-xl cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Cancel</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={resetForm}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 rounded-xl cursor-pointer"
+              onClick={() => setIsAddSongExpanded((prev) => !prev)}
+              aria-label={
+                isAddSongExpanded
+                  ? 'Fold Add Song to Playlist'
+                  : 'Expand Add Song to Playlist'
+              }
+              className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
             >
-              <X className="w-3.5 h-3.5" />
-              <span>Cancel</span>
+              {isAddSongExpanded ? (
+                <ChevronUp className="w-4 h-4" />
+              ) : (
+                <ChevronDown className="w-4 h-4" />
+              )}
             </button>
-          )}
+          </div>
         </div>
 
+        {isAddSongExpanded && (
         <form onSubmit={handleSubmit} className="p-5 space-y-3.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
@@ -644,6 +755,7 @@ export const SongListSettingsTab: React.FC = () => {
             </button>
           </div>
         </form>
+        )}
       </section>
 
       {/* ================================================================== */}

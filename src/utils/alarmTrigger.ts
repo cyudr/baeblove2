@@ -16,6 +16,7 @@ export interface AlarmRequest {
   targetDate: Date;
   notes?: string;
   sound?: AlarmSoundPreset;
+  volumePct?: number;
   repeatRule?: AlarmRepeatRule;
   snoozeMinutes?: number;
   existingAlarmId?: number;
@@ -297,15 +298,37 @@ export function isWithinQuietHours(
 }
 
 /**
- * Computes effective playback sound & volume respecting Default Preferences & Quiet Hours.
+ * Resolves a per-alarm volume percentage (0–100) with fallback to preferences / default (80%).
+ */
+export function resolveAlarmVolumePct(
+  alarmVolume: number | null | undefined,
+  fallbackVolumePct?: number | null
+): number {
+  if (alarmVolume !== null && alarmVolume !== undefined && Number.isFinite(Number(alarmVolume))) {
+    return Math.max(0, Math.min(100, Math.round(Number(alarmVolume))));
+  }
+  if (
+    fallbackVolumePct !== null &&
+    fallbackVolumePct !== undefined &&
+    Number.isFinite(Number(fallbackVolumePct))
+  ) {
+    return Math.max(0, Math.min(100, Math.round(Number(fallbackVolumePct))));
+  }
+  return APP_CONFIG.alarms.defaultVolume;
+}
+
+/**
+ * Computes effective playback sound & volume respecting per-alarm volume, Default Preferences & Quiet Hours.
  */
 export function resolveEffectiveAlarmPlayback(
   alarmSoundRaw: string | null | undefined,
   prefs: AlarmPreferences,
-  nowDate: Date = new Date()
+  nowDate: Date = new Date(),
+  alarmVolumeOverride?: number | null
 ): { sound: AlarmSoundPreset; volumePct: number; quietModeApplied: QuietHoursMode | null } {
   const sound = normalizeAlarmSound(alarmSoundRaw ?? prefs.defaultSound);
-  if (sound === 'silent') {
+  const baseVolume = resolveAlarmVolumePct(alarmVolumeOverride, prefs.defaultVolumePct);
+  if (sound === 'silent' || baseVolume <= 0) {
     return { sound: 'silent', volumePct: 0, quietModeApplied: null };
   }
 
@@ -313,11 +336,11 @@ export function resolveEffectiveAlarmPlayback(
     if (prefs.quietHoursMode === 'visual-only') {
       return { sound: 'silent', volumePct: 0, quietModeApplied: 'visual-only' };
     }
-    const gentleVol = Math.max(10, Math.round(prefs.defaultVolumePct * 0.25));
+    const gentleVol = Math.max(10, Math.round(baseVolume * 0.25));
     return { sound, volumePct: gentleVol, quietModeApplied: 'gentle-low' };
   }
 
-  return { sound, volumePct: prefs.defaultVolumePct, quietModeApplied: null };
+  return { sound, volumePct: baseVolume, quietModeApplied: null };
 }
 
 /**

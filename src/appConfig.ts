@@ -752,6 +752,8 @@ export const APP_CONFIG = {
     defaultLoggedBy: 'Mum' as string,
     /** Default sound preset for newly created alarms. */
     defaultSound: 'nursery-chime' as AlarmSoundPreset,
+    /** Default volume percentage (0–100) for newly created alarms (`public.alarms."alarmVolume"`). */
+    defaultVolume: 80,
     /** Default status when creating an alarm. */
     defaultStatus: 'active' as AlarmStatus,
     /** Default repeat rule when creating an alarm. */
@@ -765,7 +767,7 @@ export const APP_CONFIG = {
     /** Default profile-level alarm preferences (synced to `appConfig` row `remark = 'alarm_settings'`). */
     defaultPreferences: {
       defaultSound: 'nursery-chime',
-      defaultVolumePct: 85,
+      defaultVolumePct: 80,
       defaultSnoozeMinutes: 5,
       quietHoursEnabled: false,
       quietHoursStart: '22:00',
