@@ -12,18 +12,23 @@ import {
   X,
 } from 'lucide-react';
 import {
-  buildAppleShortcutAlarmUrl,
+  buildAppleShortcutCreateUrl,
+  buildAppleShortcutRunUrl,
+  buildNativeDeviceAlarmUrl,
   detectDevicePlatform,
   formatTimeHHMM,
+  loadAppleShortcutConfig,
   loadScheduledAlarms,
   playAlarmChime,
   removeScheduledAlarm,
   resolveUpcomingAlarmDate,
+  saveAppleShortcutConfig,
   subscribeAlarmPrompt,
   subscribeScheduledAlarms,
   unlockAlarmAudio,
   upsertScheduledAlarm,
   type AlarmRequest,
+  type AppleShortcutConfig,
   type ScheduledAlarm,
 } from '../../utils/alarmTrigger';
 
@@ -43,8 +48,15 @@ export const AlarmModalManager: React.FC = () => {
   const [labelInput, setLabelInput] = useState<string>('');
   const [copiedTime, setCopiedTime] = useState<boolean>(false);
   const [showShortcutGuide, setShowShortcutGuide] = useState<boolean>(false);
-  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | 'unsupported'>(() =>
-    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
+  const [shortcutCfg, setShortcutCfg] = useState<AppleShortcutConfig>(() =>
+    loadAppleShortcutConfig()
+  );
+  const [notificationPermission, setNotificationPermission] = useState<
+    NotificationPermission | 'unsupported'
+  >(() =>
+    typeof window !== 'undefined' && 'Notification' in window
+      ? Notification.permission
+      : 'unsupported'
   );
 
   const [alarms, setAlarms] = useState<ScheduledAlarm[]>(() => loadScheduledAlarms());
@@ -52,6 +64,7 @@ export const AlarmModalManager: React.FC = () => {
   const chimeIntervalRef = useRef<number | null>(null);
 
   const platform = detectDevicePlatform();
+  const isApple = platform === 'ios' || platform === 'macos';
 
   // Subscribe to open-alarm-prompt events from RoutineView / BreastfeedingView
   useEffect(() => {
@@ -73,6 +86,20 @@ export const AlarmModalManager: React.FC = () => {
     return subscribeScheduledAlarms((next) => setAlarms(next));
   }, []);
 
+  // Re-unlock Safari audio on first user interaction whenever alarms are active (e.g. after reload)
+  useEffect(() => {
+    if (alarms.length === 0) return;
+    const handleFirstInteraction = () => {
+      unlockAlarmAudio();
+    };
+    document.addEventListener('pointerdown', handleFirstInteraction, { once: true, passive: true });
+    document.addEventListener('keydown', handleFirstInteraction, { once: true, passive: true });
+    return () => {
+      document.removeEventListener('pointerdown', handleFirstInteraction);
+      document.removeEventListener('keydown', handleFirstInteraction);
+    };
+  }, [alarms.length]);
+
   // Poll every second to fire due alarms
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -81,16 +108,20 @@ export const AlarmModalManager: React.FC = () => {
       const due = currentAlarms.find((a) => a.triggerAtMs <= now);
       if (!due) return;
 
-      // Remove from pending queue so it does not re-trigger repeatedly
       removeScheduledAlarm(due.id);
       setRingingAlarm(due);
       playAlarmChime();
 
-      // Fire native OS browser notification when granted
-      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+      if (
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        Notification.permission === 'granted'
+      ) {
         try {
           new Notification(due.title, {
-            body: due.notes ? `${due.timeLabel} — ${due.notes}` : `Scheduled alarm for ${due.timeLabel}`,
+            body: due.notes
+              ? `${due.timeLabel} — ${due.notes}`
+              : `Scheduled alarm for ${due.timeLabel}`,
             tag: `baelove-alarm-${due.category}`,
             requireInteraction: true,
           });
@@ -128,6 +159,14 @@ export const AlarmModalManager: React.FC = () => {
   const existingCategoryAlarm = pendingRequest
     ? alarms.find((a) => a.category === pendingRequest.category) ?? null
     : null;
+
+  const updateShortcutCfg = (patch: Partial<AppleShortcutConfig>) => {
+    setShortcutCfg((prev) => {
+      const next = { ...prev, ...patch };
+      saveAppleShortcutConfig(next);
+      return next;
+    });
+  };
 
   const handleConfirmAlarm = () => {
     if (!pendingRequest || !timeInput) return;
@@ -192,9 +231,18 @@ export const AlarmModalManager: React.FC = () => {
     setRingingAlarm(null);
   };
 
-  const previewDate = pendingRequest && timeInput
-    ? resolveUpcomingAlarmDate(timeInput, pendingRequest.targetDate)
-    : null;
+  const previewDate =
+    pendingRequest && timeInput
+      ? resolveUpcomingAlarmDate(timeInput, pendingRequest.targetDate)
+      : null;
+
+  const cleanLabel = labelInput.trim() || pendingRequest?.title || 'Care Alarm';
+  const nativeDeviceAlarmHref = buildNativeDeviceAlarmUrl(
+    platform,
+    timeInput || '00:00',
+    cleanLabel,
+    shortcutCfg
+  );
 
   return (
     <>
@@ -251,7 +299,7 @@ export const AlarmModalManager: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        unlockAlarmAudio();
+                        // Call playAlarmChime directly inside the click gesture so Safari plays immediately
                         playAlarmChime();
                       }}
                       title="Preview alarm chime"
@@ -263,7 +311,13 @@ export const AlarmModalManager: React.FC = () => {
                   </div>
                   {previewDate && (
                     <p className="mt-1 text-[11px] text-stone-500 dark:text-stone-400">
-                      Rings {formatCountdownShort(previewDate.getTime(), Date.now())} ({previewDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })})
+                      Rings {formatCountdownShort(previewDate.getTime(), Date.now())} (
+                      {previewDate.toLocaleDateString(undefined, {
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                      })}
+                      )
                     </p>
                   )}
                 </div>
@@ -304,11 +358,11 @@ export const AlarmModalManager: React.FC = () => {
                 )}
               </div>
 
-              {/* Native OS Clock Section (Honest, platform-safe options — zero broken clock-alarm://) */}
+              {/* Native Device Alarm App Launcher */}
               <div className="pt-2.5 border-t border-stone-200/80 dark:border-stone-800 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
-                    Device Clock App
+                    Native Device Alarm
                   </span>
                   <button
                     type="button"
@@ -329,65 +383,104 @@ export const AlarmModalManager: React.FC = () => {
                   </button>
                 </div>
 
-                {platform === 'windows' && (
+                {/* Universal Open Device Alarm button (uses target="_top" so OS protocol handlers work even in iframes) */}
+                <div className="flex items-center gap-1.5">
                   <a
-                    href="ms-clock:"
+                    href={nativeDeviceAlarmHref}
+                    target="_top"
                     onClick={handleCopyAlarmText}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/80 text-xs font-semibold text-stone-800 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/80 text-xs font-semibold text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
                   >
                     <ExternalLink className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                    <span>Open Windows Clock</span>
+                    <span>Open Device Alarm</span>
                   </a>
-                )}
+                  {isApple && (
+                    <button
+                      type="button"
+                      onClick={() => setShowShortcutGuide((v) => !v)}
+                      title="Configure Apple Shortcut for Clock alarms"
+                      className="p-2 rounded-xl border border-stone-200 dark:border-stone-700 text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                    >
+                      <Info className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
 
-                {(platform === 'ios' || platform === 'macos') && (
+                {/* Apple Shortcuts configuration panel (Apple blocks direct Clock URLs; Shortcuts is Apple's official bridge) */}
+                {isApple && (
                   <div className="space-y-1.5">
-                    <div className="flex items-center gap-1.5">
-                      <a
-                        href={buildAppleShortcutAlarmUrl(timeInput)}
-                        onClick={handleCopyAlarmText}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/80 text-xs font-semibold text-stone-800 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                        <span>Create in Apple Clock (via Shortcut)</span>
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => setShowShortcutGuide((v) => !v)}
-                        title="One-time Apple Shortcut setup"
-                        className="p-2 rounded-xl border border-stone-200 dark:border-stone-700 text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                      >
-                        <Info className="w-3.5 h-3.5" />
-                      </button>
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <label className="inline-flex items-center gap-1.5 text-stone-600 dark:text-stone-300 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={shortcutCfg.isConfigured}
+                          onChange={(e) =>
+                            updateShortcutCfg({ isConfigured: e.target.checked })
+                          }
+                          className="rounded border-stone-300 dark:border-stone-600 text-sky-600 focus:ring-sky-500/40"
+                        />
+                        <span>Use my Apple Shortcut to create alarm</span>
+                      </label>
+                      {!shortcutCfg.isConfigured && (
+                        <a
+                          href={buildAppleShortcutCreateUrl()}
+                          target="_top"
+                          className="text-[11px] font-semibold text-sky-700 dark:text-sky-400 hover:underline shrink-0"
+                        >
+                          Create Shortcut
+                        </a>
+                      )}
                     </div>
+
+                    {shortcutCfg.isConfigured && (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={shortcutCfg.shortcutName}
+                          onChange={(e) =>
+                            updateShortcutCfg({ shortcutName: e.target.value })
+                          }
+                          placeholder="Set Care Alarm"
+                          aria-label="Apple Shortcut name"
+                          className="flex-1 px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 text-[11px] font-medium text-stone-800 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                        />
+                        <a
+                          href={buildAppleShortcutRunUrl(
+                            timeInput || '00:00',
+                            shortcutCfg.shortcutName
+                          )}
+                          target="_top"
+                          onClick={handleCopyAlarmText}
+                          className="px-2.5 py-1.5 rounded-lg bg-stone-800 dark:bg-stone-200 text-white dark:text-stone-900 text-[11px] font-bold hover:opacity-90 transition-opacity shrink-0"
+                        >
+                          Run
+                        </a>
+                      </div>
+                    )}
+
                     {showShortcutGuide && (
                       <div className="p-2.5 rounded-xl bg-stone-100/90 dark:bg-stone-800/70 text-[11px] text-stone-600 dark:text-stone-300 leading-relaxed space-y-1">
                         <p className="font-semibold text-stone-800 dark:text-stone-100">
-                          One-time Apple Clock setup (required by iOS/macOS):
+                          Why Shortcuts? Apple blocks websites from opening Clock directly.
                         </p>
                         <p>
-                          1. Open Apple <strong>Shortcuts</strong> → create a shortcut named{' '}
+                          1. Tap <strong>Open Device Alarm</strong> (or <strong>Create Shortcut</strong>) to open Apple Shortcuts.
+                        </p>
+                        <p>
+                          2. Name it{' '}
                           <code className="px-1 py-0.5 rounded bg-white dark:bg-stone-900 font-mono text-[10px]">
-                            Set Care Alarm
+                            {shortcutCfg.shortcutName || 'Set Care Alarm'}
                           </code>
-                          .
+                          , add <strong>Create Alarm</strong>, and set the time to{' '}
+                          <strong>Shortcut Input</strong>.
                         </p>
                         <p>
-                          2. Add action <strong>Create Alarm</strong> and set time to{' '}
-                          <strong>Shortcut Input</strong>. After that, tapping the button above opens Apple Clock directly at {timeInput}.
+                          3. Check <em>&ldquo;Use my Apple Shortcut&rdquo;</em> above — then{' '}
+                          <strong>Open Device Alarm</strong> creates the Apple Clock alarm directly at {timeInput}.
                         </p>
                       </div>
                     )}
-                    <p className="text-[10px] text-stone-400 dark:text-stone-500 leading-snug">
-                      Safari &amp; Chrome block direct access to Apple Clock from websites. Confirm above for a live browser alarm + notification, or use the Apple Shortcut link.
-                    </p>
                   </div>
-                )}
-
-                {platform === 'android' && (
-                  <p className="text-[10px] text-stone-500 dark:text-stone-400 leading-snug">
-                    Android Chrome blocks websites from opening the system Clock intent directly. Confirm above for a live alarm + notification, or tap Copy {timeInput} for your Clock app.
-                  </p>
                 )}
 
                 {notificationPermission === 'denied' && (
