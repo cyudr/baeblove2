@@ -5,6 +5,8 @@ export const ENTRIES_TABLE = APP_CONFIG.storage.tables.entries;
 export const GROWTH_TABLE = APP_CONFIG.storage.tables.growth;
 export const ROUTINE_TABLE = APP_CONFIG.storage.tables.routine;
 export const NOTES_TABLE = APP_CONFIG.storage.tables.notes;
+export const NURSING_TABLE = APP_CONFIG.storage.tables.nursing;
+export const SONGS_TABLE = APP_CONFIG.storage.tables.songs;
 
 function stripWrappingQuotes(value: string | undefined): string {
   if (!value) return '';

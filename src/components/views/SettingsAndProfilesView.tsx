@@ -15,6 +15,7 @@ import {
   getLocalTodayDateStr,
 } from '../../utils/ageCalculator';
 import { HistoryLogsView } from './HistoryLogsView';
+import { SongListSettingsTab } from './SongListSettingsTab';
 import { DeleteProfileModal } from '../modals/DeleteProfileModal';
 import { GraduateFetalModal } from '../modals/GraduateFetalModal';
 import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
@@ -30,6 +31,7 @@ import {
   Lock,
   Minus,
   Moon,
+  Music2,
   Pencil,
   Plus,
   RefreshCw,
@@ -43,7 +45,13 @@ import {
   ZoomIn,
 } from 'lucide-react';
 
-export type SettingsSubTab = 'profiles' | 'history' | 'clinical' | 'security' | 'preferences';
+export type SettingsSubTab =
+  | 'profiles'
+  | 'history'
+  | 'clinical'
+  | 'songs'
+  | 'security'
+  | 'preferences';
 
 interface SettingsAndProfilesViewProps {
   subTab: SettingsSubTab;
@@ -180,6 +188,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     { id: 'profiles', label: 'Profiles', icon: Baby },
     { id: 'history', label: 'History', icon: History },
     { id: 'clinical', label: 'Formulas & Export', icon: BookOpen },
+    { id: 'songs', label: 'Song List', icon: Music2 },
     { id: 'security', label: 'Security & Lock', icon: ShieldCheck },
     { id: 'preferences', label: 'Preferences', icon: SlidersHorizontal },
   ];
@@ -499,6 +508,11 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
             </div>
           </section>
         )}
+
+        {/* ============================================================== */}
+        {/* SUB-TAB 3B: SONG LIST & PLAYBACK CONTROLS                      */}
+        {/* ============================================================== */}
+        {subTab === 'songs' && <SongListSettingsTab />}
 
         {/* ============================================================== */}
         {/* SUB-TAB 4: SECURITY & ACCESS LOCK                              */}

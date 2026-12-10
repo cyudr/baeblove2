@@ -121,6 +121,9 @@ interface WeightProjectionResult {
   endDay: number;
   slopeGramsPerDay: number;
   channelZ: number;
+  windowDays: number;
+  windowCount: number;
+  anchorWeightKg: number;
   points: WeightProjectionPoint[];
   evaluateAtDay: (day: number) => WeightProjectionPoint | null;
 }
@@ -396,11 +399,19 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     const totalObsSpan = lastObs.day - obs[0].day;
     const startDay = lastObs.day;
     const startMonth = lastObs.month;
-    const startWeight = lastObs.weightKg;
-    const z1 = lastObs.zScore;
 
     // Project forward within the visible domain (configured via APP_CONFIG.clinical.weightProjection)
     const projCfg = APP_CONFIG.clinical.weightProjection;
+    const windowDays = projCfg.movingAverageWindowDays;
+    // Anchor on the 14-day (2-week) moving average in age-normalized WHO LMS Z-space
+    // so single-day weigh-in fluctuations do not skew the forward trajectory.
+    const windowObs = obs.filter((p) => startDay - p.day <= windowDays);
+    const effectiveWindowObs = windowObs.length > 0 ? windowObs : [lastObs];
+    const z1 =
+      effectiveWindowObs.reduce((acc, p) => acc + p.zScore, 0) / effectiveWindowObs.length;
+    const startWhoPt = interpolateWHOPoint(rawCurve, startMonth);
+    const startWeight = Math.max(0.2, weightFromWHOLMS(startWhoPt, z1));
+
     const maxForwardDays = Math.max(
       projCfg.minForwardDays,
       Math.min(
@@ -412,12 +423,17 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     if (endDay <= startDay + 0.5) return null;
 
     // Estimate child's individual tracking channel (Empirical Bayes shrinkage toward WHO population mean 0).
-    // With 1 observation, channelZ = 0 reproduces exact single-point Cole (1995): z_hat(t2) = r(t1, t2) * z1.
-    // With >= 2 longitudinal observations, channelZ smoothly reflects the child's established percentile channel.
+    // Uses the 2-week moving-average window when >= 2 measurements exist in the last 14 days,
+    // falling back to recent longitudinal checkups for sparse measurement intervals.
     let channelZ = 0;
     if (obs.length >= 2) {
       const recentObs = obs.filter((p) => startDay - p.day <= projCfg.recentLookbackDays);
-      const pool = recentObs.length >= 2 ? recentObs : obs;
+      const pool =
+        effectiveWindowObs.length >= 2
+          ? effectiveWindowObs
+          : recentObs.length >= 2
+            ? recentObs
+            : obs;
       let weightedZ = 0;
       let sumW = 0;
       for (const p of pool) {
@@ -437,7 +453,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       const targetMonth = clampedDay / DAYS_PER_MONTH;
 
       // Cole (1995) conditional expectation and conditional standard error in WHO LMS Z-space:
-      // z_hat(t2 | t1) = channelZ + r(t1, t2) * (z1 - channelZ)
+      // z_hat(t2 | t1) = channelZ + r(t1, t2) * (z1 - channelZ), where z1 is the 14-day moving average Z-score
       // SE_z(t2 | t1)  = sqrt(1 - r(t1, t2)^2)
       const r = coleWeightCorrelation(startMonth, targetMonth);
       const zHat = channelZ + r * (z1 - channelZ);
@@ -476,6 +492,9 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       endDay,
       slopeGramsPerDay: Math.round(avgSlopeKgPerDay * 1000),
       channelZ: Number(channelZ.toFixed(2)),
+      windowDays,
+      windowCount: effectiveWindowObs.length,
+      anchorWeightKg: startWeight,
       points,
       evaluateAtDay,
     };
@@ -1164,7 +1183,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
             <button
               type="button"
               onClick={() => setShowProjection((prev) => !prev)}
-              title={`Toggle Cole (1995) Conditional WHO LMS weight projection & ±1 SE zone (~${weightProjection.slopeGramsPerDay >= 0 ? '+' : ''}${weightProjection.slopeGramsPerDay} g/day expected)`}
+              title={`Toggle Cole (1995) Conditional WHO LMS weight projection & ±1 SE zone (${weightProjection.windowDays}-day moving avg across ${weightProjection.windowCount} reading${weightProjection.windowCount === 1 ? '' : 's'}, ~${weightProjection.slopeGramsPerDay >= 0 ? '+' : ''}${weightProjection.slopeGramsPerDay} g/day expected)`}
               className={`p-1.5 text-xs rounded-xl border flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs ${
                 showProjection
                   ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-300 dark:border-indigo-800 text-indigo-900 dark:text-indigo-300 font-semibold'
@@ -1579,10 +1598,10 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               <circle
                 cx={projectionPaths.endX}
                 cy={projectionPaths.endY}
-                r="3.2"
+                r="2.4"
                 fill={isDark ? '#1c1917' : '#ffffff'}
                 stroke={isDark ? '#818cf8' : '#4f46e5'}
-                strokeWidth="2"
+                strokeWidth="1.5"
               />
             </g>
           )}
@@ -1593,7 +1612,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               d={userPath}
               fill="none"
               stroke={isDark ? '#2dd4bf' : '#0f766e'}
-              strokeWidth="2.75"
+              strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
@@ -1662,22 +1681,24 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                   })
                 }
               >
+                {/* Invisible comfortable hit target */}
+                <circle cx={m.x} cy={m.y} r={9} fill="transparent" />
                 {/* Subtle halo */}
                 <circle
                   cx={m.x}
                   cy={m.y}
-                  r={isHovered ? 8 : 6}
+                  r={isHovered ? 5.5 : 3.8}
                   fill={isDark ? '#2dd4bf' : '#0f766e'}
-                  opacity={isHovered ? 0.25 : 0.16}
+                  opacity={isHovered ? 0.24 : 0.14}
                 />
                 {/* Solid core */}
                 <circle
                   cx={m.x}
                   cy={m.y}
-                  r={isHovered ? 5 : 4}
+                  r={isHovered ? 3.5 : 2.3}
                   fill={isDark ? '#2dd4bf' : '#0f766e'}
                   stroke={isDark ? '#1c1917' : '#ffffff'}
-                  strokeWidth="2"
+                  strokeWidth="1.25"
                 />
               </g>
             );
@@ -1735,9 +1756,9 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
           </div>
           {projectionPaths && (
             <>
-              <div className="flex items-center gap-1.5" title="Cole (1995) Conditional WHO LMS Weight Projection (Arch Dis Child 73:8–16)">
+              <div className="flex items-center gap-1.5" title="Cole (1995) Conditional WHO LMS Weight Projection anchored on the last 14 days moving average (Arch Dis Child 73:8–16)">
                 <span className="w-3.5 border-t-2 border-dashed border-indigo-600 dark:border-indigo-400"></span>
-                <span className="text-stone-600 dark:text-stone-300">Weight Projection (Cole LMS)</span>
+                <span className="text-stone-600 dark:text-stone-300">Weight Projection (14d MA · Cole LMS)</span>
               </div>
               <div className="flex items-center gap-1.5" title="Conditional ±1 Standard Error zone: SE_z = √(1 − r²)">
                 <span className="w-3 h-2 bg-indigo-500/20 rounded-xs border border-dotted border-indigo-500/70 dark:border-indigo-400/70"></span>

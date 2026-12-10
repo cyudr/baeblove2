@@ -15,6 +15,7 @@ import type {
   MilkStashItem,
   BreastfeedingScheduleSettings,
   MilkFreshnessConfig,
+  SongPlayerSettings,
 } from '../types';
 
 export type EntryType =
@@ -34,7 +35,8 @@ export type SettingKey =
   | 'formula_settings'
   | 'active_profile'
   | 'breastfeeding_schedule'
-  | 'breastfeeding_freshness';
+  | 'breastfeeding_freshness'
+  | 'song_player_settings';
 
 export interface EntryRow {
   id: string;
@@ -56,6 +58,7 @@ export interface SettingPayload {
     | FormulaSettings
     | BreastfeedingScheduleSettings
     | MilkFreshnessConfig
+    | SongPlayerSettings
     | string;
 }
 
@@ -523,6 +526,7 @@ export function toSettingRow(
     | FormulaSettings
     | BreastfeedingScheduleSettings
     | MilkFreshnessConfig
+    | SongPlayerSettings
     | string,
   profileName?: string | null,
   loggedBy?: string | null

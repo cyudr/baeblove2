@@ -18,9 +18,17 @@
  *   7. Clinical, Temperature & Fetal   (`APP_CONFIG.clinical`)
  *   8. Charts, Zoom & Responsive Sizing(`APP_CONFIG.charts`)
  *   9. AI Assistant & Mass Import      (`APP_CONFIG.ai`)
+ *  10. Lullaby & Song List Player      (`APP_CONFIG.songs`)
  */
 
-import type { FormulaSettings, MilkFreshnessConfig, ThemePreference, UnitSystem } from './types';
+import type {
+  FormulaSettings,
+  MilkFreshnessConfig,
+  SongLoopMode,
+  SongPlayerSettings,
+  ThemePreference,
+  UnitSystem,
+} from './types';
 
 // ----------------------------------------------------------------------------
 // Shared Configuration Types
@@ -173,6 +181,8 @@ export const APP_CONFIG = {
       growth: 'growth' as const,
       routine: 'routine' as const,
       notes: 'notes' as const,
+      nursing: 'nursing' as const,
+      songs: 'songs' as const,
     },
     /** Maximum rows fetched per PostgREST paginated range request. */
     pageSize: 1000,
@@ -498,11 +508,13 @@ export const APP_CONFIG = {
 
     /**
      * Cole (1995) Conditional WHO 2006 LMS weight-projection parameters
-     * (`InteractiveGrowthChart`): r(t1, t2) = [(t1 + t0) / (t2 + t0)]^k.
+     * (`InteractiveGrowthChart`): r(t1, t2) = [(t1 + t0) / (t2 + t0)]^k,
+     * anchored on the 14-day (2-week) moving average Z-score.
      */
     weightProjection: {
       coleLogAgeOffsetMonths: 1.0,
       coleAutocorrDecayK: 0.42,
+      movingAverageWindowDays: 14,
       minForwardDays: 21,
       maxForwardDays: 180,
       defaultForwardDays: 45,
@@ -686,5 +698,36 @@ export const APP_CONFIG = {
         'Is feeding intake aligning well with recent weight gain?',
       ],
     },
+  },
+
+  // ==========================================================================
+  // 10. LULLABY & SONG LIST PLAYER (`public.songs`)
+  // ==========================================================================
+  songs: {
+    /** Maximum number of saved songs allowed in the Song List. */
+    maxSongs: 10,
+    /** Default caregiver / logger name when adding a song. */
+    defaultLoggedBy: 'Mum' as string,
+    /** Supported playback speed options (YouTube IFrame API & HTML5 Audio compatible). */
+    playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const,
+    /** Optional sleep timer presets in minutes (0 = Off). */
+    sleepTimerPresetsMin: [0, 15, 30, 45, 60] as const,
+    /** Loop mode choices. */
+    loopModes: [
+      { value: 'off' as SongLoopMode, label: 'No Loop' },
+      { value: 'one' as SongLoopMode, label: 'Loop One' },
+      { value: 'all' as SongLoopMode, label: 'Loop All' },
+    ] as const,
+    /** Default playback settings (cached in browser & synced in entries). */
+    defaultPlayerSettings: {
+      loopMode: 'one',
+      playbackRate: 1,
+      volume: 80,
+      muted: false,
+      shuffle: false,
+      autoNext: true,
+      sleepTimerMin: 0,
+      selectedSongId: null,
+    } as SongPlayerSettings,
   },
 } as const;

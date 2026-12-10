@@ -1177,7 +1177,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
                   d={linePath}
                   fill="none"
                   stroke={strokeHex}
-                  strokeWidth={2.25}
+                  strokeWidth={1.75}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -1269,21 +1269,21 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
                     setHoveredPoint(p);
                   }}
                 >
-                  <circle cx={p.x} cy={p.y} r={10} fill="transparent" />
+                  <circle cx={p.x} cy={p.y} r={9} fill="transparent" />
                   <circle
                     cx={p.x}
                     cy={p.y}
-                    r={isHovered ? 7.5 : 5.5}
+                    r={isHovered ? 5 : 3.4}
                     fill={strokeHex}
-                    opacity={isHovered ? 0.25 : 0.16}
+                    opacity={isHovered ? 0.24 : 0.14}
                   />
                   <circle
                     cx={p.x}
                     cy={p.y}
-                    r={isHovered ? 4.6 : 3.4}
+                    r={isHovered ? 3.2 : 2.1}
                     fill={strokeHex}
                     stroke={isDark ? '#1c1917' : '#ffffff'}
-                    strokeWidth={1.8}
+                    strokeWidth={1.2}
                   />
                 </g>
               );
@@ -2164,7 +2164,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
                   d={linePath}
                   fill="none"
                   stroke={strokeHex}
-                  strokeWidth={2.25}
+                  strokeWidth={1.75}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -2256,21 +2256,21 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
                     setHoveredPoint(p);
                   }}
                 >
-                  <circle cx={p.x} cy={p.y} r={10} fill="transparent" />
+                  <circle cx={p.x} cy={p.y} r={9} fill="transparent" />
                   <circle
                     cx={p.x}
                     cy={p.y}
-                    r={isHovered ? 7.5 : 5.5}
+                    r={isHovered ? 5 : 3.4}
                     fill={strokeHex}
-                    opacity={isHovered ? 0.25 : 0.16}
+                    opacity={isHovered ? 0.24 : 0.14}
                   />
                   <circle
                     cx={p.x}
                     cy={p.y}
-                    r={isHovered ? 4.6 : 3.4}
+                    r={isHovered ? 3.2 : 2.1}
                     fill={strokeHex}
                     stroke={isDark ? '#1c1917' : '#ffffff'}
-                    strokeWidth={1.8}
+                    strokeWidth={1.2}
                   />
                 </g>
               );
@@ -2937,7 +2937,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
                   d={linePath}
                   fill="none"
                   stroke={amberStroke}
-                  strokeWidth={2.25}
+                  strokeWidth={1.75}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -3032,21 +3032,21 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
                     setHoveredPoint(p);
                   }}
                 >
-                  <circle cx={p.x} cy={p.y} r={10} fill="transparent" />
+                  <circle cx={p.x} cy={p.y} r={9} fill="transparent" />
                   <circle
                     cx={p.x}
                     cy={p.y}
-                    r={isHovered ? 7.5 : 5.5}
+                    r={isHovered ? 5 : 3.4}
                     fill={fill}
-                    opacity={isHovered ? 0.25 : 0.16}
+                    opacity={isHovered ? 0.24 : 0.14}
                   />
                   <circle
                     cx={p.x}
                     cy={p.y}
-                    r={isHovered ? 4.6 : 3.4}
+                    r={isHovered ? 3.2 : 2.1}
                     fill={fill}
                     stroke={isDark ? '#1c1917' : '#ffffff'}
-                    strokeWidth={1.8}
+                    strokeWidth={1.2}
                   />
                 </g>
               );

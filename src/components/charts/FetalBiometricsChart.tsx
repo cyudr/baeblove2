@@ -1059,7 +1059,7 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
               d={userPath}
               fill="none"
               stroke={isDark ? '#fbbf24' : '#b45309'}
-              strokeWidth="2.5"
+              strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
@@ -1128,20 +1128,21 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
                   })
                 }
               >
+                <circle cx={m.x} cy={m.y} r={9} fill="transparent" />
                 <circle
                   cx={m.x}
                   cy={m.y}
-                  r={isHovered ? 9 : 6}
+                  r={isHovered ? 5.5 : 3.8}
                   fill={isDark ? '#fbbf24' : '#b45309'}
-                  opacity={isHovered ? 0.28 : 0.18}
+                  opacity={isHovered ? 0.24 : 0.14}
                 />
                 <circle
                   cx={m.x}
                   cy={m.y}
-                  r={isHovered ? 5.5 : 4}
+                  r={isHovered ? 3.5 : 2.3}
                   fill={isDark ? '#fbbf24' : '#b45309'}
                   stroke={isDark ? '#1c1917' : '#ffffff'}
-                  strokeWidth="2"
+                  strokeWidth="1.25"
                 />
               </g>
             );

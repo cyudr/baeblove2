@@ -28,6 +28,13 @@ import {
   RotateCcw,
   Settings,
   ZoomIn,
+  Music2,
+  Play,
+  Pause,
+  Repeat,
+  Repeat1,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { DeleteProfileModal } from '../modals/DeleteProfileModal';
 import { GraduateFetalModal } from '../modals/GraduateFetalModal';
@@ -66,12 +73,20 @@ export const Navbar: React.FC<NavbarProps> = ({
     displayZoom,
     updateDisplayZoom,
     resetDisplayZoom,
+    activeSongs,
+    currentSong,
+    isSongPlaying,
+    songPlayerSettings,
+    updateSongPlayerSettings,
+    selectSong,
+    togglePlayCurrentSong,
   } = useApp();
 
   const isRefreshing = isEntriesLoading || isCareTablesLoading;
 
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [settingsDropdownOpen, setSettingsDropdownOpen] = useState(false);
+  const [songDropdownOpen, setSongDropdownOpen] = useState(false);
   const [zoomTarget, setZoomTarget] = useState<DisplayZoomTarget>('overall');
 
   const activeZoomPct =
@@ -102,16 +117,17 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [babyProfileForHistory, setBabyProfileForHistory] = useState<ChildProfile | null>(null);
 
   useEffect(() => {
-    if (!profileDropdownOpen && !settingsDropdownOpen) return;
+    if (!profileDropdownOpen && !settingsDropdownOpen && !songDropdownOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setProfileDropdownOpen(false);
         setSettingsDropdownOpen(false);
+        setSongDropdownOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [profileDropdownOpen, settingsDropdownOpen]);
+  }, [profileDropdownOpen, settingsDropdownOpen, songDropdownOpen]);
 
   const settingsSubTabItems: Array<{
     id: SettingsSubTab;
@@ -136,6 +152,12 @@ export const Navbar: React.FC<NavbarProps> = ({
       label: 'Formulas & Export',
       description: 'Sources, reports & backup',
       icon: BookOpen,
+    },
+    {
+      id: 'songs',
+      label: 'Song List',
+      description: `${activeSongs.length}/${APP_CONFIG.songs.maxSongs} songs · Loop & speed`,
+      icon: Music2,
     },
     {
       id: 'security',
@@ -185,6 +207,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               onClick={() => {
                 setSettingsDropdownOpen(false);
+                setSongDropdownOpen(false);
                 setProfileDropdownOpen(!profileDropdownOpen);
               }}
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-stone-200 dark:border-stone-700 hover:border-emerald-400 dark:hover:border-emerald-600 bg-stone-50/90 dark:bg-stone-800/90 text-xs font-semibold text-stone-800 dark:text-stone-200 transition-all shadow-2xs hover:bg-stone-100 dark:hover:bg-stone-700/80"
@@ -376,12 +399,240 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Right: Decluttered Action Controls */}
         <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* Top Bar Song Player: Play/Pause Button + Song Selection Dropdown */}
+          <div className="relative flex items-center rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 shadow-2xs h-8">
+            <button
+              type="button"
+              onClick={() => {
+                if (!currentSong) {
+                  setSongDropdownOpen(false);
+                  onSelectSettingsSubTab('songs');
+                  return;
+                }
+                togglePlayCurrentSong();
+              }}
+              title={
+                currentSong
+                  ? `${isSongPlaying ? 'Pause' : 'Play'} "${currentSong.songName || 'Song'}" (${songPlayerSettings.playbackRate}× · ${
+                      songPlayerSettings.loopMode === 'one'
+                        ? 'Loop One'
+                        : songPlayerSettings.loopMode === 'all'
+                          ? 'Loop All'
+                          : 'No Loop'
+                    })`
+                  : 'Add songs in Settings → Song List'
+              }
+              aria-label={isSongPlaying ? 'Pause song' : 'Play song'}
+              className={`h-full px-2 flex items-center justify-center rounded-l-[11px] transition-colors cursor-pointer ${
+                isSongPlaying
+                  ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-stone-950'
+                  : 'text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-stone-700'
+              }`}
+            >
+              {isSongPlaying ? (
+                <Pause className="w-3.5 h-3.5 fill-current" />
+              ) : (
+                <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+              )}
+            </button>
+
+            <div className="w-px h-4 bg-stone-200 dark:bg-stone-700" />
+
+            <button
+              type="button"
+              onClick={() => {
+                setProfileDropdownOpen(false);
+                setSettingsDropdownOpen(false);
+                setSongDropdownOpen((prev) => !prev);
+              }}
+              aria-label="Select song"
+              aria-expanded={songDropdownOpen}
+              aria-haspopup="menu"
+              title="Select song & quick playback settings"
+              className="h-full px-2 flex items-center gap-1 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 rounded-r-[11px] transition-colors cursor-pointer"
+            >
+              <Music2
+                className={`w-3 h-3 shrink-0 ${
+                  isSongPlaying
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-stone-400 dark:text-stone-500'
+                }`}
+              />
+              <span className="max-w-[64px] sm:max-w-[105px] truncate">
+                {currentSong?.songName || 'Songs'}
+              </span>
+              <ChevronDown
+                className={`w-3 h-3 text-stone-400 shrink-0 transition-transform duration-150 ${
+                  songDropdownOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {songDropdownOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-10"
+                  onClick={() => setSongDropdownOpen(false)}
+                />
+                <div
+                  role="menu"
+                  aria-label="Song selection list"
+                  className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-stone-800 rounded-2xl shadow-xl border border-stone-200 dark:border-stone-700 p-2 z-20 animate-in fade-in zoom-in-95 duration-150"
+                >
+                  <div className="px-2.5 pt-1 pb-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+                    <span>Song List</span>
+                    <span className="font-mono tabular-nums">
+                      {activeSongs.length}/{APP_CONFIG.songs.maxSongs}
+                    </span>
+                  </div>
+
+                  {activeSongs.length === 0 ? (
+                    <div className="px-2.5 py-3 text-center space-y-2">
+                      <p className="text-xs text-stone-500 dark:text-stone-400">
+                        No songs added yet.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSongDropdownOpen(false);
+                          onSelectSettingsSubTab('songs');
+                        }}
+                        className="w-full px-3 py-1.5 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-bold cursor-pointer"
+                      >
+                        Add Songs in Settings
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="max-h-56 overflow-y-auto space-y-1">
+                        {activeSongs.map((song, index) => {
+                          const isSelected = currentSong?.id === song.id;
+                          const isPlayingThis = isSelected && isSongPlaying;
+                          return (
+                            <button
+                              key={song.id}
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                if (isSelected) {
+                                  togglePlayCurrentSong();
+                                } else {
+                                  selectSong(song.id, true);
+                                }
+                                setSongDropdownOpen(false);
+                              }}
+                              className={`w-full px-2.5 py-1.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                isSelected
+                                  ? 'bg-emerald-50/80 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-stone-900 dark:text-white font-bold'
+                                  : 'bg-stone-50/50 dark:bg-stone-900/40 border-transparent text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700/70'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="text-[10px] font-mono text-stone-400 tabular-nums shrink-0">
+                                  {index + 1}.
+                                </span>
+                                <span className="text-xs truncate">
+                                  {song.songName || 'Untitled Song'}
+                                </span>
+                              </div>
+                              {isPlayingThis ? (
+                                <Pause className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 fill-current shrink-0" />
+                              ) : isSelected ? (
+                                <Play className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 fill-current shrink-0" />
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Quick Playback Controls */}
+                      <div className="mt-2 pt-2 border-t border-stone-200/80 dark:border-stone-700/80 flex items-center justify-between gap-1 px-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const order = ['off', 'one', 'all'] as const;
+                            const next =
+                              order[(order.indexOf(songPlayerSettings.loopMode) + 1) % order.length];
+                            updateSongPlayerSettings({ loopMode: next });
+                          }}
+                          title="Cycle loop mode (Off / Loop One / Loop All)"
+                          className="px-2 py-1 rounded-lg text-[10px] font-bold border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 flex items-center gap-1 cursor-pointer"
+                        >
+                          {songPlayerSettings.loopMode === 'one' ? (
+                            <Repeat1 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                          ) : (
+                            <Repeat
+                              className={`w-3 h-3 ${
+                                songPlayerSettings.loopMode === 'all'
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-stone-400'
+                              }`}
+                            />
+                          )}
+                          <span>
+                            {songPlayerSettings.loopMode === 'one'
+                              ? '1'
+                              : songPlayerSettings.loopMode === 'all'
+                                ? 'All'
+                                : 'Off'}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const rates = [0.75, 1, 1.25, 1.5] as const;
+                            const idx = rates.indexOf(
+                              songPlayerSettings.playbackRate as (typeof rates)[number]
+                            );
+                            const next = rates[(idx + 1) % rates.length];
+                            updateSongPlayerSettings({ playbackRate: next });
+                          }}
+                          title="Cycle playback speed"
+                          className="px-2 py-1 rounded-lg text-[10px] font-bold font-mono tabular-nums border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 cursor-pointer"
+                        >
+                          {songPlayerSettings.playbackRate}×
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateSongPlayerSettings({ muted: !songPlayerSettings.muted })
+                          }
+                          title={songPlayerSettings.muted ? 'Unmute' : 'Mute'}
+                          className="p-1.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 cursor-pointer"
+                        >
+                          {songPlayerSettings.muted ? (
+                            <VolumeX className="w-3 h-3 text-rose-500" />
+                          ) : (
+                            <Volume2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSongDropdownOpen(false);
+                            onSelectSettingsSubTab('songs');
+                          }}
+                          className="px-2 py-1 rounded-lg text-[10px] font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer"
+                        >
+                          Manage
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+
           {/* Global Refresh Button */}
           <button
             type="button"
             onClick={() => void refreshAllData()}
             disabled={isRefreshing}
-            title="Refresh all profile, growth, routine, and notes data from Supabase"
+            title="Refresh all profile, growth, routine, nursing, songs, and notes data from Supabase"
             aria-label="Refresh all data"
             className="flex items-center justify-center gap-1 w-8 lg:w-auto lg:px-2.5 h-8 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:text-emerald-800 dark:hover:text-emerald-300 bg-stone-50 dark:bg-stone-800 hover:bg-emerald-50 dark:hover:bg-stone-700 rounded-xl border border-stone-200 dark:border-stone-700 transition-colors cursor-pointer shadow-2xs disabled:opacity-60"
           >
@@ -417,6 +668,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={() => {
                 setProfileDropdownOpen(false);
+                setSongDropdownOpen(false);
                 setSettingsDropdownOpen((prev) => !prev);
               }}
               title="Settings & Profiles"

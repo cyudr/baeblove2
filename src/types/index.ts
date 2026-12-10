@@ -273,6 +273,93 @@ export interface BreastfeedingSession {
   loggedBy?: string;
   notes?: string;
   createdAt?: string;
+  /** Numeric primary key when persisted in dedicated `public.nursing` table. */
+  dbId?: number;
+  /** Source table indicator for backward compatibility with legacy `entries` sessions. */
+  storageSource?: 'nursing' | 'entries';
+}
+
+/**
+ * Matches Supabase Postgres table: public."nursing"
+ * `profile_id` is int8 linking to the active profile's numeric ID;
+ * `name` is the person logging the session; `remark` is optional notes.
+ */
+export interface NursingRecord {
+  id: number;
+  created_at: string;
+  remark: string | null;
+  date: string | null;
+  time: string | null;
+  name: string | null;
+  profile_id: number | null;
+  sessionType: string | null;
+  method: string | null;
+  side: string | null;
+  durationMin: number | null;
+  leftDurationMin: number | null;
+  rightDurationMin: number | null;
+  volumeMl: number | null;
+  leftVolumeMl: number | null;
+  rightVolumeMl: number | null;
+  storageLocation: string | null;
+  stashItemId: string | null;
+  comfortLevel: string | null;
+}
+
+export interface NewNursingRecordInput {
+  remark?: string | null;
+  date?: string | null;
+  time?: string | null;
+  name?: string | null;
+  profile_id?: string | number | null;
+  sessionType?: string | null;
+  method?: string | null;
+  side?: string | null;
+  durationMin?: number | null;
+  leftDurationMin?: number | null;
+  rightDurationMin?: number | null;
+  volumeMl?: number | null;
+  leftVolumeMl?: number | null;
+  rightVolumeMl?: number | null;
+  storageLocation?: string | null;
+  stashItemId?: string | null;
+  comfortLevel?: string | null;
+}
+
+/**
+ * Matches Supabase Postgres table: public."songs"
+ * `profile_id` is int8 linking to the active profile's numeric ID;
+ * `name` is the person who added the song; `songName` is the display title; `songURL` is the playable URL.
+ */
+export interface SongRecord {
+  id: number;
+  created_at: string;
+  name: string | null;
+  songName: string | null;
+  songURL: string | null;
+  remark: string | null;
+  profile_id: number | null;
+}
+
+export interface NewSongRecordInput {
+  name?: string | null;
+  songName?: string | null;
+  songURL?: string | null;
+  remark?: string | null;
+  profile_id?: string | number | null;
+}
+
+export type SongLoopMode = 'off' | 'one' | 'all';
+
+export interface SongPlayerSettings {
+  loopMode: SongLoopMode;
+  playbackRate: number;
+  volume: number; // 0-100
+  muted: boolean;
+  shuffle: boolean;
+  autoNext: boolean;
+  sleepTimerMin: number; // 0 = off
+  selectedSongId: number | null;
 }
 
 export interface MilkStashMovement {
@@ -362,4 +449,5 @@ export interface BrowserPreferencesCache {
   themePreference: ThemePreference;
   displayZoom: DisplayZoomSettings;
   autoRefresh: AutoRefreshSettings;
+  songPlayer?: SongPlayerSettings;
 }

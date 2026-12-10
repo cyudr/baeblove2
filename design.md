@@ -23,11 +23,11 @@
   5. `Stages & Milestones` — Developmental stages, milestone checklists, and milestone completion records.
 - **Top-Right Utility Controls**:
   - **Active Profile Switcher**: Instant toggle between pregnancy (`fetal`) and child (`baby`) profiles.
-  - **Quick Action Triggers**: Formula/Reference Guide, Ask Gemini AI, Mass Import, Love Notes.
+  - **Top-Bar Song Player & Song Dropdown**: Compact one-tap **Play / Pause** button paired with a **Song Selection Dropdown** showing saved song names (up to 10 from `public.songs`), active playing indicator, quick Loop/Speed/Mute toggles, and a direct shortcut to `Settings → Song List`. Audio stays alive via a global persistent player while switching tabs.
+  - **Refresh & Theme Toggle**: Manual Supabase sync button and quick Light/Dark theme override.
   - **Settings Dropdown**:
-    - Direct sub-tab shortcuts into the consolidated `Settings & Profiles` view (`Overview`, `Preferences`, `Profiles`, `History`, `Settings`).
+    - Direct sub-tab shortcuts into the consolidated `Settings & Profiles` view (`Profiles`, `History`, `Formulas & Export`, `Song List`, `Security & Lock`, `Preferences`).
     - Inline **Percent Zoom (%)** control with target selector (`Overall`, `Word`, `Figure`), `-` / `+` 5% step buttons, live percentage readout, and `100%` reset.
-    - Quick Light/Dark theme toggle and sync status.
 
 ---
 
@@ -48,7 +48,7 @@
 - **Concise Header Card**: Focused profile & quick-log bar (interpretation text removed for visual clarity).
 - **Primary Interactive Growth Chart (`InteractiveGrowthChart` / `FetalBiometricsChart`)**:
   - Dynamically scales to 100% of viewing width (`APP_CONFIG.charts.responsive.growthMain` / `fetalMain`).
-  - Baby mode plots WHO 2006 3rd–97th and 15th–85th percentile bands, 50th median, exact logged points, hover/touch scrubber, pinch/wheel zoom, and **Cole (1995) conditional weight projection** (`APP_CONFIG.clinical.weightProjection`).
+  - Baby mode plots WHO 2006 3rd–97th and 15th–85th percentile bands, 50th median, exact logged points, hover/touch scrubber, pinch/wheel zoom, and **14-day moving-average Cole (1995) conditional weight projection** (`APP_CONFIG.clinical.weightProjection`).
 - **Always-2×2 Vitals & Biometrics Chart Grid (`GrowthSecondaryCharts`)**:
   - Permanently structured as a **2×2 grid** (`grid-cols-2`) that dynamically fits viewing width across mobile, tablet, and desktop.
   - **Card Order (Temperature First)**:
@@ -103,7 +103,10 @@ Harmonized visually with the Routine tab's rounded card surfaces, pill toggles, 
   - Both **Milk Stash Inventory** and **Logged Nursing Sessions** default to the **last 5 rows** (`APP_CONFIG.ui.foldedLogPreviewCount = 5`) and expand on click.
 
 ### 3.5 Settings & Profiles (`SettingsAndProfilesView`)
-- Consolidated 5-sub-tab hub (`Profiles`, `History`, `Formulas & Export`, `Security & Lock`, `Preferences`).
+- Consolidated 6-sub-tab hub (`Profiles`, `History`, `Formulas & Export`, `Song List`, `Security & Lock`, `Preferences`).
+- **Song List Sub-Tab (`SongListSettingsTab`)**:
+  - Manage up to **10 custom songs** (`APP_CONFIG.songs.maxSongs = 10`) stored in Supabase `public.songs`, each with custom **Song Name**, **Song URL** (YouTube, YouTube Music, direct MP3/WAV/OGG/M4A audio links, Spotify, SoundCloud, Vimeo), **Added By** (default `Mum`), and optional **Remark**.
+  - **Playback Settings & Controls**: **Now Playing** transport (Play/Pause, Previous, Next, Stop, Show/Hide embed preview), **Looping** (`No Loop`, `Loop One`, `Loop All`), **Playback Speed** (`0.5×`–`2×`), **Volume Slider & Mute**, **Shuffle**, **Auto-Next**, and **Sleep Timer** (`Off`, `15m`, `30m`, `45m`, `60m`) with live countdown and **Reset Controls**.
 - **Preferences Sub-Tab** (all settings persisted to browser cache `localStorage` + cookie, with a top-level **Reset Defaults** button):
   - **Measurement Units** toggle (`Metric` kg/cm/°C vs `Imperial` lb/in/°F).
   - **Appearance** selector (`Auto` local-time schedule vs manual `Light` / `Dark`).
@@ -112,29 +115,117 @@ Harmonized visually with the Routine tab's rounded card surfaces, pill toggles, 
 
 ---
 
-## 4. Tabulated Feature & Datapoint Persistence Map
+## 4. Tabulated Datapoint Persistence & 1-to-1 App-to-Database Mapping
 
-### Table A — New Features & Datapoints → Database & Browser Storage Connections
+### Table A — High-Level Feature → Persistence Overview
 
-| Feature / UI Surface | New Datapoints Captured | Persistence Layer & Target | Storage Key / Table Column | Cross-Feature Links | Config Reference (`src/appConfig.ts`) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Nursing Tab — Session Logger & Live Timers** (`BreastfeedingView`) | `sessionType` (`expression` \| `latch`), `method` (`pump` \| `hand`), `side` (`left` \| `right` \| `both`), `durationMin`, `leftDurationMin`, `rightDurationMin`, `volumeMl`, `leftVolumeMl`, `rightVolumeMl`, `storageLocation`, `stashItemId`, `comfortLevel`, `date`, `time`, `loggedBy` (default `Mum`), `notes` | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime sync | `payload.__entry_type = 'breastfeeding_session'`; `payload.__entry_key = 'breastfeeding_session:<id>'`; top-level `profile_id`, `"profile name"`, `name`, `remark` | Auto-creates linked `milk_stash_item` (`stashItemId`) with `containerType` & `type_time` label when stored; optional EBM/latch sync to `public.routine` | `APP_CONFIG.breastfeeding.*`, `defaultLoggedBy`, `APP_CONFIG.ui.foldedLogPreviewCount` |
-| **Nursing Tab — Milk Stash Inventory & Movements** (`BreastfeedingView`) | `expressedDate`, `expressedTime`, `initialVolumeMl`, `remainingVolumeMl`, `containerCount`, `containerType` (`storage-bag` \| `bottle` \| `glass-jar` \| `silicone-pouch` \| `cube-tray` \| `other`), `containerLabel` (default `type_time`, overridable), `location` (`room` \| `fridge` \| `freezer` \| `deep-freezer`), `status` (`available` \| `thawing` \| `used` \| `discarded`), `thawedAt`, `lastMovedAt`, `movementHistory[]` (`fromLocation`, `toLocation`, `movedAt`, `loggedBy`), `usedAt`, `sourceSessionId`, `sourceMethod`, `loggedBy` (default `Mum`), `notes` | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime sync | `payload.__entry_type = 'milk_stash_item'`; `payload.__entry_key = 'milk_stash_item:<id>'`; top-level `profile_id`, `"profile name"`, `name`, `remark` | Links back to originating expression via `sourceSessionId`; `movementHistory` timestamps feed `computeStashFreshness`; **Use / Deduct** optionally writes an EBM feed into `public.routine` (`emb_mL`, `feeding_method`, `date`, `time`, `name`) | `APP_CONFIG.breastfeeding.containerTypes`, `defaultLoggedBy`, `defaultFreshnessConfig`, `stashLocations` |
-| **Nursing Tab — Storage Freshness Formula Config** (`BreastfeedingView`) | `calculationMode` (`cumulative_fraction` \| `movement_anchor`), `rules.{room,fridge,freezer,deep-freezer,thawedInFridge,thawedAtRoom}.{maxHours,warnHours}` | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime sync | `payload.__entry_type = 'setting'`; `payload.__entry_key = 'setting:breastfeeding_freshness'` | Drives live FIFO expiry sorting, status badges (`Fresh` / `Use Soon` / `Expired`), and 4-location limit labels across all devices | `APP_CONFIG.breastfeeding.defaultFreshnessConfig`, `storageShelfLifeHours`, `expiringSoonThresholdHours` |
-| **Nursing Tab — Expression Schedule** (`BreastfeedingView`) | `intervalHours`, `dailySessionsTarget`, `dailyVolumeTargetMl`, `preferredMethod`, `firstSessionTime` | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime sync | `payload.__entry_type = 'setting'`; `payload.__entry_key = 'setting:breastfeeding_schedule'` | Drives live next-session countdown, daily schedule slots, and Daily Goal line on `BreastfeedingTrendCharts` | `APP_CONFIG.breastfeeding.defaultSchedule`, `intervalHoursBounds`, `sessionsTargetBounds`, `volumeTargetBounds` |
-| **Settings Preferences Tab — Browser-Cached Config & Page Auto-Refresh** (`SettingsAndProfilesView`, `Navbar`, `AppContext`, `App`) | `unitSystem` (`metric` \| `imperial`), `themePreference` (`auto` \| `light` \| `dark`), `autoRefresh` (`enabled`, `intervalMinutes`, default `30` min), `displayZoom` (`overallPct`, `wordPct`, `figurePct`, `75–200%`, step `5%`), plus active tab session restore | **Browser Cache & Cookies** (`localStorage` + cookie fallback; active tab in `sessionStorage`) | `localStorage['bae_preferences_v1']` + Cookie `bae_preferences_v1` (`365d`, `SameSite=Lax`; mirrors legacy `bae_display_zoom_v1`); `sessionStorage['bae_active_tab_v1']` | Drives root font-size (`70–200%`), chart CSS zoom vars, local theme mode, automatic periodic page reloads (pausing while typing), and one-click **Reset Defaults** | `APP_CONFIG.ui.preferencesCache`, `APP_CONFIG.ui.autoRefresh`, `APP_CONFIG.ui.zoom`, `APP_CONFIG.ui.defaultThemePreference` |
-| **Dynamic Fit-to-Width Charts & 2×2 Vitals Grid** (`InteractiveGrowthChart`, `FetalBiometricsChart`, `GrowthSecondaryCharts`, `RoutineTrendCharts`, `BreastfeedingTrendCharts`) | Runtime measured container width (`ResizeObserver`), effective figure zoom scale, Temperature-first 2×2 card order | **Ephemeral UI State** (computed live from DB records + `DisplayZoomSettings`) | React state in `useChartContainerWidth` | Reads live DB tables (`growth`, `routine`, `entries`) and scales dynamically with `--bae-figure-zoom` | `APP_CONFIG.charts.responsive.*`, `APP_CONFIG.clinical.temperatureC` |
+| Feature / UI Surface | Persistence Layer & Target | Storage Key / Table | Config Reference (`src/appConfig.ts`) |
+| :--- | :--- | :--- | :--- |
+| **Nursing Tab — Expression & Latching Sessions** (`BreastfeedingView`) | **Supabase Postgres** — Dedicated table `public.nursing` + Realtime (legacy `entries` rows read-compatible) | `public.nursing` | `APP_CONFIG.storage.tables.nursing`, `APP_CONFIG.breastfeeding.*` |
+| **Song List & Top-Bar Player** (`SongListSettingsTab`, `Navbar`, `GlobalSongPlayer`) | **Supabase Postgres** — Dedicated table `public.songs` + Realtime; playback controls cached in browser + synced in `entries` | `public.songs`; `setting:song_player_settings`; `localStorage['bae_preferences_v1']` | `APP_CONFIG.storage.tables.songs`, `APP_CONFIG.songs.*` |
+| **Nursing Tab — Milk Stash Inventory & Movements** (`BreastfeedingView`) | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime | `milk_stash_item:<id>` | `APP_CONFIG.breastfeeding.containerTypes`, `defaultFreshnessConfig` |
+| **Nursing Schedule & Freshness Formula Settings** (`BreastfeedingView`) | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime | `setting:breastfeeding_schedule`, `setting:breastfeeding_freshness` | `APP_CONFIG.breastfeeding.defaultSchedule`, `defaultFreshnessConfig` |
+| **Daily Growth & Vitals** (`GrowthTabView`, `GrowthSecondaryCharts`, `Overview`) | **Supabase Postgres** — Dedicated table `public.growth` + Realtime | `public.growth` | `APP_CONFIG.storage.tables.growth`, `APP_CONFIG.clinical.temperatureC` |
+| **Daily Feeding & Diaper Routine** (`RoutineView`, `RoutineTrendCharts`, `Overview`) | **Supabase Postgres** — Dedicated table `public.routine` + Realtime | `public.routine` | `APP_CONFIG.storage.tables.routine`, `APP_CONFIG.feeding.*`, `APP_CONFIG.diaper.*` |
+| **Caregiver Notes** (`HistoryLogsView`) | **Supabase Postgres** — Dedicated table `public.notes` + Realtime | `public.notes` | `APP_CONFIG.storage.tables.notes` |
+| **Profiles, Clinical Checkups, Fetal Scans, Milestones, Kicks, Love Notes** | **Supabase Postgres** (`public.entries` JSON envelope) + Realtime | `public.entries` | `APP_CONFIG.storage.tables.entries` |
+| **Browser Preferences Cache & Page Auto-Refresh** (`SettingsAndProfilesView`, `Navbar`) | **Browser Cache & Cookies** (`localStorage` + Cookie + `sessionStorage`) | `bae_preferences_v1`, `bae_active_tab_v1` | `APP_CONFIG.ui.preferencesCache`, `APP_CONFIG.ui.autoRefresh`, `APP_CONFIG.ui.zoom` |
 
-### Table B — Existing Features & Datapoints → Existing Database Connections
+---
 
-| Feature / UI Surface | Existing Datapoints | Persistence Layer & Target | Table Columns / Envelope Key | Cross-Feature Links | Config Reference (`src/appConfig.ts`) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Daily Growth & Vitals** (`GrowthTabView`, `GrowthSecondaryCharts`, `Overview`) | `date`, `time`, `daily_weight` (kg), `daily_length` (cm), `temperature` (°C), `remark`, `name` (logger) | **Supabase Postgres** — Dedicated table `public.growth` | `id`, `created_at`, `profile_id` (bigint), `date`, `time`, `daily_weight`, `daily_length`, `temperature`, `remark`, `name` | Drives Weight/Length/BMI/Temperature charts, daily weight-gain velocity, and weight-based daily milk intake targets | `APP_CONFIG.storage.tables.growth`, `APP_CONFIG.clinical.temperatureC`, `APP_CONFIG.ui.foldedLogPreviewCount` |
-| **Daily Feeding & Diaper Routine** (`RoutineView`, `RoutineTrendCharts`, `Overview`) | `date`, `time`, `emb_mL`, `formula_mL`, `feed_duration_min`, `feeding_method`, `diaper`, `diaper load`, `stool`, `name`, `remark` | **Supabase Postgres** — Dedicated table `public.routine` | `id`, `created_at`, `profile_id` (bigint), `date`, `time`, `"emb_mL"`, `"formula_mL"`, `feed_duration_min`, `feeding_method`, `diaper`, `"diaper load"`, `stool`, `name`, `remark` | Feeds Routine 2×2 Overview popups, Intake vs Target bar, Diaper hydration chart, Interval chart; receives synced EBM rows from Milk Stash | `APP_CONFIG.storage.tables.routine`, `APP_CONFIG.feeding.*`, `APP_CONFIG.diaper.*` |
-| **Care Notes** (`Notes`, `HistoryLogsView`) | `notes`, `remark`, `name` (logger), `created_at` | **Supabase Postgres** — Dedicated table `public.notes` | `id`, `created_at`, `profile_id` (bigint), `name`, `notes`, `remark` | Surfaced in History & Gemini context builder | `APP_CONFIG.storage.tables.notes`, `APP_CONFIG.ai.contextLimits.maxNotes` |
-| **Child & Pregnancy Profiles** (`ProfileSwitcher`, `SettingsAndProfilesView`) | `id`, `name`, `type` (`fetal` \| `baby`), `dateOfEvent`, `gender`, `avatarColor`, `notes`, `createdAt`, `birthWeightKg`, `birthLengthCm`, `birthHeadCircumferenceCm` | **Supabase Postgres** (`public.entries` JSON envelope) | `payload.__entry_type = 'profile'`; `payload.__entry_key = 'profile:<id>'`; numeric `entries.id` bridges `profile_id` in dedicated tables | Master parent key for all measurements, milestones, sessions, stash, growth, routine, and notes | `APP_CONFIG.storage.tables.entries` |
-| **Clinical Pediatric Checkups** (`GrowthTabView`, `HistoryLogsView`, `InteractiveGrowthChart`) | `date`, `ageInMonths`, `ageInDays`, `weightKg`, `lengthCm`, `headCircumferenceCm`, `notes`, `loggedBy` | **Supabase Postgres** (`public.entries` JSON envelope) | `payload.__entry_type = 'baby_measurement'`; `payload.__entry_key = 'baby_measurement:<id>'` | Merged with `public.growth` on WHO charts; displayed in foldable **Pediatric Checkups** card above Daily Growth Entries | `APP_CONFIG.charts.*`, `APP_CONFIG.ui.foldedLogPreviewCount` |
-| **Fetal Ultrasound Scans** (`GrowthTabView`, `FetalBiometricsChart`) | `date`, `gestationalWeeks`, `gestationalDays`, `efwGrams`, `bpdMm`, `hcMm`, `acMm`, `flMm`, `crlMm`, `notes`, `loggedBy` | **Supabase Postgres** (`public.entries` JSON envelope) | `payload.__entry_type = 'fetal_measurement'`; `payload.__entry_key = 'fetal_measurement:<id>'` | Plots Hadlock/custom EFW and biometry curves (`12–40w`) | `APP_CONFIG.clinical.fetal.*`, `APP_CONFIG.clinical.defaultFormulaSettings` |
-| **Milestones, Kicks & Love Notes** (`MilestonesView`, `Overview`, `LoveNotesModal`) | `milestoneId`/`achievedDate`/`notes`; `kicksCount`/`durationMinutes`; `author`/`message`/`emoji` | **Supabase Postgres** (`public.entries` JSON envelope) | `completed_milestone:<profileId>:<milestoneId>`, `kick_session:<id>`, `love_note:<id>` | Profile-scoped developmental progress and keepsake notes | `APP_CONFIG.ui.loveNotes`, `APP_CONFIG.clinical.fetal.kickCounterTarget` |
-| **Synced App Settings** (`SettingsAndProfilesView`, `Navbar`, `FormulaSourceModal`) | `units` (`metric` \| `imperial`), `formula_settings` (EFW/gestation/WHO config), `active_profile`, `theme` (`light` \| `dark`) | **Supabase Postgres** (`public.entries` JSON envelope) | `payload.__entry_type = 'setting'`; keys `setting:units`, `setting:formula_settings`, `setting:active_profile`, `setting:theme` | Global workspace preferences synchronized across devices via Supabase Realtime | `APP_CONFIG.ui.defaultUnitSystem`, `APP_CONFIG.ui.themeSchedule`, `APP_CONFIG.clinical.defaultFormulaSettings` |
-| **Password Gate Session** (`PasswordGate`) | Authenticated boolean token (`'true'`) | **Browser Cookie** | Cookie `bae_site_authenticated` (`30d`, `SameSite=Lax`) | Unlocks workspace when `VITE_SITE_PASSWORD` / `bae_Key` gate is enabled | `APP_CONFIG.auth.cookieName`, `APP_CONFIG.auth.sessionDurationDays` |
+### Table B — One-to-One Datapoint Name Matching (App → Database) & Data Types
+
+#### 1. Dedicated Table: `public.nursing` (`BreastfeedingSession` / `NursingRecord`)
+
+| App Datapoint Name (`BreastfeedingSession`) | App TypeScript Type | Database Table & Column (`public.nursing`) | PostgreSQL Data Type | Notes / Schema Review |
+| :--- | :--- | :--- | :--- | :--- |
+| `dbId` (UI `id = 'nursing-' + id`) | `number` (`string` in UI) | `nursing.id` | `int8` (`bigint` PK) | Auto-increment identity primary key |
+| `createdAt` | `string` (ISO timestamp) | `nursing.created_at` | `timestamptz` | Default `now()` |
+| `profileId` | `string` (bridged to numeric ID) | `nursing.profile_id` | `int8` (`bigint`) | Links to active profile's numeric `entries.id` |
+| `date` | `string` (`YYYY-MM-DD`) | `nursing.date` | `date` | Session calendar date |
+| `time` | `string` (`HH:MM`) | `nursing.time` | `time` | Session local clock time |
+| `loggedBy` | `string \| undefined` | `nursing.name` | `varchar` | Person logging (default `'Mum'`) |
+| `notes` | `string \| undefined` | `nursing.remark` | `text` | Optional free-text remark |
+| `sessionType` | `'expression' \| 'latch'` | `nursing."sessionType"` | `varchar` | Expression vs direct latching |
+| `method` | `'pump' \| 'hand' \| undefined` | `nursing.method` | `varchar` | Expression method (`null` for latch) |
+| `side` | `'left' \| 'right' \| 'both'` | `nursing.side` | `varchar` | Breast side(s) |
+| `durationMin` | `number` | `nursing."durationMin"` | `int2` (`smallint`) | Total duration in whole minutes |
+| `leftDurationMin` | `number \| undefined` | `nursing."leftDurationMin"` | `int2` (`smallint`) | Left breast duration (min) |
+| `rightDurationMin` | `number \| undefined` | `nursing."rightDurationMin"` | `int2` (`smallint`) | Right breast duration (min) |
+| `volumeMl` | `number \| undefined` | `nursing."volumeMl"` | `int2` (`smallint`) | Total expressed volume (mL) |
+| `leftVolumeMl` | `number \| undefined` | `nursing."leftVolumeMl"` | `int2` (`smallint`) | Left expressed volume (mL) |
+| `rightVolumeMl` | `number \| undefined` | `nursing."rightVolumeMl"` | `int2` (`smallint`) | Right expressed volume (mL) |
+| `storageLocation` | `'fed-fresh' \| 'room' \| 'fridge' \| 'freezer' \| 'deep-freezer'` | `nursing."storageLocation"` | `varchar` | Milk storage destination |
+| `stashItemId` | `string \| undefined` | `nursing."stashItemId"` | `varchar` | Cross-link to `milk_stash_item` in `entries` |
+| `comfortLevel` | `'comfortable' \| 'tender' \| 'engorged' \| 'clogged'` | `nursing."comfortLevel"` | `varchar` | Maternal comfort state |
+
+#### 2. Dedicated Table: `public.songs` (`SongRecord`)
+
+| App Datapoint Name (`SongRecord`) | App TypeScript Type | Database Table & Column (`public.songs`) | PostgreSQL Data Type | Notes / Schema Review |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `number` | `songs.id` | `int8` (`bigint` PK) | Auto-increment identity primary key |
+| `created_at` | `string` (ISO timestamp) | `songs.created_at` | `timestamptz` | Default `now()` |
+| `name` | `string \| null` | `songs.name` | `varchar` | Person who added the song (default `'Mum'`) |
+| `songName` | `string \| null` | `songs."songName"` | `varchar` | Custom display title shown in top-bar dropdown |
+| `songURL` | `string \| null` | `songs."songURL"` | `json` *(rec: `text`)* | Validated http(s) YouTube/YT Music/audio URL; change `json` → `text` |
+| `remark` | `string \| null` | `songs.remark` | `text` | Optional note (e.g. bedtime lullaby) |
+| `profile_id` | `number \| null` | `songs.profile_id` | `int8` (`bigint`) | Links to profile numeric ID (`null` = shared across profiles) |
+
+#### 3. Dedicated Table: `public.growth` (`GrowthRecord`)
+
+| App Datapoint Name (`GrowthRecord`) | App TypeScript Type | Database Table & Column (`public.growth`) | PostgreSQL Data Type | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `number` | `growth.id` | `int8` (`bigint` PK) | Primary key |
+| `created_at` | `string` | `growth.created_at` | `timestamptz` | Default `now()` |
+| `profile_id` | `string \| null` | `growth.profile_id` | `int8` (`bigint`) | Numeric profile ID |
+| `date` | `string \| null` | `growth.date` | `date` | Measurement date |
+| `time` | `string \| null` | `growth.time` | `time` | Measurement time |
+| `daily_weight` | `number \| null` | `growth.daily_weight` | `float4` (`real`) | Body weight in kg |
+| `daily_length` | `number \| null` | `growth.daily_length` | `float4` (`real`) | Length/height in cm |
+| `temperature` | `number \| null` | `growth.temperature` | `float4` (`real`) | Body temperature in °C |
+| `remark` | `string \| null` | `growth.remark` | `text` | Optional remark |
+| `name` | `string \| null` | `growth.name` | `varchar` | Person logging |
+
+#### 4. Dedicated Table: `public.routine` (`RoutineRecord`)
+
+| App Datapoint Name (`RoutineRecord`) | App TypeScript Type | Database Table & Column (`public.routine`) | PostgreSQL Data Type | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `number` | `routine.id` | `int8` (`bigint` PK) | Primary key |
+| `created_at` | `string` | `routine.created_at` | `timestamptz` | Default `now()` |
+| `profile_id` | `string \| null` | `routine.profile_id` | `int8` (`bigint`) | Numeric profile ID |
+| `date` | `string \| null` | `routine.date` | `date` | Event date |
+| `time` | `string \| null` | `routine.time` | `time` | Event time |
+| `emb_mL` | `number \| null` | `routine."emb_mL"` | `int4` (`integer`) | Expressed breast milk volume (mL) |
+| `formula_mL` | `number \| null` | `routine."formula_mL"` | `int4` (`integer`) | Formula volume (mL) |
+| `feed_duration_min` | `number \| null` | `routine.feed_duration_min` | `int4` (`integer`) | Feeding / latching duration (min) |
+| `feeding_method` | `string \| null` | `routine.feeding_method` | `varchar` | `bottle`, `latch`, `cup`, `stringe` |
+| `diaper` | `string \| null` | `routine.diaper` | `varchar` | `Wet`, `Dirty`, `Mixed` |
+| `'diaper load'` | `number \| null` | `routine."diaper load"` | `int2` (`smallint`) | Load multiplier (`1`, `2`, ...) |
+| `stool` | `string \| null` | `routine.stool` | `varchar` | Stool color code (`M`, `G`, `GY`, `Y`) |
+| `name` | `string \| null` | `routine.name` | `varchar` | Person logging |
+| `remark` | `string \| null` | `routine.remark` | `text` | Optional note |
+
+#### 5. Dedicated Table: `public.notes` (`NoteRecord`)
+
+| App Datapoint Name (`NoteRecord`) | App TypeScript Type | Database Table & Column (`public.notes`) | PostgreSQL Data Type | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `number` | `notes.id` | `int8` (`bigint` PK) | Primary key |
+| `created_at` | `string` | `notes.created_at` | `timestamptz` | Default `now()` |
+| `profile_id` | `number \| null` | `notes.profile_id` | `int8` (`bigint`) | Numeric profile ID |
+| `name` | `string \| null` | `notes.name` | `varchar` | Person logging |
+| `notes` | `string \| null` | `notes.notes` | `text` | Note body |
+| `remark` | `string \| null` | `notes.remark` | `text` | Additional remark |
+
+#### 6. Polymorphic Table (`public.entries`) & Browser Cache
+
+| App Datapoint / Entity | App TypeScript Type | Database / Browser Store Path | Storage Data Type | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `EntryRow.id` | `string` (hashed to `number`) | `entries.id` | `int8` (`bigint` PK) | 52-bit deterministic hash of `__entry_key` |
+| `EntryRow.profile_id` | `string \| null` | `entries.profile_id` | `text` | Logical profile ID (`''` for global settings) |
+| `EntryRow.profile_name` | `string \| null` | `entries."profile name"` | `text` | Active child/fetal profile display name |
+| `EntryRow.logged_by` | `string \| null` | `entries.name` | `text` | Person logging |
+| `EntryRow.remark` | `string \| null` | `entries.remark` | `text` | Summary note/remark |
+| `EntryRow.payload` | `ChildProfile` / `BabyMeasurement` / `FetalMeasurement` / `CompletedMilestone` / `KickSession` / `LoveNote` / `MilkStashItem` / `SettingPayload` | `entries.payload` (`{ __entry_key, __entry_type, data }`) | `json` | Holds profiles, checkups, fetal scans, milestones, kicks, love notes, milk stash batches & movements, and synced settings (`units`, `formula_settings`, `active_profile`, `theme`, `breastfeeding_schedule`, `breastfeeding_freshness`, `song_player_settings`) |
+| `EntryRow.created_at` / `updated_at` | `string` (ISO timestamp) | `entries.created_at` / `entries.updated_at` | `timestamptz` | Record timestamps |
+| `BrowserPreferencesCache` (`unitSystem`, `themePreference`, `displayZoom`, `autoRefresh`, `songPlayer`) | `BrowserPreferencesCache` | `localStorage['bae_preferences_v1']` + Cookie `bae_preferences_v1` | JSON string | Device-local preferences & song playback state (loop, speed, volume, mute, shuffle, autoNext, sleepTimerMin, selectedSongId) |
+| `isAuthenticated` | `'true'` | Cookie `bae_site_authenticated` | `string` | 30-day site password gate session |

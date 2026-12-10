@@ -121,11 +121,32 @@ async function createApp() {
     });
   }
 
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    console.error('Unhandled server error:', err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  });
+
   const server = app.listen(PORT, HOST, () => {
     console.log(`Server listening on http://${HOST}:${PORT}`);
   });
 
+  server.on('error', (err) => {
+    console.error(`Failed to bind server on http://${HOST}:${PORT}:`, err);
+    process.exit(1);
+  });
+
+  let shuttingDown = false;
   const shutdown = () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+
+    const forceExitTimer = setTimeout(() => {
+      process.exit(0);
+    }, 2000);
+    forceExitTimer.unref();
+
     server.close(() => {
       if (closeVite) {
         void closeVite().finally(() => process.exit(0));
@@ -133,6 +154,14 @@ async function createApp() {
         process.exit(0);
       }
     });
+
+    // Close open keep-alive sockets so restarts do not hang waiting for idle clients
+    if (typeof server.closeIdleConnections === 'function') {
+      server.closeIdleConnections();
+    }
+    if (typeof server.closeAllConnections === 'function') {
+      server.closeAllConnections();
+    }
   };
 
   process.on('SIGTERM', shutdown);

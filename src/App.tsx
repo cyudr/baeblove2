@@ -33,6 +33,7 @@ import { ExportReportModal } from './components/modals/ExportReportModal';
 import { AddMilestoneModal } from './components/modals/AddMilestoneModal';
 import { AddLoveNoteModal } from './components/modals/AddLoveNoteModal';
 import { FormulaSourceModal } from './components/modals/FormulaSourceModal';
+import { GlobalSongPlayer } from './components/common/GlobalSongPlayer';
 import { PasswordGate } from './components/auth/PasswordGate';
 import {
   isPasswordProtectionEnabled,
@@ -53,6 +54,7 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
     'profiles',
     'history',
     'clinical',
+    'songs',
     'security',
     'preferences',
   ]);
@@ -347,6 +349,9 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
         isOpen={isFormulaModalOpen}
         onClose={() => setIsFormulaModalOpen(false)}
       />
+
+      {/* Persistent Global Song / Lullaby Player */}
+      <GlobalSongPlayer />
     </div>
   );
 }

@@ -17,7 +17,17 @@ import {
   NewRoutineRecordInput,
   NoteRecord,
   NewNoteRecordInput,
+  NursingRecord,
+  NewNursingRecordInput,
+  SongRecord,
+  NewSongRecordInput,
+  SongPlayerSettings,
   BreastfeedingSession,
+  BreastfeedingSessionType,
+  ExpressionMethod,
+  BreastSide,
+  MilkStorageLocation,
+  BreastComfortLevel,
   MilkStashItem,
   BreastfeedingScheduleSettings,
   MilkFreshnessConfig,
@@ -47,7 +57,19 @@ import {
   updateNoteRecord,
   deleteNoteRecord,
   subscribeToNotes,
+  fetchNursingRecords,
+  insertNursingRecord,
+  updateNursingRecord,
+  deleteNursingRecord,
+  subscribeToNursing,
+  fetchSongRecords,
+  insertSongRecord,
+  updateSongRecord,
+  deleteSongRecord,
+  subscribeToSongs,
 } from '../lib/careTablesStorage';
+import { doesRecordMatchProfile } from '../utils/careInterpreter';
+import { parseSongUrl } from '../utils/songUrlParser';
 import {
   type EntryRow,
   type SettingPayload,
@@ -213,6 +235,9 @@ interface AppContextType {
   growthRecords: GrowthRecord[];
   routineRecords: RoutineRecord[];
   noteRecords: NoteRecord[];
+  nursingRecords: NursingRecord[];
+  songRecords: SongRecord[];
+  activeSongs: SongRecord[];
   isCareTablesLoading: boolean;
   refreshCareTables: () => Promise<void>;
   refreshAllData: () => Promise<void>;
@@ -240,6 +265,31 @@ interface AppContextType {
     updates: NewNoteRecordInput
   ) => Promise<{ record: NoteRecord | null; error?: string }>;
   removeNoteRecord: (id: number) => Promise<{ error?: string }>;
+
+  addSongRecord: (input: NewSongRecordInput) => Promise<{ record: SongRecord | null; error?: string }>;
+  editSongRecord: (
+    id: number,
+    updates: NewSongRecordInput
+  ) => Promise<{ record: SongRecord | null; error?: string }>;
+  removeSongRecord: (id: number) => Promise<{ error?: string }>;
+
+  songPlayerSettings: SongPlayerSettings;
+  updateSongPlayerSettings: (updates: Partial<SongPlayerSettings>) => void;
+  resetSongPlayerSettings: () => void;
+  currentSong: SongRecord | null;
+  isSongPlaying: boolean;
+  setIsSongPlaying: React.Dispatch<React.SetStateAction<boolean>>;
+  songPlayRequestTick: number;
+  songPlayerStatus: string | null;
+  setSongPlayerStatus: React.Dispatch<React.SetStateAction<string | null>>;
+  sleepTimerRemainingSec: number | null;
+  showSongEmbedPreview: boolean;
+  setShowSongEmbedPreview: React.Dispatch<React.SetStateAction<boolean>>;
+  selectSong: (songId: number | null, autoPlay?: boolean) => void;
+  togglePlayCurrentSong: () => void;
+  stopSongPlayback: () => void;
+  playNextSong: (fromAutoEnd?: boolean) => void;
+  playPreviousSong: () => void;
 
   isEntriesLoading: boolean;
   exportDataJSON: () => string;
@@ -396,6 +446,129 @@ function sanitizeAutoRefreshSettings(
   return { enabled, intervalMinutes };
 }
 
+function sanitizeSongPlayerSettings(
+  raw: Partial<SongPlayerSettings> | null | undefined
+): SongPlayerSettings {
+  const def = APP_CONFIG.songs.defaultPlayerSettings;
+  const allowedRates = APP_CONFIG.songs.playbackRates as readonly number[];
+  const loopMode =
+    raw?.loopMode === 'off' || raw?.loopMode === 'one' || raw?.loopMode === 'all'
+      ? raw.loopMode
+      : def.loopMode;
+  const rateNum = Number(raw?.playbackRate);
+  const playbackRate = allowedRates.includes(rateNum) ? rateNum : def.playbackRate;
+  const volNum = Number(raw?.volume);
+  const volume = Number.isFinite(volNum) ? Math.max(0, Math.min(100, Math.round(volNum))) : def.volume;
+  const sleepNum = Number(raw?.sleepTimerMin);
+  const sleepTimerMin =
+    Number.isFinite(sleepNum) && sleepNum >= 0 && sleepNum <= 240
+      ? Math.round(sleepNum)
+      : def.sleepTimerMin;
+  const selNum =
+    raw?.selectedSongId !== null && raw?.selectedSongId !== undefined
+      ? Number(raw.selectedSongId)
+      : null;
+  const selectedSongId = selNum !== null && Number.isFinite(selNum) ? selNum : null;
+
+  return {
+    loopMode,
+    playbackRate,
+    volume,
+    muted: typeof raw?.muted === 'boolean' ? raw.muted : def.muted,
+    shuffle: typeof raw?.shuffle === 'boolean' ? raw.shuffle : def.shuffle,
+    autoNext: typeof raw?.autoNext === 'boolean' ? raw.autoNext : def.autoNext,
+    sleepTimerMin,
+    selectedSongId,
+  };
+}
+
+function nursingRecordToSession(
+  record: NursingRecord,
+  fallbackProfileId: string
+): BreastfeedingSession {
+  const validType: BreastfeedingSessionType =
+    record.sessionType === 'latch' ? 'latch' : 'expression';
+  const validMethod: ExpressionMethod | undefined =
+    record.method === 'hand'
+      ? 'hand'
+      : record.method === 'pump'
+        ? 'pump'
+        : validType === 'expression'
+          ? 'pump'
+          : undefined;
+  const validSide: BreastSide =
+    record.side === 'left' || record.side === 'right' || record.side === 'both'
+      ? record.side
+      : 'both';
+  const validStorage: MilkStorageLocation | undefined =
+    record.storageLocation === 'fed-fresh' ||
+    record.storageLocation === 'room' ||
+    record.storageLocation === 'fridge' ||
+    record.storageLocation === 'freezer' ||
+    record.storageLocation === 'deep-freezer'
+      ? record.storageLocation
+      : undefined;
+  const validComfort: BreastComfortLevel | undefined =
+    record.comfortLevel === 'comfortable' ||
+    record.comfortLevel === 'tender' ||
+    record.comfortLevel === 'engorged' ||
+    record.comfortLevel === 'clogged'
+      ? record.comfortLevel
+      : undefined;
+
+  return {
+    id: `nursing-${record.id}`,
+    dbId: record.id,
+    storageSource: 'nursing',
+    profileId:
+      record.profile_id !== null && record.profile_id !== undefined
+        ? String(record.profile_id)
+        : fallbackProfileId,
+    date: record.date || record.created_at.slice(0, 10),
+    time: record.time ? record.time.slice(0, 5) : record.created_at.slice(11, 16),
+    sessionType: validType,
+    method: validMethod,
+    side: validSide,
+    durationMin: record.durationMin ?? 0,
+    leftDurationMin: record.leftDurationMin ?? undefined,
+    rightDurationMin: record.rightDurationMin ?? undefined,
+    volumeMl: record.volumeMl ?? undefined,
+    leftVolumeMl: record.leftVolumeMl ?? undefined,
+    rightVolumeMl: record.rightVolumeMl ?? undefined,
+    storageLocation: validStorage,
+    stashItemId: record.stashItemId ?? undefined,
+    comfortLevel: validComfort,
+    loggedBy: record.name ?? undefined,
+    notes: record.remark ?? undefined,
+    createdAt: record.created_at,
+  };
+}
+
+function sessionToNursingInput(
+  session: Partial<BreastfeedingSession>,
+  profileId?: string | number | null
+): NewNursingRecordInput {
+  const input: NewNursingRecordInput = {};
+  if (profileId !== undefined) input.profile_id = profileId;
+  if ('date' in session) input.date = session.date ?? null;
+  if ('time' in session) input.time = session.time ?? null;
+  if ('loggedBy' in session) input.name = session.loggedBy ?? null;
+  if ('notes' in session) input.remark = session.notes ?? null;
+  if ('sessionType' in session) input.sessionType = session.sessionType ?? null;
+  if ('method' in session) input.method = session.method ?? null;
+  if ('side' in session) input.side = session.side ?? null;
+  if ('durationMin' in session) input.durationMin = session.durationMin ?? null;
+  if ('leftDurationMin' in session) input.leftDurationMin = session.leftDurationMin ?? null;
+  if ('rightDurationMin' in session) input.rightDurationMin = session.rightDurationMin ?? null;
+  if ('volumeMl' in session) input.volumeMl = session.volumeMl ?? null;
+  if ('leftVolumeMl' in session) input.leftVolumeMl = session.leftVolumeMl ?? null;
+  if ('rightVolumeMl' in session) input.rightVolumeMl = session.rightVolumeMl ?? null;
+  if ('storageLocation' in session) input.storageLocation = session.storageLocation ?? null;
+  if ('stashItemId' in session) input.stashItemId = session.stashItemId ?? null;
+  if ('comfortLevel' in session) input.comfortLevel = session.comfortLevel ?? null;
+  return input;
+}
+
 function readCachedPreferencesFromBrowser(): {
   cache: Partial<BrowserPreferencesCache> | null;
   hasExplicitUnitSystem: boolean;
@@ -493,6 +666,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [growthRecords, setGrowthRecords] = useState<GrowthRecord[]>([]);
   const [routineRecords, setRoutineRecords] = useState<RoutineRecord[]>([]);
   const [noteRecords, setNoteRecords] = useState<NoteRecord[]>([]);
+  const [nursingRecords, setNursingRecords] = useState<NursingRecord[]>([]);
+  const [songRecords, setSongRecords] = useState<SongRecord[]>([]);
+  const [songPlayerSettings, setSongPlayerSettingsState] = useState<SongPlayerSettings>(() =>
+    sanitizeSongPlayerSettings(initialBrowserPrefsRef.current?.cache?.songPlayer)
+  );
+  const [isSongPlaying, setIsSongPlaying] = useState<boolean>(false);
+  const [songPlayRequestTick, setSongPlayRequestTick] = useState<number>(0);
+  const [songPlayerStatus, setSongPlayerStatus] = useState<string | null>(null);
+  const [sleepTimerRemainingSec, setSleepTimerRemainingSec] = useState<number | null>(null);
+  const [showSongEmbedPreview, setShowSongEmbedPreview] = useState<boolean>(false);
   const [isEntriesLoading, setIsEntriesLoading] = useState<boolean>(true);
   const [isCareTablesLoading, setIsCareTablesLoading] = useState<boolean>(false);
   const [isEditUnlocked, setIsEditUnlocked] = useState<boolean>(false);
@@ -568,6 +751,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           themePreference,
           displayZoom,
           autoRefresh,
+          songPlayer: songPlayerSettings,
         });
       }
       return;
@@ -577,8 +761,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       themePreference,
       displayZoom,
       autoRefresh,
+      songPlayer: songPlayerSettings,
     });
-  }, [unitSystem, themePreference, displayZoom, autoRefresh]);
+  }, [unitSystem, themePreference, displayZoom, autoRefresh, songPlayerSettings]);
 
   const updateDisplayZoom = useCallback(
     (updates: Partial<DisplayZoomSettings>) => {
@@ -631,9 +816,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       themePreference: defaultThemePref,
       displayZoom: defaultZoom,
       autoRefresh: defaultAutoRefresh,
+      songPlayer: songPlayerSettings,
     });
     void upsertEntry(toSettingRow('units', defaultUnits));
+  }, [songPlayerSettings]);
+
+  const updateSongPlayerSettings = useCallback((updates: Partial<SongPlayerSettings>) => {
+    setSongPlayerSettingsState((prev) => {
+      const next = sanitizeSongPlayerSettings({ ...prev, ...updates });
+      void upsertEntry(toSettingRow('song_player_settings', next));
+      return next;
+    });
   }, []);
+
+  const resetSongPlayerSettings = useCallback(() => {
+    setSongPlayerSettingsState((prev) => {
+      const next = sanitizeSongPlayerSettings({
+        ...APP_CONFIG.songs.defaultPlayerSettings,
+        selectedSongId: prev.selectedSongId,
+      });
+      void upsertEntry(toSettingRow('song_player_settings', next));
+      return next;
+    });
+    setSleepTimerRemainingSec(null);
+  }, []);
+
+  // Sleep timer countdown for lullaby / music playback
+  useEffect(() => {
+    if (!isSongPlaying || songPlayerSettings.sleepTimerMin <= 0) {
+      setSleepTimerRemainingSec(null);
+      return;
+    }
+
+    const endTime = Date.now() + songPlayerSettings.sleepTimerMin * 60_000;
+    setSleepTimerRemainingSec(songPlayerSettings.sleepTimerMin * 60);
+
+    const intervalId = window.setInterval(() => {
+      const remSec = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
+      setSleepTimerRemainingSec(remSec);
+      if (remSec <= 0) {
+        window.clearInterval(intervalId);
+        setIsSongPlaying(false);
+        setSongPlayerStatus('Sleep timer ended — playback paused.');
+      }
+    }, 1000);
+
+    return () => window.clearInterval(intervalId);
+  }, [isSongPlaying, songPlayerSettings.sleepTimerMin]);
 
   // Page Auto-Refresh scheduler (default 30 min; pauses briefly if typing in a form field)
   useEffect(() => {
@@ -792,6 +1021,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setMilkFreshnessConfig(
             mergeMilkFreshnessConfig(setting.value as Partial<MilkFreshnessConfig>)
           );
+        } else if (
+          setting.key === 'song_player_settings' &&
+          setting.value &&
+          typeof setting.value === 'object'
+        ) {
+          setSongPlayerSettingsState(
+            sanitizeSongPlayerSettings(setting.value as Partial<SongPlayerSettings>)
+          );
         }
         break;
       }
@@ -926,6 +1163,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 loadedMilkFreshnessConfig = mergeMilkFreshnessConfig(
                   setting.value as Partial<MilkFreshnessConfig>
                 );
+              } else if (
+                setting.key === 'song_player_settings' &&
+                setting.value &&
+                typeof setting.value === 'object'
+              ) {
+                if (!initialBrowserPrefsRef.current?.cache?.songPlayer) {
+                  setSongPlayerSettingsState(
+                    sanitizeSongPlayerSettings(setting.value as Partial<SongPlayerSettings>)
+                  );
+                }
               } else if (setting.key === 'active_profile' && typeof setting.value === 'string') {
                 loadedActiveProfileId = setting.value;
               }
@@ -962,15 +1209,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const loadCareTables = async () => {
       setIsCareTablesLoading(true);
       try {
-        const [loadedGrowth, loadedRoutine, loadedNotes] = await Promise.all([
-          fetchGrowthRecords(),
-          fetchRoutineRecords(),
-          fetchNoteRecords(),
-        ]);
+        const [loadedGrowth, loadedRoutine, loadedNotes, loadedNursing, loadedSongs] =
+          await Promise.all([
+            fetchGrowthRecords(),
+            fetchRoutineRecords(),
+            fetchNoteRecords(),
+            fetchNursingRecords(),
+            fetchSongRecords(),
+          ]);
         if (!isMounted) return;
         if (loadedGrowth !== null) setGrowthRecords(loadedGrowth);
         if (loadedRoutine !== null) setRoutineRecords(loadedRoutine);
         if (loadedNotes !== null) setNoteRecords(loadedNotes);
+        if (loadedNursing !== null) setNursingRecords(loadedNursing);
+        if (loadedSongs !== null) setSongRecords(loadedSongs);
       } finally {
         if (isMounted) setIsCareTablesLoading(false);
       }
@@ -1037,12 +1289,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
     });
 
+    const unsubscribeNursing = subscribeToNursing({
+      onUpsert: (record) => {
+        setNursingRecords((prev) => {
+          const exists = prev.some((r) => r.id === record.id);
+          const next = exists
+            ? prev.map((r) => (r.id === record.id ? record : r))
+            : [record, ...prev];
+          return next.sort((a, b) => {
+            const aKey = `${a.date ?? a.created_at.slice(0, 10)}T${a.time ?? a.created_at.slice(11, 19)}`;
+            const bKey = `${b.date ?? b.created_at.slice(0, 10)}T${b.time ?? b.created_at.slice(11, 19)}`;
+            return bKey.localeCompare(aKey);
+          });
+        });
+      },
+      onDelete: (id) => {
+        setNursingRecords((prev) => prev.filter((r) => r.id !== id));
+      },
+    });
+
+    const unsubscribeSongs = subscribeToSongs({
+      onUpsert: (record) => {
+        setSongRecords((prev) => {
+          const exists = prev.some((s) => s.id === record.id);
+          const next = exists
+            ? prev.map((s) => (s.id === record.id ? record : s))
+            : [...prev, record];
+          return next.sort((a, b) => a.created_at.localeCompare(b.created_at));
+        });
+      },
+      onDelete: (id) => {
+        setSongRecords((prev) => prev.filter((s) => s.id !== id));
+      },
+    });
+
     return () => {
       isMounted = false;
       unsubscribeEntries();
       unsubscribeGrowth();
       unsubscribeRoutine();
       unsubscribeNotes();
+      unsubscribeNursing();
+      unsubscribeSongs();
     };
   }, [applyRemoteUpsert, applyRemoteDelete]);
 
@@ -1087,13 +1375,122 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const activeCompletedMilestones = completedMilestones.filter((m) => m.profileId === resolvedProfileId);
   const activeKickSessions = kickSessions.filter((k) => k.profileId === resolvedProfileId);
   const activeLoveNotes = loveNotes.filter((n) => n.profileId === resolvedProfileId);
-  const activeBreastfeedingSessions = breastfeedingSessions
+  const nursingBackedSessions: BreastfeedingSession[] = nursingRecords
+    .filter((rec) =>
+      rec.profile_id === null || rec.profile_id === undefined
+        ? true
+        : doesRecordMatchProfile({ profile_id: rec.profile_id, name: rec.name }, activeProfile)
+    )
+    .map((rec) => nursingRecordToSession(rec, resolvedProfileId));
+
+  const legacyEntriesSessions: BreastfeedingSession[] = breastfeedingSessions
     .filter((s) => s.profileId === resolvedProfileId)
-    .sort((a, b) => {
+    .map((s) => ({ ...s, storageSource: 'entries' as const }));
+
+  const activeBreastfeedingSessions = [...nursingBackedSessions, ...legacyEntriesSessions].sort(
+    (a, b) => {
       const aKey = `${a.date}T${a.time || '00:00'}`;
       const bKey = `${b.date}T${b.time || '00:00'}`;
       return bKey.localeCompare(aKey);
+    }
+  );
+
+  const activeSongs = songRecords
+    .filter((song) => {
+      if (song.profile_id === null || song.profile_id === undefined) return true;
+      return doesRecordMatchProfile({ profile_id: song.profile_id, name: song.name }, activeProfile);
+    })
+    .slice(0, APP_CONFIG.songs.maxSongs);
+
+  const currentSong: SongRecord | null =
+    activeSongs.find((s) => s.id === songPlayerSettings.selectedSongId) ?? activeSongs[0] ?? null;
+
+  const selectSong = useCallback(
+    (songId: number | null, autoPlay = false) => {
+      setSongPlayerStatus(null);
+      updateSongPlayerSettings({ selectedSongId: songId });
+      if (autoPlay && songId !== null) {
+        setIsSongPlaying(true);
+        setSongPlayRequestTick((t) => t + 1);
+      }
+    },
+    [updateSongPlayerSettings]
+  );
+
+  const togglePlayCurrentSong = useCallback(() => {
+    if (!currentSong) return;
+    setSongPlayerStatus(null);
+    if (songPlayerSettings.selectedSongId !== currentSong.id) {
+      updateSongPlayerSettings({ selectedSongId: currentSong.id });
+    }
+    setIsSongPlaying((prev) => {
+      const next = !prev;
+      if (next) setSongPlayRequestTick((t) => t + 1);
+      return next;
     });
+  }, [currentSong, songPlayerSettings.selectedSongId, updateSongPlayerSettings]);
+
+  const stopSongPlayback = useCallback(() => {
+    setIsSongPlaying(false);
+    setSleepTimerRemainingSec(null);
+  }, []);
+
+  const playNextSong = useCallback(
+    (fromAutoEnd = false) => {
+      if (activeSongs.length === 0) {
+        setIsSongPlaying(false);
+        return;
+      }
+      const currentIdx = currentSong ? activeSongs.findIndex((s) => s.id === currentSong.id) : -1;
+      let nextIdx: number;
+
+      if (songPlayerSettings.shuffle && activeSongs.length > 1) {
+        let candidate = currentIdx;
+        while (candidate === currentIdx) {
+          candidate = Math.floor(Math.random() * activeSongs.length);
+        }
+        nextIdx = candidate;
+      } else {
+        const candidate = currentIdx + 1;
+        if (candidate >= activeSongs.length) {
+          if (fromAutoEnd && songPlayerSettings.loopMode !== 'all') {
+            setIsSongPlaying(false);
+            return;
+          }
+          nextIdx = 0;
+        } else {
+          nextIdx = candidate;
+        }
+      }
+
+      const target = activeSongs[nextIdx];
+      if (target) {
+        updateSongPlayerSettings({ selectedSongId: target.id });
+        setIsSongPlaying(true);
+        setSongPlayRequestTick((t) => t + 1);
+      }
+    },
+    [
+      activeSongs,
+      currentSong,
+      songPlayerSettings.shuffle,
+      songPlayerSettings.loopMode,
+      updateSongPlayerSettings,
+    ]
+  );
+
+  const playPreviousSong = useCallback(() => {
+    if (activeSongs.length === 0) return;
+    const currentIdx = currentSong ? activeSongs.findIndex((s) => s.id === currentSong.id) : 0;
+    const prevIdx = currentIdx <= 0 ? activeSongs.length - 1 : currentIdx - 1;
+    const target = activeSongs[prevIdx];
+    if (target) {
+      updateSongPlayerSettings({ selectedSongId: target.id });
+      setIsSongPlaying(true);
+      setSongPlayRequestTick((t) => t + 1);
+    }
+  }, [activeSongs, currentSong, updateSongPlayerSettings]);
+
   const activeMilkStashItems = milkStashItems
     .filter((item) => item.profileId === resolvedProfileId)
     .sort((a, b) => {
@@ -1614,31 +2011,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ): Promise<{ session?: BreastfeedingSession; error?: string }> => {
     const targetProfileId = resolvedProfileId || activeProfileId;
     if (!targetProfileId) {
-      return { error: 'Select or create a profile first before logging breastfeeding sessions.' };
+      return { error: 'Select or create a profile first before logging nursing sessions.' };
     }
-    const newSession: BreastfeedingSession = {
-      ...session,
-      id: `bf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      profileId: targetProfileId,
-      createdAt: session.createdAt ?? new Date().toISOString(),
-    };
-    const result = await upsertEntry(
-      toBreastfeedingSessionRow(
-        newSession,
-        getProfileNameById(targetProfileId) ?? activeProfile?.name
-      )
-    );
-    if (result.error) {
-      return { error: result.error };
+    const nursingInput = sessionToNursingInput(session, targetProfileId);
+    const result = await insertNursingRecord(nursingInput);
+    if (result.error || !result.record) {
+      return { error: result.error || 'Unable to save session to "nursing" table.' };
     }
-    setBreastfeedingSessions((prev) => upsertById(prev, newSession, true));
-    return { session: newSession };
+    const createdRecord = result.record;
+    setNursingRecords((prev) => {
+      const exists = prev.some((r) => r.id === createdRecord.id);
+      const next = exists
+        ? prev.map((r) => (r.id === createdRecord.id ? createdRecord : r))
+        : [createdRecord, ...prev];
+      return next.sort((a, b) => {
+        const aKey = `${a.date ?? a.created_at.slice(0, 10)}T${a.time ?? a.created_at.slice(11, 19)}`;
+        const bKey = `${b.date ?? b.created_at.slice(0, 10)}T${b.time ?? b.created_at.slice(11, 19)}`;
+        return bKey.localeCompare(aKey);
+      });
+    });
+    return { session: nursingRecordToSession(createdRecord, targetProfileId) };
   };
 
   const updateBreastfeedingSession = async (
     id: string,
     updates: Partial<BreastfeedingSession>
   ): Promise<{ error?: string }> => {
+    const nursingMatch = id.match(/^nursing-(\d+)$/);
+    if (nursingMatch) {
+      const dbId = Number(nursingMatch[1]);
+      const result = await updateNursingRecord(dbId, sessionToNursingInput(updates));
+      if (result.error) return { error: result.error };
+      if (result.record) {
+        const updated = result.record;
+        setNursingRecords((prev) => prev.map((r) => (r.id === dbId ? updated : r)));
+      }
+      return {};
+    }
+
+    // Backward-compatible update for legacy rows still stored in `entries`
     const existing = breastfeedingSessions.find((s) => s.id === id);
     if (!existing) return { error: 'Session not found.' };
     const updated: BreastfeedingSession = { ...existing, ...updates, id };
@@ -1654,6 +2065,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteBreastfeedingSession = async (id: string): Promise<{ error?: string }> => {
+    const nursingMatch = id.match(/^nursing-(\d+)$/);
+    if (nursingMatch) {
+      const dbId = Number(nursingMatch[1]);
+      setNursingRecords((prev) => prev.filter((r) => r.id !== dbId));
+      return deleteNursingRecord(dbId);
+    }
+
     setBreastfeedingSessions((prev) => prev.filter((s) => s.id !== id));
     return deleteEntryById(makeBreastfeedingSessionEntryId(id));
   };
@@ -1738,14 +2156,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const refreshCareTables = useCallback(async () => {
     setIsCareTablesLoading(true);
     try {
-      const [loadedGrowth, loadedRoutine, loadedNotes] = await Promise.all([
-        fetchGrowthRecords(),
-        fetchRoutineRecords(),
-        fetchNoteRecords(),
-      ]);
+      const [loadedGrowth, loadedRoutine, loadedNotes, loadedNursing, loadedSongs] =
+        await Promise.all([
+          fetchGrowthRecords(),
+          fetchRoutineRecords(),
+          fetchNoteRecords(),
+          fetchNursingRecords(),
+          fetchSongRecords(),
+        ]);
       if (loadedGrowth !== null) setGrowthRecords(loadedGrowth);
       if (loadedRoutine !== null) setRoutineRecords(loadedRoutine);
       if (loadedNotes !== null) setNoteRecords(loadedNotes);
+      if (loadedNursing !== null) setNursingRecords(loadedNursing);
+      if (loadedSongs !== null) setSongRecords(loadedSongs);
     } finally {
       setIsCareTablesLoading(false);
     }
@@ -2121,6 +2544,106 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return deleteNoteRecord(id);
   };
 
+  const addSongRecord = async (
+    input: NewSongRecordInput
+  ): Promise<{ record: SongRecord | null; error?: string }> => {
+    if (activeSongs.length >= APP_CONFIG.songs.maxSongs) {
+      return {
+        record: null,
+        error: `You can store up to ${APP_CONFIG.songs.maxSongs} songs. Remove a song before adding another.`,
+      };
+    }
+    const cleanName = (input.songName ?? '').trim();
+    if (!cleanName) {
+      return { record: null, error: 'Please enter a song name.' };
+    }
+    const parsedUrl = parseSongUrl(input.songURL);
+    if (!parsedUrl.isValid) {
+      return { record: null, error: parsedUrl.error || 'Please enter a valid song URL.' };
+    }
+
+    const resolvedInput: NewSongRecordInput = {
+      ...input,
+      songName: cleanName,
+      songURL: parsedUrl.normalizedUrl,
+      name: (input.name ?? '').trim() || APP_CONFIG.songs.defaultLoggedBy,
+      profile_id:
+        input.profile_id !== undefined
+          ? input.profile_id
+          : activeProfile
+            ? getProfileNumericId(activeProfile.id)
+            : null,
+    };
+
+    const result = await insertSongRecord(resolvedInput);
+    if (result.record) {
+      const created = result.record;
+      setSongRecords((prev) => {
+        const exists = prev.some((s) => s.id === created.id);
+        const next = exists
+          ? prev.map((s) => (s.id === created.id ? created : s))
+          : [...prev, created];
+        return next.sort((a, b) => a.created_at.localeCompare(b.created_at));
+      });
+      if (songPlayerSettings.selectedSongId === null) {
+        updateSongPlayerSettings({ selectedSongId: created.id });
+      }
+    }
+    return result;
+  };
+
+  const editSongRecord = async (
+    id: number,
+    updates: NewSongRecordInput
+  ): Promise<{ record: SongRecord | null; error?: string }> => {
+    const resolvedUpdates: NewSongRecordInput = { ...updates };
+    if ('songName' in updates) {
+      const cleanName = (updates.songName ?? '').trim();
+      if (!cleanName) return { record: null, error: 'Song name cannot be empty.' };
+      resolvedUpdates.songName = cleanName;
+    }
+    if ('songURL' in updates) {
+      const parsedUrl = parseSongUrl(updates.songURL);
+      if (!parsedUrl.isValid) {
+        return { record: null, error: parsedUrl.error || 'Please enter a valid song URL.' };
+      }
+      resolvedUpdates.songURL = parsedUrl.normalizedUrl;
+    }
+
+    const result = await updateSongRecord(id, resolvedUpdates);
+    if (result.record) {
+      const updated = result.record;
+      setSongRecords((prev) => prev.map((s) => (s.id === id ? updated : s)));
+    } else if (!result.error) {
+      setSongRecords((prev) =>
+        prev.map((s) =>
+          s.id === id
+            ? {
+                ...s,
+                name: 'name' in resolvedUpdates ? (resolvedUpdates.name ?? null) : s.name,
+                songName:
+                  'songName' in resolvedUpdates ? (resolvedUpdates.songName ?? null) : s.songName,
+                songURL:
+                  'songURL' in resolvedUpdates ? (resolvedUpdates.songURL ?? null) : s.songURL,
+                remark:
+                  'remark' in resolvedUpdates ? (resolvedUpdates.remark ?? null) : s.remark,
+              }
+            : s
+        )
+      );
+    }
+    return result;
+  };
+
+  const removeSongRecord = async (id: number): Promise<{ error?: string }> => {
+    setSongRecords((prev) => prev.filter((s) => s.id !== id));
+    if (songPlayerSettings.selectedSongId === id) {
+      setIsSongPlaying(false);
+      updateSongPlayerSettings({ selectedSongId: null });
+    }
+    return deleteSongRecord(id);
+  };
+
   const exportDataJSON = (): string => {
     const fullData = {
       version: '1.0.0',
@@ -2131,7 +2654,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       completedMilestones,
       kickSessions,
       loveNotes,
-      breastfeedingSessions,
+      breastfeedingSessions: activeBreastfeedingSessions,
+      nursingRecords,
+      songRecords,
+      songPlayerSettings,
       milkStashItems,
       breastfeedingSchedule,
       milkFreshnessConfig,
@@ -2283,6 +2809,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         growthRecords,
         routineRecords,
         noteRecords,
+        nursingRecords,
+        songRecords,
+        activeSongs,
         isCareTablesLoading,
         refreshCareTables,
         refreshAllData,
@@ -2297,6 +2826,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addNoteRecord,
         editNoteRecord,
         removeNoteRecord,
+        addSongRecord,
+        editSongRecord,
+        removeSongRecord,
+        songPlayerSettings,
+        updateSongPlayerSettings,
+        resetSongPlayerSettings,
+        currentSong,
+        isSongPlaying,
+        setIsSongPlaying,
+        songPlayRequestTick,
+        songPlayerStatus,
+        setSongPlayerStatus,
+        sleepTimerRemainingSec,
+        showSongEmbedPreview,
+        setShowSongEmbedPreview,
+        selectSong,
+        togglePlayCurrentSong,
+        stopSongPlayback,
+        playNextSong,
+        playPreviousSong,
         isEntriesLoading,
         exportDataJSON,
         importDataJSON,

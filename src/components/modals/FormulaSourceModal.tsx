@@ -857,16 +857,17 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     </span>
                   </div>
                   <p>
-                    Weight projections on the WHO chart use Cole&apos;s conditional Z-score model coupled with the inverse WHO 2006 LMS Box-Cox curve rather than linear extrapolation, capturing natural non-linear infant growth deceleration and asymmetric prediction uncertainty.
+                    Weight projections on the WHO chart use Cole&apos;s conditional Z-score model anchored on the <strong>14-day (two-week) moving average</strong> age-normalized Z-score (rather than only the single last reading), coupled with the inverse WHO 2006 LMS Box-Cox curve to smooth day-to-day scale fluctuations and capture natural infant growth deceleration.
                   </p>
                   <div className="font-mono text-[11px] p-2.5 bg-white dark:bg-stone-800 rounded-xl border border-indigo-200/70 dark:border-stone-700 text-indigo-950 dark:text-indigo-200 space-y-1">
+                    <div>z̄₁₄ = (1 / n) · Σ zᵢ  for all weigh-ins within [t₁ − 14d, t₁]</div>
                     <div>r(t₁, t₂) = [ (t₁ + 1) / (t₂ + 1) ]^0.42  (age t in months)</div>
-                    <div>ẑ(t₂ | t₁) = μ_channel + r(t₁, t₂) · (z₁ − μ_channel)</div>
+                    <div>ẑ(t₂ | t₁) = μ_channel + r(t₁, t₂) · (z̄₁₄ − μ_channel)</div>
                     <div>SE_z(t₂ | t₁) = √(1 − r(t₁, t₂)²)</div>
                     <div>Ŵ(t) = M(t) · [ 1 + L(t) · S(t) · ẑ(t) ]^(1 / L(t))</div>
                   </div>
                   <p className="text-stone-600 dark:text-stone-400">
-                    The shaded ±1 SE band maps ẑ(t) ± SE_z(t) back into kg/lb through the WHO LMS inverse function, starting at zero width at the latest measurement and widening smoothly with forecast horizon.
+                    The shaded ±1 SE band maps ẑ(t) ± SE_z(t) back into kg/lb through the WHO LMS inverse function, starting from the smoothed 14-day moving average anchor at the latest measurement date and widening smoothly with forecast horizon.
                   </p>
                 </div>
 
