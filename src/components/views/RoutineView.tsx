@@ -35,7 +35,12 @@ import { FeedingMethodSelect } from '../common/FeedingMethodSelect';
 import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
 import { RoutineSummaryAndChartsGrid } from '../charts/RoutineTrendCharts';
 import type { RoutineRecord } from '../../types';
-import { openDeviceAlarm, parseLocalDateTime } from '../../utils/alarmTrigger';
+import {
+  getActiveAlarmForCategory,
+  openAlarmPrompt,
+  parseLocalDateTime,
+  subscribeScheduledAlarms,
+} from '../../utils/alarmTrigger';
 import {
   Droplets,
   Plus,
@@ -452,7 +457,15 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     [profileRoutineRecords, nowTick]
   );
 
-  const [alarmAddedLabel, setAlarmAddedLabel] = useState<string | null>(null);
+  const [activeFeedAlarmTime, setActiveFeedAlarmTime] = useState<string | null>(
+    () => getActiveAlarmForCategory('feed')?.timeLabel ?? null
+  );
+  useEffect(() => {
+    return subscribeScheduledAlarms(() => {
+      setActiveFeedAlarmTime(getActiveAlarmForCategory('feed')?.timeLabel ?? null);
+    });
+  }, []);
+
   const handleAddNextFeedAlarm = () => {
     if (!nextFeedRecommendation) return;
     const targetDate = parseLocalDateTime(
@@ -465,15 +478,12 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       routineInsights.recommendedFeedMl !== null
         ? `Target: ${routineInsights.recommendedFeedMl} mL`
         : 'Scheduled next feed';
-    const result = openDeviceAlarm({
+    openAlarmPrompt({
+      category: 'feed',
       title: `Next Feed${babyLabel}`,
       targetDate,
       notes: `${volumeNote} (estimated from recent feeding rhythm)`,
     });
-    setAlarmAddedLabel(result.timeLabel);
-    window.setTimeout(() => {
-      setAlarmAddedLabel((curr) => (curr === result.timeLabel ? null : curr));
-    }, 2500);
   };
 
   // Detect potentially duplicated or conflicting routine entry strictly by Date & Time
@@ -852,13 +862,21 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                       <button
                         type="button"
                         onClick={handleAddNextFeedAlarm}
-                        title={`Open device alarm for Next Feed at ${nextFeedRecommendation.recommendedTime}`}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold border border-sky-200 dark:border-sky-800/80 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        title={
+                          activeFeedAlarmTime
+                            ? `Feed alarm active for ${activeFeedAlarmTime} — click to edit or cancel`
+                            : `Set alarm for Next Feed at ${nextFeedRecommendation.recommendedTime}`
+                        }
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                          activeFeedAlarmTime
+                            ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+                            : 'border-sky-200 dark:border-sky-800/80 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60'
+                        }`}
                       >
-                        {alarmAddedLabel ? (
+                        {activeFeedAlarmTime ? (
                           <>
                             <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                            <span>Alarm {alarmAddedLabel}</span>
+                            <span>Alarm {activeFeedAlarmTime}</span>
                           </>
                         ) : (
                           <>

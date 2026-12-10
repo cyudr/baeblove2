@@ -34,6 +34,7 @@ import { AddMilestoneModal } from './components/modals/AddMilestoneModal';
 import { AddLoveNoteModal } from './components/modals/AddLoveNoteModal';
 import { FormulaSourceModal } from './components/modals/FormulaSourceModal';
 import { GlobalSongPlayer } from './components/common/GlobalSongPlayer';
+import { AlarmModalManager } from './components/common/AlarmModalManager';
 import { PasswordGate } from './components/auth/PasswordGate';
 import {
   isPasswordProtectionEnabled,
@@ -352,6 +353,9 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
 
       {/* Persistent Global Song / Lullaby Player */}
       <GlobalSongPlayer />
+
+      {/* Persistent Global Care Alarm Confirmation & Ringing Overlay */}
+      <AlarmModalManager />
     </div>
   );
 }

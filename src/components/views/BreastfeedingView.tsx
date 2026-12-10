@@ -28,7 +28,12 @@ import {
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
-import { openDeviceAlarm, parseLocalDateTime } from '../../utils/alarmTrigger';
+import {
+  getActiveAlarmForCategory,
+  openAlarmPrompt,
+  parseLocalDateTime,
+  subscribeScheduledAlarms,
+} from '../../utils/alarmTrigger';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
 import { BreastfeedingTrendCharts } from '../charts/BreastfeedingTrendCharts';
@@ -551,20 +556,25 @@ export const BreastfeedingView: React.FC = () => {
     };
   }, [latestExpression, breastfeedingSchedule, nowMs]);
 
-  const [expressionAlarmAddedLabel, setExpressionAlarmAddedLabel] = useState<string | null>(null);
+  const [activeExpressionAlarmTime, setActiveExpressionAlarmTime] = useState<string | null>(
+    () => getActiveAlarmForCategory('expression')?.timeLabel ?? null
+  );
+  useEffect(() => {
+    return subscribeScheduledAlarms(() => {
+      setActiveExpressionAlarmTime(getActiveAlarmForCategory('expression')?.timeLabel ?? null);
+    });
+  }, []);
+
   const handleAddNextExpressionAlarm = () => {
     if (!nextExpressionStatus.nextDate) return;
     const babyLabel = activeProfile?.name ? ` — ${activeProfile.name}` : '';
     const methodLabel = breastfeedingSchedule.preferredMethod === 'hand' ? 'Hand Expression' : 'Pump';
-    const result = openDeviceAlarm({
+    openAlarmPrompt({
+      category: 'expression',
       title: `Next Expression${babyLabel}`,
       targetDate: nextExpressionStatus.nextDate,
       notes: `${methodLabel} schedule (every ${breastfeedingSchedule.intervalHours}h)`,
     });
-    setExpressionAlarmAddedLabel(result.timeLabel);
-    window.setTimeout(() => {
-      setExpressionAlarmAddedLabel((curr) => (curr === result.timeLabel ? null : curr));
-    }, 2500);
   };
 
   const lastLatchInfo = useMemo(() => {
@@ -1476,13 +1486,21 @@ export const BreastfeedingView: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleAddNextExpressionAlarm}
-                    title={`Open device alarm for Next Expression at ${nextExpressionStatus.nextTimeLabel}`}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold border border-sky-200 dark:border-sky-800/80 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    title={
+                      activeExpressionAlarmTime
+                        ? `Expression alarm active for ${activeExpressionAlarmTime} — click to edit or cancel`
+                        : `Set alarm for Next Expression at ${nextExpressionStatus.nextTimeLabel}`
+                    }
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      activeExpressionAlarmTime
+                        ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+                        : 'border-sky-200 dark:border-sky-800/80 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60'
+                    }`}
                   >
-                    {expressionAlarmAddedLabel ? (
+                    {activeExpressionAlarmTime ? (
                       <>
                         <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                        <span>Alarm {expressionAlarmAddedLabel}</span>
+                        <span>Alarm {activeExpressionAlarmTime}</span>
                       </>
                     ) : (
                       <>

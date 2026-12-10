@@ -52,6 +52,16 @@ declare global {
   }
 }
 
+function isSafariOrIOSBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isIOS =
+    /iP(hone|ad|od)/i.test(ua) ||
+    (/Macintosh/i.test(ua) && typeof navigator.maxTouchPoints === 'number' && navigator.maxTouchPoints > 1);
+  const isSafari = /Safari/i.test(ua) && !/Chrome|CriOS|FxiOS|Edg|OPR|Android/i.test(ua);
+  return isIOS || isSafari;
+}
+
 let ytApiPromise: Promise<YTNamespace> | null = null;
 
 function loadYouTubeIframeApi(): Promise<YTNamespace> {
@@ -164,6 +174,7 @@ export const GlobalSongPlayer: React.FC = () => {
     songPlayerSettings,
     songPlayRequestTick,
     playNextSong,
+    songPlayerStatus,
     setSongPlayerStatus,
     showSongEmbedPreview,
     setShowSongEmbedPreview,
@@ -194,6 +205,8 @@ export const GlobalSongPlayer: React.FC = () => {
     ? `${parsedSource?.videoId ?? ''}|${parsedSource?.playlistId ?? ''}`
     : '';
 
+  const isSafari = useMemo(() => isSafariOrIOSBrowser(), []);
+
   const mountedRef = useRef<boolean>(true);
   const ytHostRef = useRef<HTMLDivElement | null>(null);
   const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -202,6 +215,7 @@ export const GlobalSongPlayer: React.FC = () => {
   const ytAttachingRef = useRef<boolean>(false);
   const loadedYtKeyRef = useRef<string>('');
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const autoplayWatchdogRef = useRef<number | null>(null);
 
   // Refs to latest reactive values so YouTube callbacks & synchronous click handlers never read stale state
   const settingsRef = useRef(songPlayerSettings);
@@ -217,6 +231,44 @@ export const GlobalSongPlayer: React.FC = () => {
   playNextRef.current = playNextSong;
   parsedSourceRef.current = parsedSource;
   ytSourceKeyRef.current = ytSourceKey;
+
+  const clearAutoplayWatchdog = useCallback(() => {
+    if (autoplayWatchdogRef.current !== null) {
+      window.clearTimeout(autoplayWatchdogRef.current);
+      autoplayWatchdogRef.current = null;
+    }
+  }, []);
+
+  const armAutoplayWatchdog = useCallback(() => {
+    clearAutoplayWatchdog();
+    autoplayWatchdogRef.current = window.setTimeout(() => {
+      autoplayWatchdogRef.current = null;
+      if (!mountedRef.current || !isPlayingRef.current) return;
+
+      let state: number | null = null;
+      try {
+        if (ytPlayerRef.current && ytReadyRef.current) {
+          state = ytPlayerRef.current.getPlayerState();
+        }
+      } catch {
+        state = null;
+      }
+
+      // 1 = PLAYING, 3 = BUFFERING — playback started normally
+      if (state === 1 || state === 3) return;
+
+      // Browser (especially iOS/macOS Safari) blocked cross-origin unmuted autoplay:
+      // surface the visible YouTube player immediately so the user can tap it directly.
+      setShowSongEmbedPreview(true);
+      isPlayingRef.current = false;
+      setIsSongPlaying(false);
+      setSongPlayerStatus(
+        isSafari
+          ? 'Safari blocked auto-start — tap play on the video player to start audio.'
+          : 'Browser blocked auto-start — tap play on the video player to start audio.'
+      );
+    }, 2400);
+  }, [clearAutoplayWatchdog, isSafari, setIsSongPlaying, setShowSongEmbedPreview, setSongPlayerStatus]);
 
   const applyYtSettings = useCallback((player: YTPlayerInstance) => {
     const cfg = settingsRef.current;
@@ -237,6 +289,9 @@ export const GlobalSongPlayer: React.FC = () => {
       try {
         if (shouldPlay) {
           lastPlayRequestAtRef.current = Date.now();
+          armAutoplayWatchdog();
+        } else {
+          clearAutoplayWatchdog();
         }
         if (src.videoId) {
           if (shouldPlay) player.loadVideoById(src.videoId);
@@ -251,17 +306,23 @@ export const GlobalSongPlayer: React.FC = () => {
         // Ignore transient API errors
       }
     },
-    [applyYtSettings]
+    [applyYtSettings, armAutoplayWatchdog, clearAutoplayWatchdog]
   );
 
   // Mounts a fresh YouTube <iframe> synchronously inside the user's click gesture (zero background
-  // pre-warming!) so `autoplay=1` starts playing immediately on the first click, then silently
-  // attaches the YouTube IFrame API for volume, speed, loop, pause, and next-track control.
+  // pre-warming!) so `autoplay=1` starts playing immediately on Click 1 in Chrome/desktop, and
+  // visibly opens the compact drawer in Safari/iOS so WebKit never blocks a hidden iframe.
   const mountAndAttachYouTubeIframe = useCallback(
     (src: ParsedSongSource, autoplay: boolean) => {
       if (!ytHostRef.current) return;
       const embedSrc = buildYouTubeEmbedSrc(src, autoplay, settingsRef.current.muted);
       if (!embedSrc) return;
+
+      if (autoplay && isSafari) {
+        // Safari/iOS strictly blocks playback in hidden/transparent iframes; reveal the compact
+        // player visibly right away so Safari permits playback (or lets the user tap directly).
+        setShowSongEmbedPreview(true);
+      }
 
       const key = `${src.videoId ?? ''}|${src.playlistId ?? ''}`;
       const iframe = document.createElement('iframe');
@@ -271,6 +332,7 @@ export const GlobalSongPlayer: React.FC = () => {
       iframe.height = '180';
       iframe.title = 'YouTube Song Player';
       iframe.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+      iframe.setAttribute('allowfullscreen', '');
       iframe.style.border = '0';
       iframe.style.width = '100%';
       iframe.style.height = '100%';
@@ -280,6 +342,10 @@ export const GlobalSongPlayer: React.FC = () => {
       ytIframeRef.current = iframe;
       loadedYtKeyRef.current = key;
       ytReadyRef.current = false;
+
+      if (autoplay) {
+        armAutoplayWatchdog();
+      }
 
       if (ytAttachingRef.current) return;
       ytAttachingRef.current = true;
@@ -302,7 +368,6 @@ export const GlobalSongPlayer: React.FC = () => {
                 ytReadyRef.current = true;
                 ytAttachingRef.current = false;
                 applyYtSettings(ev.target);
-                setSongPlayerStatus(null);
 
                 const latestSrc = parsedSourceRef.current;
                 const latestKey = ytSourceKeyRef.current;
@@ -314,7 +379,10 @@ export const GlobalSongPlayer: React.FC = () => {
                 if (isPlayingRef.current) {
                   try {
                     const st = ev.target.getPlayerState();
-                    if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) {
+                    if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) {
+                      clearAutoplayWatchdog();
+                      setSongPlayerStatus(null);
+                    } else {
                       lastPlayRequestAtRef.current = Date.now();
                       ev.target.playVideo();
                     }
@@ -322,6 +390,7 @@ export const GlobalSongPlayer: React.FC = () => {
                     // Ignore transient errors
                   }
                 } else {
+                  clearAutoplayWatchdog();
                   try {
                     ev.target.pauseVideo();
                   } catch {
@@ -333,16 +402,24 @@ export const GlobalSongPlayer: React.FC = () => {
                 if (!mountedRef.current || ytIframeRef.current !== iframe) return;
                 const state = ev.data;
                 if (state === YT.PlayerState.PLAYING) {
+                  clearAutoplayWatchdog();
                   setSongPlayerStatus(null);
                   applyYtSettings(ev.target);
+                  isPlayingRef.current = true;
                   setIsSongPlaying(true);
+                } else if (state === YT.PlayerState.BUFFERING) {
+                  // Buffering indicates browser allowed playback to start; extend watchdog slightly
+                  clearAutoplayWatchdog();
                 } else if (state === YT.PlayerState.PAUSED) {
                   // Hide transient startup PAUSED while YouTube buffers/cues after Play click
                   if (Date.now() - lastPlayRequestAtRef.current < 2500) {
                     return;
                   }
+                  clearAutoplayWatchdog();
+                  isPlayingRef.current = false;
                   setIsSongPlaying(false);
                 } else if (state === YT.PlayerState.ENDED) {
+                  clearAutoplayWatchdog();
                   const cfg = settingsRef.current;
                   if (cfg.loopMode === 'one') {
                     lastPlayRequestAtRef.current = Date.now();
@@ -351,12 +428,15 @@ export const GlobalSongPlayer: React.FC = () => {
                   } else if (cfg.loopMode === 'all' || cfg.autoNext) {
                     playNextRef.current(true);
                   } else {
+                    isPlayingRef.current = false;
                     setIsSongPlaying(false);
                   }
                 }
               },
               onError: (ev) => {
                 if (!mountedRef.current || ytIframeRef.current !== iframe) return;
+                clearAutoplayWatchdog();
+                isPlayingRef.current = false;
                 setIsSongPlaying(false);
                 setSongPlayerStatus(getYouTubeErrorMessage(ev.data));
               },
@@ -367,13 +447,23 @@ export const GlobalSongPlayer: React.FC = () => {
         })
         .catch((err) => {
           ytAttachingRef.current = false;
+          clearAutoplayWatchdog();
           if (!mountedRef.current) return;
           setSongPlayerStatus(
             err instanceof Error ? err.message : 'Unable to attach YouTube controls.'
           );
         });
     },
-    [applyYtSettings, loadYtTrack, setIsSongPlaying, setSongPlayerStatus]
+    [
+      applyYtSettings,
+      armAutoplayWatchdog,
+      clearAutoplayWatchdog,
+      isSafari,
+      loadYtTrack,
+      setIsSongPlaying,
+      setShowSongEmbedPreview,
+      setSongPlayerStatus,
+    ]
   );
 
   // Register synchronous play/pause methods invoked directly inside the user's click gesture
@@ -402,6 +492,7 @@ export const GlobalSongPlayer: React.FC = () => {
               loadYtTrack(ytPlayerRef.current, targetParsed, true);
             } else {
               applyYtSettings(ytPlayerRef.current);
+              armAutoplayWatchdog();
               try {
                 ytPlayerRef.current.playVideo();
               } catch {
@@ -410,6 +501,7 @@ export const GlobalSongPlayer: React.FC = () => {
             }
           } else if (ytIframeRef.current) {
             // Iframe exists while YT API is attaching
+            armAutoplayWatchdog();
             if (loadedYtKeyRef.current !== targetKey) {
               const nextSrc = buildYouTubeEmbedSrc(targetParsed, true, settingsRef.current.muted);
               if (nextSrc) {
@@ -442,6 +534,7 @@ export const GlobalSongPlayer: React.FC = () => {
       pause: () => {
         isPlayingRef.current = false;
         lastPlayRequestAtRef.current = 0;
+        clearAutoplayWatchdog();
         if (ytPlayerRef.current && ytReadyRef.current) {
           try {
             ytPlayerRef.current.pauseVideo();
@@ -457,7 +550,14 @@ export const GlobalSongPlayer: React.FC = () => {
       },
     });
     return () => registerSongPlaybackController(null);
-  }, [registerSongPlaybackController, applyYtSettings, loadYtTrack, mountAndAttachYouTubeIframe]);
+  }, [
+    registerSongPlaybackController,
+    applyYtSettings,
+    armAutoplayWatchdog,
+    clearAutoplayWatchdog,
+    loadYtTrack,
+    mountAndAttachYouTubeIframe,
+  ]);
 
   // Pause HTML5 audio if switching away from direct audio
   useEffect(() => {
@@ -469,6 +569,7 @@ export const GlobalSongPlayer: React.FC = () => {
   // Pause YouTube if switching away from YouTube
   useEffect(() => {
     if (!isYouTube) {
+      clearAutoplayWatchdog();
       if (ytPlayerRef.current && ytReadyRef.current) {
         try {
           ytPlayerRef.current.pauseVideo();
@@ -479,7 +580,7 @@ export const GlobalSongPlayer: React.FC = () => {
         sendYtPostMessage(ytIframeRef.current, 'pauseVideo');
       }
     }
-  }, [isYouTube]);
+  }, [isYouTube, clearAutoplayWatchdog]);
 
   // Mount YouTube iframe lazily if user opens preview drawer before pressing Play,
   // or if playback was triggered reactively (e.g. auto-next from another provider)
@@ -516,8 +617,10 @@ export const GlobalSongPlayer: React.FC = () => {
       try {
         if (isSongPlaying) {
           lastPlayRequestAtRef.current = Date.now();
+          armAutoplayWatchdog();
           ytPlayerRef.current.playVideo();
         } else {
+          clearAutoplayWatchdog();
           ytPlayerRef.current.pauseVideo();
         }
       } catch {
@@ -535,6 +638,7 @@ export const GlobalSongPlayer: React.FC = () => {
           loadedYtKeyRef.current = ytSourceKey;
         }
       } else if (!isSongPlaying) {
+        clearAutoplayWatchdog();
         sendYtPostMessage(ytIframeRef.current, 'pauseVideo');
       }
     }
@@ -545,6 +649,8 @@ export const GlobalSongPlayer: React.FC = () => {
     isSongPlaying,
     songPlayRequestTick,
     applyYtSettings,
+    armAutoplayWatchdog,
+    clearAutoplayWatchdog,
     loadYtTrack,
   ]);
 
@@ -565,6 +671,7 @@ export const GlobalSongPlayer: React.FC = () => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      clearAutoplayWatchdog();
       if (ytPlayerRef.current) {
         try {
           ytPlayerRef.current.destroy();
@@ -577,7 +684,7 @@ export const GlobalSongPlayer: React.FC = () => {
       ytReadyRef.current = false;
       ytAttachingRef.current = false;
     };
-  }, []);
+  }, [clearAutoplayWatchdog]);
 
   // Drive HTML5 <audio> element for direct audio links
   useEffect(() => {
@@ -639,6 +746,7 @@ export const GlobalSongPlayer: React.FC = () => {
       <audio
         ref={audioRef}
         preload="none"
+        playsInline
         onEnded={() => {
           if (songPlayerSettings.loopMode === 'one') return;
           if (songPlayerSettings.loopMode === 'all' || songPlayerSettings.autoNext) {
@@ -658,14 +766,13 @@ export const GlobalSongPlayer: React.FC = () => {
         className="hidden"
       />
 
-      {/* Persistent YouTube / Embed container: kept at >=200x200 inside viewport when minimized so YouTube/browsers never reject or throttle playback */}
+      {/* Persistent YouTube / Embed container: kept >=200x200 inside viewport without -z-10/aria-hidden blocking */}
       <div
         className={
           showFloatingDrawer
             ? 'fixed bottom-20 md:bottom-5 right-3 sm:right-5 z-40 w-[336px] max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border border-stone-200 dark:border-stone-700 shadow-2xl overflow-hidden'
-            : 'fixed bottom-0 right-0 w-[240px] h-[200px] opacity-[0.001] overflow-hidden pointer-events-none -z-10'
+            : 'fixed bottom-0 right-0 w-[240px] h-[200px] opacity-[0.01] overflow-hidden pointer-events-none z-0'
         }
-        aria-hidden={!showFloatingDrawer}
       >
         {showFloatingDrawer && currentSong && (
           <div className="px-3 py-2 border-b border-stone-200/80 dark:border-stone-800 flex items-center justify-between gap-2 bg-stone-50/90 dark:bg-stone-950/70">
@@ -697,6 +804,12 @@ export const GlobalSongPlayer: React.FC = () => {
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
+          </div>
+        )}
+
+        {showFloatingDrawer && songPlayerStatus && (
+          <div className="px-3 py-1.5 bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200/70 dark:border-amber-800/60 text-[11px] font-medium text-amber-800 dark:text-amber-200">
+            {songPlayerStatus}
           </div>
         )}
 
