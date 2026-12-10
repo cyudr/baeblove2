@@ -7,6 +7,7 @@ import {
   NOTES_TABLE,
   NURSING_TABLE,
   SONGS_TABLE,
+  ALARMS_TABLE,
   MILK_FORMULA_TABLE,
 } from './supabase';
 import { getProfileNumericId } from './entriesStorage';
@@ -21,6 +22,8 @@ import type {
   NewNursingRecordInput,
   SongRecord,
   NewSongRecordInput,
+  AlarmRecord,
+  NewAlarmRecordInput,
   MilkFormulaTableRecord,
   NewMilkFormulaTableRecordInput,
 } from '../types';
@@ -1685,6 +1688,15 @@ function adaptMilkFormulaColumnsFromError(
   return changed;
 }
 
+function toNullableBool(value: unknown): boolean | null {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value === 'boolean') return value;
+  const s = String(value).trim().toLowerCase();
+  if (s === 'true' || s === '1' || s === 'yes') return true;
+  if (s === 'false' || s === '0' || s === 'no') return false;
+  return null;
+}
+
 function normalizeMilkFormulaRow(raw: Record<string, unknown>): MilkFormulaTableRecord {
   detectMilkFormulaColumnsFromRow(raw);
   const rawProfileId = raw.profile_id;
@@ -1710,6 +1722,21 @@ function normalizeMilkFormulaRow(raw: Record<string, unknown>): MilkFormulaTable
     resultantMl: toNullablePositiveOrFiniteFloat(raw.resultantMl ?? raw.resultantMI),
     prepNote: raw.prepNote !== null && raw.prepNote !== undefined ? String(raw.prepNote) : null,
     caloriesKcal: toNullablePositiveOrFiniteFloat(raw.caloriesKcal),
+    default_alarm_sound:
+      raw.default_alarm_sound !== null && raw.default_alarm_sound !== undefined
+        ? String(raw.default_alarm_sound)
+        : null,
+    default_alarm_volume: toNullablePositiveOrFiniteFloat(raw.default_alarm_volume),
+    default_snooze_minutes: toNullablePositiveOrFiniteFloat(raw.default_snooze_minutes),
+    quiet_hours_enabled: toNullableBool(raw.quiet_hours_enabled),
+    quiet_hours_start: normalizeAlarmTimeForUi(raw.quiet_hours_start),
+    quiet_hours_end: normalizeAlarmTimeForUi(raw.quiet_hours_end),
+    quiet_hours_mode:
+      raw.quiet_hours_mode !== null && raw.quiet_hours_mode !== undefined
+        ? String(raw.quiet_hours_mode)
+        : null,
+    auto_cleanup_enabled: toNullableBool(raw.auto_cleanup_enabled),
+    auto_cleanup_hours: toNullablePositiveOrFiniteFloat(raw.auto_cleanup_hours),
   };
 }
 
@@ -1722,7 +1749,7 @@ function buildMilkFormulaPayload(
   const numVal = (v: number | null | undefined) =>
     roundDecimalsToInt2 ? toNullableSmallInt(v) : toNullableFloat(v);
 
-  return {
+  const payload: Record<string, unknown> = {
     name: toNullableText(input.name),
     profile_id: nonNullProfileId ? (numericProfileId ?? 0) : numericProfileId,
     remark: toNullableText(input.remark),
@@ -1737,6 +1764,38 @@ function buildMilkFormulaPayload(
     prepNote: toNullableText(input.prepNote),
     caloriesKcal: numVal(input.caloriesKcal),
   };
+
+  // Only include pre-coded alarm settings columns when explicitly supplied so legacy
+  // milk_formula_config / scoop_prep_row writes keep working before user alters appConfig.
+  if ('default_alarm_sound' in input) {
+    payload.default_alarm_sound = toNullableText(input.default_alarm_sound);
+  }
+  if ('default_alarm_volume' in input) {
+    payload.default_alarm_volume = toNullableSmallInt(input.default_alarm_volume);
+  }
+  if ('default_snooze_minutes' in input) {
+    payload.default_snooze_minutes = toNullableSmallInt(input.default_snooze_minutes);
+  }
+  if ('quiet_hours_enabled' in input) {
+    payload.quiet_hours_enabled = toNullableBool(input.quiet_hours_enabled);
+  }
+  if ('quiet_hours_start' in input) {
+    payload.quiet_hours_start = normalizeAlarmTimeForPg(input.quiet_hours_start);
+  }
+  if ('quiet_hours_end' in input) {
+    payload.quiet_hours_end = normalizeAlarmTimeForPg(input.quiet_hours_end);
+  }
+  if ('quiet_hours_mode' in input) {
+    payload.quiet_hours_mode = toNullableText(input.quiet_hours_mode);
+  }
+  if ('auto_cleanup_enabled' in input) {
+    payload.auto_cleanup_enabled = toNullableBool(input.auto_cleanup_enabled);
+  }
+  if ('auto_cleanup_hours' in input) {
+    payload.auto_cleanup_hours = toNullableSmallInt(input.auto_cleanup_hours);
+  }
+
+  return payload;
 }
 
 export async function fetchMilkFormulaRecords(): Promise<MilkFormulaTableRecord[] | null> {
@@ -1934,6 +1993,33 @@ export async function updateMilkFormulaRecord(
     }
     if ('prepNote' in updates) payload.prepNote = toNullableText(updates.prepNote);
     if ('caloriesKcal' in updates) payload.caloriesKcal = numVal(updates.caloriesKcal);
+    if ('default_alarm_sound' in updates) {
+      payload.default_alarm_sound = toNullableText(updates.default_alarm_sound);
+    }
+    if ('default_alarm_volume' in updates) {
+      payload.default_alarm_volume = toNullableSmallInt(updates.default_alarm_volume);
+    }
+    if ('default_snooze_minutes' in updates) {
+      payload.default_snooze_minutes = toNullableSmallInt(updates.default_snooze_minutes);
+    }
+    if ('quiet_hours_enabled' in updates) {
+      payload.quiet_hours_enabled = toNullableBool(updates.quiet_hours_enabled);
+    }
+    if ('quiet_hours_start' in updates) {
+      payload.quiet_hours_start = normalizeAlarmTimeForPg(updates.quiet_hours_start);
+    }
+    if ('quiet_hours_end' in updates) {
+      payload.quiet_hours_end = normalizeAlarmTimeForPg(updates.quiet_hours_end);
+    }
+    if ('quiet_hours_mode' in updates) {
+      payload.quiet_hours_mode = toNullableText(updates.quiet_hours_mode);
+    }
+    if ('auto_cleanup_enabled' in updates) {
+      payload.auto_cleanup_enabled = toNullableBool(updates.auto_cleanup_enabled);
+    }
+    if ('auto_cleanup_hours' in updates) {
+      payload.auto_cleanup_hours = toNullableSmallInt(updates.auto_cleanup_hours);
+    }
     return payload;
   };
 
@@ -2038,3 +2124,383 @@ export function subscribeToMilkFormula(handlers: {
     void client.removeChannel(channel);
   };
 }
+
+function isMissingColumnError(
+  error: { message?: string; details?: string | null; code?: string | null } | null | undefined
+): boolean {
+  if (!error) return false;
+  if (error.code === 'PGRST204' || error.code === '42703') return true;
+  const combined = `${error.message ?? ''} ${error.details ?? ''}`.toLowerCase();
+  return combined.includes('could not find the') && combined.includes('column');
+}
+
+/**
+ * Pre-coded persistence for profile AlarmPreferences in `public."appConfig"`
+ * (`remark = 'alarm_settings'`). Gracefully returns `columnsMissing: true` if
+ * the user has not yet added the alarm-settings columns to `public."appConfig"`.
+ */
+export async function upsertAppConfigAlarmSettingsRecord(
+  existingId: number | null,
+  input: NewMilkFormulaTableRecordInput
+): Promise<{
+  record: MilkFormulaTableRecord | null;
+  columnsMissing?: boolean;
+  error?: string;
+}> {
+  if (!supabase) {
+    return { record: null, error: MISSING_SUPABASE_ERROR };
+  }
+
+  const tableName = resolvedMilkFormulaTable || MILK_FORMULA_TABLE;
+  const payload: Record<string, unknown> = {
+    name: toNullableText(input.name),
+    profile_id: resolveNumericProfileId(input.profile_id),
+    remark: 'alarm_settings',
+    default_alarm_sound: toNullableText(input.default_alarm_sound),
+    default_alarm_volume: toNullableSmallInt(input.default_alarm_volume),
+    default_snooze_minutes: toNullableSmallInt(input.default_snooze_minutes),
+    quiet_hours_enabled: toNullableBool(input.quiet_hours_enabled),
+    quiet_hours_start: normalizeAlarmTimeForPg(input.quiet_hours_start),
+    quiet_hours_end: normalizeAlarmTimeForPg(input.quiet_hours_end),
+    quiet_hours_mode: toNullableText(input.quiet_hours_mode),
+    auto_cleanup_enabled: toNullableBool(input.auto_cleanup_enabled),
+    auto_cleanup_hours: toNullableSmallInt(input.auto_cleanup_hours),
+  };
+
+  if (existingId !== null) {
+    const { data, error } = await supabase
+      .from(tableName)
+      .update(payload)
+      .eq('id', existingId)
+      .select('*');
+
+    if (error) {
+      if (isMissingColumnError(error)) {
+        return { record: null, columnsMissing: true };
+      }
+      return { record: null, error: formatSupabaseError(error, tableName) };
+    }
+    const row = Array.isArray(data)
+      ? (data[0] as Record<string, unknown> | undefined)
+      : undefined;
+    return { record: row ? normalizeMilkFormulaRow(row) : null };
+  }
+
+  const res = await supabase.from(tableName).insert([payload]).select('*');
+  const row = Array.isArray(res.data)
+    ? (res.data[0] as Record<string, unknown> | undefined)
+    : undefined;
+
+  if (!res.error && row) {
+    return { record: normalizeMilkFormulaRow(row) };
+  }
+  if (isMissingColumnError(res.error)) {
+    return { record: null, columnsMissing: true };
+  }
+  if (res.error?.code === '23502') {
+    const retryPayload = {
+      ...payload,
+      profile_id: isNotNullColumnError(res.error, 'profile_id')
+        ? (payload.profile_id ?? 0)
+        : payload.profile_id,
+    };
+    const rowInput = isNotNullColumnError(res.error, 'id')
+      ? { id: nextFallbackId(), ...retryPayload }
+      : retryPayload;
+    const retryRes = await supabase.from(tableName).insert([rowInput]).select('*');
+    const retryRow = Array.isArray(retryRes.data)
+      ? (retryRes.data[0] as Record<string, unknown> | undefined)
+      : undefined;
+    if (!retryRes.error && retryRow) {
+      return { record: normalizeMilkFormulaRow(retryRow) };
+    }
+    if (isMissingColumnError(retryRes.error)) {
+      return { record: null, columnsMissing: true };
+    }
+    return { record: null, error: formatSupabaseError(retryRes.error, tableName) };
+  }
+
+  return { record: null, error: formatSupabaseError(res.error, tableName) };
+}
+
+// ============================================================================
+// ALARMS TABLE CRUD + REALTIME (`public.alarms`)
+// ============================================================================
+
+function normalizeAlarmTimeForUi(rawTime: unknown): string | null {
+  if (rawTime === null || rawTime === undefined) return null;
+  const trimmed = String(rawTime).trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return trimmed;
+  const hh = String(Math.max(0, Math.min(23, parseInt(match[1], 10)))).padStart(2, '0');
+  const mm = String(Math.max(0, Math.min(59, parseInt(match[2], 10)))).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+function normalizeAlarmTimeForPg(rawTime: string | null | undefined): string | null {
+  if (!rawTime) return null;
+  const trimmed = rawTime.trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (!match) return trimmed;
+  const hh = String(Math.max(0, Math.min(23, parseInt(match[1], 10)))).padStart(2, '0');
+  const mm = String(Math.max(0, Math.min(59, parseInt(match[2], 10)))).padStart(2, '0');
+  const ss = match[3] ? String(Math.max(0, Math.min(59, parseInt(match[3], 10)))).padStart(2, '0') : '00';
+  return `${hh}:${mm}:${ss}`;
+}
+
+function normalizeIsoTimestamp(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
+function normalizeAlarmRow(raw: Record<string, unknown>): AlarmRecord {
+  const rawProfileId = raw.profile_id ?? raw.profileID;
+  const parsedProfileId =
+    rawProfileId !== null && rawProfileId !== undefined && String(rawProfileId).trim() !== ''
+      ? Number(rawProfileId)
+      : null;
+
+  return {
+    id: Number(raw.id),
+    created_at: String(raw.created_at ?? new Date().toISOString()),
+    name: raw.name !== null && raw.name !== undefined ? String(raw.name) : null,
+    remark: raw.remark !== null && raw.remark !== undefined ? String(raw.remark) : null,
+    profile_id:
+      parsedProfileId !== null && !Number.isNaN(parsedProfileId) ? parsedProfileId : null,
+    alarm_time: normalizeAlarmTimeForUi(raw.alarm_time),
+    alarm_label:
+      raw.alarm_label !== null && raw.alarm_label !== undefined ? String(raw.alarm_label) : null,
+    alarm_sound:
+      raw.alarm_sound !== null && raw.alarm_sound !== undefined ? String(raw.alarm_sound) : null,
+    status: raw.status !== null && raw.status !== undefined ? String(raw.status) : null,
+    alarm_date:
+      raw.alarm_date !== null && raw.alarm_date !== undefined
+        ? String(raw.alarm_date).slice(0, 10)
+        : null,
+    repeat_rule:
+      raw.repeat_rule !== null && raw.repeat_rule !== undefined ? String(raw.repeat_rule) : null,
+    category:
+      raw.category !== null && raw.category !== undefined ? String(raw.category) : null,
+    snooze_minutes: toNullablePositiveOrFiniteFloat(raw.snooze_minutes),
+    last_triggered_at:
+      raw.last_triggered_at !== null && raw.last_triggered_at !== undefined
+        ? String(raw.last_triggered_at)
+        : null,
+  };
+}
+
+export async function fetchAlarmRecords(): Promise<AlarmRecord[] | null> {
+  if (!supabase) return null;
+
+  const { data, error } = await supabase
+    .from(ALARMS_TABLE)
+    .select('*')
+    .order('alarm_date', { ascending: true, nullsFirst: true })
+    .order('alarm_time', { ascending: true, nullsFirst: false })
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    // Fallback ordering if alarm_date doesn't exist in an older environment
+    if (isMissingColumnError(error)) {
+      const retry = await supabase
+        .from(ALARMS_TABLE)
+        .select('*')
+        .order('alarm_time', { ascending: true, nullsFirst: false })
+        .order('created_at', { ascending: false });
+      if (!retry.error) {
+        return ((retry.data as Record<string, unknown>[]) ?? []).map(normalizeAlarmRow);
+      }
+    }
+    console.error(
+      'Failed to fetch "alarms" records from Supabase:',
+      formatSupabaseError(error, ALARMS_TABLE)
+    );
+    return null;
+  }
+
+  return ((data as Record<string, unknown>[]) ?? []).map(normalizeAlarmRow);
+}
+
+export async function insertAlarmRecord(
+  input: NewAlarmRecordInput
+): Promise<{ record: AlarmRecord | null; error?: string }> {
+  if (!supabase) {
+    return { record: null, error: MISSING_SUPABASE_ERROR };
+  }
+
+  const buildPayload = (nonNullProfileId = false): Record<string, unknown> => {
+    const numericProfileId = resolveNumericProfileId(input.profile_id);
+    return {
+      name: toNullableText(input.name),
+      remark: toNullableText(input.remark),
+      profile_id: nonNullProfileId ? (numericProfileId ?? 0) : numericProfileId,
+      alarm_time: normalizeAlarmTimeForPg(input.alarm_time),
+      alarm_label: toNullableText(input.alarm_label),
+      alarm_sound: toNullableText(input.alarm_sound) ?? APP_CONFIG.alarms.defaultSound,
+      status: toNullableText(input.status) ?? APP_CONFIG.alarms.defaultStatus,
+      alarm_date: toNullableDate(input.alarm_date),
+      repeat_rule: toNullableText(input.repeat_rule) ?? APP_CONFIG.alarms.defaultRepeatRule,
+      category: toNullableText(input.category) ?? APP_CONFIG.alarms.defaultCategory,
+      snooze_minutes: toNullableSmallInt(
+        input.snooze_minutes ?? APP_CONFIG.alarms.defaultSnoozeMinutes
+      ),
+      last_triggered_at: normalizeIsoTimestamp(input.last_triggered_at),
+    };
+  };
+
+  const payload = buildPayload(false);
+  const res = await supabase.from(ALARMS_TABLE).insert([payload]).select('*');
+  const row = Array.isArray(res.data)
+    ? (res.data[0] as Record<string, unknown> | undefined)
+    : undefined;
+
+  if (!res.error && row) {
+    return { record: normalizeAlarmRow(row) };
+  }
+
+  if (res.error?.code === '23502') {
+    const needsNonNullProfile = isNotNullColumnError(res.error, 'profile_id');
+    const needsExplicitId = isNotNullColumnError(res.error, 'id') || !needsNonNullProfile;
+    const retryPayload = buildPayload(needsNonNullProfile);
+    const retryRowInput = needsExplicitId
+      ? { id: nextFallbackId(), ...retryPayload }
+      : retryPayload;
+
+    const retryRes = await supabase.from(ALARMS_TABLE).insert([retryRowInput]).select('*');
+    const retryRow = Array.isArray(retryRes.data)
+      ? (retryRes.data[0] as Record<string, unknown> | undefined)
+      : undefined;
+
+    if (!retryRes.error && retryRow) {
+      return { record: normalizeAlarmRow(retryRow) };
+    }
+    return {
+      record: null,
+      error: retryRes.error
+        ? formatSupabaseError(retryRes.error, ALARMS_TABLE)
+        : 'Saved to "alarms", but no row was returned. Run `select public.sync_app_table_access();` in Supabase SQL Editor.',
+    };
+  }
+
+  if (!res.error && !row) {
+    return {
+      record: null,
+      error:
+        'Saved to "alarms", but no row was returned. Add SELECT/INSERT RLS policies on "alarms" in Supabase (run `select public.sync_app_table_access();`).',
+    };
+  }
+
+  return { record: null, error: formatSupabaseError(res.error, ALARMS_TABLE) };
+}
+
+export async function updateAlarmRecord(
+  id: number,
+  updates: NewAlarmRecordInput
+): Promise<{ record: AlarmRecord | null; error?: string }> {
+  if (!supabase) {
+    return { record: null, error: MISSING_SUPABASE_ERROR };
+  }
+
+  const payload: Record<string, unknown> = {};
+  if ('name' in updates) payload.name = toNullableText(updates.name);
+  if ('remark' in updates) payload.remark = toNullableText(updates.remark);
+  if ('profile_id' in updates) payload.profile_id = resolveNumericProfileId(updates.profile_id);
+  if ('alarm_time' in updates) payload.alarm_time = normalizeAlarmTimeForPg(updates.alarm_time);
+  if ('alarm_label' in updates) payload.alarm_label = toNullableText(updates.alarm_label);
+  if ('alarm_sound' in updates) payload.alarm_sound = toNullableText(updates.alarm_sound);
+  if ('status' in updates) payload.status = toNullableText(updates.status);
+  if ('alarm_date' in updates) payload.alarm_date = toNullableDate(updates.alarm_date);
+  if ('repeat_rule' in updates) payload.repeat_rule = toNullableText(updates.repeat_rule);
+  if ('category' in updates) payload.category = toNullableText(updates.category);
+  if ('snooze_minutes' in updates) payload.snooze_minutes = toNullableSmallInt(updates.snooze_minutes);
+  if ('last_triggered_at' in updates) {
+    payload.last_triggered_at = normalizeIsoTimestamp(updates.last_triggered_at);
+  }
+
+  const { data, error } = await supabase
+    .from(ALARMS_TABLE)
+    .update(payload)
+    .eq('id', id)
+    .select('*');
+
+  if (error) {
+    const msg = formatSupabaseError(error, ALARMS_TABLE);
+    console.error(`Failed to update "alarms" record ${id}:`, msg);
+    return { record: null, error: msg };
+  }
+
+  const savedRow = Array.isArray(data)
+    ? (data[0] as Record<string, unknown> | undefined)
+    : undefined;
+  return { record: savedRow ? normalizeAlarmRow(savedRow) : null };
+}
+
+export async function deleteAlarmRecord(id: number): Promise<{ error?: string }> {
+  if (!supabase) {
+    return { error: MISSING_SUPABASE_ERROR };
+  }
+
+  const { error } = await supabase.from(ALARMS_TABLE).delete().eq('id', id);
+  if (error) {
+    const msg = formatSupabaseError(error, ALARMS_TABLE);
+    console.error(`Failed to delete "alarms" record ${id}:`, msg);
+    return { error: msg };
+  }
+  return {};
+}
+
+export async function deleteAlarmRecordsByIds(ids: number[]): Promise<{ error?: string }> {
+  if (ids.length === 0) return {};
+  if (!supabase) {
+    return { error: MISSING_SUPABASE_ERROR };
+  }
+
+  const { error } = await supabase.from(ALARMS_TABLE).delete().in('id', ids);
+  if (error) {
+    const msg = formatSupabaseError(error, ALARMS_TABLE);
+    console.error('Failed to bulk-delete "alarms" records:', msg);
+    return { error: msg };
+  }
+  return {};
+}
+
+export function subscribeToAlarms(handlers: {
+  onUpsert: (record: AlarmRecord) => void;
+  onDelete: (id: number) => void;
+}): () => void {
+  if (!supabase) return () => {};
+
+  const client = supabase;
+  const channel = client
+    .channel('alarms-realtime')
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: ALARMS_TABLE,
+      },
+      (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
+        if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+          if (payload.new && 'id' in payload.new) {
+            handlers.onUpsert(normalizeAlarmRow(payload.new));
+          }
+        } else if (payload.eventType === 'DELETE') {
+          if (payload.old && 'id' in payload.old) {
+            handlers.onDelete(Number(payload.old.id));
+          }
+        }
+      }
+    )
+    .subscribe();
+
+  return () => {
+    void client.removeChannel(channel);
+  };
+}
+

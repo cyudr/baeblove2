@@ -7,20 +7,33 @@ import {
   Copy,
   ExternalLink,
   Info,
+  Moon,
   Trash2,
   Volume2,
   X,
 } from 'lucide-react';
+import { APP_CONFIG } from '../../appConfig';
+import { useApp } from '../../context/AppContext';
+import { isSupabaseConfigured } from '../../lib/supabase';
+import type { AlarmRepeatRule, AlarmSoundPreset } from '../../types';
 import {
   buildAppleShortcutCreateUrl,
   buildAppleShortcutRunUrl,
   buildNativeDeviceAlarmUrl,
+  computeNextRecurrenceDate,
   detectDevicePlatform,
+  findActiveDbAlarmForCategory,
+  formatDateYYYYMMDD,
   formatTimeHHMM,
+  isAlarmEligibleForAutoCleanup,
   loadAppleShortcutConfig,
   loadScheduledAlarms,
+  normalizeAlarmCategory,
+  normalizeAlarmSound,
+  normalizeRepeatRule,
   playAlarmChime,
   removeScheduledAlarm,
+  resolveEffectiveAlarmPlayback,
   resolveUpcomingAlarmDate,
   saveAppleShortcutConfig,
   subscribeAlarmPrompt,
@@ -43,9 +56,23 @@ function formatCountdownShort(triggerAtMs: number, nowMs: number): string {
 }
 
 export const AlarmModalManager: React.FC = () => {
+  const {
+    activeAlarms,
+    alarmPreferences,
+    addAlarmRecord,
+    editAlarmRecord,
+    removeAlarmRecord,
+    cleanupExpiredAlarms,
+  } = useApp();
+
   const [pendingRequest, setPendingRequest] = useState<AlarmRequest | null>(null);
   const [timeInput, setTimeInput] = useState<string>('');
   const [labelInput, setLabelInput] = useState<string>('');
+  const [soundInput, setSoundInput] = useState<AlarmSoundPreset>(alarmPreferences.defaultSound);
+  const [repeatInput, setRepeatInput] = useState<AlarmRepeatRule>(APP_CONFIG.alarms.defaultRepeatRule);
+  const [snoozeInput, setSnoozeInput] = useState<number>(alarmPreferences.defaultSnoozeMinutes);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [copiedTime, setCopiedTime] = useState<boolean>(false);
   const [showShortcutGuide, setShowShortcutGuide] = useState<boolean>(false);
   const [shortcutCfg, setShortcutCfg] = useState<AppleShortcutConfig>(() =>
@@ -59,20 +86,42 @@ export const AlarmModalManager: React.FC = () => {
       : 'unsupported'
   );
 
-  const [alarms, setAlarms] = useState<ScheduledAlarm[]>(() => loadScheduledAlarms());
+  const [localAlarms, setLocalAlarms] = useState<ScheduledAlarm[]>(() => loadScheduledAlarms());
   const [ringingAlarm, setRingingAlarm] = useState<ScheduledAlarm | null>(null);
   const chimeIntervalRef = useRef<number | null>(null);
+  const firedDbMinuteKeysRef = useRef<Set<string>>(new Set());
+  const activeAlarmsRef = useRef(activeAlarms);
+  activeAlarmsRef.current = activeAlarms;
+  const alarmPrefsRef = useRef(alarmPreferences);
+  alarmPrefsRef.current = alarmPreferences;
+  const cleanupRunningRef = useRef(false);
 
   const platform = detectDevicePlatform();
   const isApple = platform === 'ios' || platform === 'macos';
+
+  const activeDbAlarmCount = activeAlarms.filter((a) => {
+    const st = (a.status ?? 'active').toLowerCase();
+    return st === 'active' || st === 'snoozed';
+  }).length;
 
   // Subscribe to open-alarm-prompt events from RoutineView / BreastfeedingView
   useEffect(() => {
     return subscribeAlarmPrompt((req) => {
       unlockAlarmAudio();
+      const prefs = alarmPrefsRef.current;
+      const matchedDb =
+        req.category === 'feed' || req.category === 'expression'
+          ? findActiveDbAlarmForCategory(activeAlarmsRef.current, req.category)
+          : null;
       setPendingRequest(req);
       setTimeInput(formatTimeHHMM(req.targetDate));
       setLabelInput(req.title);
+      setSoundInput(normalizeAlarmSound(req.sound ?? matchedDb?.alarm_sound ?? prefs.defaultSound));
+      setRepeatInput(normalizeRepeatRule(req.repeatRule ?? matchedDb?.repeat_rule));
+      setSnoozeInput(
+        req.snoozeMinutes ?? matchedDb?.snooze_minutes ?? prefs.defaultSnoozeMinutes
+      );
+      setSaveError(null);
       setCopiedTime(false);
       setShowShortcutGuide(false);
       if (typeof window !== 'undefined' && 'Notification' in window) {
@@ -81,14 +130,40 @@ export const AlarmModalManager: React.FC = () => {
     });
   }, []);
 
-  // Keep scheduled alarms synced
+  // Automatic background cleanup of expired triggered/dismissed one-off alarms
   useEffect(() => {
-    return subscribeScheduledAlarms((next) => setAlarms(next));
+    if (!alarmPreferences.autoCleanupEnabled || !isSupabaseConfigured) return;
+
+    const runSweep = () => {
+      if (cleanupRunningRef.current) return;
+      const hasExpired = activeAlarmsRef.current.some((a) =>
+        isAlarmEligibleForAutoCleanup(a, alarmPrefsRef.current)
+      );
+      if (!hasExpired) return;
+      cleanupRunningRef.current = true;
+      void cleanupExpiredAlarms().finally(() => {
+        cleanupRunningRef.current = false;
+      });
+    };
+
+    runSweep();
+    const sweepTimer = window.setInterval(runSweep, 15 * 60_000);
+    return () => window.clearInterval(sweepTimer);
+  }, [
+    alarmPreferences.autoCleanupEnabled,
+    alarmPreferences.autoCleanupHours,
+    activeAlarms.length,
+    cleanupExpiredAlarms,
+  ]);
+
+  // Keep local fallback alarms synced
+  useEffect(() => {
+    return subscribeScheduledAlarms((next) => setLocalAlarms(next));
   }, []);
 
-  // Re-unlock Safari audio on first user interaction whenever alarms are active (e.g. after reload)
+  // Re-unlock Safari audio on first user interaction whenever any alarm is active
   useEffect(() => {
-    if (alarms.length === 0) return;
+    if (localAlarms.length === 0 && activeDbAlarmCount === 0) return;
     const handleFirstInteraction = () => {
       unlockAlarmAudio();
     };
@@ -98,19 +173,13 @@ export const AlarmModalManager: React.FC = () => {
       document.removeEventListener('pointerdown', handleFirstInteraction);
       document.removeEventListener('keydown', handleFirstInteraction);
     };
-  }, [alarms.length]);
+  }, [localAlarms.length, activeDbAlarmCount]);
 
-  // Poll every second to fire due alarms
+  // Poll every second to fire due Supabase alarms & local fallback alarms
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      const now = Date.now();
-      const currentAlarms = loadScheduledAlarms();
-      const due = currentAlarms.find((a) => a.triggerAtMs <= now);
-      if (!due) return;
-
-      removeScheduledAlarm(due.id);
-      setRingingAlarm(due);
-      playAlarmChime();
+    const triggerRinging = (alarm: ScheduledAlarm) => {
+      setRingingAlarm(alarm);
+      playAlarmChime(alarm.sound, alarm.volumePct ?? alarmPrefsRef.current.defaultVolumePct);
 
       if (
         typeof window !== 'undefined' &&
@@ -118,21 +187,111 @@ export const AlarmModalManager: React.FC = () => {
         Notification.permission === 'granted'
       ) {
         try {
-          new Notification(due.title, {
-            body: due.notes
-              ? `${due.timeLabel} — ${due.notes}`
-              : `Scheduled alarm for ${due.timeLabel}`,
-            tag: `baelove-alarm-${due.category}`,
+          new Notification(alarm.title, {
+            body: alarm.notes
+              ? `${alarm.timeLabel} — ${alarm.notes}`
+              : `Scheduled alarm for ${alarm.timeLabel}`,
+            tag: `baelove-alarm-${alarm.dbId ?? alarm.id}`,
             requireInteraction: true,
           });
         } catch {
           // Ignore notification constructor errors on restricted mobile browsers
         }
       }
+    };
+
+    const timer = window.setInterval(() => {
+      const nowDate = new Date();
+      const nowMs = nowDate.getTime();
+      const nowIso = nowDate.toISOString();
+      const todayYYYYMMDD = formatDateYYYYMMDD(nowDate);
+      const currentHHMM = formatTimeHHMM(nowDate);
+      const minuteStamp = `${todayYYYYMMDD}T${currentHHMM}`;
+      const prefs = alarmPrefsRef.current;
+
+      // 1. Check Supabase-backed active/snoozed alarms
+      for (const dbAlarm of activeAlarmsRef.current) {
+        const st = (dbAlarm.status ?? 'active').toLowerCase();
+        if (st !== 'active' && st !== 'snoozed') continue;
+        if (!dbAlarm.alarm_time || dbAlarm.alarm_time.slice(0, 5) !== currentHHMM) continue;
+
+        // Respect explicit alarm_date when set (so future-day alarms don't fire early)
+        if (dbAlarm.alarm_date && dbAlarm.alarm_date !== todayYYYYMMDD) continue;
+
+        // Multi-device dedup: skip if another open device already triggered it within 90s
+        if (dbAlarm.last_triggered_at) {
+          const lastMs = Date.parse(dbAlarm.last_triggered_at);
+          if (Number.isFinite(lastMs) && nowMs - lastMs < 90_000) continue;
+        }
+
+        const fireKey = `${dbAlarm.id}@${minuteStamp}`;
+        if (firedDbMinuteKeysRef.current.has(fireKey)) continue;
+        firedDbMinuteKeysRef.current.add(fireKey);
+
+        const playback = resolveEffectiveAlarmPlayback(dbAlarm.alarm_sound, prefs, nowDate);
+        const label = dbAlarm.alarm_label || 'Care Alarm';
+        const repeatRule = normalizeRepeatRule(dbAlarm.repeat_rule);
+        const category = dbAlarm.category
+          ? normalizeAlarmCategory(dbAlarm.category)
+          : `${label} ${dbAlarm.remark ?? ''}`.toLowerCase().includes('feed')
+            ? 'feed'
+            : `${label} ${dbAlarm.remark ?? ''}`.toLowerCase().includes('expression')
+              ? 'expression'
+              : 'custom';
+
+        const nextOccurrence = computeNextRecurrenceDate(repeatRule, nowDate);
+        if (nextOccurrence) {
+          // Advance recurring alarm automatically to its next date/time
+          void editAlarmRecord(dbAlarm.id, {
+            status: 'active',
+            alarm_date: nextOccurrence.nextDate,
+            alarm_time: nextOccurrence.nextTime,
+            last_triggered_at: nowIso,
+          });
+        } else {
+          // One-off alarm: mark triggered & stamp last_triggered_at for sync + auto-cleanup
+          void editAlarmRecord(dbAlarm.id, {
+            status: 'triggered',
+            last_triggered_at: nowIso,
+          });
+        }
+
+        triggerRinging({
+          id: `db-${dbAlarm.id}`,
+          dbId: dbAlarm.id,
+          category,
+          title: label,
+          notes: dbAlarm.remark ?? undefined,
+          sound: playback.sound,
+          volumePct: playback.volumePct,
+          quietModeApplied: playback.quietModeApplied,
+          repeatRule,
+          snoozeMinutes: dbAlarm.snooze_minutes ?? prefs.defaultSnoozeMinutes,
+          timeLabel: currentHHMM,
+          dateLabel: todayYYYYMMDD,
+          triggerAtMs: nowMs,
+          createdAtMs: nowMs,
+        });
+        return;
+      }
+
+      // 2. Fallback check for local-only alarms (when Supabase is unconfigured)
+      const currentLocal = loadScheduledAlarms();
+      const due = currentLocal.find((a) => !a.dbId && a.triggerAtMs <= nowMs);
+      if (due) {
+        removeScheduledAlarm(due.id);
+        const playback = resolveEffectiveAlarmPlayback(due.sound, prefs, nowDate);
+        triggerRinging({
+          ...due,
+          sound: playback.sound,
+          volumePct: playback.volumePct,
+          quietModeApplied: playback.quietModeApplied,
+        });
+      }
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, []);
+  }, [editAlarmRecord]);
 
   // Repeat chime every 3.5 seconds while ringing overlay is open
   useEffect(() => {
@@ -145,7 +304,7 @@ export const AlarmModalManager: React.FC = () => {
     }
 
     chimeIntervalRef.current = window.setInterval(() => {
-      playAlarmChime();
+      playAlarmChime(ringingAlarm.sound, ringingAlarm.volumePct ?? alarmPrefsRef.current.defaultVolumePct);
     }, 3500);
 
     return () => {
@@ -156,9 +315,16 @@ export const AlarmModalManager: React.FC = () => {
     };
   }, [ringingAlarm]);
 
-  const existingCategoryAlarm = pendingRequest
-    ? alarms.find((a) => a.category === pendingRequest.category) ?? null
+  const existingDbAlarm =
+    pendingRequest && (pendingRequest.category === 'feed' || pendingRequest.category === 'expression')
+      ? findActiveDbAlarmForCategory(activeAlarms, pendingRequest.category)
+      : null;
+
+  const existingLocalAlarm = pendingRequest
+    ? localAlarms.find((a) => a.category === pendingRequest.category) ?? null
     : null;
+
+  const hasExistingAlarm = Boolean(existingDbAlarm || existingLocalAlarm);
 
   const updateShortcutCfg = (patch: Partial<AppleShortcutConfig>) => {
     setShortcutCfg((prev) => {
@@ -168,9 +334,10 @@ export const AlarmModalManager: React.FC = () => {
     });
   };
 
-  const handleConfirmAlarm = () => {
+  const handleConfirmAlarm = async () => {
     if (!pendingRequest || !timeInput) return;
     unlockAlarmAudio();
+    setSaveError(null);
 
     if (
       typeof window !== 'undefined' &&
@@ -185,13 +352,64 @@ export const AlarmModalManager: React.FC = () => {
     }
 
     const resolvedDate = resolveUpcomingAlarmDate(timeInput, pendingRequest.targetDate);
+    const finalDateLabel = formatDateYYYYMMDD(resolvedDate);
     const finalTimeLabel = formatTimeHHMM(resolvedDate);
+    const finalTitle = labelInput.trim() || pendingRequest.title;
+
+    if (isSupabaseConfigured) {
+      setIsSaving(true);
+      try {
+        const res = existingDbAlarm
+          ? await editAlarmRecord(existingDbAlarm.id, {
+              alarm_date: finalDateLabel,
+              alarm_time: finalTimeLabel,
+              alarm_label: finalTitle,
+              alarm_sound: soundInput,
+              repeat_rule: repeatInput,
+              category: pendingRequest.category,
+              snooze_minutes: snoozeInput,
+              remark: pendingRequest.notes ?? existingDbAlarm.remark,
+              status: 'active',
+            })
+          : await addAlarmRecord({
+              alarm_date: finalDateLabel,
+              alarm_time: finalTimeLabel,
+              alarm_label: finalTitle,
+              alarm_sound: soundInput,
+              repeat_rule: repeatInput,
+              category: pendingRequest.category,
+              snooze_minutes: snoozeInput,
+              remark: pendingRequest.notes ?? null,
+              status: 'active',
+            });
+
+        if (res.error) {
+          setSaveError(res.error);
+          return;
+        }
+
+        // Clear any legacy local duplicate for this category
+        if (pendingRequest.category !== 'custom') {
+          removeScheduledAlarm(pendingRequest.category);
+        }
+        setPendingRequest(null);
+      } finally {
+        setIsSaving(false);
+      }
+      return;
+    }
+
+    // Offline / local fallback when Supabase is not configured
     const alarm: ScheduledAlarm = {
       id: `${pendingRequest.category}-${Date.now()}`,
       category: pendingRequest.category,
-      title: labelInput.trim() || pendingRequest.title,
+      title: finalTitle,
       notes: pendingRequest.notes,
+      sound: soundInput,
+      repeatRule: repeatInput,
+      snoozeMinutes: snoozeInput,
       timeLabel: finalTimeLabel,
+      dateLabel: finalDateLabel,
       triggerAtMs: resolvedDate.getTime(),
       createdAtMs: Date.now(),
     };
@@ -200,8 +418,16 @@ export const AlarmModalManager: React.FC = () => {
     setPendingRequest(null);
   };
 
-  const handleCancelExistingAlarm = () => {
+  const handleCancelExistingAlarm = async () => {
     if (!pendingRequest) return;
+    if (existingDbAlarm) {
+      setIsSaving(true);
+      try {
+        await removeAlarmRecord(existingDbAlarm.id);
+      } finally {
+        setIsSaving(false);
+      }
+    }
     removeScheduledAlarm(pendingRequest.category);
     setPendingRequest(null);
   };
@@ -217,17 +443,43 @@ export const AlarmModalManager: React.FC = () => {
     }
   };
 
-  const handleSnoozeRinging = (minutes = 5) => {
+  const handleSnoozeRinging = (
+    minutes: number = ringingAlarm?.snoozeMinutes ?? alarmPreferences.defaultSnoozeMinutes
+  ) => {
     if (!ringingAlarm) return;
     unlockAlarmAudio();
     const snoozeDate = new Date(Date.now() + minutes * 60_000);
-    upsertScheduledAlarm({
-      ...ringingAlarm,
-      id: `${ringingAlarm.category}-${Date.now()}`,
-      timeLabel: formatTimeHHMM(snoozeDate),
-      triggerAtMs: snoozeDate.getTime(),
-      createdAtMs: Date.now(),
-    });
+    const nextHHMM = formatTimeHHMM(snoozeDate);
+    const nextDateStr = formatDateYYYYMMDD(snoozeDate);
+
+    if (ringingAlarm.dbId && isSupabaseConfigured) {
+      void editAlarmRecord(ringingAlarm.dbId, {
+        alarm_date: nextDateStr,
+        alarm_time: nextHHMM,
+        snooze_minutes: minutes,
+        status: 'snoozed',
+      });
+    } else {
+      upsertScheduledAlarm({
+        ...ringingAlarm,
+        id: `${ringingAlarm.category}-${Date.now()}`,
+        timeLabel: nextHHMM,
+        dateLabel: nextDateStr,
+        snoozeMinutes: minutes,
+        triggerAtMs: snoozeDate.getTime(),
+        createdAtMs: Date.now(),
+      });
+    }
+    setRingingAlarm(null);
+  };
+
+  const handleDismissRinging = () => {
+    if (ringingAlarm?.dbId && isSupabaseConfigured) {
+      const isRecurring = normalizeRepeatRule(ringingAlarm.repeatRule) !== 'once';
+      if (!isRecurring) {
+        void editAlarmRecord(ringingAlarm.dbId, { status: 'dismissed' });
+      }
+    }
     setRingingAlarm(null);
   };
 
@@ -267,7 +519,9 @@ export const AlarmModalManager: React.FC = () => {
                     Set Alarm
                   </h3>
                   <p className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
-                    Confirm alarm time &amp; alert method
+                    {isSupabaseConfigured
+                      ? 'Synced to Alarms table · Confirm time & sound'
+                      : 'Confirm alarm time & alert sound'}
                   </p>
                 </div>
               </div>
@@ -283,7 +537,7 @@ export const AlarmModalManager: React.FC = () => {
 
             {/* Body */}
             <div className="p-4 space-y-3.5">
-              {/* Time + Label */}
+              {/* Time + Label + Sound */}
               <div className="grid grid-cols-1 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
@@ -298,11 +552,10 @@ export const AlarmModalManager: React.FC = () => {
                     />
                     <button
                       type="button"
-                      onClick={() => {
-                        // Call playAlarmChime directly inside the click gesture so Safari plays immediately
-                        playAlarmChime();
-                      }}
-                      title="Preview alarm chime"
+                      onClick={() =>
+                        playAlarmChime(soundInput, alarmPreferences.defaultVolumePct)
+                      }
+                      title="Preview selected alarm sound"
                       className="inline-flex items-center gap-1 px-2.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors cursor-pointer shrink-0"
                     >
                       <Volume2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
@@ -334,22 +587,92 @@ export const AlarmModalManager: React.FC = () => {
                     className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 text-xs font-semibold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
                   />
                 </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                    Alarm Sound
+                  </label>
+                  <select
+                    value={soundInput}
+                    onChange={(e) => {
+                      const nextSound = normalizeAlarmSound(e.target.value);
+                      setSoundInput(nextSound);
+                      playAlarmChime(nextSound, alarmPreferences.defaultVolumePct);
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 text-xs font-semibold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                  >
+                    {APP_CONFIG.alarms.soundOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                      Repeat
+                    </label>
+                    <select
+                      value={repeatInput}
+                      onChange={(e) => setRepeatInput(normalizeRepeatRule(e.target.value))}
+                      className="w-full px-2.5 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 text-xs font-semibold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                    >
+                      {APP_CONFIG.alarms.repeatRuleOptions.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                      Snooze
+                    </label>
+                    <select
+                      value={snoozeInput}
+                      onChange={(e) => setSnoozeInput(Number(e.target.value) || 5)}
+                      className="w-full px-2.5 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 text-xs font-semibold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                    >
+                      {APP_CONFIG.alarms.snoozePresetsMinutes.map((mins) => (
+                        <option key={mins} value={mins}>
+                          {mins} min
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
               </div>
+
+              {saveError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-[11px] font-medium text-rose-700 dark:text-rose-300">
+                  {saveError}
+                </div>
+              )}
 
               {/* Primary Confirm / Cancel Buttons */}
               <div className="flex items-center gap-2 pt-0.5">
                 <button
                   type="button"
-                  onClick={handleConfirmAlarm}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                  disabled={isSaving}
+                  onClick={() => void handleConfirmAlarm()}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
                 >
                   <Bell className="w-3.5 h-3.5" />
-                  <span>{existingCategoryAlarm ? 'Update Alarm' : 'Confirm & Set Alarm'}</span>
+                  <span>
+                    {isSaving
+                      ? 'Saving...'
+                      : hasExistingAlarm
+                        ? 'Update Alarm'
+                        : 'Confirm & Set Alarm'}
+                  </span>
                 </button>
-                {existingCategoryAlarm && (
+                {hasExistingAlarm && (
                   <button
                     type="button"
-                    onClick={handleCancelExistingAlarm}
+                    disabled={isSaving}
+                    onClick={() => void handleCancelExistingAlarm()}
                     title="Remove existing alarm"
                     className="inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-xs font-semibold transition-colors cursor-pointer"
                   >
@@ -383,7 +706,6 @@ export const AlarmModalManager: React.FC = () => {
                   </button>
                 </div>
 
-                {/* Windows Desktop: ms-clock: natively opens Windows Clock */}
                 {platform === 'windows' && (
                   <a
                     href={nativeDeviceAlarmHref}
@@ -396,7 +718,6 @@ export const AlarmModalManager: React.FC = () => {
                   </a>
                 )}
 
-                {/* Apple (iPhone / iPad / Mac): Apple blocks direct Clock app URLs from web browsers */}
                 {isApple && (
                   <div className="space-y-1.5">
                     {shortcutCfg.isConfigured ? (
@@ -415,8 +736,10 @@ export const AlarmModalManager: React.FC = () => {
                     ) : (
                       <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-snug">
                         Safari/iPadOS blocks websites from opening the Apple Clock app directly. Use{' '}
-                        <strong className="text-stone-700 dark:text-stone-200">Confirm &amp; Set Alarm</strong>{' '}
-                        above for an audible alarm, or connect a 1-time Apple Shortcut below.
+                        <strong className="text-stone-700 dark:text-stone-200">
+                          Confirm &amp; Set Alarm
+                        </strong>{' '}
+                        above, or connect a 1-time Apple Shortcut below.
                       </p>
                     )}
 
@@ -472,7 +795,7 @@ export const AlarmModalManager: React.FC = () => {
                           <strong>Shortcut Input</strong> (or add <strong>Open App → Clock</strong>).
                         </p>
                         <p>
-                          3. Check <em>&ldquo;I have an Apple Clock Shortcut&rdquo;</em> above so the button runs it directly without opening the Shortcuts editor.
+                          3. Check <em>&ldquo;I have an Apple Clock Shortcut&rdquo;</em> above so the button runs it directly.
                         </p>
                         <a
                           href={buildAppleShortcutCreateUrl()}
@@ -487,12 +810,13 @@ export const AlarmModalManager: React.FC = () => {
                   </div>
                 )}
 
-                {/* Android Chrome: Chromium blocks websites from launching Android's Clock / SET_ALARM intents */}
                 {platform === 'android' && (
                   <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-snug">
                     Android Chrome blocks web pages from launching the native Clock app directly. Use{' '}
-                    <strong className="text-stone-700 dark:text-stone-200">Confirm &amp; Set Alarm</strong>{' '}
-                    above for an audible alert + notification, or copy {timeInput} into your Clock app.
+                    <strong className="text-stone-700 dark:text-stone-200">
+                      Confirm &amp; Set Alarm
+                    </strong>{' '}
+                    above, or copy {timeInput} into your Clock app.
                   </p>
                 )}
 
@@ -519,6 +843,12 @@ export const AlarmModalManager: React.FC = () => {
                 <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
                   Alarm · {ringingAlarm.timeLabel}
                 </span>
+                {ringingAlarm.quietModeApplied && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950/70 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                    <Moon className="w-2.5 h-2.5" />
+                    {ringingAlarm.quietModeApplied === 'visual-only' ? 'Quiet · Silent' : 'Quiet · Low'}
+                  </span>
+                )}
               </div>
               <h4 className="text-sm font-bold text-stone-900 dark:text-white truncate mt-0.5">
                 {ringingAlarm.title}
@@ -529,17 +859,33 @@ export const AlarmModalManager: React.FC = () => {
                 </p>
               )}
               <div className="flex items-center gap-2 mt-3">
+                {(() => {
+                  const primarySnooze =
+                    ringingAlarm.snoozeMinutes ?? alarmPreferences.defaultSnoozeMinutes;
+                  const secondarySnooze = primarySnooze === 10 ? 15 : 10;
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleSnoozeRinging(primarySnooze)}
+                        className="flex-1 px-2.5 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-stone-800 text-xs font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-100/70 dark:hover:bg-stone-700 transition-colors cursor-pointer"
+                      >
+                        Snooze {primarySnooze}m
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSnoozeRinging(secondarySnooze)}
+                        className="px-2.5 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-stone-800 text-xs font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-100/70 dark:hover:bg-stone-700 transition-colors cursor-pointer"
+                      >
+                        +{secondarySnooze}m
+                      </button>
+                    </>
+                  );
+                })()}
                 <button
                   type="button"
-                  onClick={() => handleSnoozeRinging(5)}
-                  className="flex-1 px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-stone-800 text-xs font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-100/70 dark:hover:bg-stone-700 transition-colors cursor-pointer"
-                >
-                  Snooze 5m
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRingingAlarm(null)}
-                  className="flex-1 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  onClick={handleDismissRinging}
+                  className="flex-1 px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
                   Dismiss
                 </button>

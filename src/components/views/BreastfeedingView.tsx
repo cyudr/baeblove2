@@ -29,6 +29,7 @@ import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
 import {
+  findActiveDbAlarmForCategory,
   getActiveAlarmForCategory,
   openAlarmPrompt,
   parseLocalDateTime,
@@ -436,6 +437,7 @@ export const BreastfeedingView: React.FC = () => {
     updateMilkFreshnessConfig,
     resetMilkFreshnessConfig,
     addRoutineRecord,
+    activeAlarms,
     isEditUnlocked,
     unlockEditing,
   } = useApp();
@@ -556,14 +558,19 @@ export const BreastfeedingView: React.FC = () => {
     };
   }, [latestExpression, breastfeedingSchedule, nowMs]);
 
-  const [activeExpressionAlarmTime, setActiveExpressionAlarmTime] = useState<string | null>(
+  const [localExpressionAlarmTime, setLocalExpressionAlarmTime] = useState<string | null>(
     () => getActiveAlarmForCategory('expression')?.timeLabel ?? null
   );
   useEffect(() => {
     return subscribeScheduledAlarms(() => {
-      setActiveExpressionAlarmTime(getActiveAlarmForCategory('expression')?.timeLabel ?? null);
+      setLocalExpressionAlarmTime(getActiveAlarmForCategory('expression')?.timeLabel ?? null);
     });
   }, []);
+  const dbExpressionAlarm = useMemo(
+    () => findActiveDbAlarmForCategory(activeAlarms, 'expression'),
+    [activeAlarms]
+  );
+  const activeExpressionAlarmTime = dbExpressionAlarm?.alarm_time ?? localExpressionAlarmTime;
 
   const handleAddNextExpressionAlarm = () => {
     if (!nextExpressionStatus.nextDate) return;

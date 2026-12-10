@@ -16,6 +16,7 @@ import type {
   BreastfeedingScheduleSettings,
   MilkFreshnessConfig,
   SongPlayerSettings,
+  AlarmPreferences,
 } from '../types';
 
 export type EntryType =
@@ -36,7 +37,8 @@ export type SettingKey =
   | 'active_profile'
   | 'breastfeeding_schedule'
   | 'breastfeeding_freshness'
-  | 'song_player_settings';
+  | 'song_player_settings'
+  | 'alarm_preferences';
 
 export interface EntryRow {
   id: string;
@@ -59,6 +61,7 @@ export interface SettingPayload {
     | BreastfeedingScheduleSettings
     | MilkFreshnessConfig
     | SongPlayerSettings
+    | AlarmPreferences
     | string;
 }
 
@@ -527,6 +530,7 @@ export function toSettingRow(
     | BreastfeedingScheduleSettings
     | MilkFreshnessConfig
     | SongPlayerSettings
+    | AlarmPreferences
     | string,
   profileName?: string | null,
   loggedBy?: string | null

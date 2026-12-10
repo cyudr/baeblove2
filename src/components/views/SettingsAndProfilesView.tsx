@@ -16,11 +16,13 @@ import {
 } from '../../utils/ageCalculator';
 import { HistoryLogsView } from './HistoryLogsView';
 import { SongListSettingsTab } from './SongListSettingsTab';
+import { AlarmsSettingsTab } from './AlarmsSettingsTab';
 import { DeleteProfileModal } from '../modals/DeleteProfileModal';
 import { GraduateFetalModal } from '../modals/GraduateFetalModal';
 import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import {
+  AlarmClock,
   Baby,
   BookOpen,
   Check,
@@ -50,6 +52,7 @@ export type SettingsSubTab =
   | 'history'
   | 'clinical'
   | 'songs'
+  | 'alarms'
   | 'security'
   | 'preferences';
 
@@ -190,6 +193,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     { id: 'history', label: 'History', icon: History },
     { id: 'clinical', label: 'Formulas & Export', icon: BookOpen },
     { id: 'songs', label: 'Song List', icon: Music2 },
+    { id: 'alarms', label: 'Alarms', icon: AlarmClock },
     { id: 'security', label: 'Security & Lock', icon: ShieldCheck },
     { id: 'preferences', label: 'Preferences', icon: SlidersHorizontal },
   ];
@@ -514,6 +518,11 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
         {/* SUB-TAB 3B: SONG LIST & PLAYBACK CONTROLS                      */}
         {/* ============================================================== */}
         {subTab === 'songs' && <SongListSettingsTab />}
+
+        {/* ============================================================== */}
+        {/* SUB-TAB 3B: CARE ALARMS (`public.alarms`)                      */}
+        {/* ============================================================== */}
+        {subTab === 'alarms' && <AlarmsSettingsTab />}
 
         {/* ============================================================== */}
         {/* SUB-TAB 4: SECURITY & ACCESS LOCK                              */}

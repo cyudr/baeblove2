@@ -1,18 +1,39 @@
-export type AlarmCategory = 'feed' | 'expression';
+import type {
+  AlarmCategoryType,
+  AlarmPreferences,
+  AlarmRecord,
+  AlarmRepeatRule,
+  AlarmSoundPreset,
+  QuietHoursMode,
+} from '../types';
+import { APP_CONFIG } from '../appConfig';
+
+export type AlarmCategory = AlarmCategoryType;
 
 export interface AlarmRequest {
   category: AlarmCategory;
   title: string;
   targetDate: Date;
   notes?: string;
+  sound?: AlarmSoundPreset;
+  repeatRule?: AlarmRepeatRule;
+  snoozeMinutes?: number;
+  existingAlarmId?: number;
 }
 
 export interface ScheduledAlarm {
   id: string;
+  dbId?: number;
   category: AlarmCategory;
   title: string;
   notes?: string;
+  sound: AlarmSoundPreset;
+  repeatRule?: AlarmRepeatRule;
+  snoozeMinutes?: number;
+  quietModeApplied?: QuietHoursMode | null;
+  volumePct?: number;
   timeLabel: string; // HH:MM
+  dateLabel?: string; // YYYY-MM-DD
   triggerAtMs: number;
   createdAtMs: number;
 }
@@ -27,6 +48,20 @@ const CHANGE_EVENT = 'baelove:alarms-changed';
 export interface AppleShortcutConfig {
   shortcutName: string;
   isConfigured: boolean;
+}
+
+export function normalizeAlarmSound(raw?: string | null): AlarmSoundPreset {
+  const cleaned = (raw ?? '').trim().toLowerCase();
+  const valid = APP_CONFIG.alarms.soundOptions.map((o) => o.value) as string[];
+  if (valid.includes(cleaned)) return cleaned as AlarmSoundPreset;
+  return APP_CONFIG.alarms.defaultSound;
+}
+
+export function getAlarmSoundLabel(raw?: string | null): string {
+  const normalized = normalizeAlarmSound(raw);
+  return (
+    APP_CONFIG.alarms.soundOptions.find((o) => o.value === normalized)?.label ?? 'Nursery Chime'
+  );
 }
 
 export function loadAppleShortcutConfig(): AppleShortcutConfig {
@@ -60,6 +95,83 @@ export function saveAppleShortcutConfig(cfg: AppleShortcutConfig): void {
 
 export function pad2(n: number): string {
   return String(Math.floor(Math.abs(n))).padStart(2, '0');
+}
+
+export function normalizeRepeatRule(raw?: string | null): AlarmRepeatRule {
+  const cleaned = (raw ?? '').trim().toLowerCase();
+  const valid = APP_CONFIG.alarms.repeatRuleOptions.map((o) => o.value) as string[];
+  if (valid.includes(cleaned)) return cleaned as AlarmRepeatRule;
+  return APP_CONFIG.alarms.defaultRepeatRule;
+}
+
+export function getRepeatRuleLabel(raw?: string | null): string {
+  const normalized = normalizeRepeatRule(raw);
+  return (
+    APP_CONFIG.alarms.repeatRuleOptions.find((o) => o.value === normalized)?.label ?? 'Once'
+  );
+}
+
+export function normalizeAlarmCategory(raw?: string | null): AlarmCategoryType {
+  const cleaned = (raw ?? '').trim().toLowerCase();
+  const valid = APP_CONFIG.alarms.categoryOptions.map((o) => o.value) as string[];
+  if (valid.includes(cleaned)) return cleaned as AlarmCategoryType;
+  return APP_CONFIG.alarms.defaultCategory;
+}
+
+export function getAlarmCategoryLabel(raw?: string | null): string {
+  const normalized = normalizeAlarmCategory(raw);
+  return (
+    APP_CONFIG.alarms.categoryOptions.find((o) => o.value === normalized)?.label ?? 'Custom'
+  );
+}
+
+export function sanitizeAlarmPreferences(
+  raw?: Partial<AlarmPreferences> | null
+): AlarmPreferences {
+  const defaults = APP_CONFIG.alarms.defaultPreferences;
+  const volRaw = Number(raw?.defaultVolumePct);
+  const snoozeRaw = Number(raw?.defaultSnoozeMinutes);
+  const cleanupHoursRaw = Number(raw?.autoCleanupHours);
+  const modeRaw = (raw?.quietHoursMode ?? defaults.quietHoursMode).toLowerCase();
+  const cleanHHMM = (v: unknown, fallback: string): string => {
+    if (typeof v !== 'string') return fallback;
+    const m = v.trim().match(/^(\d{1,2}):(\d{2})/);
+    if (!m) return fallback;
+    const hh = Math.max(0, Math.min(23, parseInt(m[1], 10)));
+    const mm = Math.max(0, Math.min(59, parseInt(m[2], 10)));
+    return `${pad2(hh)}:${pad2(mm)}`;
+  };
+
+  return {
+    defaultSound: normalizeAlarmSound(raw?.defaultSound ?? defaults.defaultSound),
+    defaultVolumePct: Number.isFinite(volRaw)
+      ? Math.max(0, Math.min(100, Math.round(volRaw)))
+      : defaults.defaultVolumePct,
+    defaultSnoozeMinutes: Number.isFinite(snoozeRaw)
+      ? Math.max(1, Math.min(120, Math.round(snoozeRaw)))
+      : defaults.defaultSnoozeMinutes,
+    quietHoursEnabled:
+      typeof raw?.quietHoursEnabled === 'boolean'
+        ? raw.quietHoursEnabled
+        : defaults.quietHoursEnabled,
+    quietHoursStart: cleanHHMM(raw?.quietHoursStart, defaults.quietHoursStart),
+    quietHoursEnd: cleanHHMM(raw?.quietHoursEnd, defaults.quietHoursEnd),
+    quietHoursMode:
+      modeRaw === 'gentle-low' || modeRaw === 'visual-only'
+        ? (modeRaw as QuietHoursMode)
+        : defaults.quietHoursMode,
+    autoCleanupEnabled:
+      typeof raw?.autoCleanupEnabled === 'boolean'
+        ? raw.autoCleanupEnabled
+        : defaults.autoCleanupEnabled,
+    autoCleanupHours: Number.isFinite(cleanupHoursRaw)
+      ? Math.max(1, Math.min(720, Math.round(cleanupHoursRaw)))
+      : defaults.autoCleanupHours,
+  };
+}
+
+export function formatDateYYYYMMDD(date: Date): string {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 }
 
 export function formatTimeHHMM(date: Date): string {
@@ -100,6 +212,133 @@ export function resolveUpcomingAlarmDate(timeHHMM: string, referenceDate?: Date)
     return tomorrow;
   }
   return base;
+}
+
+/**
+ * Resolves a stored alarm's `alarm_date` + `alarm_time` to a Date (falling back to next upcoming time).
+ */
+export function resolveAlarmRecordDate(
+  alarm: Pick<AlarmRecord, 'alarm_date' | 'alarm_time'>
+): Date | null {
+  if (!alarm.alarm_time) return null;
+  if (alarm.alarm_date) {
+    const explicit = parseLocalDateTime(alarm.alarm_date, alarm.alarm_time);
+    if (explicit) return explicit;
+  }
+  return resolveUpcomingAlarmDate(alarm.alarm_time);
+}
+
+/**
+ * Computes the next scheduled Date/time for a recurring alarm after it triggers.
+ * Returns null for one-off (`once`) alarms.
+ */
+export function computeNextRecurrenceDate(
+  repeatRuleRaw: string | null | undefined,
+  fromDate: Date
+): { nextDate: string; nextTime: string } | null {
+  const rule = normalizeRepeatRule(repeatRuleRaw);
+  if (rule === 'once') return null;
+
+  const next = new Date(fromDate.getTime());
+  next.setSeconds(0, 0);
+
+  if (rule === 'every_2h' || rule === 'every_3h' || rule === 'every_4h') {
+    const hrs = rule === 'every_2h' ? 2 : rule === 'every_3h' ? 3 : 4;
+    next.setTime(next.getTime() + hrs * 60 * 60_000);
+    return { nextDate: formatDateYYYYMMDD(next), nextTime: formatTimeHHMM(next) };
+  }
+
+  if (rule === 'daily') {
+    next.setDate(next.getDate() + 1);
+    return { nextDate: formatDateYYYYMMDD(next), nextTime: formatTimeHHMM(next) };
+  }
+
+  if (rule === 'weekdays') {
+    do {
+      next.setDate(next.getDate() + 1);
+    } while (next.getDay() === 0 || next.getDay() === 6);
+    return { nextDate: formatDateYYYYMMDD(next), nextTime: formatTimeHHMM(next) };
+  }
+
+  if (rule === 'weekends') {
+    do {
+      next.setDate(next.getDate() + 1);
+    } while (next.getDay() !== 0 && next.getDay() !== 6);
+    return { nextDate: formatDateYYYYMMDD(next), nextTime: formatTimeHHMM(next) };
+  }
+
+  return null;
+}
+
+function parseMinutesOfDay(hhmm: string): number {
+  const [h = 0, m = 0] = hhmm.split(':').map((n) => parseInt(n, 10));
+  return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+}
+
+/**
+ * Checks whether `nowDate` falls inside the configured Quiet Hours window
+ * (supports overnight wrap-around such as 22:00 -> 06:30 as well as same-day windows).
+ */
+export function isWithinQuietHours(
+  prefs: AlarmPreferences,
+  nowDate: Date = new Date()
+): boolean {
+  if (!prefs.quietHoursEnabled) return false;
+  const startMin = parseMinutesOfDay(prefs.quietHoursStart);
+  const endMin = parseMinutesOfDay(prefs.quietHoursEnd);
+  if (startMin === endMin) return false;
+
+  const curMin = nowDate.getHours() * 60 + nowDate.getMinutes();
+  if (startMin < endMin) {
+    return curMin >= startMin && curMin < endMin;
+  }
+  // Overnight window (e.g. 22:00 to 06:30)
+  return curMin >= startMin || curMin < endMin;
+}
+
+/**
+ * Computes effective playback sound & volume respecting Default Preferences & Quiet Hours.
+ */
+export function resolveEffectiveAlarmPlayback(
+  alarmSoundRaw: string | null | undefined,
+  prefs: AlarmPreferences,
+  nowDate: Date = new Date()
+): { sound: AlarmSoundPreset; volumePct: number; quietModeApplied: QuietHoursMode | null } {
+  const sound = normalizeAlarmSound(alarmSoundRaw ?? prefs.defaultSound);
+  if (sound === 'silent') {
+    return { sound: 'silent', volumePct: 0, quietModeApplied: null };
+  }
+
+  if (isWithinQuietHours(prefs, nowDate)) {
+    if (prefs.quietHoursMode === 'visual-only') {
+      return { sound: 'silent', volumePct: 0, quietModeApplied: 'visual-only' };
+    }
+    const gentleVol = Math.max(10, Math.round(prefs.defaultVolumePct * 0.25));
+    return { sound, volumePct: gentleVol, quietModeApplied: 'gentle-low' };
+  }
+
+  return { sound, volumePct: prefs.defaultVolumePct, quietModeApplied: null };
+}
+
+/**
+ * Determines whether a stored alarm is eligible for automatic cleanup:
+ * only one-off (`once`) alarms in `'triggered'` or `'dismissed'` state older than `autoCleanupHours`.
+ */
+export function isAlarmEligibleForAutoCleanup(
+  alarm: AlarmRecord,
+  prefs: AlarmPreferences,
+  nowMs: number = Date.now()
+): boolean {
+  const st = (alarm.status ?? '').toLowerCase();
+  if (st !== 'triggered' && st !== 'dismissed') return false;
+  if (normalizeRepeatRule(alarm.repeat_rule) !== 'once') return false;
+
+  const refIso = alarm.last_triggered_at || alarm.created_at;
+  const refMs = Date.parse(refIso);
+  if (!Number.isFinite(refMs)) return false;
+
+  const cutoffMs = Math.max(1, prefs.autoCleanupHours) * 60 * 60_000;
+  return nowMs - refMs >= cutoffMs;
 }
 
 export function detectDevicePlatform(): DevicePlatform {
@@ -162,6 +401,34 @@ export function buildNativeDeviceAlarmUrl(
   return 'ms-clock:';
 }
 
+/**
+ * Finds the active/snoozed Supabase AlarmRecord matching a care category ('feed' or 'expression').
+ * Prefers the explicit `category` column and falls back to label/remark keyword matching for legacy rows.
+ */
+export function findActiveDbAlarmForCategory(
+  alarms: AlarmRecord[],
+  category: 'feed' | 'expression'
+): AlarmRecord | null {
+  const isLive = (a: AlarmRecord) => {
+    const st = (a.status ?? 'active').toLowerCase();
+    return st === 'active' || st === 'snoozed';
+  };
+
+  const directMatch = alarms.find(
+    (a) => isLive(a) && (a.category ?? '').trim().toLowerCase() === category
+  );
+  if (directMatch) return directMatch;
+
+  const keyword = category === 'feed' ? 'feed' : 'expression';
+  return (
+    alarms.find((a) => {
+      if (!isLive(a)) return false;
+      const haystack = `${a.alarm_label ?? ''} ${a.remark ?? ''}`.toLowerCase();
+      return haystack.includes(keyword);
+    }) ?? null
+  );
+}
+
 export function loadScheduledAlarms(): ScheduledAlarm[] {
   if (typeof window === 'undefined') return [];
   try {
@@ -169,15 +436,19 @@ export function loadScheduledAlarms(): ScheduledAlarm[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is ScheduledAlarm =>
-        Boolean(item) &&
-        typeof item.id === 'string' &&
-        (item.category === 'feed' || item.category === 'expression') &&
-        typeof item.title === 'string' &&
-        typeof item.timeLabel === 'string' &&
-        typeof item.triggerAtMs === 'number'
-    );
+    return parsed
+      .filter(
+        (item): item is ScheduledAlarm =>
+          Boolean(item) &&
+          typeof item.id === 'string' &&
+          typeof item.title === 'string' &&
+          typeof item.timeLabel === 'string' &&
+          typeof item.triggerAtMs === 'number'
+      )
+      .map((item) => ({
+        ...item,
+        sound: normalizeAlarmSound(item.sound),
+      }));
   } catch {
     return [];
   }
@@ -194,7 +465,9 @@ export function saveScheduledAlarms(alarms: ScheduledAlarm[]): void {
 }
 
 export function upsertScheduledAlarm(alarm: ScheduledAlarm): ScheduledAlarm[] {
-  const existing = loadScheduledAlarms().filter((a) => a.category !== alarm.category);
+  const existing = loadScheduledAlarms().filter((a) =>
+    alarm.dbId ? a.dbId !== alarm.dbId : a.category !== alarm.category || alarm.category === 'custom'
+  );
   const next = [...existing, alarm];
   saveScheduledAlarms(next);
   return next;
@@ -244,10 +517,10 @@ export function subscribeAlarmPrompt(listener: (req: AlarmRequest) => void): () 
 }
 
 // ---------------------------------------------------------------------------
-// Safari-reliable Alarm Chime Engine (HTML5 <audio> PCM WAV + Web Audio fallback)
+// Safari-reliable Multi-Sound Alarm Chime Engine (HTML5 <audio> PCM WAV + Web Audio)
 // ---------------------------------------------------------------------------
 
-let cachedChimeWavUrl: string | null = null;
+const cachedSoundWavUrls: Partial<Record<AlarmSoundPreset, string>> = {};
 let cachedSilentWavUrl: string | null = null;
 let sharedChimeAudio: HTMLAudioElement | null = null;
 let sharedAudioUnlocked = false;
@@ -293,59 +566,98 @@ function encodePcm16MonoWavDataUrl(samples: Int16Array, sampleRate: number): str
 
 function getSilentWavDataUrl(): string {
   if (cachedSilentWavUrl) return cachedSilentWavUrl;
-  // 50ms of pure digital silence played UNMUTED so iOS/macOS Safari permanently unlocks unmuted playback on this <audio> element
   cachedSilentWavUrl = encodePcm16MonoWavDataUrl(new Int16Array(1100), 22050);
   return cachedSilentWavUrl;
 }
 
-/**
- * Generates an in-memory 16-bit PCM WAV data URL of a pleasant 4-note ascending
- * nursery chime (C5-E5-G5-C6). HTML5 <audio> playback of a WAV data URI works
- * reliably in iOS Safari, macOS Safari, and Chrome even when AudioContext is suspended.
- */
-function getAlarmChimeWavDataUrl(): string {
-  if (cachedChimeWavUrl) return cachedChimeWavUrl;
+interface ToneNote {
+  freq: number;
+  start: number;
+  dur: number;
+  decay?: number;
+  harmonic?: number;
+  gain?: number;
+}
 
+const SOUND_PATTERNS: Record<Exclude<AlarmSoundPreset, 'silent'>, { durationSec: number; notes: ToneNote[] }> = {
+  'nursery-chime': {
+    durationSec: 1.25,
+    notes: [
+      { freq: 523.25, start: 0.0, dur: 0.45 }, // C5
+      { freq: 659.25, start: 0.16, dur: 0.45 }, // E5
+      { freq: 783.99, start: 0.32, dur: 0.45 }, // G5
+      { freq: 1046.5, start: 0.48, dur: 0.72 }, // C6
+    ],
+  },
+  'gentle-bell': {
+    durationSec: 1.4,
+    notes: [
+      { freq: 880.0, start: 0.0, dur: 0.65, decay: 3.6, harmonic: 0.3, gain: 0.45 }, // A5
+      { freq: 1318.5, start: 0.42, dur: 0.9, decay: 3.2, harmonic: 0.28, gain: 0.48 }, // E6
+    ],
+  },
+  'lullaby-box': {
+    durationSec: 1.55,
+    notes: [
+      { freq: 523.25, start: 0.0, dur: 0.35, decay: 6.2, harmonic: 0.18 }, // C5
+      { freq: 783.99, start: 0.2, dur: 0.35, decay: 6.2, harmonic: 0.18 }, // G5
+      { freq: 659.25, start: 0.4, dur: 0.35, decay: 6.2, harmonic: 0.18 }, // E5
+      { freq: 880.0, start: 0.6, dur: 0.4, decay: 5.5, harmonic: 0.18 }, // A5
+      { freq: 783.99, start: 0.85, dur: 0.65, decay: 4.5, harmonic: 0.2 }, // G5
+    ],
+  },
+  'soft-pulse': {
+    durationSec: 1.25,
+    notes: [
+      { freq: 698.46, start: 0.0, dur: 0.26, decay: 7.5, harmonic: 0.12, gain: 0.52 }, // F5
+      { freq: 880.0, start: 0.3, dur: 0.26, decay: 7.5, harmonic: 0.12, gain: 0.52 }, // A5
+      { freq: 698.46, start: 0.6, dur: 0.26, decay: 7.5, harmonic: 0.12, gain: 0.52 }, // F5
+      { freq: 1046.5, start: 0.9, dur: 0.32, decay: 6.5, harmonic: 0.15, gain: 0.55 }, // C6
+    ],
+  },
+};
+
+function getAlarmSoundWavDataUrl(sound: AlarmSoundPreset): string {
+  if (sound === 'silent') return getSilentWavDataUrl();
+  const cached = cachedSoundWavUrls[sound];
+  if (cached) return cached;
+
+  const pattern = SOUND_PATTERNS[sound] ?? SOUND_PATTERNS['nursery-chime'];
   const sampleRate = 22050;
-  const durationSec = 1.25;
-  const numSamples = Math.floor(sampleRate * durationSec);
+  const numSamples = Math.floor(sampleRate * pattern.durationSec);
   const samples = new Int16Array(numSamples);
-
-  const notes = [
-    { freq: 523.25, start: 0.0, dur: 0.45 }, // C5
-    { freq: 659.25, start: 0.16, dur: 0.45 }, // E5
-    { freq: 783.99, start: 0.32, dur: 0.45 }, // G5
-    { freq: 1046.5, start: 0.48, dur: 0.72 }, // C6
-  ];
 
   for (let i = 0; i < numSamples; i++) {
     const t = i / sampleRate;
     let sample = 0;
-    for (const note of notes) {
+    for (const note of pattern.notes) {
       const dt = t - note.start;
       if (dt >= 0 && dt < note.dur) {
         const attack = Math.min(1, dt / 0.015);
-        const decay = Math.exp(-dt * 5.2);
+        const decay = Math.exp(-dt * (note.decay ?? 5.2));
         const env = attack * decay;
+        const harmonic = note.harmonic ?? 0.25;
+        const gain = note.gain ?? 0.5;
         sample +=
-          (Math.sin(2 * Math.PI * note.freq * dt) * 0.75 +
-            Math.sin(2 * Math.PI * note.freq * 2 * dt) * 0.25) *
+          (Math.sin(2 * Math.PI * note.freq * dt) * (1 - harmonic) +
+            Math.sin(2 * Math.PI * note.freq * 2 * dt) * harmonic) *
           env *
-          0.5;
+          gain;
       }
     }
     const clamped = Math.max(-1, Math.min(1, sample));
     samples[i] = Math.round(clamped * 32767);
   }
 
-  cachedChimeWavUrl = encodePcm16MonoWavDataUrl(samples, sampleRate);
-  return cachedChimeWavUrl;
+  const encoded = encodePcm16MonoWavDataUrl(samples, sampleRate);
+  cachedSoundWavUrls[sound] = encoded;
+  return encoded;
 }
 
 function getOrCreateChimeAudio(): HTMLAudioElement | null {
   if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
   if (!sharedChimeAudio) {
-    const audio = new Audio(getAlarmChimeWavDataUrl());
+    const audio = new Audio(getAlarmSoundWavDataUrl(APP_CONFIG.alarms.defaultSound));
     audio.preload = 'auto';
     audio.setAttribute('playsinline', '');
     sharedChimeAudio = audio;
@@ -373,7 +685,7 @@ export function unlockAlarmAudio(): void {
   const audio = getOrCreateChimeAudio();
   if (audio && !sharedAudioUnlocked) {
     try {
-      const chimeUrl = getAlarmChimeWavDataUrl();
+      const chimeUrl = getAlarmSoundWavDataUrl(APP_CONFIG.alarms.defaultSound);
       audio.muted = false;
       audio.volume = 1;
       audio.src = getSilentWavDataUrl();
@@ -395,7 +707,7 @@ export function unlockAlarmAudio(): void {
         audio.src = chimeUrl;
       }
     } catch {
-      audio.src = getAlarmChimeWavDataUrl();
+      audio.src = getAlarmSoundWavDataUrl(APP_CONFIG.alarms.defaultSound);
     }
   }
 
@@ -416,27 +728,29 @@ export function unlockAlarmAudio(): void {
   }
 }
 
-function playWebAudioChimeFallback(): void {
+function playWebAudioChimeFallback(sound: AlarmSoundPreset, volumeGain = 1): void {
+  if (sound === 'silent' || volumeGain <= 0) return;
   const ctx = getOrCreateAudioContext();
   if (!ctx) return;
 
+  const clampedVol = Math.max(0, Math.min(1, volumeGain));
+  const pattern = SOUND_PATTERNS[sound] ?? SOUND_PATTERNS['nursery-chime'];
   const scheduleNotes = () => {
     try {
       const now = ctx.currentTime + 0.02;
-      const notes = [523.25, 659.25, 783.99, 1046.5];
-      notes.forEach((freq, idx) => {
-        const start = now + idx * 0.16;
+      pattern.notes.forEach((note) => {
+        const start = now + note.start;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, start);
+        osc.frequency.setValueAtTime(note.freq, start);
         gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.exponentialRampToValueAtTime(0.28, start + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.55);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.001, 0.28 * clampedVol), start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + note.dur);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(start);
-        osc.stop(start + 0.6);
+        osc.stop(start + note.dur + 0.05);
       });
     } catch {
       // Ignore oscillator errors
@@ -456,20 +770,25 @@ function playWebAudioChimeFallback(): void {
 }
 
 /**
- * Plays the alarm chime immediately via HTML5 <audio> PCM WAV (unlocked unmuted for iOS/macOS
- * Safari and Chrome), falling back to awaited AudioContext synthesis if needed.
+ * Plays the selected alarm sound preset immediately via HTML5 <audio> PCM WAV
+ * (works reliably in iOS/iPadOS/macOS Safari and Chrome), with awaited AudioContext fallback.
+ * `volumePct` scales playback volume (0–100, default 100).
  */
-export function playAlarmChime(): void {
+export function playAlarmChime(soundInput?: string | null, volumePct = 100): void {
+  const sound = normalizeAlarmSound(soundInput);
+  const clampedVol = Math.max(0, Math.min(1, (Number.isFinite(volumePct) ? volumePct : 100) / 100));
+  if (sound === 'silent' || clampedVol <= 0) return;
+
   const audio = getOrCreateChimeAudio();
   if (audio) {
     try {
-      const chimeUrl = getAlarmChimeWavDataUrl();
-      if (audio.src !== chimeUrl) {
-        audio.src = chimeUrl;
+      const soundUrl = getAlarmSoundWavDataUrl(sound);
+      if (audio.src !== soundUrl) {
+        audio.src = soundUrl;
       }
       audio.pause();
       audio.muted = false;
-      audio.volume = 1;
+      audio.volume = clampedVol;
       audio.currentTime = 0;
       const playPromise = audio.play();
       if (playPromise && typeof playPromise.then === 'function') {
@@ -478,7 +797,7 @@ export function playAlarmChime(): void {
             sharedAudioUnlocked = true;
           })
           .catch(() => {
-            playWebAudioChimeFallback();
+            playWebAudioChimeFallback(sound, clampedVol);
           });
       }
       return;
@@ -486,5 +805,5 @@ export function playAlarmChime(): void {
       // Fall through to Web Audio fallback
     }
   }
-  playWebAudioChimeFallback();
+  playWebAudioChimeFallback(sound, clampedVol);
 }

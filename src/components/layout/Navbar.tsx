@@ -5,6 +5,7 @@ import type { SettingsSubTab } from '../views/SettingsAndProfilesView';
 import { APP_CONFIG } from '../../appConfig';
 import type { DisplayZoomTarget } from '../../types';
 import {
+  AlarmClock,
   Baby,
   BookOpen,
   HeartPulse,
@@ -74,6 +75,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     updateDisplayZoom,
     resetDisplayZoom,
     activeSongs,
+    activeAlarms,
     currentSong,
     isSongPlaying,
     songPlayerSettings,
@@ -189,6 +191,17 @@ export const Navbar: React.FC<NavbarProps> = ({
       label: 'Song List',
       description: `${activeSongs.length}/${APP_CONFIG.songs.maxSongs} songs · Loop & speed`,
       icon: Music2,
+    },
+    {
+      id: 'alarms',
+      label: 'Alarms',
+      description: `${
+        activeAlarms.filter((a) => {
+          const st = (a.status ?? 'active').toLowerCase();
+          return st === 'active' || st === 'snoozed';
+        }).length
+      } active · ${activeAlarms.length} saved`,
+      icon: AlarmClock,
     },
     {
       id: 'security',

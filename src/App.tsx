@@ -56,6 +56,7 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
     'history',
     'clinical',
     'songs',
+    'alarms',
     'security',
     'preferences',
   ]);

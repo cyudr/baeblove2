@@ -349,10 +349,89 @@ export interface NewSongRecordInput {
   profile_id?: string | number | null;
 }
 
+export type AlarmSoundPreset =
+  | 'nursery-chime'
+  | 'gentle-bell'
+  | 'lullaby-box'
+  | 'soft-pulse'
+  | 'silent';
+
+export type AlarmStatus = 'active' | 'paused' | 'snoozed' | 'triggered' | 'dismissed';
+
+export type AlarmRepeatRule =
+  | 'once'
+  | 'daily'
+  | 'every_2h'
+  | 'every_3h'
+  | 'every_4h'
+  | 'weekdays'
+  | 'weekends';
+
+export type AlarmCategoryType =
+  | 'feed'
+  | 'expression'
+  | 'medication'
+  | 'supplement'
+  | 'routine'
+  | 'custom';
+
+export type QuietHoursMode = 'visual-only' | 'gentle-low';
+
+export interface AlarmPreferences {
+  defaultSound: AlarmSoundPreset;
+  defaultVolumePct: number; // 0-100
+  defaultSnoozeMinutes: number; // e.g. 5, 10, 15, 20, 30
+  quietHoursEnabled: boolean;
+  quietHoursStart: string; // HH:MM
+  quietHoursEnd: string; // HH:MM
+  quietHoursMode: QuietHoursMode;
+  autoCleanupEnabled: boolean;
+  autoCleanupHours: number; // delete triggered/dismissed one-off alarms older than N hours
+}
+
 /**
- * Matches Supabase Postgres table `public."appConfig"` for MilkFormulaConfig & ScoopPrepRow.
+ * Matches Supabase Postgres table: public."alarms"
+ * Columns: id, created_at, name, remark, profile_id, alarm_time (time), alarm_label,
+ *          alarm_sound, status, alarm_date (date), repeat_rule, category, snooze_minutes (int2),
+ *          last_triggered_at (timestamptz)
+ */
+export interface AlarmRecord {
+  id: number;
+  created_at: string;
+  name: string | null;
+  remark: string | null;
+  profile_id: number | null;
+  alarm_time: string | null; // Normalized HH:MM (stored as PostgreSQL `time`, e.g. HH:MM:00)
+  alarm_label: string | null;
+  alarm_sound: string | null;
+  status: string | null;
+  alarm_date: string | null; // YYYY-MM-DD (stored as PostgreSQL `date`)
+  repeat_rule: string | null; // 'once' | 'daily' | 'every_2h' | 'every_3h' | 'every_4h' | 'weekdays' | 'weekends'
+  category: string | null; // 'feed' | 'expression' | 'medication' | 'supplement' | 'routine' | 'custom'
+  snooze_minutes: number | null; // int2
+  last_triggered_at: string | null; // ISO timestamptz
+}
+
+export interface NewAlarmRecordInput {
+  name?: string | null;
+  remark?: string | null;
+  profile_id?: string | number | null;
+  alarm_time?: string | null;
+  alarm_label?: string | null;
+  alarm_sound?: string | null;
+  status?: string | null;
+  alarm_date?: string | null;
+  repeat_rule?: string | null;
+  category?: string | null;
+  snooze_minutes?: number | null;
+  last_triggered_at?: string | null;
+}
+
+/**
+ * Matches Supabase Postgres table `public."appConfig"` for MilkFormulaConfig, ScoopPrepRow,
+ * and AlarmPreferences (`remark = 'alarm_settings'`).
  * `profile_id` is int8 linking to the active profile's numeric ID (`entries.id`).
- * `remark` discriminates row kind: `'milk_formula_config'` vs `'scoop_prep_row'`.
+ * `remark` discriminates row kind: `'milk_formula_config'`, `'scoop_prep_row'`, or `'alarm_settings'`.
  */
 export interface MilkFormulaTableRecord {
   id: number;
@@ -370,6 +449,16 @@ export interface MilkFormulaTableRecord {
   resultantMl: number | null;
   prepNote: string | null;
   caloriesKcal: number | null;
+  // Pre-coded Alarm Preferences columns on `public."appConfig"` (remark = 'alarm_settings')
+  default_alarm_sound?: string | null;
+  default_alarm_volume?: number | null;
+  default_snooze_minutes?: number | null;
+  quiet_hours_enabled?: boolean | null;
+  quiet_hours_start?: string | null;
+  quiet_hours_end?: string | null;
+  quiet_hours_mode?: string | null;
+  auto_cleanup_enabled?: boolean | null;
+  auto_cleanup_hours?: number | null;
 }
 
 export interface NewMilkFormulaTableRecordInput {
@@ -386,6 +475,15 @@ export interface NewMilkFormulaTableRecordInput {
   resultantMl?: number | null;
   prepNote?: string | null;
   caloriesKcal?: number | null;
+  default_alarm_sound?: string | null;
+  default_alarm_volume?: number | null;
+  default_snooze_minutes?: number | null;
+  quiet_hours_enabled?: boolean | null;
+  quiet_hours_start?: string | null;
+  quiet_hours_end?: string | null;
+  quiet_hours_mode?: string | null;
+  auto_cleanup_enabled?: boolean | null;
+  auto_cleanup_hours?: number | null;
 }
 
 export type SongLoopMode = 'off' | 'one' | 'all';
@@ -489,4 +587,5 @@ export interface BrowserPreferencesCache {
   displayZoom: DisplayZoomSettings;
   autoRefresh: AutoRefreshSettings;
   songPlayer?: SongPlayerSettings;
+  alarmPreferences?: AlarmPreferences;
 }

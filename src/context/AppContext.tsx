@@ -22,6 +22,9 @@ import {
   SongRecord,
   NewSongRecordInput,
   SongPlayerSettings,
+  AlarmPreferences,
+  AlarmRecord,
+  NewAlarmRecordInput,
   MilkFormulaTableRecord,
   NewMilkFormulaTableRecordInput,
   BreastfeedingSession,
@@ -69,15 +72,26 @@ import {
   updateSongRecord,
   deleteSongRecord,
   subscribeToSongs,
+  fetchAlarmRecords,
+  insertAlarmRecord,
+  updateAlarmRecord,
+  deleteAlarmRecord,
+  deleteAlarmRecordsByIds,
+  subscribeToAlarms,
   fetchMilkFormulaRecords,
   insertMilkFormulaRecord,
   insertMilkFormulaRecordsBulk,
   updateMilkFormulaRecord,
   deleteMilkFormulaRecordsByIds,
   subscribeToMilkFormula,
+  upsertAppConfigAlarmSettingsRecord,
 } from '../lib/careTablesStorage';
 import { doesRecordMatchProfile } from '../utils/careInterpreter';
 import { parseSongUrl } from '../utils/songUrlParser';
+import {
+  isAlarmEligibleForAutoCleanup,
+  sanitizeAlarmPreferences,
+} from '../utils/alarmTrigger';
 import {
   type EntryRow,
   type SettingPayload,
@@ -246,6 +260,8 @@ interface AppContextType {
   nursingRecords: NursingRecord[];
   songRecords: SongRecord[];
   activeSongs: SongRecord[];
+  alarmRecords: AlarmRecord[];
+  activeAlarms: AlarmRecord[];
   milkFormulaRecords: MilkFormulaTableRecord[];
   activeMilkFormulaConfig: MilkFormulaConfig;
   hasCustomMilkFormulaConfig: boolean;
@@ -295,6 +311,21 @@ interface AppContextType {
     updates: NewSongRecordInput
   ) => Promise<{ record: SongRecord | null; error?: string }>;
   removeSongRecord: (id: number) => Promise<{ error?: string }>;
+
+  addAlarmRecord: (input: NewAlarmRecordInput) => Promise<{ record: AlarmRecord | null; error?: string }>;
+  editAlarmRecord: (
+    id: number,
+    updates: NewAlarmRecordInput
+  ) => Promise<{ record: AlarmRecord | null; error?: string }>;
+  removeAlarmRecord: (id: number) => Promise<{ error?: string }>;
+  cleanupExpiredAlarms: () => Promise<{ removedCount: number; error?: string }>;
+  alarmPreferences: AlarmPreferences;
+  alarmPreferencesSyncTarget: 'appConfig' | 'entries-fallback';
+  saveAlarmPreferences: (
+    updates: Partial<AlarmPreferences>,
+    loggedBy?: string
+  ) => Promise<{ savedToAppConfig: boolean; columnsMissing?: boolean; error?: string }>;
+  resetAlarmPreferences: () => Promise<{ error?: string }>;
 
   songPlayerSettings: SongPlayerSettings;
   updateSongPlayerSettings: (updates: Partial<SongPlayerSettings>) => void;
@@ -694,10 +725,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [noteRecords, setNoteRecords] = useState<NoteRecord[]>([]);
   const [nursingRecords, setNursingRecords] = useState<NursingRecord[]>([]);
   const [songRecords, setSongRecords] = useState<SongRecord[]>([]);
+  const [alarmRecords, setAlarmRecords] = useState<AlarmRecord[]>([]);
   const [milkFormulaRecords, setMilkFormulaRecords] = useState<MilkFormulaTableRecord[]>([]);
   const [songPlayerSettings, setSongPlayerSettingsState] = useState<SongPlayerSettings>(() =>
     sanitizeSongPlayerSettings(initialBrowserPrefsRef.current?.cache?.songPlayer)
   );
+  const [localAlarmPreferences, setLocalAlarmPreferences] = useState<AlarmPreferences>(() =>
+    sanitizeAlarmPreferences(initialBrowserPrefsRef.current?.cache?.alarmPreferences)
+  );
+  const [appConfigAlarmColumnsMissing, setAppConfigAlarmColumnsMissing] = useState<boolean>(false);
   const [isSongPlaying, setIsSongPlaying] = useState<boolean>(false);
   const isSongPlayingRef = useRef<boolean>(false);
   isSongPlayingRef.current = isSongPlaying;
@@ -792,6 +828,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           displayZoom,
           autoRefresh,
           songPlayer: songPlayerSettings,
+          alarmPreferences: localAlarmPreferences,
         });
       }
       return;
@@ -802,8 +839,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       displayZoom,
       autoRefresh,
       songPlayer: songPlayerSettings,
+      alarmPreferences: localAlarmPreferences,
     });
-  }, [unitSystem, themePreference, displayZoom, autoRefresh, songPlayerSettings]);
+  }, [
+    unitSystem,
+    themePreference,
+    displayZoom,
+    autoRefresh,
+    songPlayerSettings,
+    localAlarmPreferences,
+  ]);
 
   const updateDisplayZoom = useCallback(
     (updates: Partial<DisplayZoomSettings>) => {
@@ -857,9 +902,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       displayZoom: defaultZoom,
       autoRefresh: defaultAutoRefresh,
       songPlayer: songPlayerSettings,
+      alarmPreferences: localAlarmPreferences,
     });
     void upsertEntry(toSettingRow('units', defaultUnits));
-  }, [songPlayerSettings]);
+  }, [songPlayerSettings, localAlarmPreferences]);
 
   const updateSongPlayerSettings = useCallback((updates: Partial<SongPlayerSettings>) => {
     setSongPlayerSettingsState((prev) => {
@@ -1089,6 +1135,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setSongPlayerSettingsState(
             sanitizeSongPlayerSettings(setting.value as Partial<SongPlayerSettings>)
           );
+        } else if (
+          setting.key === 'alarm_preferences' &&
+          setting.value &&
+          typeof setting.value === 'object'
+        ) {
+          setLocalAlarmPreferences(
+            sanitizeAlarmPreferences(setting.value as Partial<AlarmPreferences>)
+          );
         }
         break;
       }
@@ -1233,6 +1287,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                     sanitizeSongPlayerSettings(setting.value as Partial<SongPlayerSettings>)
                   );
                 }
+              } else if (
+                setting.key === 'alarm_preferences' &&
+                setting.value &&
+                typeof setting.value === 'object'
+              ) {
+                setLocalAlarmPreferences(
+                  sanitizeAlarmPreferences(setting.value as Partial<AlarmPreferences>)
+                );
               } else if (setting.key === 'active_profile' && typeof setting.value === 'string') {
                 loadedActiveProfileId = setting.value;
               }
@@ -1275,6 +1337,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           loadedNotes,
           loadedNursing,
           loadedSongs,
+          loadedAlarms,
           loadedMilkFormula,
         ] = await Promise.all([
           fetchGrowthRecords(),
@@ -1282,6 +1345,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           fetchNoteRecords(),
           fetchNursingRecords(),
           fetchSongRecords(),
+          fetchAlarmRecords(),
           fetchMilkFormulaRecords(),
         ]);
         if (!isMounted) return;
@@ -1290,6 +1354,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (loadedNotes !== null) setNoteRecords(loadedNotes);
         if (loadedNursing !== null) setNursingRecords(loadedNursing);
         if (loadedSongs !== null) setSongRecords(loadedSongs);
+        if (loadedAlarms !== null) setAlarmRecords(loadedAlarms);
         if (loadedMilkFormula !== null) setMilkFormulaRecords(loadedMilkFormula);
       } finally {
         if (isMounted) setIsCareTablesLoading(false);
@@ -1391,6 +1456,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
     });
 
+    const unsubscribeAlarms = subscribeToAlarms({
+      onUpsert: (record) => {
+        setAlarmRecords((prev) => {
+          const exists = prev.some((a) => a.id === record.id);
+          const next = exists
+            ? prev.map((a) => (a.id === record.id ? record : a))
+            : [...prev, record];
+          return next.sort((a, b) =>
+            (a.alarm_time ?? '99:99').localeCompare(b.alarm_time ?? '99:99')
+          );
+        });
+      },
+      onDelete: (id) => {
+        setAlarmRecords((prev) => prev.filter((a) => a.id !== id));
+      },
+    });
+
     const unsubscribeMilkFormula = subscribeToMilkFormula({
       onUpsert: (record) => {
         setMilkFormulaRecords((prev) => {
@@ -1414,6 +1496,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       unsubscribeNotes();
       unsubscribeNursing();
       unsubscribeSongs();
+      unsubscribeAlarms();
       unsubscribeMilkFormula();
     };
   }, [applyRemoteUpsert, applyRemoteDelete]);
@@ -1486,12 +1569,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     })
     .slice(0, APP_CONFIG.songs.maxSongs);
 
+  const activeAlarms = alarmRecords
+    .filter((alarm) => {
+      if (alarm.profile_id === null || alarm.profile_id === undefined) return true;
+      return doesRecordMatchProfile(
+        { profile_id: alarm.profile_id, name: alarm.name },
+        activeProfile
+      );
+    })
+    .sort((a, b) => (a.alarm_time ?? '99:99').localeCompare(b.alarm_time ?? '99:99'));
+
   const profileMilkFormulaRecords = milkFormulaRecords.filter((rec) => {
     if (rec.profile_id === null || rec.profile_id === undefined) return true;
     return doesRecordMatchProfile({ profile_id: rec.profile_id, name: rec.name }, activeProfile);
   });
 
+  const isAlarmSettingsTableRow = (rec: MilkFormulaTableRecord): boolean => {
+    if (rec.remark === 'alarm_settings') return true;
+    return (
+      rec.default_alarm_sound !== null && rec.default_alarm_sound !== undefined ||
+      rec.default_alarm_volume !== null && rec.default_alarm_volume !== undefined ||
+      rec.quiet_hours_enabled !== null && rec.quiet_hours_enabled !== undefined ||
+      rec.auto_cleanup_enabled !== null && rec.auto_cleanup_enabled !== undefined
+    );
+  };
+
   const isFormulaConfigTableRow = (rec: MilkFormulaTableRecord): boolean => {
+    if (rec.remark === 'alarm_settings') return false;
     if (rec.remark === 'milk_formula_config') return true;
     if (rec.remark === 'scoop_prep_row') return false;
     const hasFormula =
@@ -1509,6 +1613,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const isScoopPrepTableRow = (rec: MilkFormulaTableRecord): boolean => {
+    if (rec.remark === 'alarm_settings') return false;
     if (rec.remark === 'scoop_prep_row') return true;
     if (rec.remark === 'milk_formula_config') return false;
     return (
@@ -1519,6 +1624,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       rec.caloriesKcal !== null
     );
   };
+
+  const profileAlarmSettingsRows = profileMilkFormulaRecords
+    .filter(isAlarmSettingsTableRow)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+
+  const latestAlarmSettingsRow =
+    profileAlarmSettingsRows.length > 0
+      ? profileAlarmSettingsRows[profileAlarmSettingsRows.length - 1]
+      : null;
+
+  const hasAppConfigAlarmRow = Boolean(
+    latestAlarmSettingsRow &&
+      (latestAlarmSettingsRow.default_alarm_sound !== null ||
+        latestAlarmSettingsRow.default_alarm_volume !== null ||
+        latestAlarmSettingsRow.default_snooze_minutes !== null ||
+        latestAlarmSettingsRow.quiet_hours_enabled !== null ||
+        latestAlarmSettingsRow.auto_cleanup_enabled !== null)
+  );
+
+  const alarmPreferences: AlarmPreferences = hasAppConfigAlarmRow && latestAlarmSettingsRow
+    ? sanitizeAlarmPreferences({
+        defaultSound: (latestAlarmSettingsRow.default_alarm_sound ??
+          localAlarmPreferences.defaultSound) as AlarmPreferences['defaultSound'],
+        defaultVolumePct:
+          latestAlarmSettingsRow.default_alarm_volume ?? localAlarmPreferences.defaultVolumePct,
+        defaultSnoozeMinutes:
+          latestAlarmSettingsRow.default_snooze_minutes ??
+          localAlarmPreferences.defaultSnoozeMinutes,
+        quietHoursEnabled:
+          latestAlarmSettingsRow.quiet_hours_enabled ?? localAlarmPreferences.quietHoursEnabled,
+        quietHoursStart:
+          latestAlarmSettingsRow.quiet_hours_start ?? localAlarmPreferences.quietHoursStart,
+        quietHoursEnd:
+          latestAlarmSettingsRow.quiet_hours_end ?? localAlarmPreferences.quietHoursEnd,
+        quietHoursMode: (latestAlarmSettingsRow.quiet_hours_mode ??
+          localAlarmPreferences.quietHoursMode) as AlarmPreferences['quietHoursMode'],
+        autoCleanupEnabled:
+          latestAlarmSettingsRow.auto_cleanup_enabled ?? localAlarmPreferences.autoCleanupEnabled,
+        autoCleanupHours:
+          latestAlarmSettingsRow.auto_cleanup_hours ?? localAlarmPreferences.autoCleanupHours,
+      })
+    : localAlarmPreferences;
+
+  const alarmPreferencesSyncTarget: 'appConfig' | 'entries-fallback' =
+    hasAppConfigAlarmRow && !appConfigAlarmColumnsMissing ? 'appConfig' : 'entries-fallback';
 
   const profileFormulaConfigRows = profileMilkFormulaRecords
     .filter(isFormulaConfigTableRow)
@@ -2353,6 +2503,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loadedNotes,
         loadedNursing,
         loadedSongs,
+        loadedAlarms,
         loadedMilkFormula,
       ] = await Promise.all([
         fetchGrowthRecords(),
@@ -2360,6 +2511,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         fetchNoteRecords(),
         fetchNursingRecords(),
         fetchSongRecords(),
+        fetchAlarmRecords(),
         fetchMilkFormulaRecords(),
       ]);
       if (loadedGrowth !== null) setGrowthRecords(loadedGrowth);
@@ -2367,6 +2519,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (loadedNotes !== null) setNoteRecords(loadedNotes);
       if (loadedNursing !== null) setNursingRecords(loadedNursing);
       if (loadedSongs !== null) setSongRecords(loadedSongs);
+      if (loadedAlarms !== null) setAlarmRecords(loadedAlarms);
       if (loadedMilkFormula !== null) setMilkFormulaRecords(loadedMilkFormula);
     } finally {
       setIsCareTablesLoading(false);
@@ -2844,6 +2997,202 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return deleteSongRecord(id);
   };
 
+  const addAlarmRecord = async (
+    input: NewAlarmRecordInput
+  ): Promise<{ record: AlarmRecord | null; error?: string }> => {
+    const cleanTime = (input.alarm_time ?? '').trim();
+    if (!cleanTime) {
+      return { record: null, error: 'Please select an alarm time.' };
+    }
+    const cleanLabel = (input.alarm_label ?? '').trim();
+    if (!cleanLabel) {
+      return { record: null, error: 'Please enter an alarm label.' };
+    }
+
+    const resolvedInput: NewAlarmRecordInput = {
+      ...input,
+      alarm_time: cleanTime,
+      alarm_label: cleanLabel,
+      alarm_sound: (input.alarm_sound ?? '').trim() || alarmPreferences.defaultSound,
+      status: (input.status ?? '').trim() || APP_CONFIG.alarms.defaultStatus,
+      alarm_date: input.alarm_date !== undefined ? input.alarm_date : null,
+      repeat_rule: (input.repeat_rule ?? '').trim() || APP_CONFIG.alarms.defaultRepeatRule,
+      category: (input.category ?? '').trim() || APP_CONFIG.alarms.defaultCategory,
+      snooze_minutes:
+        input.snooze_minutes !== undefined && input.snooze_minutes !== null
+          ? input.snooze_minutes
+          : alarmPreferences.defaultSnoozeMinutes,
+      last_triggered_at: input.last_triggered_at !== undefined ? input.last_triggered_at : null,
+      name: (input.name ?? '').trim() || APP_CONFIG.alarms.defaultLoggedBy,
+      profile_id:
+        input.profile_id !== undefined
+          ? input.profile_id
+          : activeProfile
+            ? getProfileNumericId(activeProfile.id)
+            : null,
+    };
+
+    const result = await insertAlarmRecord(resolvedInput);
+    if (result.record) {
+      const created = result.record;
+      setAlarmRecords((prev) => {
+        const exists = prev.some((a) => a.id === created.id);
+        const next = exists
+          ? prev.map((a) => (a.id === created.id ? created : a))
+          : [...prev, created];
+        return next.sort((a, b) =>
+          `${a.alarm_date ?? '9999-99-99'}T${a.alarm_time ?? '99:99'}`.localeCompare(
+            `${b.alarm_date ?? '9999-99-99'}T${b.alarm_time ?? '99:99'}`
+          )
+        );
+      });
+    }
+    return result;
+  };
+
+  const editAlarmRecord = async (
+    id: number,
+    updates: NewAlarmRecordInput
+  ): Promise<{ record: AlarmRecord | null; error?: string }> => {
+    const resolvedUpdates: NewAlarmRecordInput = { ...updates };
+    if ('alarm_label' in updates) {
+      const cleanLabel = (updates.alarm_label ?? '').trim();
+      if (!cleanLabel) return { record: null, error: 'Alarm label cannot be empty.' };
+      resolvedUpdates.alarm_label = cleanLabel;
+    }
+
+    const result = await updateAlarmRecord(id, resolvedUpdates);
+    if (result.record) {
+      const updated = result.record;
+      setAlarmRecords((prev) =>
+        prev
+          .map((a) => (a.id === id ? updated : a))
+          .sort((a, b) =>
+            `${a.alarm_date ?? '9999-99-99'}T${a.alarm_time ?? '99:99'}`.localeCompare(
+              `${b.alarm_date ?? '9999-99-99'}T${b.alarm_time ?? '99:99'}`
+            )
+          )
+      );
+    } else if (!result.error) {
+      setAlarmRecords((prev) =>
+        prev
+          .map((a) =>
+            a.id === id
+              ? {
+                  ...a,
+                  name: 'name' in resolvedUpdates ? (resolvedUpdates.name ?? null) : a.name,
+                  remark: 'remark' in resolvedUpdates ? (resolvedUpdates.remark ?? null) : a.remark,
+                  alarm_time:
+                    'alarm_time' in resolvedUpdates
+                      ? (resolvedUpdates.alarm_time?.slice(0, 5) ?? null)
+                      : a.alarm_time,
+                  alarm_label:
+                    'alarm_label' in resolvedUpdates
+                      ? (resolvedUpdates.alarm_label ?? null)
+                      : a.alarm_label,
+                  alarm_sound:
+                    'alarm_sound' in resolvedUpdates
+                      ? (resolvedUpdates.alarm_sound ?? null)
+                      : a.alarm_sound,
+                  status: 'status' in resolvedUpdates ? (resolvedUpdates.status ?? null) : a.status,
+                  alarm_date:
+                    'alarm_date' in resolvedUpdates
+                      ? (resolvedUpdates.alarm_date ?? null)
+                      : a.alarm_date,
+                  repeat_rule:
+                    'repeat_rule' in resolvedUpdates
+                      ? (resolvedUpdates.repeat_rule ?? null)
+                      : a.repeat_rule,
+                  category:
+                    'category' in resolvedUpdates ? (resolvedUpdates.category ?? null) : a.category,
+                  snooze_minutes:
+                    'snooze_minutes' in resolvedUpdates
+                      ? (resolvedUpdates.snooze_minutes ?? null)
+                      : a.snooze_minutes,
+                  last_triggered_at:
+                    'last_triggered_at' in resolvedUpdates
+                      ? (resolvedUpdates.last_triggered_at ?? null)
+                      : a.last_triggered_at,
+                }
+              : a
+          )
+          .sort((a, b) =>
+            `${a.alarm_date ?? '9999-99-99'}T${a.alarm_time ?? '99:99'}`.localeCompare(
+              `${b.alarm_date ?? '9999-99-99'}T${b.alarm_time ?? '99:99'}`
+            )
+          )
+      );
+    }
+    return result;
+  };
+
+  const removeAlarmRecord = async (id: number): Promise<{ error?: string }> => {
+    setAlarmRecords((prev) => prev.filter((a) => a.id !== id));
+    return deleteAlarmRecord(id);
+  };
+
+  const cleanupExpiredAlarms = async (): Promise<{ removedCount: number; error?: string }> => {
+    const nowMs = Date.now();
+    const expiredIds = activeAlarms
+      .filter((a) => isAlarmEligibleForAutoCleanup(a, alarmPreferences, nowMs))
+      .map((a) => a.id);
+
+    if (expiredIds.length === 0) return { removedCount: 0 };
+
+    const idSet = new Set(expiredIds);
+    setAlarmRecords((prev) => prev.filter((a) => !idSet.has(a.id)));
+    const res = await deleteAlarmRecordsByIds(expiredIds);
+    return { removedCount: expiredIds.length, error: res.error };
+  };
+
+  const saveAlarmPreferences = async (
+    updates: Partial<AlarmPreferences>,
+    loggedBy?: string
+  ): Promise<{ savedToAppConfig: boolean; columnsMissing?: boolean; error?: string }> => {
+    const next = sanitizeAlarmPreferences({ ...alarmPreferences, ...updates });
+    setLocalAlarmPreferences(next);
+    void upsertEntry(toSettingRow('alarm_preferences', next, activeProfile?.name, loggedBy));
+
+    const res = await upsertAppConfigAlarmSettingsRecord(latestAlarmSettingsRow?.id ?? null, {
+      name: (loggedBy ?? '').trim() || APP_CONFIG.alarms.defaultLoggedBy,
+      profile_id: activeProfile ? getProfileNumericId(activeProfile.id) : null,
+      remark: 'alarm_settings',
+      default_alarm_sound: next.defaultSound,
+      default_alarm_volume: next.defaultVolumePct,
+      default_snooze_minutes: next.defaultSnoozeMinutes,
+      quiet_hours_enabled: next.quietHoursEnabled,
+      quiet_hours_start: next.quietHoursStart,
+      quiet_hours_end: next.quietHoursEnd,
+      quiet_hours_mode: next.quietHoursMode,
+      auto_cleanup_enabled: next.autoCleanupEnabled,
+      auto_cleanup_hours: next.autoCleanupHours,
+    });
+
+    if (res.columnsMissing) {
+      setAppConfigAlarmColumnsMissing(true);
+      return { savedToAppConfig: false, columnsMissing: true };
+    }
+    if (res.error) {
+      return { savedToAppConfig: false, error: res.error };
+    }
+    if (res.record) {
+      setAppConfigAlarmColumnsMissing(false);
+      const saved = res.record;
+      setMilkFormulaRecords((prev) => {
+        const exists = prev.some((r) => r.id === saved.id);
+        return exists
+          ? prev.map((r) => (r.id === saved.id ? saved : r))
+          : [...prev, saved];
+      });
+    }
+    return { savedToAppConfig: true };
+  };
+
+  const resetAlarmPreferences = async (): Promise<{ error?: string }> => {
+    const res = await saveAlarmPreferences(APP_CONFIG.alarms.defaultPreferences);
+    return res.error ? { error: res.error } : {};
+  };
+
   const saveMilkFormulaConfig = async (
     config: MilkFormulaConfig,
     loggedBy?: string
@@ -3156,6 +3505,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         nursingRecords,
         songRecords,
         activeSongs,
+        alarmRecords,
+        activeAlarms,
         milkFormulaRecords,
         activeMilkFormulaConfig,
         hasCustomMilkFormulaConfig,
@@ -3182,6 +3533,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addSongRecord,
         editSongRecord,
         removeSongRecord,
+        addAlarmRecord,
+        editAlarmRecord,
+        removeAlarmRecord,
+        cleanupExpiredAlarms,
+        alarmPreferences,
+        alarmPreferencesSyncTarget,
+        saveAlarmPreferences,
+        resetAlarmPreferences,
         songPlayerSettings,
         updateSongPlayerSettings,
         resetSongPlayerSettings,

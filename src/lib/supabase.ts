@@ -7,6 +7,7 @@ export const ROUTINE_TABLE = APP_CONFIG.storage.tables.routine;
 export const NOTES_TABLE = APP_CONFIG.storage.tables.notes;
 export const NURSING_TABLE = APP_CONFIG.storage.tables.nursing;
 export const SONGS_TABLE = APP_CONFIG.storage.tables.songs;
+export const ALARMS_TABLE = APP_CONFIG.storage.tables.alarms;
 export const MILK_FORMULA_TABLE = APP_CONFIG.storage.tables.milkFormula;
 
 function stripWrappingQuotes(value: string | undefined): string {

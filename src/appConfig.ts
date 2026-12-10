@@ -22,8 +22,14 @@
  */
 
 import type {
+  AlarmCategoryType,
+  AlarmPreferences,
+  AlarmRepeatRule,
+  AlarmSoundPreset,
+  AlarmStatus,
   FormulaSettings,
   MilkFreshnessConfig,
+  QuietHoursMode,
   SongLoopMode,
   SongPlayerSettings,
   ThemePreference,
@@ -186,6 +192,7 @@ export const APP_CONFIG = {
       notes: 'notes' as const,
       nursing: 'nursing' as const,
       songs: 'songs' as const,
+      alarms: 'alarms' as const,
       milkFormula: 'appConfig' as const,
     },
     /** Fallback table names checked automatically if `appConfig` uses another name in Supabase. */
@@ -735,5 +742,103 @@ export const APP_CONFIG = {
       sleepTimerMin: 0,
       selectedSongId: null,
     } as SongPlayerSettings,
+  },
+
+  // ==========================================================================
+  // 11. CARE ALARMS & REMINDERS (`public.alarms` & `public."appConfig"`)
+  // ==========================================================================
+  alarms: {
+    /** Default caregiver name when creating an alarm. */
+    defaultLoggedBy: 'Mum' as string,
+    /** Default sound preset for newly created alarms. */
+    defaultSound: 'nursery-chime' as AlarmSoundPreset,
+    /** Default status when creating an alarm. */
+    defaultStatus: 'active' as AlarmStatus,
+    /** Default repeat rule when creating an alarm. */
+    defaultRepeatRule: 'once' as AlarmRepeatRule,
+    /** Default category when creating an alarm. */
+    defaultCategory: 'custom' as AlarmCategoryType,
+    /** Default snooze duration (minutes). */
+    defaultSnoozeMinutes: 5,
+    /** Quick snooze options shown on ringing alarm popups and settings. */
+    snoozePresetsMinutes: [5, 10, 15, 20, 30] as const,
+    /** Default profile-level alarm preferences (synced to `appConfig` row `remark = 'alarm_settings'`). */
+    defaultPreferences: {
+      defaultSound: 'nursery-chime',
+      defaultVolumePct: 85,
+      defaultSnoozeMinutes: 5,
+      quietHoursEnabled: false,
+      quietHoursStart: '22:00',
+      quietHoursEnd: '06:30',
+      quietHoursMode: 'visual-only',
+      autoCleanupEnabled: true,
+      autoCleanupHours: 24,
+    } as AlarmPreferences,
+    /** Quick alarm label presets in Settings → Alarms (paired with default category & repeat). */
+    labelPresets: [
+      { label: 'Next Feed', category: 'feed' as AlarmCategoryType, repeatRule: 'once' as AlarmRepeatRule },
+      { label: 'Next Expression', category: 'expression' as AlarmCategoryType, repeatRule: 'once' as AlarmRepeatRule },
+      { label: 'Vitamin D Drops', category: 'supplement' as AlarmCategoryType, repeatRule: 'daily' as AlarmRepeatRule },
+      { label: 'Tummy Time', category: 'routine' as AlarmCategoryType, repeatRule: 'daily' as AlarmRepeatRule },
+      { label: 'Medication', category: 'medication' as AlarmCategoryType, repeatRule: 'once' as AlarmRepeatRule },
+      { label: 'Bedtime Routine', category: 'routine' as AlarmCategoryType, repeatRule: 'daily' as AlarmRepeatRule },
+    ] as const,
+    /** Available synthesized Safari-compatible alarm sound presets. */
+    soundOptions: [
+      { value: 'nursery-chime' as AlarmSoundPreset, label: 'Nursery Chime' },
+      { value: 'gentle-bell' as AlarmSoundPreset, label: 'Gentle Bell' },
+      { value: 'lullaby-box' as AlarmSoundPreset, label: 'Lullaby Box' },
+      { value: 'soft-pulse' as AlarmSoundPreset, label: 'Soft Pulse' },
+      { value: 'silent' as AlarmSoundPreset, label: 'Silent (Visual Only)' },
+    ] as const,
+    /** Standardized alarm status values persisted in `public.alarms.status`. */
+    statusOptions: [
+      { value: 'active' as AlarmStatus, label: 'Active' },
+      { value: 'paused' as AlarmStatus, label: 'Paused' },
+      { value: 'snoozed' as AlarmStatus, label: 'Snoozed' },
+      { value: 'triggered' as AlarmStatus, label: 'Triggered' },
+      { value: 'dismissed' as AlarmStatus, label: 'Dismissed' },
+    ] as const,
+    /** Standardized repeat rule values persisted in `public.alarms.repeat_rule`. */
+    repeatRuleOptions: [
+      { value: 'once' as AlarmRepeatRule, label: 'Once' },
+      { value: 'daily' as AlarmRepeatRule, label: 'Daily' },
+      { value: 'every_2h' as AlarmRepeatRule, label: 'Every 2 hours' },
+      { value: 'every_3h' as AlarmRepeatRule, label: 'Every 3 hours' },
+      { value: 'every_4h' as AlarmRepeatRule, label: 'Every 4 hours' },
+      { value: 'weekdays' as AlarmRepeatRule, label: 'Weekdays (Mon–Fri)' },
+      { value: 'weekends' as AlarmRepeatRule, label: 'Weekends (Sat–Sun)' },
+    ] as const,
+    /** Standardized category values persisted in `public.alarms.category`. */
+    categoryOptions: [
+      { value: 'feed' as AlarmCategoryType, label: 'Feed' },
+      { value: 'expression' as AlarmCategoryType, label: 'Expression' },
+      { value: 'medication' as AlarmCategoryType, label: 'Medication' },
+      { value: 'supplement' as AlarmCategoryType, label: 'Supplement' },
+      { value: 'routine' as AlarmCategoryType, label: 'Routine' },
+      { value: 'custom' as AlarmCategoryType, label: 'Custom' },
+    ] as const,
+    /** Quiet hours behavior options. */
+    quietHoursModeOptions: [
+      {
+        value: 'visual-only' as QuietHoursMode,
+        label: 'Visual Only (Mute Sound)',
+        description: 'Shows the ringing banner & notification silently during quiet hours.',
+      },
+      {
+        value: 'gentle-low' as QuietHoursMode,
+        label: 'Gentle Low Chime (25% vol)',
+        description: 'Plays a soft low-volume chime during quiet hours.',
+      },
+    ] as const,
+    /** Auto-cleanup age threshold options (hours). */
+    autoCleanupHoursOptions: [
+      { value: 6, label: 'After 6 hours' },
+      { value: 12, label: 'After 12 hours' },
+      { value: 24, label: 'After 24 hours' },
+      { value: 48, label: 'After 2 days' },
+      { value: 72, label: 'After 3 days' },
+      { value: 168, label: 'After 7 days' },
+    ] as const,
   },
 } as const;

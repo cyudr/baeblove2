@@ -36,6 +36,7 @@ import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
 import { RoutineSummaryAndChartsGrid } from '../charts/RoutineTrendCharts';
 import type { RoutineRecord } from '../../types';
 import {
+  findActiveDbAlarmForCategory,
   getActiveAlarmForCategory,
   openAlarmPrompt,
   parseLocalDateTime,
@@ -99,6 +100,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     hasCustomMilkFormulaConfig,
     saveMilkFormulaConfig,
     resetMilkFormulaConfigToDefaults,
+    activeAlarms,
     isEditUnlocked,
   } = useApp();
 
@@ -457,14 +459,19 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     [profileRoutineRecords, nowTick]
   );
 
-  const [activeFeedAlarmTime, setActiveFeedAlarmTime] = useState<string | null>(
+  const [localFeedAlarmTime, setLocalFeedAlarmTime] = useState<string | null>(
     () => getActiveAlarmForCategory('feed')?.timeLabel ?? null
   );
   useEffect(() => {
     return subscribeScheduledAlarms(() => {
-      setActiveFeedAlarmTime(getActiveAlarmForCategory('feed')?.timeLabel ?? null);
+      setLocalFeedAlarmTime(getActiveAlarmForCategory('feed')?.timeLabel ?? null);
     });
   }, []);
+  const dbFeedAlarm = useMemo(
+    () => findActiveDbAlarmForCategory(activeAlarms, 'feed'),
+    [activeAlarms]
+  );
+  const activeFeedAlarmTime = dbFeedAlarm?.alarm_time ?? localFeedAlarmTime;
 
   const handleAddNextFeedAlarm = () => {
     if (!nextFeedRecommendation) return;
