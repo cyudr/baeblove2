@@ -21,15 +21,18 @@ import { DeleteProfileModal } from '../modals/DeleteProfileModal';
 import { GraduateFetalModal } from '../modals/GraduateFetalModal';
 import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
 import { EditAuthModal } from '../modals/EditAuthModal';
+import { exportProfileBackupZip } from '../../utils/profileBackupExport';
 import {
   AlarmClock,
   Baby,
   BookOpen,
   Check,
   Clock,
+  Download,
   FileText,
   HeartPulse,
   History,
+  Loader2,
   Lock,
   Minus,
   Moon,
@@ -116,12 +119,36 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     isEditUnlocked,
     unlockEditing,
     lockEditing,
+    growthRecords,
+    routineRecords,
+    nursingRecords,
+    noteRecords,
+    songRecords,
+    alarmRecords,
+    milkFormulaRecords,
+    babyMeasurements,
+    fetalMeasurements,
+    completedMilestones,
+    kickSessions,
+    loveNotes,
+    breastfeedingSessions,
+    milkStashItems,
+    breastfeedingSchedule,
+    milkFreshnessConfig,
+    songPlayerSettings,
+    alarmPreferences,
   } = useApp();
 
   const [profileToDelete, setProfileToDelete] = useState<ChildProfile | null>(null);
   const [fetalProfileToGraduate, setFetalProfileToGraduate] = useState<ChildProfile | null>(null);
   const [babyProfileForHistory, setBabyProfileForHistory] = useState<ChildProfile | null>(null);
   const [isUnlockEditModalOpen, setIsUnlockEditModalOpen] = useState(false);
+  const [exportingProfileId, setExportingProfileId] = useState<string | null>(null);
+  const [exportedProfileId, setExportedProfileId] = useState<string | null>(null);
+  const [exportFeedback, setExportFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
   const [customRefreshDraft, setCustomRefreshDraft] = useState<string>(
     String(autoRefresh.intervalMinutes)
   );
@@ -129,6 +156,54 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
   useEffect(() => {
     setCustomRefreshDraft(String(autoRefresh.intervalMinutes));
   }, [autoRefresh.intervalMinutes]);
+
+  const handleExportProfileBackup = async (profile: ChildProfile) => {
+    if (exportingProfileId) return;
+    setExportingProfileId(profile.id);
+    setExportFeedback(null);
+    try {
+      const result = await exportProfileBackupZip({
+        profile,
+        allProfiles: profiles,
+        growthRecords,
+        routineRecords,
+        nursingRecords,
+        noteRecords,
+        songRecords,
+        alarmRecords,
+        milkFormulaRecords,
+        babyMeasurements,
+        fetalMeasurements,
+        completedMilestones,
+        kickSessions,
+        loveNotes,
+        breastfeedingSessions,
+        milkStashItems,
+        breastfeedingSchedule,
+        milkFreshnessConfig,
+        formulaSettings,
+        songPlayerSettings,
+        alarmPreferences,
+        unitSystem,
+      });
+      setExportedProfileId(profile.id);
+      setExportFeedback({
+        type: 'success',
+        message: `Backed up ${result.spreadsheetCount} spreadsheets (${result.totalRows} rows) into ${result.fileName}.`,
+      });
+      window.setTimeout(() => {
+        setExportedProfileId((curr) => (curr === profile.id ? null : curr));
+      }, 2800);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to generate backup ZIP.';
+      setExportFeedback({
+        type: 'error',
+        message: `Backup export failed for ${profile.name}: ${msg}`,
+      });
+    } finally {
+      setExportingProfileId(null);
+    }
+  };
 
   const commitCustomRefreshMinutes = () => {
     const parsed = Number(customRefreshDraft);
@@ -276,6 +351,25 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
               </div>
             </div>
 
+            {exportFeedback && (
+              <div
+                className={`px-5 py-2.5 border-b text-xs font-medium flex items-center justify-between gap-2 ${
+                  exportFeedback.type === 'success'
+                    ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-200/80 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-200'
+                    : 'bg-rose-50/80 dark:bg-rose-950/40 border-rose-200/80 dark:border-rose-900/60 text-rose-800 dark:text-rose-200'
+                }`}
+              >
+                <span>{exportFeedback.message}</span>
+                <button
+                  type="button"
+                  onClick={() => setExportFeedback(null)}
+                  className="text-[11px] font-bold opacity-75 hover:opacity-100 cursor-pointer shrink-0"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
             {profiles.length === 0 ? (
               <div className="p-8 text-center space-y-3">
                 <p className="text-sm font-semibold text-stone-800 dark:text-stone-200">
@@ -383,6 +477,34 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                             <span>In-Womb History</span>
                           </button>
                         )}
+
+                        <button
+                          type="button"
+                          onClick={() => void handleExportProfileBackup(p)}
+                          disabled={exportingProfileId !== null}
+                          title={`Export all loaded tables for ${p.name} as spreadsheets (.xlsx) in a ZIP backup`}
+                          aria-label={`Export all data for ${p.name}`}
+                          className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-60 ${
+                            exportedProfileId === p.id
+                              ? 'text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800'
+                              : 'text-sky-900 dark:text-sky-200 bg-sky-50/80 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/50 border-sky-200 dark:border-sky-800/80'
+                          }`}
+                        >
+                          {exportingProfileId === p.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : exportedProfileId === p.id ? (
+                            <Check className="w-3.5 h-3.5" />
+                          ) : (
+                            <Download className="w-3.5 h-3.5" />
+                          )}
+                          <span>
+                            {exportingProfileId === p.id
+                              ? 'Exporting...'
+                              : exportedProfileId === p.id
+                                ? 'Exported'
+                                : 'Export All'}
+                          </span>
+                        </button>
 
                         <button
                           type="button"
