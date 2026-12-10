@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Eye, EyeOff, KeyRound, Lock, X } from 'lucide-react';
-import { verifyEditPassword } from '../../utils/authConfig';
+import { ShieldCheck, X } from 'lucide-react';
 
 interface EditAuthModalProps {
   isOpen: boolean;
@@ -12,19 +11,17 @@ interface EditAuthModalProps {
 
 export const EditAuthModal: React.FC<EditAuthModalProps> = ({
   isOpen,
-  title = 'Authenticate to Edit',
-  description = 'Enter your bae_Key passkey to unlock editing for this entry.',
+  title = 'Confirm Record Modification',
+  description = 'Check the confirmation box below to unlock editing for this entry.',
   onClose,
   onAuthenticated,
 }) => {
-  const [passkey, setPasskey] = useState('');
-  const [showPasskey, setShowPasskey] = useState(false);
+  const [isConfirmed, setIsConfirmed] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
-      setPasskey('');
-      setShowPasskey(false);
+      setIsConfirmed(false);
       setErrorMsg(null);
     }
   }, [isOpen]);
@@ -42,15 +39,13 @@ export const EditAuthModal: React.FC<EditAuthModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg(null);
-
-    const result = verifyEditPassword(passkey);
-    if (!result.isValid) {
-      setErrorMsg(result.error || 'Invalid passkey.');
+    if (!isConfirmed) {
+      setErrorMsg('Please check the confirmation box to proceed.');
       return;
     }
 
-    setPasskey('');
+    setErrorMsg(null);
+    setIsConfirmed(false);
     onAuthenticated();
   };
 
@@ -60,12 +55,12 @@ export const EditAuthModal: React.FC<EditAuthModalProps> = ({
         <div className="flex items-center justify-between pb-3.5 border-b border-stone-100 dark:border-stone-800">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-2xl bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-              <KeyRound className="w-4 h-4" />
+              <ShieldCheck className="w-4 h-4" />
             </div>
             <div>
               <h3 className="text-sm font-bold text-stone-900 dark:text-white">{title}</h3>
               <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                Protected by bae_Key authentication
+                Quick edit confirmation
               </p>
             </div>
           </div>
@@ -81,34 +76,27 @@ export const EditAuthModal: React.FC<EditAuthModalProps> = ({
         <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
           <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">{description}</p>
 
-          <div>
-            <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 mb-1 flex items-center gap-1.5">
-              <Lock className="w-3.5 h-3.5 text-stone-400" />
-              <span>Passkey (bae_Key)</span>
-            </label>
-            <div className="relative">
-              <input
-                type={showPasskey ? 'text' : 'password'}
-                required
-                autoFocus
-                value={passkey}
-                onChange={(e) => {
-                  setPasskey(e.target.value);
-                  if (errorMsg) setErrorMsg(null);
-                }}
-                placeholder="Enter bae_Key passkey"
-                className="w-full pl-3 pr-9 py-2 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-amber-500"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPasskey((v) => !v)}
-                aria-label={showPasskey ? 'Hide passkey' : 'Show passkey'}
-                className="absolute right-2.5 top-2.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
-              >
-                {showPasskey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-          </div>
+          <label
+            className={`flex items-start gap-2.5 p-3 rounded-2xl border transition-colors cursor-pointer select-none ${
+              isConfirmed
+                ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 text-stone-900 dark:text-white'
+                : 'bg-stone-50 dark:bg-stone-800/70 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:border-stone-300 dark:hover:border-stone-600'
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={isConfirmed}
+              autoFocus
+              onChange={(e) => {
+                setIsConfirmed(e.target.checked);
+                if (errorMsg) setErrorMsg(null);
+              }}
+              className="mt-0.5 w-4 h-4 rounded border-stone-300 dark:border-stone-600 text-emerald-600 focus:ring-emerald-500/40 cursor-pointer shrink-0"
+            />
+            <span className="text-xs font-semibold leading-snug">
+              I confirm I want to modify or unlock editing for this record.
+            </span>
+          </label>
 
           {errorMsg && (
             <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/70 text-xs font-medium text-rose-700 dark:text-rose-300">
@@ -126,9 +114,10 @@ export const EditAuthModal: React.FC<EditAuthModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl shadow-xs transition-colors cursor-pointer"
+              disabled={!isConfirmed}
+              className="px-4 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
             >
-              Unlock &amp; Edit
+              Confirm &amp; Unlock
             </button>
           </div>
         </form>

@@ -14,7 +14,19 @@ import {
   DAYS_PER_WEEK,
   parseCalendarDateUTC,
 } from './ageCalculator';
-import type { BabyMeasurement, ChildProfile, GrowthRecord, NoteRecord, RoutineRecord } from '../types';
+import type {
+  BabyMeasurement,
+  ChildProfile,
+  GrowthFormulaConfig,
+  GrowthRecord,
+  NoteRecord,
+  RoutineRecord,
+} from '../types';
+import {
+  computeSmoothedWeightTimeline,
+  computeWeightVelocity,
+  DEFAULT_GROWTH_FORMULA_CONFIG,
+} from './growthSmoothing';
 
 export type {
   DailySpanOption,
@@ -354,6 +366,8 @@ export interface GrowthInterpretation {
   latestWeightDate: string | null;
   weightDeltaGrams: number | null;
   weightVelocityGramsPerDay: number | null;
+  weightVelocityLookbackDays: number;
+  weightVelocityActualDays: number | null;
   weightPercentile: number | null;
   latestLengthCm: number | null;
   latestLengthDate: string | null;
@@ -377,7 +391,8 @@ function getProfileAgeMonths(profile: ChildProfile | undefined, referenceIso?: s
 
 export function interpretGrowthTable(
   records: GrowthRecord[],
-  profile?: ChildProfile
+  profile?: ChildProfile,
+  velocityDays: number = DEFAULT_GROWTH_FORMULA_CONFIG.velocityDays
 ): GrowthInterpretation {
   // Sort chronological ascending by recorded date & time (falling back to created_at)
   const sorted = [...records].sort((a, b) => {
@@ -397,15 +412,22 @@ export function interpretGrowthTable(
   const latestWeightDate = latestWeightRow ? getGrowthRecordDate(latestWeightRow) : null;
   let weightDeltaGrams: number | null = null;
   let weightVelocityGramsPerDay: number | null = null;
+  let weightVelocityActualDays: number | null = null;
 
   if (latestWeightRow && prevWeightRow && latestWeightRow.daily_weight !== null && prevWeightRow.daily_weight !== null) {
     weightDeltaGrams = Math.round((latestWeightRow.daily_weight - prevWeightRow.daily_weight) * 1000);
-    const latestMs = new Date(`${getGrowthRecordDate(latestWeightRow)}T12:00:00`).getTime();
-    const prevMs = new Date(`${getGrowthRecordDate(prevWeightRow)}T12:00:00`).getTime();
-    const daysBetween = (latestMs - prevMs) / (1000 * 60 * 60 * 24);
-    if (daysBetween >= 0.5) {
-      weightVelocityGramsPerDay = Math.round(weightDeltaGrams / daysBetween);
-    }
+  }
+
+  const velocityResult = computeWeightVelocity(
+    weightRows.map((r) => ({
+      date: getGrowthRecordDate(r),
+      weightKg: r.daily_weight as number,
+    })),
+    velocityDays
+  );
+  if (velocityResult) {
+    weightVelocityGramsPerDay = velocityResult.gPerDay;
+    weightVelocityActualDays = velocityResult.actualDays;
   }
 
   const ageMonthsForWeight = latestWeightRow
@@ -515,6 +537,8 @@ export function interpretGrowthTable(
     latestWeightDate,
     weightDeltaGrams,
     weightVelocityGramsPerDay,
+    weightVelocityLookbackDays: velocityResult?.lookbackDays ?? velocityDays,
+    weightVelocityActualDays,
     weightPercentile,
     latestLengthCm,
     latestLengthDate,
@@ -1422,69 +1446,42 @@ export interface ResolvedDailyWeight {
 }
 
 /**
- * Builds a date-indexed weight resolver for a profile by combining daily `growth`
- * logs, pediatric `babyMeasurements`, and birth weight.
- * - Exact date match -> returns that day's logged weight (`isExact: true`)
- * - Between two weigh-ins -> linearly interpolates by calendar days
- * - After latest weigh-in -> carries forward latest weight
- * - Before earliest weigh-in (on or after birth date) -> uses earliest weight
+/**
+ * Builds a date-indexed **smoothed weight** resolver for a profile by combining daily `growth`
+ * logs, pediatric `babyMeasurements`, and birth weight, then applying the active smoothing
+ * formula (`growthSmooth`, `growthDays` from `appConfig`) in WHO 2006 LMS Z-space.
+ * - Exact date match -> returns that day's smoothed weight (`isExact: true`)
+ * - Between two weigh-ins -> linearly interpolates smoothed weights by calendar days
+ * - After latest weigh-in -> carries forward latest smoothed weight
+ * - Before earliest weigh-in (on or after birth date) -> uses earliest smoothed weight
  */
 export function buildDailyWeightResolver(
   growthRecords: GrowthRecord[] = [],
   babyMeasurements: BabyMeasurement[] = [],
-  profile?: ChildProfile
+  profile?: ChildProfile,
+  growthFormulaConfig: GrowthFormulaConfig = DEFAULT_GROWTH_FORMULA_CONFIG
 ): (dateStr: string) => ResolvedDailyWeight | null {
-  const byDate = new Map<string, { weightKg: number; priority: number; createdAt: string }>();
-
   const birthDate =
     profile?.type === 'baby' && profile.dateOfEvent
       ? profile.dateOfEvent.slice(0, 10)
       : null;
 
-  if (birthDate && profile?.birthWeightKg && profile.birthWeightKg > 0) {
-    byDate.set(birthDate, { weightKg: profile.birthWeightKg, priority: 1, createdAt: '' });
-  }
-
-  for (const m of babyMeasurements) {
-    if (typeof m.weightKg !== 'number' || m.weightKg <= 0) continue;
-    const d = m.date?.slice(0, 10);
-    if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
-    const existing = byDate.get(d);
-    if (!existing || existing.priority <= 2) {
-      byDate.set(d, { weightKg: m.weightKg, priority: 2, createdAt: '' });
-    }
-  }
-
   const scopedGrowth = profile
     ? growthRecords.filter((g) => doesRecordMatchProfile(g, profile))
     : growthRecords;
 
-  for (const g of scopedGrowth) {
-    if (g.daily_weight === null || g.daily_weight <= 0) continue;
-    const d = getGrowthRecordDate(g);
-    if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
-    const existing = byDate.get(d);
-    const sortStamp = `${g.time ?? ''}T${g.created_at ?? ''}`;
-    if (
-      !existing ||
-      existing.priority < 3 ||
-      (existing.priority === 3 && sortStamp >= existing.createdAt)
-    ) {
-      byDate.set(d, {
-        weightKg: g.daily_weight,
-        priority: 3,
-        createdAt: sortStamp,
-      });
-    }
-  }
+  const smoothedTimeline = computeSmoothedWeightTimeline(
+    scopedGrowth,
+    babyMeasurements,
+    profile,
+    growthFormulaConfig
+  );
 
-  const timeline = Array.from(byDate.entries())
-    .map(([date, info]) => ({
-      date,
-      utc: parseLocalDateYMD(date).getTime(),
-      weightKg: info.weightKg,
-    }))
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const timeline = smoothedTimeline.points.map((p) => ({
+    date: p.date,
+    utc: parseLocalDateYMD(p.date).getTime(),
+    weightKg: p.smoothedWeightKg,
+  }));
 
   if (timeline.length === 0) {
     return () => null;

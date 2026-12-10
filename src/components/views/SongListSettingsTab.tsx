@@ -60,14 +60,22 @@ export const SongListSettingsTab: React.FC = () => {
     playPreviousSong,
   } = useApp();
 
+  const defaultSongVolume = APP_CONFIG.songs.defaultPlayerSettings.volume;
   const [editingSongId, setEditingSongId] = useState<number | null>(null);
   const [songName, setSongName] = useState('');
   const [songURL, setSongURL] = useState('');
   const [loggedBy, setLoggedBy] = useState(APP_CONFIG.songs.defaultLoggedBy);
   const [remark, setRemark] = useState('');
+  const [songVolume, setSongVolume] = useState<number>(defaultSongVolume);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
+
+  // Per-song inline volume adjuster in Saved Songs list
+  const [volumeEditorSongId, setVolumeEditorSongId] = useState<number | null>(null);
+  const [volumeEditorValue, setVolumeEditorValue] = useState<number>(defaultSongVolume);
+  const [isSavingInlineVolume, setIsSavingInlineVolume] = useState(false);
+  const [isSavingTrackVolume, setIsSavingTrackVolume] = useState(false);
 
   const [isControlsExpanded, setIsControlsExpanded] = useState(false);
   const { resetAutoFoldTimer: resetControlsAutoFold } = useAutoFoldTimer(
@@ -94,12 +102,25 @@ export const SongListSettingsTab: React.FC = () => {
     [currentSong?.songURL]
   );
 
+  const persistCurrentSongVolume = async (nextVol: number) => {
+    if (!currentSong) return;
+    const clamped = Math.max(0, Math.min(100, Math.round(nextVol)));
+    if (currentSong.volume === clamped) return;
+    setIsSavingTrackVolume(true);
+    try {
+      await editSongRecord(currentSong.id, { volume: clamped });
+    } finally {
+      setIsSavingTrackVolume(false);
+    }
+  };
+
   const resetForm = () => {
     setEditingSongId(null);
     setSongName('');
     setSongURL('');
     setLoggedBy(APP_CONFIG.songs.defaultLoggedBy);
     setRemark('');
+    setSongVolume(defaultSongVolume);
     setFormError(null);
   };
 
@@ -109,6 +130,11 @@ export const SongListSettingsTab: React.FC = () => {
     setSongURL(song.songURL ?? '');
     setLoggedBy(song.name ?? APP_CONFIG.songs.defaultLoggedBy);
     setRemark(song.remark ?? '');
+    setSongVolume(
+      song.volume !== null && song.volume !== undefined && Number.isFinite(song.volume)
+        ? Math.max(0, Math.min(100, Math.round(song.volume)))
+        : defaultSongVolume
+    );
     setFormError(null);
     setFormSuccess(null);
     setIsAddSongExpanded(true);
@@ -129,6 +155,8 @@ export const SongListSettingsTab: React.FC = () => {
       return;
     }
 
+    const clampedVolume = Math.max(0, Math.min(100, Math.round(songVolume)));
+
     setIsSaving(true);
     try {
       if (editingSongId !== null) {
@@ -137,6 +165,7 @@ export const SongListSettingsTab: React.FC = () => {
           songURL: parsed.normalizedUrl,
           name: loggedBy.trim() || APP_CONFIG.songs.defaultLoggedBy,
           remark: remark.trim() || null,
+          volume: clampedVolume,
         });
         if (res.error) {
           setFormError(res.error);
@@ -150,6 +179,7 @@ export const SongListSettingsTab: React.FC = () => {
           songURL: parsed.normalizedUrl,
           name: loggedBy.trim() || APP_CONFIG.songs.defaultLoggedBy,
           remark: remark.trim() || null,
+          volume: clampedVolume,
         });
         if (res.error) {
           setFormError(res.error);
@@ -459,6 +489,11 @@ export const SongListSettingsTab: React.FC = () => {
                   <Volume2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 )}
                 <span>Volume</span>
+                {currentSong && (
+                  <span className="text-[10px] font-medium text-stone-400 dark:text-stone-500">
+                    {isSavingTrackVolume ? 'Saving…' : '· Saved per track'}
+                  </span>
+                )}
               </span>
               <span className="text-xs font-extrabold text-stone-700 dark:text-stone-200 font-mono tabular-nums">
                 {songPlayerSettings.muted ? 'Muted' : `${songPlayerSettings.volume}%`}
@@ -485,6 +520,15 @@ export const SongListSettingsTab: React.FC = () => {
                 value={songPlayerSettings.muted ? 0 : songPlayerSettings.volume}
                 onChange={(e) =>
                   updateSongPlayerSettings({ volume: Number(e.target.value), muted: false })
+                }
+                onMouseUp={(e) =>
+                  void persistCurrentSongVolume(Number((e.target as HTMLInputElement).value))
+                }
+                onTouchEnd={(e) =>
+                  void persistCurrentSongVolume(Number((e.target as HTMLInputElement).value))
+                }
+                onKeyUp={(e) =>
+                  void persistCurrentSongVolume(Number((e.target as HTMLInputElement).value))
                 }
                 aria-label="Song playback volume"
                 className="w-full accent-emerald-600 dark:accent-emerald-400 cursor-pointer"
@@ -682,7 +726,7 @@ export const SongListSettingsTab: React.FC = () => {
                 htmlFor="song-logged-by"
                 className="block text-xs font-bold text-stone-700 dark:text-stone-300"
               >
-                Added By
+                Caregiver
               </label>
               <input
                 id="song-logged-by"
@@ -696,7 +740,40 @@ export const SongListSettingsTab: React.FC = () => {
               />
             </div>
 
-            <div className="sm:col-span-2 space-y-1">
+            <div className="space-y-1">
+              <label
+                htmlFor="song-volume-input"
+                className="flex items-center justify-between text-xs font-bold text-stone-700 dark:text-stone-300"
+              >
+                <span className="inline-flex items-center gap-1">
+                  {songVolume === 0 ? (
+                    <VolumeX className="w-3.5 h-3.5 text-rose-500" />
+                  ) : (
+                    <Volume2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  )}
+                  <span>Track Volume</span>
+                </span>
+                <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                  {songVolume}%
+                </span>
+              </label>
+              <div className="h-[34px] px-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 flex items-center">
+                <input
+                  id="song-volume-input"
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={songVolume}
+                  onChange={(e) => setSongVolume(Number(e.target.value))}
+                  disabled={isAtCapacity}
+                  aria-label="Track playback volume"
+                  className="w-full accent-emerald-600 dark:accent-emerald-400 cursor-pointer disabled:opacity-50"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
               <label
                 htmlFor="song-remark"
                 className="block text-xs font-bold text-stone-700 dark:text-stone-300"
@@ -787,105 +864,209 @@ export const SongListSettingsTab: React.FC = () => {
               const isSelected = currentSong?.id === song.id;
               const isPlayingThis = isSelected && isSongPlaying;
               const parsed = parseSongUrl(song.songURL);
+              const resolvedTrackVolume =
+                song.volume !== null && song.volume !== undefined && Number.isFinite(song.volume)
+                  ? Math.max(0, Math.min(100, Math.round(song.volume)))
+                  : defaultSongVolume;
+              const isVolumeEditorOpen = volumeEditorSongId === song.id;
 
               return (
                 <div
                   key={song.id}
-                  className={`px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                  className={`px-5 py-3.5 transition-colors ${
                     isSelected ? 'bg-emerald-50/50 dark:bg-emerald-950/25' : ''
                   }`}
                 >
-                  <div className="flex items-start gap-3 min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isSelected) {
-                          togglePlayCurrentSong();
-                        } else {
-                          selectSong(song.id, true);
-                        }
-                      }}
-                      aria-label={isPlayingThis ? `Pause ${song.songName}` : `Play ${song.songName}`}
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
-                        isPlayingThis
-                          ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-stone-950 shadow-xs'
-                          : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 hover:text-emerald-800 dark:hover:text-emerald-300'
-                      }`}
-                    >
-                      {isPlayingThis ? (
-                        <Pause className="w-4 h-4 fill-current" />
-                      ) : (
-                        <Play className="w-4 h-4 fill-current ml-0.5" />
-                      )}
-                    </button>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isSelected) {
+                            togglePlayCurrentSong();
+                          } else {
+                            selectSong(song.id, true);
+                          }
+                        }}
+                        aria-label={isPlayingThis ? `Pause ${song.songName}` : `Play ${song.songName}`}
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                          isPlayingThis
+                            ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-stone-950 shadow-xs'
+                            : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 hover:text-emerald-800 dark:hover:text-emerald-300'
+                        }`}
+                      >
+                        {isPlayingThis ? (
+                          <Pause className="w-4 h-4 fill-current" />
+                        ) : (
+                          <Play className="w-4 h-4 fill-current ml-0.5" />
+                        )}
+                      </button>
 
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[11px] font-mono font-bold text-stone-400 dark:text-stone-500 tabular-nums">
-                          #{idx + 1}
-                        </span>
-                        <span className="text-sm font-bold text-stone-900 dark:text-white truncate">
-                          {song.songName || 'Untitled Song'}
-                        </span>
-                        <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                          {parsed.label}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-                        {song.songURL && (
-                          <span className="truncate max-w-[260px] sm:max-w-[360px] font-mono text-[11px]">
-                            {song.songURL}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[11px] font-mono font-bold text-stone-400 dark:text-stone-500 tabular-nums">
+                            #{idx + 1}
                           </span>
-                        )}
-                        {song.remark && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="text-stone-600 dark:text-stone-300">{song.remark}</span>
-                          </>
-                        )}
-                        {song.name && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span>by {song.name}</span>
-                          </>
-                        )}
+                          <span className="text-sm font-bold text-stone-900 dark:text-white truncate">
+                            {song.songName || 'Untitled Song'}
+                          </span>
+                          <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            {parsed.label}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                          {song.songURL && (
+                            <span className="truncate max-w-[260px] sm:max-w-[360px] font-mono text-[11px]">
+                              {song.songURL}
+                            </span>
+                          )}
+                          {song.remark && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-stone-600 dark:text-stone-300">{song.remark}</span>
+                            </>
+                          )}
+                          {song.name && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>by {song.name}</span>
+                            </>
+                          )}
+                        </div>
                       </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isVolumeEditorOpen) {
+                            setVolumeEditorSongId(null);
+                          } else {
+                            setVolumeEditorSongId(song.id);
+                            setVolumeEditorValue(resolvedTrackVolume);
+                          }
+                        }}
+                        title="Adjust volume for this song"
+                        aria-label={`Adjust volume for ${song.songName || 'song'} (${resolvedTrackVolume}%)`}
+                        aria-expanded={isVolumeEditorOpen}
+                        className={`inline-flex items-center gap-1 px-2 py-1.5 text-xs font-semibold rounded-xl border transition-colors cursor-pointer font-mono tabular-nums ${
+                          isVolumeEditorOpen
+                            ? 'bg-emerald-100 dark:bg-emerald-900/50 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200'
+                            : 'bg-stone-50 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-stone-100 dark:hover:bg-stone-700'
+                        }`}
+                      >
+                        {resolvedTrackVolume === 0 ? (
+                          <VolumeX className="w-3.5 h-3.5 text-rose-500" />
+                        ) : (
+                          <Volume2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        )}
+                        <span>{resolvedTrackVolume}%</span>
+                      </button>
+                      {parsed.isValid && parsed.normalizedUrl && (
+                        <a
+                          href={parsed.normalizedUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Open song link"
+                          aria-label={`Open ${song.songName} in new tab`}
+                          className="p-2 text-stone-400 hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-xl transition-colors"
+                        >
+                          <ExternalLink className="w-4 h-4" />
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleStartEdit(song)}
+                        aria-label={`Edit ${song.songName}`}
+                        title="Edit song"
+                        className="px-2.5 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-50 dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteSong(song)}
+                        aria-label={`Delete ${song.songName}`}
+                        title="Delete song"
+                        className="p-2 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-xl transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-                    {parsed.isValid && parsed.normalizedUrl && (
-                      <a
-                        href={parsed.normalizedUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Open song link"
-                        aria-label={`Open ${song.songName} in new tab`}
-                        className="p-2 text-stone-400 hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-xl transition-colors"
-                      >
-                        <ExternalLink className="w-4 h-4" />
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleStartEdit(song)}
-                      aria-label={`Edit ${song.songName}`}
-                      title="Edit song"
-                      className="px-2.5 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-50 dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                      <span>Edit</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteSong(song)}
-                      aria-label={`Delete ${song.songName}`}
-                      title="Delete song"
-                      className="p-2 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-xl transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+                  {isVolumeEditorOpen && (
+                    <div className="mt-3 p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/70 flex flex-wrap items-center gap-3">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-200 shrink-0">
+                        {volumeEditorValue === 0 ? (
+                          <VolumeX className="w-3.5 h-3.5 text-rose-500" />
+                        ) : (
+                          <Volume2 className="w-3.5 h-3.5" />
+                        )}
+                        <span>Song Volume</span>
+                        <span className="font-mono tabular-nums w-9 text-right">
+                          {volumeEditorValue}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={5}
+                        value={volumeEditorValue}
+                        onChange={(e) => {
+                          const nextVal = Number(e.target.value);
+                          setVolumeEditorValue(nextVal);
+                          if (isSelected) {
+                            updateSongPlayerSettings({ volume: nextVal, muted: false });
+                          }
+                        }}
+                        aria-label={`Adjust volume for ${song.songName || 'song'}`}
+                        className="flex-1 min-w-[120px] accent-emerald-600 dark:accent-emerald-400 cursor-pointer"
+                      />
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={isSavingInlineVolume}
+                          onClick={async () => {
+                            setIsSavingInlineVolume(true);
+                            try {
+                              const clamped = Math.max(
+                                0,
+                                Math.min(100, Math.round(volumeEditorValue))
+                              );
+                              await editSongRecord(song.id, { volume: clamped });
+                              if (isSelected) {
+                                updateSongPlayerSettings({ volume: clamped, muted: false });
+                              }
+                              setVolumeEditorSongId(null);
+                            } finally {
+                              setIsSavingInlineVolume(false);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <Check className="w-3 h-3" />
+                          <span>{isSavingInlineVolume ? 'Saving...' : 'Save'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isSelected) {
+                              updateSongPlayerSettings({ volume: resolvedTrackVolume });
+                            }
+                            setVolumeEditorSongId(null);
+                          }}
+                          aria-label="Close volume adjuster"
+                          className="p-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}

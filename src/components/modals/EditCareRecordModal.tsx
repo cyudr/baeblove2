@@ -269,7 +269,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    Logged By
+                    Caregiver
                   </label>
                   <input
                     type="text"
@@ -354,7 +354,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    Logged By
+                    Caregiver
                   </label>
                   <input
                     type="text"

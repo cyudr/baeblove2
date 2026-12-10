@@ -165,7 +165,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
           <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-            Logged By
+            Caregiver
           </label>
           <input
             type="text"
@@ -255,7 +255,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-500 dark:text-stone-400">
                   <span className="inline-flex items-center gap-1 font-semibold text-stone-800 dark:text-stone-200">
                     <User className="w-3 h-3 text-sky-600 dark:text-sky-400" />
-                    <span>{note.name || 'Unnamed logger'}</span>
+                    <span>{note.name || 'Unnamed caregiver'}</span>
                   </span>
                   <span>·</span>
                   <span>{formatNoteTimestamp(note.created_at)}</span>
@@ -282,7 +282,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
                     }
                   }}
                   className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                  title="Authenticate with bae_Key to edit note"
+                  title="Confirm to edit note"
                 >
                   <Pencil className="w-3.5 h-3.5" />
                 </button>
@@ -437,13 +437,13 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
         <MilestonesView onOpenCustomMilestoneModal={onOpenCustomMilestoneModal} />
       )}
 
-      {/* bae_Key Authentication Modal for Editing Ad Hoc Notes */}
+      {/* Confirmation Modal for Editing Ad Hoc Notes */}
       <EditAuthModal
         isOpen={Boolean(pendingAuthNote)}
-        title="Authenticate to Edit Note"
+        title="Confirm Edit Note"
         description={
           pendingAuthNote
-            ? `Enter your bae_Key passkey to edit note #${pendingAuthNote.id}.`
+            ? `Check the box below to edit note #${pendingAuthNote.id}.`
             : undefined
         }
         onClose={() => setPendingAuthNote(null)}

@@ -113,7 +113,7 @@ export const AddMilestoneModal: React.FC<AddMilestoneModalProps> = ({
             </div>
             <div>
               <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                Logged By
+                Caregiver
               </label>
               <input
                 type="text"

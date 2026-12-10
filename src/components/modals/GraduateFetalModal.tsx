@@ -143,7 +143,7 @@ export const GraduateFetalModal: React.FC<GraduateFetalModalProps> = ({
             </div>
             <div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
-                Logged By
+                Caregiver
               </label>
               <input
                 type="text"

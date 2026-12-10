@@ -564,7 +564,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                   <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                     {isEditUnlocked
                       ? 'Editing existing growth, routine, history, and note records is unlocked for this session.'
-                      : 'Passkey (bae_Key) is required before editing existing records.'}
+                      : 'Confirmation is required before editing existing records.'}
                   </p>
                 </div>
 
@@ -997,7 +997,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
       <EditAuthModal
         isOpen={isUnlockEditModalOpen}
         title="Unlock Editing for Session"
-        description="Enter your bae_Key passkey to unlock editing across Growth, Routine, History, and Notes until you lock it again."
+        description="Check the box below to unlock editing across Growth, Routine, History, and Notes until you lock it again."
         onClose={() => setIsUnlockEditModalOpen(false)}
         onAuthenticated={() => {
           unlockEditing();

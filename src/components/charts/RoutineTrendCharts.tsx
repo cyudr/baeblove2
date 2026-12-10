@@ -3073,9 +3073,17 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     setSelectedMilkDate(clamped === focusDate ? null : clamped);
   };
 
+  const { activeGrowthFormulaConfig } = useApp();
+
   const resolveWeightForDate = useMemo(
-    () => buildDailyWeightResolver(growthRecords, babyMeasurements, profile),
-    [growthRecords, babyMeasurements, profile]
+    () =>
+      buildDailyWeightResolver(
+        growthRecords,
+        babyMeasurements,
+        profile,
+        activeGrowthFormulaConfig
+      ),
+    [growthRecords, babyMeasurements, profile, activeGrowthFormulaConfig]
   );
 
   const intervalSummary = useMemo(

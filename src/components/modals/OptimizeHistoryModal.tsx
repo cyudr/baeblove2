@@ -344,7 +344,7 @@ function buildRoutineSuggestion(
     updates.name = newName;
     diffs.push({
       field: 'name',
-      label: 'Logged By',
+      label: 'Caregiver',
       before: formatDiffVal(oldName),
       after: formatDiffVal(newName),
     });
@@ -457,7 +457,7 @@ function buildGrowthSuggestion(
     updates.name = newName;
     diffs.push({
       field: 'name',
-      label: 'Logged By',
+      label: 'Caregiver',
       before: formatDiffVal(oldName),
       after: formatDiffVal(newName),
     });
@@ -1015,7 +1015,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
           {/* Footer */}
           <div className="px-5 sm:px-6 py-3.5 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between gap-3 shrink-0 bg-stone-50/50 dark:bg-stone-900">
             <span className="text-[11px] text-stone-500 dark:text-stone-400">
-              Edits save directly to Supabase after bae_Key confirmation.
+              Edits save directly to Supabase after confirmation.
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -1058,8 +1058,8 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
 
       <EditAuthModal
         isOpen={isAuthModalOpen}
-        title="Authenticate to Apply Optimisations"
-        description={`Enter your bae_Key passkey to apply ${selectedCount} Gemini-suggested edit${selectedCount === 1 ? '' : 's'} to Supabase.`}
+        title="Confirm Optimisations"
+        description={`Check the box below to apply ${selectedCount} suggested edit${selectedCount === 1 ? '' : 's'} to Supabase.`}
         onClose={() => setIsAuthModalOpen(false)}
         onAuthenticated={() => {
           setIsAuthModalOpen(false);

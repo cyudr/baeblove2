@@ -135,6 +135,9 @@ function buildYouTubeEmbedSrc(
     rel: '0',
     controls: '1',
   });
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    params.set('origin', window.location.origin);
+  }
   if (muted) {
     params.set('mute', '1');
   }
@@ -236,6 +239,7 @@ export const GlobalSongPlayer: React.FC = () => {
   const ytSourceKeyRef = useRef(ytSourceKey);
   const lastPlayRequestAtRef = useRef<number>(0);
   const lastImperativePlayAtRef = useRef<number>(0);
+  const lastEndHandledAtRef = useRef<number>(0);
 
   settingsRef.current = songPlayerSettings;
   isPlayingRef.current = isSongPlaying;
@@ -248,10 +252,14 @@ export const GlobalSongPlayer: React.FC = () => {
     retryTimersRef.current = [];
   }, []);
 
-  const applyYtSettings = useCallback((player: YTPlayerInstance) => {
+  const applyYtSettings = useCallback((player: YTPlayerInstance, volumeOverride?: number | null) => {
     const cfg = settingsRef.current;
+    const rawVolume =
+      volumeOverride !== undefined && volumeOverride !== null && Number.isFinite(volumeOverride)
+        ? volumeOverride
+        : cfg.volume;
     try {
-      player.setVolume(Math.max(0, Math.min(100, Math.round(cfg.volume))));
+      player.setVolume(Math.max(0, Math.min(100, Math.round(rawVolume))));
       if (cfg.muted) player.mute();
       else player.unMute();
       player.setPlaybackRate(cfg.playbackRate);
@@ -271,7 +279,7 @@ export const GlobalSongPlayer: React.FC = () => {
     (player: YTPlayerInstance, src: ParsedSongSource | null) => {
       clearRetryTimers();
 
-      // Step 1 (+350ms): background second play trigger
+      // Step 1 (+350ms): background second play trigger (handles ENDED/CUED stalls on loop restart)
       retryTimersRef.current.push(
         window.setTimeout(() => {
           if (!mountedRef.current || !isPlayingRef.current) return;
@@ -280,6 +288,10 @@ export const GlobalSongPlayer: React.FC = () => {
             if (st === 1 || st === 3) return;
             lastPlayRequestAtRef.current = Date.now();
             applyYtSettings(player);
+            if (st === 0) {
+              player.seekTo(0, true);
+              sendYtPostMessage(ytIframeRef.current, 'seekTo', [0, true]);
+            }
             player.playVideo();
             sendYtPostMessage(ytIframeRef.current, 'playVideo');
           } catch {
@@ -288,7 +300,7 @@ export const GlobalSongPlayer: React.FC = () => {
         }, 350)
       );
 
-      // Step 2 (+1050ms): if still UNSTARTED (-1) or CUED (5), re-trigger loadVideoById to unstick iPadOS Safari
+      // Step 2 (+1050ms): if still UNSTARTED (-1), ENDED (0), PAUSED (2), or CUED (5), reload from 0s
       retryTimersRef.current.push(
         window.setTimeout(() => {
           if (!mountedRef.current || !isPlayingRef.current) return;
@@ -296,10 +308,13 @@ export const GlobalSongPlayer: React.FC = () => {
             const st = player.getPlayerState();
             if (st === 1 || st === 3) return;
             lastPlayRequestAtRef.current = Date.now();
-            if (src?.videoId && (st === -1 || st === 5)) {
-              player.loadVideoById(src.videoId);
+            if (src?.videoId && (st === -1 || st === 0 || st === 5)) {
+              player.loadVideoById({ videoId: src.videoId, startSeconds: 0 });
+            } else if (src?.playlistId && (st === -1 || st === 0 || st === 5)) {
+              player.loadPlaylist({ list: src.playlistId, listType: 'playlist', index: 0 });
             } else {
               player.playVideo();
+              sendYtPostMessage(ytIframeRef.current, 'playVideo');
             }
             applyYtSettings(player);
           } catch {
@@ -327,6 +342,52 @@ export const GlobalSongPlayer: React.FC = () => {
       );
     },
     [applyYtSettings, clearRetryTimers, isSafari, setIsSongPlaying]
+  );
+
+  const restartYouTubeFromStart = useCallback(
+    (player: YTPlayerInstance, src: ParsedSongSource | null) => {
+      lastPlayRequestAtRef.current = Date.now();
+      isPlayingRef.current = true;
+      safariPendingUnlockRef.current = false;
+      applyYtSettings(player);
+      try {
+        player.seekTo(0, true);
+        player.playVideo();
+      } catch {
+        if (src?.videoId) {
+          try {
+            player.loadVideoById({ videoId: src.videoId, startSeconds: 0 });
+          } catch {
+            // Ignore transient errors
+          }
+        }
+      }
+      sendYtPostMessage(ytIframeRef.current, 'seekTo', [0, true]);
+      sendYtPostMessage(ytIframeRef.current, 'playVideo');
+      scheduleBackgroundPlayRecovery(player, src);
+    },
+    [applyYtSettings, scheduleBackgroundPlayRecovery]
+  );
+
+  const handleYouTubeTrackEnded = useCallback(
+    (player: YTPlayerInstance) => {
+      const now = Date.now();
+      if (now - lastEndHandledAtRef.current < 1200) return;
+      lastEndHandledAtRef.current = now;
+
+      clearRetryTimers();
+      safariPendingUnlockRef.current = false;
+      const cfg = settingsRef.current;
+      if (cfg.loopMode === 'one') {
+        restartYouTubeFromStart(player, parsedSourceRef.current);
+      } else if (cfg.loopMode === 'all' || cfg.autoNext) {
+        playNextRef.current(true);
+      } else {
+        isPlayingRef.current = false;
+        setIsSongPlaying(false);
+      }
+    },
+    [clearRetryTimers, restartYouTubeFromStart, setIsSongPlaying]
   );
 
   // Silent gesture listener for iPad/iOS Safari: if Safari held unmuted playback until a real tap,
@@ -478,8 +539,8 @@ export const GlobalSongPlayer: React.FC = () => {
                 isPlayingRef.current = true;
                 setIsSongPlaying(true);
               } else if (state === YT.PlayerState.PAUSED) {
-                // Allow a brief 1200ms startup cue grace window, then reflect real PAUSED state
-                if (Date.now() - lastPlayRequestAtRef.current < 1200) {
+                // Allow a brief 2000ms startup/loop-restart cue grace window, then reflect real PAUSED state
+                if (Date.now() - lastPlayRequestAtRef.current < 2000) {
                   return;
                 }
                 clearRetryTimers();
@@ -487,19 +548,7 @@ export const GlobalSongPlayer: React.FC = () => {
                 isPlayingRef.current = false;
                 setIsSongPlaying(false);
               } else if (state === YT.PlayerState.ENDED) {
-                clearRetryTimers();
-                safariPendingUnlockRef.current = false;
-                const cfg = settingsRef.current;
-                if (cfg.loopMode === 'one') {
-                  lastPlayRequestAtRef.current = Date.now();
-                  ev.target.seekTo(0, true);
-                  ev.target.playVideo();
-                } else if (cfg.loopMode === 'all' || cfg.autoNext) {
-                  playNextRef.current(true);
-                } else {
-                  isPlayingRef.current = false;
-                  setIsSongPlaying(false);
-                }
+                handleYouTubeTrackEnded(ev.target);
               }
             },
             onError: (ev) => {
@@ -536,6 +585,7 @@ export const GlobalSongPlayer: React.FC = () => {
     [
       applyYtSettings,
       clearRetryTimers,
+      handleYouTubeTrackEnded,
       loadYtTrack,
       scheduleBackgroundPlayRecovery,
       setIsSongPlaying,
@@ -546,12 +596,23 @@ export const GlobalSongPlayer: React.FC = () => {
   // Register synchronous play/pause methods invoked directly inside the user's click gesture
   useEffect(() => {
     registerSongPlaybackController({
-      play: (overrideSongUrl?: string | null) => {
+      play: (
+        overrideSongUrl?: string | null,
+        restartFromStart = false,
+        volumeOverride?: number | null
+      ) => {
         const now = Date.now();
         lastPlayRequestAtRef.current = now;
         lastImperativePlayAtRef.current = now;
         isPlayingRef.current = true;
         safariPendingUnlockRef.current = false;
+
+        if (volumeOverride !== undefined && volumeOverride !== null && Number.isFinite(volumeOverride)) {
+          settingsRef.current = {
+            ...settingsRef.current,
+            volume: Math.max(0, Math.min(100, Math.round(volumeOverride))),
+          };
+        }
 
         const targetParsed = overrideSongUrl ? parseSongUrl(overrideSongUrl) : parsedSourceRef.current;
         if (!targetParsed?.isValid) return;
@@ -569,14 +630,24 @@ export const GlobalSongPlayer: React.FC = () => {
             if (loadedYtKeyRef.current !== targetKey) {
               loadYtTrack(ytPlayerRef.current, targetParsed, true);
             } else {
-              applyYtSettings(ytPlayerRef.current);
+              let currentState = -1;
               try {
-                // Call playVideo() synchronously inside the tap gesture on the already-cued player
-                ytPlayerRef.current.playVideo();
+                currentState = ytPlayerRef.current.getPlayerState();
               } catch {
-                // Ignore transient errors
+                currentState = -1;
               }
-              scheduleBackgroundPlayRecovery(ytPlayerRef.current, targetParsed);
+              if (restartFromStart || currentState === 0) {
+                restartYouTubeFromStart(ytPlayerRef.current, targetParsed);
+              } else {
+                applyYtSettings(ytPlayerRef.current, volumeOverride);
+                try {
+                  // Call playVideo() synchronously inside the tap gesture on the already-cued player
+                  ytPlayerRef.current.playVideo();
+                } catch {
+                  // Ignore transient errors
+                }
+                scheduleBackgroundPlayRecovery(ytPlayerRef.current, targetParsed);
+              }
             }
           } else if (ytIframeRef.current) {
             // Iframe exists while YT API is attaching
@@ -587,6 +658,9 @@ export const GlobalSongPlayer: React.FC = () => {
                 loadedYtKeyRef.current = targetKey;
               }
             } else {
+              if (restartFromStart) {
+                sendYtPostMessage(ytIframeRef.current, 'seekTo', [0, true]);
+              }
               sendYtPostMessage(ytIframeRef.current, 'playVideo');
             }
           } else {
@@ -596,11 +670,21 @@ export const GlobalSongPlayer: React.FC = () => {
         } else if (targetIsAudio && audioRef.current && targetParsed.normalizedUrl) {
           const audio = audioRef.current;
           const cfg = settingsRef.current;
+          const effectiveVol =
+            volumeOverride !== undefined && volumeOverride !== null && Number.isFinite(volumeOverride)
+              ? Math.max(0, Math.min(100, Math.round(volumeOverride)))
+              : cfg.volume;
           if (audio.src !== targetParsed.normalizedUrl) {
             audio.src = targetParsed.normalizedUrl;
             audio.load();
+          } else if (restartFromStart || audio.ended) {
+            try {
+              audio.currentTime = 0;
+            } catch {
+              // Ignore seek errors on unready streams
+            }
           }
-          audio.volume = Math.max(0, Math.min(1, cfg.volume / 100));
+          audio.volume = Math.max(0, Math.min(1, effectiveVol / 100));
           audio.muted = cfg.muted;
           audio.playbackRate = cfg.playbackRate;
           audio.loop = cfg.loopMode === 'one';
@@ -635,6 +719,7 @@ export const GlobalSongPlayer: React.FC = () => {
     clearRetryTimers,
     loadYtTrack,
     mountAndAttachYouTubeIframe,
+    restartYouTubeFromStart,
     scheduleBackgroundPlayRecovery,
   ]);
 
@@ -748,6 +833,25 @@ export const GlobalSongPlayer: React.FC = () => {
     applyYtSettings,
   ]);
 
+  // Safety monitor: catches YouTube ENDED state (0) even if an iframe onStateChange callback is missed
+  useEffect(() => {
+    if (!isYouTube || !isSongPlaying) return;
+    const pollId = window.setInterval(() => {
+      if (!mountedRef.current || !isPlayingRef.current) return;
+      const player = ytPlayerRef.current;
+      if (!player || !ytReadyRef.current) return;
+      try {
+        const st = player.getPlayerState();
+        if (st === 0) {
+          handleYouTubeTrackEnded(player);
+        }
+      } catch {
+        // Ignore transient API errors
+      }
+    }, 900);
+    return () => window.clearInterval(pollId);
+  }, [isYouTube, isSongPlaying, handleYouTubeTrackEnded]);
+
   // Cleanup YouTube player on unmount
   useEffect(() => {
     mountedRef.current = true;
@@ -830,7 +934,15 @@ export const GlobalSongPlayer: React.FC = () => {
         preload="none"
         playsInline
         onEnded={() => {
-          if (songPlayerSettings.loopMode === 'one') return;
+          if (songPlayerSettings.loopMode === 'one') {
+            if (audioRef.current) {
+              audioRef.current.currentTime = 0;
+              void audioRef.current.play().catch(() => {
+                // Ignore transient errors
+              });
+            }
+            return;
+          }
           if (songPlayerSettings.loopMode === 'all' || songPlayerSettings.autoNext) {
             playNextSong(true);
           } else {

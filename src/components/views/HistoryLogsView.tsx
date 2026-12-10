@@ -585,7 +585,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
             <thead>
               <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[11px] font-semibold">
                 <th className="py-3 px-4">Date &amp; Time</th>
-                <th className="py-3 px-4">Logged By</th>
+                <th className="py-3 px-4">Caregiver</th>
                 <th className="py-3 px-4">EBM (mL)</th>
                 <th className="py-3 px-4">Formula (mL)</th>
                 <th className="py-3 px-4">Total (mL)</th>
@@ -694,7 +694,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                           type="button"
                           onClick={() => setPendingEditAction({ kind: 'routine', record: row })}
                           className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                          title="Authenticate with bae_Key to edit routine entry"
+                          title="Confirm to edit routine entry"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -821,7 +821,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
               <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[11px] font-semibold">
                 <th className="py-3 px-4">Date &amp; Time</th>
                 {isBaby && <th className="py-3 px-4">Age</th>}
-                <th className="py-3 px-4">Logged By</th>
+                <th className="py-3 px-4">Caregiver</th>
                 <th className="py-3 px-4">Daily Weight</th>
                 <th className="py-3 px-4">Daily Length</th>
                 <th className="py-3 px-4">Temperature</th>
@@ -908,7 +908,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                           type="button"
                           onClick={() => setPendingEditAction({ kind: 'growth', record: row })}
                           className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                          title="Authenticate with bae_Key to edit growth entry"
+                          title="Confirm to edit growth entry"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -1046,7 +1046,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                 <thead>
                   <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[11px] font-semibold">
                     <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4">Logged By</th>
+                    <th className="py-3 px-4">Caregiver</th>
                     <th className="py-3 px-4">Age</th>
                     <th className="py-3 px-4">Weight</th>
                     <th className="py-3 px-4">Weight %ile</th>
@@ -1127,7 +1127,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                                 type="button"
                                 onClick={() => setPendingEditAction({ kind: 'baby', record: m })}
                                 className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                                title="Authenticate with bae_Key to edit measurement"
+                                title="Confirm to edit measurement"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
                               </button>
@@ -1174,7 +1174,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
               <thead>
                 <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[11px] font-semibold">
                   <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Logged By</th>
+                  <th className="py-3 px-4">Caregiver</th>
                   <th className="py-3 px-4">Gestational Age</th>
                   <th className="py-3 px-4">EFW (Weight)</th>
                   <th className="py-3 px-4">BPD</th>
@@ -1247,7 +1247,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                               type="button"
                               onClick={() => setPendingEditAction({ kind: 'fetal', record: m })}
                               className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                              title="Authenticate with bae_Key to edit ultrasound record"
+                              title="Confirm to edit ultrasound record"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -1444,12 +1444,12 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
           <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs">
             <Filter className="w-3.5 h-3.5 text-stone-400" />
             <select
-              aria-label="Filter history by person who logged it"
+              aria-label="Filter history by caregiver"
               value={loggerFilter}
               onChange={(e) => setLoggerFilter(e.target.value)}
               className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer"
             >
-              <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">All Loggers</option>
+              <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">All Caregivers</option>
               {availableLoggers.map((n) => (
                 <option key={n} value={n} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
                   {n}
@@ -1666,7 +1666,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                               type="button"
                               onClick={() => setPendingEditAction(item.editAction)}
                               className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-200/60 dark:hover:bg-stone-700 transition-colors cursor-pointer"
-                              title="Authenticate with bae_Key to edit entry"
+                              title="Confirm to edit entry"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -1804,19 +1804,19 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
         />
       )}
 
-      {/* bae_Key Authentication Modal before editing any History entry */}
+      {/* Confirmation Modal before editing any History entry */}
       <EditAuthModal
         isOpen={Boolean(pendingEditAction) && !isEditUnlocked}
-        title="Authenticate to Edit History"
+        title="Confirm Edit History"
         description={
           pendingEditAction?.kind === 'routine'
-            ? `Enter your bae_Key passkey to edit routine record #${pendingEditAction.record.id}.`
+            ? `Check the box below to edit routine record #${pendingEditAction.record.id}.`
             : pendingEditAction?.kind === 'growth'
-              ? `Enter your bae_Key passkey to edit growth record #${pendingEditAction.record.id}.`
+              ? `Check the box below to edit growth record #${pendingEditAction.record.id}.`
               : pendingEditAction?.kind === 'baby'
-                ? `Enter your bae_Key passkey to edit pediatric checkup (${pendingEditAction.record.date}).`
+                ? `Check the box below to edit paediatric checkup (${pendingEditAction.record.date}).`
                 : pendingEditAction?.kind === 'fetal'
-                  ? `Enter your bae_Key passkey to edit ultrasound scan (${pendingEditAction.record.date}).`
+                  ? `Check the box below to edit ultrasound scan (${pendingEditAction.record.date}).`
                   : undefined
         }
         onClose={() => setPendingEditAction(null)}

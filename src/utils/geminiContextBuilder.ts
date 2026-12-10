@@ -1,13 +1,21 @@
-import { APP_CONFIG } from '../appConfig';
+import {
+  APP_CONFIG,
+  type MilkFormulaConfig,
+} from '../appConfig';
 import type {
   BabyMeasurement,
   ChildProfile,
   FetalMeasurement,
+  GrowthFormulaConfig,
   GrowthRecord,
   NoteRecord,
   RoutineRecord,
   UnitSystem,
 } from '../types';
+import {
+  computeSmoothedWeightTimeline,
+  DEFAULT_GROWTH_FORMULA_CONFIG,
+} from './growthSmoothing';
 import {
   formatDiaperLoad,
   getGrowthRecordDate,
@@ -34,6 +42,8 @@ export interface GeminiContextInput {
   noteRecords: NoteRecord[];
   babyMeasurements: BabyMeasurement[];
   fetalMeasurements: FetalMeasurement[];
+  growthFormulaConfig?: GrowthFormulaConfig;
+  milkFormulaConfig?: MilkFormulaConfig;
 }
 
 export function buildGeminiSystemInstruction(input: GeminiContextInput): string {
@@ -46,6 +56,8 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
     noteRecords,
     babyMeasurements,
     fetalMeasurements,
+    growthFormulaConfig = DEFAULT_GROWTH_FORMULA_CONFIG,
+    milkFormulaConfig,
   } = input;
 
   const today = getLocalTodayDateStr();
@@ -96,7 +108,11 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
   }
 
   // Growth summary + rows
-  const growthSummary = interpretGrowthTable(growthRecords, activeProfile);
+  const growthSummary = interpretGrowthTable(
+    growthRecords,
+    activeProfile,
+    growthFormulaConfig.velocityDays
+  );
   lines.push('');
   lines.push(`=== LOADED GROWTH DATA (${growthRecords.length} daily records) ===`);
   if (growthRecords.length > 0) {
@@ -176,8 +192,15 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
     }
   }
 
-  // Routine summary + rows
+  // Routine summary + rows (anchored on smoothed weight)
+  const smoothedTimeline = computeSmoothedWeightTimeline(
+    growthRecords,
+    babyMeasurements,
+    activeProfile,
+    growthFormulaConfig
+  );
   const latestWeightForTarget =
+    smoothedTimeline.latest?.smoothedWeightKg ??
     growthSummary.latestWeightKg ??
     babyMeasurements[babyMeasurements.length - 1]?.weightKg ??
     activeProfile?.birthWeightKg ??
@@ -185,7 +208,7 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
   const routineSummary = interpretRoutineTable(
     routineRecords,
     latestWeightForTarget,
-    undefined,
+    milkFormulaConfig,
     activeProfile?.type === 'baby' ? activeProfile.dateOfEvent : null
   );
   lines.push('');

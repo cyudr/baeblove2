@@ -2051,7 +2051,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
 
             <div className="min-w-0 col-span-1 md:col-span-3">
               <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1.5">
-                Default Logged By
+                Default Caregiver
               </label>
               <input
                 type="text"
@@ -2830,7 +2830,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
                           <div className="min-w-0 col-span-2 sm:col-span-1">
                             <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                              Logged By
+                              Caregiver
                             </label>
                             <input
                               type="text"
@@ -3220,7 +3220,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
                           <div className="min-w-0">
                             <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                              Logged By
+                              Caregiver
                             </label>
                             <input
                               type="text"

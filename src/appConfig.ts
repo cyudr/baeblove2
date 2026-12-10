@@ -522,12 +522,17 @@ export const APP_CONFIG = {
     /**
      * Cole (1995) Conditional WHO 2006 LMS weight-projection parameters
      * (`InteractiveGrowthChart`): r(t1, t2) = [(t1 + t0) / (t2 + t0)]^k,
-     * anchored on the 14-day (2-week) moving average Z-score.
+     * anchored on the configured smoothing method & day window (`appConfig`).
      */
     weightProjection: {
       coleLogAgeOffsetMonths: 1.0,
       coleAutocorrDecayK: 0.42,
       movingAverageWindowDays: 14,
+      defaultGrowthSmooth: 'moving_average' as const,
+      defaultGrowthDays: 14,
+      defaultVelocityDays: 14,
+      minWindowDays: 1,
+      maxWindowDays: 365,
       minForwardDays: 21,
       maxForwardDays: 180,
       defaultForwardDays: 45,
@@ -780,6 +785,8 @@ export const APP_CONFIG = {
     labelPresets: [
       { label: 'Next Feed', category: 'feed' as AlarmCategoryType, repeatRule: 'once' as AlarmRepeatRule },
       { label: 'Next Expression', category: 'expression' as AlarmCategoryType, repeatRule: 'once' as AlarmRepeatRule },
+      { label: 'Paediatric Checkup', category: 'checkup' as AlarmCategoryType, repeatRule: 'once' as AlarmRepeatRule },
+      { label: 'Vaccination Visit', category: 'vaccination' as AlarmCategoryType, repeatRule: 'once' as AlarmRepeatRule },
       { label: 'Vitamin D Drops', category: 'supplement' as AlarmCategoryType, repeatRule: 'daily' as AlarmRepeatRule },
       { label: 'Tummy Time', category: 'routine' as AlarmCategoryType, repeatRule: 'daily' as AlarmRepeatRule },
       { label: 'Medication', category: 'medication' as AlarmCategoryType, repeatRule: 'once' as AlarmRepeatRule },
@@ -815,6 +822,8 @@ export const APP_CONFIG = {
     categoryOptions: [
       { value: 'feed' as AlarmCategoryType, label: 'Feed' },
       { value: 'expression' as AlarmCategoryType, label: 'Expression' },
+      { value: 'checkup' as AlarmCategoryType, label: 'Paediatric Checkup' },
+      { value: 'vaccination' as AlarmCategoryType, label: 'Vaccination' },
       { value: 'medication' as AlarmCategoryType, label: 'Medication' },
       { value: 'supplement' as AlarmCategoryType, label: 'Supplement' },
       { value: 'routine' as AlarmCategoryType, label: 'Routine' },

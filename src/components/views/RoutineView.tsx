@@ -26,6 +26,10 @@ import {
   normalizeStoolValue,
   parseDiaperLoadCount,
 } from '../../utils/careInterpreter';
+import {
+  computeSmoothedWeightTimeline,
+  getGrowthSmoothingBadgeLabel,
+} from '../../utils/growthSmoothing';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { AskGeminiModal } from '../modals/AskGeminiModal';
 import { MilkPrepReferenceModal } from '../modals/MilkPrepReferenceModal';
@@ -100,6 +104,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     hasCustomMilkFormulaConfig,
     saveMilkFormulaConfig,
     resetMilkFormulaConfigToDefaults,
+    activeGrowthFormulaConfig,
     activeAlarms,
     isEditUnlocked,
   } = useApp();
@@ -274,67 +279,57 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     return profileRoutineRecords.filter((r) => (r.name ?? '').trim().toLowerCase() === target);
   }, [profileRoutineRecords, loggerFilter]);
 
-  // Always use the baby's current (most recent) recorded weight
+  // Anchor milk intake recommendations on baby's smoothed weight (driven by appConfig growthSmooth & growthDays)
   const currentWeightInfo = useMemo<{
     weightKg: number | null;
+    rawWeightKg: number | null;
     sourceLabel: string | null;
   }>(() => {
-    const growthWeightRows = profileGrowthRecords
-      .filter((g) => g.daily_weight !== null && g.daily_weight > 0)
-      .sort((a, b) => {
-        const aKey = `${getGrowthRecordDate(a)}T${a.created_at.slice(11, 19)}`;
-        const bKey = `${getGrowthRecordDate(b)}T${b.created_at.slice(11, 19)}`;
-        return bKey.localeCompare(aKey);
-      });
-    const latestGrowthRow = growthWeightRows[0];
-    const growthDate = latestGrowthRow ? getGrowthRecordDate(latestGrowthRow) : null;
+    const timeline = computeSmoothedWeightTimeline(
+      profileGrowthRecords,
+      activeBabyMeasurements,
+      activeProfile,
+      activeGrowthFormulaConfig
+    );
 
-    const babyWeightRows = activeBabyMeasurements
-      .filter((m) => typeof m.weightKg === 'number' && m.weightKg > 0)
-      .sort((a, b) => b.date.localeCompare(a.date));
-    const latestBabyRow = babyWeightRows[0];
+    if (timeline.latest) {
+      const { smoothedWeightKg, rawWeightKg, date } = timeline.latest;
+      const smoothLabel = getGrowthSmoothingBadgeLabel(
+        activeGrowthFormulaConfig.growthSmooth,
+        activeGrowthFormulaConfig.growthDays
+      );
+      const differsFromRaw =
+        activeGrowthFormulaConfig.growthSmooth !== 'none' &&
+        Math.abs(smoothedWeightKg - rawWeightKg) >= 0.005;
+      const sourceLabel =
+        activeGrowthFormulaConfig.growthSmooth === 'none'
+          ? `Latest · ${date}`
+          : differsFromRaw
+            ? `${smoothLabel} · ${date} · Raw ${UnitConverter.formatKgValue(rawWeightKg)} kg`
+            : `${smoothLabel} · ${date}`;
 
-    if (
-      latestGrowthRow &&
-      latestGrowthRow.daily_weight !== null &&
-      latestBabyRow &&
-      typeof latestBabyRow.weightKg === 'number'
-    ) {
-      if (latestBabyRow.date > (growthDate ?? '')) {
-        return {
-          weightKg: latestBabyRow.weightKg,
-          sourceLabel: `Measurement · ${latestBabyRow.date}`,
-        };
-      }
       return {
-        weightKg: latestGrowthRow.daily_weight,
-        sourceLabel: `Growth log · ${growthDate}`,
-      };
-    }
-
-    if (latestGrowthRow && latestGrowthRow.daily_weight !== null) {
-      return {
-        weightKg: latestGrowthRow.daily_weight,
-        sourceLabel: `Growth log · ${growthDate}`,
-      };
-    }
-
-    if (latestBabyRow && typeof latestBabyRow.weightKg === 'number') {
-      return {
-        weightKg: latestBabyRow.weightKg,
-        sourceLabel: `Measurement · ${latestBabyRow.date}`,
+        weightKg: smoothedWeightKg,
+        rawWeightKg,
+        sourceLabel,
       };
     }
 
     if (activeProfile?.birthWeightKg && activeProfile.birthWeightKg > 0) {
       return {
         weightKg: activeProfile.birthWeightKg,
+        rawWeightKg: activeProfile.birthWeightKg,
         sourceLabel: 'Birth weight',
       };
     }
 
-    return { weightKg: null, sourceLabel: null };
-  }, [profileGrowthRecords, activeBabyMeasurements, activeProfile?.birthWeightKg]);
+    return { weightKg: null, rawWeightKg: null, sourceLabel: null };
+  }, [
+    profileGrowthRecords,
+    activeBabyMeasurements,
+    activeProfile,
+    activeGrowthFormulaConfig,
+  ]);
 
   const currentWeightKg = currentWeightInfo.weightKg;
 
@@ -1058,7 +1053,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                       type="button"
                       onClick={() => requestEditRoutine(latestRoutineRecord)}
                       className="px-2.5 py-1.5 text-[11px] font-semibold text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900 border border-emerald-200 dark:border-emerald-800 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
-                      title="Authenticate with bae_Key to edit the latest routine entry"
+                      title="Confirm to edit the latest routine entry"
                     >
                       <Lock className="w-3 h-3" />
                       <span>Edit Last</span>
@@ -1095,7 +1090,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
             <div className="min-w-0 col-span-2 sm:col-span-1">
               <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                Logged By
+                Caregiver
               </label>
               <input
                 type="text"
@@ -1468,12 +1463,12 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs transition-colors">
               <Filter className="w-3.5 h-3.5 text-stone-400" />
               <select
-                aria-label="Filter routine records by person who logged them"
+                aria-label="Filter routine records by caregiver"
                 value={loggerFilter}
                 onChange={(e) => setLoggerFilter(e.target.value)}
                 className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer"
               >
-                <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">All Loggers</option>
+                <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">All Caregivers</option>
                 {availableLoggers.map((n) => (
                   <option key={n} value={n} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
                     {n}
@@ -1508,7 +1503,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               <thead>
                 <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[11px] font-semibold">
                   <th className="py-3 px-4">Date &amp; Time</th>
-                  <th className="py-3 px-4">Logged By</th>
+                  <th className="py-3 px-4">Caregiver</th>
                   <th className="py-3 px-4">EBM (mL)</th>
                   <th className="py-3 px-4">Formula (mL)</th>
                   <th className="py-3 px-4">Total (mL)</th>
@@ -1606,7 +1601,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                             type="button"
                             onClick={() => requestEditRoutine(row)}
                             className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                            title="Authenticate with bae_Key to edit routine entry"
+                            title="Confirm to edit routine entry"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -1968,13 +1963,13 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         </div>
       )}
 
-      {/* bae_Key Authentication Modal for Editing Routine Entries */}
+      {/* Confirmation Modal for Editing Routine Entries */}
       <EditAuthModal
         isOpen={Boolean(pendingAuthRecord)}
-        title="Authenticate to Edit Routine Entry"
+        title="Confirm Edit Routine Entry"
         description={
           pendingAuthRecord
-            ? `Enter your bae_Key passkey to edit routine record #${pendingAuthRecord.id} (${getRoutineRecordDate(pendingAuthRecord)}${pendingAuthRecord.time ? ` ${pendingAuthRecord.time.slice(0, 5)}` : ''}).`
+            ? `Check the box below to edit routine record #${pendingAuthRecord.id} (${getRoutineRecordDate(pendingAuthRecord)}${pendingAuthRecord.time ? ` ${pendingAuthRecord.time.slice(0, 5)}` : ''}).`
             : undefined
         }
         onClose={() => setPendingAuthRecord(null)}

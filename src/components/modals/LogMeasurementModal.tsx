@@ -1,11 +1,35 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { APP_CONFIG } from '../../appConfig';
 import { calculatePercentile, UnitConverter } from '../../data/growthStandards';
 import { calculateGestationalAge } from '../../data/fetalStandards';
-import { calculateDynamicEFW, FORMULA_CATALOG } from '../../data/formulaSources';
-import { X, Calendar, Scale, Ruler, Sparkles, Stethoscope, AlertCircle, BookOpen } from 'lucide-react';
+import { calculateDynamicEFW } from '../../data/formulaSources';
+import {
+  X,
+  Calendar,
+  Sparkles,
+  Stethoscope,
+  BookOpen,
+  AlarmClock,
+  Volume2,
+} from 'lucide-react';
 import { computeExactAgeFromBirth, WEEKS_PER_MONTH } from '../../utils/ageCalculator';
-import type { BabyMeasurement, FetalMeasurement } from '../../types';
+import {
+  formatDateYYYYMMDD,
+  normalizeAlarmCategory,
+  normalizeAlarmSound,
+  normalizeRepeatRule,
+  playAlarmChime,
+  resolveAlarmVolumePct,
+  unlockAlarmAudio,
+} from '../../utils/alarmTrigger';
+import type {
+  AlarmCategoryType,
+  AlarmRepeatRule,
+  AlarmSoundPreset,
+  BabyMeasurement,
+  FetalMeasurement,
+} from '../../types';
 
 interface LogMeasurementModalProps {
   isOpen: boolean;
@@ -26,15 +50,38 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
     activeProfile,
     unitSystem,
     formulaSettings,
+    alarmPreferences,
     addBabyMeasurement,
     updateBabyMeasurement,
     addFetalMeasurement,
     updateFetalMeasurement,
     addGrowthRecord,
+    addAlarmRecord,
   } = useApp();
 
   const todayStr = new Date().toISOString().split('T')[0];
+  const [visitMode, setVisitMode] = useState<'current' | 'upcoming'>('current');
   const [date, setDate] = useState(todayStr);
+
+  // Upcoming Paediatric Checkup Alarm fields (mapped to `public.alarms`)
+  const [upcomingDate, setUpcomingDate] = useState<string>(() => {
+    const dt = new Date();
+    dt.setDate(dt.getDate() + 1);
+    return formatDateYYYYMMDD(dt);
+  });
+  const [upcomingTime, setUpcomingTime] = useState<string>('09:00');
+  const [upcomingLabel, setUpcomingLabel] = useState<string>('Paediatric Checkup');
+  const [upcomingCategory, setUpcomingCategory] = useState<AlarmCategoryType>('checkup');
+  const [upcomingSound, setUpcomingSound] = useState<AlarmSoundPreset>(
+    alarmPreferences.defaultSound
+  );
+  const [upcomingVolume, setUpcomingVolume] = useState<number>(
+    resolveAlarmVolumePct(alarmPreferences.defaultVolumePct, APP_CONFIG.alarms.defaultVolume)
+  );
+  const [upcomingRepeat, setUpcomingRepeat] = useState<AlarmRepeatRule>('once');
+  const [upcomingSnooze, setUpcomingSnooze] = useState<number>(
+    alarmPreferences.defaultSnoozeMinutes
+  );
 
   // Baby fields - both Months and Weeks supported
   const [ageMonths, setAgeMonths] = useState<number>(0);
@@ -68,6 +115,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
     if (!isOpen || !activeProfile) return;
     setSaveError(null);
     setIsSaving(false);
+    setVisitMode('current');
 
     if (editingBabyMeasurement) {
       setDate(editingBabyMeasurement.date);
@@ -147,6 +195,18 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
 
     // Reset to fresh defaults when adding a new record
     setDate(new Date().toISOString().split('T')[0]);
+    const tomorrowDt = new Date();
+    tomorrowDt.setDate(tomorrowDt.getDate() + 1);
+    setUpcomingDate(formatDateYYYYMMDD(tomorrowDt));
+    setUpcomingTime('09:00');
+    setUpcomingLabel('Paediatric Checkup');
+    setUpcomingCategory('checkup');
+    setUpcomingSound(alarmPreferences.defaultSound);
+    setUpcomingVolume(
+      resolveAlarmVolumePct(alarmPreferences.defaultVolumePct, APP_CONFIG.alarms.defaultVolume)
+    );
+    setUpcomingRepeat('once');
+    setUpcomingSnooze(alarmPreferences.defaultSnoozeMinutes);
     setWeightInput('');
     setWeightOzInput('0');
     setLengthInput('');
@@ -164,7 +224,16 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
     setMaternalWeightInput('');
     setScanLocation('');
     setNotes('');
-  }, [isOpen, editingBabyMeasurement, editingFetalMeasurement, activeProfile?.id, unitSystem]);
+  }, [
+    isOpen,
+    editingBabyMeasurement,
+    editingFetalMeasurement,
+    activeProfile?.id,
+    unitSystem,
+    alarmPreferences.defaultSound,
+    alarmPreferences.defaultVolumePct,
+    alarmPreferences.defaultSnoozeMinutes,
+  ]);
 
   // Auto-calculate age in months and weeks or gestational age based on date (for new records)
   useEffect(() => {
@@ -234,6 +303,38 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
     setIsSaving(true);
 
     try {
+      if (activeProfile.type === 'baby' && !editingBabyMeasurement && visitMode === 'upcoming') {
+        if (!upcomingDate) {
+          setSaveError('Please select a date for the upcoming visit.');
+          return;
+        }
+        if (!upcomingTime) {
+          setSaveError('Please select a reminder time for the upcoming visit.');
+          return;
+        }
+        unlockAlarmAudio();
+        const alarmRes = await addAlarmRecord({
+          profile_id: activeProfile.id,
+          alarm_date: upcomingDate,
+          alarm_time: upcomingTime,
+          alarm_label: upcomingLabel.trim() || 'Paediatric Checkup',
+          alarm_sound: upcomingSound,
+          alarmVolume: Math.max(0, Math.min(100, Math.round(upcomingVolume))),
+          status: 'active',
+          repeat_rule: upcomingRepeat,
+          category: upcomingCategory,
+          snooze_minutes: upcomingSnooze,
+          name: loggedByInput.trim() || APP_CONFIG.alarms.defaultLoggedBy,
+          remark: notes.trim() || null,
+        });
+        if (alarmRes.error) {
+          setSaveError(alarmRes.error);
+          return;
+        }
+        onClose();
+        return;
+      }
+
       if (activeProfile.type === 'baby') {
         let weightKg: number | undefined;
         if (weightInput) {
@@ -341,6 +442,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
   };
 
   const isEditing = Boolean(editingBabyMeasurement || editingFetalMeasurement);
+  const isUpcomingVisitMode = !isEditing && activeProfile.type === 'baby' && visitMode === 'upcoming';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs overflow-y-auto">
@@ -351,57 +453,280 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
             <h3 className="text-lg font-bold text-stone-900 dark:text-white">
               {isEditing
                 ? activeProfile.type === 'baby'
-                  ? 'Edit Pediatric Measurement'
+                  ? 'Edit Paediatric Measurement'
                   : 'Edit Ultrasound Record'
                 : activeProfile.type === 'baby'
-                  ? 'Log Pediatric Checkup'
+                  ? isUpcomingVisitMode
+                    ? 'Schedule Upcoming Paediatric Checkup'
+                    : 'Log Paediatric Checkup'
                   : 'Log Ultrasound & Biometrics'}
             </h3>
             <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-              Recording measurements for <span className="font-semibold text-stone-700 dark:text-stone-200">{activeProfile.name}</span>
+              {isUpcomingVisitMode ? (
+                <>
+                  Scheduling an alarm reminder for{' '}
+                  <span className="font-semibold text-stone-700 dark:text-stone-200">{activeProfile.name}</span>
+                </>
+              ) : (
+                <>
+                  Recording measurements for{' '}
+                  <span className="font-semibold text-stone-700 dark:text-stone-200">{activeProfile.name}</span>
+                </>
+              )}
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+            className="p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
-          {/* Row 1: Date & Logged By */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="min-w-0">
-              <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                Date of Visit / Scan
-              </label>
-              <input
-                type="date"
-                required
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full min-w-0 px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
-              />
-            </div>
-
-            <div className="min-w-0">
-              <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                Logged By (optional)
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Mom, Dad, Caregiver"
-                value={loggedByInput}
-                onChange={(e) => setLoggedByInput(e.target.value)}
-                className="w-full min-w-0 px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
-              />
-            </div>
+        {/* Current Visit vs Upcoming Visit Toggle (new baby entries only) */}
+        {!isEditing && activeProfile.type === 'baby' && (
+          <div className="mt-4 grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-stone-200/80 dark:border-stone-700/80">
+            <button
+              type="button"
+              onClick={() => {
+                setVisitMode('current');
+                setSaveError(null);
+              }}
+              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                visitMode === 'current'
+                  ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-xs'
+                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+              }`}
+            >
+              <Stethoscope className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Current Visit</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setVisitMode('upcoming');
+                setSaveError(null);
+              }}
+              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                visitMode === 'upcoming'
+                  ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-xs'
+                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+              }`}
+            >
+              <AlarmClock className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+              <span>Upcoming Visit (Alarm)</span>
+            </button>
           </div>
+        )}
 
-          {/* BABY SPECIFIC FIELDS */}
-          {activeProfile.type === 'baby' && (
+        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+          {isUpcomingVisitMode ? (
             <>
+              {/* Upcoming Visit Alarm Form */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="min-w-0">
+                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
+                    Appointment / Reminder Title
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={upcomingLabel}
+                    onChange={(e) => setUpcomingLabel(e.target.value)}
+                    placeholder="e.g. 2-Month Paediatric Checkup"
+                    className="w-full min-w-0 px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-sky-500"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
+                    Alarm Category
+                  </label>
+                  <select
+                    value={upcomingCategory}
+                    onChange={(e) => setUpcomingCategory(normalizeAlarmCategory(e.target.value))}
+                    className="w-full min-w-0 px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-sky-500"
+                  >
+                    {APP_CONFIG.alarms.categoryOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="min-w-0">
+                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
+                    <span className="inline-flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                      Visit Date
+                    </span>
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={upcomingDate}
+                    onChange={(e) => setUpcomingDate(e.target.value)}
+                    className="w-full min-w-0 px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-sky-500"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
+                    Reminder Time
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={upcomingTime}
+                    onChange={(e) => setUpcomingTime(e.target.value)}
+                    className="w-full min-w-0 px-3 py-2 text-sm font-mono bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-sky-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="min-w-0">
+                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
+                    Alarm Sound
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={upcomingSound}
+                      onChange={(e) => {
+                        const next = normalizeAlarmSound(e.target.value);
+                        setUpcomingSound(next);
+                        unlockAlarmAudio();
+                        playAlarmChime(next, upcomingVolume);
+                      }}
+                      className="flex-1 min-w-0 px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-sky-500"
+                    >
+                      {APP_CONFIG.alarms.soundOptions.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        unlockAlarmAudio();
+                        playAlarmChime(upcomingSound, upcomingVolume);
+                      }}
+                      title="Preview alarm sound"
+                      className="p-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-sky-600 dark:text-sky-400 hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors cursor-pointer shrink-0"
+                    >
+                      <Volume2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="min-w-0">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-medium text-stone-700 dark:text-stone-300">
+                      Alarm Volume
+                    </label>
+                    <span className="text-xs font-mono font-bold text-sky-700 dark:text-sky-300">
+                      {upcomingVolume}%
+                    </span>
+                  </div>
+                  <div className="pt-2">
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={upcomingVolume}
+                      onChange={(e) => setUpcomingVolume(Number(e.target.value))}
+                      onMouseUp={() => playAlarmChime(upcomingSound, upcomingVolume)}
+                      onTouchEnd={() => playAlarmChime(upcomingSound, upcomingVolume)}
+                      className="w-full accent-sky-600 cursor-pointer"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="min-w-0">
+                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
+                    Repeat
+                  </label>
+                  <select
+                    value={upcomingRepeat}
+                    onChange={(e) => setUpcomingRepeat(normalizeRepeatRule(e.target.value))}
+                    className="w-full min-w-0 px-2.5 py-2 text-xs bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-sky-500"
+                  >
+                    {APP_CONFIG.alarms.repeatRuleOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="min-w-0">
+                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
+                    Snooze
+                  </label>
+                  <select
+                    value={upcomingSnooze}
+                    onChange={(e) => setUpcomingSnooze(Number(e.target.value) || 5)}
+                    className="w-full min-w-0 px-2.5 py-2 text-xs bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-sky-500"
+                  >
+                    {APP_CONFIG.alarms.snoozePresetsMinutes.map((mins) => (
+                      <option key={mins} value={mins}>
+                        {mins} min
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="min-w-0">
+                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
+                    Caregiver
+                  </label>
+                  <input
+                    type="text"
+                    placeholder={APP_CONFIG.alarms.defaultLoggedBy}
+                    value={loggedByInput}
+                    onChange={(e) => setLoggedByInput(e.target.value)}
+                    className="w-full min-w-0 px-2.5 py-2 text-xs bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-sky-500"
+                  />
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Row 1: Date & Caregiver */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="min-w-0">
+                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
+                    Date of Visit / Scan
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="w-full min-w-0 px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
+                  />
+                </div>
+
+                <div className="min-w-0">
+                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
+                    Caregiver (optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Mom, Dad, Caregiver"
+                    value={loggedByInput}
+                    onChange={(e) => setLoggedByInput(e.target.value)}
+                    className="w-full min-w-0 px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
+                  />
+                </div>
+              </div>
+
+              {/* BABY SPECIFIC FIELDS */}
+              {activeProfile.type === 'baby' && (
+                <>
               {/* Row 2: Age (Weeks) & Age (Months) */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="min-w-0">
@@ -720,15 +1045,21 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
               </div>
             </div>
           )}
+            </>
+          )}
 
           {/* Notes (own full-width row at the end) */}
           <div>
             <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-              Visit Notes & Observations
+              {isUpcomingVisitMode ? 'Clinic & Reminder Notes (optional)' : 'Visit Notes & Observations'}
             </label>
             <textarea
               rows={2}
-              placeholder="e.g. Doctor mentioned baby is meeting milestones well; feeding solids smoothly..."
+              placeholder={
+                isUpcomingVisitMode
+                  ? 'e.g. Clinic address, bring health booklet, questions for paediatrician...'
+                  : 'e.g. Doctor mentioned baby is meeting milestones well; feeding solids smoothly...'
+              }
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="w-full px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
@@ -747,16 +1078,20 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
               type="button"
               onClick={onClose}
               disabled={isSaving}
-              className="px-4 py-2 text-xs font-medium text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white rounded-xl transition-colors disabled:opacity-50"
+              className="px-4 py-2 text-xs font-medium text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="px-4 py-2 text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl shadow-xs transition-colors disabled:opacity-50"
+              className="px-4 py-2 text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
             >
-              {isSaving ? 'Saving...' : 'Save Record'}
+              {isSaving
+                ? 'Saving...'
+                : isUpcomingVisitMode
+                  ? 'Schedule Alarm'
+                  : 'Save Record'}
             </button>
           </div>
         </form>

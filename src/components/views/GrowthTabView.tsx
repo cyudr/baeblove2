@@ -118,6 +118,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     removeGrowthRecord,
     deleteBabyMeasurement,
     deleteFetalMeasurement,
+    activeGrowthFormulaConfig,
     isEditUnlocked,
   } = useApp();
 
@@ -233,8 +234,13 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   );
 
   const growthInsights = useMemo(
-    () => interpretGrowthTable(filteredGrowth, activeProfile),
-    [filteredGrowth, activeProfile]
+    () =>
+      interpretGrowthTable(
+        filteredGrowth,
+        activeProfile,
+        activeGrowthFormulaConfig.velocityDays
+      ),
+    [filteredGrowth, activeProfile, activeGrowthFormulaConfig.velocityDays]
   );
 
   // Merge Supabase `growth` table weight/length readings for the active baby profile into the WHO chart
@@ -469,7 +475,11 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 className="px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white text-white dark:text-stone-900 text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5 shrink-0" />
-                <span>{activeProfile.type === 'baby' ? 'Log Pediatric Checkup' : 'Log Ultrasound'}</span>
+                <span>
+                  {activeProfile.type === 'baby'
+                    ? 'Log Paediatric Checkup (or Upcoming)'
+                    : 'Log Ultrasound'}
+                </span>
               </button>
             ) : (
               onOpenProfileModal && (
@@ -550,7 +560,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                       type="button"
                       onClick={() => requestEditGrowth(latestGrowthRecord)}
                       className="px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900 border border-amber-200 dark:border-amber-800 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
-                      title="Authenticate with bae_Key to edit the latest growth entry"
+                      title="Confirm to edit the latest growth entry"
                     >
                       <Lock className="w-3 h-3" />
                       <span>Edit Last</span>
@@ -586,7 +596,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
           <div className="min-w-0">
             <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-              Logged By
+              Caregiver
             </label>
             <input
               type="text"
@@ -797,7 +807,10 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 </strong>
               </span>
               {growthInsights.weightVelocityGramsPerDay !== null && (
-                <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                <span
+                  title={`Weight velocity (${growthInsights.weightVelocityLookbackDays}d lookback${growthInsights.weightVelocityActualDays ? ` · ${growthInsights.weightVelocityActualDays}d span` : ''})`}
+                  className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 truncate"
+                >
                   {growthInsights.weightVelocityGramsPerDay >= 0 ? '+' : ''}
                   {growthInsights.weightVelocityGramsPerDay} g/d
                 </span>
@@ -1028,7 +1041,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                   <thead>
                     <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[11px] font-semibold">
                       <th className="py-3 px-4">Date</th>
-                      <th className="py-3 px-4">Logged By</th>
+                      <th className="py-3 px-4">Caregiver</th>
                       <th className="py-3 px-4">Age</th>
                       <th className="py-3 px-4">Weight</th>
                       <th className="py-3 px-4">Weight %ile</th>
@@ -1099,7 +1112,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                                   type="button"
                                   onClick={() => requestEditBabyMeasurement(m)}
                                   className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                                  title="Authenticate with bae_Key to edit measurement"
+                                  title="Confirm to edit measurement"
                                 >
                                   <Pencil className="w-3.5 h-3.5" />
                                 </button>
@@ -1144,7 +1157,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 <thead>
                   <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[11px] font-semibold">
                     <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4">Logged By</th>
+                    <th className="py-3 px-4">Caregiver</th>
                     <th className="py-3 px-4">Gestational Age</th>
                     <th className="py-3 px-4">EFW (Weight)</th>
                     <th className="py-3 px-4">BPD</th>
@@ -1207,7 +1220,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                                 type="button"
                                 onClick={() => requestEditFetalMeasurement(m)}
                                 className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                                title="Authenticate with bae_Key to edit ultrasound record"
+                                title="Confirm to edit ultrasound record"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
                               </button>
@@ -1282,12 +1295,12 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs transition-colors">
               <Filter className="w-3.5 h-3.5 text-stone-400" />
               <select
-                aria-label="Filter growth records by person who logged them"
+                aria-label="Filter growth records by caregiver"
                 value={loggerFilter}
                 onChange={(e) => setLoggerFilter(e.target.value)}
                 className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer"
               >
-                <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">All Loggers</option>
+                <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">All Caregivers</option>
                 {availableLoggers.map((n) => (
                   <option key={n} value={n} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
                     {n}
@@ -1323,7 +1336,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[11px] font-semibold">
                   <th className="py-3 px-4">Date &amp; Time</th>
                   {activeProfile?.type === 'baby' && <th className="py-3 px-4">Age</th>}
-                  <th className="py-3 px-4">Logged By</th>
+                  <th className="py-3 px-4">Caregiver</th>
                   <th className="py-3 px-4">Daily Weight</th>
                   <th className="py-3 px-4">Daily Length</th>
                   <th className="py-3 px-4">Temperature</th>
@@ -1399,7 +1412,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                             type="button"
                             onClick={() => requestEditGrowth(row)}
                             className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                            title="Authenticate with bae_Key to edit growth entry"
+                            title="Confirm to edit growth entry"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -1453,23 +1466,23 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
         )}
       </div>
 
-      {/* bae_Key Authentication Modal for Editing Growth & Clinical Entries */}
+      {/* Confirmation Modal for Editing Growth & Clinical Entries */}
       <EditAuthModal
         isOpen={Boolean(pendingAuthEdit)}
         title={
           pendingAuthEdit?.kind === 'baby'
-            ? 'Authenticate to Edit Clinical Checkup'
+            ? 'Confirm Edit Paediatric Checkup'
             : pendingAuthEdit?.kind === 'fetal'
-              ? 'Authenticate to Edit Ultrasound Scan'
-              : 'Authenticate to Edit Growth Entry'
+              ? 'Confirm Edit Ultrasound Scan'
+              : 'Confirm Edit Growth Entry'
         }
         description={
           pendingAuthEdit?.kind === 'growth'
-            ? `Enter your bae_Key passkey to edit growth record #${pendingAuthEdit.record.id} (${getGrowthRecordDate(pendingAuthEdit.record)}).`
+            ? `Check the box below to edit growth record #${pendingAuthEdit.record.id} (${getGrowthRecordDate(pendingAuthEdit.record)}).`
             : pendingAuthEdit?.kind === 'baby'
-              ? `Enter your bae_Key passkey to edit pediatric checkup on ${pendingAuthEdit.record.date}.`
+              ? `Check the box below to edit paediatric checkup on ${pendingAuthEdit.record.date}.`
               : pendingAuthEdit?.kind === 'fetal'
-                ? `Enter your bae_Key passkey to edit ultrasound scan on ${pendingAuthEdit.record.date}.`
+                ? `Check the box below to edit ultrasound scan on ${pendingAuthEdit.record.date}.`
                 : undefined
         }
         onClose={() => setPendingAuthEdit(null)}

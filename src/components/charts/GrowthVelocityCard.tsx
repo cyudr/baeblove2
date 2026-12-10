@@ -1,10 +1,12 @@
 import React from 'react';
 import { BabyMeasurement, UnitSystem } from '../../types';
+import { useApp } from '../../context/AppContext';
 import {
   DAYS_PER_MONTH,
   formatAdaptiveAgeFromDays,
   parseCalendarDateUTC,
 } from '../../utils/ageCalculator';
+import { computeWeightVelocity } from '../../utils/growthSmoothing';
 import { APP_CONFIG } from '../../appConfig';
 import { Activity, ArrowUpRight, Scale, Ruler } from 'lucide-react';
 
@@ -17,6 +19,8 @@ export const GrowthVelocityCard: React.FC<GrowthVelocityCardProps> = ({
   measurements,
   unitSystem,
 }) => {
+  const { activeGrowthFormulaConfig } = useApp();
+
   const sorted = [...measurements].sort((a, b) => {
     const aDays = a.ageInDays ?? a.ageInMonths * DAYS_PER_MONTH;
     const bDays = b.ageInDays ?? b.ageInMonths * DAYS_PER_MONTH;
@@ -54,13 +58,16 @@ export const GrowthVelocityCard: React.FC<GrowthVelocityCardProps> = ({
         );
   const diffMonths = diffDays / DAYS_PER_MONTH;
 
-  // Weight gain
-  let weightVelocityGramsPerDay = 0;
-  let totalWeightGainGrams = 0;
-  if (latest.weightKg && previous.weightKg) {
-    totalWeightGainGrams = (latest.weightKg - previous.weightKg) * 1000;
-    weightVelocityGramsPerDay = Math.round((totalWeightGainGrams / diffDays) * 10) / 10;
-  }
+  // Weight gain computed using configured `velocityDays` lookback
+  const velocityRes = computeWeightVelocity(
+    sorted
+      .filter((m) => typeof m.weightKg === 'number' && m.weightKg > 0)
+      .map((m) => ({ date: m.date, weightKg: m.weightKg as number })),
+    activeGrowthFormulaConfig.velocityDays
+  );
+  const weightVelocityGramsPerDay = velocityRes ? velocityRes.gPerDayPrecise : 0;
+  const totalWeightGainGrams = velocityRes ? velocityRes.deltaGrams : 0;
+  const weightWindowDays = velocityRes ? velocityRes.actualDays : diffDays;
 
   // Length gain
   let lengthVelocityCmPerMonth = 0;
@@ -89,7 +96,7 @@ export const GrowthVelocityCard: React.FC<GrowthVelocityCardProps> = ({
         </div>
         <span className="text-xs text-stone-500 dark:text-stone-400">
           Between {formatAdaptiveAgeFromDays(previous.ageInDays ?? previous.ageInMonths * DAYS_PER_MONTH, { compact: true })} and{' '}
-          {formatAdaptiveAgeFromDays(latest.ageInDays ?? latest.ageInMonths * DAYS_PER_MONTH, { compact: true })} ({diffDays} days)
+          {formatAdaptiveAgeFromDays(latest.ageInDays ?? latest.ageInMonths * DAYS_PER_MONTH, { compact: true })} ({weightWindowDays}d · {activeGrowthFormulaConfig.velocityDays}d window)
         </span>
       </div>
 

@@ -39,6 +39,7 @@ import {
   DisplayZoomSettings,
   AutoRefreshSettings,
   BrowserPreferencesCache,
+  GrowthFormulaConfig,
 } from '../types';
 import { APP_CONFIG, type MilkFormulaConfig, type ScoopPrepRow } from '../appConfig';
 import { getJSONCookie, setJSONCookie } from '../utils/cookieUtils';
@@ -85,8 +86,13 @@ import {
   deleteMilkFormulaRecordsByIds,
   subscribeToMilkFormula,
   upsertAppConfigAlarmSettingsRecord,
+  upsertAppConfigGrowthFormulaRecord,
 } from '../lib/careTablesStorage';
 import { doesRecordMatchProfile } from '../utils/careInterpreter';
+import {
+  DEFAULT_GROWTH_FORMULA_CONFIG,
+  sanitizeGrowthFormulaConfig,
+} from '../utils/growthSmoothing';
 import { parseSongUrl } from '../utils/songUrlParser';
 import {
   isAlarmEligibleForAutoCleanup,
@@ -277,6 +283,13 @@ interface AppContextType {
     loggedBy?: string
   ) => Promise<{ error?: string; roundedForInt2?: boolean }>;
   resetScoopPrepRowsToDefaults: () => Promise<{ error?: string }>;
+  activeGrowthFormulaConfig: GrowthFormulaConfig;
+  hasCustomGrowthFormulaConfig: boolean;
+  saveGrowthFormulaConfig: (
+    config: Partial<GrowthFormulaConfig>,
+    loggedBy?: string
+  ) => Promise<{ error?: string; columnsMissing?: boolean }>;
+  resetGrowthFormulaConfigToDefaults: () => Promise<{ error?: string }>;
   isCareTablesLoading: boolean;
   refreshCareTables: () => Promise<void>;
   refreshAllData: () => Promise<void>;
@@ -345,7 +358,10 @@ interface AppContextType {
   playNextSong: (fromAutoEnd?: boolean) => void;
   playPreviousSong: () => void;
   registerSongPlaybackController: (
-    controller: { play: (songUrl?: string | null) => void; pause: () => void } | null
+    controller: {
+      play: (songUrl?: string | null, restartFromStart?: boolean, volumeOverride?: number | null) => void;
+      pause: () => void;
+    } | null
   ) => void;
 
   isEntriesLoading: boolean;
@@ -738,11 +754,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const isSongPlayingRef = useRef<boolean>(false);
   isSongPlayingRef.current = isSongPlaying;
   const songPlaybackControllerRef = useRef<{
-    play: (songUrl?: string | null) => void;
+    play: (songUrl?: string | null, restartFromStart?: boolean, volumeOverride?: number | null) => void;
     pause: () => void;
   } | null>(null);
   const registerSongPlaybackController = useCallback(
-    (controller: { play: (songUrl?: string | null) => void; pause: () => void } | null) => {
+    (
+      controller: {
+        play: (songUrl?: string | null, restartFromStart?: boolean, volumeOverride?: number | null) => void;
+        pause: () => void;
+      } | null
+    ) => {
       songPlaybackControllerRef.current = controller;
     },
     []
@@ -1584,7 +1605,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return doesRecordMatchProfile({ profile_id: rec.profile_id, name: rec.name }, activeProfile);
   });
 
+  const isGrowthFormulaConfigTableRow = (rec: MilkFormulaTableRecord): boolean => {
+    if (rec.remark === 'growth_formula_config') return true;
+    return (
+      (rec.growthSmooth !== null && rec.growthSmooth !== undefined && rec.growthSmooth.trim() !== '') ||
+      (rec.growthDays !== null && rec.growthDays !== undefined) ||
+      (rec.velocityDays !== null && rec.velocityDays !== undefined)
+    );
+  };
+
   const isAlarmSettingsTableRow = (rec: MilkFormulaTableRecord): boolean => {
+    if (rec.remark === 'growth_formula_config') return false;
     if (rec.remark === 'alarm_settings') return true;
     return (
       rec.default_alarm_sound !== null && rec.default_alarm_sound !== undefined ||
@@ -1595,7 +1626,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const isFormulaConfigTableRow = (rec: MilkFormulaTableRecord): boolean => {
-    if (rec.remark === 'alarm_settings') return false;
+    if (rec.remark === 'alarm_settings' || rec.remark === 'growth_formula_config') return false;
     if (rec.remark === 'milk_formula_config') return true;
     if (rec.remark === 'scoop_prep_row') return false;
     const hasFormula =
@@ -1613,7 +1644,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const isScoopPrepTableRow = (rec: MilkFormulaTableRecord): boolean => {
-    if (rec.remark === 'alarm_settings') return false;
+    if (rec.remark === 'alarm_settings' || rec.remark === 'growth_formula_config') return false;
     if (rec.remark === 'scoop_prep_row') return true;
     if (rec.remark === 'milk_formula_config') return false;
     return (
@@ -1702,6 +1733,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const hasCustomMilkFormulaConfig = profileFormulaConfigRows.length > 0;
 
+  // Resolve GrowthFormulaConfig (`growthSmooth`, `growthDays`, `velocityDays`) from `public."appConfig"`.
+  // Prioritizes dedicated `remark = 'growth_formula_config'` rows, while also picking up values
+  // typed directly into any existing `appConfig` row (e.g. via Supabase Table Editor).
+  const profileDedicatedGrowthConfigRows = profileMilkFormulaRecords
+    .filter((rec) => rec.remark === 'growth_formula_config')
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+
+  const profileAnyGrowthConfigRows = profileMilkFormulaRecords
+    .filter(isGrowthFormulaConfigTableRow)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+
+  const latestDedicatedGrowthConfigRow =
+    profileDedicatedGrowthConfigRows.length > 0
+      ? profileDedicatedGrowthConfigRows[profileDedicatedGrowthConfigRows.length - 1]
+      : null;
+
+  const latestAnyGrowthConfigRow =
+    profileAnyGrowthConfigRows.length > 0
+      ? profileAnyGrowthConfigRows[profileAnyGrowthConfigRows.length - 1]
+      : null;
+
+  const resolvedGrowthConfigRow = latestDedicatedGrowthConfigRow ?? latestAnyGrowthConfigRow;
+
+  const activeGrowthFormulaConfig: GrowthFormulaConfig = resolvedGrowthConfigRow
+    ? sanitizeGrowthFormulaConfig({
+        growthSmooth:
+          resolvedGrowthConfigRow.growthSmooth ??
+          latestAnyGrowthConfigRow?.growthSmooth ??
+          DEFAULT_GROWTH_FORMULA_CONFIG.growthSmooth,
+        growthDays:
+          resolvedGrowthConfigRow.growthDays ??
+          latestAnyGrowthConfigRow?.growthDays ??
+          DEFAULT_GROWTH_FORMULA_CONFIG.growthDays,
+        velocityDays:
+          resolvedGrowthConfigRow.velocityDays ??
+          latestAnyGrowthConfigRow?.velocityDays ??
+          DEFAULT_GROWTH_FORMULA_CONFIG.velocityDays,
+      })
+    : DEFAULT_GROWTH_FORMULA_CONFIG;
+
+  const hasCustomGrowthFormulaConfig = Boolean(resolvedGrowthConfigRow);
+
   const profileScoopPrepRecords = profileMilkFormulaRecords.filter(isScoopPrepTableRow);
   const customScoopPrepRows: ScoopPrepRow[] = profileScoopPrepRecords
     .map((rec): ScoopPrepRow | null => {
@@ -1731,16 +1804,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const currentSong: SongRecord | null =
     activeSongs.find((s) => s.id === songPlayerSettings.selectedSongId) ?? activeSongs[0] ?? null;
 
+  // Keep live player volume anchored to the currently selected song's saved `volume` column whenever
+  // the user switches songs or the song's saved volume updates from settings / realtime sync.
+  useEffect(() => {
+    if (!currentSong) return;
+    if (currentSong.volume === null || currentSong.volume === undefined) return;
+    const clampedVol = Math.max(0, Math.min(100, Math.round(currentSong.volume)));
+    setSongPlayerSettingsState((prev) => {
+      if (prev.volume === clampedVol) return prev;
+      return { ...prev, volume: clampedVol };
+    });
+  }, [currentSong?.id, currentSong?.volume]);
+
   const selectSong = useCallback(
     (songId: number | null, autoPlay = false) => {
       setSongPlayerStatus(null);
-      updateSongPlayerSettings({ selectedSongId: songId });
+      const target = songId !== null ? activeSongs.find((s) => s.id === songId) : undefined;
+      const targetVolume =
+        target?.volume !== null && target?.volume !== undefined && Number.isFinite(target.volume)
+          ? Math.max(0, Math.min(100, Math.round(target.volume)))
+          : undefined;
+      updateSongPlayerSettings(
+        targetVolume !== undefined
+          ? { selectedSongId: songId, volume: targetVolume }
+          : { selectedSongId: songId }
+      );
       if (autoPlay && songId !== null) {
-        const target = activeSongs.find((s) => s.id === songId);
         isSongPlayingRef.current = true;
         setIsSongPlaying(true);
         setSongPlayRequestTick((t) => t + 1);
-        songPlaybackControllerRef.current?.play(target?.songURL ?? null);
+        songPlaybackControllerRef.current?.play(target?.songURL ?? null, false, targetVolume ?? null);
       }
     },
     [activeSongs, updateSongPlayerSettings]
@@ -1749,15 +1842,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const togglePlayCurrentSong = useCallback(() => {
     if (!currentSong) return;
     setSongPlayerStatus(null);
+    const songVol =
+      currentSong.volume !== null && currentSong.volume !== undefined && Number.isFinite(currentSong.volume)
+        ? Math.max(0, Math.min(100, Math.round(currentSong.volume)))
+        : undefined;
     if (songPlayerSettings.selectedSongId !== currentSong.id) {
-      updateSongPlayerSettings({ selectedSongId: currentSong.id });
+      updateSongPlayerSettings(
+        songVol !== undefined
+          ? { selectedSongId: currentSong.id, volume: songVol }
+          : { selectedSongId: currentSong.id }
+      );
     }
     const nextPlaying = !isSongPlayingRef.current;
     isSongPlayingRef.current = nextPlaying;
     setIsSongPlaying(nextPlaying);
     if (nextPlaying) {
       setSongPlayRequestTick((t) => t + 1);
-      songPlaybackControllerRef.current?.play(currentSong.songURL ?? null);
+      songPlaybackControllerRef.current?.play(currentSong.songURL ?? null, false, songVol ?? null);
     } else {
       songPlaybackControllerRef.current?.pause();
     }
@@ -1802,11 +1903,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const target = activeSongs[nextIdx];
       if (target) {
-        updateSongPlayerSettings({ selectedSongId: target.id });
+        const targetVol =
+          target.volume !== null && target.volume !== undefined && Number.isFinite(target.volume)
+            ? Math.max(0, Math.min(100, Math.round(target.volume)))
+            : undefined;
+        updateSongPlayerSettings(
+          targetVol !== undefined
+            ? { selectedSongId: target.id, volume: targetVol }
+            : { selectedSongId: target.id }
+        );
         isSongPlayingRef.current = true;
         setIsSongPlaying(true);
         setSongPlayRequestTick((t) => t + 1);
-        songPlaybackControllerRef.current?.play(target.songURL ?? null);
+        songPlaybackControllerRef.current?.play(target.songURL ?? null, true, targetVol ?? null);
       }
     },
     [
@@ -1824,11 +1933,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const prevIdx = currentIdx <= 0 ? activeSongs.length - 1 : currentIdx - 1;
     const target = activeSongs[prevIdx];
     if (target) {
-      updateSongPlayerSettings({ selectedSongId: target.id });
+      const targetVol =
+        target.volume !== null && target.volume !== undefined && Number.isFinite(target.volume)
+          ? Math.max(0, Math.min(100, Math.round(target.volume)))
+          : undefined;
+      updateSongPlayerSettings(
+        targetVol !== undefined
+          ? { selectedSongId: target.id, volume: targetVol }
+          : { selectedSongId: target.id }
+      );
       isSongPlayingRef.current = true;
       setIsSongPlaying(true);
       setSongPlayRequestTick((t) => t + 1);
-      songPlaybackControllerRef.current?.play(target.songURL ?? null);
+      songPlaybackControllerRef.current?.play(target.songURL ?? null, true, targetVol ?? null);
     }
   }, [activeSongs, currentSong, updateSongPlayerSettings]);
 
@@ -2915,11 +3032,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { record: null, error: parsedUrl.error || 'Please enter a valid song URL.' };
     }
 
+    const resolvedVolume =
+      input.volume !== undefined && input.volume !== null && Number.isFinite(Number(input.volume))
+        ? Math.max(0, Math.min(100, Math.round(Number(input.volume))))
+        : APP_CONFIG.songs.defaultPlayerSettings.volume;
+
     const resolvedInput: NewSongRecordInput = {
       ...input,
       songName: cleanName,
       songURL: parsedUrl.normalizedUrl,
       name: (input.name ?? '').trim() || APP_CONFIG.songs.defaultLoggedBy,
+      volume: resolvedVolume,
       profile_id:
         input.profile_id !== undefined
           ? input.profile_id
@@ -2939,7 +3062,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return next.sort((a, b) => a.created_at.localeCompare(b.created_at));
       });
       if (songPlayerSettings.selectedSongId === null) {
-        updateSongPlayerSettings({ selectedSongId: created.id });
+        updateSongPlayerSettings({
+          selectedSongId: created.id,
+          ...(created.volume !== null && created.volume !== undefined
+            ? { volume: created.volume }
+            : {}),
+        });
       }
     }
     return result;
@@ -2962,6 +3090,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       resolvedUpdates.songURL = parsedUrl.normalizedUrl;
     }
+    if ('volume' in updates) {
+      resolvedUpdates.volume =
+        updates.volume !== null && updates.volume !== undefined && Number.isFinite(Number(updates.volume))
+          ? Math.max(0, Math.min(100, Math.round(Number(updates.volume))))
+          : APP_CONFIG.songs.defaultPlayerSettings.volume;
+    }
 
     const result = await updateSongRecord(id, resolvedUpdates);
     if (result.record) {
@@ -2980,6 +3114,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                   'songURL' in resolvedUpdates ? (resolvedUpdates.songURL ?? null) : s.songURL,
                 remark:
                   'remark' in resolvedUpdates ? (resolvedUpdates.remark ?? null) : s.remark,
+                volume:
+                  'volume' in resolvedUpdates ? (resolvedUpdates.volume ?? null) : s.volume,
               }
             : s
         )
@@ -3274,6 +3410,64 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return {};
   };
 
+  const saveGrowthFormulaConfig = async (
+    updates: Partial<GrowthFormulaConfig>,
+    loggedBy?: string
+  ): Promise<{ error?: string; columnsMissing?: boolean }> => {
+    const next = sanitizeGrowthFormulaConfig({
+      ...activeGrowthFormulaConfig,
+      ...updates,
+    });
+
+    // If a dedicated `growth_formula_config` row exists, update it.
+    // Else if the user already populated growth columns on an existing row (e.g. milk_formula_config),
+    // update ONLY those 3 columns on that row so we preserve its remark & milk columns.
+    // Otherwise insert a new dedicated `growth_formula_config` row.
+    const targetRow = latestDedicatedGrowthConfigRow ?? latestAnyGrowthConfigRow;
+    const preserveExistingRowMeta = Boolean(
+      targetRow && targetRow.remark !== 'growth_formula_config'
+    );
+
+    const res = await upsertAppConfigGrowthFormulaRecord(
+      targetRow?.id ?? null,
+      {
+        name: (loggedBy ?? '').trim() || APP_CONFIG.breastfeeding.defaultLoggedBy,
+        profile_id: activeProfile ? getProfileNumericId(activeProfile.id) : null,
+        growthSmooth: next.growthSmooth,
+        growthDays: next.growthDays,
+        velocityDays: next.velocityDays,
+      },
+      { preserveExistingRowMeta }
+    );
+
+    if (res.columnsMissing) {
+      return {
+        columnsMissing: true,
+        error:
+          'Columns growthSmooth, growthDays, or velocityDays were not found in public."appConfig".',
+      };
+    }
+    if (res.error) {
+      return { error: res.error };
+    }
+    if (res.record) {
+      const saved = res.record;
+      setMilkFormulaRecords((prev) => {
+        const exists = prev.some((r) => r.id === saved.id);
+        const updated = exists
+          ? prev.map((r) => (r.id === saved.id ? saved : r))
+          : [...prev, saved];
+        return updated.sort((a, b) => a.created_at.localeCompare(b.created_at));
+      });
+    }
+    return {};
+  };
+
+  const resetGrowthFormulaConfigToDefaults = async (): Promise<{ error?: string }> => {
+    const res = await saveGrowthFormulaConfig(DEFAULT_GROWTH_FORMULA_CONFIG);
+    return res.error ? { error: res.error } : {};
+  };
+
   const saveScoopPrepRows = async (
     rows: ScoopPrepRow[],
     loggedBy?: string
@@ -3524,6 +3718,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         hasCustomScoopPrepRows,
         saveScoopPrepRows,
         resetScoopPrepRowsToDefaults,
+        activeGrowthFormulaConfig,
+        hasCustomGrowthFormulaConfig,
+        saveGrowthFormulaConfig,
+        resetGrowthFormulaConfigToDefaults,
         isCareTablesLoading,
         refreshCareTables,
         refreshAllData,

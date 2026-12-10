@@ -540,13 +540,16 @@ export function subscribeAlarmPrompt(listener: (req: AlarmRequest) => void): () 
 }
 
 // ---------------------------------------------------------------------------
-// Safari-reliable Multi-Sound Alarm Chime Engine (HTML5 <audio> PCM WAV + Web Audio)
+// Non-Interrupting Multi-Sound Alarm Chime Engine (Web Audio API Primary)
+// Uses Web Audio API (AudioBufferSourceNode + GainNode) so alarm chimes mix
+// smoothly on top of active YouTube / HTML5 song playback without taking over
+// the OS media playback session on iOS/iPadOS/macOS Safari or Chrome.
 // ---------------------------------------------------------------------------
 
 const cachedSoundWavUrls: Partial<Record<AlarmSoundPreset, string>> = {};
+const cachedWebAudioBuffers: Partial<Record<AlarmSoundPreset, AudioBuffer>> = {};
 let cachedSilentWavUrl: string | null = null;
 let sharedChimeAudio: HTMLAudioElement | null = null;
-let sharedAudioUnlocked = false;
 let sharedAudioCtx: AudioContext | null = null;
 
 function encodePcm16MonoWavDataUrl(samples: Int16Array, sampleRate: number): string {
@@ -640,15 +643,13 @@ const SOUND_PATTERNS: Record<Exclude<AlarmSoundPreset, 'silent'>, { durationSec:
   },
 };
 
-function getAlarmSoundWavDataUrl(sound: AlarmSoundPreset): string {
-  if (sound === 'silent') return getSilentWavDataUrl();
-  const cached = cachedSoundWavUrls[sound];
-  if (cached) return cached;
-
+function synthesizeFloatSamples(
+  sound: Exclude<AlarmSoundPreset, 'silent'>,
+  sampleRate: number
+): Float32Array {
   const pattern = SOUND_PATTERNS[sound] ?? SOUND_PATTERNS['nursery-chime'];
-  const sampleRate = 22050;
   const numSamples = Math.floor(sampleRate * pattern.durationSec);
-  const samples = new Int16Array(numSamples);
+  const samples = new Float32Array(numSamples);
 
   for (let i = 0; i < numSamples; i++) {
     const t = i / sampleRate;
@@ -668,13 +669,43 @@ function getAlarmSoundWavDataUrl(sound: AlarmSoundPreset): string {
           gain;
       }
     }
-    const clamped = Math.max(-1, Math.min(1, sample));
-    samples[i] = Math.round(clamped * 32767);
+    samples[i] = Math.max(-1, Math.min(1, sample));
   }
 
-  const encoded = encodePcm16MonoWavDataUrl(samples, sampleRate);
+  return samples;
+}
+
+function getAlarmSoundWavDataUrl(sound: AlarmSoundPreset): string {
+  if (sound === 'silent') return getSilentWavDataUrl();
+  const cached = cachedSoundWavUrls[sound];
+  if (cached) return cached;
+
+  const sampleRate = 22050;
+  const floatSamples = synthesizeFloatSamples(sound, sampleRate);
+  const pcmSamples = new Int16Array(floatSamples.length);
+  for (let i = 0; i < floatSamples.length; i++) {
+    pcmSamples[i] = Math.round(floatSamples[i] * 32767);
+  }
+
+  const encoded = encodePcm16MonoWavDataUrl(pcmSamples, sampleRate);
   cachedSoundWavUrls[sound] = encoded;
   return encoded;
+}
+
+function getOrCreateWebAudioBuffer(
+  ctx: AudioContext,
+  sound: Exclude<AlarmSoundPreset, 'silent'>
+): AudioBuffer {
+  const cached = cachedWebAudioBuffers[sound];
+  if (cached && cached.sampleRate === ctx.sampleRate) {
+    return cached;
+  }
+  const sampleRate = ctx.sampleRate || 44100;
+  const floatSamples = synthesizeFloatSamples(sound, sampleRate);
+  const audioBuffer = ctx.createBuffer(1, floatSamples.length, sampleRate);
+  audioBuffer.getChannelData(0).set(floatSamples);
+  cachedWebAudioBuffers[sound] = audioBuffer;
+  return audioBuffer;
 }
 
 function getOrCreateChimeAudio(): HTMLAudioElement | null {
@@ -694,107 +725,70 @@ function getOrCreateAudioContext(): AudioContext | null {
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
-  if (!sharedAudioCtx) {
+  if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
     sharedAudioCtx = new AudioCtx();
   }
   return sharedAudioCtx;
 }
 
 /**
- * Unlocks both HTML5 <audio> (via an UNMUTED 50ms silent WAV so iOS/macOS Safari unlocks
- * unmuted future playback) and Web Audio API synchronously inside a user click gesture.
+ * Unlocks Web Audio API synchronously inside a user click/touch gesture.
+ * Deliberately avoids touching HTML5 `<audio>` so unlocking alarm chimes
+ * NEVER interrupts or pauses an active YouTube or HTML5 song playback session.
  */
 export function unlockAlarmAudio(): void {
-  const audio = getOrCreateChimeAudio();
-  if (audio && !sharedAudioUnlocked) {
-    try {
-      const chimeUrl = getAlarmSoundWavDataUrl(APP_CONFIG.alarms.defaultSound);
-      audio.muted = false;
-      audio.volume = 1;
-      audio.src = getSilentWavDataUrl();
-      audio.currentTime = 0;
-      const playPromise = audio.play();
-      if (playPromise && typeof playPromise.then === 'function') {
-        void playPromise
-          .then(() => {
-            sharedAudioUnlocked = true;
-            audio.pause();
-            audio.src = chimeUrl;
-            audio.load();
-          })
-          .catch(() => {
-            audio.src = chimeUrl;
-          });
-      } else {
-        sharedAudioUnlocked = true;
-        audio.src = chimeUrl;
-      }
-    } catch {
-      audio.src = getAlarmSoundWavDataUrl(APP_CONFIG.alarms.defaultSound);
-    }
-  }
-
   const ctx = getOrCreateAudioContext();
-  if (ctx) {
-    try {
-      if (ctx.state === 'suspended') {
-        void ctx.resume();
-      }
-      const buffer = ctx.createBuffer(1, 1, 22050);
-      const src = ctx.createBufferSource();
-      src.buffer = buffer;
-      src.connect(ctx.destination);
-      src.start(0);
-    } catch {
-      // Ignore AudioContext unlock errors
+  if (!ctx) return;
+  try {
+    if (ctx.state === 'suspended') {
+      void ctx.resume();
     }
+    const buffer = ctx.createBuffer(1, 1, ctx.sampleRate || 22050);
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(ctx.destination);
+    src.start(0);
+  } catch {
+    // Ignore AudioContext unlock errors
   }
 }
 
-function playWebAudioChimeFallback(sound: AlarmSoundPreset, volumeGain = 1): void {
-  if (sound === 'silent' || volumeGain <= 0) return;
-  const ctx = getOrCreateAudioContext();
-  if (!ctx) return;
-
-  const clampedVol = Math.max(0, Math.min(1, volumeGain));
-  const pattern = SOUND_PATTERNS[sound] ?? SOUND_PATTERNS['nursery-chime'];
-  const scheduleNotes = () => {
+function playWebAudioBufferChime(
+  ctx: AudioContext,
+  sound: Exclude<AlarmSoundPreset, 'silent'>,
+  clampedVol: number
+): void {
+  const startBuffer = () => {
     try {
-      const now = ctx.currentTime + 0.02;
-      pattern.notes.forEach((note) => {
-        const start = now + note.start;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(note.freq, start);
-        gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.exponentialRampToValueAtTime(Math.max(0.001, 0.28 * clampedVol), start + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + note.dur);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(start);
-        osc.stop(start + note.dur + 0.05);
-      });
+      const buffer = getOrCreateWebAudioBuffer(ctx, sound);
+      const source = ctx.createBufferSource();
+      const gainNode = ctx.createGain();
+      source.buffer = buffer;
+      gainNode.gain.setValueAtTime(Math.max(0.0001, clampedVol), ctx.currentTime);
+      source.connect(gainNode);
+      gainNode.connect(ctx.destination);
+      source.start(0);
     } catch {
-      // Ignore oscillator errors
+      // Ignore transient Web Audio playback errors
     }
   };
 
   if (ctx.state === 'suspended') {
     void ctx
       .resume()
-      .then(scheduleNotes)
+      .then(startBuffer)
       .catch(() => {
         // Ignore resume rejection
       });
   } else {
-    scheduleNotes();
+    startBuffer();
   }
 }
 
 /**
- * Plays the selected alarm sound preset immediately via HTML5 <audio> PCM WAV
- * (works reliably in iOS/iPadOS/macOS Safari and Chrome), with awaited AudioContext fallback.
+ * Plays the selected alarm sound preset via Web Audio API (`AudioContext` + `AudioBufferSourceNode`)
+ * so it mixes seamlessly alongside active song playback without pausing or interrupting music.
+ * Falls back to HTML5 `<audio>` only if Web Audio API is unavailable in the browser.
  * `volumePct` scales playback volume (0–100, default 100).
  */
 export function playAlarmChime(soundInput?: string | null, volumePct = 100): void {
@@ -802,6 +796,13 @@ export function playAlarmChime(soundInput?: string | null, volumePct = 100): voi
   const clampedVol = Math.max(0, Math.min(1, (Number.isFinite(volumePct) ? volumePct : 100) / 100));
   if (sound === 'silent' || clampedVol <= 0) return;
 
+  const ctx = getOrCreateAudioContext();
+  if (ctx) {
+    playWebAudioBufferChime(ctx, sound, clampedVol);
+    return;
+  }
+
+  // Last-resort fallback only when Web Audio API is completely unavailable
   const audio = getOrCreateChimeAudio();
   if (audio) {
     try {
@@ -813,20 +814,11 @@ export function playAlarmChime(soundInput?: string | null, volumePct = 100): voi
       audio.muted = false;
       audio.volume = clampedVol;
       audio.currentTime = 0;
-      const playPromise = audio.play();
-      if (playPromise && typeof playPromise.then === 'function') {
-        void playPromise
-          .then(() => {
-            sharedAudioUnlocked = true;
-          })
-          .catch(() => {
-            playWebAudioChimeFallback(sound, clampedVol);
-          });
-      }
-      return;
+      void audio.play().catch(() => {
+        // Ignore autoplay rejection
+      });
     } catch {
-      // Fall through to Web Audio fallback
+      // Ignore HTML5 audio errors
     }
   }
-  playWebAudioChimeFallback(sound, clampedVol);
 }

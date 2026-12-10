@@ -76,6 +76,10 @@ import {
   getLocalTodayDateStr,
   parseCalendarDateUTC,
 } from '../../utils/ageCalculator';
+import {
+  computeSmoothedWeightTimeline,
+  computeWeightVelocity,
+} from '../../utils/growthSmoothing';
 import confetti from 'canvas-confetti';
 
 interface GrowthDashboardViewProps {
@@ -137,6 +141,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     growthRecords,
     routineRecords,
     activeMilkFormulaConfig,
+    activeGrowthFormulaConfig,
     isEntriesLoading,
     addKickSession,
     toggleMilestone,
@@ -205,10 +210,28 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     );
   }, [activeProfile, activeBabyMeasurements, growthRecords]);
 
-  // Date-resolved weight helper for the full FeedingVolumeTrendChart inside Routine popups
+  // Date-resolved smoothed weight helper for the full FeedingVolumeTrendChart inside Routine popups
   const resolveWeightForDate = useMemo(
-    () => buildDailyWeightResolver(profileGrowthRecords, activeBabyMeasurements, activeProfile),
-    [profileGrowthRecords, activeBabyMeasurements, activeProfile]
+    () =>
+      buildDailyWeightResolver(
+        profileGrowthRecords,
+        activeBabyMeasurements,
+        activeProfile,
+        activeGrowthFormulaConfig
+      ),
+    [profileGrowthRecords, activeBabyMeasurements, activeProfile, activeGrowthFormulaConfig]
+  );
+
+  // Latest smoothed weight for anchoring milk intake recommendations
+  const smoothedWeightTimeline = useMemo(
+    () =>
+      computeSmoothedWeightTimeline(
+        profileGrowthRecords,
+        activeBabyMeasurements,
+        activeProfile,
+        activeGrowthFormulaConfig
+      ),
+    [profileGrowthRecords, activeBabyMeasurements, activeProfile, activeGrowthFormulaConfig]
   );
 
   // Latest temperature logged in growth table
@@ -230,29 +253,22 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     };
   }, [isBaby, profileGrowthRecords]);
 
-  // Latest real weight velocity (g/day) computed from last 2 distinct weight dates
+  // Weight velocity (g/day) looking back `velocityDays` from `appConfig`
   const weightVelocityInfo = useMemo(() => {
     if (!isBaby) return null;
-    const weightPoints = mergedBabyMeasurements.filter(
-      (m) => m.weightKg !== undefined && m.weightKg > 0
+    const res = computeWeightVelocity(
+      mergedBabyMeasurements
+        .filter((m) => m.weightKg !== undefined && m.weightKg > 0)
+        .map((m) => ({ date: m.date, weightKg: m.weightKg as number })),
+      activeGrowthFormulaConfig.velocityDays
     );
-    if (weightPoints.length < 2) return null;
-    const latest = weightPoints[weightPoints.length - 1];
-    // Find latest earlier point on a different date
-    for (let i = weightPoints.length - 2; i >= 0; i--) {
-      const prev = weightPoints[i];
-      const latestUtc = parseCalendarDateUTC(latest.date);
-      const prevUtc = parseCalendarDateUTC(prev.date);
-      if (latestUtc !== null && prevUtc !== null) {
-        const diffDays = (latestUtc - prevUtc) / APP_CONFIG.calendar.msPerDay;
-        if (diffDays >= 1 && latest.weightKg !== undefined && prev.weightKg !== undefined) {
-          const gPerDay = Math.round(((latest.weightKg - prev.weightKg) * 1000) / diffDays);
-          return { gPerDay, diffDays: Math.round(diffDays) };
-        }
-      }
-    }
-    return null;
-  }, [isBaby, mergedBabyMeasurements]);
+    if (!res) return null;
+    return {
+      gPerDay: res.gPerDay,
+      diffDays: res.actualDays,
+      lookbackDays: res.lookbackDays,
+    };
+  }, [isBaby, mergedBabyMeasurements, activeGrowthFormulaConfig.velocityDays]);
 
   // Latest BMI strictly registered on the latest date where length data is available
   const latestBmiInfo = useMemo(() => {
@@ -470,10 +486,12 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
   const currentTrimester =
     currentFetalWeek <= 13 ? 1 : currentFetalWeek <= 26 ? 2 : 3;
 
-  // Routine calculations for the single Routine Overview card
+  // Routine calculations for the single Routine Overview card (milk targets anchored on smoothed weight)
+  const smoothedWeightForMilkKg =
+    smoothedWeightTimeline.latest?.smoothedWeightKg ?? resolvedWeightKg ?? null;
   const routineInsights = interpretRoutineTable(
     profileRoutineRecords,
-    resolvedWeightKg ?? null,
+    smoothedWeightForMilkKg,
     activeMilkFormulaConfig,
     isBaby ? activeProfile.dateOfEvent : null
   );

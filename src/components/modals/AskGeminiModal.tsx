@@ -127,6 +127,8 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
     routineRecords,
     noteRecords,
     unitSystem,
+    activeGrowthFormulaConfig,
+    activeMilkFormulaConfig,
   } = useApp();
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -171,6 +173,8 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
         noteRecords: profileNotes,
         babyMeasurements: activeBabyMeasurements,
         fetalMeasurements: activeFetalMeasurements,
+        growthFormulaConfig: activeGrowthFormulaConfig,
+        milkFormulaConfig: activeMilkFormulaConfig,
       }),
     [
       focus,
@@ -181,6 +185,8 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
       profileNotes,
       activeBabyMeasurements,
       activeFetalMeasurements,
+      activeGrowthFormulaConfig,
+      activeMilkFormulaConfig,
     ]
   );
 

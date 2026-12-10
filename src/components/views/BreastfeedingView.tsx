@@ -1652,7 +1652,7 @@ export const BreastfeedingView: React.FC = () => {
         <div className="p-5 md:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-stone-500 dark:text-stone-400">
-              <span>Logged by</span>
+              <span>Caregiver</span>
               <input
                 type="text"
                 value={formLoggedBy}
@@ -2084,7 +2084,7 @@ export const BreastfeedingView: React.FC = () => {
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div className="col-span-2 sm:col-span-1">
                 <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                  Logged By
+                  Caregiver
                 </label>
                 <input
                   type="text"
@@ -2738,7 +2738,7 @@ export const BreastfeedingView: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    Logged By
+                    Caregiver
                   </label>
                   <input
                     type="text"
@@ -3043,7 +3043,7 @@ export const BreastfeedingView: React.FC = () => {
                               type="button"
                               onClick={() => runWithEditAuth(() => openEditStash(item))}
                               className="p-1.5 text-stone-500 hover:text-stone-900 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
-                              title="Edit batch (requires bae_Key)"
+                              title="Edit batch (requires confirmation)"
                               aria-label="Edit batch"
                             >
                               <Pencil className="w-3.5 h-3.5" />
@@ -3121,7 +3121,7 @@ export const BreastfeedingView: React.FC = () => {
                                 />
                                 <input
                                   type="text"
-                                  aria-label="Logged by"
+                                  aria-label="Caregiver"
                                   value={useLoggedBy}
                                   onChange={(e) => setUseLoggedBy(e.target.value)}
                                   placeholder={defaultLoggedBy}
@@ -3415,7 +3415,7 @@ export const BreastfeedingView: React.FC = () => {
                             type="button"
                             onClick={() => runWithEditAuth(() => loadSessionIntoForm(s))}
                             className="p-1.5 text-stone-500 hover:text-stone-900 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
-                            title="Edit session (requires bae_Key)"
+                            title="Edit session (requires confirmation)"
                             aria-label="Edit session"
                           >
                             <Pencil className="w-3.5 h-3.5" />
@@ -3881,11 +3881,11 @@ export const BreastfeedingView: React.FC = () => {
         </div>
       )}
 
-      {/* bae_Key Edit Auth Modal */}
+      {/* Confirmation Edit Auth Modal */}
       <EditAuthModal
         isOpen={Boolean(pendingAuthAction)}
-        title="Authenticate to Edit Nursing Record"
-        description="Enter your bae_Key passkey to edit existing nursing sessions or milk stash batches."
+        title="Confirm Edit Nursing Record"
+        description="Check the box below to edit existing nursing sessions or milk stash batches."
         onClose={() => setPendingAuthAction(null)}
         onAuthenticated={() => {
           unlockEditing();

@@ -1368,6 +1368,14 @@ function unwrapSongUrlValue(rawUrl: unknown): string | null {
   return null;
 }
 
+function normalizeSongVolume(rawVal: unknown): number | null {
+  if (rawVal === null || rawVal === undefined) return null;
+  if (typeof rawVal === 'string' && rawVal.trim() === '') return null;
+  const num = Number(rawVal);
+  if (!Number.isFinite(num)) return null;
+  return Math.max(0, Math.min(100, Math.round(num)));
+}
+
 function normalizeSongRow(raw: Record<string, unknown>): SongRecord {
   if ('profile_id' in raw) songsColumnMap.profileCol = 'profile_id';
   else if ('profileID' in raw) songsColumnMap.profileCol = 'profileID';
@@ -1385,6 +1393,7 @@ function normalizeSongRow(raw: Record<string, unknown>): SongRecord {
     songName: raw.songName !== null && raw.songName !== undefined ? String(raw.songName) : null,
     songURL: unwrapSongUrlValue(raw.songURL ?? raw.song_url),
     remark: raw.remark !== null && raw.remark !== undefined ? String(raw.remark) : null,
+    volume: normalizeSongVolume(raw.volume ?? raw.songVolume ?? raw.song_volume),
     profile_id:
       parsedProfileId !== null && !Number.isNaN(parsedProfileId) ? parsedProfileId : null,
   };
@@ -1404,6 +1413,15 @@ function adaptSongsColumnFromError(
     return true;
   }
   return false;
+}
+
+function isMissingSongsVolumeColumnError(
+  error: { message?: string; details?: string | null; code?: string | null } | null | undefined
+): boolean {
+  if (!error) return false;
+  if (error.code !== 'PGRST204' && error.code !== '42703') return false;
+  const msg = `${error.message ?? ''} ${error.details ?? ''}`.toLowerCase();
+  return msg.includes('volume');
 }
 
 export async function fetchSongRecords(): Promise<SongRecord[] | null> {
@@ -1432,18 +1450,26 @@ export async function insertSongRecord(
     return { record: null, error: MISSING_SUPABASE_ERROR };
   }
 
+  const resolvedVolume =
+    normalizeSongVolume(input.volume) ?? APP_CONFIG.songs.defaultPlayerSettings.volume;
+  let includeVolume = true;
+
   const buildPayload = (nonNullProfileId = false): Record<string, unknown> => {
     const numericProfileId = resolveNumericProfileId(input.profile_id);
-    return {
+    const payload: Record<string, unknown> = {
       name: toNullableText(input.name),
       songName: toNullableText(input.songName),
       songURL: toNullableText(input.songURL),
       remark: toNullableText(input.remark),
       [songsColumnMap.profileCol]: nonNullProfileId ? (numericProfileId ?? 0) : numericProfileId,
     };
+    if (includeVolume) {
+      payload.volume = resolvedVolume;
+    }
+    return payload;
   };
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     const payload = buildPayload(false);
     const res = await supabase.from(SONGS_TABLE).insert([payload]).select('*');
     const row = Array.isArray(res.data)
@@ -1456,6 +1482,10 @@ export async function insertSongRecord(
 
     if (res.error && (res.error.code === 'PGRST204' || res.error.code === '42703')) {
       if (adaptSongsColumnFromError(res.error)) {
+        continue;
+      }
+      if (includeVolume && isMissingSongsVolumeColumnError(res.error)) {
+        includeVolume = false;
         continue;
       }
     }
@@ -1508,14 +1538,24 @@ export async function updateSongRecord(
     return { record: null, error: MISSING_SUPABASE_ERROR };
   }
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  let includeVolume = 'volume' in updates;
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     const payload: Record<string, unknown> = {};
     if ('name' in updates) payload.name = toNullableText(updates.name);
     if ('songName' in updates) payload.songName = toNullableText(updates.songName);
     if ('songURL' in updates) payload.songURL = toNullableText(updates.songURL);
     if ('remark' in updates) payload.remark = toNullableText(updates.remark);
+    if (includeVolume) {
+      payload.volume =
+        normalizeSongVolume(updates.volume) ?? APP_CONFIG.songs.defaultPlayerSettings.volume;
+    }
     if ('profile_id' in updates) {
       payload[songsColumnMap.profileCol] = resolveNumericProfileId(updates.profile_id);
+    }
+
+    if (Object.keys(payload).length === 0) {
+      return { record: null };
     }
 
     const { data, error } = await supabase
@@ -1526,6 +1566,10 @@ export async function updateSongRecord(
 
     if (error && (error.code === 'PGRST204' || error.code === '42703')) {
       if (adaptSongsColumnFromError(error)) {
+        continue;
+      }
+      if (includeVolume && isMissingSongsVolumeColumnError(error)) {
+        includeVolume = false;
         continue;
       }
     }
@@ -1737,6 +1781,20 @@ function normalizeMilkFormulaRow(raw: Record<string, unknown>): MilkFormulaTable
         : null,
     auto_cleanup_enabled: toNullableBool(raw.auto_cleanup_enabled),
     auto_cleanup_hours: toNullablePositiveOrFiniteFloat(raw.auto_cleanup_hours),
+    growthSmooth:
+      raw.growthSmooth !== null && raw.growthSmooth !== undefined
+        ? String(raw.growthSmooth)
+        : raw.growthsmooth !== null && raw.growthsmooth !== undefined
+          ? String(raw.growthsmooth)
+          : raw.growth_smooth !== null && raw.growth_smooth !== undefined
+            ? String(raw.growth_smooth)
+            : null,
+    growthDays: toNullablePositiveOrFiniteFloat(
+      raw.growthDays ?? raw.growthdays ?? raw.growth_days
+    ),
+    velocityDays: toNullablePositiveOrFiniteFloat(
+      raw.velocityDays ?? raw.velocitydays ?? raw.velocity_days
+    ),
   };
 }
 
@@ -1793,6 +1851,15 @@ function buildMilkFormulaPayload(
   }
   if ('auto_cleanup_hours' in input) {
     payload.auto_cleanup_hours = toNullableSmallInt(input.auto_cleanup_hours);
+  }
+  if ('growthSmooth' in input) {
+    payload.growthSmooth = toNullableText(input.growthSmooth);
+  }
+  if ('growthDays' in input) {
+    payload.growthDays = toNullableSmallInt(input.growthDays);
+  }
+  if ('velocityDays' in input) {
+    payload.velocityDays = toNullableSmallInt(input.velocityDays);
   }
 
   return payload;
@@ -2020,6 +2087,15 @@ export async function updateMilkFormulaRecord(
     if ('auto_cleanup_hours' in updates) {
       payload.auto_cleanup_hours = toNullableSmallInt(updates.auto_cleanup_hours);
     }
+    if ('growthSmooth' in updates) {
+      payload.growthSmooth = toNullableText(updates.growthSmooth);
+    }
+    if ('growthDays' in updates) {
+      payload.growthDays = toNullableSmallInt(updates.growthDays);
+    }
+    if ('velocityDays' in updates) {
+      payload.velocityDays = toNullableSmallInt(updates.velocityDays);
+    }
     return payload;
   };
 
@@ -2221,6 +2297,128 @@ export async function upsertAppConfigAlarmSettingsRecord(
   }
 
   return { record: null, error: formatSupabaseError(res.error, tableName) };
+}
+
+/**
+ * Persistence for GrowthFormulaConfig (`growthSmooth`, `growthDays`, `velocityDays`)
+ * in `public."appConfig"`.
+ * - If `existingId` is provided and `preserveExistingRowMeta` is true, updates ONLY
+ *   the three growth formula columns so an existing row (e.g. `milk_formula_config`)
+ *   keeps its own remark and formula values intact.
+ * - Otherwise writes a dedicated `remark = 'growth_formula_config'` row.
+ */
+export async function upsertAppConfigGrowthFormulaRecord(
+  existingId: number | null,
+  input: {
+    name?: string | null;
+    profile_id?: string | number | null;
+    growthSmooth: string | null;
+    growthDays: number | null;
+    velocityDays: number | null;
+  },
+  options: { preserveExistingRowMeta?: boolean } = {}
+): Promise<{
+  record: MilkFormulaTableRecord | null;
+  columnsMissing?: boolean;
+  error?: string;
+}> {
+  if (!supabase) {
+    return { record: null, error: MISSING_SUPABASE_ERROR };
+  }
+
+  const tableName = resolvedMilkFormulaTable || MILK_FORMULA_TABLE;
+  const { preserveExistingRowMeta = false } = options;
+
+  const buildPayload = (
+    useLowercaseCols: boolean,
+    nonNullProfileId = false
+  ): Record<string, unknown> => {
+    const smoothCol = useLowercaseCols ? 'growthsmooth' : 'growthSmooth';
+    const growthDaysCol = useLowercaseCols ? 'growthdays' : 'growthDays';
+    const velocityDaysCol = useLowercaseCols ? 'velocitydays' : 'velocityDays';
+
+    const core: Record<string, unknown> = {
+      [smoothCol]: toNullableText(input.growthSmooth),
+      [growthDaysCol]: toNullableSmallInt(input.growthDays),
+      [velocityDaysCol]: toNullableSmallInt(input.velocityDays),
+    };
+
+    if (existingId !== null && preserveExistingRowMeta) {
+      return core;
+    }
+
+    const numericProfileId = resolveNumericProfileId(input.profile_id);
+    return {
+      name: toNullableText(input.name),
+      profile_id: nonNullProfileId ? (numericProfileId ?? 0) : numericProfileId,
+      remark: 'growth_formula_config',
+      ...core,
+    };
+  };
+
+  let useLowercaseCols = false;
+  let nonNullProfileId = false;
+  let explicitId = false;
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const payload = buildPayload(useLowercaseCols, nonNullProfileId);
+
+    if (existingId !== null) {
+      const { data, error } = await supabase
+        .from(tableName)
+        .update(payload)
+        .eq('id', existingId)
+        .select('*');
+
+      if (!error) {
+        const row = Array.isArray(data)
+          ? (data[0] as Record<string, unknown> | undefined)
+          : undefined;
+        return { record: row ? normalizeMilkFormulaRow(row) : null };
+      }
+
+      if (isMissingColumnError(error)) {
+        if (!useLowercaseCols) {
+          useLowercaseCols = true;
+          continue;
+        }
+        return { record: null, columnsMissing: true };
+      }
+
+      return { record: null, error: formatSupabaseError(error, tableName) };
+    }
+
+    const rowInput = explicitId ? { id: nextFallbackId(), ...payload } : payload;
+    const res = await supabase.from(tableName).insert([rowInput]).select('*');
+    const row = Array.isArray(res.data)
+      ? (res.data[0] as Record<string, unknown> | undefined)
+      : undefined;
+
+    if (!res.error && row) {
+      return { record: normalizeMilkFormulaRow(row) };
+    }
+
+    if (isMissingColumnError(res.error)) {
+      if (!useLowercaseCols) {
+        useLowercaseCols = true;
+        continue;
+      }
+      return { record: null, columnsMissing: true };
+    }
+
+    if (res.error?.code === '23502' && (!explicitId || !nonNullProfileId)) {
+      if (isNotNullColumnError(res.error, 'profile_id')) {
+        nonNullProfileId = true;
+      } else {
+        explicitId = true;
+      }
+      continue;
+    }
+
+    return { record: null, error: formatSupabaseError(res.error, tableName) };
+  }
+
+  return { record: null, error: `Unable to save growth formula config to "${tableName}".` };
 }
 
 // ============================================================================

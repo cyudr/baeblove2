@@ -595,11 +595,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                                   {song.songName || 'Untitled Song'}
                                 </span>
                               </div>
-                              {isPlayingThis ? (
-                                <Pause className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 fill-current shrink-0" />
-                              ) : isSelected ? (
-                                <Play className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 fill-current shrink-0" />
-                              ) : null}
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="text-[10px] font-mono text-stone-400 dark:text-stone-500 tabular-nums">
+                                  {song.volume !== null && song.volume !== undefined
+                                    ? `${Math.max(0, Math.min(100, Math.round(song.volume)))}%`
+                                    : `${APP_CONFIG.songs.defaultPlayerSettings.volume}%`}
+                                </span>
+                                {isPlayingThis ? (
+                                  <Pause className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 fill-current shrink-0" />
+                                ) : isSelected ? (
+                                  <Play className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 fill-current shrink-0" />
+                                ) : null}
+                              </div>
                             </button>
                           );
                         })}

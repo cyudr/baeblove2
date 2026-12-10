@@ -329,7 +329,8 @@ export interface NewNursingRecordInput {
 /**
  * Matches Supabase Postgres table: public."songs"
  * `profile_id` is int8 linking to the active profile's numeric ID;
- * `name` is the person who added the song; `songName` is the display title; `songURL` is the playable URL.
+ * `name` is the person who added the song; `songName` is the display title; `songURL` is the playable URL;
+ * `volume` is the per-song playback volume percentage (0-100, default 80).
  */
 export interface SongRecord {
   id: number;
@@ -338,6 +339,7 @@ export interface SongRecord {
   songName: string | null;
   songURL: string | null;
   remark: string | null;
+  volume: number | null;
   profile_id: number | null;
 }
 
@@ -346,6 +348,7 @@ export interface NewSongRecordInput {
   songName?: string | null;
   songURL?: string | null;
   remark?: string | null;
+  volume?: number | null;
   profile_id?: string | number | null;
 }
 
@@ -370,6 +373,8 @@ export type AlarmRepeatRule =
 export type AlarmCategoryType =
   | 'feed'
   | 'expression'
+  | 'checkup'
+  | 'vaccination'
   | 'medication'
   | 'supplement'
   | 'routine'
@@ -429,11 +434,19 @@ export interface NewAlarmRecordInput {
   last_triggered_at?: string | null;
 }
 
+export type GrowthSmoothingMethod = 'moving_average' | 'loess' | 'ewma' | 'none';
+
+export interface GrowthFormulaConfig {
+  growthSmooth: GrowthSmoothingMethod;
+  growthDays: number;
+  velocityDays: number;
+}
+
 /**
  * Matches Supabase Postgres table `public."appConfig"` for MilkFormulaConfig, ScoopPrepRow,
- * and AlarmPreferences (`remark = 'alarm_settings'`).
+ * AlarmPreferences (`remark = 'alarm_settings'`), and GrowthFormulaConfig (`remark = 'growth_formula_config'`).
  * `profile_id` is int8 linking to the active profile's numeric ID (`entries.id`).
- * `remark` discriminates row kind: `'milk_formula_config'`, `'scoop_prep_row'`, or `'alarm_settings'`.
+ * `remark` discriminates row kind: `'milk_formula_config'`, `'scoop_prep_row'`, `'alarm_settings'`, or `'growth_formula_config'`.
  */
 export interface MilkFormulaTableRecord {
   id: number;
@@ -461,6 +474,10 @@ export interface MilkFormulaTableRecord {
   quiet_hours_mode?: string | null;
   auto_cleanup_enabled?: boolean | null;
   auto_cleanup_hours?: number | null;
+  // Growth smoothing & weight velocity columns on `public."appConfig"`
+  growthSmooth?: string | null;
+  growthDays?: number | null;
+  velocityDays?: number | null;
 }
 
 export interface NewMilkFormulaTableRecordInput {
@@ -486,6 +503,9 @@ export interface NewMilkFormulaTableRecordInput {
   quiet_hours_mode?: string | null;
   auto_cleanup_enabled?: boolean | null;
   auto_cleanup_hours?: number | null;
+  growthSmooth?: string | null;
+  growthDays?: number | null;
+  velocityDays?: number | null;
 }
 
 export type SongLoopMode = 'off' | 'one' | 'all';

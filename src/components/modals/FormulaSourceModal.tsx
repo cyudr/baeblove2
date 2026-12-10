@@ -13,11 +13,17 @@ import { APP_CONFIG } from '../../appConfig';
 import { DEFAULT_MILK_FORMULA, MIN_MILK_TARGET_AGE_DAYS } from '../../utils/careInterpreter';
 import { DAYS_PER_MONTH } from '../../utils/ageCalculator';
 import {
+  DEFAULT_GROWTH_FORMULA_CONFIG,
+  GROWTH_SMOOTHING_OPTIONS,
+  getGrowthSmoothingFullLabel,
+} from '../../utils/growthSmoothing';
+import {
   FetalFormulaId,
   GestationalMethodId,
   CustomFormulaConfig,
+  GrowthSmoothingMethod,
 } from '../../types';
-import { X, BookOpen, Check, Calculator, Sliders, Sparkles } from 'lucide-react';
+import { X, BookOpen, Check, Calculator, Sliders, Sparkles, RotateCcw } from 'lucide-react';
 
 interface FormulaSourceModalProps {
   isOpen: boolean;
@@ -38,6 +44,9 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
     updateFormulaSettings,
     unitSystem,
     activeMilkFormulaConfig,
+    activeGrowthFormulaConfig,
+    saveGrowthFormulaConfig,
+    resetGrowthFormulaConfigToDefaults,
   } = useApp();
 
   const isPregnancy = activeProfile?.type === 'fetal';
@@ -95,13 +104,103 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
   const [babySandboxLengthCm, setBabySandboxLengthCm] = useState('61.0');
   const [babySandboxHcCm, setBabySandboxHcCm] = useState('40.5');
 
+  // Growth smoothing & velocity config inputs (`public."appConfig"` columns: growthSmooth, growthDays, velocityDays)
+  const [growthSmoothInput, setGrowthSmoothInput] = useState<GrowthSmoothingMethod>(
+    activeGrowthFormulaConfig.growthSmooth
+  );
+  const [growthDaysInput, setGrowthDaysInput] = useState<string>(
+    String(activeGrowthFormulaConfig.growthDays)
+  );
+  const [velocityDaysInput, setVelocityDaysInput] = useState<string>(
+    String(activeGrowthFormulaConfig.velocityDays)
+  );
+  const [isSavingGrowthFormula, setIsSavingGrowthFormula] = useState(false);
+  const [growthFormulaFeedback, setGrowthFormulaFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
   useEffect(() => {
     if (isBaby && activeProfile) {
       setBabySandboxGender(activeProfile.gender === 'girl' ? 'girl' : 'boy');
     }
   }, [isBaby, activeProfile]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    setGrowthSmoothInput(activeGrowthFormulaConfig.growthSmooth);
+    setGrowthDaysInput(String(activeGrowthFormulaConfig.growthDays));
+    setVelocityDaysInput(String(activeGrowthFormulaConfig.velocityDays));
+    setGrowthFormulaFeedback(null);
+  }, [
+    isOpen,
+    activeGrowthFormulaConfig.growthSmooth,
+    activeGrowthFormulaConfig.growthDays,
+    activeGrowthFormulaConfig.velocityDays,
+  ]);
+
   if (!isOpen) return null;
+
+  const handleSaveGrowthFormula = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGrowthFormulaFeedback(null);
+    const parsedGrowthDays = Math.max(
+      APP_CONFIG.clinical.weightProjection.minWindowDays,
+      Math.min(
+        APP_CONFIG.clinical.weightProjection.maxWindowDays,
+        Math.round(Number(growthDaysInput) || DEFAULT_GROWTH_FORMULA_CONFIG.growthDays)
+      )
+    );
+    const parsedVelocityDays = Math.max(
+      APP_CONFIG.clinical.weightProjection.minWindowDays,
+      Math.min(
+        APP_CONFIG.clinical.weightProjection.maxWindowDays,
+        Math.round(Number(velocityDaysInput) || DEFAULT_GROWTH_FORMULA_CONFIG.velocityDays)
+      )
+    );
+    setGrowthDaysInput(String(parsedGrowthDays));
+    setVelocityDaysInput(String(parsedVelocityDays));
+
+    setIsSavingGrowthFormula(true);
+    try {
+      const res = await saveGrowthFormulaConfig({
+        growthSmooth: growthSmoothInput,
+        growthDays: parsedGrowthDays,
+        velocityDays: parsedVelocityDays,
+      });
+      if (res.error) {
+        setGrowthFormulaFeedback({ type: 'error', message: res.error });
+      } else {
+        setGrowthFormulaFeedback({
+          type: 'success',
+          message: 'Saved growth smoothing & velocity parameters to appConfig.',
+        });
+      }
+    } finally {
+      setIsSavingGrowthFormula(false);
+    }
+  };
+
+  const handleResetGrowthFormula = async () => {
+    setGrowthFormulaFeedback(null);
+    setIsSavingGrowthFormula(true);
+    try {
+      const res = await resetGrowthFormulaConfigToDefaults();
+      if (res.error) {
+        setGrowthFormulaFeedback({ type: 'error', message: res.error });
+      } else {
+        setGrowthSmoothInput(DEFAULT_GROWTH_FORMULA_CONFIG.growthSmooth);
+        setGrowthDaysInput(String(DEFAULT_GROWTH_FORMULA_CONFIG.growthDays));
+        setVelocityDaysInput(String(DEFAULT_GROWTH_FORMULA_CONFIG.velocityDays));
+        setGrowthFormulaFeedback({
+          type: 'success',
+          message: `Restored defaults (${DEFAULT_GROWTH_FORMULA_CONFIG.growthDays}d Moving Avg, ${DEFAULT_GROWTH_FORMULA_CONFIG.velocityDays}d Velocity).`,
+        });
+      }
+    } finally {
+      setIsSavingGrowthFormula(false);
+    }
+  };
 
   const handleSelectEfwFormula = (id: FetalFormulaId) => {
     updateFormulaSettings({ fetalEfwFormula: id });
@@ -863,19 +962,155 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     </span>
                   </div>
                   <p>
-                    Weight projections on the WHO chart use Cole&apos;s conditional Z-score model anchored on the <strong>14-day (two-week) moving average</strong> age-normalized Z-score (rather than only the single last reading), coupled with the inverse WHO 2006 LMS Box-Cox curve to smooth day-to-day scale fluctuations and capture natural infant growth deceleration.
+                    Weight projections on the WHO chart use Cole&apos;s conditional Z-score model anchored on the active smoothed weight ({' '}
+                    <strong>
+                      {getGrowthSmoothingFullLabel(
+                        activeGrowthFormulaConfig.growthSmooth,
+                        activeGrowthFormulaConfig.growthDays
+                      )}
+                    </strong>{' '}
+                    in WHO 2006 LMS Z-space), coupled with the inverse WHO 2006 LMS Box-Cox curve to smooth day-to-day scale fluctuations and capture natural infant growth deceleration.
                   </p>
                   <div className="font-mono text-[11px] p-2.5 bg-white dark:bg-stone-800 rounded-xl border border-indigo-200/70 dark:border-stone-700 text-indigo-950 dark:text-indigo-200 space-y-1">
-                    <div>z̄₁₄ = (1 / n) · Σ zᵢ  for all weigh-ins within [t₁ − 14d, t₁]</div>
+                    <div>
+                      z_smooth(t₁) ={' '}
+                      {activeGrowthFormulaConfig.growthSmooth === 'loess'
+                        ? `LOESS(z, bandwidth = ${activeGrowthFormulaConfig.growthDays}d)`
+                        : activeGrowthFormulaConfig.growthSmooth === 'ewma'
+                          ? `EWMA(z, span = ${activeGrowthFormulaConfig.growthDays}d)`
+                          : activeGrowthFormulaConfig.growthSmooth === 'none'
+                            ? 'z(t₁)  (unsmoothed)'
+                            : `(1 / n) · Σ zᵢ  within [t₁ − ${activeGrowthFormulaConfig.growthDays}d, t₁]`}
+                    </div>
                     <div>r(t₁, t₂) = [ (t₁ + 1) / (t₂ + 1) ]^0.42  (age t in months)</div>
-                    <div>ẑ(t₂ | t₁) = μ_channel + r(t₁, t₂) · (z̄₁₄ − μ_channel)</div>
+                    <div>ẑ(t₂ | t₁) = μ_channel + r(t₁, t₂) · (z_smooth(t₁) − μ_channel)</div>
                     <div>SE_z(t₂ | t₁) = √(1 − r(t₁, t₂)²)</div>
                     <div>Ŵ(t) = M(t) · [ 1 + L(t) · S(t) · ẑ(t) ]^(1 / L(t))</div>
                   </div>
                   <p className="text-stone-600 dark:text-stone-400">
-                    The shaded ±1 SE band maps ẑ(t) ± SE_z(t) back into kg/lb through the WHO LMS inverse function, starting from the smoothed 14-day moving average anchor at the latest measurement date and widening smoothly with forecast horizon.
+                    The shaded ±1 SE band maps ẑ(t) ± SE_z(t) back into kg/lb through the WHO LMS inverse function, launching directly from the smoothed weight anchor at the latest measurement date.
                   </p>
                 </div>
+
+                {/* Live Growth Smoothing & Velocity Configuration (synced with `public."appConfig"`) */}
+                <form
+                  onSubmit={handleSaveGrowthFormula}
+                  className="p-4 bg-white dark:bg-stone-800/60 rounded-2xl border border-stone-200 dark:border-stone-700 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h5 className="text-sm font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
+                        <Sliders className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span>Growth Smoothing &amp; Velocity Parameters</span>
+                      </h5>
+                      <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                        Synced to Supabase <code className="font-mono">appConfig</code> (
+                        <code className="font-mono">growthSmooth</code>,{' '}
+                        <code className="font-mono">growthDays</code>,{' '}
+                        <code className="font-mono">velocityDays</code>). Anchors both Cole projection and daily milk targets.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleResetGrowthFormula()}
+                      disabled={isSavingGrowthFormula}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-stone-600 dark:text-stone-300 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Reset</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label
+                        htmlFor="growth-smooth-method"
+                        className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                      >
+                        Smoothing Method
+                      </label>
+                      <select
+                        id="growth-smooth-method"
+                        value={growthSmoothInput}
+                        onChange={(e) =>
+                          setGrowthSmoothInput(e.target.value as GrowthSmoothingMethod)
+                        }
+                        className="w-full px-2.5 py-1.5 text-xs bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                      >
+                        {GROWTH_SMOOTHING_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="growth-smooth-days"
+                        className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                      >
+                        Smoothing Window (days)
+                      </label>
+                      <input
+                        id="growth-smooth-days"
+                        type="number"
+                        min={APP_CONFIG.clinical.weightProjection.minWindowDays}
+                        max={APP_CONFIG.clinical.weightProjection.maxWindowDays}
+                        value={growthDaysInput}
+                        onChange={(e) => setGrowthDaysInput(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="velocity-lookback-days"
+                        className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                      >
+                        Velocity Lookback (days)
+                      </label>
+                      <input
+                        id="velocity-lookback-days"
+                        type="number"
+                        min={APP_CONFIG.clinical.weightProjection.minWindowDays}
+                        max={APP_CONFIG.clinical.weightProjection.maxWindowDays}
+                        value={velocityDaysInput}
+                        onChange={(e) => setVelocityDaysInput(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <span className="text-[11px] text-stone-500 dark:text-stone-400">
+                      {
+                        GROWTH_SMOOTHING_OPTIONS.find((o) => o.id === growthSmoothInput)
+                          ?.description
+                      }
+                    </span>
+                    <button
+                      type="submit"
+                      disabled={isSavingGrowthFormula}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:text-stone-950 rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>{isSavingGrowthFormula ? 'Saving...' : 'Save to appConfig'}</span>
+                    </button>
+                  </div>
+
+                  {growthFormulaFeedback && (
+                    <div
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-medium ${
+                        growthFormulaFeedback.type === 'success'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                          : 'bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+                      }`}
+                    >
+                      {growthFormulaFeedback.message}
+                    </div>
+                  )}
+                </form>
 
                 <div className="p-4 bg-stone-50 dark:bg-stone-800/60 rounded-2xl border border-stone-200 dark:border-stone-700 space-y-2">
                   <h5 className="font-bold text-stone-900 dark:text-white">
@@ -903,26 +1138,39 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                   </div>
                   <div className="font-mono text-[11px] p-2.5 bg-white dark:bg-stone-800 rounded-xl border border-stone-200/70 dark:border-stone-700 space-y-1 text-stone-800 dark:text-stone-200">
                     <div>Eligibility = Day {MIN_MILK_TARGET_AGE_DAYS} onwards</div>
-                    <div>Daily Min (mL) = Weight (kg) × x mL/kg</div>
-                    <div>Daily Max (mL) = Weight (kg) × y mL/kg</div>
+                    <div>
+                      Weight Basis = Smoothed Weight (
+                      {getGrowthSmoothingFullLabel(
+                        activeGrowthFormulaConfig.growthSmooth,
+                        activeGrowthFormulaConfig.growthDays
+                      )}
+                      )
+                    </div>
+                    <div>Daily Min (mL) = Smoothed Weight (kg) × x mL/kg</div>
+                    <div>Daily Max (mL) = Smoothed Weight (kg) × y mL/kg</div>
                     <div>Daily Target (mL) = Min + (Max − Min) × (z / 100)</div>
                     <div>Per-Feed Target (mL) = Daily Target ÷ Feeds per Day</div>
                   </div>
                   <p className="text-stone-600 dark:text-stone-400">
-                    Applies from Day {MIN_MILK_TARGET_AGE_DAYS} onwards in the Routine tab and Feeding Rhythm chart to estimate recommended daily and per-feed breast milk / formula intake from baby&apos;s current or daily recorded weight (customizable in Routine → Formula &amp; Config).
+                    Applies from Day {MIN_MILK_TARGET_AGE_DAYS} onwards in the Routine tab and Feeding Rhythm chart, anchored on baby&apos;s smoothed weight ({getGrowthSmoothingFullLabel(activeGrowthFormulaConfig.growthSmooth, activeGrowthFormulaConfig.growthDays)}) so single-day weigh-in swings do not cause abrupt feeding target jumps.
                   </p>
                 </div>
 
                 {/* Weight Gain Velocity */}
                 <div className="p-4 rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-800/40 space-y-2">
-                  <h4 className="text-sm font-bold text-stone-900 dark:text-white">
-                    Infant Weight Gain Velocity
-                  </h4>
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-sm font-bold text-stone-900 dark:text-white">
+                      Infant Weight Gain Velocity
+                    </h4>
+                    <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
+                      Lookback: {activeGrowthFormulaConfig.velocityDays} days
+                    </span>
+                  </div>
                   <div className="font-mono text-[11px] p-2.5 bg-stone-50 dark:bg-stone-800 rounded-xl border border-stone-200/70 dark:border-stone-700 text-stone-800 dark:text-stone-200">
-                    Velocity (g/day) = [ (Latest Weight kg − Prior Weight kg) × 1000 ] ÷ Days Elapsed
+                    Velocity (g/day) = [ (Latest Weight kg − Weight {activeGrowthFormulaConfig.velocityDays}d Prior kg) × 1000 ] ÷ Days Elapsed
                   </div>
                   <p className="text-stone-600 dark:text-stone-400">
-                    Evaluates longitudinal growth momentum between consecutive weight records rather than isolated snapshots.
+                    Looks back up to <strong>{activeGrowthFormulaConfig.velocityDays} days</strong> from the latest weight measurement (configured via <code className="font-mono">velocityDays</code> in <code className="font-mono">appConfig</code>), falling back to the nearest earlier weigh-in if checkups are spaced farther apart.
                   </p>
                 </div>
 

@@ -29,6 +29,15 @@ import {
   selectAutoAgeUnit,
 } from '../../utils/ageCalculator';
 import { APP_CONFIG } from '../../appConfig';
+import { GrowthSmoothingMethod } from '../../types';
+import {
+  computeSmoothedZSeries,
+  getGrowthSmoothingBadgeLabel,
+  getGrowthSmoothingFullLabel,
+  interpolateWHOPointFromCurve,
+  weightFromWHOLMS,
+  zScoreFromWHOLMS,
+} from '../../utils/growthSmoothing';
 import { Info, TrendingUp, Sliders, BookOpen, Calendar } from 'lucide-react';
 
 type GrowthZoomMode = 'auto' | 12 | 24 | 36;
@@ -36,59 +45,7 @@ type GrowthZoomMode = 'auto' | 12 | 24 | 36;
 const DOMAIN_MAX_MONTHS = APP_CONFIG.charts.growthDomainMaxMonths;
 const DOMAIN_MAX_DAYS = DOMAIN_MAX_MONTHS * DAYS_PER_MONTH;
 
-function interpolateWHOPoint(rawCurve: WHODataPoint[], month: number): WHODataPoint {
-  if (rawCurve.length === 0) {
-    return { month, L: 0, M: 0, S: 0, p3: 0, p15: 0, p50: 0, p85: 0, p97: 0 };
-  }
-  const minM = rawCurve[0].month;
-  const maxM = rawCurve[rawCurve.length - 1].month;
-  const clamped = Math.max(minM, Math.min(maxM, month));
-
-  let low = rawCurve[0];
-  let high = rawCurve[rawCurve.length - 1];
-  for (let i = 0; i < rawCurve.length - 1; i++) {
-    if (clamped >= rawCurve[i].month && clamped <= rawCurve[i + 1].month) {
-      low = rawCurve[i];
-      high = rawCurve[i + 1];
-      break;
-    }
-  }
-
-  const span = high.month - low.month;
-  const t = span > 0 ? (clamped - low.month) / span : 0;
-  const lerp = (a: number, b: number) => a + (b - a) * t;
-
-  return {
-    month: clamped,
-    L: lerp(low.L, high.L),
-    M: lerp(low.M, high.M),
-    S: lerp(low.S, high.S),
-    p3: lerp(low.p3, high.p3),
-    p15: lerp(low.p15, high.p15),
-    p50: lerp(low.p50, high.p50),
-    p85: lerp(low.p85, high.p85),
-    p97: lerp(low.p97, high.p97),
-  };
-}
-
-function weightFromWHOLMS(pt: WHODataPoint, zScore: number): number {
-  const { L, M, S } = pt;
-  if (!Number.isFinite(M) || M <= 0) return 0;
-  if (Math.abs(L) < 1e-4) {
-    return M * Math.exp(S * zScore);
-  }
-  const base = Math.max(0.05, 1 + L * S * zScore);
-  return M * Math.pow(base, 1 / L);
-}
-
-function zScoreFromWHOLMS(pt: WHODataPoint, weightKg: number): number {
-  const { L, M, S } = pt;
-  if (!Number.isFinite(M) || M <= 0 || !Number.isFinite(S) || S <= 0 || weightKg <= 0) return 0;
-  if (Math.abs(L) < 1e-4) {
-    return Math.log(weightKg / M) / S;
-  }
-  return (Math.pow(weightKg / M, L) - 1) / (L * S);
-}
+const interpolateWHOPoint = interpolateWHOPointFromCurve;
 
 // Cole (1995) / Argyle (2003) log-age weight Z-score autocorrelation kernel for infants & toddlers:
 // r(t1, t2) = [(t1 + t0) / (t2 + t0)]^k, where t1 <= t2 in months, t0 = 1.0 mo, k = 0.42.
@@ -128,6 +85,9 @@ interface WeightProjectionResult {
   endDay: number;
   slopeGramsPerDay: number;
   channelZ: number;
+  smoothingMethod: GrowthSmoothingMethod;
+  smoothingBadgeLabel: string;
+  smoothingFullLabel: string;
   windowDays: number;
   windowCount: number;
   anchorWeightKg: number;
@@ -150,7 +110,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
   unitSystem,
   onOpenFormulaModal,
 }) => {
-  const { theme, displayZoom } = useApp();
+  const { theme, displayZoom, activeGrowthFormulaConfig } = useApp();
   const isDark = theme === 'dark';
   const figureScale = getFigureZoomScale(displayZoom);
   const [metric, setMetric] = useState<MetricType>('weight');
@@ -415,17 +375,40 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     const startDay = lastObs.day;
     const startMonth = lastObs.month;
 
-    // Project forward within the visible domain (configured via APP_CONFIG.clinical.weightProjection)
+    // Project forward within the visible domain using `appConfig` smoothing method & window days
     const projCfg = APP_CONFIG.clinical.weightProjection;
-    const windowDays = projCfg.movingAverageWindowDays;
-    // Anchor on the 14-day (2-week) moving average in age-normalized WHO LMS Z-space
-    // so single-day weigh-in fluctuations do not skew the forward trajectory.
-    const windowObs = obs.filter((p) => startDay - p.day <= windowDays);
-    const effectiveWindowObs = windowObs.length > 0 ? windowObs : [lastObs];
-    const z1 =
-      effectiveWindowObs.reduce((acc, p) => acc + p.zScore, 0) / effectiveWindowObs.length;
-    const startWhoPt = interpolateWHOPoint(rawCurve, startMonth);
-    const startWeight = Math.max(0.2, weightFromWHOLMS(startWhoPt, z1));
+    const smoothingMethod = activeGrowthFormulaConfig.growthSmooth;
+    const windowDays = activeGrowthFormulaConfig.growthDays;
+    const smoothingBadgeLabel = getGrowthSmoothingBadgeLabel(smoothingMethod, windowDays);
+    const smoothingFullLabel = getGrowthSmoothingFullLabel(smoothingMethod, windowDays);
+
+    // Compute smoothed trajectory in age-normalized WHO LMS Z-space (`moving_average`, `loess`, `ewma`, or `none`)
+    const smoothedZSeries = computeSmoothedZSeries(
+      obs.map((o) => ({ day: o.day, zScore: o.zScore })),
+      smoothingMethod,
+      windowDays
+    );
+
+    const movingAveragePoints: MovingAveragePoint[] = obs.map((o, idx) => {
+      const sm = smoothedZSeries[idx];
+      const smZ = sm ? sm.zScore : o.zScore;
+      const whoPt = interpolateWHOPoint(rawCurve, o.month);
+      const val = Math.max(0.2, weightFromWHOLMS(whoPt, smZ));
+      return {
+        day: o.day,
+        val,
+        zScore: smZ,
+        sampleCount: sm ? sm.sampleCount : 1,
+      };
+    });
+
+    // Anchor Cole (1995) conditional projection directly on the smoothed weight at startDay
+    const lastSmoothedPt = movingAveragePoints[movingAveragePoints.length - 1];
+    const z1 = lastSmoothedPt ? lastSmoothedPt.zScore : lastObs.zScore;
+    const startWeight = lastSmoothedPt
+      ? lastSmoothedPt.val
+      : Math.max(0.2, weightFromWHOLMS(interpolateWHOPoint(rawCurve, startMonth), z1));
+    const windowCount = lastSmoothedPt ? lastSmoothedPt.sampleCount : 1;
 
     const maxForwardDays = Math.max(
       projCfg.minForwardDays,
@@ -437,23 +420,24 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     const endDay = Math.min(xMaxDays, DOMAIN_MAX_DAYS, startDay + maxForwardDays);
     if (endDay <= startDay + 0.5) return null;
 
-    // Estimate child's individual tracking channel (Empirical Bayes shrinkage toward WHO population mean 0).
-    // Uses the 2-week moving-average window when >= 2 measurements exist in the last 14 days,
-    // falling back to recent longitudinal checkups for sparse measurement intervals.
+    // Estimate child's individual tracking channel (Empirical Bayes shrinkage toward WHO population mean 0)
+    // using the smoothed Z-score series within the configured window when >= 2 readings exist.
+    const windowSmoothed = movingAveragePoints.filter((p) => startDay - p.day <= windowDays);
     let channelZ = 0;
-    if (obs.length >= 2) {
-      const recentObs = obs.filter((p) => startDay - p.day <= projCfg.recentLookbackDays);
+    if (movingAveragePoints.length >= 2) {
+      const recentSmoothed = movingAveragePoints.filter(
+        (p) => startDay - p.day <= projCfg.recentLookbackDays
+      );
       const pool =
-        effectiveWindowObs.length >= 2
-          ? effectiveWindowObs
-          : recentObs.length >= 2
-            ? recentObs
-            : obs;
+        windowSmoothed.length >= 2
+          ? windowSmoothed
+          : recentSmoothed.length >= 2
+            ? recentSmoothed
+            : movingAveragePoints;
       let weightedZ = 0;
       let sumW = 0;
       for (const p of pool) {
-        // Weight earlier longitudinal points by their Cole autocorrelation to current age
-        const w = coleWeightCorrelation(p.month, startMonth);
+        const w = coleWeightCorrelation(p.day / DAYS_PER_MONTH, startMonth);
         weightedZ += w * p.zScore;
         sumW += w;
       }
@@ -468,7 +452,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       const targetMonth = clampedDay / DAYS_PER_MONTH;
 
       // Cole (1995) conditional expectation and conditional standard error in WHO LMS Z-space:
-      // z_hat(t2 | t1) = channelZ + r(t1, t2) * (z1 - channelZ), where z1 is the 14-day moving average Z-score
+      // z_hat(t2 | t1) = channelZ + r(t1, t2) * (z1 - channelZ), where z1 is the smoothed weight Z-score
       // SE_z(t2 | t1)  = sqrt(1 - r(t1, t2)^2)
       const r = coleWeightCorrelation(startMonth, targetMonth);
       const zHat = channelZ + r * (z1 - channelZ);
@@ -498,25 +482,8 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       if (pt) points.push(pt);
     }
 
-    // Rolling 14-day (2-week) moving average in age-normalized WHO LMS Z-space.
-    // Its terminal point at startDay matches (z1, startWeight) — the exact projection anchor.
-    const movingAveragePoints: MovingAveragePoint[] = obs.map((o) => {
-      const trailing = obs.filter(
-        (p) => p.day <= o.day + 1e-6 && o.day - p.day <= windowDays + 1e-6
-      );
-      const maZ = trailing.reduce((acc, p) => acc + p.zScore, 0) / trailing.length;
-      const whoPt = interpolateWHOPoint(rawCurve, o.month);
-      const val = Math.max(0.2, weightFromWHOLMS(whoPt, maZ));
-      return {
-        day: o.day,
-        val,
-        zScore: maZ,
-        sampleCount: trailing.length,
-      };
-    });
-
     const evaluateMovingAverageAtDay = (day: number): MovingAveragePoint | null => {
-      if (movingAveragePoints.length === 0) return null;
+      if (smoothingMethod === 'none' || movingAveragePoints.length === 0) return null;
       const first = movingAveragePoints[0];
       const last = movingAveragePoints[movingAveragePoints.length - 1];
       if (day < first.day - 1e-6 || day > last.day + 1e-6) return null;
@@ -549,15 +516,25 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       endDay,
       slopeGramsPerDay: Math.round(avgSlopeKgPerDay * 1000),
       channelZ: Number(channelZ.toFixed(2)),
+      smoothingMethod,
+      smoothingBadgeLabel,
+      smoothingFullLabel,
       windowDays,
-      windowCount: effectiveWindowObs.length,
+      windowCount,
       anchorWeightKg: startWeight,
       movingAveragePoints,
       evaluateMovingAverageAtDay,
       points,
       evaluateAtDay,
     };
-  }, [metric, rawCurve, enrichedMeasurements, xMaxDays]);
+  }, [
+    metric,
+    rawCurve,
+    enrichedMeasurements,
+    xMaxDays,
+    activeGrowthFormulaConfig.growthSmooth,
+    activeGrowthFormulaConfig.growthDays,
+  ]);
 
   // Compute exact, round Y-axis scale in display units so gridlines & tick labels match 100%
   const yScale = useMemo(() => {
@@ -774,15 +751,15 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     const seZonePath = `M ${upperCoords.join(' L ')} L ${lowerCoords.join(' L ')} Z`;
 
     const maPts = weightProjection.movingAveragePoints;
-    const movingAveragePath =
-      maPts.length >= 2
-        ? maPts
-            .map(
-              (p, i) =>
-                `${i === 0 ? 'M' : 'L'} ${scaleX(p.day).toFixed(2)} ${scaleY(p.val).toFixed(2)}`
-            )
-            .join(' ')
-        : '';
+    const showSmoothLine = weightProjection.smoothingMethod !== 'none' && maPts.length >= 2;
+    const movingAveragePath = showSmoothLine
+      ? maPts
+          .map(
+            (p, i) =>
+              `${i === 0 ? 'M' : 'L'} ${scaleX(p.day).toFixed(2)} ${scaleY(p.val).toFixed(2)}`
+          )
+          .join(' ')
+      : '';
     const anchorPt = maPts[maPts.length - 1];
     const lastPt = pts[pts.length - 1];
 
@@ -792,7 +769,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       lowerPath,
       seZonePath,
       movingAveragePath,
-      hasMovingAverageLine: maPts.length >= 2,
+      hasMovingAverageLine: showSmoothLine,
       anchorX: scaleX(anchorPt ? anchorPt.day : pts[0].day),
       anchorY: scaleY(anchorPt ? anchorPt.val : pts[0].val),
       endX: scaleX(lastPt.day),
@@ -1300,7 +1277,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
             <button
               type="button"
               onClick={() => setShowProjection((prev) => !prev)}
-              title={`Toggle Cole (1995) Conditional WHO LMS weight projection & ±1 SE zone (${weightProjection.windowDays}-day moving avg across ${weightProjection.windowCount} reading${weightProjection.windowCount === 1 ? '' : 's'}, ~${weightProjection.slopeGramsPerDay >= 0 ? '+' : ''}${weightProjection.slopeGramsPerDay} g/day expected)`}
+              title={`Toggle Cole (1995) Conditional WHO LMS weight projection & ±1 SE zone (anchored on ${weightProjection.smoothingFullLabel} across ${weightProjection.windowCount} reading${weightProjection.windowCount === 1 ? '' : 's'}, ~${weightProjection.slopeGramsPerDay >= 0 ? '+' : ''}${weightProjection.slopeGramsPerDay} g/day expected)`}
               className={`p-1.5 text-xs rounded-xl border flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs ${
                 showProjection
                   ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-300 dark:border-indigo-800 text-indigo-900 dark:text-indigo-300 font-semibold'
@@ -1378,7 +1355,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                 <>
                   <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">|</span>
                   <span className="text-amber-700 dark:text-amber-400 font-semibold truncate">
-                    {weightProjection.windowDays}d MA: {displayValue(hoveredMovingAvg.val)}
+                    {weightProjection.smoothingBadgeLabel}: {displayValue(hoveredMovingAvg.val)}
                   </span>
                 </>
               )}
@@ -1415,7 +1392,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                     </span>
                     {scrubberState.movingAverage && weightProjection && (
                       <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
-                        {weightProjection.windowDays}d MA: {displayValue(scrubberState.movingAverage.val)}
+                        {weightProjection.smoothingBadgeLabel}: {displayValue(scrubberState.movingAverage.val)}
                       </span>
                     )}
                   </div>
@@ -1435,7 +1412,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               ) : scrubberState.movingAverage && weightProjection ? (
                 <>
                   <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
-                    {weightProjection.windowDays}d MA: {displayValue(scrubberState.movingAverage.val)} ({scrubberState.movingAverage.percentile}%)
+                    {weightProjection.smoothingBadgeLabel}: {displayValue(scrubberState.movingAverage.val)} ({scrubberState.movingAverage.percentile}%)
                   </span>
                   <span className="text-[10px] text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                     Logged: —
@@ -1470,11 +1447,14 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                 <span className="font-mono tabular-nums font-bold text-stone-900 dark:text-white shrink-0">
                   {displayValue(latest.val)}
                 </span>
-                {metric === 'weight' && showProjection && weightProjection && (
-                  <span className="text-[10px] font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400 truncate">
-                    · {weightProjection.windowDays}d MA: {displayValue(weightProjection.anchorWeightKg)}
-                  </span>
-                )}
+                {metric === 'weight' &&
+                  showProjection &&
+                  weightProjection &&
+                  weightProjection.smoothingMethod !== 'none' && (
+                    <span className="text-[10px] font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400 truncate">
+                      · {weightProjection.smoothingBadgeLabel}: {displayValue(weightProjection.anchorWeightKg)}
+                    </span>
+                  )}
               </div>
               <span className="hidden sm:inline text-[10px] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">
                 Pinch to zoom · Hover or touch to inspect
@@ -1956,18 +1936,23 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               {projectionPaths.hasMovingAverageLine && (
                 <div
                   className="flex items-center gap-1.5"
-                  title={`Rolling ${weightProjection?.windowDays ?? 14}-day (2-week) moving average in WHO LMS Z-space used to anchor the weight projection`}
+                  title={`${weightProjection?.smoothingFullLabel ?? '14d Moving Avg'} in WHO LMS Z-space used to anchor the weight projection`}
                 >
                   <span className="w-3 h-0.5 bg-amber-600 dark:bg-amber-400 rounded-full"></span>
                   <span className="w-2 h-2 rounded-full bg-amber-600 dark:bg-amber-400 border border-white dark:border-stone-900"></span>
                   <span className="text-stone-600 dark:text-stone-300">
-                    {weightProjection?.windowDays ?? 14}d Moving Avg
+                    {weightProjection?.smoothingFullLabel ?? '14d Moving Avg'}
                   </span>
                 </div>
               )}
-              <div className="flex items-center gap-1.5" title="Cole (1995) Conditional WHO LMS Weight Projection anchored on the last 14 days moving average (Arch Dis Child 73:8–16)">
+              <div
+                className="flex items-center gap-1.5"
+                title={`Cole (1995) Conditional WHO LMS Weight Projection anchored on ${weightProjection?.smoothingFullLabel ?? 'smoothed weight'} (Arch Dis Child 73:8–16)`}
+              >
                 <span className="w-3.5 border-t-2 border-dashed border-indigo-600 dark:border-indigo-400"></span>
-                <span className="text-stone-600 dark:text-stone-300">Weight Projection (14d MA · Cole LMS)</span>
+                <span className="text-stone-600 dark:text-stone-300">
+                  Weight Projection ({weightProjection?.smoothingBadgeLabel ?? '14d MA'} · Cole LMS)
+                </span>
               </div>
               <div className="flex items-center gap-1.5" title="Conditional ±1 Standard Error zone: SE_z = √(1 − r²)">
                 <span className="w-3 h-2 bg-indigo-500/20 rounded-xs border border-dotted border-indigo-500/70 dark:border-indigo-400/70"></span>
