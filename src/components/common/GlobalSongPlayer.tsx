@@ -107,7 +107,7 @@ function loadYouTubeIframeApi(): Promise<YTNamespace> {
         window.clearInterval(poll);
         resolve(window.YT);
       }
-    }, 200);
+    }, 150);
 
     window.setTimeout(() => {
       window.clearInterval(poll);
@@ -219,7 +219,6 @@ export const GlobalSongPlayer: React.FC = () => {
   const loadedYtKeyRef = useRef<string>('');
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const retryTimersRef = useRef<number[]>([]);
-  const mutedKickstartActiveRef = useRef<boolean>(false);
   const safariPendingUnlockRef = useRef<boolean>(false);
 
   // Refs to latest reactive values so YouTube callbacks & synchronous click handlers never read stale state
@@ -255,107 +254,103 @@ export const GlobalSongPlayer: React.FC = () => {
   }, []);
 
   /**
-   * Background multi-stage play trigger ("auto-click twice in the background") so single-click
-   * Play starts without ever opening an unwanted YouTube popup drawer in Safari or Chrome.
+   * Background recovery sequence for Safari / iPadOS (zero YouTube popup):
+   * 1. +350ms: second unmuted play trigger if iframe just finished booting.
+   * 2. +1050ms: if still stuck in UNSTARTED (-1) or CUED (5), re-issue loadVideoById() to unstick iPadOS YouTube state machine.
+   * 3. +2600ms: health check — if iPadOS Safari still blocked unmuted playback, reset isSongPlaying to false cleanly
+   *    (so the Play button NEVER gets stuck showing Pause with silence) and arm silent next-tap recovery.
    */
-  const scheduleBackgroundPlayRetries = useCallback(
-    (player: YTPlayerInstance) => {
+  const scheduleBackgroundPlayRecovery = useCallback(
+    (player: YTPlayerInstance, src: ParsedSongSource | null) => {
       clearRetryTimers();
 
-      const fireUnmutedPlay = () => {
-        if (!mountedRef.current || !isPlayingRef.current) return;
-        try {
-          const st = player.getPlayerState();
-          if (st === 1 || st === 3) {
-            // Already PLAYING or BUFFERING
-            if (mutedKickstartActiveRef.current && !settingsRef.current.muted) {
-              mutedKickstartActiveRef.current = false;
-              player.unMute();
-              player.setVolume(Math.max(0, Math.min(100, Math.round(settingsRef.current.volume))));
-            }
-            return;
+      // Step 1 (+350ms): background second play trigger
+      retryTimersRef.current.push(
+        window.setTimeout(() => {
+          if (!mountedRef.current || !isPlayingRef.current) return;
+          try {
+            const st = player.getPlayerState();
+            if (st === 1 || st === 3) return;
+            lastPlayRequestAtRef.current = Date.now();
+            applyYtSettings(player);
+            player.playVideo();
+            sendYtPostMessage(ytIframeRef.current, 'playVideo');
+          } catch {
+            // Ignore transient errors
           }
-          lastPlayRequestAtRef.current = Date.now();
-          applyYtSettings(player);
-          player.playVideo();
-          sendYtPostMessage(ytIframeRef.current, 'playVideo');
-        } catch {
-          // Ignore transient errors
-        }
-      };
+        }, 350)
+      );
 
-      // Background trigger #2 (+300ms): mimics clicking Play a second time once iframe finishes initializing
-      retryTimersRef.current.push(window.setTimeout(fireUnmutedPlay, 300));
-
-      // Background trigger #3 (+750ms): second unmuted retry for slower cold loads
-      retryTimersRef.current.push(window.setTimeout(fireUnmutedPlay, 750));
-
-      // Background trigger #4 (+1250ms, Safari fallback): muted kickstart -> auto-unmute once stream starts
-      if (isSafari) {
-        retryTimersRef.current.push(
-          window.setTimeout(() => {
-            if (!mountedRef.current || !isPlayingRef.current) return;
-            try {
-              const st = player.getPlayerState();
-              if (st === 1 || st === 3) return;
-              lastPlayRequestAtRef.current = Date.now();
-              mutedKickstartActiveRef.current = true;
-              safariPendingUnlockRef.current = true;
-              player.mute();
+      // Step 2 (+1050ms): if still UNSTARTED (-1) or CUED (5), re-trigger loadVideoById to unstick iPadOS Safari
+      retryTimersRef.current.push(
+        window.setTimeout(() => {
+          if (!mountedRef.current || !isPlayingRef.current) return;
+          try {
+            const st = player.getPlayerState();
+            if (st === 1 || st === 3) return;
+            lastPlayRequestAtRef.current = Date.now();
+            if (src?.videoId && (st === -1 || st === 5)) {
+              player.loadVideoById(src.videoId);
+            } else {
               player.playVideo();
-              sendYtPostMessage(ytIframeRef.current, 'mute');
-              sendYtPostMessage(ytIframeRef.current, 'playVideo');
-
-              // Attempt automatic unmute right after muted kickstart starts
-              retryTimersRef.current.push(
-                window.setTimeout(() => {
-                  if (!mountedRef.current || !isPlayingRef.current) return;
-                  if (!settingsRef.current.muted) {
-                    try {
-                      player.unMute();
-                      player.setVolume(
-                        Math.max(0, Math.min(100, Math.round(settingsRef.current.volume)))
-                      );
-                      mutedKickstartActiveRef.current = false;
-                    } catch {
-                      // Ignore transient errors
-                    }
-                  }
-                }, 400)
-              );
-            } catch {
-              // Ignore transient errors
             }
-          }, 1250)
-        );
-      }
+            applyYtSettings(player);
+          } catch {
+            // Ignore transient errors
+          }
+        }, 1050)
+      );
+
+      // Step 3 (+2600ms): final state truthfulness check so UI never stays stuck pretending to play
+      retryTimersRef.current.push(
+        window.setTimeout(() => {
+          if (!mountedRef.current || !isPlayingRef.current) return;
+          try {
+            const st = player.getPlayerState();
+            if (st === 1 || st === 3) return;
+            // Safari/iPadOS held unmuted autoplay: reset button to Play (never stuck on Pause!)
+            // and arm silent next-tap unlock while keeping the YouTube player warm & ready.
+            safariPendingUnlockRef.current = isSafari;
+            isPlayingRef.current = false;
+            setIsSongPlaying(false);
+          } catch {
+            // Ignore transient errors
+          }
+        }, 2600)
+      );
     },
-    [applyYtSettings, clearRetryTimers, isSafari]
+    [applyYtSettings, clearRetryTimers, isSafari, setIsSongPlaying]
   );
 
-  // Silent gesture listener: if Safari holds unmuted audio until a subsequent user tap,
-  // the next tap anywhere on the page unlocks & unmutes the already-loaded background player (zero popup).
+  // Silent gesture listener for iPad/iOS Safari: if Safari held unmuted playback until a real tap,
+  // the next Play tap (or touch anywhere while armed) starts the already-ready player synchronously
+  // inside that touch event without ever popping up a YouTube drawer.
   useEffect(() => {
     if (!isSafari) return;
     const handleSilentUnlock = () => {
-      if (!safariPendingUnlockRef.current || !isPlayingRef.current) return;
+      if (!safariPendingUnlockRef.current) return;
       const player = ytPlayerRef.current;
       if (!player || !ytReadyRef.current) return;
       safariPendingUnlockRef.current = false;
-      mutedKickstartActiveRef.current = false;
       try {
+        const st = player.getPlayerState();
+        if (st === 1 || st === 3) return;
         lastPlayRequestAtRef.current = Date.now();
+        isPlayingRef.current = true;
+        setIsSongPlaying(true);
         applyYtSettings(player);
         player.playVideo();
       } catch {
         // Ignore transient errors
       }
     };
+    document.addEventListener('touchend', handleSilentUnlock, { capture: true, passive: true });
     document.addEventListener('pointerdown', handleSilentUnlock, { capture: true, passive: true });
     return () => {
+      document.removeEventListener('touchend', handleSilentUnlock, { capture: true });
       document.removeEventListener('pointerdown', handleSilentUnlock, { capture: true });
     };
-  }, [isSafari, applyYtSettings]);
+  }, [isSafari, applyYtSettings, setIsSongPlaying]);
 
   const loadYtTrack = useCallback(
     (player: YTPlayerInstance, src: ParsedSongSource, shouldPlay: boolean) => {
@@ -378,18 +373,18 @@ export const GlobalSongPlayer: React.FC = () => {
         loadedYtKeyRef.current = key;
         applyYtSettings(player);
         if (shouldPlay) {
-          scheduleBackgroundPlayRetries(player);
+          scheduleBackgroundPlayRecovery(player, src);
         }
       } catch {
         // Ignore transient API errors
       }
     },
-    [applyYtSettings, clearRetryTimers, scheduleBackgroundPlayRetries]
+    [applyYtSettings, clearRetryTimers, scheduleBackgroundPlayRecovery]
   );
 
   // Mounts a fresh YouTube <iframe> synchronously inside the user's click gesture (zero background
-  // pre-warming, zero automatic Safari popup!) and automatically triggers follow-up play commands
-  // in the background once the YouTube API attaches.
+  // pre-warming, zero automatic Safari popup!) and attaches YT.Player immediately if the API
+  // script is already cached or once it loads.
   const mountAndAttachYouTubeIframe = useCallback(
     (src: ParsedSongSource, autoplay: boolean) => {
       if (!ytHostRef.current) return;
@@ -418,114 +413,110 @@ export const GlobalSongPlayer: React.FC = () => {
       if (ytAttachingRef.current) return;
       ytAttachingRef.current = true;
 
-      void loadYouTubeIframeApi()
-        .then((YT) => {
-          if (!mountedRef.current || ytIframeRef.current !== iframe) {
-            ytAttachingRef.current = false;
-            return;
-          }
-          if (ytPlayerRef.current) {
-            ytAttachingRef.current = false;
-            return;
-          }
+      const attachToYT = (YT: YTNamespace) => {
+        if (!mountedRef.current || ytIframeRef.current !== iframe) {
+          ytAttachingRef.current = false;
+          return;
+        }
+        if (ytPlayerRef.current) {
+          ytAttachingRef.current = false;
+          return;
+        }
 
-          const player = new YT.Player(iframe, {
-            events: {
-              onReady: (ev) => {
-                if (!mountedRef.current || ytIframeRef.current !== iframe) return;
-                ytReadyRef.current = true;
-                ytAttachingRef.current = false;
-                applyYtSettings(ev.target);
+        const player = new YT.Player(iframe, {
+          events: {
+            onReady: (ev) => {
+              if (!mountedRef.current || ytIframeRef.current !== iframe) return;
+              ytReadyRef.current = true;
+              ytAttachingRef.current = false;
+              applyYtSettings(ev.target);
+              setSongPlayerStatus(null);
+
+              const latestSrc = parsedSourceRef.current;
+              const latestKey = ytSourceKeyRef.current;
+              if (latestSrc && latestKey && latestKey !== loadedYtKeyRef.current) {
+                loadYtTrack(ev.target, latestSrc, isPlayingRef.current);
+                return;
+              }
+
+              if (isPlayingRef.current) {
+                try {
+                  const st = ev.target.getPlayerState();
+                  if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) {
+                    lastPlayRequestAtRef.current = Date.now();
+                    ev.target.playVideo();
+                    sendYtPostMessage(iframe, 'playVideo');
+                  }
+                  scheduleBackgroundPlayRecovery(ev.target, latestSrc);
+                } catch {
+                  // Ignore transient errors
+                }
+              } else {
+                clearRetryTimers();
+                try {
+                  ev.target.pauseVideo();
+                } catch {
+                  // Ignore transient errors
+                }
+              }
+            },
+            onStateChange: (ev) => {
+              if (!mountedRef.current || ytIframeRef.current !== iframe) return;
+              const state = ev.data;
+              if (state === YT.PlayerState.PLAYING) {
+                clearRetryTimers();
+                safariPendingUnlockRef.current = false;
                 setSongPlayerStatus(null);
-
-                const latestSrc = parsedSourceRef.current;
-                const latestKey = ytSourceKeyRef.current;
-                if (latestSrc && latestKey && latestKey !== loadedYtKeyRef.current) {
-                  loadYtTrack(ev.target, latestSrc, isPlayingRef.current);
+                applyYtSettings(ev.target);
+                isPlayingRef.current = true;
+                setIsSongPlaying(true);
+              } else if (state === YT.PlayerState.PAUSED) {
+                // Allow a brief 1200ms startup cue grace window, then reflect real PAUSED state
+                if (Date.now() - lastPlayRequestAtRef.current < 1200) {
                   return;
                 }
-
-                if (isPlayingRef.current) {
-                  try {
-                    const st = ev.target.getPlayerState();
-                    if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) {
-                      lastPlayRequestAtRef.current = Date.now();
-                      ev.target.playVideo();
-                      sendYtPostMessage(iframe, 'playVideo');
-                    }
-                    scheduleBackgroundPlayRetries(ev.target);
-                  } catch {
-                    // Ignore transient errors
-                  }
-                } else {
-                  clearRetryTimers();
-                  try {
-                    ev.target.pauseVideo();
-                  } catch {
-                    // Ignore transient errors
-                  }
-                }
-              },
-              onStateChange: (ev) => {
-                if (!mountedRef.current || ytIframeRef.current !== iframe) return;
-                const state = ev.data;
-                if (state === YT.PlayerState.PLAYING) {
-                  setSongPlayerStatus(null);
-                  if (mutedKickstartActiveRef.current && !settingsRef.current.muted) {
-                    mutedKickstartActiveRef.current = false;
-                    try {
-                      ev.target.unMute();
-                      ev.target.setVolume(
-                        Math.max(0, Math.min(100, Math.round(settingsRef.current.volume)))
-                      );
-                    } catch {
-                      // Ignore transient errors
-                    }
-                  } else {
-                    safariPendingUnlockRef.current = false;
-                    applyYtSettings(ev.target);
-                  }
-                  clearRetryTimers();
-                  isPlayingRef.current = true;
-                  setIsSongPlaying(true);
-                } else if (state === YT.PlayerState.PAUSED) {
-                  // Hide transient startup PAUSED while background play retries / Safari unmute settle
-                  if (Date.now() - lastPlayRequestAtRef.current < 3000) {
-                    return;
-                  }
-                  clearRetryTimers();
-                  safariPendingUnlockRef.current = false;
-                  isPlayingRef.current = false;
-                  setIsSongPlaying(false);
-                } else if (state === YT.PlayerState.ENDED) {
-                  clearRetryTimers();
-                  safariPendingUnlockRef.current = false;
-                  const cfg = settingsRef.current;
-                  if (cfg.loopMode === 'one') {
-                    lastPlayRequestAtRef.current = Date.now();
-                    ev.target.seekTo(0, true);
-                    ev.target.playVideo();
-                  } else if (cfg.loopMode === 'all' || cfg.autoNext) {
-                    playNextRef.current(true);
-                  } else {
-                    isPlayingRef.current = false;
-                    setIsSongPlaying(false);
-                  }
-                }
-              },
-              onError: (ev) => {
-                if (!mountedRef.current || ytIframeRef.current !== iframe) return;
                 clearRetryTimers();
                 safariPendingUnlockRef.current = false;
                 isPlayingRef.current = false;
                 setIsSongPlaying(false);
-                setSongPlayerStatus(getYouTubeErrorMessage(ev.data));
-              },
+              } else if (state === YT.PlayerState.ENDED) {
+                clearRetryTimers();
+                safariPendingUnlockRef.current = false;
+                const cfg = settingsRef.current;
+                if (cfg.loopMode === 'one') {
+                  lastPlayRequestAtRef.current = Date.now();
+                  ev.target.seekTo(0, true);
+                  ev.target.playVideo();
+                } else if (cfg.loopMode === 'all' || cfg.autoNext) {
+                  playNextRef.current(true);
+                } else {
+                  isPlayingRef.current = false;
+                  setIsSongPlaying(false);
+                }
+              }
             },
-          });
+            onError: (ev) => {
+              if (!mountedRef.current || ytIframeRef.current !== iframe) return;
+              clearRetryTimers();
+              safariPendingUnlockRef.current = false;
+              isPlayingRef.current = false;
+              setIsSongPlaying(false);
+              setSongPlayerStatus(getYouTubeErrorMessage(ev.data));
+            },
+          },
+        });
 
-          ytPlayerRef.current = player;
-        })
+        ytPlayerRef.current = player;
+      };
+
+      // Attach synchronously if YT API script is already loaded (keeps iPadOS touch gesture intact!)
+      if (window.YT && typeof window.YT.Player === 'function') {
+        attachToYT(window.YT);
+        return;
+      }
+
+      void loadYouTubeIframeApi()
+        .then(attachToYT)
         .catch((err) => {
           ytAttachingRef.current = false;
           clearRetryTimers();
@@ -539,7 +530,7 @@ export const GlobalSongPlayer: React.FC = () => {
       applyYtSettings,
       clearRetryTimers,
       loadYtTrack,
-      scheduleBackgroundPlayRetries,
+      scheduleBackgroundPlayRecovery,
       setIsSongPlaying,
       setSongPlayerStatus,
     ]
@@ -576,11 +567,17 @@ export const GlobalSongPlayer: React.FC = () => {
             } else {
               applyYtSettings(ytPlayerRef.current);
               try {
-                ytPlayerRef.current.playVideo();
+                const currentState = ytPlayerRef.current.getPlayerState();
+                // On iPadOS Safari, if previously stuck in UNSTARTED (-1) or CUED (5), loadVideoById unsticks it reliably
+                if ((currentState === -1 || currentState === 5) && targetParsed.videoId) {
+                  ytPlayerRef.current.loadVideoById(targetParsed.videoId);
+                } else {
+                  ytPlayerRef.current.playVideo();
+                }
               } catch {
                 // Ignore transient errors
               }
-              scheduleBackgroundPlayRetries(ytPlayerRef.current);
+              scheduleBackgroundPlayRecovery(ytPlayerRef.current, targetParsed);
             }
           } else if (ytIframeRef.current) {
             // Iframe exists while YT API is attaching
@@ -617,7 +614,6 @@ export const GlobalSongPlayer: React.FC = () => {
         isPlayingRef.current = false;
         lastPlayRequestAtRef.current = 0;
         safariPendingUnlockRef.current = false;
-        mutedKickstartActiveRef.current = false;
         clearRetryTimers();
         if (ytPlayerRef.current && ytReadyRef.current) {
           try {
@@ -640,7 +636,7 @@ export const GlobalSongPlayer: React.FC = () => {
     clearRetryTimers,
     loadYtTrack,
     mountAndAttachYouTubeIframe,
-    scheduleBackgroundPlayRetries,
+    scheduleBackgroundPlayRecovery,
   ]);
 
   // Pause HTML5 audio if switching away from direct audio
@@ -703,7 +699,7 @@ export const GlobalSongPlayer: React.FC = () => {
         if (isSongPlaying) {
           lastPlayRequestAtRef.current = Date.now();
           ytPlayerRef.current.playVideo();
-          scheduleBackgroundPlayRetries(ytPlayerRef.current);
+          scheduleBackgroundPlayRecovery(ytPlayerRef.current, parsedSource);
         } else {
           clearRetryTimers();
           ytPlayerRef.current.pauseVideo();
@@ -736,7 +732,7 @@ export const GlobalSongPlayer: React.FC = () => {
     applyYtSettings,
     clearRetryTimers,
     loadYtTrack,
-    scheduleBackgroundPlayRetries,
+    scheduleBackgroundPlayRecovery,
   ]);
 
   // Apply live YouTube volume / mute / speed changes without reloading video
