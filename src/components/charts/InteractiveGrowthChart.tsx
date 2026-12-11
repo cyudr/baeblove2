@@ -1332,17 +1332,26 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               )}
             </div>
 
-            {/* Row 2: Logged value & Date */}
+            {/* Row 2: Logged value, smoothing/LOESS info & Date */}
             <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
-                Logged: {displayValue(hoveredPoint.value)} ({hoveredPoint.percentile}%)
-              </span>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap shrink-0">
+                  Logged: {displayValue(hoveredPoint.value)} ({hoveredPoint.percentile}%)
+                </span>
+                {hoveredMovingAvg &&
+                  weightProjection &&
+                  weightProjection.smoothingMethod !== 'none' && (
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+                      {weightProjection.smoothingBadgeLabel}: {displayValue(hoveredMovingAvg.val)}
+                    </span>
+                  )}
+              </div>
               <span className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                 {hoveredPoint.date}
               </span>
             </div>
 
-            {/* Row 3: Percentile, Z-score & 14d MA */}
+            {/* Row 3: Percentile & Z-score */}
             <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
               <span className="shrink-0">
                 {hoveredPoint.percentile}th %ile
@@ -1351,14 +1360,6 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               <span className="shrink-0">
                 Z-score: {hoveredPoint.zScore > 0 ? `+${hoveredPoint.zScore}` : hoveredPoint.zScore}
               </span>
-              {hoveredMovingAvg && weightProjection && (
-                <>
-                  <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">|</span>
-                  <span className="text-amber-700 dark:text-amber-400 font-semibold truncate">
-                    {weightProjection.smoothingBadgeLabel}: {displayValue(hoveredMovingAvg.val)}
-                  </span>
-                </>
-              )}
             </div>
           </>
         ) : scrubberState ? (
@@ -1382,7 +1383,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               )}
             </div>
 
-            {/* Row 2: Logged measurement, 14d MA, or Weight Projection */}
+            {/* Row 2: Logged measurement followed by smoothing/LOESS, or Weight Projection */}
             <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
               {scrubberState.nearestMeasurement ? (
                 <>
@@ -1390,11 +1391,13 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                     <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap shrink-0">
                       Logged: {displayValue(scrubberState.nearestMeasurement.val)} ({scrubberState.nearestMeasurement.percentile}%)
                     </span>
-                    {scrubberState.movingAverage && weightProjection && (
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
-                        {weightProjection.smoothingBadgeLabel}: {displayValue(scrubberState.movingAverage.val)}
-                      </span>
-                    )}
+                    {scrubberState.movingAverage &&
+                      weightProjection &&
+                      weightProjection.smoothingMethod !== 'none' && (
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+                          {weightProjection.smoothingBadgeLabel}: {displayValue(scrubberState.movingAverage.val)}
+                        </span>
+                      )}
                   </div>
                   <span className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                     {scrubberState.nearestMeasurement.date}
@@ -1409,15 +1412,17 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                     ±SE: {displayValue(scrubberState.projected.low)}–{displayValue(scrubberState.projected.high)}
                   </span>
                 </>
-              ) : scrubberState.movingAverage && weightProjection ? (
-                <>
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
-                    {weightProjection.smoothingBadgeLabel}: {displayValue(scrubberState.movingAverage.val)} ({scrubberState.movingAverage.percentile}%)
-                  </span>
+              ) : scrubberState.movingAverage &&
+                weightProjection &&
+                weightProjection.smoothingMethod !== 'none' ? (
+                <div className="flex items-center gap-1.5 min-w-0">
                   <span className="text-[10px] text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                     Logged: —
                   </span>
-                </>
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+                    {weightProjection.smoothingBadgeLabel}: {displayValue(scrubberState.movingAverage.val)} ({scrubberState.movingAverage.percentile}%)
+                  </span>
+                </div>
               ) : (
                 <span className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
                   Logged: —
@@ -1440,32 +1445,31 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
           </>
         ) : latest ? (
           <>
-            {/* Row 1: Latest value & active 14d MA anchor */}
+            {/* Row 1: Age & interaction hint */}
             <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
-              <div className="flex items-center gap-1.5 min-w-0 truncate">
-                <span className="font-bold text-stone-900 dark:text-white shrink-0">Latest:</span>
-                <span className="font-mono tabular-nums font-bold text-stone-900 dark:text-white shrink-0">
-                  {displayValue(latest.val)}
-                </span>
-                {metric === 'weight' &&
-                  showProjection &&
-                  weightProjection &&
-                  weightProjection.smoothingMethod !== 'none' && (
-                    <span className="text-[10px] font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400 truncate">
-                      · {weightProjection.smoothingBadgeLabel}: {displayValue(weightProjection.anchorWeightKg)}
-                    </span>
-                  )}
-              </div>
+              <span className="truncate text-[11px]">
+                Age: <strong className="text-stone-900 dark:text-white">{latest.ageLabel}</strong>
+              </span>
               <span className="hidden sm:inline text-[10px] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">
                 Pinch to zoom · Hover or touch to inspect
               </span>
             </div>
 
-            {/* Row 2: Age & Percentile */}
+            {/* Row 2: Latest logged value followed by smoothing/LOESS info & Percentile */}
             <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
-              <span className="truncate text-[11px]">
-                Age: <strong className="text-stone-900 dark:text-white">{latest.ageLabel}</strong>
-              </span>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="inline-flex items-center gap-1 font-bold text-stone-900 dark:text-white whitespace-nowrap shrink-0">
+                  <span>Latest:</span>
+                  <span className="font-mono tabular-nums">{displayValue(latest.val)}</span>
+                </span>
+                {metric === 'weight' &&
+                  weightProjection &&
+                  weightProjection.smoothingMethod !== 'none' && (
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+                      {weightProjection.smoothingBadgeLabel}: {displayValue(weightProjection.anchorWeightKg)}
+                    </span>
+                  )}
+              </div>
               <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-400 shrink-0 whitespace-nowrap">
                 <TrendingUp className="w-3.5 h-3.5" />
                 <span>{latest.percentile}th %ile</span>

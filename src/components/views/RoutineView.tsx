@@ -283,6 +283,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const currentWeightInfo = useMemo<{
     weightKg: number | null;
     rawWeightKg: number | null;
+    smoothingLabel: string | null;
+    date: string | null;
     sourceLabel: string | null;
   }>(() => {
     const timeline = computeSmoothedWeightTimeline(
@@ -294,23 +296,22 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
     if (timeline.latest) {
       const { smoothedWeightKg, rawWeightKg, date } = timeline.latest;
-      const smoothLabel = getGrowthSmoothingBadgeLabel(
-        activeGrowthFormulaConfig.growthSmooth,
-        activeGrowthFormulaConfig.growthDays
-      );
-      const differsFromRaw =
-        activeGrowthFormulaConfig.growthSmooth !== 'none' &&
-        Math.abs(smoothedWeightKg - rawWeightKg) >= 0.005;
-      const sourceLabel =
-        activeGrowthFormulaConfig.growthSmooth === 'none'
-          ? `Latest · ${date}`
-          : differsFromRaw
-            ? `${smoothLabel} · ${date} · Raw ${UnitConverter.formatKgValue(rawWeightKg)} kg`
-            : `${smoothLabel} · ${date}`;
+      const smoothLabel =
+        activeGrowthFormulaConfig.growthSmooth !== 'none'
+          ? getGrowthSmoothingBadgeLabel(
+              activeGrowthFormulaConfig.growthSmooth,
+              activeGrowthFormulaConfig.growthDays
+            )
+          : null;
+      const sourceLabel = smoothLabel
+        ? `${smoothLabel} · ${date}`
+        : `Latest · ${date}`;
 
       return {
         weightKg: smoothedWeightKg,
         rawWeightKg,
+        smoothingLabel: smoothLabel,
+        date,
         sourceLabel,
       };
     }
@@ -319,11 +320,13 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       return {
         weightKg: activeProfile.birthWeightKg,
         rawWeightKg: activeProfile.birthWeightKg,
+        smoothingLabel: null,
+        date: null,
         sourceLabel: 'Birth weight',
       };
     }
 
-    return { weightKg: null, rawWeightKg: null, sourceLabel: null };
+    return { weightKg: null, rawWeightKg: null, smoothingLabel: null, date: null, sourceLabel: null };
   }, [
     profileGrowthRecords,
     activeBabyMeasurements,
@@ -1321,14 +1324,25 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 {currentWeightKg !== null ? (
                   <>
                     <strong className="font-mono text-stone-800 dark:text-stone-200">
-                      {UnitConverter.formatKgValue(currentWeightKg)} kg
+                      {UnitConverter.formatKgValue(currentWeightInfo.rawWeightKg ?? currentWeightKg)} kg
                     </strong>
-                    {currentWeightInfo.sourceLabel && (
+                    {currentWeightInfo.smoothingLabel && (
+                      <span className="font-mono font-semibold text-amber-700 dark:text-amber-400">
+                        {' '}
+                        · {currentWeightInfo.smoothingLabel}: {UnitConverter.formatKgValue(currentWeightKg)} kg
+                      </span>
+                    )}
+                    {currentWeightInfo.date ? (
+                      <span className="text-stone-400 dark:text-stone-500">
+                        {' '}
+                        ({currentWeightInfo.date})
+                      </span>
+                    ) : currentWeightInfo.sourceLabel ? (
                       <span className="text-stone-400 dark:text-stone-500">
                         {' '}
                         ({currentWeightInfo.sourceLabel})
                       </span>
-                    )}
+                    ) : null}
                   </>
                 ) : (
                   <span>No current weight logged yet</span>
@@ -1704,9 +1718,18 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   <div className="text-[10px] uppercase tracking-wider font-semibold text-stone-500 dark:text-stone-400">
                     Current Baby Weight Basis
                   </div>
-                  <div className="text-sm font-bold text-stone-900 dark:text-white mt-0.5">
+                  <div className="text-sm font-bold text-stone-900 dark:text-white mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     {currentWeightKg !== null ? (
-                      <span className="font-mono">{UnitConverter.formatKgValue(currentWeightKg)} kg</span>
+                      <>
+                        <span className="font-mono">
+                          {UnitConverter.formatKgValue(currentWeightInfo.rawWeightKg ?? currentWeightKg)} kg
+                        </span>
+                        {currentWeightInfo.smoothingLabel && (
+                          <span className="text-xs font-mono font-semibold text-amber-700 dark:text-amber-400">
+                            {currentWeightInfo.smoothingLabel}: {UnitConverter.formatKgValue(currentWeightKg)} kg
+                          </span>
+                        )}
+                      </>
                     ) : (
                       <span className="text-stone-500 font-normal">
                         No weight logged yet — log a weight in the Growth tab
@@ -1714,9 +1737,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     )}
                   </div>
                 </div>
-                {currentWeightInfo.sourceLabel && (
+                {(currentWeightInfo.date || currentWeightInfo.sourceLabel) && (
                   <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400">
-                    {currentWeightInfo.sourceLabel}
+                    {currentWeightInfo.date ?? currentWeightInfo.sourceLabel}
                   </span>
                 )}
               </div>

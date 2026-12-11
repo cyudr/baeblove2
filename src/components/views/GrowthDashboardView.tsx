@@ -79,6 +79,7 @@ import {
 import {
   computeSmoothedWeightTimeline,
   computeWeightVelocity,
+  getGrowthSmoothingBadgeLabel,
 } from '../../utils/growthSmoothing';
 import confetti from 'canvas-confetti';
 
@@ -914,6 +915,20 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                       ? UnitConverter.formatWeight(resolvedWeightKg, unitSystem)
                       : '—'}
                   </div>
+                  {activeGrowthFormulaConfig.growthSmooth !== 'none' &&
+                    smoothedWeightTimeline.latest && (
+                      <div className="text-[11px] font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400 mt-0.5 truncate">
+                        {getGrowthSmoothingBadgeLabel(
+                          activeGrowthFormulaConfig.growthSmooth,
+                          activeGrowthFormulaConfig.growthDays
+                        )}
+                        :{' '}
+                        {UnitConverter.formatWeight(
+                          smoothedWeightTimeline.latest.smoothedWeightKg,
+                          unitSystem
+                        )}
+                      </div>
+                    )}
                   <div className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1 truncate">
                     {weightVelocityInfo
                       ? `${weightVelocityInfo.gPerDay >= 0 ? '+' : ''}${weightVelocityInfo.gPerDay} g/day`
@@ -2290,6 +2305,17 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
         })()}
         data={{
           weightKg: resolvedWeightKg,
+          smoothedWeightKg:
+            activeGrowthFormulaConfig.growthSmooth !== 'none'
+              ? smoothedWeightTimeline.latest?.smoothedWeightKg
+              : undefined,
+          smoothingBadgeLabel:
+            activeGrowthFormulaConfig.growthSmooth !== 'none' && smoothedWeightTimeline.latest
+              ? getGrowthSmoothingBadgeLabel(
+                  activeGrowthFormulaConfig.growthSmooth,
+                  activeGrowthFormulaConfig.growthDays
+                )
+              : undefined,
           weightPct: weightPct?.percentile,
           weightVelocityLabel: weightVelocityInfo
             ? `${weightVelocityInfo.gPerDay >= 0 ? '+' : ''}${weightVelocityInfo.gPerDay} g/day`

@@ -17,6 +17,10 @@ import {
   formatAdaptiveAgeFromDays,
   formatAgeFromBirthDate,
 } from '../../utils/ageCalculator';
+import {
+  computeSmoothedWeightTimeline,
+  getGrowthSmoothingBadgeLabel,
+} from '../../utils/growthSmoothing';
 import { InteractiveGrowthChart } from '../charts/InteractiveGrowthChart';
 import { FetalBiometricsChart } from '../charts/FetalBiometricsChart';
 import { GrowthSecondaryCharts } from '../charts/GrowthSecondaryCharts';
@@ -242,6 +246,26 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
       ),
     [filteredGrowth, activeProfile, activeGrowthFormulaConfig.velocityDays]
   );
+
+  const smoothedWeightTimeline = useMemo(
+    () =>
+      computeSmoothedWeightTimeline(
+        filteredGrowth,
+        activeBabyMeasurements,
+        activeProfile,
+        activeGrowthFormulaConfig
+      ),
+    [filteredGrowth, activeBabyMeasurements, activeProfile, activeGrowthFormulaConfig]
+  );
+
+  const smoothingBadgeLabel = getGrowthSmoothingBadgeLabel(
+    activeGrowthFormulaConfig.growthSmooth,
+    activeGrowthFormulaConfig.growthDays
+  );
+  const latestSmoothedWeightKg =
+    activeGrowthFormulaConfig.growthSmooth !== 'none'
+      ? (smoothedWeightTimeline.latest?.smoothedWeightKg ?? null)
+      : null;
 
   // Merge Supabase `growth` table weight/length readings for the active baby profile into the WHO chart
   const mergedBabyMeasurements = useMemo<BabyMeasurement[]>(
@@ -786,6 +810,11 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                   ? UnitConverter.formatWeight(growthInsights.latestWeightKg, unitSystem)
                   : '—'}
               </div>
+              {latestSmoothedWeightKg !== null && (
+                <div className="text-[10px] sm:text-[11px] font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400 mt-0.5 truncate">
+                  {smoothingBadgeLabel}: {UnitConverter.formatWeight(latestSmoothedWeightKg, unitSystem)}
+                </div>
+              )}
               {growthInsights.latestWeightDate && (
                 <div className="text-[10px] text-stone-400 dark:text-stone-500 mt-0.5 truncate">
                   {growthInsights.latestWeightDate}
