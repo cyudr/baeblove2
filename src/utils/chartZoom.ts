@@ -258,3 +258,87 @@ export function formatCompactNumber(val: number, maxDecimals = 1): string {
   const fixed = val.toFixed(maxDecimals);
   return fixed.replace(/\.0+$/, '').replace(/(\.\d*[1-9])0+$/, '$1');
 }
+
+/**
+ * Splits a two-finger pinch into separate horizontal and vertical zoom factors.
+ * Each factor is the ratio initial/current finger separation along that axis
+ * (>1 = fingers closer = zoom out, <1 = spread = zoom in). An axis whose initial
+ * separation is too small relative to the overall pinch (fingers lined up along the
+ * other axis) is left unchanged (factor 1), so a vertical pinch zooms only Y and a
+ * horizontal pinch only X; a diagonal pinch zooms both.
+ */
+export function computePinchAxisFactors(
+  initialDx: number,
+  initialDy: number,
+  currentDx: number,
+  currentDy: number
+): { x: number; y: number } {
+  const MIN_AXIS_PX = 24;
+  const initDist = Math.hypot(initialDx, initialDy);
+  const threshold = Math.max(MIN_AXIS_PX, initDist * 0.34);
+  const ix = Math.abs(initialDx);
+  const iy = Math.abs(initialDy);
+  return {
+    x: ix >= threshold ? ix / Math.max(10, Math.abs(currentDx)) : 1,
+    y: iy >= threshold ? iy / Math.max(10, Math.abs(currentDy)) : 1,
+  };
+}
+
+/**
+ * Zooms a value range around an anchor that stays under the fingers.
+ * `initialRatio` / `currentRatio` are the anchor's position (0..1, from the range's min)
+ * at pinch start and now, so moving the fingers also pans. Span is clamped to
+ * [minSpan, maxSpan] and the range to [domainMin, domainMax].
+ */
+export function zoomRangeAroundAnchor(
+  initialRange: [number, number],
+  factor: number,
+  initialRatio: number,
+  currentRatio: number,
+  limits: { minSpan: number; maxSpan: number; domainMin?: number; domainMax?: number }
+): [number, number] {
+  const [initMin, initMax] = initialRange;
+  const initSpan = Math.max(1e-9, initMax - initMin);
+  const span = Math.max(limits.minSpan, Math.min(limits.maxSpan, initSpan * factor));
+  const anchor = initMin + initialRatio * initSpan;
+  let start = anchor - currentRatio * span;
+  let end = start + span;
+  const lo = limits.domainMin ?? -Infinity;
+  const hi = limits.domainMax ?? Infinity;
+  if (start < lo) {
+    start = lo;
+    end = Math.min(hi, lo + span);
+  }
+  if (end > hi) {
+    end = hi;
+    start = Math.max(lo, hi - span);
+  }
+  return [start, end];
+}
+
+/**
+ * Axis scale for a user-zoomed range: keeps the exact [min, max] bounds (so a pinch is
+ * smooth, with no snapping to round numbers) and places round ticks inside them.
+ */
+export function computeZoomedAxisScale(
+  min: number,
+  max: number,
+  targetTicks = 6
+): NiceAxisScale {
+  const lo = Math.min(min, max);
+  const hi = Math.max(lo + 1e-6, Math.max(min, max));
+  const { step } = computeNiceAxisScale(lo, hi, {
+    targetTicks,
+    paddingRatio: 0,
+    clampMinZero: false,
+    minSpan: 1e-6,
+  });
+  const ticks: number[] = [];
+  const first = Math.ceil((lo - 1e-9) / step) * step;
+  for (let i = 0; i < 50; i++) {
+    const val = Number((first + i * step).toFixed(6));
+    if (val > hi + step * 1e-4) break;
+    ticks.push(val);
+  }
+  return { min: lo, max: hi, step, decimals: getStepDecimals(step), ticks };
+}

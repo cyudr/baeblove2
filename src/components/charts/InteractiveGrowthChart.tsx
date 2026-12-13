@@ -12,9 +12,12 @@ import { getFigureZoomScale, useChartContainerWidth } from '../../hooks/useChart
 import {
   computeAutoZoomRange,
   computeNiceAxisScale,
+  computePinchAxisFactors,
+  zoomRangeAroundAnchor,
   buildNiceTicksWithStep,
   formatCompactNumber,
 } from '../../utils/chartZoom';
+import { useZoomableYScale } from '../../hooks/useZoomableYScale';
 import {
   AgeAxisScaleMode,
   AgeAxisUnit,
@@ -117,6 +120,8 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
   const [metric, setMetric] = useState<MetricType>('weight');
   const [zoomMode, setZoomMode] = useState<GrowthZoomMode>('auto');
   const [customXRange, setCustomXRange] = useState<[number, number] | null>(null);
+  // Vertical pinch zoom: Y range in display units (kg/lb or cm/in); null = auto-fit
+  const [customYRange, setCustomYRange] = useState<[number, number] | null>(null);
   const [timeScaleMode, setTimeScaleMode] = useState<AgeAxisScaleMode>('auto');
   const [showBands, setShowBands] = useState<boolean>(true);
   const [showProjection, setShowProjection] = useState<boolean>(true);
@@ -130,6 +135,10 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     initialDist: number;
     initialMidRatio: number;
     initialRange: [number, number];
+    initialDx: number;
+    initialDy: number;
+    initialMidYRatio: number;
+    initialYRange: [number, number];
   } | null>(null);
   const suppressScrubUntilLiftRef = useRef<boolean>(false);
   const [hoveredPoint, setHoveredPoint] = useState<{
@@ -267,7 +276,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
 
   const [xMinDays, xMaxDays] = customXRange ?? baseXRange;
   currentXRangeRef.current = [xMinDays, xMaxDays];
-  const isCustomZoomed = customXRange !== null;
+  const isCustomZoomed = customXRange !== null || customYRange !== null;
   isCustomZoomedRef.current = isCustomZoomed;
 
   const xSpanDays = Math.max(0.0001, xMaxDays - xMinDays);
@@ -541,7 +550,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
   ]);
 
   // Compute exact, round Y-axis scale in display units so gridlines & tick labels match 100%
-  const yScale = useMemo(() => {
+  const autoYScale = useMemo(() => {
     const visibleDisplayValues: number[] = [];
 
     if (showBands) {
@@ -617,6 +626,9 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     unitSystem,
   ]);
 
+  // A vertical pinch overrides the auto-fitted Y range with the user's range
+  const { yScale, currentYRangeRef, autoYSpanRef } = useZoomableYScale(autoYScale, customYRange);
+
   const scaleX = useCallback(
     (day: number) => {
       const usableW = width - padding.left - padding.right;
@@ -638,6 +650,8 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     (metricVal: number) => scaleYDisplay(toDisplayY(metricVal)),
     [scaleYDisplay, toDisplayY]
   );
+
+  const isInPlotY = (svgY: number) => svgY >= padding.top - 1 && svgY <= height - padding.bottom + 1;
 
   // Convert for imperial display if needed
   const displayValue = useCallback(
@@ -957,6 +971,15 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       return Math.max(0, Math.min(1, (svgX - padding.left) / usableW));
     };
 
+    const usableH = height - padding.top - padding.bottom;
+    // 0 = bottom of the plot (Y min), 1 = top (Y max)
+    const clientYToPlotRatio = (clientY: number): number => {
+      const rect = svg.getBoundingClientRect();
+      if (rect.height <= 0) return 0.5;
+      const svgY = ((clientY - rect.top) / rect.height) * height;
+      return Math.max(0, Math.min(1, (height - padding.bottom - svgY) / usableH));
+    };
+
     const clampRange = (start: number, span: number): [number, number] => {
       const clampedSpan = Math.max(MIN_PINCH_SPAN_DAYS, Math.min(DOMAIN_MAX_DAYS, span));
       let nextMin = start;
@@ -983,6 +1006,10 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
           initialDist: Math.max(10, dist),
           initialMidRatio: clientXToPlotRatio(midClientX),
           initialRange: currentXRangeRef.current,
+          initialDx: t1.clientX - t0.clientX,
+          initialDy: t1.clientY - t0.clientY,
+          initialMidYRatio: clientYToPlotRatio((t0.clientY + t1.clientY) / 2),
+          initialYRange: currentYRangeRef.current,
         };
         suppressScrubUntilLiftRef.current = true;
         setScrubberState(null);
@@ -995,22 +1022,37 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
         e.preventDefault();
         const t0 = e.touches[0];
         const t1 = e.touches[1];
-        const currentDist = Math.max(
-          10,
-          Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY)
-        );
         const currentMidRatio = clientXToPlotRatio((t0.clientX + t1.clientX) / 2);
-        const { initialDist, initialMidRatio, initialRange } = pinchStateRef.current;
-        const [initMin, initMax] = initialRange;
+        const pinch = pinchStateRef.current;
+        const [initMin, initMax] = pinch.initialRange;
         const initSpan = Math.max(MIN_PINCH_SPAN_DAYS, initMax - initMin);
 
-        // Spread fingers apart -> zoom in (smaller span); pinch together -> zoom out (larger span)
-        const scale = initialDist / currentDist;
-        const nextSpan = Math.max(MIN_PINCH_SPAN_DAYS, Math.min(DOMAIN_MAX_DAYS, initSpan * scale));
-        const anchorDay = initMin + initialMidRatio * initSpan;
+        // Spread fingers apart -> zoom in (smaller span); pinch together -> zoom out (larger span).
+        // Horizontal finger spread zooms the age axis, vertical spread zooms the value axis.
+        const factors = computePinchAxisFactors(
+          pinch.initialDx,
+          pinch.initialDy,
+          t1.clientX - t0.clientX,
+          t1.clientY - t0.clientY
+        );
+        const nextSpan = Math.max(MIN_PINCH_SPAN_DAYS, Math.min(DOMAIN_MAX_DAYS, initSpan * factors.x));
+        const anchorDay = initMin + pinch.initialMidRatio * initSpan;
         const nextRange = clampRange(anchorDay - currentMidRatio * nextSpan, nextSpan);
 
         setCustomXRange(nextRange);
+
+        if (factors.y !== 1) {
+          const autoSpan = autoYSpanRef.current;
+          setCustomYRange(
+            zoomRangeAroundAnchor(
+              pinch.initialYRange,
+              factors.y,
+              pinch.initialMidYRatio,
+              clientYToPlotRatio((t0.clientY + t1.clientY) / 2),
+              { minSpan: autoSpan * 0.05, maxSpan: autoSpan * 4, domainMin: 0 }
+            )
+          );
+        }
       }
     };
 
@@ -1073,13 +1115,14 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       svg.removeEventListener('touchcancel', onTouchEnd);
       svg.removeEventListener('wheel', onWheel);
     };
-  }, [width, padding.left, padding.right]);
+  }, [width, height, padding.left, padding.right, padding.top, padding.bottom]);
 
   useEffect(() => {
     setScrubberState(null);
     setHoveredPoint(null);
     setCustomXRange(null);
-  }, [metric, zoomMode, timeScaleMode, profile.id]);
+    setCustomYRange(null);
+  }, [metric, zoomMode, timeScaleMode, profile.id, unitSystem]);
 
   const rangeSummaryLabel = useMemo(() => {
     const minU = daysToAgeUnit(xMinDays, effectiveUnit);
@@ -1227,6 +1270,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               onClick={() => {
                 setZoomMode('auto');
                 setCustomXRange(null);
+                setCustomYRange(null);
               }}
               title="Auto-zoom to 200% of current available data time range"
               className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
@@ -1241,6 +1285,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               onClick={() => {
                 setZoomMode(12);
                 setCustomXRange(null);
+                setCustomYRange(null);
               }}
               className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                 !isCustomZoomed && zoomMode === 12
@@ -1254,6 +1299,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               onClick={() => {
                 setZoomMode(24);
                 setCustomXRange(null);
+                setCustomYRange(null);
               }}
               className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                 !isCustomZoomed && zoomMode === 24
@@ -1267,6 +1313,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               onClick={() => {
                 setZoomMode(36);
                 setCustomXRange(null);
+                setCustomYRange(null);
               }}
               className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                 !isCustomZoomed && zoomMode === 36
@@ -1281,7 +1328,10 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
           {isCustomZoomed && (
             <button
               type="button"
-              onClick={() => setCustomXRange(null)}
+              onClick={() => {
+                setCustomXRange(null);
+                setCustomYRange(null);
+              }}
               title="Reset pinch zoom back to selected range"
               className="px-2.5 py-1.5 text-xs font-semibold rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors cursor-pointer shadow-2xs"
             >
@@ -1734,28 +1784,34 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                 />
               </g>
 
-              {/* End of curve labels (97th, 50th, 3rd) */}
-              <text
-                x={width - padding.right + 4}
-                y={scaleY(curve[curve.length - 1].p97) + 3}
-                className="text-[9px] fill-stone-400 dark:fill-stone-400 font-sans font-medium"
-              >
-                97th
-              </text>
-              <text
-                x={width - padding.right + 4}
-                y={scaleY(curve[curve.length - 1].p50) + 3}
-                className="text-[9px] fill-emerald-800 dark:fill-emerald-400 font-sans font-semibold"
-              >
-                50th
-              </text>
-              <text
-                x={width - padding.right + 4}
-                y={scaleY(curve[curve.length - 1].p3) + 3}
-                className="text-[9px] fill-stone-400 dark:fill-stone-400 font-sans font-medium"
-              >
-                3rd
-              </text>
+              {/* End of curve labels (97th, 50th, 3rd); hidden when a vertical pinch moves the curve out of view */}
+              {isInPlotY(scaleY(curve[curve.length - 1].p97)) && (
+                <text
+                  x={width - padding.right + 4}
+                  y={scaleY(curve[curve.length - 1].p97) + 3}
+                  className="text-[9px] fill-stone-400 dark:fill-stone-400 font-sans font-medium"
+                >
+                  97th
+                </text>
+              )}
+              {isInPlotY(scaleY(curve[curve.length - 1].p50)) && (
+                <text
+                  x={width - padding.right + 4}
+                  y={scaleY(curve[curve.length - 1].p50) + 3}
+                  className="text-[9px] fill-emerald-800 dark:fill-emerald-400 font-sans font-semibold"
+                >
+                  50th
+                </text>
+              )}
+              {isInPlotY(scaleY(curve[curve.length - 1].p3)) && (
+                <text
+                  x={width - padding.right + 4}
+                  y={scaleY(curve[curve.length - 1].p3) + 3}
+                  className="text-[9px] fill-stone-400 dark:fill-stone-400 font-sans font-medium"
+                >
+                  3rd
+                </text>
+              )}
             </>
           )}
 
