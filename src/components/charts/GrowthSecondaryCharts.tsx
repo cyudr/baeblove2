@@ -1333,12 +1333,12 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
                   {/* Raw logged value: "x" marker, no outline */}
                   <path
                     d={(() => {
-                      const h = isHovered ? 3.8 : 2.6;
+                      const h = isHovered ? 2.8 : 1.9;
                       return `M ${p.x - h} ${p.y - h} L ${p.x + h} ${p.y + h} M ${p.x - h} ${p.y + h} L ${p.x + h} ${p.y - h}`;
                     })()}
                     fill="none"
                     stroke={strokeHex}
-                    strokeWidth={isHovered ? 1.9 : 1.5}
+                    strokeWidth={isHovered ? 1.6 : 1.25}
                     strokeLinecap="round"
                   />
                 </g>
@@ -2321,12 +2321,12 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
                   {/* Raw logged value: "x" marker, no outline */}
                   <path
                     d={(() => {
-                      const h = isHovered ? 3.8 : 2.6;
+                      const h = isHovered ? 2.8 : 1.9;
                       return `M ${p.x - h} ${p.y - h} L ${p.x + h} ${p.y + h} M ${p.x - h} ${p.y + h} L ${p.x + h} ${p.y - h}`;
                     })()}
                     fill="none"
                     stroke={strokeHex}
-                    strokeWidth={isHovered ? 1.9 : 1.5}
+                    strokeWidth={isHovered ? 1.6 : 1.25}
                     strokeLinecap="round"
                   />
                 </g>
