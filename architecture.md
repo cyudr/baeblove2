@@ -288,7 +288,7 @@ Rule: a component never hard-codes a threshold, default or table name; it reads 
 
 - **Growth smoothing** (`utils/growthSmoothing.ts`): merges birth weight, checkups and daily weigh-ins; converts to WHO 2006 LMS z-scores; smooths with `moving_average`, `loess` (Cleveland 1979 tricube), `ewma`, or `none` over `growthDays`; converts back to kg. Velocity (g/day) over `velocityDays`.
 - **Weight projection** (`InteractiveGrowthChart`): Cole (1995) conditional projection anchored on the smoothed weight, with empirical-Bayes shrinkage (`APP_CONFIG.clinical.weightProjection`).
-- **Milk targets & rhythm** (`utils/careInterpreter.ts`): daily target = smoothed weight × `minMlPerKg..maxMlPerKg` (from day 6); feeds within 60 min merge into one session; next-feed time blends recent rhythm with the formula.
+- **Milk targets & rhythm** (`utils/careInterpreter.ts`): daily target = smoothed weight × `minMlPerKg..maxMlPerKg` (from day 6); feeds within 30 min (`feeding.sessionMergeGapMin`, was 60 before PR #5) merge into one session; next-feed time blends recent rhythm with the formula.
 - **Other interpretation:** temperature bands (low < 36.0, normal ≤ 37.4, fever ≥ 38.0 °C), BMI, diaper hydration (≥ 6 wet/day), breast-milk freshness (CDC/AAP shelf lives, two selectable formulas), fetal biometry (Hadlock), ACOG count-to-10 kicks.
 
 ### 8.5 Security

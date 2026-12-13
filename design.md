@@ -76,7 +76,7 @@ Short functional specs. Thresholds and defaults are in `src/appConfig.ts` (named
 
 ### 3.3 Routine (`RoutineView`)
 - Date selector, quick log bar, milk-prep calculator, add-to-alarm.
-- **Intake vs target bar:** smoothed weight × 150–200 mL/kg/day, 6 feeds, from day 6 (`feeding.defaultMilkFormula`); per-profile overrides saved to the DB with **Save** / **Reset defaults**. Feeds within 60 min merge into one session.
+- **Intake vs target bar:** smoothed weight × 150–200 mL/kg/day, 6 feeds, from day 6 (`feeding.defaultMilkFormula`); per-profile overrides saved to the DB with **Save** / **Reset defaults**. Feeds within 30 min (`feeding.sessionMergeGapMin`) merge into one session; the same gap is the minimum interval used by next-feed prediction. (Changed from 60 min in PR #5.)
 - **Milk prep reference:** editable scoop table (`feeding.milkPrep.standardScoopRows`).
 - **Charts:** milk intake (stacked EBM/formula, weekly/monthly box plots), diaper output (with ≥ 6 wet/day benchmark), feed vs diaper interval comparison.
 - Foldable routine log (last 5), with filter, edit (checkbox confirmation) and delete.
