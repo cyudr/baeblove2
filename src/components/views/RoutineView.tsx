@@ -64,23 +64,12 @@ import {
   AlarmClock,
   Beaker,
 } from 'lucide-react';
+import {
+  getLocalTodayDateStr as getCurrentDateStr,
+  getLocalNowTimeStr as getCurrentTimeStr,
+} from '../../utils/ageCalculator';
 
 const DIAPER_PRESETS = APP_CONFIG.diaper.presets;
-
-function getCurrentDateStr(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function getCurrentTimeStr(): string {
-  const now = new Date();
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  return `${hh}:${mm}`;
-}
 
 interface RoutineViewProps {
   initialEditRecord?: RoutineRecord | null;
