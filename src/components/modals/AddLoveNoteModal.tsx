@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
-import { X, Heart, Sparkles, Send } from 'lucide-react';
+import { X, Heart } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
 

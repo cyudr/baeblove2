@@ -74,7 +74,6 @@ import {
   computeExactAgeFromBirth,
   formatAdaptiveAgeFromDays,
   getLocalTodayDateStr,
-  parseCalendarDateUTC,
 } from '../../utils/ageCalculator';
 import {
   computeSmoothedWeightTimeline,

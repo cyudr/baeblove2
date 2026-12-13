@@ -15,7 +15,6 @@ import {
   getDiaperBadgeClass,
   getDiaperLoadBadgeClass,
   getFeedingMethodBadgeClass,
-  getGrowthRecordDate,
   getRoutineRecordDate,
   getStoolBadgeClass,
   interpretRoutineTable,

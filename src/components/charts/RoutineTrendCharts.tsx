@@ -54,16 +54,6 @@ function formatNum(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
-function computeNiceHoursAxisMax(rawMax: number): number {
-  const safe = Math.max(3, rawMax);
-  if (safe <= 6) return 6;
-  if (safe <= 9) return 9;
-  if (safe <= 12) return 12;
-  if (safe <= 15) return 15;
-  if (safe <= 18) return 18;
-  return 24;
-}
-
 function formatHoursHm(hours: number): string {
   const totalMin = Math.max(0, Math.round(hours * 60));
   const h = Math.floor(totalMin / 60);

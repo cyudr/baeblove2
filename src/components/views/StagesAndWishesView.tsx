@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
-  FETAL_STAGES_DATA,
   BABY_MONTH_STAGES,
   ALL_BABY_WEEKS,
   getBabyWeekStage,
@@ -31,7 +30,6 @@ import {
   ChevronRight,
   Clock,
   CheckCircle2,
-  Sliders,
   ShieldCheck,
   Utensils,
 } from 'lucide-react';

@@ -1,5 +1,5 @@
 import { APP_CONFIG } from '../appConfig';
-import { FormulaSettings, FetalFormulaId, CustomFormulaConfig } from '../types';
+import { FormulaSettings, FetalFormulaId } from '../types';
 
 export interface FormulaDocumentation {
   id: FetalFormulaId;

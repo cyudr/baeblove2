@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ChildProfile, Gender } from '../../types';
-import { X, Sparkles, Baby, Heart, ShieldCheck, Calendar, ArrowRight } from 'lucide-react';
-import { UnitConverter } from '../../data/growthStandards';
+import { X, Sparkles, Baby, Calendar, ArrowRight } from 'lucide-react';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
 
 interface GraduateFetalModalProps {
