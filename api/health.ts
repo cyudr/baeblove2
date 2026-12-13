@@ -1,3 +1,4 @@
+import { checkSitePassword } from './_siteAuth.ts';
 import { ThinkingLevel } from '@google/genai';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
@@ -40,6 +41,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       res.setHeader('Allow', 'GET, OPTIONS');
       res.statusCode = 204;
       res.end();
+      return;
+    }
+
+    // Require the site password before doing anything that spends Gemini quota.
+    const siteAuth = checkSitePassword(req);
+    if (!siteAuth.ok) {
+      res.setHeader('Cache-Control', 'no-store');
+      sendJson(res, siteAuth.status, { status: 'error', error: siteAuth.error });
       return;
     }
 

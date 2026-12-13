@@ -18,12 +18,13 @@ export function isPasswordProtectionEnabled(): boolean {
     rawToggle = __BAEPASS_KEY__;
   }
 
-  // 2. Check import.meta.env
-  if (!rawToggle && typeof import.meta !== 'undefined' && import.meta.env) {
-    rawToggle =
-      import.meta.env.baepass_Key ||
-      import.meta.env.VITE_baepass_Key ||
-      (import.meta.env as Record<string, string>)['baepass_Key'];
+  // 2. Check import.meta.env.
+  // SECURITY: only ever read named properties (import.meta.env.NAME). Touching the
+  // whole import.meta.env object (Object.entries, bracket access, truthiness check)
+  // makes Vite inline EVERY VITE_* variable into the public bundle, including
+  // server-only secrets such as VITE_GEMINI_KEY / VITE_GEMINI_KEY_FREE.
+  if (!rawToggle) {
+    rawToggle = import.meta.env.baepass_Key || import.meta.env.VITE_baepass_Key;
   }
 
   const normalized = String(rawToggle ?? '0').trim().toLowerCase();
@@ -40,19 +41,10 @@ function stripWrappingQuotes(value: string): string {
 export function getConfiguredPasswords(): string[] {
   const passwords: string[] = [];
 
-  // Check __BAE_KEYS__ injected by vite.config.ts
+  // Check __BAE_KEYS__ injected by vite.config.ts (collects bae_Key* and VITE_bae_Key*).
+  // Do NOT iterate import.meta.env here: that would leak every VITE_* secret into the bundle.
   if (typeof __BAE_KEYS__ === 'object' && __BAE_KEYS__ !== null) {
     for (const [key, val] of Object.entries(__BAE_KEYS__)) {
-      if (key.startsWith('bae_Key') && typeof val === 'string') {
-        const cleaned = stripWrappingQuotes(val);
-        if (cleaned.length > 0) passwords.push(cleaned);
-      }
-    }
-  }
-
-  // Also inspect import.meta.env for any bae_Key* or VITE_bae_Key*
-  if (typeof import.meta !== 'undefined' && import.meta.env) {
-    for (const [key, val] of Object.entries(import.meta.env)) {
       if ((key.startsWith('bae_Key') || key.startsWith('VITE_bae_Key')) && typeof val === 'string') {
         const cleaned = stripWrappingQuotes(val);
         if (cleaned.length > 0) passwords.push(cleaned);
