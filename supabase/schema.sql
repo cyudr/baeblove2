@@ -194,6 +194,40 @@ alter table public.alarms add column if not exists last_triggered_at timestamptz
 create index if not exists alarms_profile_id_idx on public.alarms (profile_id);
 
 -- ============================================================================
+-- Columns the app already reads/writes that older versions of this file never created:
+--   songs.volume, alarms."alarmVolume", "appConfig"."growthSmooth" / "growthDays" / "velocityDays".
+-- Safe to re-run on a live database:
+--   * a column is added only if no spelling of it exists yet (the app also accepts the
+--     lowercase / snake_case spellings, so an existing variant is left alone, not duplicated);
+--   * columns are nullable with no default, so existing rows are not rewritten and the app
+--     keeps using its own defaults (APP_CONFIG) for empty values.
+-- ============================================================================
+do $$
+declare
+  spec record;
+begin
+  for spec in
+    select * from (values
+      ('songs',     'volume',       'smallint', array['volume', 'songvolume', 'song_volume']),
+      ('alarms',    'alarmVolume',  'smallint', array['alarmvolume', 'alarm_volume']),
+      ('appConfig', 'growthSmooth', 'varchar',  array['growthsmooth', 'growth_smooth']),
+      ('appConfig', 'growthDays',   'smallint', array['growthdays', 'growth_days']),
+      ('appConfig', 'velocityDays', 'smallint', array['velocitydays', 'velocity_days'])
+    ) as t(tbl, col, coltype, variants)
+  loop
+    if not exists (
+      select 1
+      from information_schema.columns c
+      where c.table_schema = 'public'
+        and c.table_name = spec.tbl
+        and lower(c.column_name) = any (spec.variants)
+    ) then
+      execute format('alter table public.%I add column %I %s', spec.tbl, spec.col, spec.coltype);
+    end if;
+  end loop;
+end $$;
+
+-- ============================================================================
 -- Universal Grants, Default Privileges, Realtime & RLS for ALL Current & Future Tables
 -- ============================================================================
 -- 1. Ensure future tables & sequences created in public automatically grant access to anon/authenticated
@@ -264,4 +298,5 @@ revoke all on function public.sync_app_table_access() from public, anon, authent
 -- 3. Apply immediately to all existing tables (appConfig, ebmStore, entries, growth, notes, nursing, routine, songs, etc.)
 select public.sync_app_table_access();
 
-
+-- Make PostgREST (Supabase API) pick up any newly added columns right away
+notify pgrst, 'reload schema';
