@@ -9,6 +9,7 @@ import {
   type WeeklySpanOption,
 } from '../../appConfig';
 import { parseCalendarDateUTC } from '../../utils/ageCalculator';
+import { computeNiceAxisScale, formatCompactNumber } from '../../utils/chartZoom';
 import { useApp } from '../../context/AppContext';
 import { getFigureZoomScale, useChartContainerWidth } from '../../hooks/useChartContainerWidth';
 
@@ -76,14 +77,27 @@ function getMonthKey(ymd: string): { key: string; label: string } {
   };
 }
 
-function computeNiceAxisMax(rawMax: number, minFloor: number): number {
-  const safe = Math.max(minFloor, rawMax);
-  if (safe <= 20) return Math.ceil(safe / 5) * 5;
-  if (safe <= 60) return Math.ceil(safe / 10) * 10;
-  if (safe <= 150) return Math.ceil(safe / 30) * 30;
-  if (safe <= 500) return Math.ceil(safe / 100) * 100;
-  if (safe <= 1500) return Math.ceil(safe / 200) * 200;
-  return Math.ceil(safe / 500) * 500;
+type TrendMetricMode = 'expression' | 'duration';
+
+function hasBucketMetricData(
+  bucket: AggregatedBreastfeedingBucket,
+  mode: TrendMetricMode
+): boolean {
+  if (mode === 'expression') {
+    return bucket.totalMl > 0 || bucket.expressionSessions > 0;
+  }
+  return (
+    bucket.latchDurationMin + bucket.expressionDurationMin > 0 ||
+    bucket.latchSessions + bucket.expressionSessions > 0
+  );
+}
+
+function estimateYAxisWidth(ticks: number[], suffix: string, decimals: number): number {
+  const maxLabelLen = ticks.reduce((maxLen, val) => {
+    const label = `${formatCompactNumber(val, decimals)}${suffix}`;
+    return Math.max(maxLen, label.length);
+  }, 2);
+  return Math.max(38, Math.ceil(maxLabelLen * 6.5) + 14);
 }
 
 interface AggregatedBreastfeedingBucket {
@@ -238,14 +252,22 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
     return { recommended: 'Alternate', lastSide: 'Both', lastTime: latestLatch.time };
   }, [sessions]);
 
-  // Shared aggregator builder
+  // Shared aggregator builder with X-axis auto-scaling to active data span
   const buildBuckets = useMemo(() => {
     return (
+      metricMode: TrendMetricMode,
       granularity: RoutineChartGranularity,
       dailySpan: DailySpanOption,
       weeklySpan: WeeklySpanOption,
       monthlySpan: MonthlySpanOption
     ): AggregatedBreastfeedingBucket[] => {
+      const relevantSessions =
+        metricMode === 'expression'
+          ? sessions.filter((s) => s.sessionType === 'expression')
+          : sessions;
+
+      if (relevantSessions.length === 0) return [];
+
       const dayMap = new Map<string, AggregatedBreastfeedingBucket>();
 
       const ensureBucket = (key: string, label: string, subLabel: string) => {
@@ -274,16 +296,18 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
       };
 
       if (granularity === 'daily') {
+        const sortedDates = relevantSessions.map((s) => s.date).sort();
+        const latestSessionDate = sortedDates[sortedDates.length - 1];
+        const anchorEndDate = latestSessionDate > todayStr ? latestSessionDate : todayStr;
+
         const spanDays =
           dailySpan === 'all'
             ? (() => {
-                if (sessions.length === 0) return 7;
-                const dates = sessions.map((s) => s.date).sort();
-                const earliest = parseCalendarDateUTC(dates[0]);
-                const latest = parseCalendarDateUTC(todayStr);
+                const earliest = parseCalendarDateUTC(sortedDates[0]);
+                const latest = parseCalendarDateUTC(anchorEndDate);
                 if (earliest === null || latest === null) return Number(bfSpanDefaults.daily) || 14;
                 return Math.max(
-                  7,
+                  1,
                   Math.min(
                     bfSpanDefaults.maxAllDailyDays,
                     Math.round((latest - earliest) / APP_CONFIG.calendar.msPerDay) + 1
@@ -293,11 +317,11 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
             : dailySpan;
 
         for (let i = spanDays - 1; i >= 0; i--) {
-          const ymd = shiftLocalYMD(todayStr, -i);
+          const ymd = shiftLocalYMD(anchorEndDate, -i);
           ensureBucket(ymd, formatShortDateAxis(ymd), formatDayLabel(ymd, todayStr));
         }
 
-        for (const s of sessions) {
+        for (const s of relevantSessions) {
           const bucket = dayMap.get(s.date);
           if (!bucket) continue;
           if (s.sessionType === 'expression') {
@@ -335,12 +359,24 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
             }
           }
         }
-        return Array.from(dayMap.values());
+
+        // Auto-scale X-axis bounds to the active data range within the selected span
+        const allDays = Array.from(dayMap.values());
+        let firstActiveIdx = -1;
+        let lastActiveIdx = -1;
+        for (let i = 0; i < allDays.length; i++) {
+          if (hasBucketMetricData(allDays[i], metricMode)) {
+            if (firstActiveIdx === -1) firstActiveIdx = i;
+            lastActiveIdx = i;
+          }
+        }
+        if (firstActiveIdx === -1) return [];
+        return allDays.slice(firstActiveIdx, lastActiveIdx + 1);
       }
 
       // Weekly or Monthly grouping
       const bucketDaysMap = new Map<string, Set<string>>();
-      for (const s of sessions) {
+      for (const s of relevantSessions) {
         const meta = granularity === 'weekly' ? getIsoWeekKey(s.date) : getMonthKey(s.date);
         const bucket = ensureBucket(meta.key, meta.label, meta.key);
         let dateSet = bucketDaysMap.get(meta.key);
@@ -363,7 +399,9 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
         }
       }
 
-      const sorted = Array.from(dayMap.values()).sort((a, b) => a.key.localeCompare(b.key));
+      const sorted = Array.from(dayMap.values())
+        .filter((b) => hasBucketMetricData(b, metricMode))
+        .sort((a, b) => a.key.localeCompare(b.key));
       for (const b of sorted) {
         b.daysInBucket = Math.max(1, bucketDaysMap.get(b.key)?.size ?? 1);
       }
@@ -379,32 +417,55 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
 
       return sorted.slice(-Math.max(1, limit));
     };
-  }, [sessions, todayStr]);
+  }, [sessions, todayStr, bfSpanDefaults.daily, bfSpanDefaults.maxAllDailyDays]);
 
   const volBuckets = useMemo(
-    () => buildBuckets(volGranularity, volDailySpan, volWeeklySpan, volMonthlySpan),
+    () => buildBuckets('expression', volGranularity, volDailySpan, volWeeklySpan, volMonthlySpan),
     [buildBuckets, volGranularity, volDailySpan, volWeeklySpan, volMonthlySpan]
   );
 
   const durBuckets = useMemo(
-    () => buildBuckets(durGranularity, durDailySpan, durWeeklySpan, durMonthlySpan),
+    () => buildBuckets('duration', durGranularity, durDailySpan, durWeeklySpan, durMonthlySpan),
     [buildBuckets, durGranularity, durDailySpan, durWeeklySpan, durMonthlySpan]
   );
 
-  // Chart geometry helpers
-  const volMax = useMemo(() => {
+  // Auto-scaled Y axes driven by actual plotted data
+  const volScale = useMemo(() => {
     const dataMax = Math.max(0, ...volBuckets.map((b) => b.totalMl));
-    const goalRef = volGranularity === 'daily' ? schedule.dailyVolumeTargetMl : 0;
-    return computeNiceAxisMax(Math.max(dataMax, goalRef), 200);
+    const goalTarget =
+      volGranularity === 'daily' && schedule.dailyVolumeTargetMl > 0
+        ? schedule.dailyVolumeTargetMl
+        : 0;
+    // Include daily goal only when data is empty or already near/above the target (within 15%)
+    const effectiveMax =
+      dataMax <= 0
+        ? goalTarget || 100
+        : goalTarget > 0 && dataMax >= goalTarget * 0.85 && dataMax < goalTarget
+          ? goalTarget
+          : dataMax;
+    return computeNiceAxisScale(0, effectiveMax, {
+      targetTicks: 5,
+      paddingRatio: 0.12,
+      clampMinZero: true,
+      minSpan: 10,
+    });
   }, [volBuckets, volGranularity, schedule.dailyVolumeTargetMl]);
 
-  const durMax = useMemo(() => {
+  const durScale = useMemo(() => {
     const dataMax = Math.max(
       0,
       ...durBuckets.map((b) => b.latchDurationMin + b.expressionDurationMin)
     );
-    return computeNiceAxisMax(dataMax, 60);
+    return computeNiceAxisScale(0, dataMax > 0 ? dataMax : 30, {
+      targetTicks: 5,
+      paddingRatio: 0.12,
+      clampMinZero: true,
+      minSpan: 5,
+    });
   }, [durBuckets]);
+
+  const volMax = Math.max(1, volScale.max);
+  const durMax = Math.max(1, durScale.max);
 
   const dailyGoalPct =
     schedule.dailyVolumeTargetMl > 0
@@ -506,30 +567,34 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
     </div>
   );
 
-  // Pinned Y-axis + horizontally scrollable plot geometry (matching Routine trend charts)
-  const yAxisW = 42;
+  // Pinned auto-sized Y-axis + container-fitted auto-scaled X-axis plot geometry
+  const volYAxisW = useMemo(
+    () => estimateYAxisWidth(volScale.ticks, '', volScale.decimals),
+    [volScale.ticks, volScale.decimals]
+  );
+  const durYAxisW = useMemo(
+    () => estimateYAxisWidth(durScale.ticks, 'm', durScale.decimals),
+    [durScale.ticks, durScale.decimals]
+  );
   const svgH = Math.round(bfChartCfg.baseHeightPx * figureScale);
-  const padL = 6;
-  const padR = 10;
+  const padL = 8;
+  const padR = 12;
   const padT = 14;
   const padB = 30;
   const plotH = Math.max(80, svgH - padT - padB);
+  const minAutoColPx = 8;
 
-  const volMinColPx =
-    volGranularity === 'daily' ? bfChartCfg.dailyMinColPx : bfChartCfg.periodMinColPx;
   const volSvgW = Math.max(
     bfChartCfg.minWidthPx,
     measuredVolW,
-    padL + padR + volBuckets.length * volMinColPx
+    padL + padR + volBuckets.length * minAutoColPx
   );
   const volPlotW = Math.max(120, volSvgW - padL - padR);
 
-  const durMinColPx =
-    durGranularity === 'daily' ? bfChartCfg.dailyMinColPx : bfChartCfg.periodMinColPx;
   const durSvgW = Math.max(
     bfChartCfg.minWidthPx,
     measuredDurW,
-    padL + padR + durBuckets.length * durMinColPx
+    padL + padR + durBuckets.length * minAutoColPx
   );
   const durPlotW = Math.max(120, durSvgW - padL - padR);
 
@@ -546,8 +611,6 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
       el.scrollLeft = el.scrollWidth;
     }
   }, [durGranularity, durBuckets.length, durSvgW]);
-
-  const yTicks = (maxVal: number) => [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(maxVal * t));
 
   const activeVolBucket = useMemo(() => {
     if (hoveredVolIdx !== null && volBuckets[hoveredVolIdx]) return volBuckets[hoveredVolIdx];
@@ -780,46 +843,48 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
 
             {volBuckets.length === 0 ? (
               <div className="h-44 flex items-center justify-center text-xs text-stone-400 dark:text-stone-500">
-                Log expression sessions to view volume trends.
+                {sessions.some((s) => s.sessionType === 'expression')
+                  ? 'No expression sessions in the selected range.'
+                  : 'Log expression sessions to view volume trends.'}
               </div>
             ) : (
               <div className="relative w-full min-w-0">
-                {/* Pinned Y-axis + Horizontally scrollable plot (matching Routine charts) */}
+                {/* Pinned auto-scaled Y-axis + container-fitted X-axis plot */}
                 <div className="w-full flex items-start">
                   <svg
-                    width={yAxisW}
+                    width={volYAxisW}
                     height={svgH}
-                    viewBox={`0 0 ${yAxisW} ${svgH}`}
+                    viewBox={`0 0 ${volYAxisW} ${svgH}`}
                     className="shrink-0 block select-none"
                     aria-hidden="true"
                   >
                     <line
-                      x1={yAxisW - 0.5}
-                      x2={yAxisW - 0.5}
+                      x1={volYAxisW - 0.5}
+                      x2={volYAxisW - 0.5}
                       y1={padT}
                       y2={padT + plotH}
                       className="stroke-stone-200 dark:stroke-stone-800"
                       strokeWidth={1}
                     />
-                    {yTicks(volMax).map((val) => {
+                    {volScale.ticks.map((val) => {
                       const y = padT + plotH - (val / volMax) * plotH;
                       return (
                         <g key={`vol-y-${val}`}>
                           <line
-                            x1={yAxisW - 4}
-                            x2={yAxisW}
+                            x1={volYAxisW - 4}
+                            x2={volYAxisW}
                             y1={y}
                             y2={y}
                             className="stroke-stone-300 dark:stroke-stone-700"
                             strokeWidth={1}
                           />
                           <text
-                            x={yAxisW - 6}
+                            x={volYAxisW - 6}
                             y={y + 3.5}
                             textAnchor="end"
                             className="fill-stone-400 dark:fill-stone-500 text-[10px] font-mono tabular-nums"
                           >
-                            {val}
+                            {formatCompactNumber(val, volScale.decimals)}
                           </text>
                         </g>
                       );
@@ -836,7 +901,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                       aria-label="Expression volume trend chart"
                     >
                       {/* Horizontal gridlines synced with pinned Y-axis */}
-                      {yTicks(volMax).map((val) => {
+                      {volScale.ticks.map((val) => {
                         const y = padT + plotH - (val / volMax) * plotH;
                         return (
                           <line
@@ -869,7 +934,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                       {/* Bars */}
                       {volBuckets.map((b, idx) => {
                         const slotW = volPlotW / Math.max(1, volBuckets.length);
-                        const barW = Math.min(28, Math.max(12, slotW * 0.56));
+                        const barW = Math.min(36, Math.max(4, slotW * 0.58));
                         const cx = padL + idx * slotW + slotW / 2;
                         const x = cx - barW / 2;
 
@@ -882,8 +947,12 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                           1,
                           Math.ceil(bfChartCfg.minLabelPx / Math.max(1, slotW))
                         );
+                        const lastIdx = volBuckets.length - 1;
                         const showLabel =
-                          idx === 0 || idx === volBuckets.length - 1 || idx % volLabelStride === 0;
+                          idx === 0 ||
+                          idx === lastIdx ||
+                          (idx % volLabelStride === 0 &&
+                            (lastIdx - idx) * slotW >= bfChartCfg.minLabelPx * 0.85);
 
                         const isHovered = hoveredVolIdx === idx;
                         const isFocused =
@@ -1137,46 +1206,48 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
 
             {durBuckets.length === 0 ? (
               <div className="h-44 flex items-center justify-center text-xs text-stone-400 dark:text-stone-500">
-                Log latching or expression sessions to view duration trends.
+                {sessions.length > 0
+                  ? 'No latching or expression sessions in the selected range.'
+                  : 'Log latching or expression sessions to view duration trends.'}
               </div>
             ) : (
               <div className="relative w-full min-w-0">
-                {/* Pinned Y-axis + Horizontally scrollable plot (matching Routine charts) */}
+                {/* Pinned auto-scaled Y-axis + container-fitted X-axis plot */}
                 <div className="w-full flex items-start">
                   <svg
-                    width={yAxisW}
+                    width={durYAxisW}
                     height={svgH}
-                    viewBox={`0 0 ${yAxisW} ${svgH}`}
+                    viewBox={`0 0 ${durYAxisW} ${svgH}`}
                     className="shrink-0 block select-none"
                     aria-hidden="true"
                   >
                     <line
-                      x1={yAxisW - 0.5}
-                      x2={yAxisW - 0.5}
+                      x1={durYAxisW - 0.5}
+                      x2={durYAxisW - 0.5}
                       y1={padT}
                       y2={padT + plotH}
                       className="stroke-stone-200 dark:stroke-stone-800"
                       strokeWidth={1}
                     />
-                    {yTicks(durMax).map((val) => {
+                    {durScale.ticks.map((val) => {
                       const y = padT + plotH - (val / durMax) * plotH;
                       return (
                         <g key={`dur-y-${val}`}>
                           <line
-                            x1={yAxisW - 4}
-                            x2={yAxisW}
+                            x1={durYAxisW - 4}
+                            x2={durYAxisW}
                             y1={y}
                             y2={y}
                             className="stroke-stone-300 dark:stroke-stone-700"
                             strokeWidth={1}
                           />
                           <text
-                            x={yAxisW - 6}
+                            x={durYAxisW - 6}
                             y={y + 3.5}
                             textAnchor="end"
                             className="fill-stone-400 dark:fill-stone-500 text-[10px] font-mono tabular-nums"
                           >
-                            {val}m
+                            {formatCompactNumber(val, durScale.decimals)}m
                           </text>
                         </g>
                       );
@@ -1192,7 +1263,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                       role="img"
                       aria-label="Latching and expression duration trend chart"
                     >
-                      {yTicks(durMax).map((val) => {
+                      {durScale.ticks.map((val) => {
                         const y = padT + plotH - (val / durMax) * plotH;
                         return (
                           <line
@@ -1209,7 +1280,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
 
                       {durBuckets.map((b, idx) => {
                         const slotW = durPlotW / Math.max(1, durBuckets.length);
-                        const barW = Math.min(28, Math.max(12, slotW * 0.56));
+                        const barW = Math.min(36, Math.max(4, slotW * 0.58));
                         const cx = padL + idx * slotW + slotW / 2;
                         const x = cx - barW / 2;
 
@@ -1222,8 +1293,12 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                           1,
                           Math.ceil(bfChartCfg.minLabelPx / Math.max(1, slotW))
                         );
+                        const lastIdx = durBuckets.length - 1;
                         const showLabel =
-                          idx === 0 || idx === durBuckets.length - 1 || idx % durLabelStride === 0;
+                          idx === 0 ||
+                          idx === lastIdx ||
+                          (idx % durLabelStride === 0 &&
+                            (lastIdx - idx) * slotW >= bfChartCfg.minLabelPx * 0.85);
 
                         const isHovered = hoveredDurIdx === idx;
                         const isFocused =

@@ -873,8 +873,8 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       | undefined;
     if (
       metric === 'weight' &&
-      showProjection &&
       weightProjection &&
+      weightProjection.smoothingMethod !== 'none' &&
       scrubbedDays <= weightProjection.startDay + 1e-4
     ) {
       const maPt = weightProjection.evaluateMovingAverageAtDay(scrubbedDays);
@@ -1097,10 +1097,43 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     });
   }, [scrubberState, timeScaleMode]);
 
+  const hasFittedRow =
+    metric === 'weight' &&
+    Boolean(weightProjection && weightProjection.smoothingMethod !== 'none');
+
   const hoveredMovingAvg = useMemo(() => {
-    if (!hoveredPoint || metric !== 'weight' || !showProjection || !weightProjection) return null;
-    return weightProjection.evaluateMovingAverageAtDay(hoveredPoint.exactDays);
-  }, [hoveredPoint, metric, showProjection, weightProjection]);
+    if (!hoveredPoint || !hasFittedRow || !weightProjection) return null;
+    const maPt = weightProjection.evaluateMovingAverageAtDay(hoveredPoint.exactDays);
+    if (!maPt) return null;
+    const { percentile } = calculatePercentile(
+      maPt.val,
+      hoveredPoint.exactDays / DAYS_PER_MONTH,
+      'weight',
+      profile.gender
+    );
+    return {
+      ...maPt,
+      percentile,
+      zScore: Number(maPt.zScore.toFixed(2)),
+    };
+  }, [hoveredPoint, hasFittedRow, weightProjection, profile.gender]);
+
+  const latestFittedMeta = useMemo(() => {
+    if (!hasFittedRow || !weightProjection) return null;
+    const { percentile } = calculatePercentile(
+      weightProjection.anchorWeightKg,
+      weightProjection.startDay / DAYS_PER_MONTH,
+      'weight',
+      profile.gender
+    );
+    const lastPt =
+      weightProjection.movingAveragePoints[weightProjection.movingAveragePoints.length - 1];
+    return {
+      val: weightProjection.anchorWeightKg,
+      percentile,
+      zScore: lastPt ? Number(lastPt.zScore.toFixed(2)) : undefined,
+    };
+  }, [hasFittedRow, weightProjection, profile.gender]);
 
   return (
     <div className="bg-white dark:bg-stone-900 rounded-2xl md:rounded-3xl border border-stone-200 dark:border-stone-800 p-4 md:p-6 shadow-xs transition-colors">
@@ -1303,9 +1336,9 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
         </div>
       </div>
 
-      {/* Static-Height 3-Row Scrubber / Latest measurement summary strip (zero layout shift) */}
+      {/* Static-Height Scrubber / Latest measurement summary strip (zero layout shift) */}
       <div
-        className={`mt-3 h-[76px] px-3.5 py-2 rounded-xl flex flex-col justify-between border text-xs overflow-hidden transition-colors ${
+        className={`mt-3 ${hasFittedRow ? 'h-[98px]' : 'h-[76px]'} px-3.5 py-2 rounded-xl flex flex-col justify-between border text-xs overflow-hidden transition-colors ${
           hoveredPoint || scrubberState
             ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-stone-800 dark:text-stone-200'
             : 'bg-stone-50 dark:bg-stone-800/60 border-stone-200/60 dark:border-stone-700/60 text-stone-700 dark:text-stone-300'
@@ -1332,26 +1365,37 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               )}
             </div>
 
-            {/* Row 2: Logged value, smoothing/LOESS info & Date */}
+            {/* Row 2: Logged value & Date */}
             <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap shrink-0">
-                  Logged: {displayValue(hoveredPoint.value)} ({hoveredPoint.percentile}%)
-                </span>
-                {hoveredMovingAvg &&
-                  weightProjection &&
-                  weightProjection.smoothingMethod !== 'none' && (
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
-                      {weightProjection.smoothingBadgeLabel}: {displayValue(hoveredMovingAvg.val)}
-                    </span>
-                  )}
-              </div>
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap shrink-0">
+                Logged: {displayValue(hoveredPoint.value)} ({hoveredPoint.percentile}%)
+              </span>
               <span className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                 {hoveredPoint.date}
               </span>
             </div>
 
-            {/* Row 3: Percentile & Z-score */}
+            {/* Row 3: Fitted (smoothing/LOESS) value on its own row */}
+            {hasFittedRow && weightProjection && (
+              <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+                {hoveredMovingAvg ? (
+                  <>
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+                      {weightProjection.smoothingBadgeLabel}: {displayValue(hoveredMovingAvg.val)} ({hoveredMovingAvg.percentile}%)
+                    </span>
+                    <span className="text-[10px] font-mono tabular-nums text-amber-800/80 dark:text-amber-300/80 shrink-0 whitespace-nowrap">
+                      Z: {hoveredMovingAvg.zScore > 0 ? `+${hoveredMovingAvg.zScore}` : hoveredMovingAvg.zScore}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-[10px] text-stone-500 dark:text-stone-400 truncate">
+                    {weightProjection.smoothingBadgeLabel}: —
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Row 4: Percentile & Z-score */}
             <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
               <span className="shrink-0">
                 {hoveredPoint.percentile}th %ile
@@ -1383,27 +1427,18 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               )}
             </div>
 
-            {/* Row 2: Logged measurement followed by smoothing/LOESS, or Weight Projection */}
+            {/* Row 2: Logged measurement (or Projection when no fitted row) */}
             <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
               {scrubberState.nearestMeasurement ? (
                 <>
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap shrink-0">
-                      Logged: {displayValue(scrubberState.nearestMeasurement.val)} ({scrubberState.nearestMeasurement.percentile}%)
-                    </span>
-                    {scrubberState.movingAverage &&
-                      weightProjection &&
-                      weightProjection.smoothingMethod !== 'none' && (
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
-                          {weightProjection.smoothingBadgeLabel}: {displayValue(scrubberState.movingAverage.val)}
-                        </span>
-                      )}
-                  </div>
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap shrink-0">
+                    Logged: {displayValue(scrubberState.nearestMeasurement.val)} ({scrubberState.nearestMeasurement.percentile}%)
+                  </span>
                   <span className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                     {scrubberState.nearestMeasurement.date}
                   </span>
                 </>
-              ) : scrubberState.projected ? (
+              ) : !hasFittedRow && scrubberState.projected ? (
                 <>
                   <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-indigo-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
                     Projected: {displayValue(scrubberState.projected.val)} ({scrubberState.projected.percentile}%)
@@ -1412,17 +1447,6 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                     ±SE: {displayValue(scrubberState.projected.low)}–{displayValue(scrubberState.projected.high)}
                   </span>
                 </>
-              ) : scrubberState.movingAverage &&
-                weightProjection &&
-                weightProjection.smoothingMethod !== 'none' ? (
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="text-[10px] text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
-                    Logged: —
-                  </span>
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
-                    {weightProjection.smoothingBadgeLabel}: {displayValue(scrubberState.movingAverage.val)} ({scrubberState.movingAverage.percentile}%)
-                  </span>
-                </div>
               ) : (
                 <span className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
                   Logged: —
@@ -1430,7 +1454,36 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               )}
             </div>
 
-            {/* Row 3: Median & Band */}
+            {/* Row 3: Fitted (smoothing/LOESS) or Projected on its own row */}
+            {hasFittedRow && weightProjection && (
+              <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+                {scrubberState.movingAverage ? (
+                  <>
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+                      {weightProjection.smoothingBadgeLabel}: {displayValue(scrubberState.movingAverage.val)} ({scrubberState.movingAverage.percentile}%)
+                    </span>
+                    <span className="text-[10px] font-mono tabular-nums text-amber-800/80 dark:text-amber-300/80 shrink-0 whitespace-nowrap">
+                      Z: {scrubberState.movingAverage.zScore > 0 ? `+${scrubberState.movingAverage.zScore}` : scrubberState.movingAverage.zScore}
+                    </span>
+                  </>
+                ) : scrubberState.projected ? (
+                  <>
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-indigo-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+                      Projected: {displayValue(scrubberState.projected.val)} ({scrubberState.projected.percentile}%)
+                    </span>
+                    <span className="text-[10px] font-mono tabular-nums text-indigo-700 dark:text-indigo-300 shrink-0 whitespace-nowrap">
+                      ±SE: {displayValue(scrubberState.projected.low)}–{displayValue(scrubberState.projected.high)}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-[10px] text-stone-500 dark:text-stone-400 truncate">
+                    {weightProjection.smoothingBadgeLabel}: —
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Row 4: Median & Band */}
             <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums">
               <span className="shrink-0">
                 <span className="font-sans text-stone-600 dark:text-stone-400">Median: </span>
@@ -1455,28 +1508,34 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               </span>
             </div>
 
-            {/* Row 2: Latest logged value followed by smoothing/LOESS info & Percentile */}
+            {/* Row 2: Latest logged value & Percentile */}
             <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="inline-flex items-center gap-1 font-bold text-stone-900 dark:text-white whitespace-nowrap shrink-0">
-                  <span>Latest:</span>
-                  <span className="font-mono tabular-nums">{displayValue(latest.val)}</span>
-                </span>
-                {metric === 'weight' &&
-                  weightProjection &&
-                  weightProjection.smoothingMethod !== 'none' && (
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
-                      {weightProjection.smoothingBadgeLabel}: {displayValue(weightProjection.anchorWeightKg)}
-                    </span>
-                  )}
-              </div>
+              <span className="inline-flex items-center gap-1 font-bold text-stone-900 dark:text-white whitespace-nowrap shrink-0">
+                <span>Latest:</span>
+                <span className="font-mono tabular-nums">{displayValue(latest.val)}</span>
+              </span>
               <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-400 shrink-0 whitespace-nowrap">
                 <TrendingUp className="w-3.5 h-3.5" />
                 <span>{latest.percentile}th %ile</span>
               </span>
             </div>
 
-            {/* Row 3: Date & Z-score */}
+            {/* Row 3: Fitted (smoothing/LOESS) value on its own row */}
+            {hasFittedRow && weightProjection && latestFittedMeta && (
+              <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+                  {weightProjection.smoothingBadgeLabel}: {displayValue(latestFittedMeta.val)}
+                </span>
+                <span className="text-[10px] font-mono tabular-nums text-amber-800/80 dark:text-amber-300/80 shrink-0 whitespace-nowrap">
+                  {latestFittedMeta.percentile}th %ile
+                  {latestFittedMeta.zScore !== undefined
+                    ? ` · Z: ${latestFittedMeta.zScore > 0 ? `+${latestFittedMeta.zScore}` : latestFittedMeta.zScore}`
+                    : ''}
+                </span>
+              </div>
+            )}
+
+            {/* Row 4: Date & Z-score */}
             <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
               <span className="truncate">Date: {latest.date}</span>
               <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">|</span>
