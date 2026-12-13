@@ -1,5 +1,5 @@
 import { ThinkingLevel } from '@google/genai';
-import { sendJson, type ApiRequest, type ApiResponse } from './_http.ts';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   executeWithGeminiKeyFallback,
   extractReadableErrorMessage,
@@ -7,7 +7,30 @@ import {
   getFreeKeyCooldownRemainingMs,
 } from './_geminiKeys.ts';
 
+interface ApiRequest extends IncomingMessage {
+  body?: unknown;
+  query?: Record<string, unknown>;
+}
+
+interface ApiResponse extends ServerResponse {
+  status?: (statusCode: number) => ApiResponse;
+  json?: (body: unknown) => void;
+}
+
 const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-4-hydrogen').trim();
+
+function sendJson(res: ApiResponse, statusCode: number, payload: unknown): void {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  if (typeof res.status === 'function' && typeof res.json === 'function') {
+    const target = res.status(statusCode);
+    if (typeof target.json === 'function') {
+      target.json(payload);
+      return;
+    }
+  }
+  res.statusCode = statusCode;
+  res.end(JSON.stringify(payload));
+}
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   const startedAt = Date.now();

@@ -1,5 +1,5 @@
 import { ThinkingLevel, type Schema } from '@google/genai';
-import { sendJson, type ApiRequest, type ApiResponse } from './_http.ts';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   executeWithGeminiKeyFallback,
   extractReadableErrorMessage,
@@ -15,6 +15,16 @@ export const config = {
     },
   },
 };
+
+interface ApiRequest extends IncomingMessage {
+  body?: unknown;
+  query?: Record<string, unknown>;
+}
+
+interface ApiResponse extends ServerResponse {
+  status?: (statusCode: number) => ApiResponse;
+  json?: (body: unknown) => void;
+}
 
 interface GeminiAttachment {
   mimeType: string;
@@ -75,6 +85,19 @@ const ALLOWED_ATTACHMENT_MIMES = new Set([
   'audio/wav',
   'audio/webm',
 ]);
+
+function sendJson(res: ApiResponse, statusCode: number, payload: unknown): void {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  if (typeof res.status === 'function' && typeof res.json === 'function') {
+    const target = res.status(statusCode);
+    if (typeof target.json === 'function') {
+      target.json(payload);
+      return;
+    }
+  }
+  res.statusCode = statusCode;
+  res.end(JSON.stringify(payload));
+}
 
 async function readJsonBody<T = Record<string, unknown>>(req: ApiRequest): Promise<T> {
   if (req.body !== undefined && req.body !== null) {
