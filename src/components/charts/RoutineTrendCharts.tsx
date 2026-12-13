@@ -596,17 +596,17 @@ const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
 
   const { coords: referenceCoords, pathD: referencePathD } = useMemo(
     () => buildRefSeries(referencePoints),
-    [referencePoints, periods.length, colStep, axisMax]
+    [referencePoints, periods.length, colStep, axisMax, plotHeight]
   );
 
   const { coords: minRefCoords, pathD: minRefPathD } = useMemo(
     () => buildRefSeries(minReferencePoints),
-    [minReferencePoints, periods.length, colStep, axisMax]
+    [minReferencePoints, periods.length, colStep, axisMax, plotHeight]
   );
 
   const { coords: maxRefCoords, pathD: maxRefPathD } = useMemo(
     () => buildRefSeries(maxReferencePoints),
-    [maxReferencePoints, periods.length, colStep, axisMax]
+    [maxReferencePoints, periods.length, colStep, axisMax, plotHeight]
   );
 
   return (
@@ -2410,7 +2410,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
     });
     if (pts.length < 2) return '';
     return pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-  }, [granularity, showFeeds, dailySeries, colStep, dailyOffset, yScale.min, yScale.max]);
+  }, [granularity, showFeeds, dailySeries, colStep, dailyOffset, yScale.min, yScale.max, plotHeight]);
 
   const dailyDiaperPathD = useMemo(() => {
     if (granularity !== 'daily' || !showDiapers) return '';
@@ -2422,7 +2422,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
     });
     if (pts.length < 2) return '';
     return pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-  }, [granularity, showDiapers, dailySeries, colStep, dailyOffset, yScale.min, yScale.max]);
+  }, [granularity, showDiapers, dailySeries, colStep, dailyOffset, yScale.min, yScale.max, plotHeight]);
 
   const toggleSeries = (series: 'feed' | 'diaper') => {
     if (series === 'feed') {
