@@ -343,7 +343,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
                     <span>{st.symbolEmoji}</span>
                     <span>Week {w}</span>
                   </div>
-                  <div className={`text-[10px] truncate max-w-[80px] mt-0.5 ${isSelected ? 'text-stone-300 dark:text-stone-600' : 'text-stone-500 dark:text-stone-400'}`}>
+                  <div className={`text-[10px] break-words [overflow-wrap:anywhere] mt-0.5 ${isSelected ? 'text-stone-300 dark:text-stone-600' : 'text-stone-500 dark:text-stone-400'}`}>
                     {w === 52 ? '1 Year' : `~${(w / 4.345).toFixed(0)}m`}
                   </div>
                 </button>
@@ -371,7 +371,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
                     <span>{s.symbolEmoji}</span>
                     <span>Month {s.month}</span>
                   </div>
-                  <div className={`text-[10px] truncate max-w-[85px] mt-0.5 ${isSelected ? 'text-stone-300 dark:text-stone-600' : 'text-stone-500 dark:text-stone-400'}`}>
+                  <div className={`text-[10px] break-words [overflow-wrap:anywhere] mt-0.5 ${isSelected ? 'text-stone-300 dark:text-stone-600' : 'text-stone-500 dark:text-stone-400'}`}>
                     {s.month === 0 ? 'Birth' : s.stageTitle.split(' ')[0]}
                   </div>
                 </button>
@@ -400,7 +400,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
                     <span>{st.fruitEmoji}</span>
                     <span>Week {w}</span>
                   </div>
-                  <div className={`text-[10px] truncate max-w-[85px] mt-0.5 ${isSelected ? 'text-stone-300 dark:text-stone-600' : 'text-stone-500 dark:text-stone-400'}`}>
+                  <div className={`text-[10px] break-words [overflow-wrap:anywhere] mt-0.5 ${isSelected ? 'text-stone-300 dark:text-stone-600' : 'text-stone-500 dark:text-stone-400'}`}>
                     {st.fruitComparison}
                   </div>
                 </button>
@@ -619,7 +619,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
                       <p className="text-[10px] text-emerald-800 dark:text-emerald-400 font-semibold mt-1">
                         {recipe.stageBracket}
                       </p>
-                      <p className="text-[11px] text-stone-500 dark:text-stone-400 line-clamp-2 mt-1.5 leading-relaxed">
+                      <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-1.5 leading-relaxed">
                         {recipe.clinicalBenefit}
                       </p>
                     </div>

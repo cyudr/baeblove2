@@ -1297,7 +1297,7 @@ export const AlarmsSettingsTab: React.FC = () => {
 
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-sm font-bold text-stone-900 dark:text-white truncate">
+                          <span className="text-sm font-bold text-stone-900 dark:text-white break-words">
                             {alarm.alarm_label || 'Untitled Alarm'}
                           </span>
                           <span
@@ -1339,7 +1339,7 @@ export const AlarmsSettingsTab: React.FC = () => {
                             </span>
                           )}
                           {alarm.remark && (
-                            <span className="text-stone-600 dark:text-stone-300 truncate max-w-xs">
+                            <span className="text-stone-600 dark:text-stone-300 break-words [overflow-wrap:anywhere]">
                               · {alarm.remark}
                             </span>
                           )}

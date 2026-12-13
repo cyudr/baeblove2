@@ -191,7 +191,7 @@ export const AttachedPrenatalHistoryModal: React.FC<AttachedPrenatalHistoryModal
                             <td className="py-2 px-3 text-stone-600 dark:text-stone-400 text-[11px]">
                               {m.acMm ? `${m.acMm} mm` : '—'} / {m.flMm ? `${m.flMm} mm` : '—'}
                             </td>
-                            <td className="py-2 px-3 font-sans text-stone-500 dark:text-stone-400 text-[11px] truncate max-w-[140px]">
+                            <td className="py-2 px-3 font-sans text-stone-500 dark:text-stone-400 text-[11px] break-words [overflow-wrap:anywhere]">
                               {m.notes || m.scanLocation || 'Routine scan'}
                             </td>
                           </tr>

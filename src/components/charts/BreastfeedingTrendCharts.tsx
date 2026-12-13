@@ -651,10 +651,10 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                   <Droplets className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-stone-900 dark:text-white truncate">
+                  <h3 className="text-sm font-bold text-stone-900 dark:text-white break-words">
                     Expression Output
                   </h3>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400 break-words">
                     Pump &amp; hand volume summary
                   </p>
                 </div>
@@ -1079,10 +1079,10 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                   <Heart className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-stone-900 dark:text-white truncate">
+                  <h3 className="text-sm font-bold text-stone-900 dark:text-white break-words">
                     Latching &amp; Duration
                   </h3>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400 break-words">
                     {formatDayLabel(focusedDate, todayStr)} nursing &amp; pumping time
                   </p>
                 </div>

@@ -217,7 +217,6 @@ export const GlobalSongPlayer: React.FC = () => {
     ? `${parsedSource?.videoId ?? ''}|${parsedSource?.playlistId ?? ''}`
     : '';
 
-  const isIPadOS = useMemo(() => isIPadOSBrowser(), []);
   const isSafari = useMemo(() => isSafariOrIOSBrowser(), []);
 
   const mountedRef = useRef<boolean>(true);
@@ -450,9 +449,9 @@ export const GlobalSongPlayer: React.FC = () => {
     [applyYtSettings, clearRetryTimers, scheduleBackgroundPlayRecovery]
   );
 
-  // Mounts a fresh YouTube <iframe> synchronously inside the user's click gesture (zero background
-  // pre-warming, zero automatic Safari popup!) and attaches YT.Player immediately if the API
-  // script is already cached or once it loads.
+  // Mounts a YouTube <iframe> and attaches YT.Player immediately if the API script is already
+  // cached, or once it loads. Used both for silent pre-warming (autoplay=false) and as a fallback
+  // inside the user's Play tap if the pre-warmed player is not ready yet.
   const mountAndAttachYouTubeIframe = useCallback(
     (src: ParsedSongSource, autoplay: boolean) => {
       if (!ytHostRef.current) return;
@@ -747,17 +746,40 @@ export const GlobalSongPlayer: React.FC = () => {
     }
   }, [isYouTube, clearRetryTimers]);
 
-  // Mount YouTube iframe:
-  // - On iPadOS: pre-warm silently (autoplay=0) so the first tap calls playVideo() synchronously inside the touch gesture.
-  // - On all other platforms: stay completely lazy (no background pre-warming) until Play or Preview is clicked.
+  // Pre-warm YouTube on every browser/device (iOS & iPadOS Safari, Android Chrome, desktop):
+  // 1. Load the IFrame API script right away so YT.Player can attach synchronously.
+  // 2. Shortly after, mount a silent cued player (autoplay=0). When the user taps Play, playVideo()
+  //    runs synchronously on an already-ready player inside the tap gesture, which every mobile
+  //    browser accepts as user-initiated unmuted playback, so a single tap is enough.
   useEffect(() => {
     if (!isYouTube || !parsedSource) return;
-    if (!isIPadOS && !isSongPlaying && !showSongEmbedPreview) return;
     if (ytIframeRef.current) return;
 
-    mountAndAttachYouTubeIframe(parsedSource, isSongPlaying);
+    if (isSongPlaying || showSongEmbedPreview) {
+      mountAndAttachYouTubeIframe(parsedSource, isSongPlaying);
+      return;
+    }
+
+    void loadYouTubeIframeApi().catch(() => {
+      // Retried on demand when Play is tapped
+    });
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const prewarm = () => {
+      if (!mountedRef.current || ytIframeRef.current) return;
+      const latest = parsedSourceRef.current;
+      if (!latest?.isValid) return;
+      mountAndAttachYouTubeIframe(latest, false);
+    };
+    if (typeof idleWindow.requestIdleCallback === 'function') {
+      const id = idleWindow.requestIdleCallback(prewarm, { timeout: 1500 });
+      return () => idleWindow.cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(prewarm, 600);
+    return () => window.clearTimeout(id);
   }, [
-    isIPadOS,
     isYouTube,
     parsedSource,
     isSongPlaying,
@@ -931,7 +953,7 @@ export const GlobalSongPlayer: React.FC = () => {
       {/* Persistent HTML5 Audio element */}
       <audio
         ref={audioRef}
-        preload="none"
+        preload={isDirectAudio ? 'auto' : 'none'}
         playsInline
         onEnded={() => {
           if (songPlayerSettings.loopMode === 'one') {
@@ -972,7 +994,7 @@ export const GlobalSongPlayer: React.FC = () => {
           <div className="px-3 py-2 border-b border-stone-200/80 dark:border-stone-800 flex items-center justify-between gap-2 bg-stone-50/90 dark:bg-stone-950/70">
             <div className="flex items-center gap-1.5 min-w-0">
               <Music2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span className="text-xs font-bold text-stone-900 dark:text-white truncate">
+              <span className="text-xs font-bold text-stone-900 dark:text-white break-words">
                 {currentSong.songName || 'Untitled Song'}
               </span>
             </div>

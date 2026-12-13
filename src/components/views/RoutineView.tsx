@@ -1374,7 +1374,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               </p>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs transition-colors">
               <Filter className="w-3.5 h-3.5 text-stone-400" />
               <select

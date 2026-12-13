@@ -357,6 +357,10 @@ interface AppContextType {
   stopSongPlayback: () => void;
   playNextSong: (fromAutoEnd?: boolean) => void;
   playPreviousSong: () => void;
+  /** Pauses the song while an in-app alarm rings; remembers it so it can resume after. */
+  pauseSongForAlarm: () => void;
+  /** Resumes a song paused by pauseSongForAlarm. Call from the alarm's Dismiss/Snooze tap. */
+  resumeSongAfterAlarm: () => void;
   registerSongPlaybackController: (
     controller: {
       play: (songUrl?: string | null, restartFromStart?: boolean, volumeOverride?: number | null) => void;
@@ -753,6 +757,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isSongPlaying, setIsSongPlaying] = useState<boolean>(false);
   const isSongPlayingRef = useRef<boolean>(false);
   isSongPlayingRef.current = isSongPlaying;
+  const songPausedByAlarmRef = useRef<boolean>(false);
   const songPlaybackControllerRef = useRef<{
     play: (songUrl?: string | null, restartFromStart?: boolean, volumeOverride?: number | null) => void;
     pause: () => void;
@@ -1841,6 +1846,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const togglePlayCurrentSong = useCallback(() => {
     if (!currentSong) return;
+    songPausedByAlarmRef.current = false;
     setSongPlayerStatus(null);
     const songVol =
       currentSong.volume !== null && currentSong.volume !== undefined && Number.isFinite(currentSong.volume)
@@ -1864,7 +1870,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [currentSong, songPlayerSettings.selectedSongId, updateSongPlayerSettings]);
 
+  // In-app alarms interrupt the song: pause it while the alarm rings, resume after Dismiss/Snooze.
+  const pauseSongForAlarm = useCallback(() => {
+    if (!isSongPlayingRef.current) return;
+    songPausedByAlarmRef.current = true;
+    isSongPlayingRef.current = false;
+    setIsSongPlaying(false);
+    songPlaybackControllerRef.current?.pause();
+    setSongPlayerStatus('Paused for alarm — resumes when the alarm is dismissed or snoozed.');
+  }, []);
+
+  const resumeSongAfterAlarm = useCallback(() => {
+    if (!songPausedByAlarmRef.current) return;
+    songPausedByAlarmRef.current = false;
+    setSongPlayerStatus(null);
+    if (!currentSong || isSongPlayingRef.current) return;
+    const songVol =
+      currentSong.volume !== null && currentSong.volume !== undefined && Number.isFinite(currentSong.volume)
+        ? Math.max(0, Math.min(100, Math.round(currentSong.volume)))
+        : undefined;
+    isSongPlayingRef.current = true;
+    setIsSongPlaying(true);
+    setSongPlayRequestTick((t) => t + 1);
+    // Called synchronously inside the Dismiss/Snooze tap, so mobile browsers allow unmuted playback.
+    songPlaybackControllerRef.current?.play(currentSong.songURL ?? null, false, songVol ?? null);
+  }, [currentSong]);
+
   const stopSongPlayback = useCallback(() => {
+    songPausedByAlarmRef.current = false;
     isSongPlayingRef.current = false;
     setIsSongPlaying(false);
     setSleepTimerRemainingSec(null);
@@ -3764,6 +3797,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         stopSongPlayback,
         playNextSong,
         playPreviousSong,
+        pauseSongForAlarm,
+        resumeSongAfterAlarm,
         registerSongPlaybackController,
         isEntriesLoading,
         exportDataJSON,

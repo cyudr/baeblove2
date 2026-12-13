@@ -230,7 +230,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       <header className="sticky top-0 left-0 right-0 z-40 w-full bg-white/92 dark:bg-stone-900/92 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800/80 shadow-xs transition-colors">
       <div className="max-w-7xl mx-auto h-14 px-2.5 sm:px-5 lg:px-8 flex items-center justify-between gap-2 min-w-0">
         {/* Left: Brand & Compact Profile Pill */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
           <button
             onClick={() => setActiveTab('dashboard')}
             className="flex items-center gap-2 cursor-pointer text-left hover:opacity-90 transition-opacity shrink-0"
@@ -249,14 +249,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
 
           {/* Compact Profile Switcher Pill */}
-          <div className="relative min-w-0">
+          <div className="relative min-w-0 shrink">
             <button
               onClick={() => {
                 setSettingsDropdownOpen(false);
                 setSongDropdownOpen(false);
                 setProfileDropdownOpen(!profileDropdownOpen);
               }}
-              className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-xl border border-stone-200 dark:border-stone-700 hover:border-emerald-400 dark:hover:border-emerald-600 bg-stone-50/90 dark:bg-stone-800/90 text-xs font-semibold text-stone-800 dark:text-stone-200 transition-all shadow-2xs hover:bg-stone-100 dark:hover:bg-stone-700/80"
+              className="flex items-center gap-1.5 min-w-0 max-w-full px-2 sm:px-2.5 py-1 rounded-xl border border-stone-200 dark:border-stone-700 hover:border-emerald-400 dark:hover:border-emerald-600 bg-stone-50/90 dark:bg-stone-800/90 text-xs font-semibold text-stone-800 dark:text-stone-200 transition-all shadow-2xs hover:bg-stone-100 dark:hover:bg-stone-700/80"
               title="Switch or manage profiles"
             >
               {activeProfile?.type === 'fetal' ? (
@@ -264,7 +264,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               ) : (
                 <Baby className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
               )}
-              <span className="max-w-[72px] sm:max-w-[115px] truncate">
+              <span className="min-w-[2.25rem] max-w-[72px] sm:max-w-[115px] truncate">
                 {activeProfile?.name?.split(' ')[0] || 'Add Profile'}
               </span>
               <ChevronDown className="w-3 h-3 text-stone-400 shrink-0" />
@@ -297,15 +297,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                             setActiveProfileId(p.id);
                             setProfileDropdownOpen(false);
                           }}
-                          className="flex items-center gap-2 truncate text-left flex-1 cursor-pointer py-1"
+                          className="flex items-center gap-2 min-w-0 text-left flex-1 cursor-pointer py-1"
                         >
                           {p.type === 'baby' ? (
                             <Baby className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           ) : (
                             <HeartPulse className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                           )}
-                          <div className="truncate">
-                            <div className="text-xs truncate">{p.name}</div>
+                          <div className="min-w-0">
+                            <div className="text-xs break-words">{p.name}</div>
                             <div className="text-[10px] text-stone-400 dark:text-stone-500 font-normal">
                               {p.type === 'baby' ? 'Baby' : 'Pregnancy'} {p.attachedFetalProfileId ? '· Attached In-Womb' : ''}
                             </div>
@@ -537,7 +537,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div
                   role="menu"
                   aria-label="Song selection list"
-                  className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-stone-800 rounded-2xl shadow-xl border border-stone-200 dark:border-stone-700 p-2 z-20 animate-in fade-in zoom-in-95 duration-150"
+                  className="fixed left-2 right-2 top-14 sm:absolute sm:left-auto sm:right-0 sm:top-full mt-2 sm:w-64 max-h-[70vh] overflow-y-auto bg-white dark:bg-stone-800 rounded-2xl shadow-xl border border-stone-200 dark:border-stone-700 p-2 z-20 animate-in fade-in zoom-in-95 duration-150"
                 >
                   <div className="px-2.5 pt-1 pb-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
                     <span>Song List</span>
@@ -591,7 +591,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 <span className="text-[10px] font-mono text-stone-400 tabular-nums shrink-0">
                                   {index + 1}.
                                 </span>
-                                <span className="text-xs truncate">
+                                <span className="text-xs break-words min-w-0">
                                   {song.songName || 'Untitled Song'}
                                 </span>
                               </div>
@@ -803,10 +803,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                               <Icon className="w-3.5 h-3.5" />
                             </div>
                             <div className="min-w-0">
-                              <div className="text-xs font-bold leading-tight truncate">
+                              <div className="text-xs font-bold leading-tight break-words">
                                 {item.label}
                               </div>
-                              <div className="text-[10px] text-stone-500 dark:text-stone-400 leading-tight truncate mt-0.5">
+                              <div className="text-[10px] text-stone-500 dark:text-stone-400 leading-tight break-words mt-0.5">
                                 {item.description}
                               </div>
                             </div>

@@ -1555,13 +1555,13 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
           </>
         ) : (
           <>
-            <div className="h-[18px] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-none truncate">
+            <div className="min-h-[18px] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-tight break-words">
               WHO Growth Reference Curve
             </div>
-            <div className="h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-none truncate">
+            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
               No measurements logged yet
             </div>
-            <div className="h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-none truncate">
+            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
               Pinch to zoom · Hover or touch along the chart to inspect median and band values
             </div>
           </>

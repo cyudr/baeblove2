@@ -352,10 +352,10 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
               <Sparkles className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-bold text-stone-900 dark:text-white truncate">
+              <h3 className="text-sm sm:text-base font-bold text-stone-900 dark:text-white break-words">
                 Ask Gemini · {focus === 'growth' ? 'Growth Insights' : 'Routine Insights'}
               </h3>
-              <p className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
+              <p className="text-[11px] text-stone-500 dark:text-stone-400 break-words">
                 {activeProfile ? (
                   <>
                     Context: <strong className="text-stone-700 dark:text-stone-200">{activeProfile.name}</strong>
