@@ -1,0 +1,63 @@
+# AGENTS.md — shared rules for every AI that edits this repo
+
+This repo is edited by **two AI tools**: Google AI Studio (Gemini, "Build" mode) and
+Claude Code. Both commit to the same GitHub repo. These rules keep them from
+breaking each other's work. Human-readable setup lives in `README.md`.
+
+## Pipeline
+
+```
+Google AI Studio ─┐
+                  ├─► GitHub (cyudr/baeblove2, branch: main) ─► Vercel (auto-deploy)
+Claude Code ──────┘                                              │
+                                   Supabase (Postgres + Realtime) ◄┘ (browser talks to it directly)
+```
+
+- **main is production.** Every push to `main` deploys to Vercel.
+- AI Studio commits straight to `main`. Claude works on a `claude/*` branch and opens a PR.
+- Before starting work, pull/fetch the latest `main`; AI Studio may have pushed since.
+
+## The app
+
+BaeLove: companion app for pregnancy, newborn and toddler care (current focus: newborn
+and toddler). React 19 + Vite + Tailwind v4 SPA in `src/`, serverless API in `api/`,
+data in Supabase.
+
+## Layout (don't move these)
+
+| Path | What | Owned by |
+| --- | --- | --- |
+| `src/` | React SPA. `src/appConfig.ts` is the single source of config. | AI Studio + Claude |
+| `api/*.ts` | Server endpoints. Vercel serverless functions **and** mounted by `server.ts`. Files starting with `_` are helpers, not routes. | AI Studio + Claude |
+| `server.ts` | Express dev/AI Studio server (Cloud Run). Not used on Vercel. | AI Studio |
+| `vite.config.ts` | Keep the `DISABLE_HMR` block; AI Studio needs it. | AI Studio |
+| `metadata.json` | AI Studio app manifest. | AI Studio only |
+| `public/assets/aistudio/` | Images uploaded through AI Studio. | AI Studio only |
+| `supabase/schema.sql` | Idempotent DB schema. See `supabase/README.md`. | AI Studio + Claude |
+| `architecture.md`, `design.md` | Living specs, maintained by AI Studio. | AI Studio (Claude: read, don't rewrite) |
+| `vercel.json`, `AGENTS.md`, `CLAUDE.md`, `README.md`, `.env.example` | Deploy + tooling config. | Claude (AI Studio: leave as is) |
+
+## Rules for all agents
+
+1. **Small, focused changes.** Don't rename, move or reformat files you aren't changing.
+   Don't restructure AI Studio-generated code without the owner asking.
+2. **Secrets never reach the browser.**
+   - Server secrets (`VITE_GEMINI_KEY*`, `GEMINI_API_KEY`) are read **only** in `api/` via `process.env`.
+   - In `src/`, read env vars **by name only**: `import.meta.env.VITE_SUPABASE_URL`.
+     Never `Object.entries(import.meta.env)`, `import.meta.env[name]`, or pass
+     `import.meta.env` around: Vite then inlines *every* `VITE_*` variable, Gemini keys
+     included, into the public JS bundle.
+   - Never commit real values. `.env.example` lists names only; values live in Vercel.
+3. **Env var changes:** when you add or rename a variable, update `.env.example` (name +
+   one-line comment) in the same change, and tell the owner to add it in Vercel.
+4. **Database changes:** edit `supabase/schema.sql` in an idempotent way
+   (`create table if not exists`, `add column if not exists`). Never drop or rename a
+   column that holds data without the owner asking. Keep table names in
+   `APP_CONFIG.storage.tables`.
+5. **API endpoints:** one file per route in `api/`, default-export
+   `handler(req, res)` using plain Node `IncomingMessage`/`ServerResponse` (works on both
+   Vercel and Express). Register new routes in `server.ts` too, so AI Studio previews work.
+   Vercel caps request bodies at ~4.5 MB.
+6. **Must build:** `npm run lint` (tsc) and `npm run build` must pass.
+7. **Package manager:** the lockfile is `bun.lock`. Use `bun install` / `bun add`. If you
+   must use npm, pass `--legacy-peer-deps` and don't commit `package-lock.json`.

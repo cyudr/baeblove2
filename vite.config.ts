@@ -10,15 +10,16 @@ export default defineConfig(({ mode }) => {
   // Toggle for site password protection (1 = enabled, 0 = disabled)
   const baepassKey = process.env.baepass_Key ?? env.baepass_Key ?? '0';
 
-  // Collect all passwords configured via variables starting with bae_Key
+  // Collect all passwords configured via variables starting with bae_Key (or VITE_bae_Key)
+  const isBaeKey = (key: string) => key.startsWith('bae_Key') || key.startsWith('VITE_bae_Key');
   const baeKeys: Record<string, string> = {};
   for (const [key, val] of Object.entries(process.env)) {
-    if (key.startsWith('bae_Key') && val) {
+    if (isBaeKey(key) && val) {
       baeKeys[key] = val;
     }
   }
   for (const [key, val] of Object.entries(env)) {
-    if (key.startsWith('bae_Key') && val) {
+    if (isBaeKey(key) && val) {
       baeKeys[key] = val;
     }
   }
