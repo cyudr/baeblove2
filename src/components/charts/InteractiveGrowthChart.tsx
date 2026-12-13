@@ -23,6 +23,7 @@ import {
   ageUnitToDays,
   computeExactAgeFromBirth,
   daysToAgeUnit,
+  calendarDateFromBirthDays,
   formatAdaptiveAgeFromDays,
   formatAgeAxisTick,
   getAgeAxisLabel,
@@ -171,6 +172,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       high: number;
       se: number;
       percentile: number;
+      date: string | null;
     };
     movingAverage?: {
       val: number;
@@ -836,6 +838,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
           high: number;
           se: number;
           percentile: number;
+          date: string | null;
         }
       | undefined;
     if (
@@ -859,6 +862,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
           high: projPt.high,
           se: projPt.se,
           percentile,
+          date: calendarDateFromBirthDays(profile.dateOfEvent, scrubbedDays),
         };
       }
     }
@@ -1413,6 +1417,11 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               <span className="font-bold text-emerald-950 dark:text-emerald-200 truncate">
                 Inspecting Age: {scrubberAgeLabel}
               </span>
+              {scrubberState.projected?.date && !scrubberState.nearestMeasurement && (
+                <span className="ml-auto text-[10px] font-mono tabular-nums text-indigo-700 dark:text-indigo-300 shrink-0 whitespace-nowrap">
+                  {scrubberState.projected.date}
+                </span>
+              )}
               {latest && (
                 <button
                   type="button"
