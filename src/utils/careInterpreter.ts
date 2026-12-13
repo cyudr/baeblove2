@@ -966,7 +966,7 @@ function formatLocalHHMMFromDate(date: Date): string {
 }
 
 /**
- * Clusters consecutive feed records logged within a 60-minute gap (<= 60 min)
+ * Clusters consecutive feed records logged within APP_CONFIG.feeding.sessionMergeGapMin (<= gap)
  * into a single feeding session anchored at the session's start time and date.
  */
 export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSession[] {
@@ -1797,8 +1797,8 @@ export interface NextFeedTargetGapContext {
  * Predicts the next feeding time from the baby's past feeding rhythm, configured target feed count
  * (feedsPerDay that the per-feed volume target is derived from), latest feed, and current feed target gap,
  * paired with the existing calculated per-feed recommended milk volume (mL).
- * - Clusters split/top-up logs within 60 min into a single feed session (start-to-start).
- * - Uses valid inter-feed gaps (60 min to 10 hours) from recent history (14-day window, up to 30 gaps).
+ * - Clusters split/top-up logs within sessionMergeGapMin into a single feed session (start-to-start).
+ * - Uses valid inter-feed gaps (sessionMergeGapMin to 10 hours) from recent history (14-day window, up to 30 gaps).
  * - Blends observed rhythm (time-of-day matched or recent median) with the configured feedsPerDay cadence
  *   (24h / feedsPerDay) so timing and per-feed mL target stay aligned with the chosen daily feed count.
  * - Adjusts timing gently using today's remaining feed count (feedsPerDay - todayFeedCount),
@@ -2209,8 +2209,8 @@ function emptyIntervalBucket(date: string): DailyRoutineIntervalBucket {
 /**
  * Extracts consecutive time intervals (in hours) between feeding sessions and between diaper
  * changes, bucketed by the local calendar date on which each interval completes.
- * - Feeding sessions cluster split/top-up entries within 60 min (matching next-feed rhythm)
- *   and keep intervals between 60 min and 18 hours.
+ * - Feeding sessions cluster split/top-up entries within sessionMergeGapMin (matching next-feed rhythm)
+ *   and keep intervals between sessionMergeGapMin and 18 hours.
  * - Diaper changes ignore sub-5-minute duplicate timestamps and keep intervals up to 24 hours.
  */
 export function buildDailyRoutineIntervalSummary(records: RoutineRecord[]): RoutineIntervalSummary {
