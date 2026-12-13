@@ -616,7 +616,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
 
   return (
     <>
-      <div className="space-y-5 select-none">
+      <div className="space-y-3 select-none">
         {/* ============================================================== */}
         {/* HERO COCKPIT PROFILE HEADER CARD                               */}
         {/* ============================================================== */}
