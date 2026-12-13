@@ -15,12 +15,9 @@ import {
   Baby,
   Stethoscope,
   Info,
-  ChevronRight,
   ShieldCheck,
   CheckCircle2,
   Utensils,
-  Clock,
-  BookOpen,
 } from 'lucide-react';
 import { ChildProfile, UnitSystem } from '../../types';
 import { UnitConverter } from '../../data/growthStandards';

@@ -53,19 +53,10 @@ import type {
   MilkStorageConditionKey,
   MilkStorageLocation,
 } from '../../types';
-
-function getCurrentDateStr(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function getCurrentTimeStr(): string {
-  const now = new Date();
-  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-}
+import {
+  getLocalTodayDateStr as getCurrentDateStr,
+  getLocalNowTimeStr as getCurrentTimeStr,
+} from '../../utils/ageCalculator';
 
 function parseLocalDateTimeMs(dateStr: string, timeStr: string): number | null {
   const [y, m, d] = dateStr.split('-').map((n) => parseInt(n, 10));

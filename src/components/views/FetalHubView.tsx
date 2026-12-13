@@ -3,14 +3,11 @@ import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import {
   FETAL_WEEK_DATA,
-  calculateGestationalAge,
-  getFetalBiometricRef,
   FetalWeekMilestone,
 } from '../../data/fetalStandards';
 import { calculateGestationalAgeWithSettings } from '../../data/formulaSources';
 import { getFetalWeekRecommendations } from '../../data/stagesExpectationsData';
 import { FetalBiometricsChart } from '../charts/FetalBiometricsChart';
-import { UnitConverter } from '../../data/growthStandards';
 import {
   HeartPulse,
   Timer,
@@ -20,12 +17,9 @@ import {
   Sparkles,
   Info,
   CheckCircle2,
-  Calendar,
   ChevronLeft,
   ChevronRight,
-  TrendingUp,
   BookOpen,
-  Sliders,
   ShieldCheck,
   Baby,
 } from 'lucide-react';
@@ -35,6 +29,7 @@ import {
   PopupCardType,
 } from '../modals/CardDetailPopupModal';
 import { GraduateFetalModal } from '../modals/GraduateFetalModal';
+import { getLocalTodayDateStr } from '../../utils/ageCalculator';
 
 interface FetalHubViewProps {
   onOpenLogModal: () => void;
@@ -124,7 +119,7 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
       });
       // Save session
       addKickSession({
-        date: new Date().toISOString().split('T')[0],
+        date: getLocalTodayDateStr(),
         startTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         durationSeconds: elapsedSeconds,
         kicksCount: kickTarget,

@@ -587,8 +587,22 @@ export function parseEntryId(rowId: string): ParsedEntryId | null {
   return null;
 }
 
-export async function fetchAllEntries(): Promise<EntryRow[] | null> {
-  if (!supabase) return null;
+type PostgrestLikeError = {
+  message: string;
+  details?: string | null;
+  hint?: string | null;
+  code?: string | null;
+};
+
+/**
+ * Reads every row of the "entries" table page by page. PostgREST caps a single
+ * response (1000 rows by default), so an unpaginated select silently drops rows.
+ */
+async function fetchAllRawEntryRows(
+  columns: string,
+  orderColumn: string
+): Promise<{ rows: RawDbEntryRow[]; error?: undefined } | { rows?: undefined; error: PostgrestLikeError }> {
+  if (!supabase) return { rows: [] };
 
   const PAGE_SIZE = APP_CONFIG.storage.pageSize;
   const allRaw: RawDbEntryRow[] = [];
@@ -597,19 +611,28 @@ export async function fetchAllEntries(): Promise<EntryRow[] | null> {
   while (true) {
     const { data, error } = await supabase
       .from(ENTRIES_TABLE)
-      .select('*')
-      .order('created_at', { ascending: true })
+      .select(columns)
+      .order(orderColumn, { ascending: true })
       .range(from, from + PAGE_SIZE - 1);
 
-    if (error) {
-      console.error('Failed to fetch entries from Supabase:', error.message);
-      return null;
-    }
+    if (error) return { error };
 
-    const batch = (data as RawDbEntryRow[]) ?? [];
+    const batch = (data as unknown as RawDbEntryRow[]) ?? [];
     allRaw.push(...batch);
     if (batch.length < PAGE_SIZE) break;
     from += PAGE_SIZE;
+  }
+
+  return { rows: allRaw };
+}
+
+export async function fetchAllEntries(): Promise<EntryRow[] | null> {
+  if (!supabase) return null;
+
+  const { rows: allRaw, error } = await fetchAllRawEntryRows('*', 'created_at');
+  if (error) {
+    console.error('Failed to fetch entries from Supabase:', error.message);
+    return null;
   }
 
   const parsed: EntryRow[] = [];
@@ -630,16 +653,14 @@ async function upsertEntriesWithGeneratedIdentity(
 ): Promise<{ error?: string }> {
   if (!supabase) return { error: MISSING_SUPABASE_ERROR };
 
-  const { data: existingRows, error: fetchError } = await supabase
-    .from(ENTRIES_TABLE)
-    .select('*');
+  const { rows: existingRows, error: fetchError } = await fetchAllRawEntryRows('*', 'id');
 
   if (fetchError) {
     return { error: formatEntriesSupabaseError(fetchError) };
   }
 
   const existingByLogicalKey = new Map<string, number>();
-  for (const raw of (existingRows as RawDbEntryRow[]) ?? []) {
+  for (const raw of existingRows ?? []) {
     const normalized = fromDbEntryRow(raw);
     const numId = Number(raw.id);
     if (normalized && !Number.isNaN(numId)) {
@@ -797,9 +818,7 @@ export async function deleteEntriesByProfileId(profileId: string): Promise<{ err
 export async function replaceAllEntries(rows: EntryRow[]): Promise<{ error?: string }> {
   if (!supabase) return { error: MISSING_SUPABASE_ERROR };
 
-  const { data: existing, error: fetchError } = await supabase
-    .from(ENTRIES_TABLE)
-    .select('id');
+  const { rows: existing, error: fetchError } = await fetchAllRawEntryRows('id', 'id');
 
   if (fetchError) {
     const msg = formatEntriesSupabaseError(fetchError);
@@ -808,7 +827,7 @@ export async function replaceAllEntries(rows: EntryRow[]): Promise<{ error?: str
   }
 
   const nextIds = new Set(rows.map((r) => logicalKeyToNumericId.get(r.id) ?? logicalKeyToInt8(r.id)));
-  const idsToDelete = ((existing as Array<{ id: number | string }>) ?? [])
+  const idsToDelete = (existing ?? [])
     .map((r) => Number(r.id))
     .filter((id) => !Number.isNaN(id) && !nextIds.has(id));
 

@@ -4,6 +4,7 @@ import { MilestoneCategory } from '../../types';
 import { CATEGORY_METADATA } from '../../data/milestonesData';
 import { X, Sparkles } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { getLocalTodayDateStr } from '../../utils/ageCalculator';
 
 interface AddMilestoneModalProps {
   isOpen: boolean;
@@ -18,7 +19,7 @@ export const AddMilestoneModal: React.FC<AddMilestoneModalProps> = ({
 
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<MilestoneCategory>('movement');
-  const [dateAchieved, setDateAchieved] = useState(new Date().toISOString().split('T')[0]);
+  const [dateAchieved, setDateAchieved] = useState(getLocalTodayDateStr());
   const [loggedBy, setLoggedBy] = useState('');
   const [notes, setNotes] = useState('');
 

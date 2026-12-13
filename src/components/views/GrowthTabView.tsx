@@ -16,6 +16,8 @@ import {
   computeExactAgeFromBirth,
   formatAdaptiveAgeFromDays,
   formatAgeFromBirthDate,
+  getLocalTodayDateStr as getCurrentDateStr,
+  getLocalNowTimeStr as getCurrentTimeStr,
 } from '../../utils/ageCalculator';
 import {
   computeSmoothedWeightTimeline,
@@ -46,21 +48,6 @@ import {
   Baby,
   HeartPulse,
 } from 'lucide-react';
-
-function getCurrentDateStr(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function getCurrentTimeStr(): string {
-  const now = new Date();
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  return `${hh}:${mm}`;
-}
 
 function formatDateTime(iso: string): string {
   const d = new Date(iso);
