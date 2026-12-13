@@ -35,6 +35,7 @@ import {
   PopupCardType,
 } from '../modals/CardDetailPopupModal';
 import { GraduateFetalModal } from '../modals/GraduateFetalModal';
+import { getLocalTodayDateStr } from '../../utils/ageCalculator';
 
 interface FetalHubViewProps {
   onOpenLogModal: () => void;
@@ -124,7 +125,7 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
       });
       // Save session
       addKickSession({
-        date: new Date().toISOString().split('T')[0],
+        date: getLocalTodayDateStr(),
         startTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         durationSeconds: elapsedSeconds,
         kicksCount: kickTarget,

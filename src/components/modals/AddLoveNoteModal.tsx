@@ -3,6 +3,7 @@ import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import { X, Heart, Sparkles, Send } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { getLocalTodayDateStr } from '../../utils/ageCalculator';
 
 interface AddLoveNoteModalProps {
   isOpen: boolean;
@@ -31,7 +32,7 @@ export const AddLoveNoteModal: React.FC<AddLoveNoteModalProps> = ({
     if (!content.trim()) return;
 
     addLoveNote({
-      date: new Date().toISOString().split('T')[0],
+      date: getLocalTodayDateStr(),
       stageLabel: stageLabel.trim(),
       author: author.trim(),
       emoji: selectedEmoji,
