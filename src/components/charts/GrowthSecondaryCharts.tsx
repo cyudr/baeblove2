@@ -811,7 +811,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
             ) : (
               <CircleDot className={`w-3.5 h-3.5 shrink-0 ${iconClass}`} />
             )}
-            <h3 className="text-sm font-bold text-stone-900 dark:text-white truncate">{title}</h3>
+            <h3 className="text-sm font-bold text-stone-900 dark:text-white break-words">{title}</h3>
             {isCustomZoomed && (
               <button
                 type="button"
@@ -823,7 +823,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
               </button>
             )}
           </div>
-          <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 truncate">
+          <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 break-words">
             {subtitle}
           </p>
         </div>
@@ -1015,13 +1015,13 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
           </>
         ) : (
           <>
-            <div className="h-[18px] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-none truncate">
+            <div className="min-h-[18px] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-tight break-words">
               {title} Reference Curve
             </div>
-            <div className="h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-none truncate">
+            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
               No measurements logged yet
             </div>
-            <div className="h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-none truncate">
+            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
               Log a measurement to plot WHO percentiles and inspect trends
             </div>
           </>
@@ -1820,7 +1820,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
             <Activity className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
-            <h3 className="text-sm font-bold text-stone-900 dark:text-white truncate">BMI</h3>
+            <h3 className="text-sm font-bold text-stone-900 dark:text-white break-words">BMI</h3>
             {isCustomZoomed && (
               <button
                 type="button"
@@ -1832,7 +1832,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
               </button>
             )}
           </div>
-          <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 truncate">
+          <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 break-words">
             {isFetal ? 'Postnatal weight-to-length index' : 'Logged length dates vs WHO 3–97th'}
           </p>
         </div>
@@ -2000,15 +2000,15 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
           </>
         ) : (
           <>
-            <div className="h-[18px] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-none truncate">
+            <div className="min-h-[18px] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-tight break-words">
               WHO BMI-for-Age Curve
             </div>
-            <div className="h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-none truncate">
+            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
               {isFetal
                 ? 'Starts once a postnatal baby profile is active'
                 : 'No length-dated BMI measurements yet'}
             </div>
-            <div className="h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-none truncate">
+            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
               Registers on dates with length from growth logs or pediatric visits
             </div>
           </>
@@ -2614,7 +2614,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
             <Thermometer className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-            <h3 className="text-sm font-bold text-stone-900 dark:text-white truncate">
+            <h3 className="text-sm font-bold text-stone-900 dark:text-white break-words">
               Temperature
             </h3>
             {isCustomZoomed && (
@@ -2628,7 +2628,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
               </button>
             )}
           </div>
-          <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 truncate">
+          <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 break-words">
             Normal {TEMP_THRESHOLDS.lowMaxExclusive.toFixed(1)}–{TEMP_THRESHOLDS.normalMaxInclusive.toFixed(1)}°C · Fever ≥ {TEMP_THRESHOLDS.feverMinInclusive.toFixed(1)}°C
           </p>
         </div>
@@ -2807,13 +2807,13 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
           </>
         ) : (
           <>
-            <div className="h-[18px] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-none truncate">
+            <div className="min-h-[18px] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-tight break-words">
               Temperature Trend Baseline
             </div>
-            <div className="h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-none truncate">
+            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
               No temperature readings recorded yet
             </div>
-            <div className="h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-none truncate">
+            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
               Log daily vitals above to track temperature against normal range
             </div>
           </>
@@ -3101,7 +3101,7 @@ export const GrowthSecondaryCharts: React.FC<GrowthSecondaryChartsProps> = ({
   const effectiveAllGrowth = allGrowthRecords ?? growthRecords;
 
   return (
-    <div className="grid grid-cols-2 gap-2.5 sm:gap-4 w-full min-w-0">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4 w-full min-w-0">
       {/* 1. Temperature */}
       <MiniTemperatureCard growthRecords={growthRecords} isDark={isDark} />
 

@@ -733,12 +733,15 @@ function getOrCreateAudioContext(): AudioContext | null {
 
 /**
  * Unlocks Web Audio API synchronously inside a user click/touch gesture.
- * Deliberately avoids touching HTML5 `<audio>` so unlocking alarm chimes
- * NEVER interrupts or pauses an active YouTube or HTML5 song playback session.
+ * Deliberately avoids touching HTML5 `<audio>` so unlocking alarm chimes does not
+ * pause the song by itself (a ringing alarm pauses the song explicitly instead).
  */
 export function unlockAlarmAudio(): void {
+  // Already running and primed: nothing to do (cheap no-op on every tap).
+  if (sharedAudioCtx && sharedAudioCtx.state === 'running' && audioCtxPrimed) return;
   const ctx = getOrCreateAudioContext();
   if (!ctx) return;
+  audioCtxPrimed = true;
   try {
     if (ctx.state === 'suspended') {
       void ctx.resume();
@@ -750,6 +753,26 @@ export function unlockAlarmAudio(): void {
     src.start(0);
   } catch {
     // Ignore AudioContext unlock errors
+  }
+}
+
+let audioCtxPrimed = false;
+
+type AudioSessionType = 'auto' | 'playback' | 'transient' | 'transient-solo' | 'ambient' | 'play-and-record';
+
+/**
+ * While an alarm rings, ask Safari (16.4+/iOS 17+, `navigator.audioSession`) to treat page audio
+ * as `playback` so the Web Audio chime is not silenced by the iPhone ring/silent switch.
+ * Restores `auto` afterwards. No-op on browsers without the Audio Session API.
+ */
+export function setAlarmAudioSessionActive(active: boolean): void {
+  if (typeof navigator === 'undefined') return;
+  const session = (navigator as unknown as { audioSession?: { type: AudioSessionType } }).audioSession;
+  if (!session) return;
+  try {
+    session.type = active ? 'playback' : 'auto';
+  } catch {
+    // Ignore unsupported audio session types
   }
 }
 

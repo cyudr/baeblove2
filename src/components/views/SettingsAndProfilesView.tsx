@@ -415,7 +415,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
 
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-bold text-stone-900 dark:text-white truncate">
+                            <span className="text-sm font-bold text-stone-900 dark:text-white break-words">
                               {p.name}
                             </span>
                             {isActive && (

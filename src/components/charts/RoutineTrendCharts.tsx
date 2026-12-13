@@ -3776,7 +3776,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
               <Clock className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
               <span>Feeding Rhythm</span>
             </span>
-            <span className="text-[10px] font-normal text-stone-500 dark:text-stone-400 truncate max-w-[190px]">
+            <span className="text-[10px] font-normal text-stone-500 dark:text-stone-400 break-words">
               Last:{' '}
               <strong className="font-mono font-semibold text-stone-700 dark:text-stone-200">
                 {routineInsights.lastFeedLabel ?? 'None yet'}

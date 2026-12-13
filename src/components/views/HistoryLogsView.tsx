@@ -1653,7 +1653,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                           className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-stone-50/90 dark:bg-stone-800/60 border border-stone-200/70 dark:border-stone-700/60 text-xs"
                         >
                           <div className="min-w-0 flex-1">
-                            <div className="font-medium text-stone-800 dark:text-stone-100 truncate">
+                            <div className="font-medium text-stone-800 dark:text-stone-100 break-words">
                               {item.summary}
                             </div>
                             <div className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-0.5">

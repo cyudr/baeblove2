@@ -39,6 +39,7 @@ import {
   normalizeRepeatRule,
   parseLocalDateTime,
   playAlarmChime,
+  setAlarmAudioSessionActive,
   removeScheduledAlarm,
   resolveAlarmVolumePct,
   resolveEffectiveAlarmPlayback,
@@ -71,6 +72,8 @@ export const AlarmModalManager: React.FC = () => {
     editAlarmRecord,
     removeAlarmRecord,
     cleanupExpiredAlarms,
+    pauseSongForAlarm,
+    resumeSongAfterAlarm,
   } = useApp();
 
   const [pendingRequest, setPendingRequest] = useState<AlarmRequest | null>(null);
@@ -112,15 +115,12 @@ export const AlarmModalManager: React.FC = () => {
   activeAlarmsRef.current = activeAlarms;
   const alarmPrefsRef = useRef(alarmPreferences);
   alarmPrefsRef.current = alarmPreferences;
+  const pauseSongForAlarmRef = useRef(pauseSongForAlarm);
+  pauseSongForAlarmRef.current = pauseSongForAlarm;
   const cleanupRunningRef = useRef(false);
 
   const platform = detectDevicePlatform();
   const isApple = platform === 'ios' || platform === 'macos';
-
-  const activeDbAlarmCount = activeAlarms.filter((a) => {
-    const st = (a.status ?? 'active').toLowerCase();
-    return st === 'active' || st === 'snoozed';
-  }).length;
 
   // Subscribe to open-alarm-prompt events from RoutineView / BreastfeedingView
   useEffect(() => {
@@ -185,24 +185,30 @@ export const AlarmModalManager: React.FC = () => {
     return subscribeScheduledAlarms((next) => setLocalAlarms(next));
   }, []);
 
-  // Re-unlock Safari audio on first user interaction whenever any alarm is active
+  // Keep alarm audio unlocked: on any tap/key, resume the shared AudioContext if the browser
+  // suspended it (first visit, or iOS/Android after the tab was backgrounded). Alarms can be
+  // synced in from another device at any time, so this runs whether or not alarms exist yet.
   useEffect(() => {
-    if (localAlarms.length === 0 && activeDbAlarmCount === 0) return;
-    const handleFirstInteraction = () => {
+    const handleInteraction = () => {
       unlockAlarmAudio();
     };
-    document.addEventListener('pointerdown', handleFirstInteraction, { once: true, passive: true });
-    document.addEventListener('keydown', handleFirstInteraction, { once: true, passive: true });
+    document.addEventListener('pointerdown', handleInteraction, { capture: true, passive: true });
+    document.addEventListener('touchend', handleInteraction, { capture: true, passive: true });
+    document.addEventListener('keydown', handleInteraction, { capture: true, passive: true });
     return () => {
-      document.removeEventListener('pointerdown', handleFirstInteraction);
-      document.removeEventListener('keydown', handleFirstInteraction);
+      document.removeEventListener('pointerdown', handleInteraction, { capture: true });
+      document.removeEventListener('touchend', handleInteraction, { capture: true });
+      document.removeEventListener('keydown', handleInteraction, { capture: true });
     };
-  }, [localAlarms.length, activeDbAlarmCount]);
+  }, []);
 
   // Poll every second to fire due Supabase alarms & local fallback alarms
   useEffect(() => {
     const triggerRinging = (alarm: ScheduledAlarm) => {
       setRingingAlarm(alarm);
+      // Interrupt the lullaby/song so the alarm is heard; it resumes on Dismiss/Snooze.
+      pauseSongForAlarmRef.current();
+      setAlarmAudioSessionActive(true);
       playAlarmChime(alarm.sound, alarm.volumePct ?? alarmPrefsRef.current.defaultVolumePct);
 
       if (
@@ -507,6 +513,8 @@ export const AlarmModalManager: React.FC = () => {
       });
     }
     setRingingAlarm(null);
+    setAlarmAudioSessionActive(false);
+    resumeSongAfterAlarm();
   };
 
   const handleDismissRinging = () => {
@@ -517,6 +525,8 @@ export const AlarmModalManager: React.FC = () => {
       }
     }
     setRingingAlarm(null);
+    setAlarmAudioSessionActive(false);
+    resumeSongAfterAlarm();
   };
 
   const previewDate =
@@ -551,7 +561,7 @@ export const AlarmModalManager: React.FC = () => {
                 <div className="w-7 h-7 rounded-xl bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0">
                   <AlarmClock className="w-4 h-4" />
                 </div>
-                <h3 className="text-sm font-bold text-stone-900 dark:text-white truncate">
+                <h3 className="text-sm font-bold text-stone-900 dark:text-white break-words">
                   Set Alarm
                 </h3>
               </div>
@@ -575,12 +585,12 @@ export const AlarmModalManager: React.FC = () => {
                       {timeInput || '--:--'}
                     </span>
                     {previewDate && (
-                      <span className="text-[11px] font-semibold text-sky-700 dark:text-sky-300 truncate">
+                      <span className="text-[11px] font-semibold text-sky-700 dark:text-sky-300 break-words">
                         {formatCountdownShort(previewDate.getTime(), Date.now())}
                       </span>
                     )}
                   </div>
-                  <div className="text-xs font-bold text-stone-800 dark:text-stone-200 truncate">
+                  <div className="text-xs font-bold text-stone-800 dark:text-stone-200 break-words">
                     {cleanLabel}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-stone-500 dark:text-stone-400">
@@ -988,11 +998,11 @@ export const AlarmModalManager: React.FC = () => {
                   </span>
                 )}
               </div>
-              <h4 className="text-sm font-bold text-stone-900 dark:text-white truncate mt-0.5">
+              <h4 className="text-sm font-bold text-stone-900 dark:text-white break-words mt-0.5">
                 {ringingAlarm.title}
               </h4>
               {ringingAlarm.notes && (
-                <p className="text-xs text-stone-600 dark:text-stone-300 mt-0.5 line-clamp-2">
+                <p className="text-xs text-stone-600 dark:text-stone-300 mt-0.5">
                   {ringingAlarm.notes}
                 </p>
               )}

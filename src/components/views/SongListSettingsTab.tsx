@@ -232,11 +232,11 @@ export const SongListSettingsTab: React.FC = () => {
               setIsControlsExpanded((prev) => !prev);
             }
           }}
-          className={`px-5 py-4 flex items-center justify-between gap-3 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer select-none ${
+          className={`px-5 py-4 flex flex-wrap items-center justify-between gap-3 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer select-none ${
             isControlsExpanded ? 'border-b border-stone-100 dark:border-stone-800' : ''
           }`}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1 basis-52">
             <div className="w-9 h-9 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0">
               <Music2 className="w-4 h-4" />
             </div>
@@ -251,7 +251,7 @@ export const SongListSettingsTab: React.FC = () => {
           </div>
 
           <div
-            className="flex items-center gap-2 shrink-0"
+            className="flex flex-wrap items-center justify-end gap-2 ml-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {isControlsExpanded && currentSong && (
@@ -318,7 +318,7 @@ export const SongListSettingsTab: React.FC = () => {
                   </span>
                 )}
               </div>
-              <div className="text-sm sm:text-base font-extrabold text-stone-900 dark:text-white truncate mt-0.5">
+              <div className="text-sm sm:text-base font-extrabold text-stone-900 dark:text-white break-words mt-0.5">
                 {currentSong?.songName || 'No song selected yet'}
               </div>
               {currentSong && (
@@ -339,7 +339,7 @@ export const SongListSettingsTab: React.FC = () => {
                   {currentSong.remark && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span className="truncate max-w-[240px]">{currentSong.remark}</span>
+                      <span className="break-words [overflow-wrap:anywhere]">{currentSong.remark}</span>
                     </>
                   )}
                 </div>
@@ -907,7 +907,7 @@ export const SongListSettingsTab: React.FC = () => {
                           <span className="text-[11px] font-mono font-bold text-stone-400 dark:text-stone-500 tabular-nums">
                             #{idx + 1}
                           </span>
-                          <span className="text-sm font-bold text-stone-900 dark:text-white truncate">
+                          <span className="text-sm font-bold text-stone-900 dark:text-white break-words">
                             {song.songName || 'Untitled Song'}
                           </span>
                           <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
@@ -916,7 +916,7 @@ export const SongListSettingsTab: React.FC = () => {
                         </div>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                           {song.songURL && (
-                            <span className="truncate max-w-[260px] sm:max-w-[360px] font-mono text-[11px]">
+                            <span className="break-words [overflow-wrap:anywhere] font-mono text-[11px]">
                               {song.songURL}
                             </span>
                           )}

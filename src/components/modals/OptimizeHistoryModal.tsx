@@ -766,7 +766,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
                 <Wand2 className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h3 className="text-base font-bold text-stone-900 dark:text-white truncate">
+                <h3 className="text-base font-bold text-stone-900 dark:text-white break-words">
                   Optimise History with Gemini
                 </h3>
                 <p className="text-[11px] text-stone-500 dark:text-stone-400">
@@ -991,11 +991,11 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
                                     <span className="font-semibold text-stone-500 dark:text-stone-400 shrink-0">
                                       {diff.label}:
                                     </span>
-                                    <span className="text-stone-500 dark:text-stone-400 line-through truncate">
+                                    <span className="text-stone-500 dark:text-stone-400 line-through break-words">
                                       {diff.before}
                                     </span>
                                     <ArrowRight className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                    <span className="font-bold text-emerald-800 dark:text-emerald-300 truncate">
+                                    <span className="font-bold text-emerald-800 dark:text-emerald-300 break-words">
                                       {diff.after}
                                     </span>
                                   </div>

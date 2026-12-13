@@ -482,7 +482,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
             </h2>
           </div>
 
-          <div className="flex flex-nowrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setIsAskGeminiOpen(true)}
@@ -795,9 +795,9 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           <div className="p-3 sm:p-4 min-w-0 flex flex-col justify-between gap-2">
             <div>
               <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-bold text-stone-700 dark:text-stone-200">
-                <span className="flex items-center gap-1.5 truncate">
+                <span className="flex items-center gap-1.5 break-words">
                   <Scale className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span className="truncate">Weight</span>
+                  <span className="break-words">Weight</span>
                 </span>
                 {growthInsights.weightPercentile !== null && (
                   <span className="hidden sm:inline-flex text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100/80 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 shrink-0">
@@ -805,18 +805,18 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                   </span>
                 )}
               </div>
-              <div className="text-lg sm:text-2xl font-black text-stone-900 dark:text-white mt-1 truncate">
+              <div className="text-lg sm:text-2xl font-black text-stone-900 dark:text-white mt-1 break-words">
                 {growthInsights.latestWeightKg !== null
                   ? UnitConverter.formatWeight(growthInsights.latestWeightKg, unitSystem)
                   : '—'}
               </div>
               {latestSmoothedWeightKg !== null && (
-                <div className="text-[10px] sm:text-[11px] font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400 mt-0.5 truncate">
+                <div className="text-[10px] sm:text-[11px] font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400 mt-0.5 break-words">
                   {smoothingBadgeLabel}: {UnitConverter.formatWeight(latestSmoothedWeightKg, unitSystem)}
                 </div>
               )}
               {growthInsights.latestWeightDate && (
-                <div className="text-[10px] text-stone-400 dark:text-stone-500 mt-0.5 truncate">
+                <div className="text-[10px] text-stone-400 dark:text-stone-500 mt-0.5 break-words">
                   {growthInsights.latestWeightDate}
                 </div>
               )}
@@ -827,7 +827,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               )}
             </div>
             <div className="pt-2 border-t border-stone-100 dark:border-stone-800 text-[10px] sm:text-[11px] text-stone-500 dark:text-stone-400 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-              <span className="truncate">
+              <span className="break-words">
                 Δ{' '}
                 <strong className="text-stone-800 dark:text-stone-200">
                   {growthInsights.weightDeltaGrams !== null
@@ -838,7 +838,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               {growthInsights.weightVelocityGramsPerDay !== null && (
                 <span
                   title={`Weight velocity (${growthInsights.weightVelocityLookbackDays}d lookback${growthInsights.weightVelocityActualDays ? ` · ${growthInsights.weightVelocityActualDays}d span` : ''})`}
-                  className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 truncate"
+                  className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 break-words"
                 >
                   {growthInsights.weightVelocityGramsPerDay >= 0 ? '+' : ''}
                   {growthInsights.weightVelocityGramsPerDay} g/d
@@ -851,9 +851,9 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           <div className="p-3 sm:p-4 min-w-0 flex flex-col justify-between gap-2">
             <div>
               <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-bold text-stone-700 dark:text-stone-200">
-                <span className="flex items-center gap-1.5 truncate">
+                <span className="flex items-center gap-1.5 break-words">
                   <Ruler className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
-                  <span className="truncate">Length</span>
+                  <span className="break-words">Length</span>
                 </span>
                 {growthInsights.lengthPercentile !== null && (
                   <span className="hidden sm:inline-flex text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-teal-100/80 dark:bg-teal-950/70 text-teal-800 dark:text-teal-300 shrink-0">
@@ -861,13 +861,13 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                   </span>
                 )}
               </div>
-              <div className="text-lg sm:text-2xl font-black text-stone-900 dark:text-white mt-1 truncate">
+              <div className="text-lg sm:text-2xl font-black text-stone-900 dark:text-white mt-1 break-words">
                 {growthInsights.latestLengthCm !== null
                   ? UnitConverter.formatLength(growthInsights.latestLengthCm, unitSystem)
                   : '—'}
               </div>
               {(growthInsights.latestLengthDate || growthInsights.lengthIsFromBirth) && (
-                <div className="text-[10px] text-stone-400 dark:text-stone-500 mt-0.5 truncate">
+                <div className="text-[10px] text-stone-400 dark:text-stone-500 mt-0.5 break-words">
                   {growthInsights.lengthIsFromBirth
                     ? growthInsights.latestLengthDate
                       ? `Birth · ${growthInsights.latestLengthDate}`
@@ -881,7 +881,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 </div>
               )}
             </div>
-            <div className="pt-2 border-t border-stone-100 dark:border-stone-800 text-[10px] sm:text-[11px] text-stone-500 dark:text-stone-400 truncate">
+            <div className="pt-2 border-t border-stone-100 dark:border-stone-800 text-[10px] sm:text-[11px] text-stone-500 dark:text-stone-400 break-words">
               {growthInsights.lengthIsFromBirth ? (
                 <span className="text-stone-500 dark:text-stone-400">From birth data</span>
               ) : (
@@ -901,9 +901,9 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           <div className="p-3 sm:p-4 min-w-0 flex flex-col justify-between gap-2">
             <div>
               <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-bold text-stone-700 dark:text-stone-200">
-                <span className="flex items-center gap-1.5 truncate">
+                <span className="flex items-center gap-1.5 break-words">
                   <Thermometer className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <span className="truncate">Temp</span>
+                  <span className="break-words">Temp</span>
                 </span>
                 {growthInsights.tempClass && (
                   <span
@@ -915,7 +915,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                   </span>
                 )}
               </div>
-              <div className="text-lg sm:text-2xl font-black text-stone-900 dark:text-white mt-1 truncate">
+              <div className="text-lg sm:text-2xl font-black text-stone-900 dark:text-white mt-1 break-words">
                 {growthInsights.latestTempC !== null
                   ? `${growthInsights.latestTempC.toFixed(1)}°C`
                   : '—'}
@@ -926,18 +926,18 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 )}
               </div>
               {growthInsights.latestTempDate && (
-                <div className="text-[10px] text-stone-400 dark:text-stone-500 mt-0.5 truncate">
+                <div className="text-[10px] text-stone-400 dark:text-stone-500 mt-0.5 break-words">
                   {growthInsights.latestTempDate}
                 </div>
               )}
               {growthInsights.tempClass && (
-                <div className="sm:hidden text-[10px] font-bold text-amber-700 dark:text-amber-400 mt-0.5 truncate">
+                <div className="sm:hidden text-[10px] font-bold text-amber-700 dark:text-amber-400 mt-0.5 break-words">
                   {growthInsights.tempClass.label}
                 </div>
               )}
             </div>
             <div className="pt-2 border-t border-stone-100 dark:border-stone-800 text-[10px] sm:text-[11px] text-stone-500 dark:text-stone-400 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-              <span className="truncate">
+              <span className="break-words">
                 <strong className="text-stone-800 dark:text-stone-200">
                   {growthInsights.minTempC !== null && growthInsights.maxTempC !== null
                     ? `${growthInsights.minTempC.toFixed(1)}–${growthInsights.maxTempC.toFixed(1)}°C`
@@ -945,7 +945,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 </strong>
               </span>
               {growthInsights.feverEpisodes > 0 && (
-                <span className="font-semibold text-rose-600 dark:text-rose-400 truncate">
+                <span className="font-semibold text-rose-600 dark:text-rose-400 break-words">
                   {growthInsights.feverEpisodes} fever
                 </span>
               )}
@@ -1022,7 +1022,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 <HeartPulse className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               )}
               <div className="min-w-0">
-                <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider truncate">
+                <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider break-words">
                   Clinical Measurement Logs &amp; Visit History ({clinicalTotal})
                 </h3>
                 {canExpandClinical && !isClinicalLogsExpanded && (
@@ -1320,7 +1320,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               </p>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs transition-colors">
               <Filter className="w-3.5 h-3.5 text-stone-400" />
               <select

@@ -867,13 +867,13 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
           </>
         ) : (
           <>
-            <div className="h-[18px] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-none truncate">
+            <div className="min-h-[18px] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-tight break-words">
               Hadlock Fetal Biometrics Reference
             </div>
-            <div className="h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-none truncate">
+            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
               No ultrasound scans logged yet
             </div>
-            <div className="h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-none truncate">
+            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
               Pinch to zoom · Drag or touch along the chart to inspect median and band values
             </div>
           </>
