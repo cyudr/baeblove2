@@ -3007,6 +3007,8 @@ interface RoutineSummaryAndChartsGridProps {
   babyMeasurements?: BabyMeasurement[];
   feedsPerDay?: number;
   nextFeedRecommendation?: NextFeedRecommendation | null;
+  /** Optional controls rendered under the Milk Intake card header (weight basis, prep & formula buttons). */
+  milkSuggestionSlot?: React.ReactNode;
 }
 
 export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridProps> = ({
@@ -3017,6 +3019,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   babyMeasurements = [],
   feedsPerDay = DEFAULT_MILK_FORMULA.feedsPerDay,
   nextFeedRecommendation,
+  milkSuggestionSlot,
 }) => {
   const focusDate = routineInsights.todayBucket.date;
   const todayStr = formatLocalYMD(new Date());
@@ -3494,6 +3497,8 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             </div>
           </div>
 
+          {milkSuggestionSlot}
+
           <div className="flex flex-wrap items-baseline justify-between gap-2 mt-2">
             <div className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
               {totalMl}{' '}
@@ -3541,6 +3546,9 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                 </strong>{' '}
                 <span className="text-stone-400">
                   ({milkTargets.perFeedMinMl}–{milkTargets.perFeedMaxMl} mL)
+                </span>
+                <span className="text-stone-400">
+                  {' '}· for {feedsPerDay} feed{feedsPerDay === 1 ? '' : 's'}
                 </span>
               </div>
             )}

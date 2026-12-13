@@ -1295,19 +1295,20 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         )}
       </form>
 
-      {/* Compact Milk Intake Suggestion Card (Infant / Baby / Toddler profiles only) */}
-      {activeProfile?.type !== 'fetal' && (
-      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 shadow-xs space-y-4 transition-colors">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
-              <Calculator className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-stone-900 dark:text-white">
-                Milk Intake Suggestion
-              </h3>
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+      {/* Analytics & Interactive Daily / Weekly / Monthly Box Plot Charts
+          (the Milk Intake card here also holds the former Milk Intake Suggestion controls) */}
+      <RoutineSummaryAndChartsGrid
+        records={filteredRoutine}
+        routineInsights={routineInsights}
+        profile={activeProfile}
+        growthRecords={profileGrowthRecords}
+        babyMeasurements={activeBabyMeasurements}
+        feedsPerDay={milkFormulaConfig.feedsPerDay}
+        nextFeedRecommendation={nextFeedRecommendation}
+        milkSuggestionSlot={
+          activeProfile?.type !== 'fetal' ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
+              <p className="text-[11px] text-stone-500 dark:text-stone-400 min-w-0">
                 Weight basis:{' '}
                 {currentWeightKg !== null ? (
                   <>
@@ -1336,116 +1337,28 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   <span>No current weight logged yet</span>
                 )}
               </p>
-            </div>
-          </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsMilkPrepModalOpen(true)}
+                  className="px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Beaker className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                  <span>Prep Reference</span>
+                </button>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsMilkPrepModalOpen(true)}
-              className="px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <Beaker className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-              <span>Prep Reference</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsFormulaModalOpen(true)}
-              className="px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>Formula &amp; Config</span>
-            </button>
-          </div>
-        </div>
-
-        {currentWeightKg !== null &&
-        routineInsights.recommendedFeedMl !== null &&
-        routineInsights.perFeedMinMl !== null &&
-        routineInsights.perFeedMaxMl !== null &&
-        routineInsights.estimatedTargetMl !== null &&
-        routineInsights.targetMinMl !== null &&
-        routineInsights.targetMaxMl !== null ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Per Feed Suggestion */}
-            <div className="rounded-2xl border border-emerald-200/90 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 px-4 py-3.5 flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[11px] font-bold text-emerald-950 dark:text-emerald-200 flex items-center gap-1.5 flex-wrap">
-                  <span>Per Feed Target</span>
-                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                    · for {milkFormulaConfig.feedsPerDay} feed
-                    {milkFormulaConfig.feedsPerDay === 1 ? '' : 's'}
-                  </span>
-                </div>
-                <div className="mt-1">
-                  <span className="text-2xl font-black font-mono text-stone-900 dark:text-white">
-                    {routineInsights.recommendedFeedMl}
-                  </span>
-                  <span className="text-xs font-bold text-stone-500 dark:text-stone-400 ml-1">
-                    mL / feed
-                  </span>
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="text-[10px] uppercase tracking-wider font-semibold text-stone-500 dark:text-stone-400">
-                  Min – Max
-                </div>
-                <div className="text-sm font-bold font-mono text-stone-800 dark:text-stone-200 mt-0.5">
-                  {routineInsights.perFeedMinMl} – {routineInsights.perFeedMaxMl} mL
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsFormulaModalOpen(true)}
+                  className="px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>Formula &amp; Config</span>
+                </button>
               </div>
             </div>
-
-            {/* Per Day Suggestion */}
-            <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-800/40 px-4 py-3.5 flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[11px] font-bold text-stone-800 dark:text-stone-200">
-                  Per Day Target
-                </div>
-                <div className="mt-1">
-                  <span className="text-2xl font-black font-mono text-stone-900 dark:text-white">
-                    {routineInsights.estimatedTargetMl}
-                  </span>
-                  <span className="text-xs font-bold text-stone-500 dark:text-stone-400 ml-1">
-                    mL / day
-                  </span>
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="text-[10px] uppercase tracking-wider font-semibold text-stone-500 dark:text-stone-400">
-                  Min – Max
-                </div>
-                <div className="text-sm font-bold font-mono text-stone-800 dark:text-stone-200 mt-0.5">
-                  {routineInsights.targetMinMl} – {routineInsights.targetMaxMl} mL
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : !routineInsights.milkTargetEligible ? (
-          <div className="rounded-2xl border border-dashed border-stone-200 dark:border-stone-700 p-3.5 text-xs text-stone-500 dark:text-stone-400">
-            Weight-based recommended milk intake targets start from <strong>Day {MIN_MILK_TARGET_AGE_DAYS}</strong> onwards
-            {routineInsights.focusAgeDays !== null && routineInsights.focusAgeDays >= 0
-              ? ` (currently Day ${routineInsights.focusAgeDays})`
-              : ''}.
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-dashed border-stone-200 dark:border-stone-700 p-3.5 text-xs text-stone-500 dark:text-stone-400">
-            Log baby&apos;s current weight in the <strong>Growth</strong> tab (or set birth weight in the profile) to calculate daily and per-feed milk intake targets.
-          </div>
-        )}
-      </div>
-      )}
-
-      {/* Analytics & Interactive Daily / Weekly / Monthly Box Plot Charts */}
-      <RoutineSummaryAndChartsGrid
-        records={filteredRoutine}
-        routineInsights={routineInsights}
-        profile={activeProfile}
-        growthRecords={profileGrowthRecords}
-        babyMeasurements={activeBabyMeasurements}
-        feedsPerDay={milkFormulaConfig.feedsPerDay}
-        nextFeedRecommendation={nextFeedRecommendation}
+          ) : undefined
+        }
       />
 
       {/* Recent Routine Entries Table */}
