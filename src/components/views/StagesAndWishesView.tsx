@@ -177,7 +177,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* Top Banner: Mode switcher & Formula Source link */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-stone-900 p-3.5 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-xs transition-colors">
         <div className="flex items-center gap-2">
@@ -640,7 +640,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
       {isBaby ? (
         babyTrackingMode === 'weeks' ? (
           /* WEEK-BY-WEEK DETAILED CARDS FOR BABY */
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {/* Card: Sleep & Wake Windows + Feeding */}
             <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-5 shadow-xs space-y-4 transition-colors">
               <div className="flex items-center gap-2 pb-3 border-b border-stone-100 dark:border-stone-800">
@@ -696,7 +696,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
           </div>
         ) : (
           /* MONTH-BY-MONTH CARDS FOR BABY */
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-5 shadow-xs space-y-4 transition-colors">
               <div className="flex items-center gap-2 pb-3 border-b border-stone-100 dark:border-stone-800">
                 <Moon className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
@@ -758,7 +758,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
         )
       ) : (
         /* Fetal Expectations Grid */
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-5 shadow-xs space-y-4 transition-colors">
             <div className="flex items-center gap-2 pb-3 border-b border-stone-100 dark:border-stone-800">
               <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400" />
@@ -864,7 +864,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {activeLoveNotes.map((note) => (
               <div
                 key={note.id}

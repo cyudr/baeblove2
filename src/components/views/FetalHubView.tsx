@@ -149,7 +149,7 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
   const daysUntilDue = Math.max(0, APP_CONFIG.clinical.fetal.standardGestationDays - ga.totalDays);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* Hero Gestational Status Banner */}
       <div className="bg-white dark:bg-stone-900 rounded-2xl md:rounded-3xl border border-stone-200 dark:border-stone-800 p-5 md:p-6 shadow-xs transition-colors">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

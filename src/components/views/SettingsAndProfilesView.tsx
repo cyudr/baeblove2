@@ -275,7 +275,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
 
   return (
     <>
-      <div className="space-y-5">
+      <div className="space-y-3">
         {/* Page Header + Segmented Sub-Tabs */}
         <div className="flex flex-col gap-3.5">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">

@@ -145,6 +145,12 @@ export function sanitizeGrowthFormulaConfig(
   };
 }
 
+/**
+ * Label shown beside a fitted (smoothed) value in cards, e.g. "Fitted: 4.21 kg".
+ * Cards use this generic label; charts keep the method name (getGrowthSmoothingBadgeLabel).
+ */
+export const FITTED_VALUE_CARD_LABEL = 'Fitted';
+
 export function getGrowthSmoothingBadgeLabel(
   method: GrowthSmoothingMethod,
   growthDays: number
@@ -558,8 +564,17 @@ export function computeSmoothedWeightTimeline(
     byDate.set(birthDate, { weightKg: profile.birthWeightKg, priority: 1, createdAt: '' });
   }
 
+  // Pediatrician-visit weights stay out of smoothing (matching `InteractiveGrowthChart`), unless
+  // they are the only weights logged, so milk targets still have a weight to anchor on.
+  const isValidWeight = (w: number | null | undefined): w is number =>
+    typeof w === 'number' && Number.isFinite(w) && w > 0;
+  const hasNonVisitWeights =
+    babyMeasurements.some((m) => !m.pediatricianVisit && isValidWeight(m.weightKg)) ||
+    growthRecords.some((g) => isValidWeight(g.daily_weight));
+
   for (const m of babyMeasurements) {
     if (typeof m.weightKg !== 'number' || !Number.isFinite(m.weightKg) || m.weightKg <= 0) continue;
+    if (m.pediatricianVisit && hasNonVisitWeights) continue;
     const d = m.date?.slice(0, 10);
     if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
     const existing = byDate.get(d);

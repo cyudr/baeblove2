@@ -702,13 +702,6 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
   const p50Path = useMemo(() => makeCurvePath('p50'), [makeCurvePath]);
   const p3Path = useMemo(() => makeCurvePath('p3'), [makeCurvePath]);
 
-  const linePath = useMemo(() => {
-    if (plottedAllPoints.length < 2) return '';
-    return plottedAllPoints
-      .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-      .join(' ');
-  }, [plottedAllPoints]);
-
   const clearInspect = useCallback(() => {
     setScrubberState(null);
     setHoveredPoint(null);
@@ -1243,17 +1236,6 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
                 <path d={p50Path} fill="none" stroke={medianHex} strokeWidth={1.5} opacity={0.75} />
               )}
 
-              {/* Data polyline */}
-              {linePath && (
-                <path
-                  d={linePath}
-                  fill="none"
-                  stroke={strokeHex}
-                  strokeWidth={1.75}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              )}
             </g>
 
             {/* Right-edge WHO curve labels (hidden when a vertical pinch moves the curve out of view) */}
@@ -1348,20 +1330,16 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
                   }}
                 >
                   <circle cx={p.x} cy={p.y} r={9} fill="transparent" />
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r={isHovered ? 5 : 3.4}
-                    fill={strokeHex}
-                    opacity={isHovered ? 0.24 : 0.14}
-                  />
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r={isHovered ? 3.2 : 2.1}
-                    fill={strokeHex}
-                    stroke={isDark ? '#1c1917' : '#ffffff'}
-                    strokeWidth={1.2}
+                  {/* Raw logged value: "x" marker, no outline */}
+                  <path
+                    d={(() => {
+                      const h = isHovered ? 3.8 : 2.6;
+                      return `M ${p.x - h} ${p.y - h} L ${p.x + h} ${p.y + h} M ${p.x - h} ${p.y + h} L ${p.x + h} ${p.y - h}`;
+                    })()}
+                    fill="none"
+                    stroke={strokeHex}
+                    strokeWidth={isHovered ? 1.9 : 1.5}
+                    strokeLinecap="round"
                   />
                 </g>
               );
@@ -1795,13 +1773,6 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
   const p97Path = useMemo(() => makeCurvePath('p97'), [makeCurvePath]);
   const p50Path = useMemo(() => makeCurvePath('p50'), [makeCurvePath]);
   const p3Path = useMemo(() => makeCurvePath('p3'), [makeCurvePath]);
-
-  const linePath = useMemo(() => {
-    if (plottedAllPoints.length < 2) return '';
-    return plottedAllPoints
-      .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-      .join(' ');
-  }, [plottedAllPoints]);
 
   const clearInspect = useCallback(() => {
     setScrubberState(null);
@@ -2253,17 +2224,6 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
                 <path d={p50Path} fill="none" stroke={medianHex} strokeWidth={1.5} opacity={0.75} />
               )}
 
-              {/* Data polyline */}
-              {linePath && (
-                <path
-                  d={linePath}
-                  fill="none"
-                  stroke={strokeHex}
-                  strokeWidth={1.75}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              )}
             </g>
 
             {/* Right-edge WHO curve labels (hidden when a vertical pinch moves the curve out of view) */}
@@ -2358,20 +2318,16 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
                   }}
                 >
                   <circle cx={p.x} cy={p.y} r={9} fill="transparent" />
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r={isHovered ? 5 : 3.4}
-                    fill={strokeHex}
-                    opacity={isHovered ? 0.24 : 0.14}
-                  />
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r={isHovered ? 3.2 : 2.1}
-                    fill={strokeHex}
-                    stroke={isDark ? '#1c1917' : '#ffffff'}
-                    strokeWidth={1.2}
+                  {/* Raw logged value: "x" marker, no outline */}
+                  <path
+                    d={(() => {
+                      const h = isHovered ? 3.8 : 2.6;
+                      return `M ${p.x - h} ${p.y - h} L ${p.x + h} ${p.y + h} M ${p.x - h} ${p.y + h} L ${p.x + h} ${p.y - h}`;
+                    })()}
+                    fill="none"
+                    stroke={strokeHex}
+                    strokeWidth={isHovered ? 1.9 : 1.5}
+                    strokeLinecap="round"
                   />
                 </g>
               );

@@ -21,7 +21,7 @@ import {
 } from '../../utils/ageCalculator';
 import {
   computeSmoothedWeightTimeline,
-  getGrowthSmoothingBadgeLabel,
+  FITTED_VALUE_CARD_LABEL,
 } from '../../utils/growthSmoothing';
 import { InteractiveGrowthChart } from '../charts/InteractiveGrowthChart';
 import { FetalBiometricsChart } from '../charts/FetalBiometricsChart';
@@ -245,10 +245,6 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     [filteredGrowth, activeBabyMeasurements, activeProfile, activeGrowthFormulaConfig]
   );
 
-  const smoothingBadgeLabel = getGrowthSmoothingBadgeLabel(
-    activeGrowthFormulaConfig.growthSmooth,
-    activeGrowthFormulaConfig.growthDays
-  );
   const latestSmoothedWeightKg =
     activeGrowthFormulaConfig.growthSmooth !== 'none'
       ? (smoothedWeightTimeline.latest?.smoothedWeightKg ?? null)
@@ -454,7 +450,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* Header Card */}
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 md:p-6 shadow-xs space-y-4 transition-colors">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -799,7 +795,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               </div>
               {latestSmoothedWeightKg !== null && (
                 <div className="text-[10px] sm:text-[11px] font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400 mt-0.5 break-words">
-                  {smoothingBadgeLabel}: {UnitConverter.formatWeight(latestSmoothedWeightKg, unitSystem)}
+                  {FITTED_VALUE_CARD_LABEL}: {UnitConverter.formatWeight(latestSmoothedWeightKg, unitSystem)}
                 </div>
               )}
               {growthInsights.latestWeightDate && (
