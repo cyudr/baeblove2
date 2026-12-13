@@ -1897,7 +1897,9 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                 {/* Raw logged value: "x" marker, no outline (pediatrician-visit weights in black) */}
                 <path
                   d={(() => {
-                    const h = isHovered ? 4 : 2.8;
+                    // Daily weight logs get the smallest x; pediatrician visits and other metrics a bit larger
+                    const isDailyWeight = metric === 'weight' && !m.pediatricianVisit;
+                    const h = isDailyWeight ? (isHovered ? 2.4 : 1.5) : isHovered ? 3 : 2.1;
                     return `M ${m.x - h} ${m.y - h} L ${m.x + h} ${m.y + h} M ${m.x - h} ${m.y + h} L ${m.x + h} ${m.y - h}`;
                   })()}
                   fill="none"
@@ -1910,7 +1912,11 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                       ? '#2dd4bf'
                       : '#0f766e'
                   }
-                  strokeWidth={isHovered ? 2 : 1.6}
+                  strokeWidth={
+                    metric === 'weight' && !m.pediatricianVisit
+                      ? isHovered ? 1.5 : 1.1
+                      : isHovered ? 1.7 : 1.3
+                  }
                   strokeLinecap="round"
                 />
               </g>
