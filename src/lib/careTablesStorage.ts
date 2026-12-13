@@ -833,19 +833,12 @@ export function subscribeToRoutine(handlers: {
 // ============================================================================
 
 export async function fetchNoteRecords(): Promise<NoteRecord[] | null> {
-  if (!supabase) return null;
+  const rows = await fetchAllTableRowsPaginated(NOTES_TABLE, [
+    [{ column: 'created_at', ascending: false }],
+  ]);
 
-  const { data, error } = await supabase
-    .from(NOTES_TABLE)
-    .select('*')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error('Failed to fetch "notes" records from Supabase:', formatSupabaseError(error, NOTES_TABLE));
-    return null;
-  }
-
-  return ((data as Record<string, unknown>[]) ?? []).map(normalizeNoteRow);
+  if (rows === null) return null;
+  return rows.map(normalizeNoteRow);
 }
 
 export async function insertNoteRecord(
