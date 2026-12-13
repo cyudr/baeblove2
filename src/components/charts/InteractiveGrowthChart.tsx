@@ -1973,6 +1973,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                       ? isHovered ? 1.5 : 1.1
                       : isHovered ? 1.7 : 1.3
                   }
+                  strokeOpacity={metric === 'weight' && !m.pediatricianVisit ? 0.6 : 1}
                   strokeLinecap="round"
                 />
               </g>
