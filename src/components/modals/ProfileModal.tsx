@@ -5,6 +5,7 @@ import { X, Baby, HeartPulse, Sparkles, Trash2, History } from 'lucide-react';
 import { DeleteProfileModal } from './DeleteProfileModal';
 import { GraduateFetalModal } from './GraduateFetalModal';
 import { AttachedPrenatalHistoryModal } from './AttachedPrenatalHistoryModal';
+import { getLocalTodayDateStr } from '../../utils/ageCalculator';
 
 interface ProfileModalProps {
   isOpen: boolean;
@@ -23,7 +24,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [name, setName] = useState(editingProfile?.name || '');
   const [gender, setGender] = useState<Gender>(editingProfile?.gender || 'boy');
   const [dateOfEvent, setDateOfEvent] = useState(
-    editingProfile?.dateOfEvent || new Date().toISOString().split('T')[0]
+    editingProfile?.dateOfEvent || getLocalTodayDateStr()
   );
   const [birthWeightKg, setBirthWeightKg] = useState(
     editingProfile?.birthWeightKg !== undefined ? editingProfile.birthWeightKg.toString() : ''
@@ -90,7 +91,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       setType('baby');
       setName('');
       setGender('boy');
-      setDateOfEvent(new Date().toISOString().split('T')[0]);
+      setDateOfEvent(getLocalTodayDateStr());
       setBirthWeightKg('');
       setBirthLengthCm('');
       setBirthHeadCircumferenceCm('');

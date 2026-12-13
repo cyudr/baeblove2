@@ -14,13 +14,8 @@ import {
   AlertTriangle,
   Plus,
   Sparkles,
-  Info,
-  Calendar,
   Search,
-  Filter,
   ShieldCheck,
-  ChevronDown,
-  ChevronUp,
   Lightbulb,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';

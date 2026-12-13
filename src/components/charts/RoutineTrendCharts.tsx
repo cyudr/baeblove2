@@ -54,16 +54,6 @@ function formatNum(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
-function computeNiceHoursAxisMax(rawMax: number): number {
-  const safe = Math.max(3, rawMax);
-  if (safe <= 6) return 6;
-  if (safe <= 9) return 9;
-  if (safe <= 12) return 12;
-  if (safe <= 15) return 15;
-  if (safe <= 18) return 18;
-  return 24;
-}
-
 function formatHoursHm(hours: number): string {
   const totalMin = Math.max(0, Math.round(hours * 60));
   const h = Math.floor(totalMin / 60);
@@ -596,17 +586,17 @@ const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
 
   const { coords: referenceCoords, pathD: referencePathD } = useMemo(
     () => buildRefSeries(referencePoints),
-    [referencePoints, periods.length, colStep, axisMax]
+    [referencePoints, periods.length, colStep, axisMax, plotHeight]
   );
 
   const { coords: minRefCoords, pathD: minRefPathD } = useMemo(
     () => buildRefSeries(minReferencePoints),
-    [minReferencePoints, periods.length, colStep, axisMax]
+    [minReferencePoints, periods.length, colStep, axisMax, plotHeight]
   );
 
   const { coords: maxRefCoords, pathD: maxRefPathD } = useMemo(
     () => buildRefSeries(maxReferencePoints),
-    [maxReferencePoints, periods.length, colStep, axisMax]
+    [maxReferencePoints, periods.length, colStep, axisMax, plotHeight]
   );
 
   return (
@@ -2410,7 +2400,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
     });
     if (pts.length < 2) return '';
     return pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-  }, [granularity, showFeeds, dailySeries, colStep, dailyOffset, yScale.min, yScale.max]);
+  }, [granularity, showFeeds, dailySeries, colStep, dailyOffset, yScale.min, yScale.max, plotHeight]);
 
   const dailyDiaperPathD = useMemo(() => {
     if (granularity !== 'daily' || !showDiapers) return '';
@@ -2422,7 +2412,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
     });
     if (pts.length < 2) return '';
     return pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-  }, [granularity, showDiapers, dailySeries, colStep, dailyOffset, yScale.min, yScale.max]);
+  }, [granularity, showDiapers, dailySeries, colStep, dailyOffset, yScale.min, yScale.max, plotHeight]);
 
   const toggleSeries = (series: 'feed' | 'diaper') => {
     if (series === 'feed') {
@@ -3017,6 +3007,8 @@ interface RoutineSummaryAndChartsGridProps {
   babyMeasurements?: BabyMeasurement[];
   feedsPerDay?: number;
   nextFeedRecommendation?: NextFeedRecommendation | null;
+  /** Optional controls rendered under the Milk Intake card header (weight basis, prep & formula buttons). */
+  milkSuggestionSlot?: React.ReactNode;
 }
 
 export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridProps> = ({
@@ -3027,6 +3019,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   babyMeasurements = [],
   feedsPerDay = DEFAULT_MILK_FORMULA.feedsPerDay,
   nextFeedRecommendation,
+  milkSuggestionSlot,
 }) => {
   const focusDate = routineInsights.todayBucket.date;
   const todayStr = formatLocalYMD(new Date());
@@ -3504,6 +3497,8 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             </div>
           </div>
 
+          {milkSuggestionSlot}
+
           <div className="flex flex-wrap items-baseline justify-between gap-2 mt-2">
             <div className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
               {totalMl}{' '}
@@ -3551,6 +3546,9 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                 </strong>{' '}
                 <span className="text-stone-400">
                   ({milkTargets.perFeedMinMl}–{milkTargets.perFeedMaxMl} mL)
+                </span>
+                <span className="text-stone-400">
+                  {' '}· for {feedsPerDay} feed{feedsPerDay === 1 ? '' : 's'}
                 </span>
               </div>
             )}

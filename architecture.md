@@ -1,234 +1,413 @@
-# BaeLove — System & Data Architecture
+# BaeLove — Architecture
 
-## 1. High-Level System Topology
+> **Status:** living document · **Last verified against code:** 2026-12-13 (`main` @ `5f253e7`)
+> **Structure:** [arc42](https://arc42.org) sections, [C4 model](https://c4model.com) diagrams (Mermaid), [ADR](https://adr.github.io)-style decision log.
+> **Companion doc:** [`design.md`](design.md) covers product, UX and the visual design system.
+>
+> **Rules for editors (AI Studio, Claude, humans):**
+> 1. Describe what the code *does today*. Planned work goes in §11 (Risks & technical debt) or §9 (decisions with status *Proposed*), never in the present-tense sections.
+> 2. Code is the source of truth. `supabase/schema.sql` owns the DB schema, `src/appConfig.ts` owns defaults, `src/types/index.ts` owns domain types. This doc links to them rather than copying every field.
+> 3. When you change behaviour covered here, update the matching section and the "Last verified" line in the same commit.
 
-BaeLove is a **TypeScript React SPA** powered by **Vite 6** and **Tailwind CSS v4**, served by a lightweight **Express (`server.ts`)** backend that hosts the production static bundle and proxies server-side **Google Gemini AI** requests (`/api/gemini`, `/api/health`) without exposing API secrets to the browser. All clinical and daily care data persists directly in **Supabase Postgres** with live **Supabase Realtime (`postgres_changes`)** multi-device synchronization, while device-specific display zoom and password-gate sessions are stored in browser cache (`localStorage`) and cookies.
+---
 
-```text
-┌──────────────────────────────────────────────────────────────────────────────┐
-│                         Client SPA (React 19 + Vite)                         │
-│                                                                              │
-│  ┌──────────────────────┐   ┌─────────────────────────────────────────────┐  │
-│  │  src/appConfig.ts    │◄──┤ Views: Overview · Growth · Routine ·        │  │
-│  │  Single Source of    │   │ Nursing · Milestones · Settings Hub         │  │
-│  │  Truth (APP_CONFIG)  │   └──────────────────────┬──────────────────────┘  │
-│  └──────────┬───────────┘                          │                         │
-│             │               ┌──────────────────────▼──────────────────────┐  │
-│             └──────────────►│          AppContext (Global Store)          │  │
-│                             │  • Optimistic State + Realtime Listeners    │  │
-│                             │  • Preferences Cache (localStorage + Cookie)│  │
-│                             │  • Page Auto-Refresh Scheduler (30m default)│  │
-│                             │  • Persistent Song Player (YT API + Audio)  │  │
-│                             │  • ResizeObserver + Scrolling Charts        │  │
-│                             └───────┬──────────────────────────┬──────────┘  │
-│                                     │                          │             │
-│           ┌─────────────────────────▼───────┐      ┌───────────▼──────────┐  │
-│           │  entriesStorage.ts              │      │ careTablesStorage.ts │  │
-│           │  (public.entries JSON envelope) │      │ (growth/routine/notes│  │
-│           │                                 │      │  nursing/songs)      │  │
-│           └─────────────────────────┬───────┘      └───────────┬──────────┘  │
-└─────────────────────────────────────┼──────────────────────────┼─────────────┘
-                                      │ Supabase JS SDK (HTTPS + WSS Realtime)
-                                      ▼
-┌──────────────────────────────────────────────────────────────────────────────┐
-│                        Supabase Managed PostgreSQL                           │
-│  • public.entries  (profiles, clinical checkups, fetal scans, milestones,    │
-│                     kicks, love notes, milk_stash_item, settings incl.       │
-│                     breastfeeding_schedule, breastfeeding_freshness,         │
-│                     song_player_settings)                                    │
-│  • public.growth   (daily weight, length, temperature, logger, remark)       │
-│  • public.routine  (EBM mL, formula mL, duration, method, diapers, stool)    │
-│  • public.notes    (ad-hoc caregiver notes)                                  │
-│  • public.nursing         (expression & latching sessions, durations, vols)  │
-│  • public.songs           (up to 10 playable lullaby / music URLs)           │
-│  • public."appConfig"     (MilkFormulaConfig & ScoopPrepRow settings)        │
-└──────────────────────────────────────────────────────────────────────────────┘
-                                      ▲
-┌─────────────────────────────────────┴────────────────────────────────────────┐
-│               Express Server (server.ts — Port 3000)                         │
-│  • /api/gemini  → @google/genai proxy (Ask Gemini, Mass Import, Optimize)    │
-│  • /api/health  → runtime readiness probe                                    │
-└──────────────────────────────────────────────────────────────────────────────┘
+## 1. Introduction and goals
+
+BaeLove is a companion web app for parents and caregivers across pregnancy, the newborn period and toddlerhood. **The current development focus is newborn and toddler care.** It combines fast daily logging (feeds, diapers, weight, temperature, nursing, milk stash) with clinically grounded analytics (WHO 2006 growth standards, smoothed weight trends, milk-intake targets, fetal biometry) and household helpers (care alarms, lullaby player, AI assistant).
+
+### 1.1 Top quality goals
+
+| Priority | Quality goal | What it means here |
+| :--- | :--- | :--- |
+| 1 | **Data integrity** | Care logs are never silently lost or corrupted; schema changes are additive; writes survive older DB schemas. |
+| 2 | **Low-friction logging** | A tired caregiver can log a feed or diaper in a few taps, on a phone, one-handed, at night. |
+| 3 | **Clinical correctness** | Charts, percentiles and targets follow cited standards; all thresholds live in config, not in components. |
+| 4 | **Multi-device sync** | Two caregivers on two phones see each other's entries within seconds. |
+| 5 | **Changeability by two AI tools** | Google AI Studio and Claude both edit the code; structure and docs must stay predictable for both. |
+
+### 1.2 Stakeholders
+
+| Role | Expectation |
+| :--- | :--- |
+| Owner / product lead (`cyudr`) | Decides scope; approves schema, security and UI changes. |
+| Caregivers (live users) | Reliable logging and sync; no surprise UI changes. |
+| Google AI Studio (Gemini "Build") | Commits feature work straight to `main`; needs clear file ownership and conventions. |
+| Claude Code | Works on `claude/*` branches via PRs; reviews, infra, fixes. |
+
+---
+
+## 2. Constraints
+
+| Type | Constraint |
+| :--- | :--- |
+| Technical | Single-page app built with Vite; no server-rendered pages. Browser talks to Supabase directly with the public anon key. |
+| Technical | Server code must run in **two hosts** unchanged: Vercel serverless functions (production) and the Express server in AI Studio's Cloud Run preview. Handlers therefore use plain Node `IncomingMessage` / `ServerResponse`. |
+| Technical | Vercel request body limit is ~4.5 MB per function call (Express allows 15 MB, so the effective limit is Vercel's). |
+| Organisational | `main` is production: every push to `main` auto-deploys to Vercel. AI Studio commits to `main`; Claude uses `claude/*` branches + PRs. |
+| Organisational | All environment variables live in Vercel (source of truth). Local dev pulls them with `vercel env pull .env.local`. `.env.example` lists names only. |
+| Organisational | Lockfile is `bun.lock`. `npm install` needs `--legacy-peer-deps`. |
+| Conventions | DB changes are made in `supabase/schema.sql` idempotently (`if not exists`); never drop/rename a populated column without the owner's approval. |
+
+---
+
+## 3. Context and scope
+
+### 3.1 System context (C4 level 1)
+
+```mermaid
+flowchart LR
+  caregiver(["Caregiver<br/>(parent, partner, family)"])
+  subgraph bae["BaeLove"]
+    app["BaeLove web app<br/>React SPA + serverless API"]
+  end
+  supa[("Supabase<br/>Postgres + Realtime")]
+  gemini["Google Gemini API"]
+  media["Media providers<br/>YouTube, Spotify, SoundCloud,<br/>Vimeo, direct audio URLs"]
+
+  caregiver -- "logs care, views charts<br/>(HTTPS, browser)" --> app
+  app -- "reads/writes rows, subscribes to changes<br/>(supabase-js over HTTPS + WSS)" --> supa
+  app -- "AI chat, import parsing, history clean-up<br/>(server-side only)" --> gemini
+  app -- "embeds players / streams audio" --> media
 ```
 
+### 3.2 External interfaces
+
+| Interface | Direction | Protocol | Notes |
+| :--- | :--- | :--- | :--- |
+| Supabase PostgREST + Realtime | Browser → Supabase | HTTPS (REST), WSS (`postgres_changes`) | Anon key; access controlled only by RLS (see §8.5). |
+| Gemini (`@google/genai`) | `api/gemini.ts`, `api/health.ts` → Google | HTTPS | Keys read from `process.env` server-side only. |
+| YouTube IFrame API / `<audio>` / allowlisted embeds | Browser → provider | HTTPS | URLs validated by `src/utils/songUrlParser.ts` (http/https, allowlisted hosts). |
+| Profile backup download | Browser → local file | Blob download | `.zip` of `.xlsx` files, generated client-side. |
+
 ---
 
-## 2. Core Codebase Structure
+## 4. Solution strategy
 
-| Path | Role & Key Responsibilities |
+| Goal | Approach |
 | :--- | :--- |
-| `src/appConfig.ts` | Centralized configuration object (`APP_CONFIG`) for UI, Zoom, Auto-Refresh, Auth, Storage (`entries`, `growth`, `routine`, `notes`, `nursing`, `songs`, `milkFormula`), Calendar, Feeding (`defaultMilkFormula`, `milkPrep.standardScoopRows`), Breastfeeding/Stash, Diapers, Clinical Thresholds, Responsive/Scrolling Charts, AI limits, and Song Player settings. |
-| `src/types/index.ts` | Complete TypeScript domain contracts (`ChildProfile`, `BabyMeasurement`, `FetalMeasurement`, `GrowthRecord`, `RoutineRecord`, `NoteRecord`, `NursingRecord`, `SongRecord`, `MilkFormulaTableRecord`, `SongPlayerSettings`, `BreastfeedingSession`, `MilkStashItem`, `MilkStashMovement`, `MilkContainerType`, `MilkFreshnessConfig`, `BreastfeedingScheduleSettings`, `DisplayZoomSettings`, `AutoRefreshSettings`, `FormulaSettings`). |
-| `src/context/AppContext.tsx` | Unified state store, Supabase hydration, Realtime subscriptions (`entries`, `growth`, `routine`, `notes`, `nursing`, `songs`, `appConfig`), optimistic CRUD, profile-scoped `activeMilkFormulaConfig` & `activeScoopPrepRows` with Save/Reset Defaults, song playback state & sleep timer, JSON backup export/import, circadian theme scheduler, and browser preferences cache (`bae_preferences_v1`). |
-| `src/lib/supabase.ts` | Supabase client initialization (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) and exported table constants (`ENTRIES_TABLE`, `GROWTH_TABLE`, `ROUTINE_TABLE`, `NOTES_TABLE`, `NURSING_TABLE`, `SONGS_TABLE`, `MILK_FORMULA_TABLE`). |
-| `src/lib/entriesStorage.ts` | Polymorphic repository for `public.entries` (52-bit FNV-1a deterministic bigint hashing, paginated fetching, upsert/delete, Realtime payload parsing for all 9 `EntryType` values and 7 `SettingKey` values incl. `song_player_settings`). |
-| `src/lib/careTablesStorage.ts` | Dedicated relational repositories for `public.growth`, `public.routine`, `public.notes`, `public.nursing`, `public.songs`, and `public."appConfig"`, including profile-ID bridging (`profileId` ↔ `entries.id`), `int2`/`float4` write resilience, `songURL` json/text compatibility, and Realtime listeners. |
-| `src/utils/songUrlParser.ts` | Strict URL validator & provider parser (http/https only, allowlisted YouTube/YouTube Music/Spotify/SoundCloud/Vimeo ID extraction and direct HTML5 audio detection). |
-| `src/components/common/GlobalSongPlayer.tsx` | Persistent cross-tab playback engine using YouTube IFrame Player API, native `<audio>`, and allowlisted embeds so audio continues uninterrupted across tabs with full loop, speed, volume, mute, auto-next, and sleep timer support. |
-| `src/hooks/useChartContainerWidth.ts` | `ResizeObserver` hook + `getFigureZoomScale()` helper driving responsive & horizontally scrollable charts across all tabs. |
-| `src/utils/cookieUtils.ts` | Cookie read/write/JSON helpers used for `bae_site_authenticated`, `bae_preferences_v1`, and `bae_display_zoom_v1`. |
-| `src/utils/careInterpreter.ts` | Clinical calculations: temperature classification, BMI calculation, daily milk targets, 60-min feed session merging, next-feed rhythm blending, and diaper hydration evaluation. |
-| `src/components/views/*` | `GrowthDashboardView` (Overview), `GrowthTabView`, `RoutineView`, `BreastfeedingView`, `MilestonesView`, `SettingsAndProfilesView`, `SongListSettingsTab`, `HistoryLogsView`. |
-| `src/components/charts/*` | `InteractiveGrowthChart`, `FetalBiometricsChart`, `GrowthSecondaryCharts` (Temperature-first 2×2 grid), `RoutineTrendCharts`, `BreastfeedingTrendCharts`. |
-| `src/components/layout/Navbar.tsx` | Navigation shell, profile switcher, top-bar Song Play/Pause + Song Selection Dropdown, Settings dropdown sub-tab shortcuts, and inline Percent Zoom controls. |
-| `supabase/schema.sql` | Idempotent Postgres DDL for `entries`, `growth`, `routine`, `notes`, `nursing`, `songs`, indexes, `replica identity full`, `supabase_realtime` publication, and RLS policies. |
+| Ship fast with two AI editors | Thin backend (two API routes); all features in a React SPA; one config file (`src/appConfig.ts`) as the knob panel. |
+| Multi-device sync without a custom backend | Supabase Postgres as the system of record, Supabase Realtime for push updates, optimistic UI in `AppContext`. |
+| Keep secrets off the client | Only the Gemini calls need a secret, so they go through `/api/gemini`; everything else uses the public anon key. |
+| Clinical correctness | Reference standards are static data modules (`src/data/*Standards.ts`); maths is in pure functions (`src/utils/growthSmoothing.ts`, `careInterpreter.ts`); thresholds in `APP_CONFIG.clinical`. |
+| Survive schema drift | Storage layer retries writes without unknown columns (`PGRST204` / `42703`) and rounds values for legacy integer columns (`22P02`). |
+| Run in two hosts | Route handlers in `api/` are host-agnostic; `server.ts` mounts the same files for AI Studio. |
 
 ---
 
-## 3. Centralized Configuration Architecture (`src/appConfig.ts`)
+## 5. Building block view
 
-All operational constants, clinical thresholds, storage identifiers, and responsive chart parameters are consolidated inside `APP_CONFIG` (`src/appConfig.ts`) to prevent drift between UI copy, chart rendering, and business logic.
+### 5.1 Containers (C4 level 2)
 
-| Config Section | Key Parameters | Primary Consumers |
+```mermaid
+flowchart TB
+  user(["Caregiver browser"])
+  subgraph vercel["Vercel (production)"]
+    static["Static assets<br/>dist/ (Vite build)<br/>served by Vercel CDN"]
+    fn_gemini["/api/gemini<br/>serverless function"]
+    fn_health["/api/health<br/>serverless function"]
+  end
+  subgraph spa["SPA running in the browser"]
+    ui["React 19 UI<br/>views, charts, modals"]
+    ctx["AppContext<br/>state, sync, preferences"]
+    repo["Storage modules<br/>src/lib/*"]
+  end
+  supa[("Supabase<br/>Postgres + Realtime")]
+  gemini["Gemini API"]
+
+  user --> static
+  static -. "loads" .-> spa
+  ui --> ctx --> repo
+  repo -- "supabase-js" --> supa
+  ui -- "fetch /api/gemini" --> fn_gemini --> gemini
+  fn_health --> gemini
+```
+
+**Hosting variants**
+
+| Environment | Static files | `/api/*` | How it starts |
+| :--- | :--- | :--- | :--- |
+| **Production (Vercel)** | Vercel CDN serves `dist/` | Each `api/<name>.ts` (no leading `_`) is a Vercel serverless function | Push to `main` → `vite build`. `server.ts` is **not used**. |
+| **Vercel preview** | Same as production | Same | Push to any other branch (e.g. `claude/*`). |
+| **AI Studio preview (Cloud Run)** | `server.ts` (Express) serves `dist/` in production mode, or Vite middleware in dev | `server.ts` lazily imports `api/gemini.ts` / `api/health.ts` | `npm run dev` (`tsx server.ts`). Port from `--port`, `PORT`, or 3000. |
+| **Local dev** | Same as AI Studio | Same | `vercel env pull .env.local`, then `npm run dev`. |
+
+> PR #1 (open) adds `vercel.json` to pin the Vite framework preset, `dist` output, and an SPA rewrite that skips `/api/` and `/assets/`. Until it merges, Vercel uses its auto-detected Vite defaults.
+
+### 5.2 Components inside the SPA (C4 level 3)
+
+```mermaid
+flowchart TB
+  main["main.tsx"] --> app["App.tsx<br/>tab routing, modal state,<br/>PasswordGate"]
+  app --> views["components/views/*<br/>one per tab / sub-tab"]
+  app --> global["components/common/<br/>GlobalSongPlayer, AlarmModalManager"]
+  views --> charts["components/charts/*"]
+  views --> modals["components/modals/*"]
+  views --> ctx
+  charts --> utils
+  ctx["context/AppContext.tsx<br/>global store"] --> lib["lib/<br/>supabase.ts, entriesStorage.ts,<br/>careTablesStorage.ts"]
+  ctx --> utils["utils/<br/>growthSmoothing, careInterpreter,<br/>alarmTrigger, ageCalculator, …"]
+  utils --> data["data/<br/>WHO / fetal standards,<br/>milestones, formula sources"]
+  cfg["appConfig.ts<br/>APP_CONFIG"] -.-> app & ctx & lib & utils & views
+```
+
+| Module | Responsibility | Key files |
 | :--- | :--- | :--- |
-| `APP_CONFIG.ui` | `defaultUnitSystem`, `defaultThemePreference` (`'auto'`), `preferencesCache` (`bae_preferences_v1`, session tab keys), `themeSchedule` (`06:00`/`19:00`), `viewport`, `loveNotes`, `foldedLogPreviewCount` (`5`), `zoom` (`minPct: 75`, `maxPct: 200`, `stepPct: 5`, `presets`, `effectiveWordMaxPct: 200`), `autoRefresh` (`defaultEnabled: true`, `defaultIntervalMinutes: 30`, `minMinutes: 1`, `maxMinutes: 1440`, `presetsMinutes`) | `App`, `AppContext`, `Navbar`, `SettingsAndProfilesView`, `useChartContainerWidth`, `GrowthTabView`, `RoutineView`, `BreastfeedingView`, `HistoryLogsView` |
-| `APP_CONFIG.auth` | `cookieName` (`bae_site_authenticated`), `sessionDurationDays` (`30`), `defaultCookieDays` (`365`), `deleteFallbackKeywords` | `PasswordGate`, `AppContext`, `cookieUtils`, `EditAuthModal` |
-| `APP_CONFIG.storage` | `tables` (`entries`, `growth`, `routine`, `notes`, `nursing`, `songs`), `pageSize` (`1000`), `realtimeEventsPerSecond` (`10`), `autoSyncThrottleMs` (`20000`) | `supabase.ts`, `entriesStorage.ts`, `careTablesStorage.ts`, `AppContext.tsx` |
-| `APP_CONFIG.calendar` | `daysPerWeek`, `daysPerMonth` (`30.4375`), `daysPerYear`, `msPerDay`, `autoAgeAxisThresholds`, `adaptiveAgeLabelThresholds` | `ageCalculator.ts`, all charts & views |
-| `APP_CONFIG.feeding` | `defaultMilkFormula` (`150–200 mL/kg`, `6 feeds/day`, `targetRangePct: 50`), `minMilkTargetAgeDays` (`6`), `sessionMergeGapMin` (`60`), `nextFeedPrediction`, `intervalSummary`, `methodOptions`, `milkPrep` | `careInterpreter.ts`, `RoutineView`, `RoutineTrendCharts`, `GrowthDashboardView`, `MilkPrepModal`, `FormulaSourceModal` |
-| `APP_CONFIG.breastfeeding` | `defaultLoggedBy` (`'Mum'`), `defaultSchedule` (`3h`, `8 sessions`, `600 mL`, `pump`, `06:00`), `intervalHoursBounds`, `sessionsTargetBounds`, `volumeTargetBounds`, `timerTickActiveMs` (`1000`), `clockRefreshIdleMs` (`30000`), `minScheduleSlotGapMin`, `maxScheduleSlots`, `defaultChartSpans` (`14D`/`8W`/`6M`, `maxAllDailyDays: 90`), `storageShelfLifeHours` (CDC/AAP incl. `thawedAtRoom`), `expiringSoonThresholdHours`, `defaultFreshnessConfig` (`calculationMode`, 6 condition rules), `containerTypes`, `expressionMethods`, `breastSides`, `storageLocations`, `stashLocations`, `comfortLevels` | `AppContext`, `BreastfeedingView`, `BreastfeedingTrendCharts` |
-| `APP_CONFIG.diaper` | `defaultLoad` (`x1`), `presets`, `dailyWetHydrationBenchmark` (`6`), `stoolTypeOptions` | `RoutineView`, `RoutineTrendCharts`, `GrowthDashboardView`, `careInterpreter.ts` |
-| `APP_CONFIG.clinical` | `temperatureC` (`lowMaxExclusive: 36.0`, `normalMaxInclusive: 37.4`, `feverMinInclusive: 38.0`), `defaultFormulaSettings`, `fetal` (`kickCounterTarget: 10`), `weightProjection` (14-day moving average Cole 1995 LMS) | `careInterpreter.ts`, `GrowthSecondaryCharts`, `GrowthDashboardView`, `FormulaSourceModal`, `InteractiveGrowthChart`, `FetalBiometricsChart` |
-| `APP_CONFIG.charts` | WHO/fetal zoom spans, `routineSpans`, `milkIntakeBar`, `responsive` (`resizeThresholdPx`, `growthMain`, `fetalMain`, `growthSecondaryGrid`, `routine` & `breastfeeding` scrolling min column widths and heights) | `useChartContainerWidth`, `InteractiveGrowthChart`, `FetalBiometricsChart`, `GrowthSecondaryCharts`, `RoutineTrendCharts`, `BreastfeedingTrendCharts` |
-| `APP_CONFIG.ai` | `geminiEndpoint`, `healthEndpoint`, `optimizeHistory`, `massImport`, `contextLimits`, `starterPrompts` | `AskGeminiModal`, `MassImportModal`, `OptimizeHistoryModal`, `geminiContextBuilder.ts` |
-| `APP_CONFIG.songs` | `maxSongs` (`10`), `defaultLoggedBy` (`'Mum'`), `playbackRates` (`0.5–2×`), `sleepTimerPresetsMin` (`0, 15, 30, 45, 60`), `loopModes` (`off`/`one`/`all`), `defaultPlayerSettings` | `AppContext`, `Navbar`, `SongListSettingsTab`, `GlobalSongPlayer` |
+| **Shell** | Mounts the app, password gate, active tab (persisted in `sessionStorage`), app-level modals, desktop `Navbar` and mobile `MobileTabBar`. | `src/main.tsx`, `src/App.tsx`, `components/layout/*`, `components/auth/PasswordGate.tsx` |
+| **Views** | One component per tab: `dashboard` → `GrowthDashboardView`, `charts` → `GrowthTabView`, `routine` → `RoutineView`, `breastfeeding` → `BreastfeedingView`, `stages-milestones` → `StagesAndMilestonesView` (sub-tabs: Stages → `StagesAndWishesView`; Milestones → `FetalHubView` or `MilestonesView`; Notes), `settings` → `SettingsAndProfilesView` (hosts `HistoryLogsView`, `SongListSettingsTab`, `AlarmsSettingsTab`). | `components/views/*` |
+| **Charts** | Hand-built SVG charts sized by `useChartContainerWidth` (ResizeObserver). No chart library. | `components/charts/*`, `hooks/useChartContainerWidth.ts`, `utils/chartZoom.ts` |
+| **Global store** | Single React context: loads all tables, subscribes to Realtime, optimistic CRUD, per-profile config, theme scheduler, preferences cache, auto-refresh, song player state. | `context/AppContext.tsx` (~3.8k lines) |
+| **Data access** | Supabase client and table repositories: fetch, upsert, delete, Realtime channels, row ↔ domain mapping, schema-drift retries. | `lib/supabase.ts`, `lib/entriesStorage.ts`, `lib/careTablesStorage.ts` |
+| **Domain logic** | Pure functions: WHO LMS smoothing and velocity, milk targets and feed prediction, temperature/hydration interpretation, alarm scheduling and Web Audio chimes, age maths, Gemini context building, backup export. | `utils/*` |
+| **Reference data** | Static clinical datasets: WHO 2006 LMS tables, fetal (Hadlock) curves, milestones, stage expectations, formula sources, recipes. | `data/*` |
+| **Configuration** | `APP_CONFIG`: every default, threshold, table name, storage key and UI constant (sections: `ui`, `auth`, `storage`, `calendar`, `feeding`, `breastfeeding`, `diaper`, `clinical`, `charts`, `ai`, `songs`, `alarms`). | `src/appConfig.ts` |
+| **Types** | Domain contracts (`ChildProfile`, `GrowthRecord`, `RoutineRecord`, `BreastfeedingSession`, `MilkStashItem`, `AlarmRecord`, …). | `src/types/index.ts` |
+| **Server API** | `POST /api/gemini`: validated chat/generation proxy with key rotation (free key first, paid on rate-limit) and model fallback. `GET /api/health`: readiness probe. Helpers in `_`-prefixed files are not routes. | `api/gemini.ts`, `api/health.ts`, `api/_geminiKeys.ts` |
+
+**Target layering (owner's direction, partly implemented).** The owner's intended split is: `src/appConfig.ts` holds *all* app configuration (code defaults **and** the names of DB-stored config), and `src/data/` owns *all* data connections (cache + DB, including retrieving DB-stored config). Today the Supabase access code lives in `src/lib/` and `src/data/` holds static reference datasets. See ADR-007.
 
 ---
 
-## 4. Tabulated Database & One-to-One Datapoint Mapping
+## 6. Runtime view
 
-### Table 1 — Dedicated Table: `public.nursing` (App → Database 1:1 Mapping)
+### 6.1 Startup and hydration
 
-| App Datapoint (`BreastfeedingSession`) | App TypeScript Type | DB Column (`public.nursing`) | PostgreSQL Type | Sync & Mapping Notes |
-| :--- | :--- | :--- | :--- | :--- |
-| `dbId` (`id = 'nursing-' + id`) | `number` (`string` key) | `id` | `int8` (`bigint` PK) | Identity primary key (fallback `nextFallbackId` on `23502`) |
-| `createdAt` | `string` (ISO-8601) | `created_at` | `timestamptz` | Default `now()` |
-| `profileId` | `string` | `profile_id` | `int8` (`bigint`) | Bridged via `resolveNumericProfileId` to profile's `entries.id` |
-| `date` | `string` (`YYYY-MM-DD`) | `date` | `date` | Session date |
-| `time` | `string` (`HH:MM`) | `time` | `time` | Session start time |
-| `loggedBy` | `string \| undefined` | `name` | `varchar` | Person logging (default `'Mum'`) |
-| `notes` | `string \| undefined` | `remark` | `text` | Optional remark |
-| `sessionType` | `'expression' \| 'latch'` | `"sessionType"` | `varchar` | Quoted camelCase identifier |
-| `method` | `'pump' \| 'hand' \| undefined` | `method` | `varchar` | Expression method (`null` for latch) |
-| `side` | `'left' \| 'right' \| 'both'` | `side` | `varchar` | Breast side |
-| `durationMin` | `number` | `"durationMin"` | `int2` (`smallint`) | Rounded to integer minutes (`0..32767`) |
-| `leftDurationMin` | `number \| undefined` | `"leftDurationMin"` | `int2` (`smallint`) | Rounded integer minutes |
-| `rightDurationMin` | `number \| undefined` | `"rightDurationMin"` | `int2` (`smallint`) | Rounded integer minutes |
-| `volumeMl` | `number \| undefined` | `"volumeMl"` | `int2` (`smallint`) | Rounded integer mL |
-| `leftVolumeMl` | `number \| undefined` | `"leftVolumeMl"` | `int2` (`smallint`) | Rounded integer mL |
-| `rightVolumeMl` | `number \| undefined` | `"rightVolumeMl"` | `int2` (`smallint`) | Rounded integer mL |
-| `storageLocation` | `MilkStorageLocation \| undefined` | `"storageLocation"` | `varchar` | `'fed-fresh'`, `'room'`, `'fridge'`, `'freezer'`, `'deep-freezer'` |
-| `stashItemId` | `string \| undefined` | `"stashItemId"` | `varchar` | Links to `milk_stash_item` in `public.entries` |
-| `comfortLevel` | `BreastComfortLevel \| undefined` | `"comfortLevel"` | `varchar` | `'comfortable'`, `'tender'`, `'engorged'`, `'clogged'` |
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant G as PasswordGate
+  participant C as AppContext
+  participant S as Supabase
+  B->>G: load SPA
+  alt baepass_Key = 1 and no bae_site_authenticated cookie
+    G-->>B: show password screen (checked client-side)
+  end
+  G->>C: render AppProvider
+  C->>C: read preferences cache (localStorage + cookie)
+  C->>S: fetch entries (paged, 1000/page) + care tables
+  S-->>C: rows
+  C->>C: map rows → domain objects, pick active profile
+  C->>S: subscribe postgres_changes per table
+  Note over C,S: refetch on focus / visibilitychange,<br/>throttled to 20 s (APP_CONFIG.storage.autoSyncThrottleMs)
+```
 
----
+### 6.2 Logging a record (optimistic write + realtime fan-out)
 
-### Table 2 — Dedicated Table: `public.songs` (App → Database 1:1 Mapping)
+1. View calls an `AppContext` action (e.g. add routine record).
+2. Context updates React state immediately (optimistic).
+3. Storage module maps the domain object to DB columns and upserts. On `PGRST204`/`42703` (unknown column) it retries without the missing columns; on `22P02` it rounds values for integer columns.
+4. Supabase broadcasts the change; every other open device merges it by ID.
+5. On failure the context surfaces an error and the next sync reconciles state.
 
-| App Datapoint (`SongRecord`) | App TypeScript Type | DB Column (`public.songs`) | PostgreSQL Type | Sync & Mapping Notes |
-| :--- | :--- | :--- | :--- | :--- |
-| `id` | `number` | `id` | `int8` (`bigint` PK) | Identity primary key (max 10 songs enforced in app) |
-| `created_at` | `string` (ISO-8601) | `created_at` | `timestamptz` | Default `now()` |
-| `name` | `string \| null` | `name` | `varchar` | Added by caregiver (default `'Mum'`) |
-| `songName` | `string \| null` | `"songName"` | `varchar` | Custom song name shown in top-bar dropdown |
-| `songURL` | `string \| null` | `"songURL"` | `json` *(rec: `text`)* | Validated http(s) URL (YouTube/YT Music/audio); client safely reads/writes both `json` and `text` |
-| `remark` | `string \| null` | `remark` | `text` | Optional remark / lullaby note |
-| `profile_id` | `number \| null` | `profile_id` | `int8` (`bigint`) | Profile numeric ID (`null` = shared across profiles) |
+### 6.3 Ask Gemini / Mass Import / Optimize History
 
----
+1. The modal builds its prompt from loaded records. Ask Gemini uses `utils/geminiContextBuilder.ts` (limits in `APP_CONFIG.ai.contextLimits`); Mass Import and Optimize History use their own prompts and settings in `APP_CONFIG.ai`.
+2. `POST /api/gemini` with messages, optional system instruction, model and optional JSON response schema.
+3. Server validates input, picks the key (`VITE_GEMINI_KEY_FREE` first; on 429/quota, `VITE_GEMINI_KEY` or `GEMINI_API_KEY`, with a cooldown on the free key), calls the requested allowlisted model (default from `GEMINI_MODEL`), and falls back to `gemini-3.1-flash-lite` if the model is unavailable.
+4. Mass Import and Optimize History parse the structured reply and save through `AppContext` actions, so the normal storage path and Realtime sync apply.
 
-### Table 2B — Dedicated Table: `public."appConfig"` (App → Database 1:1 Mapping)
+### 6.4 Alarms
 
-| App Datapoint (`MilkFormulaConfig` / `ScoopPrepRow`) | App TypeScript Type | DB Column (`public."appConfig"`) | PostgreSQL Type | Sync & Mapping Notes |
-| :--- | :--- | :--- | :--- | :--- |
-| `id` | `number` | `id` | `int8` (`bigint` PK) | Identity primary key (fallback `nextFallbackId` on `23502`) |
-| `created_at` | `string` (ISO-8601) | `created_at` | `timestamptz` | Default `now()` |
-| `name` | `string \| null` | `name` | `varchar` | Caregiver label (default `'Mum'`) |
-| `profile_id` | `number \| null` | `profile_id` | `int8` (`bigint`) | Active profile numeric ID (`entries.id`) |
-| `remark` | `string \| null` | `remark` | `text` | Row kind discriminator: `'milk_formula_config'` vs `'scoop_prep_row'` |
-| `MilkFormulaConfig.minMlPerKg` | `number` | `"minMlPerKg"` | `int2` (`smallint`) | Default `150` (`APP_CONFIG.feeding.defaultMilkFormula`) |
-| `MilkFormulaConfig.maxMlPerKg` | `number` | `"maxMlPerKg"` | `int2` (`smallint`) | Default `200` |
-| `MilkFormulaConfig.feedsPerDay` | `number` | `"feedsPerDay"` | `int2` *(rec: `float4`)* | Default `6`; auto-rounds on `22P02` if column is `int2` |
-| `MilkFormulaConfig.targetRangePct` | `number` | `"targetRangePct"` | `int2` (`smallint`) | Default `50` (`0–100`) |
-| `ScoopPrepRow.waterMl` | `number` | `"waterMl"` | `int2` (`smallint`) | Default rows `30..210` mL |
-| `ScoopPrepRow.scoops` | `number` | `scoops` | `int2` | Default rows `1..7` scoops |
-| `ScoopPrepRow.powderG` | `number` | `"powderG"` | `int2` *(rec: `float4`)* | Default rows `4.4..30.8` g; auto-rounds on `22P02` until changed to `float4` |
-| `ScoopPrepRow.resultantMl` | `number` | `"resultantMl"` | `int2` *(rec: `float4`)* | Default rows `33.3..233.3` mL; auto-rounds on `22P02` until changed to `float4` |
-| `ScoopPrepRow.note` | `string \| undefined` | `"prepNote"` | `text` | Optional label verification note (`'exact on label'`, `'exact'`) |
-| `ScoopPrepRow.caloriesKcal` | `number` | `"caloriesKcal"` | `int2` *(rec: `float4`)* | Default rows `22.0..154.0` kcal; auto-rounds on `22P02` until changed to `float4` |
+`AlarmModalManager` runs a background tick, evaluates due alarms with `utils/alarmTrigger.ts` (repeat rules, quiet hours, snooze), shows a ringing modal and plays a Web Audio–synthesised chime that does not interrupt the song player. Alarms persist in `public.alarms`; a local mirror (`baelove_scheduled_alarms_v1`) is kept in `localStorage`. Alarms only fire while a tab is open (no push notifications).
 
 ---
 
-### Table 3 — Existing Dedicated Tables (`public.growth`, `public.routine`, `public.notes`) 1:1 Mapping
+## 7. Deployment view
 
-| DB Table | App Interface | App Datapoint Name | App TypeScript Type | DB Column Name | PostgreSQL Type |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `public.growth` | `GrowthRecord` | `id` / `created_at` / `profile_id` | `number` / `string` / `string \| null` | `id` / `created_at` / `profile_id` | `int8` / `timestamptz` / `int8` |
-| `public.growth` | `GrowthRecord` | `date` / `time` | `string \| null` / `string \| null` | `date` / `time` | `date` / `time` |
-| `public.growth` | `GrowthRecord` | `daily_weight` / `daily_length` / `temperature` | `number \| null` | `daily_weight` / `daily_length` / `temperature` | `float4` (`real`) |
-| `public.growth` | `GrowthRecord` | `name` / `remark` | `string \| null` | `name` / `remark` | `varchar` / `text` |
-| `public.routine` | `RoutineRecord` | `id` / `created_at` / `profile_id` | `number` / `string` / `string \| null` | `id` / `created_at` / `profile_id` | `int8` / `timestamptz` / `int8` |
-| `public.routine` | `RoutineRecord` | `date` / `time` | `string \| null` / `string \| null` | `date` / `time` | `date` / `time` |
-| `public.routine` | `RoutineRecord` | `emb_mL` / `formula_mL` | `number \| null` | `"emb_mL"` / `"formula_mL"` | `int4` (`integer`) |
-| `public.routine` | `RoutineRecord` | `feed_duration_min` / `feeding_method` | `number \| null` / `string \| null` | `feed_duration_min` / `feeding_method` | `int4` / `varchar` |
-| `public.routine` | `RoutineRecord` | `diaper` / `'diaper load'` / `stool` | `string \| null` / `number \| null` / `string \| null` | `diaper` / `"diaper load"` / `stool` | `varchar` / `int2` / `varchar` |
-| `public.routine` | `RoutineRecord` | `name` / `remark` | `string \| null` | `name` / `remark` | `varchar` / `text` |
-| `public.notes` | `NoteRecord` | `id` / `created_at` / `profile_id` | `number` / `string` / `number \| null` | `id` / `created_at` / `profile_id` | `int8` / `timestamptz` / `int8` |
-| `public.notes` | `NoteRecord` | `name` / `notes` / `remark` | `string \| null` | `name` / `notes` / `remark` | `varchar` / `text` / `text` |
+```mermaid
+flowchart LR
+  aistudio["Google AI Studio"] -- "commits" --> main
+  claude["Claude Code"] -- "PR from claude/*" --> main
+  subgraph gh["GitHub cyudr/baeblove2"]
+    main["main"]
+    branches["claude/* branches"]
+  end
+  main -- "auto-deploy" --> prod["Vercel production"]
+  branches -- "auto-deploy" --> preview["Vercel preview URLs"]
+  prod & preview --> supa[("Supabase project<br/>(shared by prod and previews)")]
+  aistudio -. "preview" .-> cloudrun["AI Studio Cloud Run<br/>(server.ts)"]
+```
 
----
-
-### Table 4 — Polymorphic Table (`public.entries`) & Browser Cache Mapping
-
-| Domain / Entity | App Interface | App Key / Fields | App TypeScript Type | DB Column / Browser Store Key | Storage Type |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Entries Envelope Columns** | `EntryRow` | `id`, `profile_id`, `profile_name`, `logged_by`, `remark`, `payload`, `created_at`, `updated_at` | `string`, `string \| null`, `unknown` | `entries.id` (`int8`), `profile_id` (`text`), `"profile name"` (`text`), `name` (`text`), `remark` (`text`), `payload` (`json`), `created_at`/`updated_at` (`timestamptz`) | Relational + `json` |
-| **Profiles, Checkups, Fetal Scans, Milestones, Kicks, Love Notes** | `ChildProfile`, `BabyMeasurement`, `FetalMeasurement`, `CompletedMilestone`, `KickSession`, `LoveNote` | `payload.__entry_type` ∈ `{'profile', 'baby_measurement', 'fetal_measurement', 'completed_milestone', 'kick_session', 'love_note'}` | Typed JSON objects | `entries.payload.data` | `json` |
-| **Milk Stash Inventory & Movements** | `MilkStashItem`, `MilkStashMovement` | `expressedDate`, `expressedTime`, `initialVolumeMl`, `remainingVolumeMl`, `containerType`, `containerCount`, `containerLabel`, `location`, `status`, `lastMovedAt`, `movementHistory[]`, `thawedAt`, `usedAt`, `sourceSessionId`, `sourceMethod`, `loggedBy`, `notes` | Typed JSON object | `entries.payload` (`__entry_key = 'milk_stash_item:<id>'`) | `json` |
-| **Synced Workspace Settings** | `SettingPayload` | `units`, `formula_settings`, `active_profile`, `theme`, `breastfeeding_schedule`, `breastfeeding_freshness`, `song_player_settings` | Union of settings types | `entries.payload` (`__entry_key = 'setting:<key>'`) | `json` |
-| **Browser Preferences & Song Player Cache** | `BrowserPreferencesCache` | `unitSystem`, `themePreference`, `displayZoom` (`overallPct`, `wordPct`, `figurePct`), `autoRefresh` (`enabled`, `intervalMinutes`), `songPlayer` (`loopMode`, `playbackRate`, `volume`, `muted`, `shuffle`, `autoNext`, `sleepTimerMin`, `selectedSongId`) | Typed JSON object | `localStorage['bae_preferences_v1']` + Cookie `bae_preferences_v1` | JSON string |
-| **Portal Auth & Active Tab Session** | `string` | `bae_site_authenticated`, `bae_active_tab_v1`, `bae_settings_subtab_v1` | `string` | Browser Cookie (`30d`) / `sessionStorage` | `string` |
-
----
-
-### Table 5 — PostgreSQL Table Specification (`supabase/schema.sql`)
-
-| Table | Primary Key | Key Columns & Types | Indexes, RLS & Realtime |
+| Variable | Read by | Exposure | Purpose |
 | :--- | :--- | :--- | :--- |
-| `public.entries` | `id bigint` | `created_at timestamptz`, `updated_at timestamptz`, `profile_id text`, `"profile name" text`, `name text`, `remark text`, `payload json` | `entries_profile_id_idx`, `replica identity full`, RLS + Realtime |
-| `public.growth` | `id bigint` | `created_at timestamptz`, `profile_id bigint`, `date date`, `time time`, `daily_weight real`, `daily_length real`, `temperature real`, `remark text`, `name varchar` | `growth_profile_id_idx`, `replica identity full`, RLS + Realtime |
-| `public.routine` | `id bigint` | `created_at timestamptz`, `profile_id bigint`, `date date`, `time time`, `"emb_mL" integer`, `"formula_mL" integer`, `feed_duration_min integer`, `feeding_method varchar`, `diaper varchar`, `"diaper load" smallint`, `stool varchar`, `name varchar`, `remark text` | `routine_profile_id_idx`, `replica identity full`, RLS + Realtime |
-| `public.notes` | `id bigint` | `created_at timestamptz`, `profile_id bigint`, `name varchar`, `notes text`, `remark text` | `notes_profile_id_idx`, `replica identity full`, RLS + Realtime |
-| `public.nursing` | `id bigint` | `created_at timestamptz`, `profile_id bigint`, `date date`, `time time`, `name varchar`, `remark text`, `"sessionType" varchar`, `method varchar`, `side varchar`, `"durationMin" smallint`, `"leftDurationMin" smallint`, `"rightDurationMin" smallint`, `"volumeMl" smallint`, `"leftVolumeMl" smallint`, `"rightVolumeMl" smallint`, `"storageLocation" varchar`, `"stashItemId" varchar`, `"comfortLevel" varchar` | `nursing_profile_id_idx`, `replica identity full`, RLS + Realtime |
-| `public.songs` | `id bigint` | `created_at timestamptz`, `name varchar`, `"songName" varchar`, `"songURL" text`, `remark text`, `profile_id bigint` | `songs_profile_id_idx`, `replica identity full`, RLS + Realtime |
-| `public."appConfig"` | `id bigint` | `created_at timestamptz`, `name varchar`, `profile_id bigint`, `remark text`, `"minMlPerKg" smallint`, `"maxMlPerKg" smallint`, `"feedsPerDay" real`, `"targetRangePct" smallint`, `"waterMl" smallint`, `scoops smallint`, `"powderG" real`, `"resultantMl" real`, `"prepNote" text`, `"caloriesKcal" real` | `app_config_profile_id_idx`, `replica identity full`, RLS + Realtime |
+| `VITE_SUPABASE_URL` | `src/lib/supabase.ts` | **Public** (bundled) | Supabase project URL, normalised to its origin. |
+| `VITE_SUPABASE_ANON_KEY` / `VITE_SUPABASE_PUB_KEY` | `src/lib/supabase.ts` | **Public** (bundled) | Anon/publishable key. Safe to expose only if RLS is strict (it isn't yet, see §11). |
+| `baepass_Key` | `vite.config.ts` → `__BAEPASS_KEY__` | **Public** (bundled) | `1` turns on the site password screen. |
+| `bae_Key*` | `vite.config.ts` → `__BAE_KEYS__` | **Public** (bundled) | Site/edit/delete passwords. **Bundled into client JS in plain text.** |
+| `VITE_GEMINI_KEY_FREE`, `VITE_GEMINI_KEY`, `GEMINI_API_KEY` | `api/_geminiKeys.ts` | Server only *(see note)* | Gemini keys. |
+| `GEMINI_MODEL` | `api/gemini.ts`, `api/health.ts` | Server only | Default model id. |
+| `APP_URL`, `DISABLE_HMR`, `PORT` | AI Studio / `server.ts` / `vite.config.ts` | Server/build | AI Studio runtime settings. |
+
+> **Note on Gemini keys:** on current `main`, `src/utils/authConfig.ts` iterates `import.meta.env`, which makes Vite inline every `VITE_*` value, so the `VITE_GEMINI_KEY*` values end up in the public bundle. **PR #1 (open) fixes this.** Until it merges, treat those keys as exposed and rotate them after the merge.
 
 ---
 
-### Table 6 — Optional Future Relational Schema Promotions
+## 8. Crosscutting concepts
 
-| Proposed Dedicated Table | Replaces Current Source | Key Indexed Columns | Rationale |
+### 8.1 Domain model
+
+```mermaid
+erDiagram
+  PROFILE ||--o{ BABY_MEASUREMENT : "checkups"
+  PROFILE ||--o{ FETAL_MEASUREMENT : "scans"
+  PROFILE ||--o{ GROWTH : "daily weight/length/temp"
+  PROFILE ||--o{ ROUTINE : "feeds & diapers"
+  PROFILE ||--o{ NURSING : "latch & expression"
+  PROFILE ||--o{ MILK_STASH_ITEM : "stored milk"
+  NURSING |o--o| MILK_STASH_ITEM : "stashItemId"
+  PROFILE ||--o{ ALARM : "reminders"
+  PROFILE ||--o{ APP_CONFIG_ROW : "formula, scoop rows, growth smoothing, alarm prefs"
+  PROFILE ||--o{ MILESTONE : "completed"
+  PROFILE ||--o{ NOTE : "notes & love notes"
+  PROFILE |o--o{ SONG : "null profile = shared"
+```
+
+A **profile** is either `fetal` (pregnancy) or `baby`. A fetal profile can *graduate* into a baby profile, keeping a link to its prenatal history.
+
+### 8.2 Persistence model
+
+Two storage patterns coexist:
+
+1. **Polymorphic envelope — `public.entries`.** One row per object, `payload` (JSON) = `{ __entry_key, __entry_type, data }`. `id` is a deterministic 52-bit FNV-1a hash of `__entry_key`, so the same logical object always maps to the same row. Holds profiles, checkups (`baby_measurement`), fetal scans, completed milestones, kick sessions, love notes, milk stash items (`milk_stash_item:<id>`), and synced settings (`setting:<key>`: `units`, `formula_settings`, `active_profile`, `theme`, `breastfeeding_schedule`, `breastfeeding_freshness`, `song_player_settings`). `entries.profile_id` is **text** (the profile's logical id).
+2. **Relational care tables** — `growth`, `routine`, `notes`, `nursing`, `songs`, `alarms`, `"appConfig"`. Typed columns, identity `bigint` ids. `profile_id` is **bigint** and holds the profile's numeric `entries.id` (bridged by `resolveNumericProfileId` in `careTablesStorage.ts`). `"appConfig"` rows are discriminated by `remark`: `milk_formula_config`, `scoop_prep_row`, `growth_formula_config`, `alarm_settings`.
+
+All tables have `replica identity full`, are in the `supabase_realtime` publication, and have one index on `profile_id`. The full column list is in `supabase/schema.sql`; naming quirks are in Appendix A.
+
+### 8.3 Configuration model
+
+| Layer | Where | Scope | Examples |
 | :--- | :--- | :--- | :--- |
-| `public.milk_stash_items` | `entries` (`milk_stash_item`) | `profile_id bigint`, `expressed_date date`, `location text`, `status text`, `remaining_volume_ml int`, `thawed_at timestamptz`, `source_session_id bigint` | Enables server-side FIFO expiration queries and push-notification triggers. |
-| `public.user_preferences` | `entries` (`setting:*`) | `user_id uuid`, `unit_system text`, `theme_mode text`, `formula_settings jsonb`, `breastfeeding_schedule jsonb`, `song_player_settings jsonb` | Per-user preferences when transitioning from shared family passkey (`bae_Key`) to Supabase Auth JWTs. |
+| Code defaults | `src/appConfig.ts` (`APP_CONFIG`) | All users | Thresholds, table names, chart spans, default formula 150–200 mL/kg/day. |
+| DB-stored config (per profile) | `public."appConfig"`, `setting:*` rows in `public.entries` | Shared across devices | Milk formula, scoop rows, growth smoothing (`growthSmooth`, `growthDays`, `velocityDays`), alarm preferences, nursing schedule & freshness rules, song player settings. |
+| Device preferences | `localStorage['bae_preferences_v1']` + cookie | One device | Units, theme preference, display zoom, auto-refresh, alarm/song caches. |
+| Session | `sessionStorage` (`bae_active_tab_v1`, `bae_settings_subtab_v1`) | One tab | Active tab after auto-refresh. |
+| Build/runtime env | Vercel env vars | Deployment | See §7. |
+
+Rule: a component never hard-codes a threshold, default or table name; it reads `APP_CONFIG` or the active DB-stored config from `AppContext`.
+
+### 8.4 Clinical analytics
+
+- **Growth smoothing** (`utils/growthSmoothing.ts`): merges birth weight, checkups and daily weigh-ins; converts to WHO 2006 LMS z-scores; smooths with `moving_average`, `loess` (Cleveland 1979 tricube), `ewma`, or `none` over `growthDays`; converts back to kg. Velocity (g/day) over `velocityDays`.
+- **Weight projection** (`InteractiveGrowthChart`): Cole (1995) conditional projection anchored on the smoothed weight, with empirical-Bayes shrinkage (`APP_CONFIG.clinical.weightProjection`).
+- **Milk targets & rhythm** (`utils/careInterpreter.ts`): daily target = smoothed weight × `minMlPerKg..maxMlPerKg` (from day 6); feeds within 30 min (`feeding.sessionMergeGapMin`, was 60 before PR #5) merge into one session; next-feed time blends recent rhythm with the formula.
+- **Other interpretation:** temperature bands (low < 36.0, normal ≤ 37.4, fever ≥ 38.0 °C), BMI, diaper hydration (≥ 6 wet/day), breast-milk freshness (CDC/AAP shelf lives, two selectable formulas), fetal biometry (Hadlock), ACOG count-to-10 kicks.
+
+### 8.5 Security
+
+| Control | Current state |
+| :--- | :--- |
+| Site access | Optional password screen (`baepass_Key=1`). Passwords (`bae_Key*`) are compiled into the client bundle and compared in the browser; success sets a 30-day `bae_site_authenticated=1` cookie. **This is a privacy screen, not authentication**: anyone can read the passwords from the JS or set the cookie. |
+| Edit/delete confirmation | Edits use a checkbox confirmation (`EditAuthModal`); profile deletion asks for a `bae_Key` or the word `DELETE`. Accident prevention only. |
+| Database | RLS is enabled but every table has `using (true)` policies for `anon` and `authenticated` (select/insert/update/delete). **Anyone with the public URL + anon key can read and change all data.** |
+| Server secrets | Gemini keys are only read in `api/` (see §7 note about PR #1). |
+| Input validation | Song URLs allowlisted; `/api/gemini` validates body shape and model allowlist. |
+
+The path to real security is in §11 (R1, R2) and ADR-008.
+
+### 8.6 Resilience and sync
+
+- Optimistic UI; Realtime merge by id; refetch on focus/visibility (throttled 20 s); optional full page auto-refresh (default every 30 min, `APP_CONFIG.ui.autoRefresh`).
+- Schema-drift tolerance in writes (see §6.2). Reads tolerate missing columns by mapping `null`.
+- No offline queue: writes made without a connection fail and are not retried later.
+
+### 8.7 Responsive rendering and zoom
+
+Charts measure their container with `ResizeObserver` and render SVG at exact width (no horizontal scroll). Display zoom has three independent factors (Overall, Word, Figure; 75–200 %): word zoom sets the root `font-size` so all `rem` sizes scale; figure zoom scales chart heights. Details in `design.md` §6.
 
 ---
 
-## 5. Responsive Chart Scaling & Zoom Architecture
+## 9. Architecture decisions
 
-1. **Container Width Tracking (`useChartContainerWidth`)**:
-   - Every chart (`InteractiveGrowthChart`, `FetalBiometricsChart`, `GrowthSecondaryCharts`, `RoutineTrendCharts`, `BreastfeedingTrendCharts`) wraps its plot canvas in a `min-w-0 overflow-hidden` box observed via `ResizeObserver` (`resizeThresholdPx = 2`).
-   - Computed SVG `viewBox` width clamps cleanly to the observed container width (`APP_CONFIG.charts.responsive.*`), ensuring `w-full h-auto` SVGs fit 100% of the viewport with zero horizontal clipping.
-2. **Independent Word & Figure Zoom (`DisplayZoomSettings`)**:
-   - **Word Scale**: `clamp(overallPct × wordPct / 100, 70%, 155%)` is written to `document.documentElement.style.fontSize`, fluidly scaling all Tailwind `rem` typography and spacing.
-   - **Figure Scale**: `getFigureZoomScale(displayZoom)` computes `clamp(overallPct × figurePct / 10000, 0.70, 1.55)` to scale chart plot heights while keeping chart widths locked to 100% of the viewing container.
-3. **Adaptive X-Axis Label Thinning**:
-   - Routine bar/box/interval charts and Breastfeeding output/duration charts compute `labelStride = Math.max(1, Math.ceil(minLabelPx / slotWidth))` from `APP_CONFIG.charts.responsive` so axis tick labels remain crisp and non-overlapping even on `30D`/`All` spans or narrow mobile screens.
+Format: context → decision → consequences. Status is one of *Accepted*, *Proposed*, *Superseded*.
+
+**ADR-001 — React SPA on Vite, deployed to Vercel.** *Accepted.*
+AI Studio scaffolds Vite + React; Vercel gives zero-config previews per branch. Consequence: no SSR; first load downloads the full bundle; SEO is irrelevant for this app.
+
+**ADR-002 — Supabase as backend-as-a-service, accessed directly from the browser.** *Accepted.*
+Gives Postgres, Realtime and hosting without writing an API. Consequence: security depends entirely on RLS (see ADR-008); data-access code lives in the SPA.
+
+**ADR-003 — Host-agnostic API handlers in `api/`.** *Accepted.*
+The same handler file runs as a Vercel function and under Express (`server.ts`) for AI Studio. Consequence: handlers use plain Node req/res; every new route must also be registered in `server.ts`; `_`-prefixed files are helpers.
+
+**ADR-004 — Polymorphic `entries` table plus dedicated relational tables.** *Accepted (evolving).*
+Early features stored JSON in `entries`; high-volume or query-heavy data (growth, routine, nursing, alarms, songs, config) moved to typed tables. Consequence: two id schemes (text logical id vs numeric `entries.id`) bridged in code; new high-volume features should get their own table.
+
+**ADR-005 — Single global React context.** *Accepted.*
+Simplest shared state for AI-generated code. Consequence: `AppContext.tsx` is ~3.8k lines and any state change re-renders all consumers; splitting by domain is a candidate refactor (§11, T3).
+
+**ADR-006 — One config object (`APP_CONFIG`).** *Accepted.*
+Keeps thresholds and copy consistent across views and lets non-developers tune behaviour in one place.
+
+**ADR-007 — Layering: `appConfig.ts` for all config, `src/data/` for all data connections.** *Proposed (owner's direction).*
+All config defaults and the names of DB-stored config live in `src/appConfig.ts`; all data connections (cache + DB, including retrieving DB config) live under `src/data/`. Today, connections are in `src/lib/`, and `src/data/` contains static reference data. Moving files is a structural change: do it only on the owner's request, in its own PR, coordinated with AI Studio.
+
+**ADR-008 — Replace client-side password gate with Supabase Auth + per-household RLS.** *Proposed.*
+Needed before the app can be considered private. Requires a `household_id` (or owner) column on every table, RLS policies `using (household_id = auth.jwt() ...)`, and a sign-in flow. Breaking change for existing data; needs a migration plan.
 
 ---
 
-## 6. Security, Validation & AI Integration
+## 10. Quality requirements
 
-- **Environment Isolation**: `GEMINI_API_KEY` stays strictly server-side in `server.ts` (`/api/gemini`). Browser code only holds `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-- **Edit & Delete Protection**: Destructive edits/deletes on `growth`, `routine`, `breastfeeding_session`, `milk_stash_item`, and `profile` records gate behind `EditAuthModal` (`bae_Key` or `APP_CONFIG.auth.deleteFallbackKeywords`), unlocking once per session.
-- **Realtime Conflict Safety**: `AppContext` attaches Supabase Realtime listeners for `entries`, `growth`, `routine`, and `notes`, merging remote inserts/updates deterministically by ID and throttling automatic focus/visibility resyncs to `APP_CONFIG.storage.autoSyncThrottleMs` (`20s`).
+| Scenario | Target |
+| :--- | :--- |
+| A caregiver logs a feed on phone A | Appears on phone B within ~2 s while both are open. |
+| DB lacks a newly added column (schema not yet re-run) | Write still succeeds without that field; no crash. |
+| Screen width 320 px to 1920 px, zoom 75–200 % | No horizontal page scroll; charts fit their card. |
+| `npm run lint` and `npm run build` | Pass on every commit to `main`. |
+| Gemini free key rate-limited | Request transparently retried on the paid key. |
+
+---
+
+## 11. Risks and technical debt
+
+| ID | Risk / debt | Impact | Status / mitigation |
+| :--- | :--- | :--- | :--- |
+| R1 | **Open RLS** (`anon` full CRUD on all tables). | Anyone with the site can read/alter/delete all family data. | Open. ADR-008. |
+| R2 | **`bae_Key*` passwords bundled client-side.** | Password screen is bypassable. | Open. ADR-008. |
+| R3 | **Gemini keys in bundle** via `Object.entries(import.meta.env)`. | Key theft / quota abuse. | Fixed in PR #1 (open). Rotate keys after merge. |
+| R4 | `GET /api/health` makes a real Gemini call on every hit, unauthenticated. | Anyone can burn quota. | Open (noted in PR #2). |
+| R5 | **Unpaginated reads** cap at 1000 rows: `fetchNoteRecords`; full-table reads inside `upsertEntriesWithGeneratedIdentity` and `replaceAllEntries`. | Notes beyond 1000 don't load; identity-fallback save can insert duplicates. | Open (noted in PR #2). |
+| R6 | **`schema.sql` drift:** code uses `songs.volume`, `alarms."alarmVolume"`, `"appConfig"."growthSmooth"`, `"growthDays"`, `"velocityDays"`, which `schema.sql` does not create. DB default `default_alarm_volume` = 85 vs app default 80. | Fresh installs silently drop those fields (writes retry without them). | Fixed in PR #4 (open); after merging, run `schema.sql` in the Supabase SQL Editor. Default-volume mismatch still open. |
+| R7 | Local-date bugs (UTC `toISOString` for "today"). | Entries dated a day off near midnight. | Fixed in PR #2 (open). |
+| R8 | Alarms only fire with an open tab. | Missed reminders. | Accepted for now; would need push notifications / service worker. |
+| T1 | No automated tests. | Regressions caught only by manual checks. | Add unit tests for `utils/` first (pure functions). |
+| T2 | Unused code: `GrowthVelocityCard`, `MilestoneRadarProgress`, `useViewportArea`; unused deps `motion`, `autoprefixer`; half-wired handlers in `FetalHubView`, `MilestonesView`. | Noise for both AI editors. | Listed in PR #2; owner to decide. |
+| T3 | Very large files: `AppContext.tsx` (~3.8k), `careTablesStorage.ts` (~2.8k), `careInterpreter.ts` (~2.5k lines). | Hard to edit safely. | Split by domain when touched. |
+| T4 | Product name mismatch: `index.html` / `metadata.json` say "Sprout & Bloom", app says "BaeLove"; `package.json` name is `react-example`. | Confusing branding/SEO. | Owner to pick one name. |
+
+---
+
+## 12. Glossary
+
+| Term | Meaning |
+| :--- | :--- |
+| Profile | A child (or pregnancy) being tracked. `fetal` or `baby`. |
+| Graduate | Convert a fetal profile into a baby profile at birth, keeping prenatal history. |
+| Caregiver | Person who logged a record (stored in the `name` column; default "Mum"). |
+| EBM | Expressed breast milk (`routine."emb_mL"` — note the historical typo). |
+| Stash | Stored expressed milk batches, with location history and freshness. |
+| LMS | WHO's Box-Cox (L), median (M), coefficient of variation (S) parameters used to compute z-scores. |
+| Smoothed / fitted weight | Weight after smoothing in z-space; used as the anchor for targets and projections. |
+| Envelope | The `{ __entry_key, __entry_type, data }` JSON shape in `entries.payload`. |
+
+---
+
+## Appendix A — Data dictionary (naming quirks only)
+
+Full DDL: `supabase/schema.sql`. Domain types: `src/types/index.ts`. Mapping code: `src/lib/careTablesStorage.ts`, `src/lib/entriesStorage.ts`. This table lists only where app names and DB names differ or need care.
+
+| DB column | App field | Note |
+| :--- | :--- | :--- |
+| `*.name` | `loggedBy` / caregiver | Every care table uses `name` for the caregiver, not a person's name. |
+| `*.remark` | `notes` / `remark` | Free text. In `"appConfig"` it is the **row-kind discriminator** instead. |
+| `*.profile_id` (bigint) | `profileId` (string) | Numeric `entries.id` of the profile row; bridged by `resolveNumericProfileId`. `null` on `songs` = shared song. |
+| `entries.profile_id` (text) | `profileId` | Logical profile id; `''` for global settings. |
+| `entries."profile name"` | `profile_name` | Column name contains a space. |
+| `routine."emb_mL"` | EBM volume | Spelled `emb`, not `ebm`. Quoted, mixed case. |
+| `routine."diaper load"` | diaper load multiplier | Column name contains a space. |
+| `routine.feeding_method` | method | Values from `APP_CONFIG.feeding.methodOptions`. |
+| `nursing."sessionType"`, `"durationMin"`, `"volumeMl"`, … | same | camelCase columns must be double-quoted in SQL. |
+| `nursing."stashItemId"` | `stashItemId` | Links to a `milk_stash_item:<id>` envelope in `entries`. |
+| `nursing.*Min`, `*Ml` | numbers | `smallint`: values are rounded to integers on write. |
+| `songs."songURL"` | `songURL` | `text` (older DBs may have `json`; both read). |
+| `"appConfig"` | — | Table name is camelCase and must be quoted. |
+| `alarms.alarm_time` | `HH:MM` | Stored as `time` (`HH:MM:00`). |

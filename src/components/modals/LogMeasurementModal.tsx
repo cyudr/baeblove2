@@ -13,7 +13,11 @@ import {
   AlarmClock,
   Volume2,
 } from 'lucide-react';
-import { computeExactAgeFromBirth, WEEKS_PER_MONTH } from '../../utils/ageCalculator';
+import {
+  computeExactAgeFromBirth,
+  getLocalTodayDateStr,
+  WEEKS_PER_MONTH,
+} from '../../utils/ageCalculator';
 import {
   formatDateYYYYMMDD,
   normalizeAlarmCategory,
@@ -59,7 +63,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
     addAlarmRecord,
   } = useApp();
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getLocalTodayDateStr();
   const [visitMode, setVisitMode] = useState<'current' | 'upcoming'>('current');
   const [date, setDate] = useState(todayStr);
 
@@ -194,7 +198,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
     }
 
     // Reset to fresh defaults when adding a new record
-    setDate(new Date().toISOString().split('T')[0]);
+    setDate(getLocalTodayDateStr());
     const tomorrowDt = new Date();
     tomorrowDt.setDate(tomorrowDt.getDate() + 1);
     setUpcomingDate(formatDateYYYYMMDD(tomorrowDt));

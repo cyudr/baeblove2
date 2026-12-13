@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ChildProfile, Gender } from '../../types';
-import { X, Sparkles, Baby, Heart, ShieldCheck, Calendar, ArrowRight } from 'lucide-react';
-import { UnitConverter } from '../../data/growthStandards';
+import { X, Sparkles, Baby, Calendar, ArrowRight } from 'lucide-react';
+import { getLocalTodayDateStr } from '../../utils/ageCalculator';
 
 interface GraduateFetalModalProps {
   isOpen: boolean;
@@ -21,7 +21,7 @@ export const GraduateFetalModal: React.FC<GraduateFetalModalProps> = ({
 
   const [babyName, setBabyName] = useState(fetalProfile.name || '');
   const [gender, setGender] = useState<Gender>(fetalProfile.gender || 'boy');
-  const [birthDate, setBirthDate] = useState(new Date().toISOString().split('T')[0]);
+  const [birthDate, setBirthDate] = useState(getLocalTodayDateStr());
   const [birthWeight, setBirthWeight] = useState('');
   const [birthLength, setBirthLength] = useState('');
   const [birthHeadCircumference, setBirthHeadCircumference] = useState('');

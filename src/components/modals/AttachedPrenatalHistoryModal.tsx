@@ -4,16 +4,11 @@ import { ChildProfile } from '../../types';
 import {
   X,
   HeartPulse,
-  Calendar,
   Activity,
   Heart,
   FileText,
   Printer,
   Sparkles,
-  Baby,
-  Scale,
-  Clock,
-  CheckCircle2,
 } from 'lucide-react';
 import { UnitConverter } from '../../data/growthStandards';
 

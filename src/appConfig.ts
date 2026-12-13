@@ -254,10 +254,10 @@ export const APP_CONFIG = {
 
     /**
      * Global feed-session merging gap (minutes).
-     * Consecutive feed records logged within <= 60 minutes are counted and summed
+     * Consecutive feed records logged within <= 30 minutes are counted and summed
      * as a single feeding session across all charts, averages, counts, and predictions.
      */
-    sessionMergeGapMin: 60,
+    sessionMergeGapMin: 30,
 
     /** Next-feed timing recommendation & rhythm-blending model parameters. */
     nextFeedPrediction: {

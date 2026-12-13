@@ -44,7 +44,7 @@ import {
 import { APP_CONFIG, type MilkFormulaConfig, type ScoopPrepRow } from '../appConfig';
 import { getJSONCookie, setJSONCookie } from '../utils/cookieUtils';
 import { DEFAULT_FORMULA_SETTINGS } from '../data/formulaSources';
-import { computeExactAgeFromBirth } from '../utils/ageCalculator';
+import { computeExactAgeFromBirth, getLocalTodayDateStr } from '../utils/ageCalculator';
 import {
   fetchGrowthRecords,
   insertGrowthRecord,
@@ -2383,7 +2383,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
       void deleteEntryById(makeMilestoneEntryId(activeProfileId, milestoneId));
     } else {
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = getLocalTodayDateStr();
       const newMilestone: CompletedMilestone = {
         milestoneId,
         profileId: activeProfileId,

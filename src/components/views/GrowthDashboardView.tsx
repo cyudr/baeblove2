@@ -74,7 +74,6 @@ import {
   computeExactAgeFromBirth,
   formatAdaptiveAgeFromDays,
   getLocalTodayDateStr,
-  parseCalendarDateUTC,
 } from '../../utils/ageCalculator';
 import {
   computeSmoothedWeightTimeline,
@@ -1500,7 +1499,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                     `Timing adapts to both your baby's observed feed gap and daily feeding schedule (~${activeMilkFormulaConfig.feedsPerDay} feeds/day). Separate logs within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are grouped as one feeding session so top-ups do not distort intervals.`,
                     [
                       'Watch for early hunger cues even if slightly ahead of the suggested clock time',
-                      'Top-up bottles within 60 minutes are automatically counted as the same feed',
+                      `Top-up bottles within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are automatically counted as the same feed`,
                       'Review the Milk Preparation Reference in the Routine tab for exact scoop-to-water ratios',
                     ],
                     'If your newborn sleeps beyond 4 hours without feeding in the early weeks, or shows weak sucking and low energy, check in with your pediatrician.',
@@ -1728,7 +1727,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                     [
                       'Compare the 7-day daily average against weight gain velocity on the Growth tab',
                       'Notice whether larger average feed sizes naturally lengthen the gap between feeds',
-                      'Remember that feeds logged within 60 minutes are grouped as one feeding session',
+                      `Remember that feeds logged within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are grouped as one feeding session`,
                     ],
                     'Share your 7-day feeding summary with your pediatrician if weekly intake trends steadily downward or weight gain stalls.',
                     '7-Day Analytics',

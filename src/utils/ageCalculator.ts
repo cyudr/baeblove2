@@ -55,6 +55,16 @@ export function getLocalTodayDateStr(): string {
 }
 
 /**
+ * Returns the current local time as HH:MM (24-hour).
+ */
+export function getLocalNowTimeStr(): string {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+/**
  * Returns the calendar date (YYYY-MM-DD) that falls `ageDays` days after birthDateStr,
  * rounded to the nearest whole day. Used to label projected (future) chart points.
  */
