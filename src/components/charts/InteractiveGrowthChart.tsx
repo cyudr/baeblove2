@@ -349,6 +349,8 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       if (typeof m.weightKg !== 'number' || !Number.isFinite(m.weightKg) || m.weightKg <= 0) {
         continue;
       }
+      // Pediatrician-visit weights are shown on the chart but kept out of smoothing & projection
+      if (m.pediatricianVisit) continue;
       const key = Math.round(m.exactDays * 4) / 4;
       const existing = byDay.get(key);
       if (existing) {
@@ -721,14 +723,6 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       (m) => m.exactDays >= xMinDays - 1e-6 && m.exactDays <= xMaxDays + 1e-6
     );
   }, [allMetricMeasurements, xMinDays, xMaxDays]);
-
-  // Connect user measurement points with a precise polyline
-  const userPath = useMemo(() => {
-    if (validMeasurements.length < 2) return '';
-    return validMeasurements
-      .map((m, i) => `${i === 0 ? 'M' : 'L'} ${m.x.toFixed(2)} ${m.y.toFixed(2)}`)
-      .join(' ');
-  }, [validMeasurements]);
 
   // SVG paths for weight projection center line, ±1 SE zone, and the 14-day moving average curve
   const projectionPaths = useMemo(() => {
@@ -1804,18 +1798,6 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
             </g>
           )}
 
-          {/* User Logged Measurements Polyline */}
-          {userPath && (
-            <path
-              d={userPath}
-              fill="none"
-              stroke={isDark ? '#2dd4bf' : '#0f766e'}
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          )}
-
           {/* 14-Day Moving Average Curve & Projection Anchor Point */}
           {projectionPaths && projectionPaths.hasMovingAverageLine && (
             <g clipPath="url(#whoPlotAreaClip)" className="pointer-events-none">
@@ -1912,22 +1894,24 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               >
                 {/* Invisible comfortable hit target */}
                 <circle cx={m.x} cy={m.y} r={9} fill="transparent" />
-                {/* Subtle halo */}
-                <circle
-                  cx={m.x}
-                  cy={m.y}
-                  r={isHovered ? 5.5 : 3.8}
-                  fill={isDark ? '#2dd4bf' : '#0f766e'}
-                  opacity={isHovered ? 0.24 : 0.14}
-                />
-                {/* Solid core */}
-                <circle
-                  cx={m.x}
-                  cy={m.y}
-                  r={isHovered ? 3.5 : 2.3}
-                  fill={isDark ? '#2dd4bf' : '#0f766e'}
-                  stroke={isDark ? '#1c1917' : '#ffffff'}
-                  strokeWidth="1.25"
+                {/* Raw logged value: "x" marker, no outline (pediatrician-visit weights in black) */}
+                <path
+                  d={(() => {
+                    const h = isHovered ? 4 : 2.8;
+                    return `M ${m.x - h} ${m.y - h} L ${m.x + h} ${m.y + h} M ${m.x - h} ${m.y + h} L ${m.x + h} ${m.y - h}`;
+                  })()}
+                  fill="none"
+                  stroke={
+                    metric === 'weight' && m.pediatricianVisit
+                      ? isDark
+                        ? '#f5f5f4'
+                        : '#000000'
+                      : isDark
+                      ? '#2dd4bf'
+                      : '#0f766e'
+                  }
+                  strokeWidth={isHovered ? 2 : 1.6}
+                  strokeLinecap="round"
                 />
               </g>
             );
@@ -1987,10 +1971,18 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       <div className="mt-4 pt-3.5 border-t border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between text-xs text-stone-500 dark:text-stone-400 gap-y-2">
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-1.5">
-            <span className="w-3 h-0.5 bg-teal-600 dark:bg-teal-400 rounded-full"></span>
-            <span className="w-2 h-2 rounded-full bg-teal-600 dark:bg-teal-400 border border-white dark:border-stone-900"></span>
+            <span className="text-teal-600 dark:text-teal-400 font-bold leading-none" aria-hidden="true">×</span>
             <span className="text-stone-700 dark:text-stone-200 font-semibold">{profile.name}</span>
           </div>
+          {metric === 'weight' && allMetricMeasurements.some((m) => m.pediatricianVisit) && (
+            <div
+              className="flex items-center gap-1.5"
+              title="Weights from pediatrician visits are not used for smoothing or projection"
+            >
+              <span className="text-black dark:text-stone-100 font-bold leading-none" aria-hidden="true">×</span>
+              <span className="text-stone-600 dark:text-stone-300">Pediatrician visit</span>
+            </div>
+          )}
           <div className="flex items-center gap-1.5">
             <span className="w-3 h-0.5 bg-emerald-600 dark:bg-emerald-400 rounded-full"></span>
             <span className="text-stone-600 dark:text-stone-300">WHO 50th % (Median)</span>
