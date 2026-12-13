@@ -78,7 +78,7 @@ import {
 import {
   computeSmoothedWeightTimeline,
   computeWeightVelocity,
-  getGrowthSmoothingBadgeLabel,
+  FITTED_VALUE_CARD_LABEL,
 } from '../../utils/growthSmoothing';
 import confetti from 'canvas-confetti';
 
@@ -917,11 +917,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                   {activeGrowthFormulaConfig.growthSmooth !== 'none' &&
                     smoothedWeightTimeline.latest && (
                       <div className="text-[11px] font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400 mt-0.5 break-words">
-                        {getGrowthSmoothingBadgeLabel(
-                          activeGrowthFormulaConfig.growthSmooth,
-                          activeGrowthFormulaConfig.growthDays
-                        )}
-                        :{' '}
+                        {FITTED_VALUE_CARD_LABEL}:{' '}
                         {UnitConverter.formatWeight(
                           smoothedWeightTimeline.latest.smoothedWeightKg,
                           unitSystem
@@ -2310,10 +2306,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
               : undefined,
           smoothingBadgeLabel:
             activeGrowthFormulaConfig.growthSmooth !== 'none' && smoothedWeightTimeline.latest
-              ? getGrowthSmoothingBadgeLabel(
-                  activeGrowthFormulaConfig.growthSmooth,
-                  activeGrowthFormulaConfig.growthDays
-                )
+              ? FITTED_VALUE_CARD_LABEL
               : undefined,
           weightPct: weightPct?.percentile,
           weightVelocityLabel: weightVelocityInfo
