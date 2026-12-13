@@ -11,9 +11,12 @@ import { getFigureZoomScale, useChartContainerWidth } from '../../hooks/useChart
 import {
   computeAutoZoomRange,
   computeNiceAxisScale,
+  computePinchAxisFactors,
+  zoomRangeAroundAnchor,
   buildNiceTicksWithStep,
   formatCompactNumber,
 } from '../../utils/chartZoom';
+import { useZoomableYScale } from '../../hooks/useZoomableYScale';
 import { parseCalendarDateUTC } from '../../utils/ageCalculator';
 import { APP_CONFIG } from '../../appConfig';
 import { Info, BookOpen } from 'lucide-react';
@@ -47,6 +50,9 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
   const [selectedMetric, setSelectedMetric] = useState<FetalMetricKey>('efw');
   const [zoomMode, setZoomMode] = useState<FetalZoomMode>('auto');
   const [customWeekRange, setCustomWeekRange] = useState<[number, number] | null>(null);
+  // Vertical pinch zoom: Y range in display units; null = auto-fit
+  const [customYRange, setCustomYRange] = useState<[number, number] | null>(null);
+  const isZoomed = customWeekRange !== null || customYRange !== null;
   const chartCfg = APP_CONFIG.charts.responsive.fetalMain;
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
   const measuredContainerW = useChartContainerWidth(chartContainerRef, chartCfg.fallbackWidthPx);
@@ -57,6 +63,10 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
     initialMidRatio: number;
     initialMinWeek: number;
     initialMaxWeek: number;
+    initialDx: number;
+    initialDy: number;
+    initialMidYRatio: number;
+    initialYRange: [number, number];
   } | null>(null);
   const suppressScrubUntilLiftRef = useRef(false);
   const [hoveredPoint, setHoveredPoint] = useState<{
@@ -260,24 +270,43 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
       return Math.max(0, Math.min(1, (svgX - padding.left) / usableW));
     };
 
+    // 0 = bottom of the plot (Y min), 1 = top (Y max)
+    const getPlotRatioFromClientY = (clientY: number): number => {
+      const rect = svg.getBoundingClientRect();
+      if (rect.height <= 0) return 0.5;
+      const svgY = ((clientY - rect.top) / rect.height) * height;
+      const usableH = height - padding.top - padding.bottom;
+      return Math.max(0, Math.min(1, (height - padding.bottom - svgY) / usableH));
+    };
+
     const getTouchMetrics = (touches: TouchList) => {
       const t0 = touches[0];
       const t1 = touches[1];
       const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
       const midClientX = (t0.clientX + t1.clientX) / 2;
-      return { dist, midRatio: getPlotRatioFromClientX(midClientX) };
+      return {
+        dist,
+        midRatio: getPlotRatioFromClientX(midClientX),
+        dx: t1.clientX - t0.clientX,
+        dy: t1.clientY - t0.clientY,
+        midYRatio: getPlotRatioFromClientY((t0.clientY + t1.clientY) / 2),
+      };
     };
 
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length === 2) {
         e.preventDefault();
-        const { dist, midRatio } = getTouchMetrics(e.touches);
+        const { dist, midRatio, dx, dy, midYRatio } = getTouchMetrics(e.touches);
         const [curMin, curMax] = currentWeekRangeRef.current;
         pinchStateRef.current = {
           initialDistance: Math.max(10, dist),
           initialMidRatio: midRatio,
           initialMinWeek: curMin,
           initialMaxWeek: curMax,
+          initialDx: dx,
+          initialDy: dy,
+          initialMidYRatio: midYRatio,
+          initialYRange: currentYRangeRef.current,
         };
         suppressScrubUntilLiftRef.current = true;
         setScrubberState(null);
@@ -289,23 +318,29 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
       if (e.touches.length === 2) {
         e.preventDefault();
         if (!pinchStateRef.current) {
-          const { dist, midRatio } = getTouchMetrics(e.touches);
+          const { dist, midRatio, dx, dy, midYRatio } = getTouchMetrics(e.touches);
           const [curMin, curMax] = currentWeekRangeRef.current;
           pinchStateRef.current = {
             initialDistance: Math.max(10, dist),
             initialMidRatio: midRatio,
             initialMinWeek: curMin,
             initialMaxWeek: curMax,
+            initialDx: dx,
+            initialDy: dy,
+            initialMidYRatio: midYRatio,
+            initialYRange: currentYRangeRef.current,
           };
           suppressScrubUntilLiftRef.current = true;
           setScrubberState(null);
           setHoveredPoint(null);
           return;
         }
-        const { dist, midRatio } = getTouchMetrics(e.touches);
-        const { initialDistance, initialMidRatio, initialMinWeek, initialMaxWeek } =
-          pinchStateRef.current;
-        const scale = Math.max(0.15, Math.min(8, dist / initialDistance));
+        const { midRatio, dx, dy, midYRatio } = getTouchMetrics(e.touches);
+        const pinch = pinchStateRef.current;
+        const { initialMidRatio, initialMinWeek, initialMaxWeek } = pinch;
+        // Horizontal finger spread zooms weeks, vertical spread zooms values, diagonal both
+        const factors = computePinchAxisFactors(pinch.initialDx, pinch.initialDy, dx, dy);
+        const scale = Math.max(0.15, Math.min(8, 1 / factors.x));
         const initialSpan = Math.max(MIN_PINCH_SPAN_WEEKS, initialMaxWeek - initialMinWeek);
         const fullSpan = domainMaxWeek - domainMinWeek;
         const newSpan = Math.max(
@@ -316,6 +351,17 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
         const newMin = anchorWeek - midRatio * newSpan;
         const newMax = newMin + newSpan;
         setCustomWeekRange(clampWeekRange(newMin, newMax));
+
+        if (factors.y !== 1) {
+          const autoSpan = autoYSpanRef.current;
+          setCustomYRange(
+            zoomRangeAroundAnchor(pinch.initialYRange, factors.y, pinch.initialMidYRatio, midYRatio, {
+              minSpan: autoSpan * 0.05,
+              maxSpan: autoSpan * 4,
+              domainMin: 0,
+            })
+          );
+        }
       }
     };
 
@@ -358,7 +404,12 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
       svg.removeEventListener('touchcancel', onTouchEnd);
       svg.removeEventListener('wheel', onWheel);
     };
-  }, [clampWeekRange, padding.left, padding.right, width]);
+  }, [clampWeekRange, padding.left, padding.right, padding.top, padding.bottom, width, height]);
+
+  // Value units change with the metric, so a pinched Y range doesn't carry over
+  useEffect(() => {
+    setCustomYRange(null);
+  }, [selectedMetric, unitSystem, profile.id]);
 
   // Smooth interpolated reference curve across [minWeek, maxWeek]
   const refCurve = useMemo<FetalBiometricRef[]>(() => {
@@ -380,7 +431,7 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
   }, [minWeek, maxWeek, weekSpan]);
 
   // Compute exact, aligned Y-axis scale in active display units (g/oz or mm/in)
-  const yScale = useMemo(() => {
+  const autoYScale = useMemo(() => {
     const visibleDisplayValues: number[] = [];
     refCurve.forEach((s) => {
       visibleDisplayValues.push(
@@ -417,6 +468,7 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
       minSpan,
     });
   }, [refCurve, currentCfg, enrichedMeasurements, minWeek, maxWeek, selectedMetric, unitSystem]);
+  const { yScale, currentYRangeRef, autoYSpanRef } = useZoomableYScale(autoYScale, customYRange);
 
   const scaleX = useCallback(
     (week: number) => {
@@ -610,7 +662,7 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
             </h3>
             <span className="text-xs text-stone-500 dark:text-stone-400">
               {formatCompactNumber(minWeek, 1)}–{formatCompactNumber(maxWeek, 1)}w
-              {customWeekRange ? ' · Pinched' : zoomMode === 'auto' ? ' · Auto' : ''}
+              {isZoomed ? ' · Pinched' : zoomMode === 'auto' ? ' · Auto' : ''}
             </span>
             <span className="text-xs text-amber-900 dark:text-amber-300 font-semibold bg-amber-100 dark:bg-amber-950/80 px-2 py-0.5 rounded-lg border border-amber-200/60 dark:border-amber-800/60">
               Formula: {formulaSettings.fetalEfwFormula.toUpperCase()}
@@ -681,10 +733,11 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
               onClick={() => {
                 setZoomMode('auto');
                 setCustomWeekRange(null);
+                setCustomYRange(null);
               }}
               title="Auto-zoom to 200% of current available data time range"
               className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                !customWeekRange && zoomMode === 'auto'
+                !isZoomed && zoomMode === 'auto'
                   ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
                   : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
               }`}
@@ -695,9 +748,10 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
               onClick={() => {
                 setZoomMode('full');
                 setCustomWeekRange(null);
+                setCustomYRange(null);
               }}
               className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                !customWeekRange && zoomMode === 'full'
+                !isZoomed && zoomMode === 'full'
                   ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
                   : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
               }`}
@@ -706,10 +760,13 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
             </button>
           </div>
 
-          {customWeekRange && (
+          {isZoomed && (
             <button
               type="button"
-              onClick={() => setCustomWeekRange(null)}
+              onClick={() => {
+                setCustomWeekRange(null);
+                setCustomYRange(null);
+              }}
               className="px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/50 text-xs font-semibold text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer"
             >
               Reset Zoom

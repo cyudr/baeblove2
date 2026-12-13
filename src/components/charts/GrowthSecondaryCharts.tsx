@@ -20,8 +20,11 @@ import {
   buildNiceTicksWithStep,
   computeAutoZoomRange,
   computeNiceAxisScale,
+  computePinchAxisFactors,
   formatCompactNumber,
+  zoomRangeAroundAnchor,
 } from '../../utils/chartZoom';
+import { useZoomableYScale } from '../../hooks/useZoomableYScale';
 import {
   ageUnitToDays,
   computeExactAgeFromBirth,
@@ -109,12 +112,23 @@ function formatGestationalWeeksLabel(totalWeeks: number): string {
   return `${wholeWeeks}w ${remDays}d`;
 }
 
+interface SvgPinchState {
+  initialDist: number;
+  initialMidRatio: number;
+  initialRange: [number, number];
+  initialDx: number;
+  initialDy: number;
+  initialMidYRatio: number;
+  initialYRange: [number, number];
+}
+
 /**
  * Shared pinch-to-zoom, Ctrl/Cmd+wheel zoom, and zoomed horizontal trackpad pan hook
  * matching InteractiveGrowthChart's exact scrolling and zoom mechanics.
- * Never blocks normal vertical page scrolling.
+ * A horizontal finger spread zooms X, a vertical spread zooms Y (when `yZoom` is given),
+ * a diagonal spread zooms both. Never blocks normal vertical page scrolling.
  */
-function useSvgHorizontalZoom(params: {
+function useSvgPinchZoom(params: {
   svgRef: React.RefObject<SVGSVGElement | null>;
   svgWidth: number;
   padLeft: number;
@@ -124,15 +138,20 @@ function useSvgHorizontalZoom(params: {
   minSpan: number;
   currentRangeRef: React.MutableRefObject<[number, number]>;
   isCustomZoomedRef: React.MutableRefObject<boolean>;
-  pinchStateRef: React.MutableRefObject<{
-    initialDist: number;
-    initialMidRatio: number;
-    initialRange: [number, number];
-  } | null>;
+  pinchStateRef: React.MutableRefObject<SvgPinchState | null>;
   suppressScrubUntilLiftRef: React.MutableRefObject<boolean>;
   onRangeChange: (nextRange: [number, number]) => void;
   onClearInspect: () => void;
   enabled: boolean;
+  yZoom: {
+    svgHeight: number;
+    padTop: number;
+    padBottom: number;
+    currentRangeRef: React.MutableRefObject<[number, number]>;
+    autoSpanRef: React.MutableRefObject<number>;
+    domainMin?: number;
+    onRangeChange: (nextRange: [number, number]) => void;
+  };
 }) {
   const {
     svgRef,
@@ -149,12 +168,16 @@ function useSvgHorizontalZoom(params: {
     onRangeChange,
     onClearInspect,
     enabled,
+    yZoom,
   } = params;
+  const { svgHeight, padTop, padBottom, domainMin: yDomainMin } = yZoom;
 
   const onRangeChangeRef = useRef(onRangeChange);
   const onClearInspectRef = useRef(onClearInspect);
+  const yZoomRef = useRef(yZoom);
   onRangeChangeRef.current = onRangeChange;
   onClearInspectRef.current = onClearInspect;
+  yZoomRef.current = yZoom;
 
   useEffect(() => {
     const svg = svgRef.current;
@@ -168,6 +191,15 @@ function useSvgHorizontalZoom(params: {
       if (rect.width <= 0) return 0.5;
       const svgX = ((clientX - rect.left) / rect.width) * svgWidth;
       return Math.max(0, Math.min(1, (svgX - padLeft) / usableW));
+    };
+
+    const usableH = svgHeight - padTop - padBottom;
+    // 0 = bottom of the plot (Y min), 1 = top (Y max)
+    const clientYToPlotRatio = (clientY: number): number => {
+      const rect = svg.getBoundingClientRect();
+      if (rect.height <= 0) return 0.5;
+      const svgY = ((clientY - rect.top) / rect.height) * svgHeight;
+      return Math.max(0, Math.min(1, (svgHeight - padBottom - svgY) / usableH));
     };
 
     const clampRange = (start: number, span: number): [number, number] => {
@@ -196,6 +228,10 @@ function useSvgHorizontalZoom(params: {
           initialDist: Math.max(10, dist),
           initialMidRatio: clientXToPlotRatio(midClientX),
           initialRange: currentRangeRef.current,
+          initialDx: t1.clientX - t0.clientX,
+          initialDy: t1.clientY - t0.clientY,
+          initialMidYRatio: clientYToPlotRatio((t0.clientY + t1.clientY) / 2),
+          initialYRange: yZoomRef.current.currentRangeRef.current,
         };
         suppressScrubUntilLiftRef.current = true;
         onClearInspectRef.current();
@@ -207,20 +243,35 @@ function useSvgHorizontalZoom(params: {
         e.preventDefault();
         const t0 = e.touches[0];
         const t1 = e.touches[1];
-        const currentDist = Math.max(
-          10,
-          Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY)
-        );
         const currentMidRatio = clientXToPlotRatio((t0.clientX + t1.clientX) / 2);
-        const { initialDist, initialMidRatio, initialRange } = pinchStateRef.current;
-        const [initMin, initMax] = initialRange;
+        const pinch = pinchStateRef.current;
+        const [initMin, initMax] = pinch.initialRange;
         const initSpan = Math.max(minSpan, initMax - initMin);
 
-        const scale = initialDist / currentDist;
-        const nextSpan = Math.max(minSpan, Math.min(fullDomainSpan, initSpan * scale));
-        const anchor = initMin + initialMidRatio * initSpan;
+        const factors = computePinchAxisFactors(
+          pinch.initialDx,
+          pinch.initialDy,
+          t1.clientX - t0.clientX,
+          t1.clientY - t0.clientY
+        );
+        const nextSpan = Math.max(minSpan, Math.min(fullDomainSpan, initSpan * factors.x));
+        const anchor = initMin + pinch.initialMidRatio * initSpan;
         const nextRange = clampRange(anchor - currentMidRatio * nextSpan, nextSpan);
         onRangeChangeRef.current(nextRange);
+
+        if (factors.y !== 1) {
+          const y = yZoomRef.current;
+          const autoSpan = y.autoSpanRef.current;
+          y.onRangeChange(
+            zoomRangeAroundAnchor(
+              pinch.initialYRange,
+              factors.y,
+              pinch.initialMidYRatio,
+              clientYToPlotRatio((t0.clientY + t1.clientY) / 2),
+              { minSpan: autoSpan * 0.05, maxSpan: autoSpan * 4, domainMin: yDomainMin }
+            )
+          );
+        }
       }
     };
 
@@ -292,6 +343,10 @@ function useSvgHorizontalZoom(params: {
     pinchStateRef,
     suppressScrubUntilLiftRef,
     enabled,
+    svgHeight,
+    padTop,
+    padBottom,
+    yDomainMin,
   ]);
 }
 
@@ -351,13 +406,10 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
   const measuredBoxW = useChartContainerWidth(chartBoxRef, SECONDARY_CHART_CFG.fallbackWidthPx);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [customXRange, setCustomXRange] = useState<[number, number] | null>(null);
+  const [customYRange, setCustomYRange] = useState<[number, number] | null>(null);
   const currentXRangeRef = useRef<[number, number]>([0, 12 * DAYS_PER_MONTH]);
   const isCustomZoomedRef = useRef(false);
-  const pinchStateRef = useRef<{
-    initialDist: number;
-    initialMidRatio: number;
-    initialRange: [number, number];
-  } | null>(null);
+  const pinchStateRef = useRef<SvgPinchState | null>(null);
   const suppressScrubUntilLiftRef = useRef(false);
 
   const [hoveredPoint, setHoveredPoint] = useState<(MiniWhoPoint & { x: number; y: number }) | null>(
@@ -467,9 +519,10 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
 
   useEffect(() => {
     setCustomXRange(null);
+    setCustomYRange(null);
     setHoveredPoint(null);
     setScrubberState(null);
-  }, [profile?.id, metric, isFetal]);
+  }, [profile?.id, metric, isFetal, unitSystem]);
 
   const baseXRange = useMemo<[number, number]>(() => {
     const xs = points.map((p) => p.xVal);
@@ -495,7 +548,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
 
   const [xMin, xMax] = customXRange ?? baseXRange;
   currentXRangeRef.current = [xMin, xMax];
-  const isCustomZoomed = customXRange !== null;
+  const isCustomZoomed = customXRange !== null || customYRange !== null;
   isCustomZoomedRef.current = isCustomZoomed;
 
   const xSpan = Math.max(0.0001, xMax - xMin);
@@ -516,7 +569,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
     return arr;
   }, [isFetal, rawCurve, xMin, xSpan]);
 
-  const yScale = useMemo(() => {
+  const autoYScale = useMemo(() => {
     const vals: number[] = [];
     points.forEach((p) => {
       if (p.xVal >= xMin - 1e-6 && p.xVal <= xMax + 1e-6) {
@@ -543,6 +596,12 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
       minSpan: isFetal ? 5 : unitSystem === 'imperial' ? 1 : 2,
     });
   }, [points, whoSamples, xMin, xMax, isFetal, unitSystem, toDisplayVal]);
+
+  const { yScale, currentYRangeRef, autoYSpanRef } = useZoomableYScale(
+    autoYScale,
+    customYRange,
+    5
+  );
 
   const xTickSpec = useMemo(() => {
     if (isFetal) {
@@ -580,6 +639,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
   );
   const plotW = svgW - pad.left - pad.right;
   const plotH = svgH - pad.top - pad.bottom;
+  const isInPlotY = (svgY: number) => svgY >= pad.top - 1 && svgY <= pad.top + plotH + 1;
 
   const scaleX = useCallback(
     (x: number) => pad.left + ((x - xMin) / xSpan) * plotW,
@@ -654,7 +714,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
     setHoveredPoint(null);
   }, []);
 
-  useSvgHorizontalZoom({
+  useSvgPinchZoom({
     svgRef,
     svgWidth: svgW,
     padLeft: pad.left,
@@ -669,6 +729,15 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
     onRangeChange: setCustomXRange,
     onClearInspect: clearInspect,
     enabled: points.length > 0,
+    yZoom: {
+      svgHeight: svgH,
+      padTop: pad.top,
+      padBottom: pad.bottom,
+      currentRangeRef: currentYRangeRef,
+      autoSpanRef: autoYSpanRef,
+      domainMin: isFetal ? undefined : 0,
+      onRangeChange: setCustomYRange,
+    },
   });
 
   const updateScrubberBySvgX = useCallback(
@@ -815,7 +884,10 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
             {isCustomZoomed && (
               <button
                 type="button"
-                onClick={() => setCustomXRange(null)}
+                onClick={() => {
+                  setCustomXRange(null);
+                  setCustomYRange(null);
+                }}
                 title="Reset zoom back to auto range"
                 className={`px-2 py-0.5 text-[10px] font-semibold rounded-lg border transition-colors cursor-pointer ${resetZoomBtnClass}`}
               >
@@ -1184,31 +1256,37 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
               )}
             </g>
 
-            {/* Right-edge WHO curve labels */}
+            {/* Right-edge WHO curve labels (hidden when a vertical pinch moves the curve out of view) */}
             {whoSamples.length > 0 && (
               <>
-                <text
-                  x={svgW - pad.right + 3}
-                  y={Math.max(pad.top + 6, Math.min(pad.top + plotH - 2, scaleY(toDisplayVal(whoSamples[whoSamples.length - 1].p97)) + 3))}
-                  className="text-[8px] fill-stone-400 dark:fill-stone-500 font-sans"
-                >
-                  97th
-                </text>
-                <text
-                  x={svgW - pad.right + 3}
-                  y={Math.max(pad.top + 6, Math.min(pad.top + plotH - 2, scaleY(toDisplayVal(whoSamples[whoSamples.length - 1].p50)) + 3))}
-                  className="text-[8px] font-sans font-semibold"
-                  fill={medianHex}
-                >
-                  50th
-                </text>
-                <text
-                  x={svgW - pad.right + 3}
-                  y={Math.max(pad.top + 6, Math.min(pad.top + plotH - 2, scaleY(toDisplayVal(whoSamples[whoSamples.length - 1].p3)) + 3))}
-                  className="text-[8px] fill-stone-400 dark:fill-stone-500 font-sans"
-                >
-                  3rd
-                </text>
+                {isInPlotY(scaleY(toDisplayVal(whoSamples[whoSamples.length - 1].p97))) && (
+                  <text
+                    x={svgW - pad.right + 3}
+                    y={Math.max(pad.top + 6, Math.min(pad.top + plotH - 2, scaleY(toDisplayVal(whoSamples[whoSamples.length - 1].p97)) + 3))}
+                    className="text-[8px] fill-stone-400 dark:fill-stone-500 font-sans"
+                  >
+                    97th
+                  </text>
+                )}
+                {isInPlotY(scaleY(toDisplayVal(whoSamples[whoSamples.length - 1].p50))) && (
+                  <text
+                    x={svgW - pad.right + 3}
+                    y={Math.max(pad.top + 6, Math.min(pad.top + plotH - 2, scaleY(toDisplayVal(whoSamples[whoSamples.length - 1].p50)) + 3))}
+                    className="text-[8px] font-sans font-semibold"
+                    fill={medianHex}
+                  >
+                    50th
+                  </text>
+                )}
+                {isInPlotY(scaleY(toDisplayVal(whoSamples[whoSamples.length - 1].p3))) && (
+                  <text
+                    x={svgW - pad.right + 3}
+                    y={Math.max(pad.top + 6, Math.min(pad.top + plotH - 2, scaleY(toDisplayVal(whoSamples[whoSamples.length - 1].p3)) + 3))}
+                    className="text-[8px] fill-stone-400 dark:fill-stone-500 font-sans"
+                  >
+                    3rd
+                  </text>
+                )}
               </>
             )}
 
@@ -1355,13 +1433,10 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
   const measuredBoxW = useChartContainerWidth(chartBoxRef, SECONDARY_CHART_CFG.fallbackWidthPx);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [customXRange, setCustomXRange] = useState<[number, number] | null>(null);
+  const [customYRange, setCustomYRange] = useState<[number, number] | null>(null);
   const currentXRangeRef = useRef<[number, number]>([0, 12 * DAYS_PER_MONTH]);
   const isCustomZoomedRef = useRef(false);
-  const pinchStateRef = useRef<{
-    initialDist: number;
-    initialMidRatio: number;
-    initialRange: [number, number];
-  } | null>(null);
+  const pinchStateRef = useRef<SvgPinchState | null>(null);
   const suppressScrubUntilLiftRef = useRef(false);
 
   const [hoveredPoint, setHoveredPoint] = useState<(BmiPoint & { x: number; y: number }) | null>(
@@ -1560,6 +1635,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
 
   useEffect(() => {
     setCustomXRange(null);
+    setCustomYRange(null);
     setHoveredPoint(null);
     setScrubberState(null);
   }, [profile?.id]);
@@ -1578,7 +1654,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
 
   const [xMin, xMax] = customXRange ?? baseXRange;
   currentXRangeRef.current = [xMin, xMax];
-  const isCustomZoomed = customXRange !== null;
+  const isCustomZoomed = customXRange !== null || customYRange !== null;
   isCustomZoomedRef.current = isCustomZoomed;
 
   const xSpan = Math.max(0.0001, xMax - xMin);
@@ -1595,7 +1671,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
     return arr;
   }, [rawCurve, xMin, xSpan]);
 
-  const yScale = useMemo(() => {
+  const autoYScale = useMemo(() => {
     const vals: number[] = [];
     points.forEach((p) => {
       if (p.xVal >= xMin - 1e-6 && p.xVal <= xMax + 1e-6) {
@@ -1622,6 +1698,12 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
       minSpan: 2,
     });
   }, [points, whoSamples, xMin, xMax]);
+
+  const { yScale, currentYRangeRef, autoYSpanRef } = useZoomableYScale(
+    autoYScale,
+    customYRange,
+    5
+  );
 
   const xTickSpec = useMemo(() => {
     const minU = daysToAgeUnit(xMin, effectiveUnit);
@@ -1656,6 +1738,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
   );
   const plotW = svgW - pad.left - pad.right;
   const plotH = svgH - pad.top - pad.bottom;
+  const isInPlotY = (svgY: number) => svgY >= pad.top - 1 && svgY <= pad.top + plotH + 1;
 
   const scaleX = useCallback(
     (x: number) => pad.left + ((x - xMin) / xSpan) * plotW,
@@ -1725,7 +1808,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
     setHoveredPoint(null);
   }, []);
 
-  useSvgHorizontalZoom({
+  useSvgPinchZoom({
     svgRef,
     svgWidth: svgW,
     padLeft: pad.left,
@@ -1740,6 +1823,15 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
     onRangeChange: setCustomXRange,
     onClearInspect: clearInspect,
     enabled: points.length > 0,
+    yZoom: {
+      svgHeight: svgH,
+      padTop: pad.top,
+      padBottom: pad.bottom,
+      currentRangeRef: currentYRangeRef,
+      autoSpanRef: autoYSpanRef,
+      domainMin: undefined,
+      onRangeChange: setCustomYRange,
+    },
   });
 
   const updateScrubberBySvgX = useCallback(
@@ -1824,7 +1916,10 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
             {isCustomZoomed && (
               <button
                 type="button"
-                onClick={() => setCustomXRange(null)}
+                onClick={() => {
+                  setCustomXRange(null);
+                  setCustomYRange(null);
+                }}
                 title="Reset zoom back to auto range"
                 className="px-2 py-0.5 text-[10px] font-semibold rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors cursor-pointer"
               >
@@ -2171,31 +2266,37 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
               )}
             </g>
 
-            {/* Right-edge WHO curve labels */}
+            {/* Right-edge WHO curve labels (hidden when a vertical pinch moves the curve out of view) */}
             {whoSamples.length > 0 && (
               <>
-                <text
-                  x={svgW - pad.right + 3}
-                  y={Math.max(pad.top + 6, Math.min(pad.top + plotH - 2, scaleY(whoSamples[whoSamples.length - 1].p97) + 3))}
-                  className="text-[8px] fill-stone-400 dark:fill-stone-500 font-sans"
-                >
-                  97th
-                </text>
-                <text
-                  x={svgW - pad.right + 3}
-                  y={Math.max(pad.top + 6, Math.min(pad.top + plotH - 2, scaleY(whoSamples[whoSamples.length - 1].p50) + 3))}
-                  className="text-[8px] font-sans font-semibold"
-                  fill={medianHex}
-                >
-                  50th
-                </text>
-                <text
-                  x={svgW - pad.right + 3}
-                  y={Math.max(pad.top + 6, Math.min(pad.top + plotH - 2, scaleY(whoSamples[whoSamples.length - 1].p3) + 3))}
-                  className="text-[8px] fill-stone-400 dark:fill-stone-500 font-sans"
-                >
-                  3rd
-                </text>
+                {isInPlotY(scaleY(whoSamples[whoSamples.length - 1].p97)) && (
+                  <text
+                    x={svgW - pad.right + 3}
+                    y={Math.max(pad.top + 6, Math.min(pad.top + plotH - 2, scaleY(whoSamples[whoSamples.length - 1].p97) + 3))}
+                    className="text-[8px] fill-stone-400 dark:fill-stone-500 font-sans"
+                  >
+                    97th
+                  </text>
+                )}
+                {isInPlotY(scaleY(whoSamples[whoSamples.length - 1].p50)) && (
+                  <text
+                    x={svgW - pad.right + 3}
+                    y={Math.max(pad.top + 6, Math.min(pad.top + plotH - 2, scaleY(whoSamples[whoSamples.length - 1].p50) + 3))}
+                    className="text-[8px] font-sans font-semibold"
+                    fill={medianHex}
+                  >
+                    50th
+                  </text>
+                )}
+                {isInPlotY(scaleY(whoSamples[whoSamples.length - 1].p3)) && (
+                  <text
+                    x={svgW - pad.right + 3}
+                    y={Math.max(pad.top + 6, Math.min(pad.top + plotH - 2, scaleY(whoSamples[whoSamples.length - 1].p3) + 3))}
+                    className="text-[8px] fill-stone-400 dark:fill-stone-500 font-sans"
+                  >
+                    3rd
+                  </text>
+                )}
               </>
             )}
 
@@ -2329,13 +2430,10 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
   const measuredBoxW = useChartContainerWidth(chartBoxRef, SECONDARY_CHART_CFG.fallbackWidthPx);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [customXRange, setCustomXRange] = useState<[number, number] | null>(null);
+  const [customYRange, setCustomYRange] = useState<[number, number] | null>(null);
   const currentXRangeRef = useRef<[number, number]>([0, 1]);
   const isCustomZoomedRef = useRef(false);
-  const pinchStateRef = useRef<{
-    initialDist: number;
-    initialMidRatio: number;
-    initialRange: [number, number];
-  } | null>(null);
+  const pinchStateRef = useRef<SvgPinchState | null>(null);
   const suppressScrubUntilLiftRef = useRef(false);
 
   const [hoveredPoint, setHoveredPoint] = useState<(TempPoint & { x: number; y: number }) | null>(
@@ -2410,12 +2508,12 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
 
   const [xMin, xMax] = customXRange ?? baseXRange;
   currentXRangeRef.current = [xMin, xMax];
-  const isCustomZoomed = customXRange !== null;
+  const isCustomZoomed = customXRange !== null || customYRange !== null;
   isCustomZoomedRef.current = isCustomZoomed;
 
   const xSpan = Math.max(0.0001, xMax - xMin);
 
-  const yScale = useMemo(() => {
+  const autoYScale = useMemo(() => {
     const visibleVals = points
       .filter((p) => p.dayNum >= xMin - 1e-6 && p.dayNum <= xMax + 1e-6)
       .map((p) => p.tempC);
@@ -2430,6 +2528,12 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
       minSpan: 1.5,
     });
   }, [points, xMin, xMax]);
+
+  const { yScale, currentYRangeRef, autoYSpanRef } = useZoomableYScale(
+    autoYScale,
+    customYRange,
+    5
+  );
 
   const xTickSpec = useMemo(() => {
     return buildNiceTicksWithStep(xMin, xMax, [0.25, 0.5, 1, 2, 3, 5, 7, 14, 30, 60], 5);
@@ -2497,7 +2601,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
     setHoveredPoint(null);
   }, []);
 
-  useSvgHorizontalZoom({
+  useSvgPinchZoom({
     svgRef,
     svgWidth: svgW,
     padLeft: pad.left,
@@ -2512,6 +2616,15 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
     onRangeChange: setCustomXRange,
     onClearInspect: clearInspect,
     enabled: points.length > 0,
+    yZoom: {
+      svgHeight: svgH,
+      padTop: pad.top,
+      padBottom: pad.bottom,
+      currentRangeRef: currentYRangeRef,
+      autoSpanRef: autoYSpanRef,
+      domainMin: undefined,
+      onRangeChange: setCustomYRange,
+    },
   });
 
   const updateScrubberBySvgX = useCallback(
@@ -2620,7 +2733,10 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
             {isCustomZoomed && (
               <button
                 type="button"
-                onClick={() => setCustomXRange(null)}
+                onClick={() => {
+                  setCustomXRange(null);
+                  setCustomYRange(null);
+                }}
                 title="Reset zoom back to auto range"
                 className="px-2 py-0.5 text-[10px] font-semibold rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors cursor-pointer"
               >
