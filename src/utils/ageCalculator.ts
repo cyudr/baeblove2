@@ -55,6 +55,23 @@ export function getLocalTodayDateStr(): string {
 }
 
 /**
+ * Returns the calendar date (YYYY-MM-DD) that falls `ageDays` days after birthDateStr,
+ * rounded to the nearest whole day. Used to label projected (future) chart points.
+ */
+export function calendarDateFromBirthDays(
+  birthDateStr: string | null | undefined,
+  ageDays: number
+): string | null {
+  const birthUtc = parseCalendarDateUTC(birthDateStr);
+  if (birthUtc === null || !Number.isFinite(ageDays)) return null;
+  const d = new Date(birthUtc + Math.round(ageDays) * APP_CONFIG.calendar.msPerDay);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/**
  * Computes calendar-accurate age (years, months, days) and exact continuous age
  * (days, weeks, months, years) between birthDateStr and recordDateStr.
  */
