@@ -139,7 +139,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* Header with Title & Action */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-stone-900 rounded-2xl md:rounded-3xl border border-stone-200 dark:border-stone-800 p-5 md:p-6 shadow-xs transition-colors">
         <div>
@@ -377,7 +377,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
       </div>
 
       {/* Milestone Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {filteredMilestones.map((item) => {
           const completedRecord = activeCompletedMilestones.find(
             (c) => c.milestoneId === item.id

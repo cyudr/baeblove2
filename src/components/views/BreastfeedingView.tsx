@@ -1434,7 +1434,7 @@ export const BreastfeedingView: React.FC = () => {
     : filteredSessions.slice(0, foldedLogLimit);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* Header Card — harmonized with RoutineView */}
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 md:p-6 shadow-xs transition-colors">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

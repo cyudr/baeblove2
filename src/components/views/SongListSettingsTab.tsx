@@ -206,7 +206,7 @@ export const SongListSettingsTab: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* ================================================================== */}
       {/* CARD 1: NOW PLAYING & PLAYBACK SETTINGS                            */}
       {/* ================================================================== */}

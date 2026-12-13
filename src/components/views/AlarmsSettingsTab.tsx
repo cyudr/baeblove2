@@ -490,7 +490,7 @@ export const AlarmsSettingsTab: React.FC = () => {
   }, [activeAlarms, filterMode]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       {/* 1. Care Alarms & Reminders (Auto-Foldable) */}
       <section
         onInput={resetAlarmFormAutoFold}

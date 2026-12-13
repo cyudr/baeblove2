@@ -326,7 +326,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
   const isFetal = activeProfile?.type === 'fetal';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* Unified Sub-Tab Switcher */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 sm:px-5 shadow-xs transition-colors">
         <div>
@@ -419,7 +419,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
 
       {/* Active Sub-View */}
       {subTab === 'notes' ? (
-        <div className="space-y-6">
+        <div className="space-y-3">
           {renderAdHocNoteForm()}
           {renderNotesList()}
         </div>
