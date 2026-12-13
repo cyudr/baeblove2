@@ -27,7 +27,7 @@ import {
 } from '../../utils/careInterpreter';
 import {
   computeSmoothedWeightTimeline,
-  getGrowthSmoothingBadgeLabel,
+  FITTED_VALUE_CARD_LABEL,
 } from '../../utils/growthSmoothing';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { AskGeminiModal } from '../modals/AskGeminiModal';
@@ -286,10 +286,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       const { smoothedWeightKg, rawWeightKg, date } = timeline.latest;
       const smoothLabel =
         activeGrowthFormulaConfig.growthSmooth !== 'none'
-          ? getGrowthSmoothingBadgeLabel(
-              activeGrowthFormulaConfig.growthSmooth,
-              activeGrowthFormulaConfig.growthDays
-            )
+          ? FITTED_VALUE_CARD_LABEL
           : null;
       const sourceLabel = smoothLabel
         ? `${smoothLabel} · ${date}`

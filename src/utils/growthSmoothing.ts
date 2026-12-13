@@ -145,6 +145,12 @@ export function sanitizeGrowthFormulaConfig(
   };
 }
 
+/**
+ * Label shown beside a fitted (smoothed) value in cards, e.g. "Fitted: 4.21 kg".
+ * Cards use this generic label; charts keep the method name (getGrowthSmoothingBadgeLabel).
+ */
+export const FITTED_VALUE_CARD_LABEL = 'Fitted';
+
 export function getGrowthSmoothingBadgeLabel(
   method: GrowthSmoothingMethod,
   growthDays: number
