@@ -353,7 +353,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           </button>
           <div className="min-w-0">
             <div className="text-xs font-semibold text-emerald-200">{greetingFor(now.getHours())}</div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight break-words">{p.name}</h1>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight break-words">{p.name}</h1>
           </div>
           <div className="ml-auto text-right shrink-0">
             {p.ageDays !== null && (
@@ -429,7 +429,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                   <div className="relative w-36 h-36 shrink-0">
                     <MilkRing ebmMl={bucket.ebmMl} formulaMl={bucket.formulaMl} scaleMl={ringScale} />
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      <span className="text-3xl font-bold font-mono tabular-nums leading-none text-stone-900 dark:text-white">
+                      <span className="text-3xl font-black font-mono tabular-nums leading-none text-stone-900 dark:text-white">
                         {bucket.totalMl}
                       </span>
                       <span className="text-xs text-stone-500 dark:text-stone-400 mt-1">
@@ -515,7 +515,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           {p.weightKg !== null ? (
             <>
               <div className="flex flex-wrap items-baseline gap-x-2.5">
-                <span className="text-3xl font-bold font-mono tabular-nums text-stone-900 dark:text-white">
+                <span className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
                   {UnitConverter.formatWeight(p.fittedWeightKg ?? p.weightKg, p.unitSystem)}
                 </span>
                 {p.weightVelocityGPerDay !== null && (
@@ -568,7 +568,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           {p.lengthCm !== null ? (
             <>
               <div className="flex flex-wrap items-baseline gap-x-2.5">
-                <span className="text-2xl font-bold font-mono tabular-nums text-stone-900 dark:text-white">
+                <span className="text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
                   {UnitConverter.formatLength(p.lengthCm, p.unitSystem)}
                 </span>
                 {p.lengthPercentile !== null && (

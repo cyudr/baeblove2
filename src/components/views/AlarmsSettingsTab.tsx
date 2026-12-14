@@ -531,7 +531,7 @@ export const AlarmsSettingsTab: React.FC = () => {
         {nextUp ? (
           <>
             <div className="flex items-baseline gap-2.5 flex-wrap">
-              <span className="font-mono tabular-nums text-3xl font-bold">
+              <span className="font-mono tabular-nums text-3xl font-black">
                 {formatTimeHHMM(nextUp.at)}
               </span>
               <span className="text-sm text-stone-300">
@@ -1255,7 +1255,7 @@ export const AlarmsSettingsTab: React.FC = () => {
             className="relative w-full max-w-lg max-h-[92vh] overflow-y-auto bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 sm:p-5"
           >
             <div className="flex items-center justify-between pb-3">
-              <h3 className="text-lg font-extrabold text-stone-900 dark:text-white">
+              <h3 className="text-lg font-bold text-stone-900 dark:text-white">
                 {editingAlarmId !== null ? 'Edit reminder' : 'New reminder'}
               </h3>
               <button

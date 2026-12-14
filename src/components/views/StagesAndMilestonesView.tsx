@@ -246,7 +246,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
       {/* Header + tabs */}
       <div className="space-y-3 px-1 pt-1">
         <div className="flex items-baseline justify-between gap-2 flex-wrap">
-          <h2 className="text-2xl font-extrabold tracking-tight text-stone-900 dark:text-white">Stages</h2>
+          <h2 className="text-2xl font-black tracking-tight text-stone-900 dark:text-white">Stages</h2>
           {activeProfile && (
             <p className="text-xs text-stone-500 dark:text-stone-400">
               {activeProfile.name}
@@ -410,14 +410,14 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
               type="button"
               onClick={() => onOpenLoveNoteModal(currentIdx >= 0 ? stops[currentIdx].label : stop.label)}
               disabled={!activeProfile}
-              className="h-14 rounded-2xl bg-rose-700 hover:bg-rose-800 disabled:opacity-50 text-white text-[0.9375rem] font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+              className="h-14 rounded-2xl bg-rose-700 hover:bg-rose-800 disabled:opacity-50 text-white text-[0.9375rem] font-bold flex items-center justify-center gap-2 cursor-pointer"
             >
               <Heart className="w-4 h-4 fill-white" /> Wish
             </button>
             <button
               type="button"
               onClick={openNewNote}
-              className="h-14 rounded-2xl bg-sky-700 hover:bg-sky-800 text-white text-[0.9375rem] font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+              className="h-14 rounded-2xl bg-sky-700 hover:bg-sky-800 text-white text-[0.9375rem] font-bold flex items-center justify-center gap-2 cursor-pointer"
             >
               <StickyNote className="w-4 h-4" /> Note
             </button>
@@ -520,7 +520,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
                           </span>
                         )}
                       </div>
-                      <p className="text-sm leading-relaxed text-stone-900 dark:text-stone-100 whitespace-pre-wrap break-words">
+                      <p className={`text-sm leading-relaxed text-stone-900 dark:text-stone-100 whitespace-pre-wrap break-words ${isWish ? 'font-serif italic' : ''}`}>
                         {isWish ? `“${e.text}”` : e.text || '—'}
                       </p>
                       {e.remark && (
@@ -550,7 +550,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
             className="w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-lg font-extrabold text-stone-900 dark:text-white">
+              <h3 className="text-lg font-bold text-stone-900 dark:text-white">
                 {editingNoteId !== null ? 'Edit note' : 'Add a note'}
               </h3>
               <button
@@ -599,7 +599,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
             <button
               type="submit"
               disabled={isSavingNote}
-              className="w-full h-12 rounded-2xl bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-white text-base font-extrabold cursor-pointer"
+              className="w-full h-12 rounded-2xl bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-white text-base font-bold cursor-pointer"
             >
               {isSavingNote ? 'Saving...' : editingNoteId !== null ? 'Update note' : 'Save note'}
             </button>

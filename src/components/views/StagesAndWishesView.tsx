@@ -248,7 +248,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
             </span>
           )}
         </div>
-        <h3 className="text-2xl font-extrabold leading-tight tracking-tight">{title}</h3>
+        <h3 className="text-2xl font-black leading-tight tracking-tight">{title}</h3>
         <p className="text-sm text-stone-300">{leap}</p>
         <p className="text-sm leading-relaxed text-stone-200">{wonder}</p>
         <button
@@ -454,7 +454,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
             <p className="text-[1.0625rem] leading-snug font-bold text-stone-900 dark:text-white">{prompt}</p>
             {stageWishes.map((note) => (
               <div key={note.id} className="bg-white dark:bg-stone-900 rounded-2xl p-3 space-y-1">
-                <p className="text-sm leading-relaxed text-stone-900 dark:text-stone-100 break-words">
+                <p className="text-sm font-serif italic leading-relaxed text-stone-900 dark:text-stone-100 break-words">
                   &ldquo;{note.content}&rdquo;
                 </p>
                 <div className="flex items-center justify-between gap-2">
@@ -499,12 +499,12 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
               type="button"
               onClick={() => onOpenLoveNoteModal(stop.label)}
               disabled={!activeProfile}
-              className="w-full h-12 rounded-2xl bg-rose-700 hover:bg-rose-800 disabled:opacity-50 text-white text-[0.9375rem] font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full h-12 rounded-2xl bg-rose-700 hover:bg-rose-800 disabled:opacity-50 text-white text-[0.9375rem] font-bold flex items-center justify-center gap-2 cursor-pointer"
             >
               <Heart className="w-4 h-4 fill-white" />
               Write a wish
             </button>
-            {growthNote && <p className="text-xs italic text-stone-600 dark:text-stone-400">{growthNote}</p>}
+            {growthNote && <p className="text-xs font-serif italic text-stone-600 dark:text-stone-400">{growthNote}</p>}
           </section>
         </div>
       </div>
