@@ -745,7 +745,7 @@ export const SongListSettingsTab: React.FC = () => {
           >
             <div className="flex items-start justify-between gap-2 pb-3">
               <div>
-                <h3 className="text-lg font-extrabold text-stone-900 dark:text-white">
+                <h3 className="text-lg font-bold text-stone-900 dark:text-white">
                   {editingSongId !== null ? 'Edit song' : 'Add a song'}
                 </h3>
                 <p className="text-xs text-stone-500 dark:text-stone-400">

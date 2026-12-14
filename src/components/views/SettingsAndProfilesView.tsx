@@ -641,7 +641,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
         {/* Header */}
         {isHome ? (
           <header className="flex items-baseline justify-between gap-2 px-0.5">
-            <h1 className="text-2xl font-extrabold tracking-tight text-stone-900 dark:text-white">Settings</h1>
+            <h1 className="text-2xl font-black tracking-tight text-stone-900 dark:text-white">Settings</h1>
             <span className="text-xs text-stone-500 dark:text-stone-400">
               {isRefreshing ? 'Syncing…' : `Synced ${formatAgo(lastSyncedAt)}`}
             </span>
@@ -657,7 +657,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
               <span>Settings</span>
             </button>
             <div className="flex items-baseline justify-between gap-2">
-              <h1 className="text-2xl font-extrabold tracking-tight text-stone-900 dark:text-white">{pageTitle}</h1>
+              <h1 className="text-2xl font-black tracking-tight text-stone-900 dark:text-white">{pageTitle}</h1>
               {pageSub[subTab] && (
                 <span className="text-xs text-stone-500 dark:text-stone-400 truncate">{pageSub[subTab]}</span>
               )}
@@ -671,12 +671,12 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
             <section className="rounded-3xl bg-stone-900 dark:bg-stone-950 text-stone-50 border border-stone-900 dark:border-stone-800 p-4 space-y-3">
               {activeProfile ? (
                 <div className="flex items-center gap-3">
-                  <span className="w-12 h-12 rounded-2xl bg-amber-400 text-stone-900 flex items-center justify-center text-xl font-extrabold shrink-0">
+                  <span className="w-12 h-12 rounded-2xl bg-amber-400 text-stone-900 flex items-center justify-center text-xl font-bold shrink-0">
                     {activeProfile.name.trim().charAt(0).toUpperCase() || '?'}
                   </span>
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-amber-300">Active profile</div>
-                    <div className="text-xl font-extrabold break-words">{activeProfile.name}</div>
+                    <div className="text-xl font-black break-words">{activeProfile.name}</div>
                     <div className="text-xs text-stone-300 tabular-nums">{getProfileLine(activeProfile)}</div>
                   </div>
                 </div>
@@ -808,7 +808,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                     <ProfileIcon profile={p} className="w-11 h-11" />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-base font-extrabold text-stone-900 dark:text-white break-words">{p.name}</span>
+                        <span className="text-base font-bold text-stone-900 dark:text-white break-words">{p.name}</span>
                         {isActive && (
                           <span className="inline-flex items-center gap-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
                             <Check className="w-3.5 h-3.5" />
@@ -963,7 +963,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
             <section className={`${cardCls} p-4 space-y-3`}>
               <div>
                 <div className="text-xs font-bold text-amber-700 dark:text-amber-400">For the pediatrician</div>
-                <h2 className="text-lg font-extrabold text-stone-900 dark:text-white">Visit summary</h2>
+                <h2 className="text-lg font-bold text-stone-900 dark:text-white">Visit summary</h2>
                 <p className="text-xs text-stone-500 dark:text-stone-400">
                   Growth percentiles, checkups and milestones in one printable page.
                 </p>
@@ -1011,7 +1011,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
 
             <section className={`${cardCls} p-4 space-y-3`}>
               <div>
-                <h2 className="text-base font-extrabold text-stone-900 dark:text-white">Backup</h2>
+                <h2 className="text-base font-bold text-stone-900 dark:text-white">Backup</h2>
                 <p className="text-xs text-stone-500 dark:text-stone-400">
                   Everything for all profiles as one JSON file. Restore reads that file back in. Spreadsheet export per
                   child is under Family.
@@ -1084,7 +1084,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
               >
                 Editing past records
               </div>
-              <div className="text-xl font-extrabold text-stone-900 dark:text-white">
+              <div className="text-xl font-bold text-stone-900 dark:text-white">
                 {isEditUnlocked ? 'Unlocked on this device' : 'Locked'}
               </div>
               <p className="text-sm text-stone-700 dark:text-stone-300">

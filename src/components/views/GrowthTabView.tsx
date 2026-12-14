@@ -543,7 +543,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
       {isBaby && activeProfile && (
         <div className="flex items-center gap-2.5 px-1 pt-1">
           <div className="min-w-0">
-            <h2 className="text-2xl font-extrabold tracking-tight text-stone-900 dark:text-white">Growth</h2>
+            <h2 className="text-2xl font-bold text-stone-900 dark:text-white">Growth</h2>
             <p className="text-[0.8125rem] text-stone-500 dark:text-stone-400 break-words">
               {activeProfile.name}
               {(() => {

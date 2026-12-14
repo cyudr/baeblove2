@@ -1589,7 +1589,7 @@ export const BreastfeedingView: React.FC = () => {
       {/* Header: title, age line, Schedule + Freshness settings */}
       <div className="flex items-center gap-2.5 px-1 pt-1">
         <div className="min-w-0 flex-1">
-          <h2 className="text-2xl font-extrabold tracking-tight text-stone-900 dark:text-white">Nursing</h2>
+          <h2 className="text-2xl font-bold text-stone-900 dark:text-white">Nursing</h2>
           {activeProfile && (
             <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
               {activeProfile.name}
@@ -1631,7 +1631,7 @@ export const BreastfeedingView: React.FC = () => {
             </div>
             <div className="flex flex-wrap items-baseline gap-x-2">
               <span
-                className={`text-[1.625rem] leading-tight font-bold font-mono tabular-nums ${
+                className={`text-[1.625rem] leading-tight font-black font-mono tabular-nums ${
                   nextExpressionStatus.isDue ? 'text-amber-700 dark:text-amber-300' : 'text-sky-900 dark:text-sky-200'
                 }`}
               >
@@ -1787,7 +1787,7 @@ export const BreastfeedingView: React.FC = () => {
             className="w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3.5"
           >
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-lg font-extrabold text-stone-900 dark:text-white">{sheetTitle}</h3>
+              <h3 className="text-lg font-bold text-stone-900 dark:text-white">{sheetTitle}</h3>
               <button
                 type="button"
                 onClick={closeLogSheet}
@@ -2096,7 +2096,7 @@ export const BreastfeedingView: React.FC = () => {
             <button
               type="submit"
               disabled={isSavingForm}
-              className="w-full h-[3.25rem] rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-base font-extrabold shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+              className="w-full h-[3.25rem] rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-base font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-60"
             >
               {isSavingForm ? 'Saving…' : editingSessionId ? 'Update' : 'Save'}
             </button>
@@ -2161,7 +2161,7 @@ export const BreastfeedingView: React.FC = () => {
                     {isOn ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                     {label}
                   </span>
-                  <span className="text-2xl font-bold font-mono tabular-nums">{formatTimerClock(sec)}</span>
+                  <span className="text-2xl font-black font-mono tabular-nums">{formatTimerClock(sec)}</span>
                   <span className="text-[0.6875rem] font-semibold opacity-90">
                     {isOn ? 'Tap to pause' : suggested ? 'Start here (suggested)' : 'Tap to start'}
                   </span>
@@ -2194,7 +2194,7 @@ export const BreastfeedingView: React.FC = () => {
                     {isOn ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                     {label}
                   </span>
-                  <span className="text-2xl font-bold font-mono tabular-nums">{formatTimerClock(sec)}</span>
+                  <span className="text-2xl font-black font-mono tabular-nums">{formatTimerClock(sec)}</span>
                   <span className="text-[0.6875rem] font-semibold opacity-90">
                     {isOn ? 'Tap to pause' : sec > 0 ? 'Tap to resume' : 'Tap to start'}
                   </span>

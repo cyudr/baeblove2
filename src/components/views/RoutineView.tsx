@@ -921,7 +921,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       <div className="flex items-center gap-2.5 px-1 pt-1">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
-            <h2 className="text-2xl font-extrabold tracking-tight text-stone-900 dark:text-white">Routine</h2>
+            <h2 className="text-2xl font-bold text-stone-900 dark:text-white">Routine</h2>
             <button
               type="button"
               onClick={() => setIsAskGeminiOpen(true)}
@@ -963,7 +963,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 {nextFeedRecommendation ? (
                   <div className="flex flex-wrap items-baseline gap-x-2">
                     <span
-                      className={`text-3xl font-bold font-mono tabular-nums ${
+                      className={`text-3xl font-black font-mono tabular-nums ${
                         nextFeedRecommendation.isDue
                           ? 'text-amber-700 dark:text-amber-300'
                           : 'text-sky-900 dark:text-sky-200'
@@ -1149,7 +1149,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             className="w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3.5"
           >
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-lg font-extrabold text-stone-900 dark:text-white">{sheetTitle}</h3>
+              <h3 className="text-lg font-bold text-stone-900 dark:text-white">{sheetTitle}</h3>
               <button
                 type="button"
                 onClick={() => {
@@ -1367,7 +1367,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             <button
               type="submit"
               disabled={isSavingRoutine}
-              className="w-full h-12 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-base font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              className="w-full h-12 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-base font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
               {editingRoutineId !== null ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
               {isSavingRoutine ? 'Saving…' : editingRoutineId !== null ? 'Update entry' : 'Save'}

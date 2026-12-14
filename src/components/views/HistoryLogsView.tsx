@@ -1587,7 +1587,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
             className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 px-4 py-1.5"
           >
             <div className="flex items-baseline justify-between gap-2 pt-2 pb-1">
-              <h3 className="text-sm font-extrabold text-stone-900 dark:text-white">{formatTimelineDay(group.date)}</h3>
+              <h3 className="text-sm font-bold text-stone-900 dark:text-white">{formatTimelineDay(group.date)}</h3>
               <span className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">
                 {group.entries.length} {group.entries.length === 1 ? 'entry' : 'entries'}
               </span>
@@ -1804,7 +1804,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
           />
           <div className="relative w-full max-w-md bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 space-y-1">
             <div className="flex items-center justify-between pb-1">
-              <h3 className="text-base font-extrabold text-stone-900 dark:text-white">History tools</h3>
+              <h3 className="text-base font-bold text-stone-900 dark:text-white">History tools</h3>
               <button
                 type="button"
                 onClick={() => setIsToolsOpen(false)}

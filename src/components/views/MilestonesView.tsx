@@ -137,7 +137,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
       <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="text-lg font-extrabold text-stone-900 dark:text-white">{bracket.label} checklist</h3>
+            <h3 className="text-lg font-bold text-stone-900 dark:text-white">{bracket.label} checklist</h3>
             <p className="text-xs text-stone-500 dark:text-stone-400">{bracket.summary}</p>
           </div>
           <span className="font-mono text-xl font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
