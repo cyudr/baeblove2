@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { matchesCaregiverFilter } from '../../utils/caregiver';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import { calculatePercentile, UnitConverter } from '../../data/growthStandards';
@@ -237,26 +238,22 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
 
   const filteredRoutine = useMemo(() => {
     if (loggerFilter === 'all') return profileRoutineRecords;
-    const target = loggerFilter.trim().toLowerCase();
-    return profileRoutineRecords.filter((r) => (r.name ?? '').trim().toLowerCase() === target);
+    return profileRoutineRecords.filter((r) => matchesCaregiverFilter(r.name, loggerFilter));
   }, [profileRoutineRecords, loggerFilter]);
 
   const filteredGrowth = useMemo(() => {
     if (loggerFilter === 'all') return profileGrowthRecords;
-    const target = loggerFilter.trim().toLowerCase();
-    return profileGrowthRecords.filter((g) => (g.name ?? '').trim().toLowerCase() === target);
+    return profileGrowthRecords.filter((g) => matchesCaregiverFilter(g.name, loggerFilter));
   }, [profileGrowthRecords, loggerFilter]);
 
   const filteredBabyMeasurements = useMemo(() => {
     if (loggerFilter === 'all') return activeBabyMeasurements;
-    const target = loggerFilter.trim().toLowerCase();
-    return activeBabyMeasurements.filter((m) => (m.loggedBy ?? '').trim().toLowerCase() === target);
+    return activeBabyMeasurements.filter((m) => matchesCaregiverFilter(m.loggedBy, loggerFilter));
   }, [activeBabyMeasurements, loggerFilter]);
 
   const filteredFetalMeasurements = useMemo(() => {
     if (loggerFilter === 'all') return activeFetalMeasurements;
-    const target = loggerFilter.trim().toLowerCase();
-    return activeFetalMeasurements.filter((m) => (m.loggedBy ?? '').trim().toLowerCase() === target);
+    return activeFetalMeasurements.filter((m) => matchesCaregiverFilter(m.loggedBy, loggerFilter));
   }, [activeFetalMeasurements, loggerFilter]);
 
   const clinicalCount = activeProfile

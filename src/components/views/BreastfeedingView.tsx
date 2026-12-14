@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { matchesCaregiverFilter } from '../../utils/caregiver';
 import {
   AlarmClock,
   ArrowRightLeft,
@@ -1566,7 +1567,7 @@ export const BreastfeedingView: React.FC = () => {
     () =>
       historyLoggerFilter === 'all'
         ? activeBreastfeedingSessions
-        : activeBreastfeedingSessions.filter((s) => (s.loggedBy || '').trim() === historyLoggerFilter),
+        : activeBreastfeedingSessions.filter((s) => matchesCaregiverFilter(s.loggedBy, historyLoggerFilter)),
     [activeBreastfeedingSessions, historyLoggerFilter]
   );
   const historySessions = useMemo(

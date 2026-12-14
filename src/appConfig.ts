@@ -154,8 +154,10 @@ export const APP_CONFIG = {
     foldedLogPreviewCount: 5,
     /** Days shown per page in the Settings → History day-grouped timeline ("Show older days" adds this many). */
     historyTimelineDaysStep: 7,
-    /** Default one-tap caregiver choices in the Growth and Routine log forms. */
+    /** One-tap caregiver choices on every log form except Nursing; more than one can be picked. */
     caregiverPresets: ['Mum', 'Dad'] as string[],
+    /** Joins presets picked together into one caregiver name, e.g. "Mum & Dad". */
+    caregiverJoiner: ' & ' as string,
 
     /** Persistent percent zoom configuration (saved locally in browser cache & cookies). */
     zoom: {

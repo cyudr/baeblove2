@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { matchesCaregiverFilter } from '../../utils/caregiver';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
@@ -242,8 +243,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
 
   const filteredGrowth = useMemo(() => {
     if (loggerFilter === 'all') return profileGrowthRecords;
-    const target = loggerFilter.trim().toLowerCase();
-    return profileGrowthRecords.filter((g) => (g.name ?? '').trim().toLowerCase() === target);
+    return profileGrowthRecords.filter((g) => matchesCaregiverFilter(g.name, loggerFilter));
   }, [profileGrowthRecords, loggerFilter]);
 
   const sortedClinicalBabyMeasurements = useMemo(

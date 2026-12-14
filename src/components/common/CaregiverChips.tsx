@@ -1,5 +1,6 @@
 import React from 'react';
 import { APP_CONFIG } from '../../appConfig';
+import { splitCaregivers } from '../../utils/caregiver';
 
 interface CaregiverChipsProps {
   value: string;
@@ -10,7 +11,8 @@ interface CaregiverChipsProps {
 
 /**
  * One-tap caregiver picker: only the default presets (Mum, Dad) as chips,
- * and a text box for any other name.
+ * and a text box for any other name. Several chips can be on at once; the
+ * saved name then joins them, e.g. "Mum & Dad".
  */
 export const CaregiverChips: React.FC<CaregiverChipsProps> = ({
   value,
@@ -27,7 +29,16 @@ export const CaregiverChips: React.FC<CaregiverChipsProps> = ({
     seen.add(key);
     names.push(name);
   }
-  const selected = names.find((n) => n.toLowerCase() === value.trim().toLowerCase()) ?? null;
+  // Chips are on only when the whole value is made of presets.
+  const parts = splitCaregivers(value).map((p) => p.toLowerCase());
+  const allPresets = parts.length > 0 && parts.every((p) => names.some((n) => n.toLowerCase() === p));
+  const selected = new Set(allPresets ? names.filter((n) => parts.includes(n.toLowerCase())) : []);
+  const toggle = (n: string) => {
+    const next = new Set(selected);
+    if (next.has(n)) next.delete(n);
+    else next.add(n);
+    onChange(names.filter((x) => next.has(x)).join(APP_CONFIG.ui.caregiverJoiner));
+  };
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -36,10 +47,10 @@ export const CaregiverChips: React.FC<CaregiverChipsProps> = ({
           key={n}
           type="button"
           disabled={disabled}
-          onClick={() => onChange(selected === n ? '' : n)}
-          aria-pressed={selected === n}
+          onClick={() => toggle(n)}
+          aria-pressed={selected.has(n)}
           className={`h-9 px-3 rounded-full border text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-            selected === n
+            selected.has(n)
               ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900 border-stone-900 dark:border-white'
               : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
           }`}
@@ -49,7 +60,7 @@ export const CaregiverChips: React.FC<CaregiverChipsProps> = ({
       ))}
       <input
         type="text"
-        value={selected ? '' : value}
+        value={allPresets ? '' : value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         disabled={disabled}
