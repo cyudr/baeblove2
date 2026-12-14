@@ -749,7 +749,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               className="ml-0.5 px-2.5 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-xs font-bold text-emerald-900 dark:text-emerald-200 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
             >
               <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span><span className="max-[419px]:hidden">Ask </span>Gemini</span>
+              <span>Ask Gemini</span>
             </button>
           </div>
 
