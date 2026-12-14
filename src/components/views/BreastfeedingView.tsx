@@ -1,26 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlarmClock,
-  AlertTriangle,
-  Archive,
   ArrowRightLeft,
   Beaker,
   Check,
   ChevronDown,
   Clock,
-  Droplets,
   Filter,
-  Heart,
   Lock,
+  Minus,
   Pause,
   Pencil,
   Play,
   Plus,
   RotateCcw,
   SlidersHorizontal,
-  Snowflake,
-  Square,
-  Thermometer,
   Timer,
   Trash2,
   X,
@@ -54,6 +48,7 @@ import type {
   MilkStorageLocation,
 } from '../../types';
 import {
+  computeExactAgeFromBirth,
   getLocalTodayDateStr as getCurrentDateStr,
   getLocalNowTimeStr as getCurrentTimeStr,
 } from '../../utils/ageCalculator';
@@ -459,14 +454,11 @@ export const BreastfeedingView: React.FC = () => {
   const [exprStartedAt, setExprStartedAt] = useState<{ date: string; time: string } | null>(null);
   const [timerNotice, setTimerNotice] = useState<string | null>(null);
   const [isSavingTimer, setIsSavingTimer] = useState<boolean>(false);
+  // Timer that filled the log sheet: reset only once that sheet is saved, so closing the sheet keeps the time
+  const [pendingTimerReset, setPendingTimerReset] = useState<BreastfeedingSessionType | null>(null);
 
   const isAnyTimerRunning = latchActiveSide !== null || exprRunning;
 
-  const [isLiveTimerExpanded, setIsLiveTimerExpanded] = useState<boolean>(false);
-  const { resetAutoFoldTimer: resetLiveTimerAutoFold } = useAutoFoldTimer(
-    isLiveTimerExpanded && !isAnyTimerRunning,
-    () => setIsLiveTimerExpanded(false)
-  );
 
   useEffect(() => {
     const intervalMs = isAnyTimerRunning
@@ -712,6 +704,7 @@ export const BreastfeedingView: React.FC = () => {
   };
 
   const loadSessionIntoForm = (s: BreastfeedingSession) => {
+    setPendingTimerReset(null);
     setEditingSessionId(s.id);
     setSessionType(s.sessionType);
     setFormDate(s.date);
@@ -737,6 +730,7 @@ export const BreastfeedingView: React.FC = () => {
   const handleRetrieveLastSession = () => {
     const latest = activeBreastfeedingSessions[0];
     if (!latest) return;
+    setPendingTimerReset(null);
     setEditingSessionId(null);
     setSessionType(latest.sessionType);
     setFormDate(getCurrentDateStr());
@@ -805,6 +799,7 @@ export const BreastfeedingView: React.FC = () => {
           return;
         }
         resetSessionForm(false);
+        setIsLogFormExpanded(false);
         setFormNotice('Session updated.');
       } else {
         const res = await addBreastfeedingSession(payload);
@@ -870,7 +865,11 @@ export const BreastfeedingView: React.FC = () => {
           }
         }
 
+        if (pendingTimerReset === 'latch') resetLatchTimer();
+        else if (pendingTimerReset === 'expression') resetExprTimer();
+        setPendingTimerReset(null);
         resetSessionForm(true);
+        setIsLogFormExpanded(false);
         setFormNotice(
           sessionType === 'expression' && formAddToStash && formStorage !== 'fed-fresh' && (volumeMl ?? 0) > 0
             ? `Expression logged & ${volumeMl} mL added to ${formatStorageLocationLabel(formStorage)} inventory.`
@@ -915,6 +914,8 @@ export const BreastfeedingView: React.FC = () => {
 
     if (copyToFormOnly) {
       setEditingSessionId(null);
+      setFormNotice(null);
+      setFormError(null);
       setSessionType('latch');
       setFormDate(startDate);
       setFormTime(startTime);
@@ -924,7 +925,7 @@ export const BreastfeedingView: React.FC = () => {
       setFormRightDurMin(rightMin > 0 ? String(rightMin) : '');
       setFormAlsoLogRoutine(timerLatchAlsoLogRoutine);
       setIsLogFormExpanded(true);
-      resetLatchTimer();
+      setPendingTimerReset('latch');
       return;
     }
 
@@ -995,6 +996,8 @@ export const BreastfeedingView: React.FC = () => {
 
     if (copyToFormOnly) {
       setEditingSessionId(null);
+      setFormNotice(null);
+      setFormError(null);
       setSessionType('expression');
       setFormMethod(exprMethod);
       setFormSide(exprSide);
@@ -1005,7 +1008,7 @@ export const BreastfeedingView: React.FC = () => {
       setFormStorage(exprQuickStorage);
       setFormAddToStash(exprQuickStorage !== 'fed-fresh');
       setIsLogFormExpanded(true);
-      resetExprTimer();
+      setPendingTimerReset('expression');
       return;
     }
 
@@ -1396,7 +1399,6 @@ export const BreastfeedingView: React.FC = () => {
   // Foldable Logged Sessions Table State
   // =========================================================================
   const [sessionFilter, setSessionFilter] = useState<SessionFilterMode>('all');
-  const [isSessionTableExpanded, setIsSessionTableExpanded] = useState<boolean>(false);
   const [confirmDeleteSessionId, setConfirmDeleteSessionId] = useState<string | null>(null);
 
   const filteredSessions = useMemo(() => {
@@ -1429,980 +1431,841 @@ export const BreastfeedingView: React.FC = () => {
   const visibleStashRows = isStashTableExpanded
     ? filteredStashEntries
     : filteredStashEntries.slice(0, foldedLogLimit);
-  const visibleSessionRows = isSessionTableExpanded
-    ? filteredSessions
-    : filteredSessions.slice(0, foldedLogLimit);
+
+
+  // =========================================================================
+  // Redesigned layout: quick-log sheet, today strip, compact stash, day log
+  // =========================================================================
+  const todayStr = getCurrentDateStr();
+
+  const ageLine = (() => {
+    if (activeProfile?.type !== 'baby' || !activeProfile.dateOfEvent) return null;
+    const age = computeExactAgeFromBirth(activeProfile.dateOfEvent);
+    if (!age) return null;
+    return `Day ${age.totalDays} · ${age.wholeWeeks}w ${age.remainingWeekDays}d`;
+  })();
+
+  const availableLoggers = useMemo(() => {
+    const seen: string[] = [];
+    for (const s of activeBreastfeedingSessions) {
+      const n = (s.loggedBy || '').trim();
+      if (n && !seen.includes(n)) seen.push(n);
+      if (seen.length >= 4) break;
+    }
+    if (seen.length === 0 && defaultLoggedBy) seen.push(defaultLoggedBy);
+    return seen;
+  }, [activeBreastfeedingSessions, defaultLoggedBy]);
+
+  const todayStats = useMemo(() => {
+    let pumpedMl = 0;
+    let exprCount = 0;
+    let latchCount = 0;
+    let latchMin = 0;
+    let leftMin = 0;
+    let rightMin = 0;
+    for (const s of activeBreastfeedingSessions) {
+      if (s.date !== todayStr) continue;
+      if (s.sessionType === 'expression') {
+        exprCount += 1;
+        pumpedMl += s.volumeMl ?? 0;
+      } else {
+        latchCount += 1;
+        latchMin += s.durationMin || 0;
+        leftMin += s.leftDurationMin ?? 0;
+        rightMin += s.rightDurationMin ?? 0;
+      }
+    }
+    const lrTotal = leftMin + rightMin;
+    return {
+      pumpedMl,
+      exprCount,
+      latchCount,
+      latchMin,
+      avgMl: exprCount > 0 ? Math.round(pumpedMl / exprCount) : null,
+      leftPct: lrTotal > 0 ? Math.round((leftMin / lrTotal) * 100) : null,
+    };
+  }, [activeBreastfeedingSessions, todayStr]);
+
+  const openLogSheet = (type: BreastfeedingSessionType) => {
+    resetSessionForm(true);
+    setPendingTimerReset(null);
+    setSessionType(type);
+    setFormMethod(breastfeedingSchedule.preferredMethod);
+    setFormSide('both');
+    setFormLoggedBy(availableLoggers[0] || defaultLoggedBy);
+    setFormDurationMin(type === 'latch' ? '' : '15');
+    setFormNotice(null);
+    setIsLogFormExpanded(true);
+  };
+
+  const closeLogSheet = () => {
+    setIsLogFormExpanded(false);
+    setFormNotice(null);
+    if (editingSessionId) resetSessionForm(true);
+  };
+
+  const stepNumeric = (value: string, delta: number) => {
+    const n = parseFloat(value);
+    const next = Math.max(0, (Number.isFinite(n) ? n : 0) + delta);
+    return next > 0 ? String(Math.round(next)) : '';
+  };
+
+  const latestSession = activeBreastfeedingSessions[0] ?? null;
+  const lastSessionSummary = latestSession
+    ? latestSession.sessionType === 'expression'
+      ? `${latestSession.method === 'hand' ? 'hand' : 'pump'}${
+          latestSession.volumeMl ? ` ${latestSession.volumeMl} mL` : ` ${latestSession.durationMin}m`
+        }`
+      : `latch ${latestSession.durationMin}m ${formatSideLabel(latestSession.side).toLowerCase()}`
+    : null;
+
+  const sheetTitle = editingSessionId
+    ? sessionType === 'latch'
+      ? 'Edit latch'
+      : 'Edit expression'
+    : sessionType === 'latch'
+      ? 'Log latch'
+      : formMethod === 'hand'
+        ? 'Log hand expression'
+        : 'Log pump';
+
+  // Compact stash: next batch to use (FIFO by earliest expiry) and the full-panel toggle
+  const [isStashPanelOpen, setIsStashPanelOpen] = useState<boolean>(false);
+  const nextStashEntry = activeStashEntries[0] ?? null;
+
+  const openStashAction = (item: MilkStashItem, action: 'use' | 'move') => {
+    setStashFilter('available');
+    setIsStashPanelOpen(true);
+    if (action === 'use') {
+      setMovingStashId(null);
+      setUseDate(getCurrentDateStr());
+      setUseTime(getCurrentTimeStr());
+      setUseLoggedBy(formLoggedBy.trim() || defaultLoggedBy);
+      setUseAmountMl(String(item.remainingVolumeMl));
+      setUsingStashId(item.id);
+    } else {
+      setUsingStashId(null);
+      setMoveDate(getCurrentDateStr());
+      setMoveTime(getCurrentTimeStr());
+      setMoveLoggedBy(formLoggedBy.trim() || defaultLoggedBy);
+      setMovingStashId(item.id);
+    }
+  };
+
+  // Day-grouped session log
+  const [visibleLogDays, setVisibleLogDays] = useState<number>(
+    APP_CONFIG.breastfeeding.logInitialDays
+  );
+  const [openSessionId, setOpenSessionId] = useState<string | null>(null);
+
+  const sessionLogDays = useMemo(() => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(
+      yesterday.getDate()
+    ).padStart(2, '0')}`;
+    const map = new Map<string, BreastfeedingSession[]>();
+    for (const s of filteredSessions) {
+      const list = map.get(s.date) ?? [];
+      list.push(s);
+      map.set(s.date, list);
+    }
+    return Array.from(map.entries())
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([date, rows]) => {
+        const sorted = [...rows].sort((a, b) => (b.time || '').localeCompare(a.time || ''));
+        let ml = 0;
+        let exprN = 0;
+        let latchMin = 0;
+        let latchN = 0;
+        for (const r of sorted) {
+          if (r.sessionType === 'expression') {
+            exprN += 1;
+            ml += r.volumeMl ?? 0;
+          } else {
+            latchN += 1;
+            latchMin += r.durationMin || 0;
+          }
+        }
+        const parts: string[] = [];
+        if (exprN > 0) parts.push(`${ml} mL · ${exprN} expr`);
+        if (latchN > 0) parts.push(`latch ${latchMin}m`);
+        const label = new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
+          month: 'short',
+          day: 'numeric',
+        });
+        const title = date === todayStr ? `Today · ${label}` : date === yStr ? `Yesterday · ${label}` : label;
+        return { date, title, totals: parts.join(' · '), rows: sorted };
+      });
+  }, [filteredSessions, todayStr]);
+
+  const describeSession = (s: BreastfeedingSession) => {
+    if (s.sessionType === 'expression') {
+      const vol = s.volumeMl !== undefined && s.volumeMl > 0 ? `${s.volumeMl} mL` : null;
+      const split =
+        s.leftVolumeMl !== undefined || s.rightVolumeMl !== undefined
+          ? `L ${s.leftVolumeMl ?? 0} / R ${s.rightVolumeMl ?? 0}`
+          : null;
+      const main = [vol, split].filter(Boolean).join(' · ') || `${s.durationMin}m`;
+      const sub = [
+        s.durationMin > 0 ? `${s.durationMin} min` : null,
+        s.storageLocation === 'fed-fresh'
+          ? 'Fed fresh'
+          : s.storageLocation
+            ? `to ${formatStorageLocationLabel(s.storageLocation)}`
+            : null,
+        s.loggedBy ? `by ${s.loggedBy}` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      return { main, sub, tag: s.method === 'hand' ? 'Hand' : 'Pump' };
+    }
+    const split =
+      s.leftDurationMin !== undefined || s.rightDurationMin !== undefined
+        ? `L ${s.leftDurationMin ?? 0} / R ${s.rightDurationMin ?? 0}`
+        : null;
+    const main = [`${s.durationMin} min`, split].filter(Boolean).join(' · ');
+    const sub = [formatSideLabel(s.side), s.loggedBy ? `by ${s.loggedBy}` : null].filter(Boolean).join(' · ');
+    return { main, sub, tag: 'Latch' };
+  };
 
   return (
     <div className="space-y-3">
-      {/* Header Card — harmonized with RoutineView */}
-      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 md:p-6 shadow-xs transition-colors">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shadow-2xs shrink-0">
-              <Heart className="w-4 h-4" />
+      {/* Header: title, age line, Schedule + Freshness settings */}
+      <div className="flex items-center gap-2.5 px-1 pt-1">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-2xl font-extrabold tracking-tight text-stone-900 dark:text-white">Nursing</h2>
+          {activeProfile && (
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+              {activeProfile.name}
+              {ageLine && <span className="font-mono"> · {ageLine}</span>}
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsScheduleModalOpen(true)}
+          aria-label="Expression schedule"
+          title="Expression schedule"
+          className="w-11 h-11 rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 cursor-pointer"
+        >
+          <SlidersHorizontal className="w-[18px] h-[18px]" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setIsStorageGuideOpen(true)}
+          aria-label="Milk freshness settings"
+          title="Milk freshness settings"
+          className="w-11 h-11 rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-sky-700 dark:text-sky-400 flex items-center justify-center shrink-0 cursor-pointer"
+        >
+          <Beaker className="w-[18px] h-[18px]" />
+        </button>
+      </div>
+
+      {/* Status: Next expression, Last expression, Last latch */}
+      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <div
+              className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${
+                nextExpressionStatus.isDue ? 'text-amber-700 dark:text-amber-300' : 'text-sky-700 dark:text-sky-300'
+              }`}
+            >
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              Next {breastfeedingSchedule.preferredMethod === 'hand' ? 'expression' : 'pump'}
             </div>
-            <div>
-              <h2 className="text-xl font-bold text-stone-900 dark:text-white">
-                Nursing &amp; Expression
-              </h2>
-              <p className="text-xs text-stone-500 dark:text-stone-400">
-                Pump &amp; hand expression, latching timers, and breastmilk storage inventory
-              </p>
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span
+                className={`text-[26px] leading-tight font-bold font-mono tabular-nums ${
+                  nextExpressionStatus.isDue ? 'text-amber-700 dark:text-amber-300' : 'text-sky-900 dark:text-sky-200'
+                }`}
+              >
+                {nextExpressionStatus.nextTimeLabel}
+              </span>
+              <span className="text-xs font-mono text-stone-500 dark:text-stone-400">
+                {nextExpressionStatus.countdownLabel}
+              </span>
+            </div>
+            <div className="text-xs text-stone-600 dark:text-stone-300 tabular-nums">
+              every {breastfeedingSchedule.intervalHours}h · {todayStats.exprCount} of{' '}
+              {breastfeedingSchedule.dailySessionsTarget} today
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-            {/* Live Telemetry Stack (Next Expression / Last Expression / Last Latch) */}
-            <div className="flex flex-col items-start md:items-end gap-0.5 select-none">
-              {/* Row 1: Next Expression */}
-              <div className="inline-flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
-                <Clock
-                  className={`w-3.5 h-3.5 shrink-0 ${
-                    nextExpressionStatus.isDue
-                      ? 'text-amber-600 dark:text-amber-300'
-                      : 'text-sky-600 dark:text-sky-300'
-                  }`}
-                />
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                  Next Expression
-                </span>
-                <span
-                  className={`font-mono font-bold whitespace-nowrap ${
-                    nextExpressionStatus.isDue
-                      ? 'text-amber-700 dark:text-amber-300'
-                      : 'text-sky-700 dark:text-sky-300'
-                  }`}
-                >
-                  {nextExpressionStatus.nextTimeLabel}
-                </span>
-                <span className="text-stone-300 dark:text-stone-600">·</span>
-                <span
-                  className={`text-[11px] font-mono font-semibold whitespace-nowrap ${
-                    nextExpressionStatus.isDue
-                      ? 'text-amber-700 dark:text-amber-300'
-                      : 'text-stone-600 dark:text-stone-300'
-                  }`}
-                >
-                  {nextExpressionStatus.countdownLabel}
-                </span>
-                {nextExpressionStatus.nextDate && (
-                  <button
-                    type="button"
-                    onClick={handleAddNextExpressionAlarm}
-                    title={
-                      activeExpressionAlarmTime
-                        ? `Expression alarm active for ${activeExpressionAlarmTime} — click to edit or cancel`
-                        : `Set alarm for Next Expression at ${nextExpressionStatus.nextTimeLabel}`
-                    }
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                      activeExpressionAlarmTime
-                        ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
-                        : 'border-sky-200 dark:border-sky-800/80 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60'
-                    }`}
-                  >
-                    {activeExpressionAlarmTime ? (
-                      <>
-                        <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                        <span>Alarm {activeExpressionAlarmTime}</span>
-                      </>
-                    ) : (
-                      <>
-                        <AlarmClock className="w-3 h-3" />
-                        <span>Add to Alarm</span>
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
-
-              {/* Row 2: Last Expression */}
-              {latestExpression && (
-                <div className="inline-flex items-center gap-1.5 text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500">
-                    Last Expression
-                  </span>
-                  <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
-                    {latestExpression.date === getCurrentDateStr()
-                      ? latestExpression.time
-                      : `${latestExpression.date.slice(5)} ${latestExpression.time}`}
-                  </span>
-                  <span className="text-stone-300 dark:text-stone-600">·</span>
-                  <span className="font-mono font-semibold text-stone-700 dark:text-stone-300 whitespace-nowrap">
-                    {latestExpression.volumeMl ? `${latestExpression.volumeMl} mL` : `${latestExpression.durationMin}m`}
-                  </span>
-                  <span className="text-stone-400 dark:text-stone-500 whitespace-nowrap">
-                    {latestExpression.method === 'hand' ? 'Hand' : 'Pump'}
-                  </span>
-                  {nextExpressionStatus.lastElapsedLabel && (
-                    <span className="text-[10px] font-mono text-stone-400 dark:text-stone-500 whitespace-nowrap">
-                      ({nextExpressionStatus.lastElapsedLabel})
-                    </span>
-                  )}
-                </div>
-              )}
-
-              {/* Row 3: Last Latch */}
-              {lastLatchInfo && (
-                <div className="inline-flex items-center gap-1.5 text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500">
-                    Last Latch
-                  </span>
-                  <span className="font-mono font-semibold text-stone-700 dark:text-stone-300 whitespace-nowrap">
-                    {lastLatchInfo.timeLabel}
-                  </span>
-                  <span className="text-stone-300 dark:text-stone-600">·</span>
-                  <span className="font-mono font-semibold text-amber-700 dark:text-amber-300 whitespace-nowrap">
-                    {lastLatchInfo.durationMin}m {lastLatchInfo.sideLabel}
-                  </span>
-                  <span className="text-stone-300 dark:text-stone-600">·</span>
-                  <span className="text-stone-600 dark:text-stone-300 whitespace-nowrap">
-                    Next: <strong className="text-stone-900 dark:text-white">{lastLatchInfo.nextSide}</strong>
-                  </span>
-                </div>
-              )}
+          {nextExpressionStatus.nextDate && (
+            <button
+              type="button"
+              onClick={handleAddNextExpressionAlarm}
+              aria-label={
+                activeExpressionAlarmTime
+                  ? `Expression alarm set for ${activeExpressionAlarmTime}, tap to edit or cancel`
+                  : `Add alarm for next expression at ${nextExpressionStatus.nextTimeLabel}`
+              }
+              className={`h-12 px-3.5 rounded-2xl border text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                activeExpressionAlarmTime
+                  ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300'
+                  : 'border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300'
+              }`}
+            >
+              {activeExpressionAlarmTime ? <Check className="w-4 h-4" /> : <AlarmClock className="w-4 h-4" />}
+              <span>{activeExpressionAlarmTime ? `Alarm ${activeExpressionAlarmTime}` : 'Alarm'}</span>
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700/70 px-3 py-2.5 min-w-0">
+            <div className="text-[10px] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+              Last expression
             </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setIsStorageGuideOpen(true)}
-                className="px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <Beaker className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                <span>Freshness Config</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsScheduleModalOpen(true)}
-                className="px-3 py-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 border border-emerald-200 dark:border-emerald-800 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>Schedule</span>
-              </button>
+            {latestExpression ? (
+              <>
+                <div className="text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                  {latestExpression.date === todayStr
+                    ? latestExpression.time
+                    : `${latestExpression.date.slice(5)} ${latestExpression.time}`}
+                </div>
+                <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums truncate">
+                  {latestExpression.volumeMl ? `${latestExpression.volumeMl} mL` : `${latestExpression.durationMin}m`}{' '}
+                  {latestExpression.method === 'hand' ? 'hand' : 'pump'}
+                  {nextExpressionStatus.lastElapsedLabel && ` · ${nextExpressionStatus.lastElapsedLabel}`}
+                </div>
+              </>
+            ) : (
+              <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">None yet</div>
+            )}
+          </div>
+          <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700/70 px-3 py-2.5 min-w-0">
+            <div className="text-[10px] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+              Last latch
             </div>
+            {lastLatchInfo ? (
+              <>
+                <div className="text-lg font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
+                  {lastLatchInfo.timeLabel}
+                </div>
+                <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums truncate">
+                  {lastLatchInfo.durationMin}m {lastLatchInfo.sideLabel.toLowerCase()} · next{' '}
+                  <strong className="text-stone-900 dark:text-white">{lastLatchInfo.nextSide}</strong>
+                </div>
+              </>
+            ) : (
+              <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">None yet</div>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Foldable Log / Edit Breastfeeding Session Form — matches RoutineView */}
-      <form
-        onSubmit={handleSaveSessionForm}
-        onInput={resetNursingAutoFold}
-        onFocusCapture={resetNursingAutoFold}
-        onPointerDownCapture={resetNursingAutoFold}
-        className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
-      >
-        <button
-          type="button"
-          onClick={() => setIsLogFormExpanded((prev) => !prev)}
-          aria-expanded={isLogFormExpanded}
-          title={
-            isLogFormExpanded
-              ? `Fold card (auto-folds after ${APP_CONFIG.ui.logFormAutoFoldMinutes} min)`
-              : 'Expand card'
-          }
-          className={`w-full p-5 md:p-6 flex items-center justify-between gap-3 text-left hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer ${
-            isLogFormExpanded ? 'border-b border-stone-100 dark:border-stone-800' : ''
-          }`}
-        >
-          <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <h3 className="text-sm font-bold text-stone-900 dark:text-white flex items-center gap-2 whitespace-nowrap">
-              <Plus className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>
-                {editingSessionId ? 'Edit Nursing Session' : 'Log Nursing Session'}
-              </span>
-            </h3>
-            {activeProfile && (
-              <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400 whitespace-nowrap">
-                · Profile: {activeProfile.name}
-              </span>
-            )}
+      {/* Quick log: Log expression / Log latch open the log sheet (kept above the live timer) */}
+      <div className="space-y-1.5">
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => openLogSheet('expression')}
+            className="h-14 rounded-2xl flex items-center justify-center gap-2 text-sm font-bold text-white bg-emerald-700 hover:bg-emerald-800 shadow-xs transition-colors cursor-pointer"
+          >
+            <Plus className="w-5 h-5" />
+            Log {breastfeedingSchedule.preferredMethod === 'hand' ? 'expression' : 'pump'}
+          </button>
+          <button
+            type="button"
+            onClick={() => openLogSheet('latch')}
+            className="h-14 rounded-2xl flex items-center justify-center gap-2 text-sm font-bold text-white bg-amber-700 hover:bg-amber-800 shadow-xs transition-colors cursor-pointer"
+          >
+            <Plus className="w-5 h-5" />
+            Log latch
+          </button>
+        </div>
+        {latestSession && (
+          <div className="flex items-center justify-between gap-2 px-1">
+            <button
+              type="button"
+              onClick={() => {
+                handleRetrieveLastSession();
+                setIsLogFormExpanded(true);
+              }}
+              className="min-h-9 text-xs font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 cursor-pointer min-w-0"
+              title="Copy values from the latest session into a new log"
+            >
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Repeat last{lastSessionSummary ? ` (${lastSessionSummary})` : ''}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => runWithEditAuth(() => loadSessionIntoForm(latestSession))}
+              className="min-h-9 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center gap-1 cursor-pointer shrink-0"
+              title="Edit the latest session"
+            >
+              <Lock className="w-3 h-3" />
+              Edit last
+            </button>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 dark:text-stone-400 shrink-0">
-            <span className="hidden sm:inline">{isLogFormExpanded ? 'Fold' : 'Expand'}</span>
-            <ChevronDown
-              className={`w-4 h-4 transition-transform ${isLogFormExpanded ? 'rotate-180' : ''}`}
-            />
-          </span>
-        </button>
+        )}
+        {formNotice && !isLogFormExpanded && (
+          <div className="px-3 py-2 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 text-xs text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-2">
+            <span>{formNotice}</span>
+            <button
+              type="button"
+              onClick={() => setFormNotice(null)}
+              aria-label="Dismiss"
+              className="text-emerald-700 dark:text-emerald-300 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
 
-        {isLogFormExpanded && (
-          <div className="p-5 md:p-6 space-y-4">
-            {/* Session Type Segmented Toggle + Quick Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex items-center p-1 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700">
-                <button
-                  type="button"
-                  onClick={() => setSessionType('expression')}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                    sessionType === 'expression'
-                      ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                      : 'text-stone-500 dark:text-stone-400'
-                  }`}
-                >
-                  Expression (Pump / Hand)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSessionType('latch')}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                    sessionType === 'latch'
-                      ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                      : 'text-stone-500 dark:text-stone-400'
-                  }`}
-                >
-                  Direct Latching
-                </button>
-              </div>
-
-              {(activeBreastfeedingSessions.length > 0 || editingSessionId) && (
-                <div className="flex flex-wrap items-center gap-2">
-                  {activeBreastfeedingSessions[0] && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={handleRetrieveLastSession}
-                        className="px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
-                      >
-                        <RotateCcw className="w-3 h-3" />
-                        <span>Retrieve Last</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          runWithEditAuth(() => loadSessionIntoForm(activeBreastfeedingSessions[0]))
-                        }
-                        className="px-2.5 py-1.5 text-[11px] font-semibold text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900 border border-emerald-200 dark:border-emerald-800 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
-                      >
-                        <Lock className="w-3 h-3" />
-                        <span>Edit Last</span>
-                      </button>
-                    </>
-                  )}
-                  {editingSessionId && (
-                    <button
-                      type="button"
-                      onClick={() => resetSessionForm(false)}
-                      className="px-2 py-1.5 text-xs font-semibold text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 flex items-center gap-1 cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                      <span>Cancel edit</span>
-                    </button>
-                  )}
-                </div>
-              )}
+      {/* Log sheet (new session or edit) */}
+      {isLogFormExpanded && (
+        <div
+          className="fixed inset-0 z-50 bg-stone-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center"
+          onClick={closeLogSheet}
+          role="dialog"
+          aria-modal="true"
+          aria-label={sheetTitle}
+        >
+          <form
+            onSubmit={handleSaveSessionForm}
+            onClick={(e) => e.stopPropagation()}
+            onInput={resetNursingAutoFold}
+            onFocusCapture={resetNursingAutoFold}
+            onPointerDownCapture={resetNursingAutoFold}
+            className="w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-lg font-extrabold text-stone-900 dark:text-white">{sheetTitle}</h3>
+              <button
+                type="button"
+                onClick={closeLogSheet}
+                aria-label="Close"
+                className="w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            {formNotice && (
-              <div className="px-3 py-2 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 text-xs text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-2">
-                <span>{formNotice}</span>
-                <button
-                  type="button"
-                  onClick={() => setFormNotice(null)}
-                  className="text-emerald-700 dark:text-emerald-300 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+            {!editingSessionId && (
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-stone-100 dark:bg-stone-800" role="group" aria-label="Session type">
+                {(
+                  [
+                    { key: 'expression', label: 'Pump / hand' },
+                    { key: 'latch', label: 'Latch' },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    aria-pressed={sessionType === t.key}
+                    onClick={() => setSessionType(t.key)}
+                    className={`h-9 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                      sessionType === t.key
+                        ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                        : 'text-stone-500 dark:text-stone-400'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
               </div>
             )}
 
-            {/* Common Date / Time / Logged By */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <div className="col-span-2 sm:col-span-1">
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                  Caregiver
-                </label>
-                <input
-                  type="text"
-                  value={formLoggedBy}
-                  onChange={(e) => setFormLoggedBy(e.target.value)}
-                  placeholder={`e.g. ${defaultLoggedBy}`}
-                  className="w-full px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                />
+            {formNotice && (
+              <div className="px-3 py-2 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 text-xs text-emerald-900 dark:text-emerald-200">
+                {formNotice}
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                  Date
-                </label>
+            )}
+
+            <div className="grid grid-cols-2 gap-2">
+              <label className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                Date
                 <input
                   type="date"
                   value={formDate}
                   onChange={(e) => setFormDate(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+                  className="mt-1 w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
                 />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                  Time
-                </label>
+              </label>
+              <label className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                Time
                 <input
                   type="time"
                   value={formTime}
                   onChange={(e) => setFormTime(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+                  className="mt-1 w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
                 />
-              </div>
+              </label>
             </div>
 
-            {sessionType === 'expression' ? (
-              <div className="space-y-3">
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                      Expression Method
-                    </label>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {APP_CONFIG.breastfeeding.expressionMethods.map((m) => (
-                        <button
-                          key={m.value}
-                          type="button"
-                          onClick={() => setFormMethod(m.value)}
-                          className={`py-2 px-2 text-xs font-semibold rounded-xl border transition-colors cursor-pointer ${
-                            formMethod === m.value
-                              ? 'bg-emerald-600 text-white border-emerald-600'
-                              : 'bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
-                          }`}
-                        >
-                          {m.value === 'pump' ? 'Pump' : 'Hand'}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                      Breast Side
-                    </label>
-                    <div className="grid grid-cols-3 gap-1">
-                      {APP_CONFIG.breastfeeding.breastSides.map((s) => (
-                        <button
-                          key={s.value}
-                          type="button"
-                          onClick={() => setFormSide(s.value)}
-                          className={`py-2 text-xs font-semibold rounded-xl border transition-colors cursor-pointer ${
-                            formSide === s.value
-                              ? 'bg-emerald-600 text-white border-emerald-600'
-                              : 'bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
-                          }`}
-                        >
-                          {s.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                      Duration (min)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={formDurationMin}
-                      onChange={(e) => setFormDurationMin(e.target.value)}
-                      placeholder="e.g. 20"
-                      className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                      Total Volume (mL)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      inputMode="numeric"
-                      value={formVolumeMl}
-                      onChange={(e) => setFormVolumeMl(e.target.value)}
-                      placeholder="e.g. 120"
-                      className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                      Left Volume (mL, opt.)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={formLeftVolMl}
-                      onChange={(e) => handleLeftVolChange(e.target.value)}
-                      placeholder="e.g. 60"
-                      className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                      Right Volume (mL, opt.)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={formRightVolMl}
-                      onChange={(e) => handleRightVolChange(e.target.value)}
-                      placeholder="e.g. 60"
-                      className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                      Storage Destination
-                    </label>
-                    <select
-                      value={formStorage}
-                      onChange={(e) => {
-                        const val = e.target.value as MilkStorageLocation;
-                        setFormStorage(val);
-                        setFormAddToStash(val !== 'fed-fresh');
-                      }}
-                      className="w-full px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                    >
-                      {APP_CONFIG.breastfeeding.storageLocations.map((loc) => (
-                        <option key={loc.value} value={loc.value}>
-                          {loc.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                      Breast Comfort
-                    </label>
-                    <select
-                      value={formComfort}
-                      onChange={(e) => setFormComfort(e.target.value as BreastComfortLevel)}
-                      className="w-full px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                    >
-                      {APP_CONFIG.breastfeeding.comfortLevels.map((c) => (
-                        <option key={c.value} value={c.value}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {!editingSessionId && (
-                  <div className="flex flex-wrap items-center gap-4 pt-1">
-                    {formStorage !== 'fed-fresh' && (
-                      <label className="inline-flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={formAddToStash}
-                          onChange={(e) => setFormAddToStash(e.target.checked)}
-                          className="rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
-                        />
-                        <span>Add expressed milk directly to Storage Inventory</span>
-                      </label>
-                    )}
-                    {formStorage === 'fed-fresh' && (
-                      <label className="inline-flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={formAlsoLogRoutine}
-                          onChange={(e) => setFormAlsoLogRoutine(e.target.checked)}
-                          className="rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
-                        />
-                        <span>Also log fresh EBM bottle in Routine tab</span>
-                      </label>
-                    )}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                      Breast Side
-                    </label>
-                    <div className="grid grid-cols-3 gap-1">
-                      {APP_CONFIG.breastfeeding.breastSides.map((s) => (
-                        <button
-                          key={s.value}
-                          type="button"
-                          onClick={() => setFormSide(s.value)}
-                          className={`py-2 text-xs font-semibold rounded-xl border transition-colors cursor-pointer ${
-                            formSide === s.value
-                              ? 'bg-amber-600 text-white border-amber-600'
-                              : 'bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
-                          }`}
-                        >
-                          {s.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                      Total Duration (min)
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      value={formDurationMin}
-                      onChange={(e) => setFormDurationMin(e.target.value)}
-                      placeholder="e.g. 20"
-                      className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                      Left Side (min, opt.)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={formLeftDurMin}
-                      onChange={(e) => handleLeftDurChange(e.target.value)}
-                      placeholder="e.g. 10"
-                      className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                      Right Side (min, opt.)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={formRightDurMin}
-                      onChange={(e) => handleRightDurChange(e.target.value)}
-                      placeholder="e.g. 10"
-                      className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                      Breast Comfort
-                    </label>
-                    <select
-                      value={formComfort}
-                      onChange={(e) => setFormComfort(e.target.value as BreastComfortLevel)}
-                      className="w-full px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                    >
-                      {APP_CONFIG.breastfeeding.comfortLevels.map((c) => (
-                        <option key={c.value} value={c.value}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  {!editingSessionId && (
-                    <label className="inline-flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 cursor-pointer sm:mt-4">
-                      <input
-                        type="checkbox"
-                        checked={formAlsoLogRoutine}
-                        onChange={(e) => setFormAlsoLogRoutine(e.target.checked)}
-                        className="rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
-                      />
-                      <span>Also log latching duration in Routine tab</span>
-                    </label>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Notes + Submit */}
-            <div className="flex flex-col sm:flex-row sm:items-end gap-3">
-              <div className="flex-1">
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                  Remark / Notes
-                </label>
+            <div>
+              <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">Caregiver</div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {availableLoggers.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setFormLoggedBy(formLoggedBy === n ? '' : n)}
+                    aria-pressed={formLoggedBy === n}
+                    className={`h-9 px-3 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
+                      formLoggedBy === n
+                        ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900 border-stone-900 dark:border-white'
+                        : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
                 <input
                   type="text"
-                  value={formNotes}
-                  onChange={(e) => setFormNotes(e.target.value)}
-                  placeholder="Optional notes (e.g. let-down timing, flange size, sleepy latch)"
-                  className="w-full px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+                  value={availableLoggers.includes(formLoggedBy) ? '' : formLoggedBy}
+                  onChange={(e) => setFormLoggedBy(e.target.value)}
+                  placeholder="Other…"
+                  aria-label="Caregiver name"
+                  className="flex-1 min-w-[100px] px-3 h-9 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-full focus:outline-hidden focus:border-emerald-500"
                 />
               </div>
-
-              <button
-                type="submit"
-                disabled={isSavingForm}
-                className="px-5 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap"
-              >
-                {editingSessionId ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                <span>
-                  {isSavingForm
-                    ? 'Saving...'
-                    : editingSessionId
-                      ? 'Update Session'
-                      : 'Save Session'}
-                </span>
-              </button>
             </div>
 
-            {formError && (
-              <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{formError}</p>
+            {sessionType === 'expression' && (
+              <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Expression method">
+                {APP_CONFIG.breastfeeding.expressionMethods.map((m) => (
+                  <button
+                    key={m.value}
+                    type="button"
+                    aria-pressed={formMethod === m.value}
+                    onClick={() => setFormMethod(m.value)}
+                    className={`h-10 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                      formMethod === m.value
+                        ? 'bg-emerald-700 text-white border-emerald-700'
+                        : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                    }`}
+                  >
+                    {m.value === 'pump' ? 'Pump' : 'Hand'}
+                  </button>
+                ))}
+              </div>
             )}
-          </div>
-        )}
-      </form>
 
-      {/* Live Session Timer Card (Latching L/R Stopwatch & Expression Stopwatch) */}
-      <div
-        onInput={resetLiveTimerAutoFold}
-        onFocusCapture={resetLiveTimerAutoFold}
-        onPointerDownCapture={resetLiveTimerAutoFold}
-        className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
-      >
-        <button
-          type="button"
-          onClick={() => setIsLiveTimerExpanded((prev) => !prev)}
-          aria-expanded={isLiveTimerExpanded}
-          title={
-            isLiveTimerExpanded
-              ? `Fold card (auto-folds after ${APP_CONFIG.ui.logFormAutoFoldMinutes} min)`
-              : 'Expand card'
-          }
-          className={`w-full p-5 md:p-6 flex items-center justify-between gap-3 text-left hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer ${
-            isLiveTimerExpanded ? 'border-b border-stone-100 dark:border-stone-800' : ''
-          }`}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-              <Timer className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-sm font-bold text-stone-900 dark:text-white">
-                  Live Session Timer
-                </h3>
-                {!isLiveTimerExpanded && (latchLeftSec + latchRightSec > 0 || exprSec > 0) && (
-                  <span className="text-xs font-mono font-bold tabular-nums text-amber-700 dark:text-amber-300">
-                    {isAnyTimerRunning ? '● ' : ''}
-                    {timerMode === 'latch' && latchLeftSec + latchRightSec > 0
-                      ? formatTimerClock(latchLeftSec + latchRightSec)
-                      : exprSec > 0
-                        ? formatTimerClock(exprSec)
-                        : formatTimerClock(latchLeftSec + latchRightSec)}
+            <div className="space-y-2">
+              {(sessionType === 'expression'
+                ? ([
+                    { key: 'L', label: 'Left', value: formLeftVolMl, set: handleLeftVolChange, unit: 'mL', step: APP_CONFIG.breastfeeding.quickStepMl },
+                    { key: 'R', label: 'Right', value: formRightVolMl, set: handleRightVolChange, unit: 'mL', step: APP_CONFIG.breastfeeding.quickStepMl },
+                  ] as const)
+                : ([
+                    { key: 'L', label: 'Left', value: formLeftDurMin, set: handleLeftDurChange, unit: 'min', step: APP_CONFIG.breastfeeding.quickStepMin },
+                    { key: 'R', label: 'Right', value: formRightDurMin, set: handleRightDurChange, unit: 'min', step: APP_CONFIG.breastfeeding.quickStepMin },
+                  ] as const)
+              ).map((f) => (
+                <div key={f.key} className="flex items-center gap-2">
+                  <span
+                    className={`w-12 text-xs font-bold ${
+                      sessionType === 'expression' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
+                    }`}
+                  >
+                    {f.label}
                   </span>
-                )}
-              </div>
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                Track active latching per side or time a hand/pump expression session
-              </p>
-            </div>
-          </div>
-
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 dark:text-stone-400 shrink-0">
-            <span className="hidden sm:inline">{isLiveTimerExpanded ? 'Fold' : 'Expand'}</span>
-            <ChevronDown
-              className={`w-4 h-4 transition-transform ${isLiveTimerExpanded ? 'rotate-180' : ''}`}
-            />
-          </span>
-        </button>
-
-        {isLiveTimerExpanded && (
-        <div className="p-5 md:p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-stone-500 dark:text-stone-400">
-              <span>Caregiver</span>
-              <input
-                type="text"
-                value={formLoggedBy}
-                onChange={(e) => setFormLoggedBy(e.target.value)}
-                placeholder={defaultLoggedBy}
-                className="w-24 px-2.5 py-1.5 text-xs font-medium bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-              />
-            </label>
-
-            <div className="inline-flex items-center p-1 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700">
-              <button
-                type="button"
-                onClick={() => setTimerMode('latch')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                  timerMode === 'latch'
-                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                    : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
-                }`}
-              >
-                Latching Timer
-              </button>
-              <button
-                type="button"
-                onClick={() => setTimerMode('expression')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                  timerMode === 'expression'
-                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                    : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
-                }`}
-              >
-                Expression Timer
-              </button>
-            </div>
-          </div>
-
-        {timerMode === 'latch' ? (
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-            {/* Left & Right Independent Breast Buttons */}
-            <div className="md:col-span-7 grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => toggleLatchSide('left')}
-                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
-                  latchActiveSide === 'left'
-                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-400 dark:border-amber-600'
-                    : 'bg-stone-50/70 dark:bg-stone-800/40 border-stone-200 dark:border-stone-700 hover:border-amber-300 dark:hover:border-amber-700'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-stone-800 dark:text-stone-200">
-                    Left Side
-                    {lastLatchInfo?.nextSide === 'Left' && latchLeftSec === 0 && latchRightSec === 0 && (
-                      <span className="ml-1.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-                        · Suggested
-                      </span>
-                    )}
-                  </span>
-                  {latchActiveSide === 'left' ? (
-                    <Pause className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                  ) : (
-                    <Play className="w-4 h-4 text-stone-500 dark:text-stone-400" />
-                  )}
-                </div>
-                <div className="mt-2 text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
-                  {formatTimerClock(latchLeftSec)}
-                </div>
-                <div className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
-                  {latchActiveSide === 'left' ? 'Timing left · tap to pause' : 'Tap to start left'}
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleLatchSide('right')}
-                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
-                  latchActiveSide === 'right'
-                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-400 dark:border-amber-600'
-                    : 'bg-stone-50/70 dark:bg-stone-800/40 border-stone-200 dark:border-stone-700 hover:border-amber-300 dark:hover:border-amber-700'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-stone-800 dark:text-stone-200">
-                    Right Side
-                    {lastLatchInfo?.nextSide === 'Right' && latchLeftSec === 0 && latchRightSec === 0 && (
-                      <span className="ml-1.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-                        · Suggested
-                      </span>
-                    )}
-                  </span>
-                  {latchActiveSide === 'right' ? (
-                    <Pause className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                  ) : (
-                    <Play className="w-4 h-4 text-stone-500 dark:text-stone-400" />
-                  )}
-                </div>
-                <div className="mt-2 text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
-                  {formatTimerClock(latchRightSec)}
-                </div>
-                <div className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
-                  {latchActiveSide === 'right' ? 'Timing right · tap to pause' : 'Tap to start right'}
-                </div>
-              </button>
-            </div>
-
-            {/* Total & Finish Actions */}
-            <div className="md:col-span-5 flex flex-col justify-between gap-3 md:pl-4 md:border-l border-stone-100 dark:border-stone-800">
-              <div className="flex items-baseline justify-between">
-                <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">
-                  Total Latch Time
-                </span>
-                <span className="text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
-                  {formatTimerClock(latchLeftSec + latchRightSec)}
-                </span>
-              </div>
-
-              <label className="inline-flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={timerLatchAlsoLogRoutine}
-                  onChange={(e) => setTimerLatchAlsoLogRoutine(e.target.checked)}
-                  className="rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
-                />
-                <span>Also log latching duration in Routine tab</span>
-              </label>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={latchLeftSec + latchRightSec === 0 || isSavingTimer}
-                  onClick={() => void saveLatchTimerSession(false)}
-                  className="flex-1 px-4 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl transition-colors disabled:opacity-40 flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>{isSavingTimer ? 'Saving...' : 'Finish & Save'}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={latchLeftSec + latchRightSec === 0}
-                  onClick={() => void saveLatchTimerSession(true)}
-                  className="px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
-                >
-                  Edit in Form
-                </button>
-                <button
-                  type="button"
-                  disabled={latchLeftSec + latchRightSec === 0}
-                  onClick={resetLatchTimer}
-                  className="p-2 text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 bg-stone-100 dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-                  aria-label="Reset latch timer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-            {/* Expression Timer Controls */}
-            <div className="md:col-span-6 flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl border border-stone-200 dark:border-stone-700 bg-stone-50/70 dark:bg-stone-800/40">
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="inline-flex p-0.5 rounded-lg bg-stone-200/70 dark:bg-stone-700/70">
-                    {APP_CONFIG.breastfeeding.expressionMethods.map((m) => (
-                      <button
-                        key={m.value}
-                        type="button"
-                        onClick={() => setExprMethod(m.value)}
-                        className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
-                          exprMethod === m.value
-                            ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                            : 'text-stone-600 dark:text-stone-300'
-                        }`}
-                      >
-                        {m.value === 'pump' ? 'Pump' : 'Hand'}
-                      </button>
-                    ))}
+                  <button
+                    type="button"
+                    onClick={() => f.set(stepNumeric(f.value, -f.step))}
+                    aria-label={`Less ${f.label}`}
+                    className="w-11 h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+                  <div className="flex-1 min-w-0 relative">
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min="0"
+                      step="1"
+                      value={f.value}
+                      onChange={(e) => f.set(e.target.value)}
+                      placeholder="0"
+                      aria-label={`${f.label} ${f.unit}`}
+                      className="w-full h-11 text-center text-xl font-bold font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500 pr-9"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400">{f.unit}</span>
                   </div>
-                  <div className="inline-flex p-0.5 rounded-lg bg-stone-200/70 dark:bg-stone-700/70">
-                    {APP_CONFIG.breastfeeding.breastSides.map((s) => (
-                      <button
-                        key={s.value}
-                        type="button"
-                        onClick={() => setExprSide(s.value)}
-                        className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
-                          exprSide === s.value
-                            ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                            : 'text-stone-600 dark:text-stone-300'
-                        }`}
-                      >
-                        {s.label}
-                      </button>
-                    ))}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => f.set(stepNumeric(f.value, f.step))}
+                    aria-label={`More ${f.label}`}
+                    className="w-11 h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
                 </div>
-                <div className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
-                  {formatTimerClock(exprSec)}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={toggleExprTimer}
-                  className={`px-4 py-2.5 text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer ${
-                    exprRunning
-                      ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                      : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                  }`}
-                >
-                  {exprRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                  <span>{exprRunning ? 'Pause' : exprSec > 0 ? 'Resume' : 'Start'}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={exprSec === 0 && !exprQuickMl}
-                  onClick={resetExprTimer}
-                  className="p-2.5 text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-                  aria-label="Reset expression timer"
-                >
-                  <Square className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              ))}
             </div>
 
-            {/* Quick Volume & Storage Destination on Finish */}
-            <div className="md:col-span-6 space-y-3">
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    Expressed Volume (mL)
-                  </label>
+            <div className="grid grid-cols-2 gap-2">
+              {sessionType === 'expression' && (
+                <label className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                  Total (mL)
                   <input
                     type="number"
                     min="0"
                     step="1"
                     inputMode="numeric"
-                    value={exprQuickMl}
-                    onChange={(e) => setExprQuickMl(e.target.value)}
-                    placeholder="e.g. 120"
-                    className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+                    value={formVolumeMl}
+                    onChange={(e) => setFormVolumeMl(e.target.value)}
+                    placeholder="0"
+                    className="mt-1 w-full min-w-0 px-3 h-11 text-sm font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
                   />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    Store In
-                  </label>
-                  <select
-                    value={exprQuickStorage}
-                    onChange={(e) => setExprQuickStorage(e.target.value as MilkStorageLocation)}
-                    className="w-full px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                  >
-                    {APP_CONFIG.breastfeeding.storageLocations.map((loc) => (
-                      <option key={loc.value} value={loc.value}>
-                        {loc.label}
-                      </option>
+                </label>
+              )}
+              <label className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                {sessionType === 'expression' ? 'Duration (min)' : 'Total (min)'}
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  inputMode="numeric"
+                  value={formDurationMin}
+                  onChange={(e) => setFormDurationMin(e.target.value)}
+                  placeholder="0"
+                  className="mt-1 w-full min-w-0 px-3 h-11 text-sm font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+                />
+              </label>
+              {sessionType === 'latch' && (
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-300">Side</div>
+                  <div className="mt-1 grid grid-cols-3 gap-1">
+                    {APP_CONFIG.breastfeeding.breastSides.map((sd) => (
+                      <button
+                        key={sd.value}
+                        type="button"
+                        aria-pressed={formSide === sd.value}
+                        onClick={() => setFormSide(sd.value)}
+                        className={`h-11 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                          formSide === sd.value
+                            ? 'bg-amber-700 text-white border-amber-700'
+                            : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                        }`}
+                      >
+                        {sd.label}
+                      </button>
                     ))}
-                  </select>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {sessionType === 'expression' && (
+              <div>
+                <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  Where did it go?
+                </div>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Milk destination">
+                  {APP_CONFIG.breastfeeding.storageLocations.map((loc) => (
+                    <button
+                      key={loc.value}
+                      type="button"
+                      aria-pressed={formStorage === loc.value}
+                      onClick={() => {
+                        setFormStorage(loc.value);
+                        setFormAddToStash(loc.value !== 'fed-fresh');
+                      }}
+                      className={`h-9 px-3 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
+                        formStorage === loc.value
+                          ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900 border-stone-900 dark:border-white'
+                          : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                      }`}
+                    >
+                      {loc.value === 'fed-fresh' ? 'Fed now' : loc.label}
+                    </button>
+                  ))}
                 </div>
               </div>
+            )}
 
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={(exprSec === 0 && !exprQuickMl.trim()) || isSavingTimer}
-                  onClick={() => void saveExprTimerSession(false)}
-                  className="flex-1 px-4 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl transition-colors disabled:opacity-40 flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>
-                    {isSavingTimer
-                      ? 'Saving...'
-                      : exprQuickStorage !== 'fed-fresh' && exprQuickMl.trim()
-                        ? 'Save & Add to Stash'
-                        : 'Finish & Save'}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  disabled={exprSec === 0 && !exprQuickMl.trim()}
-                  onClick={() => void saveExprTimerSession(true)}
-                  className="px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
-                >
-                  Edit in Form
-                </button>
+            {!editingSessionId && (
+              <div className="space-y-1.5">
+                {sessionType === 'expression' && formStorage !== 'fed-fresh' && (
+                  <label className="flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formAddToStash}
+                      onChange={(e) => setFormAddToStash(e.target.checked)}
+                      className="w-4 h-4 rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <span>Add to milk stash ({formatStorageLocationLabel(formStorage)})</span>
+                  </label>
+                )}
+                {(sessionType === 'latch' || formStorage === 'fed-fresh') && (
+                  <label className="flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formAlsoLogRoutine}
+                      onChange={(e) => setFormAlsoLogRoutine(e.target.checked)}
+                      className="w-4 h-4 rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <span>{sessionType === 'latch' ? 'Also log in Routine' : 'Also log fresh EBM bottle in Routine'}</span>
+                  </label>
+                )}
+              </div>
+            )}
+
+            <div>
+              <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">Comfort</div>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Breast comfort">
+                {APP_CONFIG.breastfeeding.comfortLevels.map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    aria-pressed={formComfort === c.value}
+                    onClick={() => setFormComfort(c.value)}
+                    className={`h-8 px-3 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
+                      formComfort === c.value
+                        ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900 border-stone-900 dark:border-white'
+                        : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
               </div>
             </div>
+
+            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+              Remark
+              <input
+                type="text"
+                value={formNotes}
+                onChange={(e) => setFormNotes(e.target.value)}
+                placeholder="Optional (e.g. let-down timing, flange size, sleepy latch)"
+                className="mt-1 w-full px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+              />
+            </label>
+
+            {formError && <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{formError}</p>}
+
+            <button
+              type="submit"
+              disabled={isSavingForm}
+              className="w-full h-[52px] rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-base font-extrabold shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {isSavingForm ? 'Saving…' : editingSessionId ? 'Update' : 'Save'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Live timer: always open. Finish opens the log sheet filled in from the timer */}
+      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs p-4 space-y-3 transition-colors">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
+            <Timer className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            Live timer
+          </h3>
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-stone-100 dark:bg-stone-800 w-40" role="group" aria-label="Timer mode">
+            {(
+              [
+                { key: 'latch', label: 'Latch' },
+                { key: 'expression', label: breastfeedingSchedule.preferredMethod === 'hand' ? 'Hand' : 'Pump' },
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.key}
+                type="button"
+                aria-pressed={timerMode === m.key}
+                onClick={() => setTimerMode(m.key)}
+                className={`h-8 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  timerMode === m.key
+                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                    : 'text-stone-500 dark:text-stone-400'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
           </div>
+        </div>
+
+        {timerMode === 'latch' ? (
+          <div className="grid grid-cols-2 gap-2">
+            {(['left', 'right'] as const).map((side) => {
+              const isOn = latchActiveSide === side;
+              const sec = side === 'left' ? latchLeftSec : latchRightSec;
+              const label = side === 'left' ? 'Left' : 'Right';
+              const suggested =
+                lastLatchInfo?.nextSide === label && latchLeftSec === 0 && latchRightSec === 0;
+              return (
+                <button
+                  key={side}
+                  type="button"
+                  aria-pressed={isOn}
+                  onClick={() => toggleLatchSide(side)}
+                  className={`h-[84px] rounded-2xl border-2 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                    isOn
+                      ? 'bg-amber-700 border-amber-700 text-white'
+                      : suggested
+                        ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-400 dark:border-amber-600 text-amber-900 dark:text-amber-200'
+                        : 'bg-stone-50 dark:bg-stone-800/50 border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-200'
+                  }`}
+                >
+                  <span className="text-xs font-bold flex items-center gap-1">
+                    {isOn ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                    {label}
+                  </span>
+                  <span className="text-2xl font-bold font-mono tabular-nums">{formatTimerClock(sec)}</span>
+                  <span className="text-[11px] font-semibold opacity-90">
+                    {isOn ? 'Tap to pause' : suggested ? 'Start here (suggested)' : 'Tap to start'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <button
+            type="button"
+            aria-pressed={exprRunning}
+            onClick={() => {
+              if (!exprRunning && exprSec === 0) setExprMethod(breastfeedingSchedule.preferredMethod);
+              toggleExprTimer();
+            }}
+            className={`w-full h-[84px] rounded-2xl border-2 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+              exprRunning
+                ? 'bg-emerald-700 border-emerald-700 text-white'
+                : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
+            }`}
+          >
+            <span className="text-xs font-bold flex items-center gap-1">
+              {exprRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+              {exprMethod === 'hand' ? 'Hand expression' : 'Pump'} · {formatSideLabel(exprSide).toLowerCase()}
+            </span>
+            <span className="text-2xl font-bold font-mono tabular-nums">{formatTimerClock(exprSec)}</span>
+            <span className="text-[11px] font-semibold opacity-90">
+              {exprRunning ? 'Tap to pause' : exprSec > 0 ? 'Tap to resume' : 'Tap to start'}
+            </span>
+          </button>
         )}
+
+        <div className="flex items-center gap-2">
+          <span className="flex-1 text-xs text-stone-600 dark:text-stone-300">
+            Total{' '}
+            <strong className="font-mono tabular-nums text-stone-900 dark:text-white">
+              {formatTimerClock(timerMode === 'latch' ? latchLeftSec + latchRightSec : exprSec)}
+            </strong>
+          </span>
+          <button
+            type="button"
+            disabled={timerMode === 'latch' ? latchLeftSec + latchRightSec === 0 : exprSec === 0}
+            onClick={timerMode === 'latch' ? resetLatchTimer : resetExprTimer}
+            className="h-10 px-3.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-stone-700 dark:text-stone-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+          >
+            Reset
+          </button>
+          <button
+            type="button"
+            disabled={timerMode === 'latch' ? latchLeftSec + latchRightSec === 0 : exprSec === 0}
+            onClick={() =>
+              void (timerMode === 'latch' ? saveLatchTimerSession(true) : saveExprTimerSession(true))
+            }
+            className="h-10 px-4 rounded-xl bg-stone-900 dark:bg-white text-xs font-bold text-white dark:text-stone-900 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+          >
+            Finish &amp; save
+          </button>
+        </div>
 
         {timerNotice && (
           <div className="px-3 py-2 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 text-xs text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-2">
@@ -2410,163 +2273,239 @@ export const BreastfeedingView: React.FC = () => {
             <button
               type="button"
               onClick={() => setTimerNotice(null)}
-              className="text-emerald-700 dark:text-emerald-300 hover:opacity-80 cursor-pointer"
+              aria-label="Dismiss"
+              className="text-emerald-700 dark:text-emerald-300 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
-        </div>
-        )}
       </div>
 
-      {/* Breastmilk Storage & Inventory Card */}
-      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-        <div className="p-5 md:p-6 space-y-4 border-b border-stone-100 dark:border-stone-800">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0">
-                <Snowflake className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-stone-900 dark:text-white">
-                  Breastmilk Storage &amp; Inventory
-                </h3>
-                <p className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
-                  Available fresh stash:{' '}
-                  <strong className="font-mono text-stone-800 dark:text-stone-200">
-                    {stashTotals.totalMl} mL
-                  </strong>{' '}
-                  · {stashTotals.totalContainers} container{stashTotals.totalContainers === 1 ? '' : 's'} (FIFO order)
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setIsStorageGuideOpen(true)}
-                className="px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                <span>Freshness Formula</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (isStashFormOpen && !editingStashId) {
-                    setIsStashFormOpen(false);
-                  } else {
-                    resetStashForm();
-                    setIsStashFormOpen(true);
-                  }
+      {/* Today strip */}
+      <div className="grid grid-cols-3 gap-2" aria-label="Today">
+        <div className="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-2.5 min-w-0 space-y-1">
+          <div className="text-xs font-bold text-stone-700 dark:text-stone-300">Expressed</div>
+          <div className="text-xl font-bold font-mono tabular-nums text-stone-900 dark:text-white leading-none">
+            {todayStats.pumpedMl}
+            {breastfeedingSchedule.dailyVolumeTargetMl > 0 && (
+              <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+                {' '}
+                / {breastfeedingSchedule.dailyVolumeTargetMl}
+              </span>
+            )}
+          </div>
+          {breastfeedingSchedule.dailyVolumeTargetMl > 0 && (
+            <div className="h-1.5 rounded-full bg-stone-200 dark:bg-stone-700 overflow-hidden">
+              <div
+                className="h-full bg-emerald-500"
+                style={{
+                  width: `${Math.min(100, Math.round((todayStats.pumpedMl / breastfeedingSchedule.dailyVolumeTargetMl) * 100))}%`,
                 }}
-                className="px-3.5 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Stash Batch</span>
-              </button>
+              />
             </div>
+          )}
+          <div className="text-[11px] text-stone-500 dark:text-stone-400">
+            mL
+            {breastfeedingSchedule.dailyVolumeTargetMl > 0 &&
+              ` · ${Math.round((todayStats.pumpedMl / breastfeedingSchedule.dailyVolumeTargetMl) * 100)}%`}
+          </div>
+        </div>
+        <div className="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-2.5 min-w-0 space-y-1">
+          <div className="text-xs font-bold text-stone-700 dark:text-stone-300">Sessions</div>
+          <div className="text-xl font-bold font-mono tabular-nums text-stone-900 dark:text-white leading-none">
+            {todayStats.exprCount}
+            <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+              {' '}
+              / {breastfeedingSchedule.dailySessionsTarget}
+            </span>
+          </div>
+          <div className="text-[11px] text-stone-500 dark:text-stone-400">
+            {todayStats.exprCount} expr · {todayStats.latchCount} latch
+          </div>
+          {todayStats.avgMl !== null && (
+            <div className="text-[11px] text-stone-500 dark:text-stone-400">avg {todayStats.avgMl} mL</div>
+          )}
+        </div>
+        <div className="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-2.5 min-w-0 space-y-1">
+          <div className="text-xs font-bold text-stone-700 dark:text-stone-300">Latch</div>
+          <div className="text-xl font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 leading-none">
+            {todayStats.latchMin}m
+          </div>
+          {todayStats.leftPct !== null ? (
+            <>
+              <div className="flex h-1.5 rounded-full overflow-hidden bg-stone-200 dark:bg-stone-700">
+                <div className="bg-amber-600" style={{ width: `${todayStats.leftPct}%` }} />
+                <div className="flex-1 bg-amber-300" />
+              </div>
+              <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                L {todayStats.leftPct}% · R {100 - todayStats.leftPct}%
+              </div>
+            </>
+          ) : (
+            <div className="text-[11px] text-stone-500 dark:text-stone-400">
+              {todayStats.latchCount} session{todayStats.latchCount === 1 ? '' : 's'}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Milk stash: compact summary; full inventory, filters and history behind "All" */}
+      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+        <div className="p-3.5 space-y-2.5">
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-bold text-stone-900 dark:text-white whitespace-nowrap">Milk stash</h3>
+            <span className="text-[13px] font-bold font-mono tabular-nums text-stone-900 dark:text-white whitespace-nowrap">
+              {stashTotals.totalMl} mL
+            </span>
+            <span className="flex-1 min-w-0 text-xs text-stone-500 dark:text-stone-400 truncate">
+              ({stashTotals.totalContainers})
+              {stashTotals.expiredCount > 0 && (
+                <span className="text-rose-700 dark:text-rose-400 font-semibold"> · {stashTotals.expiredCount} expired</span>
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                resetStashForm();
+                setIsStashFormOpen(true);
+                setIsStashPanelOpen(true);
+              }}
+              aria-label="Add stash batch"
+              title="Add stash batch"
+              className="w-9 h-9 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-800 dark:text-stone-200 flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsStashPanelOpen((v) => !v)}
+              aria-expanded={isStashPanelOpen}
+              className="h-9 px-2.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1 shrink-0 cursor-pointer"
+            >
+              All
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isStashPanelOpen ? 'rotate-180' : ''}`} />
+            </button>
           </div>
 
-          {/* 4-Location Inventory Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="flex flex-wrap gap-1.5">
             {(
               [
-                {
-                  key: 'room' as const,
-                  label: 'Room Temp',
-                  limit: `${formatShortDurationLimit(milkFreshnessConfig.rules.room.maxHours)} max`,
-                  icon: Thermometer,
-                  accent: 'text-amber-700 dark:text-amber-300',
-                },
-                {
-                  key: 'fridge' as const,
-                  label: 'Fridge',
-                  limit: `${formatShortDurationLimit(milkFreshnessConfig.rules.fridge.maxHours)} max`,
-                  icon: Droplets,
-                  accent: 'text-emerald-700 dark:text-emerald-300',
-                },
-                {
-                  key: 'freezer' as const,
-                  label: 'Freezer',
-                  limit: `${formatShortDurationLimit(milkFreshnessConfig.rules.freezer.maxHours)} max`,
-                  icon: Snowflake,
-                  accent: 'text-sky-700 dark:text-sky-300',
-                },
-                {
-                  key: 'deep-freezer' as const,
-                  label: 'Deep Freezer',
-                  limit: `${formatShortDurationLimit(milkFreshnessConfig.rules['deep-freezer'].maxHours)} max`,
-                  icon: Archive,
-                  accent: 'text-indigo-700 dark:text-indigo-300',
-                },
+                { key: 'room', label: 'Room', dot: 'bg-amber-600' },
+                { key: 'fridge', label: 'Fridge', dot: 'bg-emerald-600' },
+                { key: 'freezer', label: 'Freezer', dot: 'bg-sky-600' },
+                { key: 'deep-freezer', label: 'Deep', dot: 'bg-indigo-600' },
               ] as const
-            ).map(({ key, label, limit, icon: Icon, accent }) => {
-              const stat = stashTotals.byLoc[key];
-              const isSelected = stashFilter === key;
+            ).map((loc) => {
+              const stat = stashTotals.byLoc[loc.key];
+              const isSelected = isStashPanelOpen && stashFilter === loc.key;
               return (
                 <button
-                  key={key}
+                  key={loc.key}
                   type="button"
-                  onClick={() => setStashFilter((prev) => (prev === key ? 'available' : key))}
-                  className={`rounded-2xl border px-3.5 py-3 text-left transition-colors cursor-pointer ${
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    setStashFilter(isSelected ? 'available' : loc.key);
+                    setIsStashPanelOpen(true);
+                  }}
+                  title={`${loc.label}: ${stat.count} container${stat.count === 1 ? '' : 's'}${
+                    stat.thawingCount > 0 ? `, ${stat.thawingCount} thawed` : ''
+                  }`}
+                  className={`h-7 px-2.5 rounded-full text-[11px] flex items-center gap-1.5 cursor-pointer transition-colors ${
                     isSelected
-                      ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/25'
-                      : 'border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-800/40 hover:border-stone-300 dark:hover:border-stone-700'
+                      ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900'
+                      : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1 text-[11px] text-stone-500 dark:text-stone-400">
-                    <span className="font-semibold text-stone-800 dark:text-stone-200 inline-flex items-center gap-1.5">
-                      <Icon className={`w-3.5 h-3.5 ${accent}`} />
-                      {label}
-                    </span>
-                    <span className="font-mono text-[10px]">{limit}</span>
-                  </div>
-                  <div className="mt-1.5 flex items-baseline justify-between gap-2 tabular-nums">
-                    <span className="text-xl font-black font-mono text-stone-900 dark:text-white">
-                      {stat.ml} <span className="text-[11px] font-semibold text-stone-500">mL</span>
-                    </span>
-                    <span className="text-[11px] font-mono text-stone-500 dark:text-stone-400">
-                      {stat.count}x
-                      {stat.thawingCount > 0 ? ` · ${stat.thawingCount} thawed` : ''}
-                    </span>
-                  </div>
+                  <span className={`w-1.5 h-1.5 rounded-full ${loc.dot}`} aria-hidden="true" />
+                  {loc.label}
+                  <strong className="font-mono tabular-nums">{stat.ml}</strong>
                 </button>
               );
             })}
           </div>
 
-          {/* Expiring / Expired FIFO Alert Banner */}
-          {(stashTotals.useSoonCount > 0 || stashTotals.expiredCount > 0) && (
-            <div className="px-3.5 py-2.5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
-                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span>
-                  {stashTotals.expiredCount > 0 && (
-                    <strong>
-                      {stashTotals.expiredCount} expired batch{stashTotals.expiredCount === 1 ? '' : 'es'}
-                    </strong>
-                  )}
-                  {stashTotals.expiredCount > 0 && stashTotals.useSoonCount > 0 && ' · '}
-                  {stashTotals.useSoonCount > 0 && (
-                    <strong>
-                      {stashTotals.useSoonCount} batch{stashTotals.useSoonCount === 1 ? '' : 'es'} expiring soon
-                    </strong>
-                  )}{' '}
-                  — prioritize oldest batches first (FIFO).
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setStashFilter('use-soon')}
-                className="text-xs font-bold text-amber-800 dark:text-amber-300 hover:underline cursor-pointer whitespace-nowrap"
-              >
-                Show priority batches
-              </button>
-            </div>
+          {nextStashEntry ? (
+            (() => {
+              const { item, freshness } = nextStashEntry;
+              const tone =
+                freshness.state === 'expired'
+                  ? {
+                      box: 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60',
+                      track: 'bg-rose-200 dark:bg-rose-900/60',
+                      bar: 'bg-rose-600',
+                      text: 'text-rose-800 dark:text-rose-300',
+                    }
+                  : freshness.state === 'use-soon'
+                    ? {
+                        box: 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/60',
+                        track: 'bg-amber-200 dark:bg-amber-900/60',
+                        bar: 'bg-amber-600',
+                        text: 'text-amber-800 dark:text-amber-300',
+                      }
+                    : {
+                        box: 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-900/60',
+                        track: 'bg-emerald-100 dark:bg-emerald-900/60',
+                        bar: 'bg-emerald-600',
+                        text: 'text-emerald-800 dark:text-emerald-300',
+                      };
+              const maxH = Math.max(
+                0.25,
+                milkFreshnessConfig.rules[
+                  freshness.isThawed && (item.location === 'fridge' || item.location === 'room')
+                    ? item.location === 'fridge'
+                      ? 'thawedInFridge'
+                      : 'thawedAtRoom'
+                    : item.location
+                ].maxHours
+              );
+              const pct = Math.max(0, Math.min(100, Math.round((freshness.remainingMs / 3_600_000 / maxH) * 100)));
+              const containerName = getContainerTypeMeta(inferContainerType(item)).code;
+              const isFrozen = item.location === 'freezer' || item.location === 'deep-freezer';
+              return (
+                <div className={`rounded-2xl border px-3 py-2 flex items-center gap-2 ${tone.box}`}>
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="text-xs text-stone-900 dark:text-white truncate">
+                      <strong>Use next:</strong> {containerName}{' '}
+                      <span className="font-mono">{item.remainingVolumeMl} mL</span> ·{' '}
+                      {formatStorageLocationLabel(item.location)}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className={`flex-1 h-1.5 rounded-full overflow-hidden ${tone.track}`}>
+                        <div className={`h-full ${tone.bar}`} style={{ width: `${pct}%` }} />
+                      </div>
+                      <span className={`text-[11px] font-mono font-bold whitespace-nowrap ${tone.text}`}>
+                        {freshness.state === 'expired' ? 'Expired' : freshness.detail}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openStashAction(item, 'use')}
+                    className="h-9 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-xs font-bold text-white shrink-0 cursor-pointer"
+                  >
+                    Use
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openStashAction(item, 'move')}
+                    className="h-9 px-2.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-sky-700 dark:text-sky-400 shrink-0 cursor-pointer"
+                  >
+                    {isFrozen ? 'Thaw' : 'Move'}
+                  </button>
+                </div>
+              );
+            })()
+          ) : (
+            <p className="text-xs text-stone-500 dark:text-stone-400">
+              No milk in the stash. Choose Fridge or Freezer when you log an expression, or tap + to add a batch.
+            </p>
           )}
+        </div>
 
+        {isStashPanelOpen && (
+          <>
+        <div className="px-3.5 pb-3.5 space-y-3 border-b border-stone-100 dark:border-stone-800">
           {/* Inline Add / Edit Stash Batch Form */}
           {isStashFormOpen && (
             <form
@@ -3253,6 +3192,8 @@ export const BreastfeedingView: React.FC = () => {
             <ChevronDown className="w-3.5 h-3.5" />
           </button>
         )}
+          </>
+        )}
       </div>
 
       {/* Expression & Latching Interactive Trend Charts */}
@@ -3261,209 +3202,139 @@ export const BreastfeedingView: React.FC = () => {
         schedule={breastfeedingSchedule}
       />
 
-      {/* Foldable Logged Nursing Sessions Table (last 5 before Expand) */}
-      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-        <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
-              Logged Nursing Sessions ({filteredSessions.length})
-            </h3>
-            {filteredSessions.length > foldedLogLimit && !isSessionTableExpanded && (
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                Showing last {foldedLogLimit} of {filteredSessions.length} entries
-              </p>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs">
-              <Filter className="w-3.5 h-3.5 text-stone-400" />
-              <select
-                aria-label="Filter nursing sessions"
-                value={sessionFilter}
-                onChange={(e) => setSessionFilter(e.target.value as SessionFilterMode)}
-                className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer"
-              >
-                <option value="all" className="bg-white dark:bg-stone-900">All Sessions</option>
-                <option value="expression" className="bg-white dark:bg-stone-900">Expression Only</option>
-                <option value="pump" className="bg-white dark:bg-stone-900">Pump Only</option>
-                <option value="hand" className="bg-white dark:bg-stone-900">Hand Expression Only</option>
-                <option value="latch" className="bg-white dark:bg-stone-900">Latching Only</option>
-              </select>
-            </div>
-
-            {filteredSessions.length > foldedLogLimit && (
-              <button
-                type="button"
-                onClick={() => setIsSessionTableExpanded((prev) => !prev)}
-                aria-expanded={isSessionTableExpanded}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200/80 dark:hover:bg-stone-700/80 border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer"
-              >
-                <span>{isSessionTableExpanded ? 'Fold' : 'Expand'}</span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                    isSessionTableExpanded ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-            )}
-          </div>
+      {/* Log: sessions grouped by day with day totals */}
+      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs p-4 space-y-2.5 transition-colors">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-stone-900 dark:text-white">Log</h3>
+          <span className="text-xs text-stone-500 dark:text-stone-400">
+            {filteredSessions.length} {filteredSessions.length === 1 ? 'session' : 'sessions'}
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter log">
+          {(
+            [
+              { key: 'all', label: 'All' },
+              { key: 'pump', label: 'Pump' },
+              { key: 'hand', label: 'Hand' },
+              { key: 'latch', label: 'Latch' },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              aria-pressed={sessionFilter === f.key}
+              onClick={() => setSessionFilter(f.key)}
+              className={`h-8 px-3 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
+                sessionFilter === f.key
+                  ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900 border-stone-900 dark:border-white'
+                  : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
 
-        {filteredSessions.length === 0 ? (
-          <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
-            No nursing or expression sessions logged yet. Start a live timer or log a session above.
+        {sessionLogDays.length === 0 ? (
+          <div className="py-8 text-center text-xs text-stone-500 dark:text-stone-400">
+            No sessions logged yet. Use Log pump, Log latch or the live timer above.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[11px] font-semibold">
-                  <th className="py-3 px-4">Date &amp; Time</th>
-                  <th className="py-3 px-4">Type &amp; Method</th>
-                  <th className="py-3 px-4">Side</th>
-                  <th className="py-3 px-4">Duration</th>
-                  <th className="py-3 px-4">Volume</th>
-                  <th className="py-3 px-4">Storage</th>
-                  <th className="py-3 px-4">Comfort</th>
-                  <th className="py-3 px-4">Remark</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-                {visibleSessionRows.map((s) => {
-                  const isConfirmDelete = confirmDeleteSessionId === s.id;
+          <div>
+            {sessionLogDays.slice(0, visibleLogDays).map((day) => (
+              <div key={day.date}>
+                <div className="flex items-baseline justify-between gap-2 pt-2.5 pb-1 border-b border-stone-200 dark:border-stone-700">
+                  <span className="text-xs font-extrabold text-stone-900 dark:text-white whitespace-nowrap">{day.title}</span>
+                  <span className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 truncate">
+                    {day.totals}
+                  </span>
+                </div>
+                {day.rows.map((s) => {
+                  const isOpen = openSessionId === s.id;
+                  const d = describeSession(s);
+                  const tagClass =
+                    d.tag === 'Latch'
+                      ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                      : d.tag === 'Hand'
+                        ? 'bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300'
+                        : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300';
                   return (
-                    <tr
-                      key={s.id}
-                      className="hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors"
-                    >
-                      <td className="py-3 px-4 whitespace-nowrap font-bold text-stone-900 dark:text-white tabular-nums">
-                        <div>
-                          <span>{s.date}</span>
-                          {s.time && (
-                            <span className="ml-1.5 font-mono text-[11px] text-stone-500 dark:text-stone-400 font-normal">
-                              {s.time.slice(0, 5)}
+                    <div key={s.id} className="border-b border-stone-100 dark:border-stone-800">
+                      <button
+                        type="button"
+                        onClick={() => setOpenSessionId(isOpen ? null : s.id)}
+                        aria-expanded={isOpen}
+                        className={`w-full text-left py-2 px-0.5 flex items-center gap-2.5 min-h-[48px] cursor-pointer ${
+                          isOpen ? 'bg-stone-50 dark:bg-stone-800/50' : ''
+                        }`}
+                      >
+                        <span className="w-11 shrink-0 text-[13px] font-bold font-mono tabular-nums text-stone-900 dark:text-white">
+                          {s.time ? s.time.slice(0, 5) : '—'}
+                        </span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-[13px] text-stone-900 dark:text-stone-100 truncate">{d.main}</span>
+                          {d.sub && (
+                            <span className="block text-[11px] text-stone-500 dark:text-stone-400 truncate">{d.sub}</span>
+                          )}
+                        </span>
+                        <span className={`shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-full ${tagClass}`}>{d.tag}</span>
+                      </button>
+                      {isOpen && (
+                        <div className="pb-2.5 pl-[52px] flex flex-wrap items-center gap-1.5">
+                          {(s.notes || s.comfortLevel) && (
+                            <span className="text-[11px] text-stone-500 dark:text-stone-400 w-full break-words">
+                              {[s.comfortLevel ? formatComfortLabel(s.comfortLevel) : null, s.notes || null]
+                                .filter(Boolean)
+                                .join(' · ')}
                             </span>
                           )}
-                        </div>
-                        {s.loggedBy && (
-                          <div className="text-[10px] font-normal text-stone-400 dark:text-stone-500">
-                            by {s.loggedBy}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap font-semibold">
-                        {s.sessionType === 'expression' ? (
-                          <span
-                            className={
-                              s.method === 'hand'
-                                ? 'text-sky-700 dark:text-sky-300'
-                                : 'text-emerald-700 dark:text-emerald-300'
-                            }
-                          >
-                            {s.method === 'hand' ? 'Hand Expression' : 'Pump Expression'}
-                          </span>
-                        ) : (
-                          <span className="text-amber-700 dark:text-amber-300">Direct Latch</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">{formatSideLabel(s.side)}</td>
-                      <td className="py-3 px-4 whitespace-nowrap font-mono tabular-nums">
-                        {s.durationMin > 0 ? `${s.durationMin}m` : '—'}
-                        {s.sessionType === 'latch' &&
-                          (s.leftDurationMin !== undefined || s.rightDurationMin !== undefined) && (
-                            <span className="text-[10px] text-stone-400 dark:text-stone-500 ml-1">
-                              (L{s.leftDurationMin ?? 0}/R{s.rightDurationMin ?? 0})
-                            </span>
-                          )}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap font-mono font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
-                        {s.sessionType === 'expression' && s.volumeMl !== undefined
-                          ? `${s.volumeMl} mL`
-                          : '—'}
-                        {s.sessionType === 'expression' &&
-                          (s.leftVolumeMl !== undefined || s.rightVolumeMl !== undefined) && (
-                            <span className="text-[10px] font-normal text-stone-400 dark:text-stone-500 ml-1">
-                              (L{s.leftVolumeMl ?? 0}/R{s.rightVolumeMl ?? 0})
-                            </span>
-                          )}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        {s.sessionType === 'expression'
-                          ? formatStorageLocationLabel(s.storageLocation)
-                          : '—'}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap text-stone-500 dark:text-stone-400">
-                        {formatComfortLabel(s.comfortLevel)}
-                      </td>
-                      <td className="py-3 px-4 max-w-[180px]">
-                        <RemarkTooltipCell remark={s.notes || null} label="Notes" />
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap text-right">
-                        <div className="inline-flex items-center justify-end gap-1">
                           <button
                             type="button"
                             onClick={() => runWithEditAuth(() => loadSessionIntoForm(s))}
-                            className="p-1.5 text-stone-500 hover:text-stone-900 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
-                            title="Edit session (requires confirmation)"
-                            aria-label="Edit session"
+                            className="h-9 px-3.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-stone-800 dark:text-stone-200 flex items-center gap-1.5 cursor-pointer"
                           >
+                            {!isEditUnlocked && <Lock className="w-3 h-3" />}
                             <Pencil className="w-3.5 h-3.5" />
+                            Edit
                           </button>
-                          {isConfirmDelete ? (
-                            <div className="inline-flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  void deleteBreastfeedingSession(s.id);
-                                  setConfirmDeleteSessionId(null);
-                                }}
-                                className="px-2 py-1 text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
-                              >
-                                Delete
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteSessionId(null)}
-                                className="p-1 text-stone-400 hover:text-stone-700 cursor-pointer"
-                                aria-label="Cancel delete"
-                              >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
+                          {confirmDeleteSessionId === s.id ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmDeleteSessionId(null);
+                                void deleteBreastfeedingSession(s.id);
+                              }}
+                              className="h-9 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-bold text-white cursor-pointer"
+                            >
+                              Confirm delete
+                            </button>
                           ) : (
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteSessionId(s.id)}
-                              className="p-1.5 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-                              aria-label="Delete session"
+                              className="h-9 px-3.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 text-xs font-bold text-rose-700 dark:text-rose-300 flex items-center gap-1.5 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
+                              Delete
                             </button>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      )}
+                    </div>
                   );
                 })}
-              </tbody>
-            </table>
+              </div>
+            ))}
+            {sessionLogDays.length > visibleLogDays && (
+              <button
+                type="button"
+                onClick={() => setVisibleLogDays((n) => n + APP_CONFIG.breastfeeding.logDaysStep)}
+                className="mt-2.5 w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-bold text-emerald-700 dark:text-emerald-400 cursor-pointer"
+              >
+                Show earlier days ({sessionLogDays.length - visibleLogDays} more)
+              </button>
+            )}
           </div>
-        )}
-
-        {filteredSessions.length > foldedLogLimit && !isSessionTableExpanded && (
-          <button
-            type="button"
-            onClick={() => setIsSessionTableExpanded(true)}
-            className="w-full py-2.5 px-4 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <span>
-              Expand all {filteredSessions.length} entries (+
-              {filteredSessions.length - foldedLogLimit} more)
-            </span>
-            <ChevronDown className="w-3.5 h-3.5" />
-          </button>
         )}
       </div>
 

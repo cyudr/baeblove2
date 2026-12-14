@@ -138,7 +138,10 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
   const todayStr = useMemo(() => formatLocalYMD(new Date()), []);
   const [focusedDate, setFocusedDate] = useState<string>(todayStr);
 
-  // Volume chart controls
+  // Which metric the single Trends card shows
+  const [metric, setMetric] = useState<'volume' | 'duration'>('volume');
+
+  // Shared chart controls
   const [volGranularity, setVolGranularity] = useState<RoutineChartGranularity>('daily');
   const [volDailySpan, setVolDailySpan] = useState<DailySpanOption>(bfSpanDefaults.daily);
   const [volWeeklySpan, setVolWeeklySpan] = useState<WeeklySpanOption>(bfSpanDefaults.weekly);
@@ -147,10 +150,11 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
   const [pinnedVolKey, setPinnedVolKey] = useState<string | null>(null);
 
   // Duration chart controls
-  const [durGranularity, setDurGranularity] = useState<RoutineChartGranularity>('daily');
-  const [durDailySpan, setDurDailySpan] = useState<DailySpanOption>(bfSpanDefaults.daily);
-  const [durWeeklySpan, setDurWeeklySpan] = useState<WeeklySpanOption>(bfSpanDefaults.weekly);
-  const [durMonthlySpan, setDurMonthlySpan] = useState<MonthlySpanOption>(bfSpanDefaults.monthly);
+  // One shared range control drives both metrics
+  const durGranularity = volGranularity;
+  const durDailySpan = volDailySpan;
+  const durWeeklySpan = volWeeklySpan;
+  const durMonthlySpan = volMonthlySpan;
   const [hoveredDurIdx, setHoveredDurIdx] = useState<number | null>(null);
   const [pinnedDurKey, setPinnedDurKey] = useState<string | null>(null);
 
@@ -639,176 +643,48 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
   }, [hoveredDurIdx, pinnedDurKey, durBuckets, durGranularity, focusedDate]);
 
   return (
-    <div className="space-y-6">
-      {/* Row 1: Expression Output & Volume Trend */}
-      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-stone-100 dark:divide-stone-800">
-          {/* Left Summary Panel */}
-          <div className="lg:col-span-4 p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2 min-w-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
-                  <Droplets className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-stone-900 dark:text-white break-words">
-                    Expression Output
-                  </h3>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400 break-words">
-                    Pump &amp; hand volume summary
-                  </p>
-                </div>
-              </div>
-
-              {/* Day Flipper */}
-              <div className="inline-flex items-center gap-0.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 p-0.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setFocusedDate((d) => shiftLocalYMD(d, -1))}
-                  className="p-1 rounded-lg text-stone-600 dark:text-stone-300 hover:bg-white dark:hover:bg-stone-700 transition-colors cursor-pointer"
-                  aria-label="Previous day"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                </button>
-                <label className="relative px-1.5 py-0.5 text-[11px] font-semibold text-stone-800 dark:text-stone-200 cursor-pointer flex items-center gap-1 whitespace-nowrap">
-                  <Calendar className="w-3 h-3 text-stone-400" />
-                  <span>{formatDayLabel(focusedDate, todayStr)}</span>
-                  <input
-                    type="date"
-                    max={todayStr}
-                    value={focusedDate}
-                    onChange={(e) => {
-                      if (e.target.value) setFocusedDate(e.target.value);
-                    }}
-                    className="sr-only"
-                    aria-label="Select date for summary"
-                  />
-                </label>
-                <button
-                  type="button"
-                  disabled={!canStepForward}
-                  onClick={() => setFocusedDate((d) => shiftLocalYMD(d, 1))}
-                  className="p-1 rounded-lg text-stone-600 dark:text-stone-300 hover:bg-white dark:hover:bg-stone-700 disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed"
-                  aria-label="Next day"
-                >
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Hero Metric + Daily Goal Progress */}
-            <div className="space-y-2">
-              <div className="flex items-baseline justify-between gap-2">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
-                    {focusedDaySummary.totalMl}
-                  </span>
-                  <span className="text-xs font-bold text-stone-500 dark:text-stone-400">
-                    / {schedule.dailyVolumeTargetMl} mL
-                  </span>
-                </div>
-                <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
-                  {dailyGoalPct}%
-                </span>
-              </div>
-
-              <div className="h-2.5 w-full rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden flex">
-                {focusedDaySummary.totalMl > 0 && (
-                  <>
-                    <div
-                      className="h-full bg-emerald-500 transition-all"
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          (focusedDaySummary.pumpMl / Math.max(schedule.dailyVolumeTargetMl, focusedDaySummary.totalMl)) * 100
-                        )}%`,
-                      }}
-                    />
-                    <div
-                      className="h-full bg-sky-500 transition-all"
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          (focusedDaySummary.handMl / Math.max(schedule.dailyVolumeTargetMl, focusedDaySummary.totalMl)) * 100
-                        )}%`,
-                      }}
-                    />
-                  </>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
-                <span>
-                  Pump:{' '}
-                  <strong className="font-mono text-emerald-700 dark:text-emerald-300">
-                    {focusedDaySummary.pumpMl} mL
-                  </strong>
-                </span>
-                <span>
-                  Hand:{' '}
-                  <strong className="font-mono text-sky-700 dark:text-sky-300">
-                    {focusedDaySummary.handMl} mL
-                  </strong>
-                </span>
-              </div>
-            </div>
-
-            {/* Sessions Progress & Average */}
-            <div className="pt-3 border-t border-stone-100 dark:border-stone-800 grid grid-cols-2 gap-3 text-xs">
-              <div>
-                <div className="text-[11px] text-stone-500 dark:text-stone-400">
-                  Daily Sessions
-                </div>
-                <div className="mt-0.5 font-mono font-bold text-stone-900 dark:text-white tabular-nums">
-                  {focusedDaySummary.expressionCount}{' '}
-                  <span className="text-stone-400 font-normal">
-                    / {schedule.dailySessionsTarget} ({sessionGoalPct}%)
-                  </span>
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-stone-500 dark:text-stone-400">
-                  Avg / Session
-                </div>
-                <div className="mt-0.5 font-mono font-bold text-stone-900 dark:text-white tabular-nums">
-                  {focusedDaySummary.avgPerExpressionMl > 0
-                    ? `${focusedDaySummary.avgPerExpressionMl} mL`
-                    : '—'}
-                </div>
-              </div>
-            </div>
-
-            {/* Left vs Right Balance — always rendered to keep card height fixed */}
-            <div className="pt-3 border-t border-stone-100 dark:border-stone-800 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
-                <span>
-                  Left:{' '}
-                  <strong className="font-mono text-stone-800 dark:text-stone-200">
-                    {focusedDaySummary.leftMl} mL
-                  </strong>{' '}
-                  ({totalLRMl > 0 ? `${leftMlPct}%` : '—'})
-                </span>
-                <span>
-                  Right:{' '}
-                  <strong className="font-mono text-stone-800 dark:text-stone-200">
-                    {focusedDaySummary.rightMl} mL
-                  </strong>{' '}
-                  ({totalLRMl > 0 ? `${100 - leftMlPct}%` : '—'})
-                </span>
-              </div>
-              <div className="h-1.5 w-full rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden flex">
-                {totalLRMl > 0 && (
-                  <>
-                    <div className="h-full bg-emerald-500/90" style={{ width: `${leftMlPct}%` }} />
-                    <div className="h-full bg-teal-400/90" style={{ width: `${100 - leftMlPct}%` }} />
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Right Trend Chart */}
-          <div className="lg:col-span-8 min-w-0 p-5 flex flex-col justify-between gap-3">
+    <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs p-4 space-y-3 transition-colors">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-bold text-stone-900 dark:text-white">Trends</h3>
+      </div>
+      <div
+        role="group"
+        aria-label="Trend metric"
+        className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-stone-100 dark:bg-stone-800"
+      >
+        {(
+          [
+            { key: 'volume', label: 'Volume' },
+            { key: 'duration', label: 'Duration' },
+          ] as const
+        ).map((m) => (
+          <button
+            key={m.key}
+            type="button"
+            aria-pressed={metric === m.key}
+            onClick={() => setMetric(m.key)}
+            className={`h-9 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+              metric === m.key
+                ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                : 'text-stone-500 dark:text-stone-400'
+            }`}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+      {renderSpanControls(
+        volGranularity,
+        setVolGranularity,
+        volDailySpan,
+        setVolDailySpan,
+        volWeeklySpan,
+        setVolWeeklySpan,
+        volMonthlySpan,
+        setVolMonthlySpan
+      )}
+      {/* Both panels stay mounted so each chart keeps measuring its width; only one shows */}
+          <div className={metric === 'volume' ? 'min-w-0 flex flex-col gap-3' : 'hidden'}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-3 text-[11px] text-stone-500 dark:text-stone-400">
                 <span className="font-bold text-stone-800 dark:text-stone-200 text-xs">
@@ -829,16 +705,6 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                   </span>
                 )}
               </div>
-              {renderSpanControls(
-                volGranularity,
-                setVolGranularity,
-                volDailySpan,
-                setVolDailySpan,
-                volWeeklySpan,
-                setVolWeeklySpan,
-                volMonthlySpan,
-                setVolMonthlySpan
-              )}
             </div>
 
             {volBuckets.length === 0 ? (
@@ -1065,119 +931,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
               </div>
             )}
           </div>
-        </div>
-      </div>
-
-      {/* Row 2: Latching & Duration Rhythm */}
-      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-stone-100 dark:divide-stone-800">
-          {/* Left Latching & Duration Summary */}
-          <div className="lg:col-span-4 p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2 min-w-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-                  <Heart className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-stone-900 dark:text-white break-words">
-                    Latching &amp; Duration
-                  </h3>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400 break-words">
-                    {formatDayLabel(focusedDate, todayStr)} nursing &amp; pumping time
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <div className="text-[11px] text-stone-500 dark:text-stone-400">
-                  Latching Time
-                </div>
-                <div className="mt-0.5 flex items-baseline gap-1">
-                  <span className="text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
-                    {focusedDaySummary.latchMin}
-                  </span>
-                  <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">
-                    min
-                  </span>
-                </div>
-                <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
-                  {focusedDaySummary.latchCount} latch{focusedDaySummary.latchCount === 1 ? '' : 'es'}
-                  {focusedDaySummary.avgLatchMin > 0 ? ` · avg ${focusedDaySummary.avgLatchMin}m` : ''}
-                </div>
-              </div>
-
-              <div>
-                <div className="text-[11px] text-stone-500 dark:text-stone-400">
-                  Expression Time
-                </div>
-                <div className="mt-0.5 flex items-baseline gap-1">
-                  <span className="text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
-                    {focusedDaySummary.expressionMin}
-                  </span>
-                  <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">
-                    min
-                  </span>
-                </div>
-                <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
-                  {focusedDaySummary.expressionCount} session{focusedDaySummary.expressionCount === 1 ? '' : 's'}
-                  {focusedDaySummary.avgExpressionMin > 0
-                    ? ` · avg ${focusedDaySummary.avgExpressionMin}m`
-                    : ''}
-                </div>
-              </div>
-            </div>
-
-            {/* Left vs Right Latch Balance — always rendered to keep card height fixed */}
-            <div className="pt-3 border-t border-stone-100 dark:border-stone-800 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
-                <span>
-                  Left:{' '}
-                  <strong className="font-mono text-stone-800 dark:text-stone-200">
-                    {focusedDaySummary.leftLatchMin}m
-                  </strong>{' '}
-                  ({totalLRLatch > 0 ? `${leftLatchPct}%` : '—'})
-                </span>
-                <span>
-                  Right:{' '}
-                  <strong className="font-mono text-stone-800 dark:text-stone-200">
-                    {focusedDaySummary.rightLatchMin}m
-                  </strong>{' '}
-                  ({totalLRLatch > 0 ? `${100 - leftLatchPct}%` : '—'})
-                </span>
-              </div>
-              <div className="h-1.5 w-full rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden flex">
-                {totalLRLatch > 0 && (
-                  <>
-                    <div className="h-full bg-amber-500" style={{ width: `${leftLatchPct}%` }} />
-                    <div className="h-full bg-orange-400" style={{ width: `${100 - leftLatchPct}%` }} />
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Next Recommended Side */}
-            <div className="pt-3 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-1.5 text-stone-600 dark:text-stone-300">
-                <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span>Next Latch Side</span>
-              </div>
-              {nextLatchSideHint ? (
-                <span className="font-bold text-amber-700 dark:text-amber-300 tabular-nums">
-                  Start on {nextLatchSideHint.recommended}
-                  <span className="font-normal text-stone-400 dark:text-stone-500 ml-1">
-                    (last: {nextLatchSideHint.lastSide})
-                  </span>
-                </span>
-              ) : (
-                <span className="text-stone-400 dark:text-stone-500">Log a latch first</span>
-              )}
-            </div>
-          </div>
-
-          {/* Right Duration Chart */}
-          <div className="lg:col-span-8 min-w-0 p-5 flex flex-col justify-between gap-3">
+          <div className={metric === 'duration' ? 'min-w-0 flex flex-col gap-3' : 'hidden'}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-3 text-[11px] text-stone-500 dark:text-stone-400">
                 <span className="font-bold text-stone-800 dark:text-stone-200 text-xs">
@@ -1192,16 +946,6 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                   Expression
                 </span>
               </div>
-              {renderSpanControls(
-                durGranularity,
-                setDurGranularity,
-                durDailySpan,
-                setDurDailySpan,
-                durWeeklySpan,
-                setDurWeeklySpan,
-                durMonthlySpan,
-                setDurMonthlySpan
-              )}
             </div>
 
             {durBuckets.length === 0 ? (
@@ -1411,8 +1155,6 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
               </div>
             )}
           </div>
-        </div>
-      </div>
     </div>
   );
 };
