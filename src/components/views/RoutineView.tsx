@@ -1311,7 +1311,15 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           activeProfile?.type !== 'fetal' ? (
             <div className="flex items-start justify-between gap-2 mt-2">
               <p className="text-[11px] text-stone-500 dark:text-stone-400 min-w-0 flex-1">
-                <span className="block">Weight basis</span>
+                <span className="block">
+                  Weight basis
+                  {currentWeightKg !== null &&
+                    (currentWeightInfo.date ? (
+                      <span className="text-stone-400 dark:text-stone-500"> ({currentWeightInfo.date})</span>
+                    ) : currentWeightInfo.sourceLabel ? (
+                      <span className="text-stone-400 dark:text-stone-500"> ({currentWeightInfo.sourceLabel})</span>
+                    ) : null)}
+                </span>
                 {currentWeightKg !== null ? (
                   <>
                     <span className="block mt-0.5">
@@ -1319,17 +1327,6 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                       <strong className="font-mono text-stone-800 dark:text-stone-200">
                         {UnitConverter.formatKgValue(currentWeightInfo.rawWeightKg ?? currentWeightKg)} kg
                       </strong>
-                      {currentWeightInfo.date ? (
-                        <span className="text-stone-400 dark:text-stone-500">
-                          {' '}
-                          ({currentWeightInfo.date})
-                        </span>
-                      ) : currentWeightInfo.sourceLabel ? (
-                        <span className="text-stone-400 dark:text-stone-500">
-                          {' '}
-                          ({currentWeightInfo.sourceLabel})
-                        </span>
-                      ) : null}
                     </span>
                     {currentWeightInfo.smoothingLabel && (
                       <span className="block text-[10px] font-mono font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
