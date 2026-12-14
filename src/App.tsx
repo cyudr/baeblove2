@@ -54,6 +54,7 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
 
   const VALID_TABS = new Set(['dashboard', 'charts', 'routine', 'breastfeeding', 'stages-milestones', 'settings']);
   const VALID_SETTINGS_SUBTABS = new Set<SettingsSubTab>([
+    'home',
     'profiles',
     'history',
     'clinical',
@@ -83,7 +84,7 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
     } catch {
       // Ignore storage access errors
     }
-    return 'profiles';
+    return 'home';
   });
 
   useEffect(() => {
@@ -118,6 +119,12 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
 
   useSwipeBack(() => {
     if (activeTab === 'dashboard') return;
+    // Inside Settings, swiping back first returns to the Settings list.
+    if (activeTab === 'settings' && settingsSubTab !== 'home') {
+      setSettingsSubTab('home');
+      window.scrollTo({ top: 0 });
+      return;
+    }
     const history = tabHistoryRef.current;
     let target = 'dashboard';
     while (history.length > 0) {
@@ -140,6 +147,7 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [editingProfile, setEditingProfile] = useState<ChildProfile | undefined>(undefined);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [exportModalTab, setExportModalTab] = useState<'report' | 'backup'>('report');
   const [isCustomMilestoneModalOpen, setIsCustomMilestoneModalOpen] = useState(false);
   const [isLoveNoteModalOpen, setIsLoveNoteModalOpen] = useState(false);
   const [isFormulaModalOpen, setIsFormulaModalOpen] = useState(false);
@@ -207,7 +215,7 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
     }
     if (tab === 'settings') {
       if (activeTab !== 'settings') {
-        setSettingsSubTab('profiles');
+        setSettingsSubTab('home');
       }
       setActiveTab('settings');
       return;
@@ -286,7 +294,10 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
             onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
             onOpenLoveNoteModal={handleOpenLoveNoteModal}
             onOpenCustomMilestoneModal={() => setIsCustomMilestoneModalOpen(true)}
-            onOpenExportModal={() => setIsExportModalOpen(true)}
+            onOpenExportModal={() => {
+              setExportModalTab('report');
+              setIsExportModalOpen(true);
+            }}
           />
         )}
 
@@ -330,7 +341,10 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
             onOpenProfileModal={openNewProfileModal}
             onOpenEditProfileModal={(profile) => openEditProfileModal(profile)}
             onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
-            onOpenExportModal={() => setIsExportModalOpen(true)}
+            onOpenExportModal={(tab) => {
+              setExportModalTab(tab ?? 'report');
+              setIsExportModalOpen(true);
+            }}
             onNavigateTab={navigateToTab}
             isPasswordProtected={isPasswordProtected}
             onLockPortal={onLockPortal}
@@ -369,6 +383,8 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
       />
 
       <ExportReportModal
+        key={exportModalTab}
+        initialTab={exportModalTab}
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}
       />

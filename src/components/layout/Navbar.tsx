@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ChildProfile } from '../../types';
-import type { SettingsSubTab } from '../views/SettingsAndProfilesView';
+import { SETTINGS_PAGE_LABELS, type SettingsSubTab } from '../views/SettingsAndProfilesView';
 import { APP_CONFIG } from '../../appConfig';
 import type { DisplayZoomTarget } from '../../types';
 import {
@@ -161,49 +161,49 @@ export const Navbar: React.FC<NavbarProps> = ({
   }> = [
     {
       id: 'profiles',
-      label: 'Profiles',
-      description: `${profiles.length} ${profiles.length === 1 ? 'profile' : 'profiles'} synced`,
+      label: SETTINGS_PAGE_LABELS.profiles,
+      description: `${profiles.length} ${profiles.length === 1 ? 'profile' : 'profiles'}`,
       icon: Baby,
     },
     {
       id: 'history',
-      label: 'History',
-      description: 'Growth, routine & note logs',
+      label: SETTINGS_PAGE_LABELS.history,
+      description: 'Feeds, diapers, growth & checkups',
       icon: History,
     },
     {
       id: 'clinical',
-      label: 'Formulas & Export',
-      description: 'Sources, reports & backup',
+      label: SETTINGS_PAGE_LABELS.clinical,
+      description: 'Visit summary, backup & formulas',
       icon: BookOpen,
     },
     {
       id: 'songs',
-      label: 'Song List',
-      description: `${activeSongs.length}/${APP_CONFIG.songs.maxSongs} songs · Loop & speed`,
+      label: SETTINGS_PAGE_LABELS.songs,
+      description: `${activeSongs.length} of ${APP_CONFIG.songs.maxSongs} · sleep timer & loop`,
       icon: Music2,
     },
     {
       id: 'alarms',
-      label: 'Alarms',
+      label: SETTINGS_PAGE_LABELS.alarms,
       description: `${
         activeAlarms.filter((a) => {
           const st = (a.status ?? 'active').toLowerCase();
           return st === 'active' || st === 'snoozed';
         }).length
-      } active · ${activeAlarms.length} saved`,
+      } on · ${activeAlarms.length} saved`,
       icon: AlarmClock,
     },
     {
       id: 'security',
-      label: 'Security & Lock',
+      label: SETTINGS_PAGE_LABELS.security,
       description: isEditUnlocked ? 'Editing unlocked' : 'Editing locked',
       icon: ShieldCheck,
     },
     {
       id: 'preferences',
-      label: 'Preferences',
-      description: 'Units, theme, zoom & auto-refresh',
+      label: SETTINGS_PAGE_LABELS.preferences,
+      description: 'Theme, units & text size',
       icon: SlidersHorizontal,
     },
   ];
@@ -744,9 +744,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                   aria-label="Settings & Profiles sections"
                   className="absolute right-0 mt-2 w-64 bg-white dark:bg-stone-800 rounded-2xl shadow-xl border border-stone-200 dark:border-stone-700 p-2 z-20 animate-in fade-in zoom-in-95 duration-150"
                 >
-                  <div className="px-2.5 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
-                    Settings &amp; Profiles
-                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setSettingsDropdownOpen(false);
+                      onSelectSettingsSubTab('home');
+                    }}
+                    className="w-full px-2.5 pt-1 pb-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white cursor-pointer"
+                  >
+                    <span>All settings</span>
+                    <ChevronRight className="w-3 h-3" />
+                  </button>
                   <div className="space-y-1">
                     {settingsSubTabItems.map((item) => {
                       const Icon = item.icon;
