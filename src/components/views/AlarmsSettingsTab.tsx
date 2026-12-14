@@ -20,6 +20,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { CaregiverChips } from '../common/CaregiverChips';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
@@ -794,13 +795,7 @@ export const AlarmsSettingsTab: React.FC = () => {
               <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                 Caregiver
               </label>
-              <input
-                type="text"
-                value={loggedBy}
-                onChange={(e) => setLoggedBy(e.target.value)}
-                placeholder="Mum"
-                className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 text-xs font-semibold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
-              />
+              <CaregiverChips value={loggedBy} onChange={setLoggedBy} />
             </div>
 
             <div>

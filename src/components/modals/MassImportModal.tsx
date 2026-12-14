@@ -43,6 +43,7 @@ import {
   Camera,
   RotateCcw,
 } from 'lucide-react';
+import { CaregiverChips } from '../common/CaregiverChips';
 import {
   getLocalTodayDateStr as getTodayStr,
   getLocalNowTimeStr as getCurrentTimeStr,
@@ -2042,13 +2043,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
               <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1.5">
                 Default Caregiver
               </label>
-              <input
-                type="text"
-                value={defaultLogger}
-                onChange={(e) => setDefaultLogger(e.target.value)}
-                placeholder="e.g. Mom, Dad..."
-                className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-              />
+              <CaregiverChips value={defaultLogger} onChange={setDefaultLogger} />
             </div>
 
             <div className="min-w-0 col-span-1 md:col-span-3">

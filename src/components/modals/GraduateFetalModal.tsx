@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ChildProfile, Gender } from '../../types';
 import { X, Sparkles, Baby, Calendar, ArrowRight } from 'lucide-react';
+import { CaregiverChips } from '../common/CaregiverChips';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
 
 interface GraduateFetalModalProps {
@@ -145,13 +146,7 @@ export const GraduateFetalModal: React.FC<GraduateFetalModalProps> = ({
               <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
                 Caregiver
               </label>
-              <input
-                type="text"
-                placeholder="e.g. Mom, Dad, Caregiver"
-                value={loggedBy}
-                onChange={(e) => setLoggedBy(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-400"
-              />
+              <CaregiverChips value={loggedBy} onChange={setLoggedBy} />
             </div>
           </div>
 

@@ -55,6 +55,7 @@ import {
   HeartPulse,
   Stethoscope,
 } from 'lucide-react';
+import { CaregiverChips } from '../common/CaregiverChips';
 
 type HistoryFilter = 'all' | 'daily' | 'visits';
 
@@ -773,17 +774,11 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
         )}
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
-          <div className="min-w-0">
-            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+          <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-6">
+            <div className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
               Caregiver
-            </label>
-            <input
-              type="text"
-              value={loggedBy}
-              onChange={(e) => setLoggedBy(e.target.value)}
-              placeholder="e.g. Mom, Dad, Caregiver"
-              className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-amber-500"
-            />
+            </div>
+            <CaregiverChips value={loggedBy} onChange={setLoggedBy} knownNames={availableLoggers} />
           </div>
 
           <div className="min-w-0">
