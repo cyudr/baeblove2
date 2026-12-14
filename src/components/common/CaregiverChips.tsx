@@ -4,26 +4,23 @@ import { APP_CONFIG } from '../../appConfig';
 interface CaregiverChipsProps {
   value: string;
   onChange: (value: string) => void;
-  /** Names already used in past entries; shown after the default presets. */
-  knownNames?: string[];
   placeholder?: string;
   disabled?: boolean;
 }
 
 /**
- * One-tap caregiver picker: default presets (Mum, Dad) plus names from past
- * entries as chips, and a text box for any other name.
+ * One-tap caregiver picker: only the default presets (Mum, Dad) as chips,
+ * and a text box for any other name.
  */
 export const CaregiverChips: React.FC<CaregiverChipsProps> = ({
   value,
   onChange,
-  knownNames = [],
   placeholder = 'Other…',
   disabled = false,
 }) => {
   const names: string[] = [];
   const seen = new Set<string>();
-  for (const raw of [...APP_CONFIG.ui.caregiverPresets, ...knownNames]) {
+  for (const raw of [...APP_CONFIG.ui.caregiverPresets]) {
     const name = raw.trim();
     const key = name.toLowerCase();
     if (!name || seen.has(key)) continue;

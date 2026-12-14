@@ -179,18 +179,9 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
   const [pendingDeleteKey, setPendingDeleteKey] = useState<string | null>(null);
   const [pendingAuthNote, setPendingAuthNote] = useState<NoteRecord | null>(null);
 
-  const recentAuthors = useMemo(() => {
-    const seen: string[] = [];
-    profileNotes.forEach((n) => {
-      const name = (n.name || '').trim();
-      if (name && !seen.includes(name) && seen.length < 4) seen.push(name);
-    });
-    return seen;
-  }, [profileNotes]);
-
   const openNewNote = () => {
     setEditingNoteId(null);
-    setNoteAuthor((prev) => prev || recentAuthors[0] || '');
+    // Keep the last name typed this session; quick fill is Mum/Dad only.
     setNoteBody('');
     setNoteRemark('');
     setNoteError(null);
@@ -574,7 +565,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
 
             <div className="space-y-1">
               <span className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300">By</span>
-              <CaregiverChips value={noteAuthor} onChange={setNoteAuthor} knownNames={recentAuthors} />
+              <CaregiverChips value={noteAuthor} onChange={setNoteAuthor} />
             </div>
 
             <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300">

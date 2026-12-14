@@ -19,8 +19,7 @@ export const AddLoveNoteModal: React.FC<AddLoveNoteModalProps> = ({
   onClose,
   defaultStageLabel = 'Today',
 }) => {
-  const { activeProfile, addLoveNote, activeLoveNotes } = useApp();
-  const knownAuthors = Array.from(new Set(activeLoveNotes.map((n) => n.author).filter(Boolean)));
+  const { activeProfile, addLoveNote } = useApp();
 
   const [author, setAuthor] = useState<string>(APP_CONFIG.ui.loveNotes.defaultAuthor);
   const [stageLabel, setStageLabel] = useState(defaultStageLabel);
@@ -83,7 +82,7 @@ export const AddLoveNoteModal: React.FC<AddLoveNoteModalProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
               <span className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">Written by</span>
-              <CaregiverChips value={author} onChange={setAuthor} knownNames={knownAuthors} />
+              <CaregiverChips value={author} onChange={setAuthor} />
             </div>
             <div className="col-span-2">
               <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">

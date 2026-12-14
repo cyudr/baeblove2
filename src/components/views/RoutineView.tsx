@@ -1192,7 +1192,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
             <div>
               <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">Caregiver</div>
-              <CaregiverChips value={loggedBy} onChange={setLoggedBy} knownNames={availableLoggers} />
+              <CaregiverChips value={loggedBy} onChange={setLoggedBy} />
             </div>
 
             {(logSheetMode === 'feed' || logSheetMode === 'both') && (
