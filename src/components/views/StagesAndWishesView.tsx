@@ -24,7 +24,13 @@ import {
   getFetalWeekRecommendations,
   getFetalWeekStage,
 } from '../../data/stagesExpectationsData';
-import { AGE_BRACKETS, CDC_MILESTONES, CATEGORY_METADATA } from '../../data/milestonesData';
+import {
+  AGE_BRACKETS,
+  CATEGORY_METADATA,
+  CDC_ACTIVITY_TIPS,
+  CDC_MILESTONES,
+  CDC_MILESTONE_PAGE_URLS,
+} from '../../data/milestonesData';
 import { BABY_RECIPES, FETAL_MATERNAL_RECIPES } from '../../data/recipeData';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
 import {
@@ -36,6 +42,7 @@ import {
 } from '../../utils/stageTimeline';
 import type { ChildProfile } from '../../types';
 import { CardDetailPopupModal, type PopupCardType } from '../modals/CardDetailPopupModal';
+import { SourceLinks, StageGuidanceCard } from './StageGuidanceCard';
 
 interface StagesAndWishesViewProps {
   stop: StageStop;
@@ -188,6 +195,10 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
     ...bracketItems.filter((m) => !doneIds.has(m.id)),
     ...bracketItems.filter((m) => doneIds.has(m.id)),
   ].slice(0, 4);
+  const activityTips = bracketMonths !== null ? (CDC_ACTIVITY_TIPS[bracketMonths] ?? []).slice(0, 2) : [];
+  const milestonePageUrl = bracketMonths !== null ? CDC_MILESTONE_PAGE_URLS[bracketMonths] : undefined;
+  /** Age (days) the sourced guidance is for: today's age on the current stage, else the stage's start. */
+  const guidanceDay = relation === 0 && ageDays !== null ? ageDays : stop.startDay;
 
   const handleToggle = (id: string) => {
     if (!activeProfile) return;
@@ -309,6 +320,14 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
         </section>
 
         <div className="space-y-3">
+          {/* Checkup, sleep, feeding and safety from AAP/CDC/WHO (baby only) */}
+          {!isFetal && (
+            <StageGuidanceCard
+              ageDays={guidanceDay}
+              heading={relation === 0 ? 'Checkups, sleep & safety' : `Checkups, sleep & safety at ${stop.label}`}
+            />
+          )}
+
           {/* Milestones to watch */}
           {bracket && bracketItems.length > 0 && (
             <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-2.5">
@@ -371,6 +390,22 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
                   );
                 })}
               </div>
+              {activityTips.length > 0 && (
+                <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 p-3 space-y-1.5">
+                  <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">Activities to try</p>
+                  <ul className="space-y-1">
+                    {activityTips.map((tip) => (
+                      <li key={tip} className="flex items-start gap-2 text-[0.8125rem] leading-relaxed text-stone-700 dark:text-stone-200">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" aria-hidden="true" />
+                        <span>{tip}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {milestonePageUrl && (
+                <SourceLinks links={[{ label: `CDC: ${bracket.label} milestones`, url: milestonePageUrl }]} />
+              )}
             </section>
           )}
 
