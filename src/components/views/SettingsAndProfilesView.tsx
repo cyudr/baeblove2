@@ -29,6 +29,7 @@ import { GraduateFetalModal } from '../modals/GraduateFetalModal';
 import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { exportProfileBackupZip } from '../../utils/profileBackupExport';
+import { ProfileIcon, ProfileIconPicker } from '../common/ProfileIcon';
 import {
   AlarmClock,
   Baby,
@@ -222,6 +223,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     activeProfileId,
     activeProfile,
     setActiveProfileId,
+    updateProfile,
     unitSystem,
     setUnitSystem,
     displayZoom,
@@ -271,6 +273,9 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
   } = useApp();
 
   const [openProfileId, setOpenProfileId] = useState<string | null>(activeProfileId ?? null);
+  const [iconPickerProfileId, setIconPickerProfileId] = useState<string | null>(null);
+  const [savingIconProfileId, setSavingIconProfileId] = useState<string | null>(null);
+  const [iconError, setIconError] = useState<string | null>(null);
   const [profileToDelete, setProfileToDelete] = useState<ChildProfile | null>(null);
   const [fetalProfileToGraduate, setFetalProfileToGraduate] = useState<ChildProfile | null>(null);
   const [babyProfileForHistory, setBabyProfileForHistory] = useState<ChildProfile | null>(null);
@@ -807,7 +812,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                           : 'bg-violet-100 dark:bg-violet-950/60 text-violet-800 dark:text-violet-300'
                       }`}
                     >
-                      {isBabyProfile ? <Baby className="w-5 h-5" /> : <HeartPulse className="w-5 h-5" />}
+                      <ProfileIcon profile={p} className="text-2xl" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5 flex-wrap">
@@ -849,6 +854,18 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                       </button>
                       <button
                         type="button"
+                        onClick={() => {
+                          setIconError(null);
+                          setIconPickerProfileId(iconPickerProfileId === p.id ? null : p.id);
+                        }}
+                        aria-expanded={iconPickerProfileId === p.id}
+                        className={plainAction}
+                      >
+                        <ProfileIcon profile={p} className="text-base" />
+                        <span>Change icon</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => void handleExportProfileBackup(p)}
                         disabled={exportingProfileId !== null}
                         title={`Export all data for ${p.name} as spreadsheets in a ZIP`}
@@ -884,6 +901,35 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                       >
                         <Trash2 className="w-4 h-4" />
                         <span>Delete</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {isOpen && iconPickerProfileId === p.id && (
+                    <div className="rounded-2xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/60 p-3 space-y-2">
+                      <ProfileIconPicker
+                        profile={p}
+                        disabled={savingIconProfileId === p.id}
+                        onSelect={async (avatarIcon) => {
+                          setIconError(null);
+                          setSavingIconProfileId(p.id);
+                          try {
+                            const res = await updateProfile(p.id, { avatarIcon });
+                            if (res.error) setIconError(res.error);
+                          } finally {
+                            setSavingIconProfileId(null);
+                          }
+                        }}
+                      />
+                      {iconError && (
+                        <p className="text-xs font-medium text-rose-700 dark:text-rose-400">{iconError}</p>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setIconPickerProfileId(null)}
+                        className="w-full h-10 rounded-xl text-sm font-bold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 cursor-pointer"
+                      >
+                        Done
                       </button>
                     </div>
                   )}

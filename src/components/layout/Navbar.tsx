@@ -36,6 +36,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { ProfileIcon } from '../common/ProfileIcon';
 import { DeleteProfileModal } from '../modals/DeleteProfileModal';
 import { GraduateFetalModal } from '../modals/GraduateFetalModal';
 import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
@@ -252,8 +253,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="flex items-center gap-1.5 min-w-0 max-w-full px-2 sm:px-2.5 py-1 rounded-xl border border-stone-200 dark:border-stone-700 hover:border-emerald-400 dark:hover:border-emerald-600 bg-stone-50/90 dark:bg-stone-800/90 text-xs font-semibold text-stone-800 dark:text-stone-200 transition-all shadow-2xs hover:bg-stone-100 dark:hover:bg-stone-700/80"
               title="Switch or manage profiles"
             >
-              {activeProfile?.type === 'fetal' ? (
-                <HeartPulse className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              {activeProfile ? (
+                <ProfileIcon profile={activeProfile} className="text-sm" />
               ) : (
                 <Baby className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
               )}
@@ -292,11 +293,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           }}
                           className="flex items-center gap-2 min-w-0 text-left flex-1 cursor-pointer py-1"
                         >
-                          {p.type === 'baby' ? (
-                            <Baby className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                          ) : (
-                            <HeartPulse className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                          )}
+                          <ProfileIcon profile={p} className="text-base" />
                           <div className="min-w-0">
                             <div className="text-xs break-words">{p.name}</div>
                             <div className="text-[0.625rem] text-stone-400 dark:text-stone-500 font-normal">
