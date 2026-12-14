@@ -3,6 +3,11 @@
 `schema.sql` is the single source of truth for the database. It is **idempotent**: every
 statement uses `if not exists` / guarded `do` blocks, so it is safe to re-run in full.
 
+What each table and column holds, which data is still kept only in the browser, and
+proposed (not yet applied) schema improvements are documented in
+[`../data-model.md`](../data-model.md). Proposals there are **not** in `schema.sql` until the
+owner approves them.
+
 ## Applying changes
 
 1. Open Supabase Dashboard → SQL Editor.

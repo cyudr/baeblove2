@@ -1,7 +1,7 @@
 # BaeLove — Product & Design System
 
-> **Status:** living document · **Last verified against code:** 2026-12-13 (`main` @ `5f253e7`)
-> **Companion doc:** [`architecture.md`](architecture.md) covers system structure, data model and persistence (incl. the data dictionary).
+> **Status:** living document · **Last verified against code:** 2026-12-14 (`main` @ `9b4db16`)
+> **Companion docs:** [`architecture.md`](architecture.md) covers system structure and persistence; [`data-model.md`](data-model.md) lists every datapoint a screen logs and where it is stored.
 >
 > **Rules for editors (AI Studio, Claude, humans):**
 > 1. §4 (tokens) and §5 (components) are the contract for UI code. New UI must use these tokens and recipes; if you need a new one, add it here in the same commit.
@@ -43,15 +43,15 @@ App shell (Navbar on md+, bottom MobileTabBar on mobile)
 ├── Routine             tab id: routine            RoutineView
 ├── Nursing             tab id: breastfeeding      BreastfeedingView
 ├── Stages              tab id: stages-milestones  StagesAndMilestonesView
-│   ├── Stages          (StagesAndWishesView)
+│   ├── This stage      (stage guidance, Singapore booklet card, expectations)
 │   ├── Milestones      (FetalHubView for fetal profiles, MilestonesView for babies)
-│   └── Notes           (caregiver notes, public.notes)
+│   └── Journal         (notes in public.notes + wishes, filter all / wish / note)
 └── Settings            tab id: settings           SettingsAndProfilesView (via Navbar menu)
-    ├── Profiles · History · Formulas & Export · Song List
-    └── Alarms · Security & Lock · Preferences
+    home: grouped list → Family · History · Reports & backup · Reminders
+                         Lullabies · Display & units · Privacy & lock
 ```
 
-- Tab ids are internal and **must not be renamed** (they are persisted in `sessionStorage` and referenced across views). Labels can change.
+- Tab ids are internal and **must not be renamed** (they are persisted in `sessionStorage` and referenced across views). Labels can change. Settings page labels live in `SETTINGS_PAGE_LABELS` (`SettingsAndProfilesView.tsx`); the old sub-tab ids (`profiles`, `history`, `clinical`, `alarms`, `songs`, `preferences`, `security`) are kept.
 - Mobile bottom bar shows the five primary tabs; Settings is reached from the top bar.
 - Global, always-mounted surfaces: song player (`GlobalSongPlayer`), alarm ringer (`AlarmModalManager`).
 
@@ -62,7 +62,7 @@ App shell (Navbar on md+, bottom MobileTabBar on mobile)
 Short functional specs. Thresholds and defaults are in `src/appConfig.ts` (named in brackets).
 
 ### 3.1 Overview (`GrowthDashboardView`)
-- **Profile header:** name, adaptive age (days → weeks+days → months+days → years+months) or gestational week progress; quick actions (log measurement, Ask Gemini).
+- **Profile header:** profile icon (§4.5), name, adaptive age (days → weeks+days → months+days → years+months) or gestational week progress; quick actions (log measurement, Ask Gemini).
 - **Growth tiles:** Weight (latest, smoothed "fitted" badge, velocity g/day), Length, Head circumference, BMI & Temperature. Tapping a tile opens `CardDetailPopupModal` with interpretation, guidance and the full chart in place.
 - **Routine 2×2 grid:** Milk intake today vs target, Next feed timing, Diaper output & hydration, Feeding & diaper rhythm. Each opens a detail popup with its chart.
 - **Fetal profiles:** gestational countdown, EFW/biometry summary, "Count to 10" kick counter (`clinical.fetal.kickCounterTarget`).
@@ -89,18 +89,19 @@ Short functional specs. Thresholds and defaults are in `src/appConfig.ts` (named
 - Foldable stash and session logs (last 5).
 
 ### 3.5 Stages (`StagesAndMilestonesView`)
-- **Stages** (`StagesAndWishesView`): age-stage expectations, wishes and love notes.
-- **Milestones:** for fetal profiles, the pregnancy hub (`FetalHubView`: scans, kick counter); for babies, CDC-based checklists, custom milestones and completion records (`MilestonesView`).
-- **Notes:** ad-hoc caregiver notes (stored in `public.notes`) with add, edit and delete.
+- **This stage:** age-timeline for the current stage (`utils/stageTimeline.ts`), sourced AAP/CDC/WHO guidance (`StageGuidanceCard`, `data/stageGuidance.ts`; every item names its source), Singapore Child Health Booklet card (`data/sgChildHealthBooklet.ts`) and expectations.
+- **Milestones:** for fetal profiles, the pregnancy hub (`FetalHubView`: scans, kick counter); for babies, CDC 2022 checklists (old ids kept so saved ticks survive), custom milestones and completion records (`MilestonesView`).
+- **Journal:** caregiver notes (`public.notes`) and wishes (`love_note` entries) in one list, filterable, with add, edit and delete. Wishes are set in `font-serif italic`.
 
 ### 3.6 Settings (`SettingsAndProfilesView`)
-- **Profiles:** create, edit, switch, graduate fetal → baby, delete (typed confirmation), per-profile **Export all** (.zip of .xlsx).
+Home is a grouped list of pages:
+- **Family:** create, edit, switch, graduate fetal → baby, delete (typed confirmation), change icon (`ProfileIconPicker`), per-profile **Export all** (.zip of .xlsx).
 - **History:** unified log history with edit shortcuts.
-- **Formulas & Export:** fetal EFW formula, gestational method, growth standard, growth smoothing method/window and velocity window (saved per profile), report export, JSON backup/restore.
-- **Song List:** up to 10 songs (YouTube, YouTube Music, Spotify, SoundCloud, Vimeo, direct audio), per-song volume, transport, loop off/one/all, speed 0.5–2×, shuffle, auto-next, sleep timer.
-- **Alarms:** categories, repeat rules, synthesised sounds, per-alarm volume, list filtered to Active by default; global preferences (default sound/volume/snooze, quiet hours, auto-cleanup).
-- **Security & Lock:** site lock and edit-confirmation behaviour. (The lock is a privacy screen, not real security; see `architecture.md` §8.5.)
-- **Preferences** (this device only): units (metric/imperial), appearance (Auto / Light / Dark), page auto-refresh (default 30 min), display zoom.
+- **Reports & backup:** fetal EFW formula, gestational method, growth standard (WHO or Singapore HPB booklet charts), growth smoothing method/window and velocity window (saved per profile), report export, JSON backup/restore.
+- **Lullabies:** up to 10 songs (YouTube, YouTube Music, Spotify, SoundCloud, Vimeo, direct audio), per-song volume, transport, loop off/one/all, speed 0.5–2×, shuffle, auto-next, sleep timer.
+- **Reminders:** categories, repeat rules, synthesised sounds, per-alarm volume, list filtered to Active by default; global preferences (default sound/volume/snooze, quiet hours, auto-cleanup).
+- **Privacy & lock:** site lock and edit-confirmation behaviour. (The lock is a privacy screen, not real security; see `architecture.md` §8.5.)
+- **Display & units** (this device only): units (metric/imperial), appearance (Auto / Light / Dark), page auto-refresh (default 30 min), display zoom.
 
 ---
 
@@ -142,17 +143,21 @@ Rules:
 
 ### 4.3 Typography
 
-System sans-serif stack (Tailwind `font-sans`); `font-mono tabular-nums` for **every** number, time, volume, percentile and timer.
+Bundled web fonts (`@fontsource-variable`, set in the `@theme` block of `src/index.css`):
+
+- **Figtree** for all UI text (`font-sans`) and for numbers (`font-mono` maps to Figtree too; `.font-mono` adds `tabular-nums`). Use `font-mono tabular-nums` for **every** number, time, volume, percentile and timer so digits line up.
+- **Lora italic** (`font-serif italic`) only for wishes, love notes and the stage growth note.
 
 | Role | Classes | Notes |
 | :--- | :--- | :--- |
-| Page / card title | `text-lg`–`text-2xl font-bold` | |
-| Section label | `text-xs font-semibold uppercase tracking-wide` | |
+| Page hero (Overview baby name, Settings, Stages titles) | `font-black tracking-tight` | |
+| Tab / card / sheet title, buttons | `text-lg`–`text-2xl font-bold` (buttons `text-xs`–`text-sm font-bold`) | |
+| Section label | `text-xs font-bold uppercase tracking-wider` | |
 | Body / control text | `text-xs`–`text-sm` | `text-xs` is the most used size. |
-| Dense table / chart label | `text-[11px]`, `text-[10px]` | Minimum for new UI is `text-[11px]`. Do not add new `8–9px` text. |
-| Key metric | `text-xl`–`text-3xl font-bold font-mono tabular-nums` | |
+| Dense table / chart label | `text-[0.6875rem]` (11 px at scale 1), `text-[0.625rem]` | Minimum for new UI is `text-[0.6875rem]`. Do not add smaller text. |
+| Key metric / timer | `text-xl`–`text-3xl font-black font-mono tabular-nums` | |
 
-All type is `rem`-based so **Word zoom** scales it (see §6).
+Do not use `font-extrabold`. All sizes are `rem` (never `px`), so the device scale and **Word zoom** scale them (see §6 and `AGENTS.md` rule 7).
 
 ### 4.4 Shape, elevation, spacing, motion
 
@@ -171,7 +176,9 @@ All type is `rem`-based so **Word zoom** scales it (see §6).
 
 ### 4.5 Iconography
 
-`lucide-react` only. 14–16 px inside buttons and labels, 18–20 px for tab icons. Icons accompany text; an icon-only button must have an `aria-label`.
+`lucide-react` for UI icons: `w-3.5`–`w-4` inside buttons and labels, `w-5` for tab icons. Icons accompany text; an icon-only button must have an `aria-label`.
+
+**Profile icons** are the one exception: original flat SVG art (pastel rounded tile + shared face kit) in `components/common/profileIconArt.tsx`, keyed by preset id from `data/profileIcons.ts` (Chinese zodiac, Western star signs, baby faces). Default is the Chinese zodiac animal of the birth (or due) date, with the year boundary at Lunar New Year. **Never use emoji for profile icons.** Shown in the Navbar switcher, the Overview header and Settings → Family.
 
 ---
 
@@ -194,9 +201,10 @@ Canonical recipes (light / dark). Copy these instead of inventing variants.
 | **Segmented toggle / pill tabs** | Group in `surface.control rounded-full p-1`; active pill = `surface.card` + `shadow-xs` + `text.primary`. |
 | **Metric tile** | Card with label (section-label style), value (key-metric style) + unit (`text.muted`), optional fitted badge (amber) and trend/velocity line. Whole tile is a button that opens a detail popup. |
 | **Foldable log card** | Card whose header toggles expand; collapsed shows the last 5 rows (`ui.foldedLogPreviewCount`); rows show date/time, values, caregiver, remark tooltip (`RemarkTooltipCell`), edit/delete. |
-| **Mobile tab bar** | `md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-t`, height 64 px, each item `min-h-[44px]`, safe-area bottom padding. |
+| **Mobile tab bar** | `md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-t`, height `h-16`, each item `min-h-[2.75rem]`, safe-area bottom padding. |
+| **Caregiver chips** | `CaregiverChips`: one-tap preset chips (`ui.caregiverPresets`, e.g. Mum, Dad; several can be on, saved as "Mum & Dad") plus a text box for any other name. Used on every log form except Nursing. |
 
-Shared building blocks live in `src/components/common/` (`FeedingMethodSelect`, `StoolSelect`, `DiaperLoadControl`, `RemarkTooltipCell`). Reuse them instead of re-implementing selects.
+Shared building blocks live in `src/components/common/` (`CaregiverChips`, `FeedingMethodSelect`, `StoolSelect`, `DiaperLoadControl`, `RemarkTooltipCell`, `ProfileIcon`, `InstallAppButton`, `PullToRefresh`). Reuse them instead of re-implementing selects.
 
 ---
 
@@ -208,14 +216,15 @@ Shared building blocks live in `src/components/common/` (`FeedingMethodSelect`, 
 - **Reference lines:** dashed for thresholds (fever, hydration benchmark, daily goal); shaded bands for normal ranges and percentile bands.
 - **Interaction:** hover on desktop, touch-scrub on mobile, pinch/wheel zoom on growth charts. A fixed-height readout strip shows the scrubbed values (no layout shift).
 - **Time spans:** Daily / Weekly / Monthly toggles; weekly and monthly views use box plots (quartiles), daily uses bars.
-- **Zoom:** Display zoom has three independent factors, 75–200 % in 5 % steps, presets 80/90/100/110/120 % (`ui.zoom`): *Overall* and *Word* set the root font size (`rem` scaling), *Figure* scales chart heights only. Saved per device.
+- **Device scale:** `utils/deviceScale.ts` multiplies the root font size by a factor interpolated from the viewport width (`ui.viewport.deviceScale`: 0.95 at 320 px up to 1.3 at 2560 px; landscape phones 0.95). Chart heights pick it up through `getFigureZoomScale`.
+- **Zoom:** On top of the device scale, display zoom has three independent factors, 75–200 % in 5 % steps, presets 80/90/100/110/120 % (`ui.zoom`): *Overall* and *Word* set the root font size (`rem` scaling), *Figure* scales chart heights only. Saved per device.
 
 ---
 
 ## 7. Theming
 
 - Dark mode is class-based (`.dark` on `<html>`, `@custom-variant dark` in `src/index.css`).
-- **Auto** (default): light 06:00–18:59, dark 19:00–05:59 local time (`ui.themeSchedule`). Manual Light/Dark override is saved as the `theme` setting.
+- **Auto** (default): light 06:00–18:59, dark 19:00–05:59 local time (`ui.themeSchedule`). Manual Light/Dark override is saved on this device only (`localStorage` `bae_preferences_v1.themePreference`).
 - Every surface, border and text colour must have a `dark:` counterpart from §4.1.
 
 ---
@@ -253,7 +262,7 @@ Target: **WCAG 2.2 AA**.
 | ID | Item | Suggested fix |
 | :--- | :--- | :--- |
 | D1 | No semantic token layer; raw Tailwind classes repeated across ~30 components. | Add a Tailwind v4 `@theme` block in `src/index.css` with the §4 semantic names, then migrate gradually. |
-| D2 | Very small text (`8–10px`) in dense charts and tables. | Raise to ≥ 11 px when touching those components. |
+| D2 | Very small text (below `0.6875rem`) in dense charts and tables. | Raise to ≥ `text-[0.6875rem]` when touching those components. |
 | D3 | Modal accessibility inconsistent (see §9). | Extract one shared `Modal` component implementing the §5 recipe and a11y rules. |
 | D4 | No `prefers-reduced-motion` handling. | Add `motion-reduce:` variants to spinners/pulses. |
 | D5 | Product name inconsistency: "BaeLove" in the app vs "Sprout & Bloom" in `index.html` / `metadata.json`. | Owner to choose; update title, meta and manifest together. |

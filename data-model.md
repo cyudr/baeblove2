@@ -1,0 +1,308 @@
+# BaeLove — Data model and datapoint audit
+
+> **Status:** living document · **Audited against code:** 2026-12-14 (`main` @ `9b4db16`)
+> **Companion docs:** [`architecture.md`](architecture.md) §8.2 (persistence patterns), [`supabase/schema.sql`](supabase/schema.sql) (DDL, source of truth).
+>
+> **Rules for editors (AI Studio, Claude, humans):**
+> 1. When you add, rename or move a logged field, update the matching table in §2–§4 in the same commit.
+> 2. §5 and §6 are **proposals only**. Nothing in them exists in the database until it is added to `supabase/schema.sql` and the owner runs that file in the Supabase SQL Editor.
+> 3. Code is the source of truth: mapping code is in `src/lib/careTablesStorage.ts` and `src/lib/entriesStorage.ts`; table names in `APP_CONFIG.storage.tables`; local keys in `APP_CONFIG.ui.*` and `src/utils/alarmTrigger.ts`.
+
+---
+
+## 1. Where data lives (summary)
+
+| Tier | What | Shared across devices? | Code |
+| :--- | :--- | :--- | :--- |
+| **Supabase, relational tables** | `growth`, `routine`, `nursing`, `notes`, `songs`, `alarms`, `"appConfig"` | Yes (Realtime) | `src/lib/careTablesStorage.ts` |
+| **Supabase, `entries` envelope table** | Profiles, checkups, fetal scans, milestones, kick sessions, wishes, milk stash, legacy nursing sessions, app settings, all as JSON in `entries.payload` | Yes (Realtime) | `src/lib/entriesStorage.ts` |
+| **Browser `localStorage` + cookies** | Device preferences, caches of DB settings, local alarm schedule, Apple Shortcut config, site-unlock cookie | No (one browser) | `src/context/AppContext.tsx`, `src/utils/alarmTrigger.ts`, `src/utils/authConfig.ts` |
+| **Browser `sessionStorage`** | Active tab and Settings page across auto-refresh | No (one tab) | `src/App.tsx` |
+| **Memory only (lost on refresh)** | Running timers (latch, pump, kick counter, sleep timer), Ask Gemini chat | No | `BreastfeedingView`, `FetalHubView`, `AppContext`, `AskGeminiModal` |
+
+Every relational table has `id bigint identity`, `created_at timestamptz default now()`, `name` (= **caregiver who logged it**, not a person's name), `remark` (free text) and `profile_id bigint` (the numeric `entries.id` of the profile row; see §6.1).
+
+---
+
+## 2. Supabase relational tables (audited)
+
+Type = Postgres type in `schema.sql`. "App field" = TypeScript field in `src/types/index.ts`.
+
+### 2.1 `growth` — daily weight, length, temperature (Growth tab, Log measurement, Mass Import)
+
+| Column | Type | App field | Logged datapoint |
+| :--- | :--- | :--- | :--- |
+| `date` | `date` | `date` | Day of the reading (local date). |
+| `time` | `time` | `time` | Time of the reading. |
+| `daily_weight` | `real` | `daily_weight` | Weight in **kg**. |
+| `daily_length` | `real` | `daily_length` | Length in **cm**. |
+| `temperature` | `real` | `temperature` | Body temperature in **°C**. |
+| `name` | `varchar` | `name` | Caregiver. |
+| `remark` | `text` | `remark` | Note. |
+| `profile_id` | `bigint` | `profile_id` | Profile. |
+
+Reads also accept legacy spellings `weight_kg`/`weight`, `length_cm`/`length`, `temp_c`/`temp`.
+
+### 2.2 `routine` — feeds and diapers (Routine tab, Nursing latch "also log feed" and stash use, Mass Import)
+
+| Column | Type | App field | Logged datapoint |
+| :--- | :--- | :--- | :--- |
+| `date`, `time` | `date`, `time` | same | When the feed/diaper happened. |
+| `"emb_mL"` | `integer` | `emb_mL` | Expressed breast milk fed, mL (column name has the historical `emb` typo). |
+| `"formula_mL"` | `integer` | `formula_mL` | Formula fed, mL. |
+| `feed_duration_min` | `integer` | `feed_duration_min` | Feed duration, minutes. |
+| `feeding_method` | `varchar` | `feeding_method` | `bottle` / `latch` / `cup` / `stringe` (`APP_CONFIG.feeding.methodOptions`; free text allowed). |
+| `diaper` | `varchar` | `diaper` | Free text; presets `Wet` / `Dirty` / `Mixed`, classified by `classifyDiaperValue`. |
+| `"diaper load"` | `smallint` | `'diaper load'` | Load multiplier (x1, x2 …). Column name has a space. |
+| `stool` | `varchar` | `stool` | Stool colour code `M` / `G` / `GY` / `Y` (`APP_CONFIG.diaper.stoolTypeOptions`). |
+| `name`, `remark`, `profile_id` | | | Caregiver, note, profile. |
+
+### 2.3 `nursing` — latch and expression sessions (Nursing tab)
+
+| Column | Type | App field (`BreastfeedingSession`) | Logged datapoint |
+| :--- | :--- | :--- | :--- |
+| `date`, `time` | `date`, `time` | `date`, `time` | Session start. |
+| `"sessionType"` | `varchar` | `sessionType` | `latch` / `expression`. |
+| `method` | `varchar` | `method` | `pump` / `hand` (expression only). |
+| `side` | `varchar` | `side` | `left` / `right` / `both`. |
+| `"durationMin"`, `"leftDurationMin"`, `"rightDurationMin"` | `smallint` | same | Minutes (rounded to whole minutes). |
+| `"volumeMl"`, `"leftVolumeMl"`, `"rightVolumeMl"` | `smallint` | same | Expressed volume, mL. |
+| `"storageLocation"` | `varchar` | `storageLocation` | `fed-fresh` / `room` / `fridge` / `freezer` / `deep-freezer`. |
+| `"stashItemId"` | `varchar` | `stashItemId` | Logical id of the `milk_stash_item` created from this session (lives in `entries`). |
+| `"comfortLevel"` | `varchar` | `comfortLevel` | `comfortable` / `tender` / `engorged` / `clogged`. |
+| `name`, `remark`, `profile_id` | | `loggedBy`, `notes` | Caregiver, note, profile. |
+
+Writes fall back to legacy column spellings `volumeMI`, `leftVolumeMI`, `rightVolumeml`/`rightVolumeMI` if the DB has them.
+
+### 2.4 `notes` — Journal notes (Stages → Journal)
+
+| Column | Type | Logged datapoint |
+| :--- | :--- | :--- |
+| `notes` | `text` | Note body. |
+| `name` | `varchar` | Author / caregiver. |
+| `remark` | `text` | Optional short remark. |
+| `profile_id` | `bigint` | Profile; `null` = shown for every profile. |
+
+### 2.5 `songs` — Lullabies list (Settings → Lullabies)
+
+| Column | Type | Logged datapoint |
+| :--- | :--- | :--- |
+| `"songName"` | `varchar` | Display name. |
+| `"songURL"` | `text` | YouTube / Spotify / SoundCloud / Vimeo / direct audio URL (older DBs: `json`; both read). |
+| `volume` | `smallint` | Per-song volume 0–100. |
+| `name`, `remark` | | Who added it, note. |
+| `profile_id` | `bigint` | `null` = shared by all profiles. Legacy column `profileID` is still accepted. |
+
+### 2.6 `alarms` — reminders (Settings → Reminders, "Add to alarm" in Routine/Nursing, checkup scheduling)
+
+| Column | Type | Logged datapoint |
+| :--- | :--- | :--- |
+| `alarm_date` | `date` | Date for one-off alarms. |
+| `alarm_time` | `time` | Time (`HH:MM:00`). |
+| `alarm_label` | `text` | Title. |
+| `alarm_sound` | `varchar` | `nursery-chime` / `gentle-bell` / `lullaby-box` / `soft-pulse` / `silent`. |
+| `"alarmVolume"` | `smallint` | Volume 0–100. |
+| `status` | `varchar` | `active` / `paused` / `snoozed` / `triggered` / `dismissed`. |
+| `repeat_rule` | `varchar` | `once` / `daily` / `every_2h` / `every_3h` / `every_4h` / `weekdays` / `weekends`. |
+| `category` | `varchar` | `feed` / `expression` / `checkup` / `vaccination` / `medication` / `supplement` / `routine` / `custom`. |
+| `snooze_minutes` | `smallint` | Snooze length. |
+| `last_triggered_at` | `timestamptz` | Last time it rang. |
+| `name`, `remark`, `profile_id` | | Caregiver, notes, profile. |
+
+### 2.7 `"appConfig"` — per-profile config rows, discriminated by `remark`
+
+| `remark` value | Columns used | Datapoints |
+| :--- | :--- | :--- |
+| `milk_formula_config` | `"minMlPerKg"` smallint, `"maxMlPerKg"` smallint, `"feedsPerDay"` real, `"targetRangePct"` smallint | Daily milk target formula (Routine → Intake vs target). |
+| `scoop_prep_row` (many rows) | `"waterMl"` smallint, `scoops` smallint, `"powderG"` real, `"resultantMl"` real, `"caloriesKcal"` real, `"prepNote"` text | Milk prep reference table rows. |
+| `growth_formula_config` | `"growthSmooth"` varchar, `"growthDays"` smallint, `"velocityDays"` smallint | Growth smoothing method/window and velocity window. |
+| `alarm_settings` | `default_alarm_sound` varchar, `default_alarm_volume` smallint, `default_snooze_minutes` smallint, `quiet_hours_enabled` boolean, `quiet_hours_start`/`quiet_hours_end` time, `quiet_hours_mode` varchar, `auto_cleanup_enabled` boolean, `auto_cleanup_hours` smallint | Reminder defaults, quiet hours, auto-cleanup. |
+
+All rows also carry `name`, `profile_id`. Columns not used by a row kind are left `null`. The app also reads `minMIPerKg`, `maxMIPerKg`, `waterMI`, `resultantMI`, and lowercase/snake_case spellings of the growth columns. Fallback table names: `milk_formula`, `milk_prep`.
+
+---
+
+## 3. Supabase `entries` table (JSON envelope)
+
+Columns: `id bigint` (52-bit hash of the logical key), `profile_id text` (logical profile id, `''` for app-wide settings), `"profile name" text`, `name text` (caregiver), `remark text`, `icon varchar` (profile rows only), `payload json`, `created_at`, `updated_at timestamptz`.
+
+`payload` = `{ "__entry_key": "<type>:<id>", "__entry_type": "<type>", "data": { … } }`. The datapoints live inside `payload->'data'`. "Mirrored to" = also copied into a real column on write.
+
+| `__entry_type` (key) | Where logged in the UI | Datapoints in `payload.data` | Mirrored to |
+| :--- | :--- | :--- | :--- |
+| `profile` (`profile:<id>`) | Settings → Family, profile modal, graduate | `id`, `name`, `type` (`fetal`/`baby`), `gender`, `dateOfEvent` (birth or due date), `prePregnancyWeightKg`, `maternalHeightCm`, `birthWeightKg`, `birthLengthCm`, `birthHeadCircumferenceCm`, `notes`, `loggedBy`, `avatarColor`, `avatarIcon`, `attachedFetalProfileId`, `attachedToBabyId`, `isArchivedFetus`, `graduatedAt`, `prenatalSnapshot{…}` | `"profile name"`, `name`, `icon` |
+| `baby_measurement` | Growth → Log paediatric checkup; birth record | `id`, `profileId`, `date`, `ageInDays`, `ageInWeeks`, `ageInMonths`, `weightKg`, `lengthCm`, `headCircumferenceCm`, `pediatricianVisit`, `notes`, `loggedBy` | `name`, `remark` |
+| `fetal_measurement` | Pregnancy hub → scans | `id`, `profileId`, `date`, `gestationalWeeks`, `gestationalDays`, `efwGrams`, `crlMm`, `bpdMm`, `hcMm`, `acMm`, `flMm`, `fundalHeightCm`, `maternalWeightKg`, `scanLocation`, `notes`, `loggedBy` | `name`, `remark` |
+| `completed_milestone` (`completed_milestone:<profileId>:<milestoneId>`) | Stages → Milestones | `milestoneId`, `profileId`, `dateAchieved`, `notes`, `photoUrl`, `isCustom`, `customTitle`, `customCategory`, `loggedBy` | `name`, `remark` |
+| `kick_session` | Pregnancy hub → Count to 10 | `id`, `profileId`, `date`, `startTime`, `durationSeconds`, `kicksCount`, `targetReached`, `notes`, `loggedBy` | `name`, `remark` |
+| `love_note` | Stages → Journal (wishes) | `id`, `profileId`, `date`, `stageLabel`, `author`, `content`, `emoji` | `name` (= author), `remark` (= content) |
+| `milk_stash_item` | Nursing → Milk stash | `id`, `profileId`, `expressedDate`, `expressedTime`, `initialVolumeMl`, `remainingVolumeMl`, `containerType`, `containerCount`, `containerLabel`, `location`, `status` (`available`/`thawing`/`used`/`discarded`), `lastMovedAt`, `movementHistory[]` (`id`, `fromLocation`, `toLocation`, `movedAt`, `loggedBy`, `note`), `thawedAt`, `usedAt`, `sourceSessionId`, `sourceMethod`, `notes`, `createdAt`, `loggedBy` | `name`, `remark` |
+| `breastfeeding_session` | **Legacy only.** New sessions go to `nursing`; old rows are still read, edited and deleted here. | Same fields as `nursing` (§2.3) | `name`, `remark` |
+| `setting` (`setting:<key>`) | See §3.1 | `{ key, value }` | `"profile name"`, `name` |
+
+### 3.1 `setting:*` rows (app-wide, **not** per profile: `profile_id` is `''`)
+
+| Key | Value | Written when | Also stored |
+| :--- | :--- | :--- | :--- |
+| `units` | `metric` / `imperial` | Display & units change, reset | `localStorage` preferences |
+| `formula_settings` | `FormulaSettings`: `fetalEfwFormula`, `gestationalMethod`, `customGestationalDays`, `growthStandard` (`who`/`sg`; type also allows `cdc`), `customFormula{…}` | Reports & backup → formulas | — |
+| `active_profile` | profile id | Profile switch / create | — |
+| `breastfeeding_schedule` | `intervalHours`, `dailySessionsTarget`, `dailyVolumeTargetMl`, `preferredMethod`, `firstSessionTime` | Nursing → schedule | — |
+| `breastfeeding_freshness` | `calculationMode`, `rules{room, fridge, freezer, deep-freezer, thawedInFridge, thawedAtRoom → maxHours, warnHours}` | Nursing → freshness rules | — |
+| `song_player_settings` | `loopMode`, `playbackRate`, `volume`, `muted`, `shuffle`, `autoNext`, `sleepTimerMin`, `selectedSongId` | Song player controls | `localStorage` preferences |
+| `alarm_preferences` | `AlarmPreferences` (same fields as `"appConfig"` `alarm_settings`) | Reminders → preferences | `"appConfig"` row **and** `localStorage` |
+| `theme` | `light` / `dark` | Only by backup restore (`replaceAllEntries`) | **Never read back** (theme is device-only) |
+
+---
+
+## 4. Browser-only data (audited)
+
+| Store | Key | Datapoints | Read/written by |
+| :--- | :--- | :--- | :--- |
+| `localStorage` + cookie (365 d) | `bae_preferences_v1` | `unitSystem`, `themePreference` (`auto`/`light`/`dark`), `displayZoom{overallPct, wordPct, figurePct}`, `autoRefresh{enabled, intervalMinutes}`, `songPlayer{…}` (cache of the DB setting), `alarmPreferences{…}` (cache of the DB setting) | `AppContext` `read/writeCachedPreferencesToBrowser` |
+| `localStorage` + cookie | `bae_display_zoom_v1` | Legacy copy of `displayZoom` | `AppContext` (fallback read, still written) |
+| `localStorage` | `baelove_scheduled_alarms_v1` | Ringing schedule: `id`, `dbId` (→ `alarms.id`), `category`, `title`, `notes`, `sound`, `repeatRule`, `snoozeMinutes`, `quietModeApplied`, `volumePct`, `timeLabel`, `dateLabel`, `triggerAtMs`, `createdAtMs` | `utils/alarmTrigger.ts` |
+| `localStorage` | `baelove_apple_shortcut_cfg_v1` | `shortcutName`, `isConfigured` (iOS Shortcuts alarm hand-off) | `utils/alarmTrigger.ts` |
+| Cookie (30 d) | `bae_site_authenticated` | `1` once the site password was entered | `utils/authConfig.ts` |
+| `sessionStorage` | `bae_active_tab_v1`, `bae_settings_subtab_v1` | Current tab and Settings page | `App.tsx` |
+| Memory | — | Latch left/right stopwatches and `latchStartedAt`; pump timer and `exprStartedAt`; kick counter `kickCount`/elapsed; song `sleepTimerRemainingSec`; Ask Gemini `messages` | Views / `AppContext` |
+
+---
+
+## 5. Proposal: database home for browser-only data
+
+**Proposal only, not in `schema.sql`.** Types follow the existing schema's conventions. Each row links to the profile the same way as the other care tables (`profile_id bigint`) unless noted.
+
+| Local datapoint | Proposed table | Column | Type | Recommendation |
+| :--- | :--- | :--- | :--- | :--- |
+| `unitSystem` | `device_preferences` *(new)* | `unit_system` | `varchar` (`metric`/`imperial`) | Already mirrored to `setting:units`; move the setting here and drop the duplicate. |
+| `themePreference` | `device_preferences` | `theme_preference` | `varchar` (`auto`/`light`/`dark`) | Optional sync; drop the dead `setting:theme` row. |
+| `displayZoom.overallPct` / `wordPct` / `figurePct` | `device_preferences` | `zoom_overall_pct`, `zoom_word_pct`, `zoom_figure_pct` | `smallint` | Keep per device (zoom depends on the screen): key rows by `device_id`. |
+| `autoRefresh.enabled` / `intervalMinutes` | `device_preferences` | `auto_refresh_enabled`, `auto_refresh_minutes` | `boolean`, `smallint` | Per device. |
+| Apple Shortcut `shortcutName` / `isConfigured` | `device_preferences` | `apple_shortcut_name`, `apple_shortcut_configured` | `varchar`, `boolean` | Per device (only iOS devices have it). |
+| Active tab / Settings page | `device_preferences` | `last_tab`, `last_settings_page` | `varchar` | Low value; fine to keep in `sessionStorage`. |
+| — (row identity) | `device_preferences` | `id` `bigint identity` PK, `device_id` `text` unique (random UUID kept in `localStorage`), `name` `varchar` (caregiver), `created_at`/`updated_at` `timestamptz` | | — |
+| Scheduled alarm `triggerAtMs` | `alarms` *(existing)* | `next_trigger_at` | `timestamptz` | Lets every device ring the same occurrence; the local list becomes a cache. |
+| Scheduled alarm `quietModeApplied` | `alarms` | `quiet_mode_applied` | `varchar` | Same. |
+| Scheduled alarm `createdAtMs`, `title`, `sound`, `volumePct`, `repeatRule`, `snoozeMinutes`, `dateLabel`, `timeLabel` | `alarms` | already `created_at`, `alarm_label`, `alarm_sound`, `"alarmVolume"`, `repeat_rule`, `snooze_minutes`, `alarm_date`, `alarm_time` | — | No new columns. |
+| Running latch / pump / kick timers | `active_timers` *(new)* | `id` `bigint identity`, `profile_id` `bigint`, `timer_type` `varchar` (`latch`/`expression`/`kick`), `started_at` `timestamptz`, `side` `varchar`, `left_elapsed_sec` `integer`, `right_elapsed_sec` `integer`, `paused_at` `timestamptz`, `kick_count` `smallint`, `name` `varchar`, `created_at` `timestamptz` | | High value: a timer survives a refresh and a partner's phone sees it running. Delete the row when the session is saved. |
+| Song sleep timer remaining | `active_timers` | `timer_type = 'sleep'`, `ends_at` `timestamptz` | | Low value; optional. |
+| Ask Gemini chat | `ai_messages` *(new)* | `id` `bigint identity`, `conversation_id` `uuid`, `profile_id` `bigint`, `role` `varchar` (`user`/`model`), `content` `text`, `model` `varchar`, `name` `varchar`, `created_at` `timestamptz` | | Optional; only if the owner wants chat history kept. |
+| Site-unlock cookie | — | Replaced by Supabase Auth sessions (`auth.users`) | | Do with ADR-008; no app table. |
+| `bae_display_zoom_v1` legacy key | — | — | — | Stop writing it; read once to migrate, then remove. |
+
+Sketch (for review, not applied):
+
+```sql
+create table if not exists public.device_preferences (
+  id bigint generated by default as identity primary key,
+  device_id text not null unique,
+  name varchar,
+  unit_system varchar,
+  theme_preference varchar,
+  zoom_overall_pct smallint,
+  zoom_word_pct smallint,
+  zoom_figure_pct smallint,
+  auto_refresh_enabled boolean,
+  auto_refresh_minutes smallint,
+  apple_shortcut_name varchar,
+  apple_shortcut_configured boolean,
+  last_tab varchar,
+  last_settings_page varchar,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.active_timers (
+  id bigint generated by default as identity primary key,
+  profile_id bigint,
+  timer_type varchar not null,
+  started_at timestamptz not null,
+  ends_at timestamptz,
+  side varchar,
+  left_elapsed_sec integer,
+  right_elapsed_sec integer,
+  paused_at timestamptz,
+  kick_count smallint,
+  name varchar,
+  created_at timestamptz not null default now()
+);
+
+alter table public.alarms add column if not exists next_trigger_at timestamptz;
+alter table public.alarms add column if not exists quiet_mode_applied varchar;
+```
+
+---
+
+## 6. Optimisation proposals for the current data structures
+
+**Proposals only.** Ordered by value to the owner. None of these rename or drop a column that holds data; where a rename would help, the proposal adds a new column or a view and keeps the old one until the owner approves removal.
+
+### 6.1 One real profile id
+
+*Today:* `entries.profile_id` is text (`profile-1795…`); care tables store a `bigint` that is either the hash of `profile:<id>`, the hash of `<id>`, or the trailing digits. `getAllProfileNumericIds` tries all four on every read.
+*Proposal:* add a `profiles` table (`id bigint identity`, `logical_id text unique`, plus the profile fields from §3 as typed columns) and make every `profile_id bigint` a foreign key to `profiles.id` (`on delete cascade`). Backfill with one `update … set profile_id = …` per table. Removes the hash bridge and makes "delete profile" one statement.
+
+### 6.2 Split `"appConfig"` by row kind
+
+*Today:* four kinds of rows share one wide table, picked by `remark`; most columns are `null` on any row, nothing stops two `milk_formula_config` rows for one profile, and `remark` loses its usual "note" meaning.
+*Proposal:* `profile_settings` (one row per profile, `unique (profile_id)`) with the milk-formula, growth-smoothing and alarm-default columns; `milk_prep_rows` for scoop rows (`profile_id`, `water_ml real`, `scoops real`, `powder_g real`, `resultant_ml real`, `calories_kcal real`, `prep_note text`, `sort_order smallint`). Upserts become `on conflict (profile_id)`.
+
+### 6.3 Move app-wide settings out of `entries`
+
+*Today:* `setting:*` rows are app-wide (one per key for the whole database), stored as JSON, and some are duplicated (`alarm_preferences` in `entries` **and** `"appConfig"` **and** `localStorage`; `units` and `song_player_settings` in `entries` and `localStorage`). `setting:theme` is written but never read.
+*Proposal:* per-profile settings (`formula_settings`, `breastfeeding_schedule`, `breastfeeding_freshness`, alarm preferences) go into `profile_settings` (§6.2) as `jsonb` or typed columns; household settings (`units`, `active_profile`, `song_player_settings`) go into `household_settings (key varchar primary key, value jsonb, name varchar, updated_at timestamptz)`; keep `localStorage` as a read cache only; stop writing `setting:theme`.
+
+### 6.4 Give high-volume `entries` types their own tables
+
+*Today:* checkups, milestones, kick sessions, wishes and the milk stash are JSON in `entries`; they can't be filtered, indexed, range-checked or exported with SQL, and every load pulls every row of every type.
+*Proposal (in order of value):*
+- `milk_stash` (columns = §3 `milk_stash_item` fields, `status`/`location` as `varchar`) + `milk_stash_movements` (`stash_id`, `from_location`, `to_location`, `moved_at timestamptz`, `name`, `note`) instead of the nested `movementHistory` array. `nursing."stashItemId"` becomes a `bigint` FK.
+- `checkups` (`date`, `weight_kg`, `length_cm`, `head_circumference_cm`, `pediatrician_visit boolean`, `remark`, `name`, `profile_id`). Age fields are derivable from the birth date and should not be stored.
+- `milestones_completed` (`profile_id`, `milestone_id varchar`, `date_achieved date`, `is_custom boolean`, `custom_title text`, `custom_category varchar`, `photo_url text`, `unique (profile_id, milestone_id)`).
+- `kick_sessions` and `fetal_scans` (typed columns as in §3).
+- Wishes can join `notes` with a `kind varchar` (`note`/`wish`) plus `stage_label varchar`, `emoji varchar`.
+- Migrate the legacy `breastfeeding_session` rows into `nursing` once and remove that read path.
+
+Until then, cheap wins on `entries`: change `payload` from `json` to `jsonb`, add an `entry_type varchar` column (today the type is only inside the JSON) with an index on `(entry_type, profile_id)`.
+
+### 6.5 Timestamps
+
+*Today:* care tables store local `date` + `time` without a time zone, and only `entries` has `updated_at`.
+*Proposal:* add `logged_at timestamptz` (backfilled from `date + time` in the household's zone) and `updated_at timestamptz default now()` with a trigger on every table. Keeps `date`/`time` for display, sorts and filters on one indexed column, and survives travel / daylight-saving changes.
+
+### 6.6 Indexes for the queries the app actually runs
+
+Every table has only `(profile_id)`. Add `(profile_id, date desc, time desc)` on `growth`, `routine`, `nursing`; `(profile_id, status, alarm_date)` on `alarms`; `(profile_id, remark)` on `"appConfig"` (until §6.2). Then load recent windows per profile (for example the last 90 days) instead of every row of every table on start-up, and page older history on demand.
+
+### 6.7 Value checks and precise numeric types
+
+- `check` constraints for enum-like columns: `routine.feeding_method`, `routine.stool`, `nursing."sessionType"`, `side`, `method`, `"storageLocation"`, `"comfortLevel"`, `alarms.status`, `repeat_rule`, `category`, `alarm_sound` (added `not valid` so old rows are kept).
+- Range checks: `growth.temperature between 30 and 45`, `daily_weight > 0`, volumes `>= 0`, `"alarmVolume" between 0 and 100`.
+- `real` (float4, ~7 digits) for kg/cm/°C shows rounding noise; `numeric(6,3)` for weight, `numeric(5,1)` for length, `numeric(4,1)` for temperature are exact.
+- `nursing` durations are `smallint` minutes, so timer seconds are lost; add `duration_sec integer` (and left/right) and keep the minute columns for old rows.
+- `routine.diaper` is free text classified by regex; add `diaper_kind varchar` (`wet`/`dirty`/`mixed`) written alongside it.
+
+### 6.8 Naming
+
+Quoted camelCase and spaces (`"diaper load"`, `"emb_mL"`, `"profile name"`, `"sessionType"`, `"appConfig"`) need quoting in every SQL statement and caused the legacy spelling fallbacks (`volumeMI`, `profileID`, …). Proposal: add snake_case views (`routine_v` with `ebm_ml`, `diaper_load`, …) for SQL and exports now; if the owner later approves a rename, do it table by table and then delete the column-spelling fallback code in `careTablesStorage.ts`.
+
+### 6.9 Security (links to ADR-008)
+
+Add `household_id uuid` to every table (and the new ones above) and switch RLS from `using (true)` to `household_id = (auth.jwt() ->> 'household_id')::uuid`. The proposals above should include the column from the start so the later security change does not need another migration.
+
+### 6.10 Layering (owner's rule: config in `appConfig.ts`, connections in one place)
+
+- Two `localStorage` key names are hard-coded in `src/utils/alarmTrigger.ts` (`baelove_scheduled_alarms_v1`, `baelove_apple_shortcut_cfg_v1`); move them to `APP_CONFIG` next to `ui.preferencesCache`.
+- The `"appConfig"` row kinds (`milk_formula_config`, `scoop_prep_row`, `growth_formula_config`, `alarm_settings`) and the `setting:*` keys are string literals spread over `AppContext.tsx` and `careTablesStorage.ts`; list them once in `APP_CONFIG.storage`.
+- Browser-storage reads/writes live in `AppContext.tsx`, `App.tsx`, `alarmTrigger.ts` and `authConfig.ts`; DB access lives in `src/lib/`. Per ADR-007 these would all sit under one data-connection folder. Moving files is a structural change: only on the owner's request, coordinated with AI Studio.
+
+### 6.11 Suggested order
+
+1. §6.6 indexes and §6.4 `jsonb` + `entry_type` (no app change needed).
+2. §5 `active_timers` and `alarms.next_trigger_at` (user-visible benefit).
+3. §6.1 `profiles` + §6.2/§6.3 settings tables.
+4. §6.4 stash / checkups / milestones tables.
+5. §6.5, §6.7, §6.8 clean-ups; §6.9 with Supabase Auth.
+
+Each step: additive change in `schema.sql`, app reads new and old for one release, owner runs `schema.sql`, then a follow-up removes the old path.
