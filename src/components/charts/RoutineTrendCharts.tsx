@@ -10,7 +10,6 @@ import { APP_CONFIG } from '../../appConfig';
 import {
   buildDailyRoutineBucketMap,
   buildDailyRoutineIntervalSeries,
-  buildDailyRoutineIntervalSummary,
   buildDailyRoutineSeries,
   buildDailyWeightResolver,
   buildMonthlyRoutineBoxPlots,
@@ -3085,35 +3084,8 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     [growthRecords, babyMeasurements, profile, activeGrowthFormulaConfig]
   );
 
-  const intervalSummary = useMemo(
-    () => buildDailyRoutineIntervalSummary(records),
-    [records]
-  );
-
-  const focusIntervalBucket = intervalSummary.dailyMap.get(focusDate) ?? null;
-  const recentSevenDayIntervals = useMemo(
-    () => buildDailyRoutineIntervalSeries(records, 7, focusDate),
-    [records, focusDate]
-  );
-
-  const recentFeedAvgHours = useMemo(() => {
-    const all = recentSevenDayIntervals.flatMap((d) => d.feedIntervalsHours);
-    if (all.length === 0) return null;
-    return all.reduce((s, v) => s + v, 0) / all.length;
-  }, [recentSevenDayIntervals]);
-
-  const recentDiaperAvgHours = useMemo(() => {
-    const all = recentSevenDayIntervals.flatMap((d) => d.diaperIntervalsHours);
-    if (all.length === 0) return null;
-    return all.reduce((s, v) => s + v, 0) / all.length;
-  }, [recentSevenDayIntervals]);
-
   const targetFeedCadenceHours =
     Number.isFinite(feedsPerDay) && feedsPerDay > 0 ? 24 / feedsPerDay : null;
-  const wetPlusMixed =
-    routineInsights.todayBucket.wetDiapers + routineInsights.todayBucket.mixedDiapers;
-  const todayFeedEntries = routineInsights.todayBucket.feedEntries ?? [];
-  const lastTodayFeed = todayFeedEntries.length > 0 ? todayFeedEntries[todayFeedEntries.length - 1] : null;
   const [trendTab, setTrendTab] = useState<TrendTab>('milk');
   const trendControls = useChartControlState();
 
@@ -3431,87 +3403,6 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-      {/* Today strip: feeds, diapers vs hydration benchmark, average gaps */}
-      <div className="lg:col-span-2 grid grid-cols-3 gap-2">
-        <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-3 min-w-0">
-          <div className="text-xs font-bold text-stone-600 dark:text-stone-300">
-            Feeds{routineInsights.activeDateLabel !== 'Today' ? ` · ${routineInsights.activeDateLabel.slice(5)}` : ''}
-          </div>
-          <div className="text-xl font-black font-mono tabular-nums text-stone-900 dark:text-white mt-1">
-            {routineInsights.todayBucket.feedCount}
-          </div>
-          <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums leading-snug">
-            {lastTodayFeed ? (
-              <span className="block">
-                last <strong className="font-mono text-emerald-700 dark:text-emerald-400">{lastTodayFeed.time.slice(0, 5)}</strong>
-              </span>
-            ) : null}
-            <span className="block">
-              {routineInsights.avgMlPerFeed ? `avg ${routineInsights.avgMlPerFeed} mL` : 'avg —'}
-              {routineInsights.todayBucket.avgDurationMin !== null
-                ? ` · ${routineInsights.todayBucket.avgDurationMin} min`
-                : ''}
-            </span>
-          </div>
-        </div>
-        <div
-          className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-3 min-w-0"
-          title={`Counts Wet and Mixed diapers toward the ≥${APP_CONFIG.diaper.dailyWetHydrationBenchmark}/day hydration benchmark`}
-        >
-          <div className="text-xs font-bold text-stone-600 dark:text-stone-300">Diapers</div>
-          <div className="text-xl font-black font-mono tabular-nums text-stone-900 dark:text-white mt-1">
-            {routineInsights.todayBucket.totalDiapers}{' '}
-            <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
-              {wetPlusMixed}/≥{APP_CONFIG.diaper.dailyWetHydrationBenchmark} wet
-            </span>
-          </div>
-          <div className="h-1.5 rounded-full bg-stone-200 dark:bg-stone-800 overflow-hidden my-1">
-            <div
-              className={`h-full ${
-                wetPlusMixed >= APP_CONFIG.diaper.dailyWetHydrationBenchmark ? 'bg-emerald-500' : 'bg-sky-500'
-              }`}
-              style={{
-                width: `${Math.min(100, (wetPlusMixed / APP_CONFIG.diaper.dailyWetHydrationBenchmark) * 100)}%`,
-              }}
-            />
-          </div>
-          <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums leading-snug">
-            {routineInsights.todayBucket.wetDiapers} wet · {routineInsights.todayBucket.mixedDiapers} mixed ·{' '}
-            {routineInsights.todayBucket.dirtyDiapers} dirty
-          </div>
-        </div>
-        <div
-          className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-3 min-w-0"
-          title={
-            focusIntervalBucket?.feedStats
-              ? `Feed gaps ${formatNum(focusIntervalBucket.feedStats.min)}–${formatNum(focusIntervalBucket.feedStats.max)}h (${focusIntervalBucket.feedStats.count})`
-              : '7-day average'
-          }
-        >
-          <div className="text-xs font-bold text-stone-600 dark:text-stone-300">Avg gap</div>
-          <div className="text-lg font-black font-mono tabular-nums text-emerald-700 dark:text-emerald-400 mt-1">
-            {focusIntervalBucket?.feedStats
-              ? formatHoursHm(focusIntervalBucket.feedStats.mean)
-              : recentFeedAvgHours !== null
-                ? formatHoursHm(recentFeedAvgHours)
-                : '—'}
-          </div>
-          <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums leading-snug">
-            diaper{' '}
-            <span className="font-mono">
-              {focusIntervalBucket?.diaperStats
-                ? formatHoursHm(focusIntervalBucket.diaperStats.mean)
-                : recentDiaperAvgHours !== null
-                  ? formatHoursHm(recentDiaperAvgHours)
-                  : '—'}
-            </span>
-            {targetFeedCadenceHours !== null && (
-              <span className="block">target ~{formatHoursHm(targetFeedCadenceHours)}</span>
-            )}
-          </div>
-        </div>
-      </div>
-
       {/* Milk Intake Summary Card */}
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 shadow-xs flex flex-col justify-between transition-colors">
         <div>
