@@ -34,7 +34,8 @@ data in Supabase.
 | `metadata.json` | AI Studio app manifest. | AI Studio only |
 | `public/assets/aistudio/` | Images uploaded through AI Studio. | AI Studio only |
 | `supabase/schema.sql` | Idempotent DB schema. See `supabase/README.md`. | AI Studio + Claude |
-| `architecture.md`, `design.md` | Living specs, maintained by AI Studio. | AI Studio (Claude: read, don't rewrite) |
+| `architecture.md`, `design.md` | Living specs, maintained by AI Studio. | AI Studio (Claude: edit only when the owner asks) |
+| `data-model.md` | Datapoint audit: where every logged field is stored, plus proposed data-structure changes. | AI Studio + Claude |
 | `vercel.json`, `AGENTS.md`, `CLAUDE.md`, `README.md`, `.env.example` | Deploy + tooling config. | Claude (AI Studio: leave as is) |
 
 ## Rules for all agents
@@ -53,7 +54,8 @@ data in Supabase.
 4. **Database changes:** edit `supabase/schema.sql` in an idempotent way
    (`create table if not exists`, `add column if not exists`). Never drop or rename a
    column that holds data without the owner asking. Keep table names in
-   `APP_CONFIG.storage.tables`.
+   `APP_CONFIG.storage.tables`. When you add, move or rename a logged field (DB column,
+   `entries` payload field or browser storage key), update `data-model.md` in the same change.
 5. **API endpoints:** one file per route in `api/`, default-export
    `handler(req, res)` using plain Node `IncomingMessage`/`ServerResponse` (works on both
    Vercel and Express). Register new routes in `server.ts` too, so AI Studio previews work.

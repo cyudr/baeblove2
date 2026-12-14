@@ -5,6 +5,16 @@ React 19 + Vite + Tailwind SPA, Gemini-powered API routes, Supabase for data, ho
 
 AI agents: read [`AGENTS.md`](AGENTS.md) first.
 
+## Docs
+
+| File | What it covers |
+| :--- | :--- |
+| [`architecture.md`](architecture.md) | System structure, runtime, deployment, security, decisions (ADRs), risks. |
+| [`design.md`](design.md) | Product, screens, design tokens, components, accessibility. |
+| [`data-model.md`](data-model.md) | Every logged datapoint: Supabase table/column or browser key, type, and proposed data-structure improvements. |
+| [`supabase/README.md`](supabase/README.md) | How to apply `schema.sql`. |
+| [`AGENTS.md`](AGENTS.md) / [`CLAUDE.md`](CLAUDE.md) | Rules for the AI tools that edit this repo. |
+
 ## How code flows
 
 ```
