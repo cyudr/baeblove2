@@ -445,10 +445,15 @@ export const BreastfeedingView: React.FC = () => {
   const [latchStartedAt, setLatchStartedAt] = useState<{ date: string; time: string } | null>(null);
   const [timerLatchAlsoLogRoutine, setTimerLatchAlsoLogRoutine] = useState<boolean>(false);
   // Expression timer
-  const [exprRunning, setExprRunning] = useState<boolean>(false);
+  // Pump/hand timer: independent Left/Right clocks that can run together (double pumping).
+  // exprSec is the wall-clock session length while either side runs.
+  const [exprLeftOn, setExprLeftOn] = useState<boolean>(false);
+  const [exprRightOn, setExprRightOn] = useState<boolean>(false);
+  const [exprLeftSec, setExprLeftSec] = useState<number>(0);
+  const [exprRightSec, setExprRightSec] = useState<number>(0);
   const [exprSec, setExprSec] = useState<number>(0);
+  const exprRunning = exprLeftOn || exprRightOn;
   const [exprMethod, setExprMethod] = useState<ExpressionMethod>(breastfeedingSchedule.preferredMethod);
-  const [exprSide, setExprSide] = useState<BreastSide>('both');
   const [exprQuickMl, setExprQuickMl] = useState<string>('');
   const [exprQuickStorage, setExprQuickStorage] = useState<MilkStorageLocation>('fridge');
   const [exprStartedAt, setExprStartedAt] = useState<{ date: string; time: string } | null>(null);
@@ -474,9 +479,11 @@ export const BreastfeedingView: React.FC = () => {
       if (exprRunning) {
         setExprSec((s) => s + 1);
       }
+      if (exprLeftOn) setExprLeftSec((s) => s + 1);
+      if (exprRightOn) setExprRightSec((s) => s + 1);
     }, intervalMs);
     return () => window.clearInterval(id);
-  }, [isAnyTimerRunning, latchActiveSide, exprRunning]);
+  }, [isAnyTimerRunning, latchActiveSide, exprRunning, exprLeftOn, exprRightOn]);
 
   // =========================================================================
   // Header Telemetry: Next Expression, Last Expression, Last Latch
@@ -969,17 +976,25 @@ export const BreastfeedingView: React.FC = () => {
     }
   };
 
-  const toggleExprTimer = () => {
+  const toggleExprSide = (side: 'left' | 'right') => {
     setTimerNotice(null);
     if (!exprStartedAt) {
       setExprStartedAt({ date: getCurrentDateStr(), time: getCurrentTimeStr() });
     }
-    setExprRunning((r) => !r);
+    if (side === 'left') setExprLeftOn((on) => !on);
+    else setExprRightOn((on) => !on);
+  };
+
+  const stopExprTimer = () => {
+    setExprLeftOn(false);
+    setExprRightOn(false);
   };
 
   const resetExprTimer = () => {
-    setExprRunning(false);
+    stopExprTimer();
     setExprSec(0);
+    setExprLeftSec(0);
+    setExprRightSec(0);
     setExprQuickMl('');
     setExprStartedAt(null);
     setTimerNotice(null);
@@ -988,7 +1003,9 @@ export const BreastfeedingView: React.FC = () => {
   const saveExprTimerSession = async (copyToFormOnly = false) => {
     const parsedMl = exprQuickMl.trim() ? Math.max(0, Math.round(parseFloat(exprQuickMl) || 0)) : 0;
     if (exprSec <= 0 && parsedMl <= 0) return;
-    setExprRunning(false);
+    stopExprTimer();
+    const exprSide: BreastSide =
+      exprLeftSec > 0 && exprRightSec > 0 ? 'both' : exprLeftSec > 0 ? 'left' : exprRightSec > 0 ? 'right' : 'both';
 
     const totalMin = exprSec > 0 ? Math.max(1, Math.round(exprSec / 60)) : 0;
     const startDate = exprStartedAt?.date ?? getCurrentDateStr();
@@ -2152,28 +2169,38 @@ export const BreastfeedingView: React.FC = () => {
             })}
           </div>
         ) : (
-          <button
-            type="button"
-            aria-pressed={exprRunning}
-            onClick={() => {
-              if (!exprRunning && exprSec === 0) setExprMethod(breastfeedingSchedule.preferredMethod);
-              toggleExprTimer();
-            }}
-            className={`w-full h-[5.25rem] rounded-2xl border-2 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
-              exprRunning
-                ? 'bg-emerald-700 border-emerald-700 text-white'
-                : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
-            }`}
-          >
-            <span className="text-xs font-bold flex items-center gap-1">
-              {exprRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              {exprMethod === 'hand' ? 'Hand expression' : 'Pump'} · {formatSideLabel(exprSide).toLowerCase()}
-            </span>
-            <span className="text-2xl font-bold font-mono tabular-nums">{formatTimerClock(exprSec)}</span>
-            <span className="text-[0.6875rem] font-semibold opacity-90">
-              {exprRunning ? 'Tap to pause' : exprSec > 0 ? 'Tap to resume' : 'Tap to start'}
-            </span>
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            {(['left', 'right'] as const).map((side) => {
+              const isOn = side === 'left' ? exprLeftOn : exprRightOn;
+              const sec = side === 'left' ? exprLeftSec : exprRightSec;
+              const label = side === 'left' ? 'Left' : 'Right';
+              return (
+                <button
+                  key={side}
+                  type="button"
+                  aria-pressed={isOn}
+                  onClick={() => {
+                    if (!exprRunning && exprSec === 0) setExprMethod(breastfeedingSchedule.preferredMethod);
+                    toggleExprSide(side);
+                  }}
+                  className={`h-[5.25rem] rounded-2xl border-2 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                    isOn
+                      ? 'bg-emerald-700 border-emerald-700 text-white'
+                      : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
+                  }`}
+                >
+                  <span className="text-xs font-bold flex items-center gap-1">
+                    {isOn ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                    {label}
+                  </span>
+                  <span className="text-2xl font-bold font-mono tabular-nums">{formatTimerClock(sec)}</span>
+                  <span className="text-[0.6875rem] font-semibold opacity-90">
+                    {isOn ? 'Tap to pause' : sec > 0 ? 'Tap to resume' : 'Tap to start'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         )}
 
         <div className="flex items-center gap-2">
