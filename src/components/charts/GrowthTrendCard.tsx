@@ -116,7 +116,7 @@ export const GrowthTrendCard: React.FC<GrowthTrendCardProps> = ({
           <Icon className="w-4.5 h-4.5" />
         </span>
         <div className="min-w-0">
-          <h3 className="text-[15px] font-bold text-stone-900 dark:text-white">{title}</h3>
+          <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">{title}</h3>
           <p className="text-xs text-stone-500 dark:text-stone-400">{sub}</p>
         </div>
       </div>
@@ -136,11 +136,11 @@ export const GrowthTrendCard: React.FC<GrowthTrendCardProps> = ({
           >
             <div className="absolute top-0 bottom-0 left-1/2 w-0.5 -ml-px bg-stone-400 dark:bg-stone-500" />
             <div
-              className="absolute -top-1 h-[18px] w-1 -ml-0.5 rounded-sm bg-emerald-700 dark:bg-emerald-400"
+              className="absolute -top-1 h-[1.125rem] w-1 -ml-0.5 rounded-sm bg-emerald-700 dark:bg-emerald-400"
               style={{ left: `${markerPct}%` }}
             />
           </div>
-          <div className="flex justify-between font-mono text-[11px] text-stone-500 dark:text-stone-400">
+          <div className="flex justify-between font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">
             <span>0</span>
             <span>WHO median {trend.medianGain} g/day</span>
             <span>{barMax}</span>

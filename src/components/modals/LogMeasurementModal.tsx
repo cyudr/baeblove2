@@ -777,7 +777,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                             onChange={(e) => setWeightInput(e.target.value)}
                             className="w-full min-w-0 px-2.5 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
                           />
-                          <span className="absolute right-2 top-2.5 text-[11px] text-stone-400">lbs</span>
+                          <span className="absolute right-2 top-2.5 text-[0.6875rem] text-stone-400">lbs</span>
                         </div>
                         <div className="relative min-w-0">
                           <input
@@ -789,7 +789,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                             onChange={(e) => setWeightOzInput(e.target.value)}
                             className="w-full min-w-0 px-2.5 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
                           />
-                          <span className="absolute right-2 top-2.5 text-[11px] text-stone-400">oz</span>
+                          <span className="absolute right-2 top-2.5 text-[0.6875rem] text-stone-400">oz</span>
                         </div>
                       </div>
                     )}
@@ -906,7 +906,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                   <button
                     type="button"
                     onClick={onOpenFormulaModal}
-                    className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 hover:text-amber-950 dark:hover:text-amber-100 underline shrink-0"
+                    className="text-[0.6875rem] font-semibold text-amber-800 dark:text-amber-300 hover:text-amber-950 dark:hover:text-amber-100 underline shrink-0"
                   >
                     Change Source →
                   </button>

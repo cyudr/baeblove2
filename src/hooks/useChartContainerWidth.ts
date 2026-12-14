@@ -1,5 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react';
 import { APP_CONFIG } from '../appConfig';
+import { getDeviceScale } from '../utils/deviceScale';
 import type { DisplayZoomSettings } from '../types';
 
 /**
@@ -43,7 +44,7 @@ export function useChartContainerWidth(
  * Computes the effective chart figure scale factor from Overall & Figure zoom settings.
  */
 export function getFigureZoomScale(displayZoom: DisplayZoomSettings): number {
-  const raw = (displayZoom.overallPct * displayZoom.figurePct) / 10000;
+  const raw = ((displayZoom.overallPct * displayZoom.figurePct) / 10000) * getDeviceScale();
   return Math.max(
     APP_CONFIG.ui.zoom.effectiveFigureMinScale,
     Math.min(APP_CONFIG.ui.zoom.effectiveFigureMaxScale, raw)

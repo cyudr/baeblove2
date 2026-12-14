@@ -200,7 +200,7 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
 
         {/* 40-Week Progress Bar */}
         <div className="mt-4 pt-3 border-t border-stone-100 dark:border-stone-800">
-          <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 mb-1.5">
+          <div className="flex items-center justify-between text-[0.6875rem] text-stone-500 dark:text-stone-400 mb-1.5">
             <span>Conception</span>
             <span className="font-semibold text-stone-800 dark:text-stone-200">{Math.round((ga.weeks / 40) * 100)}% of pregnancy</span>
             <span>40 Weeks (Due Date)</span>
@@ -216,11 +216,11 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
           <div className="mt-3 pt-2.5 border-t border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500 dark:text-stone-400">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="font-medium text-stone-700 dark:text-stone-300">Calculation Method:</span>
-              <span className="bg-stone-100 dark:bg-stone-800 px-2 py-0.5 rounded text-stone-800 dark:text-stone-200 font-mono text-[11px]">
+              <span className="bg-stone-100 dark:bg-stone-800 px-2 py-0.5 rounded text-stone-800 dark:text-stone-200 font-mono text-[0.6875rem]">
                 {ga.methodUsed}
               </span>
               <span className="text-stone-300 dark:text-stone-600">·</span>
-              <span className="bg-stone-100 dark:bg-stone-800 px-2 py-0.5 rounded text-stone-800 dark:text-stone-200 font-mono text-[11px]">
+              <span className="bg-stone-100 dark:bg-stone-800 px-2 py-0.5 rounded text-stone-800 dark:text-stone-200 font-mono text-[0.6875rem]">
                 EFW Standard: {formulaSettings.fetalEfwFormula.toUpperCase()}
               </span>
             </div>
@@ -309,7 +309,7 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
 
             <div className="grid grid-cols-2 gap-3 w-full mt-4 pt-4 border-t border-amber-200/60 dark:border-amber-900/40 text-xs">
               <div className="p-2 bg-white/80 dark:bg-stone-800/80 rounded-xl border border-amber-100 dark:border-stone-700">
-                <span className="text-[10px] text-stone-500 dark:text-stone-400 block">Length</span>
+                <span className="text-[0.625rem] text-stone-500 dark:text-stone-400 block">Length</span>
                 <span className="font-semibold text-stone-900 dark:text-white">
                   {unitSystem === 'metric'
                     ? `${weekData.avgLengthCm} cm`
@@ -317,7 +317,7 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
                 </span>
               </div>
               <div className="p-2 bg-white/80 dark:bg-stone-800/80 rounded-xl border border-amber-100 dark:border-stone-700">
-                <span className="text-[10px] text-stone-500 dark:text-stone-400 block">Weight</span>
+                <span className="text-[0.625rem] text-stone-500 dark:text-stone-400 block">Weight</span>
                 <span className="font-semibold text-stone-900 dark:text-white">
                   {unitSystem === 'metric'
                     ? `${weekData.avgWeightGrams} g`
@@ -351,7 +351,7 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
               {weekData.maternalBodyNotes}
             </div>
 
-            <div className="p-3 bg-amber-50/60 dark:bg-amber-950/30 rounded-xl border border-amber-200/50 dark:border-amber-900/40 text-[11px] text-amber-950 dark:text-amber-200 flex items-start gap-2">
+            <div className="p-3 bg-amber-50/60 dark:bg-amber-950/30 rounded-xl border border-amber-200/50 dark:border-amber-900/40 text-[0.6875rem] text-amber-950 dark:text-amber-200 flex items-start gap-2">
               <Info className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
               <span>
                 Standard fetal weight estimates can vary naturally by ±10-15% without clinical concern.
@@ -372,7 +372,7 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
                     ACOG Recommendations for Week {selectedWeek}
                   </h4>
                 </div>
-                <span className="text-[10px] font-semibold text-stone-500 dark:text-stone-400">
+                <span className="text-[0.625rem] font-semibold text-stone-500 dark:text-stone-400">
                   Clinical Care Plan
                 </span>
               </div>
@@ -381,14 +381,14 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
                 <div className="p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-900/40">
                   <div className="flex items-center justify-between text-xs mb-1">
                     <span className="text-base">{recs.pillar1.emoji}</span>
-                    <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase">
+                    <span className="text-[0.625rem] font-bold text-emerald-800 dark:text-emerald-300 uppercase">
                       {recs.pillar1.tag}
                     </span>
                   </div>
                   <div className="text-xs font-bold text-emerald-950 dark:text-emerald-100 mb-0.5">
                     {recs.pillar1.title}
                   </div>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     {recs.pillar1.desc}
                   </p>
                 </div>
@@ -396,14 +396,14 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
                 <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-900/40">
                   <div className="flex items-center justify-between text-xs mb-1">
                     <span className="text-base">{recs.pillar2.emoji}</span>
-                    <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300 uppercase">
+                    <span className="text-[0.625rem] font-bold text-amber-800 dark:text-amber-300 uppercase">
                       {recs.pillar2.tag}
                     </span>
                   </div>
                   <div className="text-xs font-bold text-amber-950 dark:text-amber-100 mb-0.5">
                     {recs.pillar2.title}
                   </div>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     {recs.pillar2.desc}
                   </p>
                 </div>
@@ -411,14 +411,14 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
                 <div className="p-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-900/40">
                   <div className="flex items-center justify-between text-xs mb-1">
                     <span className="text-base">{recs.pillar3.emoji}</span>
-                    <span className="text-[10px] font-bold text-indigo-800 dark:text-indigo-300 uppercase">
+                    <span className="text-[0.625rem] font-bold text-indigo-800 dark:text-indigo-300 uppercase">
                       {recs.pillar3.tag}
                     </span>
                   </div>
                   <div className="text-xs font-bold text-indigo-950 dark:text-indigo-100 mb-0.5">
                     {recs.pillar3.title}
                   </div>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     {recs.pillar3.desc}
                   </p>
                 </div>
@@ -426,14 +426,14 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
                 <div className="p-3 rounded-xl bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/40">
                   <div className="flex items-center justify-between text-xs mb-1">
                     <span className="text-base">{recs.pillar4.emoji}</span>
-                    <span className="text-[10px] font-bold text-rose-800 dark:text-rose-300 uppercase">
+                    <span className="text-[0.625rem] font-bold text-rose-800 dark:text-rose-300 uppercase">
                       {recs.pillar4.tag}
                     </span>
                   </div>
                   <div className="text-xs font-bold text-rose-950 dark:text-rose-100 mb-0.5">
                     {recs.pillar4.title}
                   </div>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     {recs.pillar4.desc}
                   </p>
                 </div>
@@ -506,7 +506,7 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
           >
             <HeartPulse className="w-8 h-8 text-rose-600 dark:text-rose-400 group-hover:scale-110 transition-transform" />
             <span className="text-2xl font-black text-rose-900 dark:text-rose-100 mt-1">{kickCount}/10</span>
-            <span className="text-[10px] font-semibold text-rose-700 dark:text-rose-300 uppercase tracking-wider">
+            <span className="text-[0.625rem] font-semibold text-rose-700 dark:text-rose-300 uppercase tracking-wider">
               Tap for Kick
             </span>
           </button>
@@ -524,7 +524,7 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-stone-100 dark:border-stone-800 text-stone-400 dark:text-stone-500 text-[11px]">
+                  <tr className="border-b border-stone-100 dark:border-stone-800 text-stone-400 dark:text-stone-500 text-[0.6875rem]">
                     <th className="py-2">Date</th>
                     <th className="py-2">Start Time</th>
                     <th className="py-2">Duration</th>
@@ -533,7 +533,7 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
                     <th className="py-2 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-stone-100 dark:divide-stone-800 font-mono text-[11px] text-stone-700 dark:text-stone-300">
+                <tbody className="divide-y divide-stone-100 dark:divide-stone-800 font-mono text-[0.6875rem] text-stone-700 dark:text-stone-300">
                   {activeKickSessions.map((k) => (
                     <tr key={k.id}>
                       <td className="py-2">{k.date}</td>
@@ -544,7 +544,7 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
                       <td className="py-2 text-right">
                         <button
                           onClick={() => deleteKickSession(k.id)}
-                          className="text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 underline font-sans text-[11px]"
+                          className="text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 underline font-sans text-[0.6875rem]"
                         >
                           Delete
                         </button>

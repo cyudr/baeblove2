@@ -363,7 +363,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                 <button
                   type="button"
                   onClick={() => setExportFeedback(null)}
-                  className="text-[11px] font-bold opacity-75 hover:opacity-100 cursor-pointer shrink-0"
+                  className="text-[0.6875rem] font-bold opacity-75 hover:opacity-100 cursor-pointer shrink-0"
                 >
                   Dismiss
                 </button>
@@ -419,7 +419,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                               {p.name}
                             </span>
                             {isActive && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                              <span className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-emerald-700 dark:text-emerald-400">
                                 <Check className="w-3.5 h-3.5" />
                                 <span>Active</span>
                               </span>
@@ -916,7 +916,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-0.5">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 mr-1">
+                    <span className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400 mr-1">
                       Interval:
                     </span>
                     {APP_CONFIG.ui.autoRefresh.presetsMinutes.map((mins) => {
@@ -943,7 +943,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                   <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
                     <label
                       htmlFor="custom-auto-refresh-min"
-                      className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 whitespace-nowrap"
+                      className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400 whitespace-nowrap"
                     >
                       Custom:
                     </label>
@@ -966,7 +966,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                         aria-label="Custom auto-refresh interval in minutes"
                         className="w-16 px-2.5 py-1 text-xs font-bold text-stone-900 dark:text-white bg-transparent text-right tabular-nums focus:outline-none"
                       />
-                      <span className="pr-2.5 text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+                      <span className="pr-2.5 text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">
                         min
                       </span>
                     </div>
@@ -1003,7 +1003,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
 
                 {/* Quick Overall Presets */}
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 mr-1">
+                  <span className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400 mr-1">
                     Overall presets:
                   </span>
                   {APP_CONFIG.ui.zoom.presets.map((pct) => {
@@ -1063,7 +1063,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                           <div className="text-xs font-bold text-stone-900 dark:text-white">
                             {row.label}
                           </div>
-                          <div className="text-[11px] text-stone-500 dark:text-stone-400 leading-snug">
+                          <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-snug">
                             {row.hint}
                           </div>
                         </div>

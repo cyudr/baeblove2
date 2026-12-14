@@ -59,5 +59,11 @@ data in Supabase.
    Vercel and Express). Register new routes in `server.ts` too, so AI Studio previews work.
    Vercel caps request bodies at ~4.5 MB.
 6. **Must build:** `npm run lint` (tsc) and `npm run build` must pass.
-7. **Package manager:** the lockfile is `bun.lock`. Use `bun install` / `bun add`. If you
+7. **Sizes scale with the device.** `src/utils/deviceScale.ts` detects the device and
+   viewport and sets `--bae-device-scale`, which multiplies the root font size (tuned in
+   `APP_CONFIG.ui.viewport.deviceScale`). Write sizes in rem: Tailwind's scale
+   (`text-xs`, `p-4`, `w-64`) or `text-[0.6875rem]`, never `text-[11px]`/`h-[18px]`, or
+   they won't follow the device scale or the user's zoom. Chart heights go through
+   `getFigureZoomScale`. Device class is on `<html data-device="phone|tablet|laptop|desktop|wide">`.
+8. **Package manager:** the lockfile is `bun.lock`. Use `bun install` / `bun add`. If you
    must use npm, pass `--legacy-peer-deps` and don't commit `package-lock.json`.

@@ -147,16 +147,16 @@ export const GrowthSummaryTiles: React.FC<GrowthSummaryTilesProps> = ({
             type="button"
             onClick={() => onSelect(t.id)}
             aria-pressed={isSelected}
-            className={`text-left bg-white dark:bg-stone-900 rounded-2xl p-3.5 flex flex-col gap-1.5 min-h-[104px] min-w-0 transition-colors cursor-pointer ${
+            className={`text-left bg-white dark:bg-stone-900 rounded-2xl p-3.5 flex flex-col gap-1.5 min-h-[6.5rem] min-w-0 transition-colors cursor-pointer ${
               isSelected
                 ? 'border-2 border-emerald-600 dark:border-emerald-500'
                 : 'border border-stone-200 dark:border-stone-800 hover:border-stone-300 dark:hover:border-stone-700'
             }`}
           >
             <span className="flex items-center justify-between gap-1.5 w-full">
-              <span className="text-[13px] font-bold text-stone-700 dark:text-stone-200">{t.label}</span>
+              <span className="text-[0.8125rem] font-bold text-stone-700 dark:text-stone-200">{t.label}</span>
               {t.percentile !== null && (
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 whitespace-nowrap">
+                <span className="text-[0.6875rem] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 whitespace-nowrap">
                   {ordinal(t.percentile)} pct
                 </span>
               )}

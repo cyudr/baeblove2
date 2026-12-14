@@ -63,7 +63,7 @@ export const AttachedPrenatalHistoryModal: React.FC<AttachedPrenatalHistoryModal
                 <h3 className="text-base sm:text-lg font-bold text-stone-900 dark:text-white">
                   Prenatal & In-Womb Journey
                 </h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">
+                <span className="px-2 py-0.5 rounded-full text-[0.625rem] font-bold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">
                   Attached to {babyProfile.name}
                 </span>
               </div>
@@ -83,19 +83,19 @@ export const AttachedPrenatalHistoryModal: React.FC<AttachedPrenatalHistoryModal
         {/* Quick Highlights Bar */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 my-3 shrink-0">
           <div className="p-2.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-900/40">
-            <span className="text-[10px] text-stone-500 dark:text-stone-400 block">Est. Due Date</span>
+            <span className="text-[0.625rem] text-stone-500 dark:text-stone-400 block">Est. Due Date</span>
             <span className="text-xs font-bold text-stone-900 dark:text-white font-mono">{dueDate}</span>
           </div>
           <div className="p-2.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-900/40">
-            <span className="text-[10px] text-stone-500 dark:text-stone-400 block">Actual Delivery</span>
+            <span className="text-[0.625rem] text-stone-500 dark:text-stone-400 block">Actual Delivery</span>
             <span className="text-xs font-bold text-emerald-900 dark:text-emerald-300 font-mono">{babyProfile.dateOfEvent}</span>
           </div>
           <div className="p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/70 dark:border-stone-700/60">
-            <span className="text-[10px] text-stone-500 dark:text-stone-400 block">Ultrasound Scans</span>
+            <span className="text-[0.625rem] text-stone-500 dark:text-stone-400 block">Ultrasound Scans</span>
             <span className="text-xs font-bold text-stone-900 dark:text-white font-mono">{fetalMeasurements.length} Scans</span>
           </div>
           <div className="p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/70 dark:border-stone-700/60">
-            <span className="text-[10px] text-stone-500 dark:text-stone-400 block">In-Womb Kicks</span>
+            <span className="text-[0.625rem] text-stone-500 dark:text-stone-400 block">In-Womb Kicks</span>
             <span className="text-xs font-bold text-stone-900 dark:text-white font-mono">{totalKicks} Kicks</span>
           </div>
         </div>
@@ -164,7 +164,7 @@ export const AttachedPrenatalHistoryModal: React.FC<AttachedPrenatalHistoryModal
                   <div className="overflow-x-auto rounded-2xl border border-stone-200 dark:border-stone-800">
                     <table className="w-full text-left text-xs">
                       <thead>
-                        <tr className="bg-stone-50 dark:bg-stone-800 border-b border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400 font-semibold text-[11px]">
+                        <tr className="bg-stone-50 dark:bg-stone-800 border-b border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400 font-semibold text-[0.6875rem]">
                           <th className="py-2 px-3">Date</th>
                           <th className="py-2 px-3">Gestational Age</th>
                           <th className="py-2 px-3">Est. Weight (EFW)</th>
@@ -185,13 +185,13 @@ export const AttachedPrenatalHistoryModal: React.FC<AttachedPrenatalHistoryModal
                             <td className="py-2 px-3 text-emerald-800 dark:text-emerald-400 font-semibold">
                               {m.efwGrams ? UnitConverter.formatFetalWeight(m.efwGrams, unitSystem) : '—'}
                             </td>
-                            <td className="py-2 px-3 text-stone-600 dark:text-stone-400 text-[11px]">
+                            <td className="py-2 px-3 text-stone-600 dark:text-stone-400 text-[0.6875rem]">
                               {m.bpdMm ? `${m.bpdMm} mm` : '—'} / {m.hcMm ? `${m.hcMm} mm` : '—'}
                             </td>
-                            <td className="py-2 px-3 text-stone-600 dark:text-stone-400 text-[11px]">
+                            <td className="py-2 px-3 text-stone-600 dark:text-stone-400 text-[0.6875rem]">
                               {m.acMm ? `${m.acMm} mm` : '—'} / {m.flMm ? `${m.flMm} mm` : '—'}
                             </td>
-                            <td className="py-2 px-3 font-sans text-stone-500 dark:text-stone-400 text-[11px] break-words [overflow-wrap:anywhere]">
+                            <td className="py-2 px-3 font-sans text-stone-500 dark:text-stone-400 text-[0.6875rem] break-words [overflow-wrap:anywhere]">
                               {m.notes || m.scanLocation || 'Routine scan'}
                             </td>
                           </tr>
@@ -228,14 +228,14 @@ export const AttachedPrenatalHistoryModal: React.FC<AttachedPrenatalHistoryModal
                         <div>
                           <div className="font-semibold text-stone-900 dark:text-white flex items-center gap-1.5">
                             <span>{k.date}</span>
-                            <span className="text-stone-400 text-[11px]">at {k.startTime}</span>
+                            <span className="text-stone-400 text-[0.6875rem]">at {k.startTime}</span>
                           </div>
-                          <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                          <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                             Duration: {Math.floor(k.durationSeconds / 60)}m {k.durationSeconds % 60}s · {k.notes || 'Active fetal movements'}
                           </div>
                         </div>
                       </div>
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[10px] font-bold">
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[0.625rem] font-bold">
                         10 Kicks Counted ✓
                       </span>
                     </div>
@@ -262,13 +262,13 @@ export const AttachedPrenatalHistoryModal: React.FC<AttachedPrenatalHistoryModal
                       key={n.id}
                       className="p-4 rounded-2xl border border-amber-200/80 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/20 text-xs space-y-1.5"
                     >
-                      <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
+                      <div className="flex items-center justify-between text-[0.6875rem] text-stone-500 dark:text-stone-400">
                         <div className="flex items-center gap-2">
                           <span className="text-base">{n.emoji || '💌'}</span>
                           <span className="font-bold text-stone-900 dark:text-white">{n.stageLabel}</span>
                           <span>· By {n.author}</span>
                         </div>
-                        <span className="font-mono text-[10px]">{n.date}</span>
+                        <span className="font-mono text-[0.625rem]">{n.date}</span>
                       </div>
                       <p className="text-stone-800 dark:text-stone-200 font-serif italic text-xs leading-relaxed">
                         "{n.content}"

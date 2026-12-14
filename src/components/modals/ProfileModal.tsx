@@ -166,7 +166,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   : 'Add Child or Pregnancy'}
               </h3>
               {editingProfile && editingProfile.type === 'baby' && (
-                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-0.5">
                   Updates automatically sync birth baseline stats and growth ages.
                 </p>
               )}
@@ -189,7 +189,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     <div>
                       <div className="text-xs font-bold text-stone-900 dark:text-white">Baby has arrived?</div>
-                      <div className="text-[11px] text-stone-500 dark:text-stone-400">Celebrate birth &amp; transition to babyhood</div>
+                      <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">Celebrate birth &amp; transition to babyhood</div>
                     </div>
                   </div>
                   <button
@@ -209,7 +209,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     <History className="w-4 h-4 text-amber-700 dark:text-amber-400" />
                     <div>
                       <div className="text-xs font-bold text-stone-900 dark:text-white">Attached Prenatal Journey</div>
-                      <div className="text-[11px] text-stone-500 dark:text-stone-400">In-womb ultrasounds &amp; kicks preserved</div>
+                      <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">In-womb ultrasounds &amp; kicks preserved</div>
                     </div>
                   </div>
                   <button
@@ -244,7 +244,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     <Baby className="w-5 h-5 text-emerald-700 dark:text-emerald-400 mt-0.5 shrink-0" />
                     <div>
                       <div className="text-xs font-semibold">Baby / Toddler</div>
-                      <div className="text-[11px] text-stone-500 dark:text-stone-400">Track 0–36+ months</div>
+                      <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">Track 0–36+ months</div>
                     </div>
                   </button>
 
@@ -260,7 +260,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     <HeartPulse className="w-5 h-5 text-amber-700 dark:text-amber-400 mt-0.5 shrink-0" />
                     <div>
                       <div className="text-xs font-semibold">Pregnancy</div>
-                      <div className="text-[11px] text-stone-500 dark:text-stone-400">Track 4–40 weeks</div>
+                      <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">Track 4–40 weeks</div>
                     </div>
                   </button>
                 </div>
@@ -330,7 +330,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             {type === 'baby' ? (
               <div className="grid grid-cols-3 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-medium text-stone-700 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-medium text-stone-700 dark:text-stone-300 mb-1">
                     Birth Weight (kg)
                   </label>
                   <input
@@ -344,7 +344,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-stone-700 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-medium text-stone-700 dark:text-stone-300 mb-1">
                     Birth Length (cm)
                   </label>
                   <input
@@ -358,7 +358,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-stone-700 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-medium text-stone-700 dark:text-stone-300 mb-1">
                     Birth Head (cm)
                   </label>
                   <input
@@ -425,7 +425,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     <div className="text-xs font-bold text-rose-800 dark:text-rose-400">
                       Delete Profile
                     </div>
-                    <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                    <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                       Requires security password verification
                     </div>
                   </div>

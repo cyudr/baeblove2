@@ -34,14 +34,14 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex flex-col items-center justify-center flex-1 h-full min-h-[44px] transition-colors ${
+              className={`flex flex-col items-center justify-center flex-1 h-full min-h-[2.75rem] transition-colors ${
                 isActive
                   ? 'text-stone-900 dark:text-white font-semibold'
                   : 'text-stone-600 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-200'
               }`}
             >
               <Icon className={`w-5 h-5 ${isActive ? 'text-stone-900 dark:text-white' : 'text-stone-600 dark:text-stone-400'}`} />
-              <span className="text-[10px] mt-1 tracking-tight">{tab.label}</span>
+              <span className="text-[0.625rem] mt-1 tracking-tight">{tab.label}</span>
             </button>
           );
         })}
