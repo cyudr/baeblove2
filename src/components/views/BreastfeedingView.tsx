@@ -1401,16 +1401,6 @@ export const BreastfeedingView: React.FC = () => {
   const [sessionFilter, setSessionFilter] = useState<SessionFilterMode>('all');
   const [confirmDeleteSessionId, setConfirmDeleteSessionId] = useState<string | null>(null);
 
-  const filteredSessions = useMemo(() => {
-    return activeBreastfeedingSessions.filter((s) => {
-      if (sessionFilter === 'all') return true;
-      if (sessionFilter === 'expression') return s.sessionType === 'expression';
-      if (sessionFilter === 'latch') return s.sessionType === 'latch';
-      if (sessionFilter === 'pump') return s.sessionType === 'expression' && s.method !== 'hand';
-      if (sessionFilter === 'hand') return s.sessionType === 'expression' && s.method === 'hand';
-      return true;
-    });
-  }, [activeBreastfeedingSessions, sessionFilter]);
 
   // =========================================================================
   // Modals: Schedule Config & CDC/AAP Storage Freshness Guide
@@ -1552,82 +1542,29 @@ export const BreastfeedingView: React.FC = () => {
     }
   };
 
-  // Day-grouped session log
-  const [visibleLogDays, setVisibleLogDays] = useState<number>(
-    APP_CONFIG.breastfeeding.logInitialDays
+  // History list (Growth-tab style): caregiver filter on top of the type filter, newest first
+  const [historyLoggerFilter, setHistoryLoggerFilter] = useState<string>('all');
+  const [isSessionTableExpanded, setIsSessionTableExpanded] = useState<boolean>(false);
+  const loggerFilteredSessions = useMemo(
+    () =>
+      historyLoggerFilter === 'all'
+        ? activeBreastfeedingSessions
+        : activeBreastfeedingSessions.filter((s) => (s.loggedBy || '').trim() === historyLoggerFilter),
+    [activeBreastfeedingSessions, historyLoggerFilter]
   );
-  const [openSessionId, setOpenSessionId] = useState<string | null>(null);
+  const historySessions = useMemo(
+    () =>
+      loggerFilteredSessions.filter((s) => {
+        if (sessionFilter === 'all') return true;
+        if (sessionFilter === 'expression') return s.sessionType === 'expression';
+        if (sessionFilter === 'latch') return s.sessionType === 'latch';
+        if (sessionFilter === 'pump') return s.sessionType === 'expression' && s.method !== 'hand';
+        return s.sessionType === 'expression' && s.method === 'hand';
+      }),
+    [loggerFilteredSessions, sessionFilter]
+  );
 
-  const sessionLogDays = useMemo(() => {
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(
-      yesterday.getDate()
-    ).padStart(2, '0')}`;
-    const map = new Map<string, BreastfeedingSession[]>();
-    for (const s of filteredSessions) {
-      const list = map.get(s.date) ?? [];
-      list.push(s);
-      map.set(s.date, list);
-    }
-    return Array.from(map.entries())
-      .sort((a, b) => b[0].localeCompare(a[0]))
-      .map(([date, rows]) => {
-        const sorted = [...rows].sort((a, b) => (b.time || '').localeCompare(a.time || ''));
-        let ml = 0;
-        let exprN = 0;
-        let latchMin = 0;
-        let latchN = 0;
-        for (const r of sorted) {
-          if (r.sessionType === 'expression') {
-            exprN += 1;
-            ml += r.volumeMl ?? 0;
-          } else {
-            latchN += 1;
-            latchMin += r.durationMin || 0;
-          }
-        }
-        const parts: string[] = [];
-        if (exprN > 0) parts.push(`${ml} mL · ${exprN} expr`);
-        if (latchN > 0) parts.push(`latch ${latchMin}m`);
-        const label = new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
-          month: 'short',
-          day: 'numeric',
-        });
-        const title = date === todayStr ? `Today · ${label}` : date === yStr ? `Yesterday · ${label}` : label;
-        return { date, title, totals: parts.join(' · '), rows: sorted };
-      });
-  }, [filteredSessions, todayStr]);
 
-  const describeSession = (s: BreastfeedingSession) => {
-    if (s.sessionType === 'expression') {
-      const vol = s.volumeMl !== undefined && s.volumeMl > 0 ? `${s.volumeMl} mL` : null;
-      const split =
-        s.leftVolumeMl !== undefined || s.rightVolumeMl !== undefined
-          ? `L ${s.leftVolumeMl ?? 0} / R ${s.rightVolumeMl ?? 0}`
-          : null;
-      const main = [vol, split].filter(Boolean).join(' · ') || `${s.durationMin}m`;
-      const sub = [
-        s.durationMin > 0 ? `${s.durationMin} min` : null,
-        s.storageLocation === 'fed-fresh'
-          ? 'Fed fresh'
-          : s.storageLocation
-            ? `to ${formatStorageLocationLabel(s.storageLocation)}`
-            : null,
-        s.loggedBy ? `by ${s.loggedBy}` : null,
-      ]
-        .filter(Boolean)
-        .join(' · ');
-      return { main, sub, tag: s.method === 'hand' ? 'Hand' : 'Pump' };
-    }
-    const split =
-      s.leftDurationMin !== undefined || s.rightDurationMin !== undefined
-        ? `L ${s.leftDurationMin ?? 0} / R ${s.rightDurationMin ?? 0}`
-        : null;
-    const main = [`${s.durationMin} min`, split].filter(Boolean).join(' · ');
-    const sub = [formatSideLabel(s.side), s.loggedBy ? `by ${s.loggedBy}` : null].filter(Boolean).join(' · ');
-    return { main, sub, tag: 'Latch' };
-  };
 
   return (
     <div className="space-y-3">
@@ -3202,141 +3139,198 @@ export const BreastfeedingView: React.FC = () => {
         schedule={breastfeedingSchedule}
       />
 
-      {/* Log: sessions grouped by day with day totals */}
-      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs p-4 space-y-2.5 transition-colors">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-stone-900 dark:text-white">Log</h3>
-          <span className="text-xs text-stone-500 dark:text-stone-400">
-            {filteredSessions.length} {filteredSessions.length === 1 ? 'session' : 'sessions'}
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter log">
-          {(
-            [
-              { key: 'all', label: 'All' },
-              { key: 'pump', label: 'Pump' },
-              { key: 'hand', label: 'Hand' },
-              { key: 'latch', label: 'Latch' },
-            ] as const
-          ).map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              aria-pressed={sessionFilter === f.key}
-              onClick={() => setSessionFilter(f.key)}
-              className={`h-8 px-3 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
-                sessionFilter === f.key
-                  ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900 border-stone-900 dark:border-white'
-                  : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+      {/* History: one list like the Growth tab, newest first, folded to the latest few */}
+      {(() => {
+        const countFor = (k: 'all' | 'pump' | 'hand' | 'latch') =>
+          loggerFilteredSessions.filter((s) =>
+            k === 'all'
+              ? true
+              : k === 'latch'
+                ? s.sessionType === 'latch'
+                : s.sessionType === 'expression' && (k === 'hand' ? s.method === 'hand' : s.method !== 'hand')
+          ).length;
+        const filters = (
+          [
+            { id: 'all', label: 'All' },
+            { id: 'pump', label: 'Pump' },
+            { id: 'hand', label: 'Hand' },
+            { id: 'latch', label: 'Latch' },
+          ] as const
+        ).map((f) => ({ ...f, count: countFor(f.id) }));
+        const total = historySessions.length;
+        const canExpand = total > foldedLogLimit;
+        return (
+          <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+            <div className="px-4 pt-4 pb-3 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[15px] font-bold text-stone-900 dark:text-white">History</h3>
+                {availableLoggers.length > 1 && (
+                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs">
+                    <Filter className="w-3.5 h-3.5 text-stone-400" />
+                    <select
+                      aria-label="Filter sessions by caregiver"
+                      value={historyLoggerFilter}
+                      onChange={(e) => {
+                        setHistoryLoggerFilter(e.target.value);
+                        setIsSessionTableExpanded(false);
+                      }}
+                      className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer max-w-[9rem]"
+                    >
+                      <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
+                        All caregivers
+                      </option>
+                      {availableLoggers.map((n) => (
+                        <option key={n} value={n} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+              <div role="group" aria-label="Filter history" className="grid grid-cols-4 gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl">
+                {filters.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    aria-pressed={sessionFilter === f.id}
+                    onClick={() => {
+                      setSessionFilter(f.id);
+                      setIsSessionTableExpanded(false);
+                    }}
+                    className={`py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
+                      sessionFilter === f.id
+                        ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                        : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {f.label} <span className="font-mono font-semibold opacity-70">{f.count}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
 
-        {sessionLogDays.length === 0 ? (
-          <div className="py-8 text-center text-xs text-stone-500 dark:text-stone-400">
-            No sessions logged yet. Use Log pump, Log latch or the live timer above.
-          </div>
-        ) : (
-          <div>
-            {sessionLogDays.slice(0, visibleLogDays).map((day) => (
-              <div key={day.date}>
-                <div className="flex items-baseline justify-between gap-2 pt-2.5 pb-1 border-b border-stone-200 dark:border-stone-700">
-                  <span className="text-xs font-extrabold text-stone-900 dark:text-white whitespace-nowrap">{day.title}</span>
-                  <span className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 truncate">
-                    {day.totals}
-                  </span>
-                </div>
-                {day.rows.map((s) => {
-                  const isOpen = openSessionId === s.id;
-                  const d = describeSession(s);
-                  const tagClass =
-                    d.tag === 'Latch'
-                      ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
-                      : d.tag === 'Hand'
-                        ? 'bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300'
-                        : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300';
+            {total === 0 ? (
+              <div className="px-6 pb-8 pt-4 text-center text-xs text-stone-500 dark:text-stone-400">
+                {sessionFilter === 'latch'
+                  ? 'No latch sessions logged yet.'
+                  : sessionFilter === 'all'
+                    ? 'Nothing logged yet. Use Log pump, Log latch or the live timer above.'
+                    : 'No expression sessions of this kind logged yet.'}
+              </div>
+            ) : (
+              <ul className="divide-y divide-stone-100 dark:divide-stone-800 border-t border-stone-100 dark:border-stone-800">
+                {(isSessionTableExpanded ? historySessions : historySessions.slice(0, foldedLogLimit)).map((s) => {
+                  const isLatch = s.sessionType === 'latch';
+                  const isHand = !isLatch && s.method === 'hand';
+                  const marker = isLatch ? 'bg-amber-500' : isHand ? 'bg-sky-500' : 'bg-emerald-500';
+                  const typeLabel = isLatch ? 'Latch' : isHand ? 'Hand' : 'Pump';
+                  const typeClass = isLatch
+                    ? 'text-amber-800 dark:text-amber-300'
+                    : isHand
+                      ? 'text-sky-800 dark:text-sky-300'
+                      : 'text-emerald-800 dark:text-emerald-300';
+                  const mainValue = isLatch
+                    ? `${s.durationMin} min`
+                    : s.volumeMl !== undefined && s.volumeMl > 0
+                      ? `${s.volumeMl} mL`
+                      : s.durationMin > 0
+                        ? `${s.durationMin} min`
+                        : '—';
+                  const split = isLatch
+                    ? s.leftDurationMin !== undefined || s.rightDurationMin !== undefined
+                      ? `L ${s.leftDurationMin ?? 0} · R ${s.rightDurationMin ?? 0}`
+                      : formatSideLabel(s.side)
+                    : s.leftVolumeMl !== undefined || s.rightVolumeMl !== undefined
+                      ? `L ${s.leftVolumeMl ?? 0} · R ${s.rightVolumeMl ?? 0}`
+                      : s.volumeMl && s.durationMin > 0
+                        ? `${s.durationMin} min`
+                        : '';
+                  const detail = [
+                    !isLatch && s.storageLocation
+                      ? s.storageLocation === 'fed-fresh'
+                        ? 'Fed fresh'
+                        : formatStorageLocationLabel(s.storageLocation)
+                      : null,
+                    s.comfortLevel && s.comfortLevel !== 'comfortable' ? formatComfortLabel(s.comfortLevel) : null,
+                  ].filter(Boolean);
                   return (
-                    <div key={s.id} className="border-b border-stone-100 dark:border-stone-800">
-                      <button
-                        type="button"
-                        onClick={() => setOpenSessionId(isOpen ? null : s.id)}
-                        aria-expanded={isOpen}
-                        className={`w-full text-left py-2 px-0.5 flex items-center gap-2.5 min-h-[48px] cursor-pointer ${
-                          isOpen ? 'bg-stone-50 dark:bg-stone-800/50' : ''
-                        }`}
-                      >
-                        <span className="w-11 shrink-0 text-[13px] font-bold font-mono tabular-nums text-stone-900 dark:text-white">
-                          {s.time ? s.time.slice(0, 5) : '—'}
-                        </span>
-                        <span className="flex-1 min-w-0">
-                          <span className="block text-[13px] text-stone-900 dark:text-stone-100 truncate">{d.main}</span>
-                          {d.sub && (
-                            <span className="block text-[11px] text-stone-500 dark:text-stone-400 truncate">{d.sub}</span>
+                    <li key={s.id} className="px-4 py-3 flex items-start gap-3">
+                      <span className={`mt-1.5 w-2.5 h-2.5 rounded-sm shrink-0 ${marker}`} aria-hidden="true" />
+                      <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                        <div className="flex flex-wrap items-baseline gap-x-1.5">
+                          <span className="font-mono text-[13px] font-bold text-stone-900 dark:text-white">{s.date}</span>
+                          {s.time && (
+                            <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">{s.time.slice(0, 5)}</span>
                           )}
-                        </span>
-                        <span className={`shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-full ${tagClass}`}>{d.tag}</span>
-                      </button>
-                      {isOpen && (
-                        <div className="pb-2.5 pl-[52px] flex flex-wrap items-center gap-1.5">
-                          {(s.notes || s.comfortLevel) && (
-                            <span className="text-[11px] text-stone-500 dark:text-stone-400 w-full break-words">
-                              {[s.comfortLevel ? formatComfortLabel(s.comfortLevel) : null, s.notes || null]
-                                .filter(Boolean)
-                                .join(' · ')}
-                            </span>
-                          )}
+                          <span className={`text-[11px] font-semibold ${typeClass}`}>{typeLabel}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
+                          <span className="truncate">
+                            {[s.loggedBy || null, ...detail].filter(Boolean).join(' · ') || 'Session'}
+                          </span>
+                          {s.notes && <RemarkTooltipCell remark={s.notes} label="Notes" />}
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-end gap-0.5 shrink-0 text-right">
+                        <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">{mainValue}</span>
+                        {split && <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">{split}</span>}
+                      </div>
+                      <div className="flex items-center shrink-0 -mr-1.5">
+                        <button
+                          type="button"
+                          onClick={() => runWithEditAuth(() => loadSessionIntoForm(s))}
+                          className="p-2 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                          title="Edit session"
+                          aria-label={`Edit ${typeLabel.toLowerCase()} session ${s.date} ${s.time || ''}`}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        {confirmDeleteSessionId === s.id ? (
                           <button
                             type="button"
-                            onClick={() => runWithEditAuth(() => loadSessionIntoForm(s))}
-                            className="h-9 px-3.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-stone-800 dark:text-stone-200 flex items-center gap-1.5 cursor-pointer"
+                            onClick={() => {
+                              setConfirmDeleteSessionId(null);
+                              void deleteBreastfeedingSession(s.id);
+                            }}
+                            className="px-2 py-1 text-[10px] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
                           >
-                            {!isEditUnlocked && <Lock className="w-3 h-3" />}
-                            <Pencil className="w-3.5 h-3.5" />
-                            Edit
+                            Confirm
                           </button>
-                          {confirmDeleteSessionId === s.id ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setConfirmDeleteSessionId(null);
-                                void deleteBreastfeedingSession(s.id);
-                              }}
-                              className="h-9 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-bold text-white cursor-pointer"
-                            >
-                              Confirm delete
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteSessionId(s.id)}
-                              className="h-9 px-3.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 text-xs font-bold text-rose-700 dark:text-rose-300 flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              Delete
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteSessionId(s.id)}
+                            className="p-2 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                            title="Delete session"
+                            aria-label={`Delete ${typeLabel.toLowerCase()} session ${s.date} ${s.time || ''}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </li>
                   );
                 })}
-              </div>
-            ))}
-            {sessionLogDays.length > visibleLogDays && (
+              </ul>
+            )}
+
+            {canExpand && (
               <button
                 type="button"
-                onClick={() => setVisibleLogDays((n) => n + APP_CONFIG.breastfeeding.logDaysStep)}
-                className="mt-2.5 w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-bold text-emerald-700 dark:text-emerald-400 cursor-pointer"
+                onClick={() => setIsSessionTableExpanded((prev) => !prev)}
+                aria-expanded={isSessionTableExpanded}
+                className="w-full px-5 py-3 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
-                Show earlier days ({sessionLogDays.length - visibleLogDays} more)
+                <span>{isSessionTableExpanded ? `Show latest ${foldedLogLimit}` : `Show all ${total}`}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${isSessionTableExpanded ? 'rotate-180' : ''}`}
+                />
               </button>
             )}
           </div>
-        )}
-      </div>
+        );
+      })()}
 
       {/* Expression Schedule Configuration Modal */}
       {isScheduleModalOpen && (

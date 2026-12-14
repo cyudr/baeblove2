@@ -394,9 +394,6 @@ export const APP_CONFIG = {
     /** Nursing quick-log sheet stepper sizes (mL per tap for volumes, minutes per tap for latch sides). */
     quickStepMl: 10,
     quickStepMin: 1,
-    /** Nursing Log list: days shown at first, and days added per "Show earlier days" tap. */
-    logInitialDays: 2,
-    logDaysStep: 5,
     /** Default caregiver label for Nursing tab sessions, stash batches, and movements. */
     defaultLoggedBy: 'Mum' as string,
     /** Standardized milk storage container types & short codes used for default `type_time` batch labels. */
