@@ -3504,7 +3504,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
               {totalMl}{' '}
               <span className="text-base font-bold font-sans text-stone-400">mL</span>
             </div>
-            <div className="flex items-baseline gap-2.5 text-xs font-mono tabular-nums text-stone-500 dark:text-stone-400">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-xs font-mono tabular-nums text-stone-500 dark:text-stone-400">
               {targetMl !== null && targetMl > 0 && (
                 <span>
                   Rec.{' '}
@@ -3514,6 +3514,11 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
               {milkTargetProgressPct !== null && (
                 <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                   {milkTargetProgressPct}%
+                </span>
+              )}
+              {milkTargets.targetMinMl && milkTargets.targetMaxMl && (
+                <span className="text-[11px]">
+                  Range {milkTargets.targetMinMl}–{milkTargets.targetMaxMl} mL
                 </span>
               )}
             </div>
@@ -3757,11 +3762,6 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                 </span>
               )}
             </div>
-            {milkTargets.targetMinMl && milkTargets.targetMaxMl && (
-              <span>
-                Range {milkTargets.targetMinMl}–{milkTargets.targetMaxMl} mL
-              </span>
-            )}
           </div>
         </div>
       </div>
