@@ -1881,7 +1881,7 @@ export const BreastfeedingView: React.FC = () => {
               </div>
             )}
 
-            <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2">
               {(sessionType === 'expression'
                 ? ([
                     { key: 'L', label: 'Left', value: formLeftVolMl, set: handleLeftVolChange, unit: 'mL', step: APP_CONFIG.breastfeeding.quickStepMl },
@@ -1892,23 +1892,23 @@ export const BreastfeedingView: React.FC = () => {
                     { key: 'R', label: 'Right', value: formRightDurMin, set: handleRightDurChange, unit: 'min', step: APP_CONFIG.breastfeeding.quickStepMin },
                   ] as const)
               ).map((f) => (
-                <div key={f.key} className="flex items-center gap-2">
-                  <span
-                    className={`w-12 text-xs font-bold ${
+                <div key={f.key} className="min-w-0">
+                  <div
+                    className={`text-[11px] font-bold mb-1 ${
                       sessionType === 'expression' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
                     }`}
                   >
-                    {f.label}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => f.set(stepNumeric(f.value, -f.step))}
-                    aria-label={`Less ${f.label}`}
-                    className="w-11 h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
-                  >
-                    <Minus className="w-4 h-4" />
-                  </button>
-                  <div className="flex-1 min-w-0 relative">
+                    {f.label} ({f.unit})
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => f.set(stepNumeric(f.value, -f.step))}
+                      aria-label={`Less ${f.label}`}
+                      className="w-10 h-11 shrink-0 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
+                    >
+                      <Minus className="w-4 h-4" />
+                    </button>
                     <input
                       type="number"
                       inputMode="numeric"
@@ -1918,18 +1918,17 @@ export const BreastfeedingView: React.FC = () => {
                       onChange={(e) => f.set(e.target.value)}
                       placeholder="0"
                       aria-label={`${f.label} ${f.unit}`}
-                      className="w-full h-11 text-center text-xl font-bold font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500 pr-9"
+                      className="flex-1 min-w-0 w-full h-11 px-1 text-center text-lg font-bold font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400">{f.unit}</span>
+                    <button
+                      type="button"
+                      onClick={() => f.set(stepNumeric(f.value, f.step))}
+                      aria-label={`More ${f.label}`}
+                      className="w-10 h-11 shrink-0 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => f.set(stepNumeric(f.value, f.step))}
-                    aria-label={`More ${f.label}`}
-                    className="w-11 h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </button>
                 </div>
               ))}
             </div>
