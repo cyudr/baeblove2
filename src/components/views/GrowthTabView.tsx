@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
@@ -25,7 +25,13 @@ import {
 } from '../../utils/growthSmoothing';
 import { InteractiveGrowthChart } from '../charts/InteractiveGrowthChart';
 import { FetalBiometricsChart } from '../charts/FetalBiometricsChart';
-import { GrowthSecondaryCharts } from '../charts/GrowthSecondaryCharts';
+import {
+  GrowthSecondaryCharts,
+  MiniBmiCard,
+  MiniTemperatureCard,
+} from '../charts/GrowthSecondaryCharts';
+import { GrowthSummaryTiles, GrowthTileMetric } from '../charts/GrowthSummaryTiles';
+import { GrowthTrendCard } from '../charts/GrowthTrendCard';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { AskGeminiModal } from '../modals/AskGeminiModal';
 import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
@@ -47,7 +53,14 @@ import {
   AlertTriangle,
   Baby,
   HeartPulse,
+  Stethoscope,
 } from 'lucide-react';
+
+type HistoryFilter = 'all' | 'daily' | 'visits';
+
+type HistoryRow =
+  | { kind: 'daily'; key: string; sortKey: string; row: GrowthRecord }
+  | { kind: 'visit'; key: string; sortKey: string; m: BabyMeasurement };
 
 function formatDateTime(iso: string): string {
   const d = new Date(iso);
@@ -111,7 +124,18 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     deleteFetalMeasurement,
     activeGrowthFormulaConfig,
     isEditUnlocked,
+    theme,
   } = useApp();
+  const isDark = theme === 'dark';
+  const isBaby = activeProfile?.type === 'baby';
+
+  // Redesigned baby layout: tiles pick the chart metric; one Log menu; merged history list
+  const [chartMetric, setChartMetric] = useState<GrowthTileMetric>('weight');
+  const [isLogMenuOpen, setIsLogMenuOpen] = useState(false);
+  const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all');
+  const [isHistoryExpanded, setIsHistoryExpanded] = useState(false);
+  const logFormRef = useRef<HTMLFormElement | null>(null);
+  const logMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [loggerFilter, setLoggerFilter] = useState<string>('all');
 
@@ -146,7 +170,36 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     setLoggerFilter('all');
     setIsClinicalLogsExpanded(false);
     setIsDailyGrowthExpanded(false);
+    setIsHistoryExpanded(false);
+    setHistoryFilter('all');
   }, [activeProfile?.id]);
+
+  // Close the Log menu on outside tap or Escape
+  useEffect(() => {
+    if (!isLogMenuOpen) return;
+    const onPointer = (e: PointerEvent) => {
+      if (logMenuRef.current && !logMenuRef.current.contains(e.target as Node)) {
+        setIsLogMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsLogMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [isLogMenuOpen]);
+
+  const openDailyLogForm = () => {
+    setIsLogMenuOpen(false);
+    setIsLogCardExpanded(true);
+    window.requestAnimationFrame(() => {
+      logFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
 
   useEffect(() => {
     if (!initialEditRecord) return;
@@ -222,6 +275,34 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     () =>
       isDailyGrowthExpanded ? filteredGrowth : filteredGrowth.slice(0, foldedLogLimit),
     [filteredGrowth, isDailyGrowthExpanded, foldedLogLimit]
+  );
+
+  // Daily growth rows and pediatrician visits in one newest-first list (baby profiles)
+  const historyRows = useMemo<HistoryRow[]>(() => {
+    if (!isBaby) return [];
+    const rows: HistoryRow[] = [];
+    if (historyFilter !== 'visits') {
+      for (const row of filteredGrowth) {
+        const time = row.time ? row.time.slice(0, 5) : (row.created_at ?? '').slice(11, 16);
+        rows.push({
+          kind: 'daily',
+          key: `g-${row.id}`,
+          sortKey: `${getGrowthRecordDate(row)}T${time || '00:00'}`,
+          row,
+        });
+      }
+    }
+    if (historyFilter !== 'daily') {
+      for (const m of activeBabyMeasurements) {
+        rows.push({ kind: 'visit', key: `v-${m.id}`, sortKey: `${(m.date ?? '').slice(0, 10)}T00:00`, m });
+      }
+    }
+    return rows.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+  }, [isBaby, historyFilter, filteredGrowth, activeBabyMeasurements]);
+
+  const visibleHistoryRows = useMemo(
+    () => (isHistoryExpanded ? historyRows : historyRows.slice(0, foldedLogLimit)),
+    [historyRows, isHistoryExpanded, foldedLogLimit]
   );
 
   const growthInsights = useMemo(
@@ -376,7 +457,13 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     setGrowthError(null);
     setRetrieveNotice(null);
     setIsLogCardExpanded(true);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.requestAnimationFrame(() => {
+      if (logFormRef.current) {
+        logFormRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
   };
 
   const requestEditGrowth = (row: GrowthRecord) => {
@@ -451,6 +538,87 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
 
   return (
     <div className="space-y-3">
+      {/* Compact header with one Log menu (baby profiles) */}
+      {isBaby && activeProfile && (
+        <div className="flex items-center gap-2.5 px-1 pt-1">
+          <div className="min-w-0">
+            <h2 className="text-2xl font-extrabold tracking-tight text-stone-900 dark:text-white">Growth</h2>
+            <p className="text-[13px] text-stone-500 dark:text-stone-400 break-words">
+              {activeProfile.name}
+              {(() => {
+                const age = formatAgeFromBirthDate(activeProfile.dateOfEvent, getCurrentDateStr());
+                return age ? ` · ${age}` : '';
+              })()}
+              {' · WHO '}
+              {activeProfile.gender === 'boy' ? 'boys' : 'girls'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsAskGeminiOpen(true)}
+            aria-label="Ask Gemini about growth"
+            title="Ask Gemini"
+            className="ml-auto w-11 h-11 rounded-full border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-emerald-700 dark:text-emerald-300 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+          >
+            <Sparkles className="w-4.5 h-4.5" />
+          </button>
+          <div ref={logMenuRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsLogMenuOpen((prev) => !prev)}
+              aria-expanded={isLogMenuOpen}
+              aria-haspopup="menu"
+              className="h-11 px-4 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Log</span>
+            </button>
+            {isLogMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] z-30 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-2xl shadow-xl p-1.5 flex flex-col gap-0.5"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={openDailyLogForm}
+                  className="text-left rounded-xl p-2.5 flex items-center gap-3 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                >
+                  <span className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                    <Scale className="w-5 h-5" />
+                  </span>
+                  <span className="flex flex-col min-w-0">
+                    <span className="text-sm font-bold text-stone-900 dark:text-white">Daily weigh-in</span>
+                    <span className="text-xs text-stone-500 dark:text-stone-400">Weight, length, temperature at home</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsLogMenuOpen(false);
+                    onOpenLogModal();
+                  }}
+                  className="text-left rounded-xl p-2.5 flex items-center gap-3 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                >
+                  <span className="w-10 h-10 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 flex items-center justify-center shrink-0">
+                    <Stethoscope className="w-5 h-5" />
+                  </span>
+                  <span className="flex flex-col min-w-0">
+                    <span className="text-sm font-bold text-stone-900 dark:text-white">Pediatrician visit</span>
+                    <span className="text-xs text-stone-500 dark:text-stone-400">
+                      Clinic weight, length, head. Shown in black, not smoothed
+                    </span>
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {!isBaby && (
+<>
       {/* Header Card */}
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 md:p-6 shadow-xs space-y-4 transition-colors">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -503,14 +671,18 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           </div>
         </div>
       </div>
+</>
+      )}
 
       {/* Record / Edit Daily Growth Form (Supabase "growth" table) */}
+      {(!isBaby || isLogCardExpanded) && (
       <form
+        ref={logFormRef}
         onSubmit={handleSaveGrowth}
         onInput={resetGrowthAutoFold}
         onFocusCapture={resetGrowthAutoFold}
         onPointerDownCapture={resetGrowthAutoFold}
-        className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
+        className="scroll-mt-20 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
       >
         <button
           type="button"
@@ -765,8 +937,23 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           </div>
         )}
       </form>
+      )}
 
-      {/* Combined "Latest" Card (Weight, Length & Temperature on one row) */}
+      {/* Latest tiles double as chart tabs (baby profiles) */}
+      {isBaby && activeProfile && (
+        <GrowthSummaryTiles
+          profile={activeProfile}
+          measurements={mergedBabyMeasurements}
+          unitSystem={unitSystem}
+          selected={chartMetric}
+          onSelect={setChartMetric}
+          latestFittedWeightKg={latestSmoothedWeightKg}
+          weightVelocityGramsPerDay={growthInsights.weightVelocityGramsPerDay}
+        />
+      )}
+
+      {/* Combined "Latest" Card (Weight, Length & Temperature on one row), fetal profiles */}
+      {!isBaby && (
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
         <div className="px-4 sm:px-5 py-3 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between">
           <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
@@ -936,15 +1123,27 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* Clinical Reference Chart */}
       {activeProfile?.type === 'baby' ? (
-        <InteractiveGrowthChart
-          profile={activeProfile}
-          measurements={mergedBabyMeasurements}
-          unitSystem={unitSystem}
-          onOpenFormulaModal={onOpenFormulaModal}
-        />
+        chartMetric === 'bmi' ? (
+          <MiniBmiCard
+            profile={activeProfile}
+            pediatricMeasurements={activeBabyMeasurements}
+            allGrowthRecords={profileGrowthRecords}
+            isDark={isDark}
+            onOpenLogModal={onOpenLogModal}
+          />
+        ) : (
+          <InteractiveGrowthChart
+            profile={activeProfile}
+            measurements={mergedBabyMeasurements}
+            unitSystem={unitSystem}
+            onOpenFormulaModal={onOpenFormulaModal}
+            metric={chartMetric}
+          />
+        )
       ) : activeProfile ? (
         <FetalBiometricsChart
           profile={activeProfile}
@@ -975,6 +1174,21 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
         </div>
       )}
 
+      {/* Weight trend insight + temperature (baby profiles) */}
+      {isBaby && activeProfile && (
+        <>
+          <GrowthTrendCard
+            profile={activeProfile}
+            measurements={mergedBabyMeasurements}
+            weightVelocityGramsPerDay={growthInsights.weightVelocityGramsPerDay}
+            weightVelocityLookbackDays={growthInsights.weightVelocityLookbackDays}
+          />
+          <MiniTemperatureCard growthRecords={filteredGrowth} isDark={isDark} />
+        </>
+      )}
+
+      {!isBaby && (
+<>
       {/* Secondary Compact Charts: Length, BMI, Temperature & Cranial */}
       <GrowthSecondaryCharts
         profile={activeProfile}
@@ -986,7 +1200,245 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
         unitSystem={unitSystem}
         onOpenLogModal={activeProfile ? onOpenLogModal : undefined}
       />
+</>
+      )}
 
+      {/* History: daily logs and pediatrician visits in one list (baby profiles) */}
+      {isBaby && activeProfile && (() => {
+        const dailyCount = filteredGrowth.length;
+        const visitCount = activeBabyMeasurements.length;
+        const total = historyRows.length;
+        const canExpand = total > foldedLogLimit;
+        const filters: Array<{ id: HistoryFilter; label: string; count: number }> = [
+          { id: 'all', label: 'All', count: dailyCount + visitCount },
+          { id: 'daily', label: 'Daily', count: dailyCount },
+          { id: 'visits', label: 'Visits', count: visitCount },
+        ];
+        return (
+          <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+            <div className="px-4 pt-4 pb-3 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[15px] font-bold text-stone-900 dark:text-white">History</h3>
+                {availableLoggers.length > 1 && (
+                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs">
+                    <Filter className="w-3.5 h-3.5 text-stone-400" />
+                    <select
+                      aria-label="Filter daily logs by caregiver"
+                      value={loggerFilter}
+                      onChange={(e) => setLoggerFilter(e.target.value)}
+                      className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer max-w-[9rem]"
+                    >
+                      <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">All caregivers</option>
+                      {availableLoggers.map((n) => (
+                        <option key={n} value={n} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+              <div role="group" aria-label="Filter history" className="grid grid-cols-3 gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl">
+                {filters.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    aria-pressed={historyFilter === f.id}
+                    onClick={() => {
+                      setHistoryFilter(f.id);
+                      setIsHistoryExpanded(false);
+                    }}
+                    className={`py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
+                      historyFilter === f.id
+                        ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                        : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {f.label} <span className="font-mono font-semibold opacity-70">{f.count}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {total === 0 ? (
+              <div className="px-6 pb-8 pt-4 text-center text-xs text-stone-500 dark:text-stone-400">
+                {historyFilter === 'visits'
+                  ? `No pediatrician visits logged yet for ${activeProfile.name}.`
+                  : historyFilter === 'daily'
+                    ? 'No daily growth logs yet. Tap Log to add one.'
+                    : 'Nothing logged yet. Tap Log to add a daily weigh-in or a pediatrician visit.'}
+              </div>
+            ) : (
+              <ul className="divide-y divide-stone-100 dark:divide-stone-800 border-t border-stone-100 dark:border-stone-800">
+                {visibleHistoryRows.map((item) => {
+                  if (item.kind === 'daily') {
+                    const row = item.row;
+                    const recordDateStr = getGrowthRecordDate(row);
+                    const tempInfo = row.temperature !== null ? classifyTemperature(row.temperature) : null;
+                    const ageLabel = formatAgeFromBirthDate(activeProfile.dateOfEvent, recordDateStr);
+                    return (
+                      <li key={item.key} className="px-4 py-3 flex items-start gap-3">
+                        <span className="mt-1.5 w-2.5 h-2.5 rounded-sm bg-teal-400 dark:bg-teal-500 shrink-0" aria-hidden="true" />
+                        <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                          <div className="flex flex-wrap items-baseline gap-x-1.5">
+                            <span className="font-mono text-[13px] font-bold text-stone-900 dark:text-white">{recordDateStr}</span>
+                            {row.time && (
+                              <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">{row.time.slice(0, 5)}</span>
+                            )}
+                            {ageLabel && <span className="text-[11px] text-emerald-800 dark:text-emerald-300 font-semibold">{ageLabel}</span>}
+                          </div>
+                          <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
+                            <span className="truncate">{row.name || 'Daily log'}</span>
+                            {row.remark && <RemarkTooltipCell remark={row.remark} />}
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-end gap-0.5 shrink-0 text-right">
+                          <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">
+                            {row.daily_weight !== null ? UnitConverter.formatWeight(row.daily_weight, unitSystem) : '—'}
+                          </span>
+                          <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">
+                            {row.daily_length !== null ? UnitConverter.formatLength(row.daily_length, unitSystem) : ''}
+                          </span>
+                          {row.temperature !== null && tempInfo && (
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.5 rounded-full border font-mono font-bold text-[10px] ${tempBadgeClasses(tempInfo.severity)}`}
+                              title={tempInfo.label}
+                            >
+                              {row.temperature.toFixed(1)}°C
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center shrink-0 -mr-1.5">
+                          <button
+                            type="button"
+                            onClick={() => requestEditGrowth(row)}
+                            className="p-2 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                            title="Edit growth entry"
+                            aria-label={`Edit growth entry ${recordDateStr}`}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          {pendingDeleteId === row.id ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPendingDeleteId(null);
+                                void removeGrowthRecord(row.id);
+                              }}
+                              className="px-2 py-1 text-[10px] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
+                            >
+                              Confirm
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setPendingDeleteId(row.id)}
+                              className="p-2 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                              title="Delete growth entry"
+                              aria-label={`Delete growth entry ${recordDateStr}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  }
+
+                  const m = item.m;
+                  const exactAge = computeExactAgeFromBirth(activeProfile.dateOfEvent, m.date);
+                  const exactDays = exactAge ? exactAge.totalDays : m.ageInDays ?? m.ageInMonths * DAYS_PER_MONTH;
+                  const ageLabel = formatAdaptiveAgeFromDays(exactDays, {
+                    birthDateStr: activeProfile.dateOfEvent,
+                    recordDateStr: m.date,
+                  });
+                  const deleteKey = `baby-m-${m.id}`;
+                  const extras = [
+                    m.lengthCm ? UnitConverter.formatLength(m.lengthCm, unitSystem) : null,
+                    m.headCircumferenceCm ? `HC ${UnitConverter.formatLength(m.headCircumferenceCm, unitSystem)}` : null,
+                  ].filter(Boolean);
+                  return (
+                    <li key={item.key} className="px-4 py-3 flex items-start gap-3">
+                      <span className="mt-1.5 w-2.5 h-2.5 rounded-sm bg-black dark:bg-stone-100 shrink-0" aria-hidden="true" />
+                      <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                        <div className="flex flex-wrap items-baseline gap-x-1.5">
+                          <span className="font-mono text-[13px] font-bold text-stone-900 dark:text-white">{m.date}</span>
+                          <span className="text-[11px] text-emerald-800 dark:text-emerald-300 font-semibold">{ageLabel}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
+                          <span className="shrink-0 text-[10px] font-bold text-white dark:text-stone-900 bg-stone-900 dark:bg-stone-100 px-1.5 py-0.5 rounded-full">
+                            {m.pediatricianVisit ? 'Visit' : 'Checkup'}
+                          </span>
+                          <span className="truncate">{m.loggedBy || ''}</span>
+                          {m.notes && <RemarkTooltipCell remark={m.notes} label="Notes" />}
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-end gap-0.5 shrink-0 text-right">
+                        <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">
+                          {m.weightKg ? UnitConverter.formatWeight(m.weightKg, unitSystem) : '—'}
+                        </span>
+                        {extras.length > 0 && (
+                          <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">{extras.join(' · ')}</span>
+                        )}
+                      </div>
+                      <div className="flex items-center shrink-0 -mr-1.5">
+                        {onEditBabyMeasurement && (
+                          <button
+                            type="button"
+                            onClick={() => requestEditBabyMeasurement(m)}
+                            className="p-2 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                            title="Edit pediatric checkup"
+                            aria-label={`Edit pediatric checkup ${m.date}`}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {pendingClinicalDeleteKey === deleteKey ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPendingClinicalDeleteKey(null);
+                              deleteBabyMeasurement(m.id);
+                            }}
+                            className="px-2 py-1 text-[10px] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
+                          >
+                            Confirm
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setPendingClinicalDeleteKey(deleteKey)}
+                            className="p-2 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                            title="Delete pediatric checkup"
+                            aria-label={`Delete pediatric checkup ${m.date}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {canExpand && (
+              <button
+                type="button"
+                onClick={() => setIsHistoryExpanded((prev) => !prev)}
+                aria-expanded={isHistoryExpanded}
+                className="w-full px-5 py-3 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <span>{isHistoryExpanded ? `Show latest ${foldedLogLimit}` : `Show all ${total}`}</span>
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isHistoryExpanded ? 'rotate-180' : ''}`} />
+              </button>
+            )}
+          </div>
+        );
+      })()}
+
+      {!isBaby && (
+<>
       {/* Clinical Measurement Logs & Visit History */}
       {activeProfile && (() => {
         const clinicalTotal =
@@ -1477,6 +1929,8 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           </button>
         )}
       </div>
+</>
+      )}
 
       {/* Confirmation Modal for Editing Growth & Clinical Entries */}
       <EditAuthModal

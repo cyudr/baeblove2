@@ -42,9 +42,31 @@ import {
   weightFromWHOLMS,
   zScoreFromWHOLMS,
 } from '../../utils/growthSmoothing';
-import { Info, TrendingUp, Sliders, BookOpen, Calendar } from 'lucide-react';
+import { Info, TrendingUp, Sliders, BookOpen, Calendar, Settings2, Stethoscope } from 'lucide-react';
 
-type GrowthZoomMode = 'auto' | 12 | 24 | 36;
+/** Auto, recent windows ending at the latest reading, first year from birth, or all logged data. */
+type GrowthZoomMode = 'auto' | '2w' | '1m' | '3m' | '1y' | 'all';
+
+const ZOOM_OPTIONS: ReadonlyArray<{ id: GrowthZoomMode; label: string; title: string }> = [
+  { id: 'auto', label: 'Auto', title: 'Fit to the logged data' },
+  { id: '2w', label: '2W', title: 'Last 2 weeks' },
+  { id: '1m', label: '1M', title: 'Last month' },
+  { id: '3m', label: '3M', title: 'Last 3 months' },
+  { id: '1y', label: '1Y', title: 'Birth to 1 year' },
+  { id: 'all', label: 'All', title: 'Birth to the latest reading' },
+];
+
+const RECENT_WINDOW_DAYS: Partial<Record<GrowthZoomMode, number>> = {
+  '2w': 14,
+  '1m': 30,
+  '3m': 91,
+};
+
+const METRIC_TITLES: Record<MetricType, string> = {
+  weight: 'Weight for age',
+  length: 'Length for age',
+  headCircumference: 'Head circumference for age',
+};
 
 const DOMAIN_MAX_MONTHS = APP_CONFIG.charts.growthDomainMaxMonths;
 const DOMAIN_MAX_DAYS = DOMAIN_MAX_MONTHS * DAYS_PER_MONTH;
@@ -106,6 +128,8 @@ interface InteractiveGrowthChartProps {
   measurements: BabyMeasurement[];
   unitSystem: UnitSystem;
   onOpenFormulaModal?: () => void;
+  /** When set, the parent controls the metric (e.g. summary tiles) and the in-card metric tabs are hidden. */
+  metric?: MetricType;
 }
 
 export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
@@ -113,11 +137,15 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
   measurements,
   unitSystem,
   onOpenFormulaModal,
+  metric: controlledMetric,
 }) => {
   const { theme, displayZoom, activeGrowthFormulaConfig } = useApp();
   const isDark = theme === 'dark';
   const figureScale = getFigureZoomScale(displayZoom);
-  const [metric, setMetric] = useState<MetricType>('weight');
+  const [internalMetric, setMetric] = useState<MetricType>('weight');
+  const metric = controlledMetric ?? internalMetric;
+  const [showVisits, setShowVisits] = useState<boolean>(true);
+  const [showSettings, setShowSettings] = useState<boolean>(false);
   const [zoomMode, setZoomMode] = useState<GrowthZoomMode>('auto');
   const [customXRange, setCustomXRange] = useState<[number, number] | null>(null);
   // Vertical pinch zoom: Y range in display units (kg/lb or cm/in); null = auto-fit
@@ -257,8 +285,20 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
   }, [latestMetricDay, customXRange]);
 
   const baseXRange = useMemo<[number, number]>(() => {
-    if (zoomMode !== 'auto') {
-      return [0, zoomMode * DAYS_PER_MONTH];
+    const latestDay = metricDays.length > 0 ? Math.max(...metricDays) : null;
+    if (zoomMode === '1y') {
+      return [0, 12 * DAYS_PER_MONTH];
+    }
+    if (zoomMode === 'all' && latestDay !== null) {
+      return [0, Math.min(DOMAIN_MAX_DAYS, latestDay + Math.max(14, latestDay * 0.1))];
+    }
+    const recentDays = RECENT_WINDOW_DAYS[zoomMode];
+    if (recentDays !== undefined && latestDay !== null) {
+      // Window ends a little past the latest reading so the fitted line and projection stay visible
+      return [
+        Math.max(0, latestDay - recentDays),
+        Math.min(DOMAIN_MAX_DAYS, latestDay + Math.max(3, recentDays * 0.25)),
+      ];
     }
 
     const sourceDays =
@@ -553,11 +593,8 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
   const autoYScale = useMemo(() => {
     const visibleDisplayValues: number[] = [];
 
-    if (showBands) {
-      curve.forEach((d) => {
-        visibleDisplayValues.push(toDisplayY(d.p3), toDisplayY(d.p97));
-      });
-    }
+    // WHO bands are clipped to the plot area and do not stretch the Y axis, so the logged
+    // data fills the chart. They only set the range when no data is in view (below).
 
     if (metric === 'weight' && showProjection && weightProjection) {
       weightProjection.points.forEach((pt) => {
@@ -734,9 +771,12 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
   // Filter measurements within the visible [xMinDays, xMaxDays] range
   const validMeasurements = useMemo(() => {
     return allMetricMeasurements.filter(
-      (m) => m.exactDays >= xMinDays - 1e-6 && m.exactDays <= xMaxDays + 1e-6
+      (m) =>
+        m.exactDays >= xMinDays - 1e-6 &&
+        m.exactDays <= xMaxDays + 1e-6 &&
+        (showVisits || !m.pediatricianVisit)
     );
-  }, [allMetricMeasurements, xMinDays, xMaxDays]);
+  }, [allMetricMeasurements, xMinDays, xMaxDays, showVisits]);
 
   // SVG paths for weight projection center line, ±1 SE zone, and the 14-day moving average curve
   const projectionPaths = useMemo(() => {
@@ -1178,209 +1218,167 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
 
   return (
     <div className="bg-white dark:bg-stone-900 rounded-2xl md:rounded-3xl border border-stone-200 dark:border-stone-800 p-4 md:p-6 shadow-xs transition-colors">
-      {/* Header controls & segmented buttons */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-stone-100 dark:border-stone-800">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
+      {/* Header: title, settings, range bar */}
+      <div className="flex flex-col gap-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
             <h3 className="text-base font-bold text-stone-900 dark:text-white">
-              WHO Growth Standards & Percentiles
+              {METRIC_TITLES[metric]}
             </h3>
-            <span className="text-xs text-stone-500 dark:text-stone-400">
-              {profile.gender === 'boy' ? 'Boys' : 'Girls'} · {rangeSummaryLabel}
-              {isCustomZoomed ? ' · Zoomed' : zoomMode === 'auto' ? ' · Auto' : ''}
-            </span>
-            <span className="text-xs text-emerald-900 dark:text-emerald-300 font-semibold bg-emerald-100 dark:bg-emerald-950/80 px-2 py-0.5 rounded-lg border border-emerald-200/60 dark:border-emerald-800/60">
-              WHO LMS Standard (2006)
-            </span>
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+              WHO {profile.gender === 'boy' ? 'boys' : 'girls'} · {rangeSummaryLabel}
+              {isCustomZoomed ? ' · Zoomed' : ''}
+              {metric === 'weight' && weightProjection
+                ? ' · fitted from daily logs (visits excluded)'
+                : ''}
+            </p>
           </div>
-          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-            Age calculated from birthday ({profile.dateOfEvent}) against WHO Multicentre child growth references.
-          </p>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isCustomZoomed && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomXRange(null);
+                  setCustomYRange(null);
+                }}
+                title="Reset pinch zoom back to selected range"
+                className="h-9 px-2.5 text-xs font-semibold rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors cursor-pointer"
+              >
+                Reset zoom
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowSettings((prev) => !prev)}
+              aria-expanded={showSettings}
+              aria-label="Chart settings"
+              title="Chart settings: age unit, WHO formula"
+              className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+                showSettings
+                  ? 'bg-stone-100 dark:bg-stone-800 border-stone-300 dark:border-stone-600 text-stone-900 dark:text-white'
+                  : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white'
+              }`}
+            >
+              <Settings2 className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        {/* Metric Segmented Control & Age Scale */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Age unit selector: Auto / Days / Weeks / Months / Years */}
-          <div className="inline-flex p-0.5 bg-stone-100 dark:bg-stone-800 rounded-xl border border-stone-200/60 dark:border-stone-700/60">
+        {showSettings && (
+          <div className="flex flex-col gap-2.5 p-3 rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/70 dark:border-stone-700/60">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">Age axis</span>
+              <div className="inline-flex p-0.5 bg-stone-100 dark:bg-stone-800 rounded-xl border border-stone-200/60 dark:border-stone-700/60">
+                {(
+                  [
+                    { id: 'auto', label: 'Auto' },
+                    { id: 'days', label: 'Days' },
+                    { id: 'weeks', label: 'Weeks' },
+                    { id: 'months', label: 'Months' },
+                    { id: 'years', label: 'Years' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setTimeScaleMode(opt.id)}
+                    title={
+                      opt.id === 'auto'
+                        ? `Automatically picks Days/Weeks/Months/Years (currently ${effectiveUnit})`
+                        : `Show X-axis in ${opt.label}`
+                    }
+                    className={`px-2 py-1 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1 cursor-pointer ${
+                      timeScaleMode === opt.id
+                        ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
+                        : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {opt.id === 'auto' && <Calendar className="w-3 h-3" />}
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-emerald-900 dark:text-emerald-300 font-semibold bg-emerald-100 dark:bg-emerald-950/80 px-2 py-0.5 rounded-lg border border-emerald-200/60 dark:border-emerald-800/60">
+                WHO LMS Standard (2006)
+              </span>
+              {onOpenFormulaModal && (
+                <button
+                  type="button"
+                  onClick={onOpenFormulaModal}
+                  title="View WHO 2006 LMS mathematical formulas and peer-reviewed sources"
+                  className="px-3 py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-stone-100 dark:hover:bg-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                  <span>Formula Math</span>
+                </button>
+              )}
+            </div>
+            <p className="text-[11px] text-stone-500 dark:text-stone-400">
+              Age calculated from birthday ({profile.dateOfEvent}) against WHO Multicentre child growth references.
+            </p>
+          </div>
+        )}
+
+        {controlledMetric === undefined && (
+          <div
+            role="group"
+            aria-label="Metric"
+            className="grid grid-cols-3 gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl"
+          >
             {(
               [
-                { id: 'auto', label: 'Auto' },
-                { id: 'days', label: 'Days' },
-                { id: 'weeks', label: 'Weeks' },
-                { id: 'months', label: 'Months' },
-                { id: 'years', label: 'Years' },
+                { id: 'weight', label: 'Weight' },
+                { id: 'length', label: 'Length' },
+                { id: 'headCircumference', label: 'Head' },
               ] as const
             ).map((opt) => (
               <button
                 key={opt.id}
-                onClick={() => setTimeScaleMode(opt.id)}
-                title={
-                  opt.id === 'auto'
-                    ? `Automatically picks Days/Weeks/Months/Years (currently ${effectiveUnit})`
-                    : `Show X-axis in ${opt.label}`
-                }
-                className={`px-2 py-1 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1 ${
-                  timeScaleMode === opt.id
-                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
+                type="button"
+                onClick={() => setMetric(opt.id)}
+                aria-pressed={metric === opt.id}
+                className={`py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
+                  metric === opt.id
+                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
                     : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
                 }`}
               >
-                {opt.id === 'auto' && <Calendar className="w-3 h-3" />}
-                <span>{opt.label}</span>
+                {opt.label}
               </button>
             ))}
           </div>
+        )}
 
-          <div className="inline-flex p-1 bg-stone-100 dark:bg-stone-800 rounded-xl border border-stone-200/60 dark:border-stone-700/60">
-            <button
-              onClick={() => setMetric('weight')}
-              className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors ${
-                metric === 'weight'
-                  ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-              }`}
-            >
-              Weight
-            </button>
-            <button
-              onClick={() => setMetric('length')}
-              className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors ${
-                metric === 'length'
-                  ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-              }`}
-            >
-              Length / Height
-            </button>
-            <button
-              onClick={() => setMetric('headCircumference')}
-              className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors ${
-                metric === 'headCircumference'
-                  ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-              }`}
-            >
-              Head Circ.
-            </button>
-          </div>
-
-          {/* Age range filter */}
-          <div className="inline-flex p-1 bg-stone-100 dark:bg-stone-800 rounded-xl border border-stone-200/60 dark:border-stone-700/60">
-            <button
-              onClick={() => {
-                setZoomMode('auto');
-                setCustomXRange(null);
-                setCustomYRange(null);
-              }}
-              title="Auto-zoom to 200% of current available data time range"
-              className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                !isCustomZoomed && zoomMode === 'auto'
-                  ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-              }`}
-            >
-              Auto
-            </button>
-            <button
-              onClick={() => {
-                setZoomMode(12);
-                setCustomXRange(null);
-                setCustomYRange(null);
-              }}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                !isCustomZoomed && zoomMode === 12
-                  ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-              }`}
-            >
-              1 Year
-            </button>
-            <button
-              onClick={() => {
-                setZoomMode(24);
-                setCustomXRange(null);
-                setCustomYRange(null);
-              }}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                !isCustomZoomed && zoomMode === 24
-                  ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-              }`}
-            >
-              2 Years
-            </button>
-            <button
-              onClick={() => {
-                setZoomMode(36);
-                setCustomXRange(null);
-                setCustomYRange(null);
-              }}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                !isCustomZoomed && zoomMode === 36
-                  ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-              }`}
-            >
-              3 Years
-            </button>
-          </div>
-
-          {isCustomZoomed && (
-            <button
-              type="button"
-              onClick={() => {
-                setCustomXRange(null);
-                setCustomYRange(null);
-              }}
-              title="Reset pinch zoom back to selected range"
-              className="px-2.5 py-1.5 text-xs font-semibold rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors cursor-pointer shadow-2xs"
-            >
-              Reset Zoom
-            </button>
-          )}
-
-          {/* Toggle percentile bands */}
-          <button
-            onClick={() => setShowBands(!showBands)}
-            title="Toggle percentile zones"
-            className={`p-1.5 text-xs rounded-xl border flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs ${
-              showBands
-                ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold'
-                : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'
-            }`}
-          >
-            <Sliders className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Bands</span>
-          </button>
-
-          {/* Toggle weight projection & ±1 SE zone */}
-          {metric === 'weight' && weightProjection && (
-            <button
-              type="button"
-              onClick={() => setShowProjection((prev) => !prev)}
-              title={`Toggle Cole (1995) Conditional WHO LMS weight projection & ±1 SE zone (anchored on ${weightProjection.smoothingFullLabel} across ${weightProjection.windowCount} reading${weightProjection.windowCount === 1 ? '' : 's'}, ~${weightProjection.slopeGramsPerDay >= 0 ? '+' : ''}${weightProjection.slopeGramsPerDay} g/day expected)`}
-              className={`p-1.5 text-xs rounded-xl border flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs ${
-                showProjection
-                  ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-300 dark:border-indigo-800 text-indigo-900 dark:text-indigo-300 font-semibold'
-                  : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'
-              }`}
-            >
-              <TrendingUp className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Projection</span>
-            </button>
-          )}
-
-          {onOpenFormulaModal && (
-            <button
-              type="button"
-              onClick={onOpenFormulaModal}
-              title="View WHO 2006 LMS mathematical formulas and peer-reviewed sources"
-              className="px-3 py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:text-amber-900 dark:hover:text-amber-300 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-              <span>Formula Math</span>
-            </button>
-          )}
+        <div
+          role="group"
+          aria-label="Time range"
+          className="grid grid-cols-6 gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl"
+        >
+          {ZOOM_OPTIONS.map((opt) => {
+            const active = !isCustomZoomed && zoomMode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                title={opt.title}
+                aria-pressed={active}
+                onClick={() => {
+                  setZoomMode(opt.id);
+                  setCustomXRange(null);
+                  setCustomYRange(null);
+                }}
+                className={`py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -2030,68 +2028,75 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
         </svg>
       </div>
 
-      {/* Legend & Guide footer */}
-      <div className="mt-4 pt-3.5 border-t border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between text-xs text-stone-500 dark:text-stone-400 gap-y-2">
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-1.5">
-            <span className="text-teal-600 dark:text-teal-400 font-bold leading-none" aria-hidden="true">×</span>
-            <span className="text-stone-700 dark:text-stone-200 font-semibold">{profile.name}</span>
-          </div>
-          {metric === 'weight' && allMetricMeasurements.some((m) => m.pediatricianVisit) && (
-            <div
-              className="flex items-center gap-1.5"
-              title="Weights from pediatrician visits are not used for smoothing or projection"
+      {/* Layer toggles & compact key */}
+      <div className="mt-3 pt-3 border-t border-stone-100 dark:border-stone-800 flex flex-col gap-2.5">
+        <div role="group" aria-label="Chart layers" className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowBands((prev) => !prev)}
+            aria-pressed={showBands}
+            title="Show or hide the WHO 15th–85th and 3rd–97th percentile bands"
+            className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showBands ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'}`}
+          >
+            <Sliders className="w-3.5 h-3.5" />
+            <span>WHO bands</span>
+          </button>
+          {metric === 'weight' && weightProjection && (
+            <button
+              type="button"
+              onClick={() => setShowProjection((prev) => !prev)}
+              aria-pressed={showProjection}
+              title={`Fitted line (${weightProjection.smoothingFullLabel}) and Cole (1995) conditional WHO LMS projection with ±1 SE zone, ~${weightProjection.slopeGramsPerDay >= 0 ? '+' : ''}${weightProjection.slopeGramsPerDay} g/day expected`}
+              className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showProjection ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'}`}
             >
-              <span className="text-black dark:text-stone-100 font-bold leading-none" aria-hidden="true">×</span>
-              <span className="text-stone-600 dark:text-stone-300">Pediatrician visit</span>
-            </div>
+              <TrendingUp className="w-3.5 h-3.5" />
+              <span>Fitted &amp; projection</span>
+            </button>
           )}
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-0.5 bg-emerald-600 dark:bg-emerald-400 rounded-full"></span>
-            <span className="text-stone-600 dark:text-stone-300">WHO 50th % (Median)</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-2 bg-emerald-100 dark:bg-emerald-950/80 rounded-xs border border-emerald-200/60 dark:border-emerald-800/60"></span>
-            <span className="text-stone-600 dark:text-stone-300">15th – 85th % (Typical)</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-2 bg-stone-100 dark:bg-stone-800 rounded-xs border border-stone-200 dark:border-stone-700"></span>
-            <span className="text-stone-600 dark:text-stone-300">3rd – 97th %</span>
-          </div>
-          {projectionPaths && (
-            <>
-              {projectionPaths.hasMovingAverageLine && (
-                <div
-                  className="flex items-center gap-1.5"
-                  title={`${weightProjection?.smoothingFullLabel ?? '14d Moving Avg'} in WHO LMS Z-space used to anchor the weight projection`}
-                >
-                  <span className="w-3 h-0.5 bg-amber-600 dark:bg-amber-400 rounded-full"></span>
-                  <span className="w-2 h-2 rounded-full bg-amber-600 dark:bg-amber-400 border border-white dark:border-stone-900"></span>
-                  <span className="text-stone-600 dark:text-stone-300">
-                    {weightProjection?.smoothingFullLabel ?? '14d Moving Avg'}
-                  </span>
-                </div>
-              )}
-              <div
-                className="flex items-center gap-1.5"
-                title={`Cole (1995) Conditional WHO LMS Weight Projection anchored on ${weightProjection?.smoothingFullLabel ?? 'smoothed weight'} (Arch Dis Child 73:8–16)`}
-              >
-                <span className="w-3.5 border-t-2 border-dashed border-indigo-600 dark:border-indigo-400"></span>
-                <span className="text-stone-600 dark:text-stone-300">
-                  Weight Projection ({weightProjection?.smoothingBadgeLabel ?? '14d MA'} · Cole LMS)
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5" title="Conditional ±1 Standard Error zone: SE_z = √(1 − r²)">
-                <span className="w-3 h-2 bg-indigo-500/20 rounded-xs border border-dotted border-indigo-500/70 dark:border-indigo-400/70"></span>
-                <span className="text-stone-600 dark:text-stone-300">±1 SE Zone</span>
-              </div>
-            </>
+          {allMetricMeasurements.some((m) => m.pediatricianVisit) && (
+            <button
+              type="button"
+              onClick={() => setShowVisits((prev) => !prev)}
+              aria-pressed={showVisits}
+              title="Show or hide pediatrician-visit measurements (never used for the fitted line or projection)"
+              className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showVisits ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'}`}
+            >
+              <Stethoscope className="w-3.5 h-3.5" />
+              <span>Visits</span>
+            </button>
           )}
         </div>
-
-        <div className="flex items-center gap-1 text-[11px] text-stone-400 dark:text-stone-500">
-          <Info className="w-3.5 h-3.5" />
-          <span>Pinch to zoom · Drag or tap to inspect</span>
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-stone-500 dark:text-stone-400">
+          <span className="flex items-center gap-1">
+            <span className="text-teal-700 dark:text-teal-400 font-bold leading-none" aria-hidden="true">×</span>
+            {metric === 'weight' ? 'Daily log' : 'Logged'}
+          </span>
+          {metric === 'weight' && allMetricMeasurements.some((m) => m.pediatricianVisit) && (
+            <span className="flex items-center gap-1">
+              <span className="text-black dark:text-stone-100 font-bold leading-none" aria-hidden="true">×</span>
+              Pediatrician visit
+            </span>
+          )}
+          <span className="flex items-center gap-1">
+            <span className="w-3 h-0.5 bg-emerald-600 dark:bg-emerald-400 rounded-full"></span>
+            WHO median
+          </span>
+          {projectionPaths?.hasMovingAverageLine && (
+            <span className="flex items-center gap-1">
+              <span className="w-3 h-0.5 bg-amber-600 dark:bg-amber-400 rounded-full"></span>
+              Fitted ({weightProjection?.smoothingBadgeLabel ?? '14d MA'})
+            </span>
+          )}
+          {projectionPaths && (
+            <span className="flex items-center gap-1">
+              <span className="w-3.5 border-t-2 border-dashed border-indigo-600 dark:border-indigo-400"></span>
+              Projection ±1 SE
+            </span>
+          )}
+          <span className="flex items-center gap-1 text-stone-400 dark:text-stone-500">
+            <Info className="w-3 h-3" />
+            Pinch to zoom · tap to inspect
+          </span>
         </div>
       </div>
     </div>
