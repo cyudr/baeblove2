@@ -25,7 +25,6 @@ import {
   Trash2,
   Droplets,
   Pencil,
-  RefreshCw,
   RotateCcw,
   Settings,
   ZoomIn,
@@ -67,9 +66,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     toggleTheme,
     systemOrTimeTheme,
     isThemeOverridden,
-    isEntriesLoading,
-    isCareTablesLoading,
-    refreshAllData,
     isEditUnlocked,
     displayZoom,
     updateDisplayZoom,
@@ -83,8 +79,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     selectSong,
     togglePlayCurrentSong,
   } = useApp();
-
-  const isRefreshing = isEntriesLoading || isCareTablesLoading;
 
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [settingsDropdownOpen, setSettingsDropdownOpen] = useState(false);
@@ -115,9 +109,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   const showBrandTitle = effectiveWidthPx >= 460;
   const showSongNameLabel = effectiveWidthPx >= 430;
   const showSettingsLabel = effectiveWidthPx >= 520;
-  const showRefreshLabel = showInlineDesktopNav
-    ? effectiveWidthPx >= 1340
-    : effectiveWidthPx >= 860;
   const showFullStagesLabel = showSecondaryDesktopNav
     ? effectiveWidthPx >= 640
     : effectiveWidthPx >= 1280;
@@ -236,15 +227,17 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="flex items-center gap-2 cursor-pointer text-left hover:opacity-90 transition-opacity shrink-0"
             title="BaeLove Home"
           >
-            <div className="w-8 h-8 rounded-xl bg-linear-to-tr from-emerald-700 via-teal-600 to-amber-600 flex items-center justify-center text-white shadow-xs shrink-0">
-              <Sparkles className="w-4 h-4 text-emerald-100" />
-            </div>
+            <img
+              src="/favicon.svg"
+              alt="BaeLove"
+              width={32}
+              height={32}
+              className="block w-8 h-8 rounded-xl shadow-xs shrink-0"
+            />
             {showBrandTitle && (
-              <div>
-                <span className="font-black text-stone-900 dark:text-white tracking-tight text-sm whitespace-nowrap">
-                  BaeLove
-                </span>
-              </div>
+              <span className="font-black text-stone-900 dark:text-white tracking-tight text-sm leading-none whitespace-nowrap">
+                BaeLove
+              </span>
             )}
           </button>
 
@@ -693,25 +686,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               </>
             )}
           </div>
-
-          {/* Global Refresh Button */}
-          <button
-            type="button"
-            onClick={() => void refreshAllData()}
-            disabled={isRefreshing}
-            title="Refresh all profile, growth, routine, nursing, songs, milk formula, and notes data from Supabase"
-            aria-label="Refresh all data"
-            className={`flex items-center justify-center gap-1 h-8 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:text-emerald-800 dark:hover:text-emerald-300 bg-stone-50 dark:bg-stone-800 hover:bg-emerald-50 dark:hover:bg-stone-700 rounded-xl border border-stone-200 dark:border-stone-700 transition-colors cursor-pointer shadow-2xs disabled:opacity-60 shrink-0 ${
-              showRefreshLabel ? 'px-2.5' : 'w-8'
-            }`}
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 ${
-                isRefreshing ? 'animate-spin' : ''
-              }`}
-            />
-            {showRefreshLabel && <span className="text-[11px] whitespace-nowrap">Refresh</span>}
-          </button>
 
           {/* Light / Dark Mode Icon Toggle */}
           <button
