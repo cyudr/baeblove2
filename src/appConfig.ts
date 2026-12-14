@@ -118,6 +118,29 @@ export const APP_CONFIG = {
       scaleReferenceWidthPx: 1280,
       minScaleFactor: 0.88,
       maxScaleFactor: 1.05,
+      /**
+       * Automatic device scale (src/utils/deviceScale.ts). Multiplies the root font size,
+       * so all rem-based type, spacing, cards and widths grow or shrink together; charts
+       * pick it up through `getFigureZoomScale`. Anchors are CSS-px viewport widths, and
+       * the scale is interpolated linearly between them (clamped at both ends). The user's
+       * Overall / Word / Figure zoom in Settings is applied on top of this.
+       */
+      deviceScale: {
+        anchors: [
+          { widthPx: 320, scale: 0.95 },
+          { widthPx: 390, scale: 1 },
+          { widthPx: 768, scale: 1 },
+          { widthPx: 1024, scale: 1.03 },
+          { widthPx: 1440, scale: 1.08 },
+          { widthPx: 1920, scale: 1.15 },
+          { widthPx: 2560, scale: 1.3 },
+        ] as ReadonlyArray<{ widthPx: number; scale: number }>,
+        /** Landscape phones: viewports shorter than this (CSS px) are scaled down. */
+        shortLandscapeMaxHeightPx: 500,
+        shortLandscapeScale: 0.95,
+        /** Ignore re-renders of charts for scale changes smaller than this. */
+        minChange: 0.005,
+      },
     },
 
     /** Preset emojis & defaults for the Love Notes modal. */

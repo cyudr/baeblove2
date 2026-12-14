@@ -850,7 +850,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                   <button
                     type="button"
                     onClick={() => openPopup(isBaby ? 'baby-stage' : 'fetal-gestational-age', !isBaby ? 'fetal-biometrics' : null)}
-                    className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border transition-colors cursor-pointer ${
+                    className={`text-[0.6875rem] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border transition-colors cursor-pointer ${
                       isBaby
                         ? 'bg-emerald-100/80 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/70 hover:bg-emerald-200/70'
                         : 'bg-rose-100/80 dark:bg-rose-950/70 text-rose-900 dark:text-rose-300 border-rose-200/80 dark:border-rose-800/70 hover:bg-rose-200/70'
@@ -924,7 +924,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
             }`}
           >
               <div className="w-full space-y-2.5">
-                <div className="flex items-center justify-between text-[11px] font-medium text-stone-600 dark:text-stone-300 tabular-nums">
+                <div className="flex items-center justify-between text-[0.6875rem] font-medium text-stone-600 dark:text-stone-300 tabular-nums">
                   <span>Gestation Progress</span>
                   <span className="font-bold text-rose-800 dark:text-rose-300">
                     {pregnancyPercent}% · {daysToDueDate} days to due date
@@ -1053,7 +1053,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                   </div>
                   {activeGrowthFormulaConfig.growthSmooth !== 'none' &&
                     smoothedWeightTimeline.latest && (
-                      <div className="text-[10px] font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400 mt-0.5 break-words">
+                      <div className="text-[0.625rem] font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400 mt-0.5 break-words">
                         {FITTED_VALUE_CARD_LABEL}:{' '}
                         {UnitConverter.formatWeight(
                           smoothedWeightTimeline.latest.smoothedWeightKg,
@@ -1061,7 +1061,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                         )}
                       </div>
                     )}
-                  <div className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1 break-words">
+                  <div className="text-[0.6875rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1 break-words">
                     {weightVelocityInfo
                       ? `${weightVelocityInfo.gPerDay >= 0 ? '+' : ''}${weightVelocityInfo.gPerDay} g/day`
                       : resolvedWeightDate
@@ -1102,7 +1102,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                       ? UnitConverter.formatLength(resolvedLengthCm, unitSystem)
                       : '—'}
                   </div>
-                  <div className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1 break-words">
+                  <div className="text-[0.6875rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1 break-words">
                     {resolvedLengthDate
                       ? lengthIsFromBirth
                         ? `Birth · ${resolvedLengthDate}`
@@ -1140,7 +1140,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                   <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white leading-tight">
                     {gestationalAgeInfo?.weeks}w {gestationalAgeInfo?.days}d
                   </div>
-                  <div className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1">
+                  <div className="text-[0.6875rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1">
                     {daysToDueDate}d to due date · {pregnancyPercent}%
                   </div>
                 </div>
@@ -1170,11 +1170,11 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                       ? UnitConverter.formatFetalWeight(latestFetalM.efwGrams, unitSystem)
                       : '—'}
                   </div>
-                  <div className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1">
+                  <div className="text-[0.6875rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1">
                     {latestFetalM?.date ? `Scan · ${latestFetalM.date}` : 'No scan yet'}
                   </div>
                 </div>
-                <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                <div className="text-[0.6875rem] text-emerald-700 dark:text-emerald-400 font-semibold">
                   Biometric details →
                 </div>
               </button>
@@ -1217,7 +1217,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                   <div>AC {latestFetalM?.acMm ?? '—'}</div>
                   <div>FL {latestFetalM?.flMm ?? '—'}</div>
                 </div>
-                <div className="text-[11px] text-stone-400 dark:text-stone-500">
+                <div className="text-[0.6875rem] text-stone-400 dark:text-stone-500">
                   Values in mm
                 </div>
               </button>
@@ -1237,11 +1237,11 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                     {activeFetalStage?.fruitEmoji || '🌱'}{' '}
                     {activeFetalStage?.fruitComparison || 'Growing'}
                   </div>
-                  <div className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1">
+                  <div className="text-[0.6875rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1">
                     {activeFetalStage?.babyLength || '—'} · {activeFetalStage?.babyWeight || '—'}
                   </div>
                 </div>
-                <div className="text-[11px] text-amber-700 dark:text-amber-400 font-semibold">
+                <div className="text-[0.6875rem] text-amber-700 dark:text-amber-400 font-semibold">
                   Week {currentFetalWeek} guide →
                 </div>
               </button>
@@ -1334,11 +1334,11 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                       <span className="break-words">Milk Intake</span>
                     </span>
                     {routineInsights.milkTargetEligible && routineInsights.targetProgressPct !== null ? (
-                      <span className="font-mono tabular-nums text-[11px] font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
+                      <span className="font-mono tabular-nums text-[0.6875rem] font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
                         {routineInsights.targetProgressPct}%
                       </span>
                     ) : (
-                      <span className="text-[10px] text-stone-400 dark:text-stone-500 shrink-0">
+                      <span className="text-[0.625rem] text-stone-400 dark:text-stone-500 shrink-0">
                         {!routineInsights.milkTargetEligible
                           ? `Day ${APP_CONFIG.feeding.minMilkTargetAgeDays}+`
                           : '—'}
@@ -1352,13 +1352,13 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                       <span className="text-xs font-sans font-semibold text-stone-400 ml-0.5">ml</span>
                     </span>
                     {routineInsights.milkTargetEligible && routineInsights.estimatedTargetMl !== null && (
-                      <span className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400">
+                      <span className="text-[0.6875rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
                         / {routineInsights.estimatedTargetMl}
                       </span>
                     )}
                   </div>
 
-                  <div className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1 break-words">
+                  <div className="text-[0.6875rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1 break-words">
                     EBM {routineInsights.todayBucket.ebmMl} · Form {routineInsights.todayBucket.formulaMl}
                   </div>
                 </div>
@@ -1370,7 +1370,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                       style={{ width: `${milkProgressBarPct}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-stone-400 dark:text-stone-500 gap-1">
+                  <div className="flex items-center justify-between text-[0.6875rem] font-mono tabular-nums text-stone-400 dark:text-stone-500 gap-1">
                     <span className="break-words">
                       {routineInsights.milkTargetEligible &&
                       routineInsights.targetMinMl !== null &&
@@ -1397,7 +1397,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                     </span>
                     {nextFeedRec && (
                       <span
-                        className={`font-mono tabular-nums text-[11px] font-bold shrink-0 ${
+                        className={`font-mono tabular-nums text-[0.6875rem] font-bold shrink-0 ${
                           nextFeedRec.isDue
                             ? 'text-amber-700 dark:text-amber-400'
                             : 'text-emerald-700 dark:text-emerald-400'
@@ -1419,20 +1419,20 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                       {nextFeedRec ? nextFeedRec.recommendedTime : '—'}
                     </span>
                     {nextFeedRec?.recommendedMl !== null && nextFeedRec?.recommendedMl !== undefined && (
-                      <span className="text-[11px] font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
+                      <span className="text-[0.6875rem] font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
                         ~{nextFeedRec.recommendedMl} ml
                       </span>
                     )}
                   </div>
 
-                  <div className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1 break-words">
+                  <div className="text-[0.6875rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1 break-words">
                     {nextFeedRec
                       ? `Last ${nextFeedRec.lastFeedTime} (${nextFeedRec.lastFeedMl} ml)`
                       : 'No recent feed'}
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-stone-400 dark:text-stone-500 gap-1">
+                <div className="flex items-center justify-between text-[0.6875rem] font-mono tabular-nums text-stone-400 dark:text-stone-500 gap-1">
                   <span className="break-words">
                     Gap:{' '}
                     <strong className="text-stone-700 dark:text-stone-300">

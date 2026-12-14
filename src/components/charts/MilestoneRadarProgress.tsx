@@ -69,7 +69,7 @@ export const MilestoneRadarProgress: React.FC<MilestoneRadarProgressProps> = ({
                 }`}></span>
                 {meta.label}
               </span>
-              <span className="text-stone-500 dark:text-stone-400 font-mono text-[11px]">
+              <span className="text-stone-500 dark:text-stone-400 font-mono text-[0.6875rem]">
                 {completed}/{total} ({pct}%)
               </span>
             </div>

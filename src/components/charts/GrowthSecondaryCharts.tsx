@@ -882,13 +882,13 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
                   setCustomYRange(null);
                 }}
                 title="Reset zoom back to auto range"
-                className={`px-2 py-0.5 text-[10px] font-semibold rounded-lg border transition-colors cursor-pointer ${resetZoomBtnClass}`}
+                className={`px-2 py-0.5 text-[0.625rem] font-semibold rounded-lg border transition-colors cursor-pointer ${resetZoomBtnClass}`}
               >
                 Reset Zoom
               </button>
             )}
           </div>
-          <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 break-words">
+          <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-0.5 break-words">
             {subtitle}
           </p>
         </div>
@@ -897,7 +897,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
           <div className="text-sm font-bold font-mono tabular-nums text-stone-900 dark:text-white">
             {latest ? formatMetricVal(latest.rawVal) : '—'}
           </div>
-          <div className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 flex items-center justify-end gap-1">
+          <div className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 flex items-center justify-end gap-1">
             {latest?.percentile !== null && latest?.percentile !== undefined && (
               <span className={`font-semibold ${accentTextClass}`}>{latest.percentile}th %</span>
             )}
@@ -920,7 +920,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
 
       {/* Static-Height 3-Row Scrubber / Latest Summary Strip (matches Weight Growth Chart) */}
       <div
-        className={`h-[76px] px-3 py-2 rounded-xl flex flex-col justify-between border text-xs overflow-hidden transition-colors ${
+        className={`h-[4.75rem] px-3 py-2 rounded-xl flex flex-col justify-between border text-xs overflow-hidden transition-colors ${
           hoveredPoint || scrubberState
             ? activeStripClass
             : 'bg-stone-50 dark:bg-stone-800/60 border-stone-200/60 dark:border-stone-700/60 text-stone-700 dark:text-stone-300'
@@ -928,7 +928,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
       >
         {hoveredPoint ? (
           <>
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               <span className={`font-bold truncate ${headingAccentClass}`}>
                 Measured Age: {hoveredPoint.ageLabel}
               </span>
@@ -936,26 +936,26 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
                 <button
                   type="button"
                   onClick={clearInspect}
-                  className={`text-[10px] font-semibold hover:underline cursor-pointer whitespace-nowrap shrink-0 ${accentTextClass}`}
+                  className={`text-[0.625rem] font-semibold hover:underline cursor-pointer whitespace-nowrap shrink-0 ${accentTextClass}`}
                 >
                   Latest
                 </button>
               )}
             </div>
 
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               <span
-                className={`inline-flex items-center px-1.5 py-0.5 rounded-md ${badgeBgClass} text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate`}
+                className={`inline-flex items-center px-1.5 py-0.5 rounded-md ${badgeBgClass} text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate`}
               >
                 Logged: {formatMetricVal(hoveredPoint.rawVal)}
                 {hoveredPoint.percentile !== null ? ` (${hoveredPoint.percentile}%)` : ''}
               </span>
-              <span className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
+              <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                 {hoveredPoint.date}
               </span>
             </div>
 
-            <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
+            <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
               {hoveredPoint.percentile !== null && hoveredPoint.zScore !== null ? (
                 <>
                   <span className="shrink-0">{hoveredPoint.percentile}th %ile</span>
@@ -975,7 +975,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
           </>
         ) : scrubberState ? (
           <>
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               <span className={`font-bold truncate ${headingAccentClass}`}>
                 Inspecting Age: {scrubberAgeLabel}
               </span>
@@ -983,36 +983,36 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
                 <button
                   type="button"
                   onClick={clearInspect}
-                  className={`text-[10px] font-semibold hover:underline cursor-pointer whitespace-nowrap shrink-0 ${accentTextClass}`}
+                  className={`text-[0.625rem] font-semibold hover:underline cursor-pointer whitespace-nowrap shrink-0 ${accentTextClass}`}
                 >
                   Latest
                 </button>
               )}
             </div>
 
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               {scrubberState.nearestMeasurement ? (
                 <>
                   <span
-                    className={`inline-flex items-center px-1.5 py-0.5 rounded-md ${badgeBgClass} text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate`}
+                    className={`inline-flex items-center px-1.5 py-0.5 rounded-md ${badgeBgClass} text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate`}
                   >
                     Logged: {formatMetricVal(scrubberState.nearestMeasurement.rawVal)}
                     {scrubberState.nearestMeasurement.percentile !== null
                       ? ` (${scrubberState.nearestMeasurement.percentile}%)`
                       : ''}
                   </span>
-                  <span className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
+                  <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                     {scrubberState.nearestMeasurement.date}
                   </span>
                 </>
               ) : (
-                <span className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
+                <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400 truncate">
                   Logged: —
                 </span>
               )}
             </div>
 
-            <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums">
+            <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums">
               {scrubberState.p50 !== null && scrubberState.p3 !== null && scrubberState.p97 !== null ? (
                 <>
                   <span className="shrink-0">
@@ -1038,25 +1038,25 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
           </>
         ) : latest ? (
           <>
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               <div className="flex items-center gap-1.5 min-w-0 truncate">
                 <span className="font-bold text-stone-900 dark:text-white shrink-0">Latest:</span>
                 <span className="font-mono tabular-nums font-bold text-stone-900 dark:text-white shrink-0">
                   {formatMetricVal(latest.rawVal)}
                 </span>
               </div>
-              <span className="hidden sm:inline text-[10px] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">
+              <span className="hidden sm:inline text-[0.625rem] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">
                 Pinch to zoom · Hover or touch
               </span>
             </div>
 
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
-              <span className="truncate text-[11px]">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
+              <span className="truncate text-[0.6875rem]">
                 Age: <strong className="text-stone-900 dark:text-white">{latest.ageLabel}</strong>
               </span>
               {latest.percentile !== null && (
                 <span
-                  className={`inline-flex items-center gap-1 text-[11px] font-bold shrink-0 whitespace-nowrap ${accentTextClass}`}
+                  className={`inline-flex items-center gap-1 text-[0.6875rem] font-bold shrink-0 whitespace-nowrap ${accentTextClass}`}
                 >
                   <TrendingUp className="w-3 h-3" />
                   <span>{latest.percentile}th %ile</span>
@@ -1064,7 +1064,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
               )}
             </div>
 
-            <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
+            <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
               <span className="truncate">Date: {latest.date}</span>
               {latest.zScore !== null && (
                 <>
@@ -1080,13 +1080,13 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
           </>
         ) : (
           <>
-            <div className="min-h-[18px] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-tight break-words">
+            <div className="min-h-[1.125rem] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-tight break-words">
               {title} Reference Curve
             </div>
-            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
+            <div className="min-h-[1.125rem] flex items-center text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-tight break-words">
               No measurements logged yet
             </div>
-            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
+            <div className="min-h-[1.125rem] flex items-center text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-tight break-words">
               Log a measurement to plot WHO percentiles and inspect trends
             </div>
           </>
@@ -1095,7 +1095,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
 
       {/* Chart Canvas or Empty State */}
       {points.length === 0 ? (
-        <div className="h-[180px] rounded-xl bg-stone-50/70 dark:bg-stone-800/40 border border-dashed border-stone-200 dark:border-stone-800 flex flex-col items-center justify-center gap-2 px-4 text-center">
+        <div className="h-[11.25rem] rounded-xl bg-stone-50/70 dark:bg-stone-800/40 border border-dashed border-stone-200 dark:border-stone-800 flex flex-col items-center justify-center gap-2 px-4 text-center">
           <p className="text-xs text-stone-500 dark:text-stone-400">
             No {title.toLowerCase()} measurements logged yet.
           </p>
@@ -1103,7 +1103,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
             <button
               type="button"
               onClick={onOpenLogModal}
-              className="px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white text-white dark:text-stone-900 text-[11px] font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white text-white dark:text-stone-900 text-[0.6875rem] font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3 h-3" />
               <span>Log Measurement</span>
@@ -1147,7 +1147,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
                     x={pad.left - 6}
                     y={y + 3}
                     textAnchor="end"
-                    className="fill-stone-400 dark:fill-stone-500 text-[9px] font-mono tabular-nums"
+                    className="fill-stone-400 dark:fill-stone-500 text-[0.5625rem] font-mono tabular-nums"
                   >
                     {formatCompactNumber(tick, yScale.decimals)}
                   </text>
@@ -1182,7 +1182,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
                     x={x}
                     y={svgH - 7}
                     textAnchor="middle"
-                    className="fill-stone-400 dark:fill-stone-500 text-[9px] font-mono tabular-nums"
+                    className="fill-stone-400 dark:fill-stone-500 text-[0.5625rem] font-mono tabular-nums"
                   >
                     {isFetal
                       ? `${formatCompactNumber(t, xTickSpec.decimals)}w`
@@ -1245,7 +1245,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
                   <text
                     x={svgW - pad.right + 3}
                     y={Math.max(pad.top + 6, Math.min(pad.top + plotH - 2, scaleY(toDisplayVal(whoSamples[whoSamples.length - 1].p97)) + 3))}
-                    className="text-[8px] fill-stone-400 dark:fill-stone-500 font-sans"
+                    className="text-[0.5rem] fill-stone-400 dark:fill-stone-500 font-sans"
                   >
                     97th
                   </text>
@@ -1254,7 +1254,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
                   <text
                     x={svgW - pad.right + 3}
                     y={Math.max(pad.top + 6, Math.min(pad.top + plotH - 2, scaleY(toDisplayVal(whoSamples[whoSamples.length - 1].p50)) + 3))}
-                    className="text-[8px] font-sans font-semibold"
+                    className="text-[0.5rem] font-sans font-semibold"
                     fill={medianHex}
                   >
                     50th
@@ -1264,7 +1264,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
                   <text
                     x={svgW - pad.right + 3}
                     y={Math.max(pad.top + 6, Math.min(pad.top + plotH - 2, scaleY(toDisplayVal(whoSamples[whoSamples.length - 1].p3)) + 3))}
-                    className="text-[8px] fill-stone-400 dark:fill-stone-500 font-sans"
+                    className="text-[0.5rem] fill-stone-400 dark:fill-stone-500 font-sans"
                   >
                     3rd
                   </text>
@@ -1350,7 +1350,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
               x={pad.left - 6}
               y={pad.top - 4}
               textAnchor="end"
-              className="fill-stone-400 dark:fill-stone-500 text-[8.5px] font-mono"
+              className="fill-stone-400 dark:fill-stone-500 text-[0.5312rem] font-mono"
             >
               {unitSuffix}
             </text>
@@ -1892,13 +1892,13 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
                   setCustomYRange(null);
                 }}
                 title="Reset zoom back to auto range"
-                className="px-2 py-0.5 text-[10px] font-semibold rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors cursor-pointer"
+                className="px-2 py-0.5 text-[0.625rem] font-semibold rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors cursor-pointer"
               >
                 Reset Zoom
               </button>
             )}
           </div>
-          <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 break-words">
+          <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-0.5 break-words">
             {isFetal ? 'Postnatal weight-to-length index' : 'Logged length dates vs WHO 3–97th'}
           </p>
         </div>
@@ -1907,7 +1907,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
           <div className="text-sm font-bold font-mono tabular-nums text-stone-900 dark:text-white">
             {latest ? `${latest.bmi.toFixed(1)} kg/m²` : '—'}
           </div>
-          <div className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 flex items-center justify-end gap-1">
+          <div className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 flex items-center justify-end gap-1">
             {latest && (
               <span className="font-semibold text-sky-700 dark:text-sky-300">
                 {latest.percentile}th %
@@ -1930,7 +1930,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
 
       {/* Static-Height 3-Row Scrubber / Latest Summary Strip (matches Weight Growth Chart) */}
       <div
-        className={`h-[76px] px-3 py-2 rounded-xl flex flex-col justify-between border text-xs overflow-hidden transition-colors ${
+        className={`h-[4.75rem] px-3 py-2 rounded-xl flex flex-col justify-between border text-xs overflow-hidden transition-colors ${
           hoveredPoint || scrubberState
             ? 'bg-sky-50/80 dark:bg-sky-950/40 border-sky-300 dark:border-sky-800 text-stone-800 dark:text-stone-200'
             : 'bg-stone-50 dark:bg-stone-800/60 border-stone-200/60 dark:border-stone-700/60 text-stone-700 dark:text-stone-300'
@@ -1938,7 +1938,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
       >
         {hoveredPoint ? (
           <>
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               <span className="font-bold text-sky-950 dark:text-sky-200 truncate">
                 Measured Age: {hoveredPoint.ageLabel}
               </span>
@@ -1946,24 +1946,24 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
                 <button
                   type="button"
                   onClick={clearInspect}
-                  className="text-[10px] font-semibold text-sky-800 dark:text-sky-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                  className="text-[0.625rem] font-semibold text-sky-800 dark:text-sky-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Latest
                 </button>
               )}
             </div>
 
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-sky-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-sky-600 text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
                 Logged: {hoveredPoint.bmi.toFixed(1)} kg/m² ({hoveredPoint.percentile}%)
               </span>
-              <span className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
+              <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                 {hoveredPoint.date}
                 {hoveredPoint.pairedWeightDate ? ` (wt ${hoveredPoint.pairedWeightDate.slice(5)})` : ''}
               </span>
             </div>
 
-            <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
+            <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
               <span className="shrink-0">{hoveredPoint.percentile}th %ile</span>
               <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">
                 |
@@ -1981,7 +1981,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
           </>
         ) : scrubberState ? (
           <>
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               <span className="font-bold text-sky-950 dark:text-sky-200 truncate">
                 Inspecting Age: {scrubberAgeLabel}
               </span>
@@ -1989,32 +1989,32 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
                 <button
                   type="button"
                   onClick={clearInspect}
-                  className="text-[10px] font-semibold text-sky-800 dark:text-sky-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                  className="text-[0.625rem] font-semibold text-sky-800 dark:text-sky-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Latest
                 </button>
               )}
             </div>
 
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               {scrubberState.nearestMeasurement ? (
                 <>
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-sky-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-sky-600 text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
                     Logged: {scrubberState.nearestMeasurement.bmi.toFixed(1)} kg/m² (
                     {scrubberState.nearestMeasurement.percentile}%)
                   </span>
-                  <span className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
+                  <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                     {scrubberState.nearestMeasurement.date}
                   </span>
                 </>
               ) : (
-                <span className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
+                <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400 truncate">
                   Logged: —
                 </span>
               )}
             </div>
 
-            <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums">
+            <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums">
               <span className="shrink-0">
                 <span className="font-sans text-stone-600 dark:text-stone-400">Median: </span>
                 <strong className="text-stone-900 dark:text-white">
@@ -2032,29 +2032,29 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
           </>
         ) : latest ? (
           <>
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               <div className="flex items-center gap-1.5 min-w-0 truncate">
                 <span className="font-bold text-stone-900 dark:text-white shrink-0">Latest:</span>
                 <span className="font-mono tabular-nums font-bold text-stone-900 dark:text-white shrink-0">
                   {latest.bmi.toFixed(1)} kg/m²
                 </span>
               </div>
-              <span className="hidden sm:inline text-[10px] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">
+              <span className="hidden sm:inline text-[0.625rem] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">
                 Pinch to zoom · Hover or touch
               </span>
             </div>
 
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
-              <span className="truncate text-[11px]">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
+              <span className="truncate text-[0.6875rem]">
                 Age: <strong className="text-stone-900 dark:text-white">{latest.ageLabel}</strong>
               </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-700 dark:text-sky-300 shrink-0 whitespace-nowrap">
+              <span className="inline-flex items-center gap-1 text-[0.6875rem] font-bold text-sky-700 dark:text-sky-300 shrink-0 whitespace-nowrap">
                 <TrendingUp className="w-3 h-3" />
                 <span>{latest.percentile}th %ile</span>
               </span>
             </div>
 
-            <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
+            <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
               <span className="truncate">Date: {latest.date}</span>
               <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">
                 |
@@ -2066,15 +2066,15 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
           </>
         ) : (
           <>
-            <div className="min-h-[18px] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-tight break-words">
+            <div className="min-h-[1.125rem] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-tight break-words">
               WHO BMI-for-Age Curve
             </div>
-            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
+            <div className="min-h-[1.125rem] flex items-center text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-tight break-words">
               {isFetal
                 ? 'Starts once a postnatal baby profile is active'
                 : 'No length-dated BMI measurements yet'}
             </div>
-            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
+            <div className="min-h-[1.125rem] flex items-center text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-tight break-words">
               Registers on dates with length from growth logs or pediatric visits
             </div>
           </>
@@ -2083,7 +2083,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
 
       {/* Chart Canvas or Empty State */}
       {points.length === 0 ? (
-        <div className="h-[180px] rounded-xl bg-stone-50/70 dark:bg-stone-800/40 border border-dashed border-stone-200 dark:border-stone-800 flex flex-col items-center justify-center gap-2 px-4 text-center">
+        <div className="h-[11.25rem] rounded-xl bg-stone-50/70 dark:bg-stone-800/40 border border-dashed border-stone-200 dark:border-stone-800 flex flex-col items-center justify-center gap-2 px-4 text-center">
           <p className="text-xs text-stone-500 dark:text-stone-400">
             {isFetal
               ? 'BMI-for-age is tracked once a postnatal baby profile is active.'
@@ -2093,7 +2093,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
             <button
               type="button"
               onClick={onOpenLogModal}
-              className="px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white text-white dark:text-stone-900 text-[11px] font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white text-white dark:text-stone-900 text-[0.6875rem] font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3 h-3" />
               <span>Log Measurement</span>
@@ -2137,7 +2137,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
                     x={pad.left - 6}
                     y={y + 3}
                     textAnchor="end"
-                    className="fill-stone-400 dark:fill-stone-500 text-[9px] font-mono tabular-nums"
+                    className="fill-stone-400 dark:fill-stone-500 text-[0.5625rem] font-mono tabular-nums"
                   >
                     {formatCompactNumber(tick, yScale.decimals)}
                   </text>
@@ -2172,7 +2172,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
                     x={x}
                     y={svgH - 7}
                     textAnchor="middle"
-                    className="fill-stone-400 dark:fill-stone-500 text-[9px] font-mono tabular-nums"
+                    className="fill-stone-400 dark:fill-stone-500 text-[0.5625rem] font-mono tabular-nums"
                   >
                     {formatAgeAxisTick(t, effectiveUnit, xTickSpec.decimals)}
                   </text>
@@ -2233,7 +2233,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
                   <text
                     x={svgW - pad.right + 3}
                     y={Math.max(pad.top + 6, Math.min(pad.top + plotH - 2, scaleY(whoSamples[whoSamples.length - 1].p97) + 3))}
-                    className="text-[8px] fill-stone-400 dark:fill-stone-500 font-sans"
+                    className="text-[0.5rem] fill-stone-400 dark:fill-stone-500 font-sans"
                   >
                     97th
                   </text>
@@ -2242,7 +2242,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
                   <text
                     x={svgW - pad.right + 3}
                     y={Math.max(pad.top + 6, Math.min(pad.top + plotH - 2, scaleY(whoSamples[whoSamples.length - 1].p50) + 3))}
-                    className="text-[8px] font-sans font-semibold"
+                    className="text-[0.5rem] font-sans font-semibold"
                     fill={medianHex}
                   >
                     50th
@@ -2252,7 +2252,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
                   <text
                     x={svgW - pad.right + 3}
                     y={Math.max(pad.top + 6, Math.min(pad.top + plotH - 2, scaleY(whoSamples[whoSamples.length - 1].p3) + 3))}
-                    className="text-[8px] fill-stone-400 dark:fill-stone-500 font-sans"
+                    className="text-[0.5rem] fill-stone-400 dark:fill-stone-500 font-sans"
                   >
                     3rd
                   </text>
@@ -2338,7 +2338,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
               x={pad.left - 6}
               y={pad.top - 4}
               textAnchor="end"
-              className="fill-stone-400 dark:fill-stone-500 text-[8.5px] font-mono"
+              className="fill-stone-400 dark:fill-stone-500 text-[0.5312rem] font-mono"
             >
               kg/m²
             </text>
@@ -2694,13 +2694,13 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
                   setCustomYRange(null);
                 }}
                 title="Reset zoom back to auto range"
-                className="px-2 py-0.5 text-[10px] font-semibold rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors cursor-pointer"
+                className="px-2 py-0.5 text-[0.625rem] font-semibold rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors cursor-pointer"
               >
                 Reset Zoom
               </button>
             )}
           </div>
-          <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 break-words">
+          <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-0.5 break-words">
             Normal {TEMP_THRESHOLDS.lowMaxExclusive.toFixed(1)}–{TEMP_THRESHOLDS.normalMaxInclusive.toFixed(1)}°C · Fever ≥ {TEMP_THRESHOLDS.feverMinInclusive.toFixed(1)}°C
           </p>
         </div>
@@ -2709,7 +2709,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
           <div className="text-sm font-bold font-mono tabular-nums text-stone-900 dark:text-white">
             {latest ? `${latest.tempC.toFixed(1)}°C` : '—'}
           </div>
-          <div className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 flex items-center justify-end gap-1">
+          <div className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 flex items-center justify-end gap-1">
             {latest ? (
               <>
                 <span className={`font-sans font-semibold ${severityTextClass(latest.severity)}`}>
@@ -2727,7 +2727,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
 
       {/* Static-Height 3-Row Scrubber / Latest Summary Strip (matches Weight Growth Chart) */}
       <div
-        className={`h-[76px] px-3 py-2 rounded-xl flex flex-col justify-between border text-xs overflow-hidden transition-colors ${
+        className={`h-[4.75rem] px-3 py-2 rounded-xl flex flex-col justify-between border text-xs overflow-hidden transition-colors ${
           hoveredPoint || scrubberState
             ? 'bg-amber-50/85 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-stone-800 dark:text-stone-200'
             : 'bg-stone-50 dark:bg-stone-800/60 border-stone-200/60 dark:border-stone-700/60 text-stone-700 dark:text-stone-300'
@@ -2735,7 +2735,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
       >
         {hoveredPoint ? (
           <>
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               <span className="font-bold text-amber-950 dark:text-amber-200 truncate">
                 Recorded: {hoveredPoint.date}
                 {hoveredPoint.time ? ` · ${hoveredPoint.time}` : ''}
@@ -2744,27 +2744,27 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
                 <button
                   type="button"
                   onClick={clearInspect}
-                  className="text-[10px] font-semibold text-amber-800 dark:text-amber-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                  className="text-[0.625rem] font-semibold text-amber-800 dark:text-amber-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Latest
                 </button>
               )}
             </div>
 
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               <span
                 className={`inline-flex items-center px-1.5 py-0.5 rounded-md ${severityBadgeBg(
                   hoveredPoint.severity
-                )} text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate`}
+                )} text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate`}
               >
                 Logged: {hoveredPoint.tempC.toFixed(1)}°C ({hoveredPoint.label})
               </span>
-              <span className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
+              <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                 {hoveredPoint.fahrenheit.toFixed(1)}°F
               </span>
             </div>
 
-            <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
+            <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
               {hoveredPoint.remark ? (
                 <span className="font-sans truncate">Note: {hoveredPoint.remark}</span>
               ) : (
@@ -2782,7 +2782,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
           </>
         ) : scrubberState ? (
           <>
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               <span className="font-bold text-amber-950 dark:text-amber-200 truncate">
                 Inspecting: {formatDayNumberFullDate(scrubberState.dayNum)}
               </span>
@@ -2790,37 +2790,37 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
                 <button
                   type="button"
                   onClick={clearInspect}
-                  className="text-[10px] font-semibold text-amber-800 dark:text-amber-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                  className="text-[0.625rem] font-semibold text-amber-800 dark:text-amber-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Latest
                 </button>
               )}
             </div>
 
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               {scrubberState.nearestReading ? (
                 <>
                   <span
                     className={`inline-flex items-center px-1.5 py-0.5 rounded-md ${severityBadgeBg(
                       scrubberState.nearestReading.severity
-                    )} text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate`}
+                    )} text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate`}
                   >
                     Logged: {scrubberState.nearestReading.tempC.toFixed(1)}°C (
                     {scrubberState.nearestReading.label})
                   </span>
-                  <span className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
+                  <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                     {scrubberState.nearestReading.date}
                     {scrubberState.nearestReading.time ? ` ${scrubberState.nearestReading.time}` : ''}
                   </span>
                 </>
               ) : (
-                <span className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
+                <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400 truncate">
                   Logged: —
                 </span>
               )}
             </div>
 
-            <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
+            <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
               <span className="shrink-0">
                 <span className="font-sans">Normal: </span>
                 <strong className="text-stone-900 dark:text-white">
@@ -2837,34 +2837,34 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
           </>
         ) : latest ? (
           <>
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               <div className="flex items-center gap-1.5 min-w-0 truncate">
                 <span className="font-bold text-stone-900 dark:text-white shrink-0">Latest:</span>
                 <span className="font-mono tabular-nums font-bold text-stone-900 dark:text-white shrink-0">
                   {latest.tempC.toFixed(1)}°C
                 </span>
-                <span className="text-[10px] font-mono text-stone-400 dark:text-stone-500 shrink-0">
+                <span className="text-[0.625rem] font-mono text-stone-400 dark:text-stone-500 shrink-0">
                   ({latest.fahrenheit.toFixed(1)}°F)
                 </span>
               </div>
-              <span className="hidden sm:inline text-[10px] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">
+              <span className="hidden sm:inline text-[0.625rem] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">
                 Pinch to zoom · Hover or touch
               </span>
             </div>
 
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
-              <span className="truncate text-[11px]">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
+              <span className="truncate text-[0.6875rem]">
                 Status:{' '}
                 <strong className={severityTextClass(latest.severity)}>{latest.label}</strong>
               </span>
               {minTemp !== null && maxTemp !== null && (
-                <span className="text-[11px] font-mono tabular-nums text-stone-600 dark:text-stone-400 shrink-0 whitespace-nowrap">
+                <span className="text-[0.6875rem] font-mono tabular-nums text-stone-600 dark:text-stone-400 shrink-0 whitespace-nowrap">
                   Range: {minTemp.toFixed(1)}–{maxTemp.toFixed(1)}°C
                 </span>
               )}
             </div>
 
-            <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
+            <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
               <span className="truncate">
                 Date: {latest.date}
                 {latest.time ? ` ${latest.time}` : ''}
@@ -2879,13 +2879,13 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
           </>
         ) : (
           <>
-            <div className="min-h-[18px] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-tight break-words">
+            <div className="min-h-[1.125rem] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-tight break-words">
               Temperature Trend Baseline
             </div>
-            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
+            <div className="min-h-[1.125rem] flex items-center text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-tight break-words">
               No temperature readings recorded yet
             </div>
-            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
+            <div className="min-h-[1.125rem] flex items-center text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-tight break-words">
               Log daily vitals above to track temperature against normal range
             </div>
           </>
@@ -2894,7 +2894,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
 
       {/* Chart Canvas or Empty State */}
       {points.length === 0 ? (
-        <div className="h-[180px] rounded-xl bg-stone-50/70 dark:bg-stone-800/40 border border-dashed border-stone-200 dark:border-stone-800 flex items-center justify-center px-4 text-center">
+        <div className="h-[11.25rem] rounded-xl bg-stone-50/70 dark:bg-stone-800/40 border border-dashed border-stone-200 dark:border-stone-800 flex items-center justify-center px-4 text-center">
           <p className="text-xs text-stone-500 dark:text-stone-400">
             No temperature readings recorded yet.
           </p>
@@ -2936,7 +2936,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
                     x={pad.left - 6}
                     y={y + 3}
                     textAnchor="end"
-                    className="fill-stone-400 dark:fill-stone-500 text-[9px] font-mono tabular-nums"
+                    className="fill-stone-400 dark:fill-stone-500 text-[0.5625rem] font-mono tabular-nums"
                   >
                     {tick.toFixed(Math.max(1, yScale.decimals))}
                   </text>
@@ -2970,7 +2970,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
                     x={x}
                     y={svgH - 7}
                     textAnchor="middle"
-                    className="fill-stone-400 dark:fill-stone-500 text-[9px] font-mono tabular-nums"
+                    className="fill-stone-400 dark:fill-stone-500 text-[0.5625rem] font-mono tabular-nums"
                   >
                     {formatDayNumberLabel(tickDay, xSpan < 2)}
                   </text>
@@ -3022,7 +3022,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
                 <text
                   x={svgW - pad.right + 3}
                   y={yFever + 3}
-                  className="fill-rose-500 dark:fill-rose-400 text-[8px] font-mono font-semibold"
+                  className="fill-rose-500 dark:fill-rose-400 text-[0.5rem] font-mono font-semibold"
                 >
                   {TEMP_THRESHOLDS.feverMinInclusive.toFixed(0)}°C
                 </text>
@@ -3129,7 +3129,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
               x={pad.left - 6}
               y={pad.top - 4}
               textAnchor="end"
-              className="fill-stone-400 dark:fill-stone-500 text-[8.5px] font-mono"
+              className="fill-stone-400 dark:fill-stone-500 text-[0.5312rem] font-mono"
             >
               °C
             </text>

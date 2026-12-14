@@ -117,7 +117,7 @@ export const GraduateFetalModal: React.FC<GraduateFetalModalProps> = ({
                 <div className="text-xs font-bold text-stone-900 dark:text-white">
                   Preserving In-Womb Journey: {fetalProfile.name}
                 </div>
-                <div className="text-[11px] text-stone-600 dark:text-stone-400">
+                <div className="text-[0.6875rem] text-stone-600 dark:text-stone-400">
                   Est. Due Date: {fetalProfile.dateOfEvent} · {relevantScans.length} Ultrasound Scans · {relevantKicks.length} Kick Sessions ({totalKicks} kicks)
                 </div>
               </div>
@@ -195,7 +195,7 @@ export const GraduateFetalModal: React.FC<GraduateFetalModalProps> = ({
             </label>
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="block text-[10px] text-stone-500 dark:text-stone-400 mb-0.5">
+                <label className="block text-[0.625rem] text-stone-500 dark:text-stone-400 mb-0.5">
                   Weight ({unitSystem === 'metric' ? 'kg' : 'lbs'})
                 </label>
                 <input
@@ -209,7 +209,7 @@ export const GraduateFetalModal: React.FC<GraduateFetalModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-[10px] text-stone-500 dark:text-stone-400 mb-0.5">
+                <label className="block text-[0.625rem] text-stone-500 dark:text-stone-400 mb-0.5">
                   Length ({unitSystem === 'metric' ? 'cm' : 'in'})
                 </label>
                 <input
@@ -223,7 +223,7 @@ export const GraduateFetalModal: React.FC<GraduateFetalModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-[10px] text-stone-500 dark:text-stone-400 mb-0.5">
+                <label className="block text-[0.625rem] text-stone-500 dark:text-stone-400 mb-0.5">
                   Head ({unitSystem === 'metric' ? 'cm' : 'in'})
                 </label>
                 <input
@@ -265,7 +265,7 @@ export const GraduateFetalModal: React.FC<GraduateFetalModalProps> = ({
                 <span className="text-xs font-bold text-emerald-950 dark:text-emerald-200 block">
                   Attach In-Womb History to Baby Profile (Recommended)
                 </span>
-                <span className="text-[11px] text-stone-600 dark:text-stone-400 block mt-0.5 leading-snug">
+                <span className="text-[0.6875rem] text-stone-600 dark:text-stone-400 block mt-0.5 leading-snug">
                   Preserves all {relevantScans.length} ultrasound records, fetal kick logs, and pregnancy love letters so you can review the full in-womb history anytime from this baby's dashboard.
                 </span>
               </div>

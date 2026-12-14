@@ -49,7 +49,7 @@ function renderInlineText(text: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="px-1 py-0.5 rounded bg-stone-200/70 dark:bg-stone-700/80 font-mono text-[11px]"
+          className="px-1 py-0.5 rounded bg-stone-200/70 dark:bg-stone-700/80 font-mono text-[0.6875rem]"
         >
           {token.slice(1, -1)}
         </code>
@@ -111,7 +111,7 @@ function FormattedMessage({ text }: { text: string }) {
 
   flushList('end');
 
-  return <div className="text-xs sm:text-[13px]">{blocks}</div>;
+  return <div className="text-xs sm:text-[0.8125rem]">{blocks}</div>;
 }
 
 export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
@@ -355,7 +355,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
               <h3 className="text-sm sm:text-base font-bold text-stone-900 dark:text-white break-words">
                 Ask Gemini · {focus === 'growth' ? 'Growth Insights' : 'Routine Insights'}
               </h3>
-              <p className="text-[11px] text-stone-500 dark:text-stone-400 break-words">
+              <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 break-words">
                 {activeProfile ? (
                   <>
                     Context: <strong className="text-stone-700 dark:text-stone-200">{activeProfile.name}</strong>
@@ -375,7 +375,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
                 onClick={handleResetChat}
                 disabled={isSending}
                 title="Start a new chat"
-                className="px-2.5 py-1.5 text-[11px] font-semibold text-stone-600 dark:text-stone-300 bg-white/80 dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                className="px-2.5 py-1.5 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 bg-white/80 dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span className="hidden sm:inline">New Chat</span>
@@ -438,7 +438,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
                     <div
                       className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 ${
                         isUser
-                          ? 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap'
+                          ? 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs sm:text-[0.8125rem] leading-relaxed whitespace-pre-wrap'
                           : 'bg-stone-100/90 dark:bg-stone-800/90 text-stone-800 dark:text-stone-200 border border-stone-200/70 dark:border-stone-700/70'
                       }`}
                     >
@@ -474,7 +474,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
                   <button
                     type="button"
                     onClick={handleRetryLast}
-                    className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[11px] shrink-0 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[0.6875rem] shrink-0 cursor-pointer"
                   >
                     Retry
                   </button>
@@ -504,7 +504,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
             <button
               type="submit"
               disabled={isSending || !inputText.trim()}
-              className="px-4 py-2.5 h-[42px] rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+              className="px-4 py-2.5 h-[2.625rem] rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
             >
               {isSending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -514,7 +514,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
               <span className="hidden sm:inline">Send</span>
             </button>
           </div>
-          <p className="text-[10px] text-stone-400 dark:text-stone-500 text-center">
+          <p className="text-[0.625rem] text-stone-400 dark:text-stone-500 text-center">
             AI responses are for informational support only and do not replace professional pediatric medical advice.
           </p>
         </form>

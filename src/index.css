@@ -7,6 +7,8 @@
   --bae-overall-zoom: 1;
   --bae-word-zoom: 1;
   --bae-figure-zoom: 1;
+  /* Automatic per-device scale, set by src/utils/deviceScale.ts. */
+  --bae-device-scale: 1;
 }
 
 :root.dark {
@@ -20,4 +22,10 @@
 html,
 body {
   overscroll-behavior-y: none;
+}
+
+/* Root size follows the automatic device scale from first paint; AppContext then
+   multiplies in the user's Overall/Word zoom. Keep UI sizes in rem so they follow. */
+html {
+  font-size: calc(100% * var(--bae-device-scale, 1));
 }

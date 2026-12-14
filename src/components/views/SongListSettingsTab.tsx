@@ -362,7 +362,7 @@ export const SongListSettingsTab: React.FC = () => {
                 )}
                 <span>Volume</span>
                 {currentSong && (
-                  <span className="text-[10px] font-medium text-stone-400 dark:text-stone-500">
+                  <span className="text-[0.625rem] font-medium text-stone-400 dark:text-stone-500">
                     {isSavingTrackVolume ? 'Saving…' : '· Saved per track'}
                   </span>
                 )}
@@ -485,7 +485,7 @@ export const SongListSettingsTab: React.FC = () => {
           <h3 className="text-sm font-bold text-stone-900 dark:text-white">
             Playlist
           </h3>
-          <span className="text-[11px] text-stone-500 dark:text-stone-400">
+          <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
             Tap a song to play it here or from the top bar
           </span>
         </div>
@@ -546,19 +546,19 @@ export const SongListSettingsTab: React.FC = () => {
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[11px] font-mono font-bold text-stone-400 dark:text-stone-500 tabular-nums">
+                          <span className="text-[0.6875rem] font-mono font-bold text-stone-400 dark:text-stone-500 tabular-nums">
                             #{idx + 1}
                           </span>
                           <span className="text-sm font-bold text-stone-900 dark:text-white break-words">
                             {song.songName || 'Untitled Song'}
                           </span>
-                          <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                          <span className="text-[0.6875rem] font-semibold text-emerald-700 dark:text-emerald-400">
                             {parsed.label}
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                           {song.songURL && (
-                            <span className="break-words [overflow-wrap:anywhere] font-mono text-[11px]">
+                            <span className="break-words [overflow-wrap:anywhere] font-mono text-[0.6875rem]">
                               {song.songURL}
                             </span>
                           )}
@@ -666,7 +666,7 @@ export const SongListSettingsTab: React.FC = () => {
                           }
                         }}
                         aria-label={`Adjust volume for ${song.songName || 'song'}`}
-                        className="flex-1 min-w-[120px] accent-emerald-600 dark:accent-emerald-400 cursor-pointer"
+                        className="flex-1 min-w-[7.5rem] accent-emerald-600 dark:accent-emerald-400 cursor-pointer"
                       />
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
@@ -688,7 +688,7 @@ export const SongListSettingsTab: React.FC = () => {
                               setIsSavingInlineVolume(false);
                             }
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[0.6875rem] font-bold transition-colors cursor-pointer disabled:opacity-50"
                         >
                           <Check className="w-3 h-3" />
                           <span>{isSavingInlineVolume ? 'Saving...' : 'Save'}</span>
@@ -795,7 +795,7 @@ export const SongListSettingsTab: React.FC = () => {
                 </span>
                 {urlPreview && (
                   <span
-                    className={`text-[10px] font-semibold ${
+                    className={`text-[0.625rem] font-semibold ${
                       urlPreview.isValid
                         ? 'text-emerald-700 dark:text-emerald-400'
                         : 'text-rose-600 dark:text-rose-400'
@@ -845,7 +845,7 @@ export const SongListSettingsTab: React.FC = () => {
                   {songVolume}%
                 </span>
               </label>
-              <div className="h-[34px] px-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 flex items-center">
+              <div className="h-[2.125rem] px-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 flex items-center">
                 <input
                   id="song-volume-input"
                   type="range"
@@ -896,7 +896,7 @@ export const SongListSettingsTab: React.FC = () => {
           )}
 
           <div className="flex items-center justify-between gap-3 pt-1">
-            <span className="text-[11px] text-stone-500 dark:text-stone-400 font-mono tabular-nums">
+            <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400 font-mono tabular-nums">
               {isAtCapacity
                 ? `Limit of ${maxSongs} songs reached — delete or edit an existing song.`
                 : `${maxSongs - activeSongs.length} of ${maxSongs} slots available`}

@@ -32,7 +32,7 @@ export const SourceLinks: React.FC<{ ids?: GuidanceSourceId[]; links?: Array<{ l
   ];
   if (all.length === 0) return null;
   return (
-    <p className="text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">
+    <p className="text-[0.6875rem] leading-relaxed text-stone-500 dark:text-stone-400">
       <span className="font-semibold">Source{all.length > 1 ? 's' : ''}: </span>
       {all.map((s, i) => (
         <React.Fragment key={s.url}>
@@ -66,8 +66,8 @@ export const StageGuidanceCard: React.FC<StageGuidanceCardProps> = ({ ageDays, h
 
   return (
     <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 px-4 pt-3 pb-1 shadow-xs">
-      <h3 className="text-[15px] font-bold text-stone-900 dark:text-white">{heading}</h3>
-      <p className="text-[11px] text-stone-500 dark:text-stone-400 pb-1">From AAP, CDC and WHO guidance</p>
+      <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">{heading}</h3>
+      <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 pb-1">From AAP, CDC and WHO guidance</p>
       {topics.map((t, i) => {
         const isOpen = openId === t.id;
         const Icon = TOPIC_ICONS[t.id];
@@ -83,7 +83,7 @@ export const StageGuidanceCard: React.FC<StageGuidanceCardProps> = ({ ageDays, h
                 <Icon className="w-4 h-4" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[11px] font-bold text-stone-500 dark:text-stone-400">{t.tag}</span>
+                <span className="block text-[0.6875rem] font-bold text-stone-500 dark:text-stone-400">{t.tag}</span>
                 <span className="block text-sm font-bold text-stone-900 dark:text-white leading-snug">{t.title}</span>
               </span>
               <ChevronDown className={`w-4 h-4 text-stone-400 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
@@ -92,7 +92,7 @@ export const StageGuidanceCard: React.FC<StageGuidanceCardProps> = ({ ageDays, h
               <div className="pl-12 pb-3 space-y-2">
                 <ul className="space-y-1.5">
                   {t.points.map((p) => (
-                    <li key={p} className="flex items-start gap-2 text-[13px] leading-relaxed text-stone-700 dark:text-stone-200">
+                    <li key={p} className="flex items-start gap-2 text-[0.8125rem] leading-relaxed text-stone-700 dark:text-stone-200">
                       <span className="w-1.5 h-1.5 rounded-full bg-stone-400 mt-2 shrink-0" aria-hidden="true" />
                       <span>{p}</span>
                     </li>

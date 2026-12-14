@@ -535,7 +535,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
               {sparkPoints.length >= 2 && (
                 <>
                   <WeightSparkline points={sparkPoints} showFitted={p.showFittedLine} />
-                  <div className="flex justify-between text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400">
+                  <div className="flex justify-between text-[0.6875rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
                     <span>{sparkPoints[0].date}</span>
                     <span>{sparkPoints[sparkPoints.length - 1].date}</span>
                   </div>
@@ -581,7 +581,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                       style={{ left: `${Math.min(99, Math.max(1, p.lengthPercentile))}%` }}
                     />
                   </div>
-                  <div className="flex justify-between text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400">
+                  <div className="flex justify-between text-[0.6875rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
                     <span>3rd</span><span>15th</span><span>50th</span><span>85th</span><span>97th</span>
                   </div>
                 </>

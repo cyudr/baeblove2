@@ -1055,7 +1055,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         (displayZoom.overallPct * displayZoom.figurePct) / 10000
       )
     );
-    root.style.fontSize = `${effectiveWordPct}%`;
+    // --bae-device-scale is the automatic per-device scale (src/utils/deviceScale.ts).
+    root.style.fontSize = `calc(${effectiveWordPct}% * var(--bae-device-scale, 1))`;
     root.style.setProperty('--bae-overall-zoom', String(displayZoom.overallPct / 100));
     root.style.setProperty('--bae-word-zoom', String(displayZoom.wordPct / 100));
     root.style.setProperty('--bae-figure-zoom', String(Number(effectiveFigureScale.toFixed(3))));

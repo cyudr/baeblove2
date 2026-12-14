@@ -59,7 +59,7 @@ export const EditAuthModal: React.FC<EditAuthModalProps> = ({
             </div>
             <div>
               <h3 className="text-sm font-bold text-stone-900 dark:text-white">{title}</h3>
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+              <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                 Quick edit confirmation
               </p>
             </div>

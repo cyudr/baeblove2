@@ -606,7 +606,7 @@ export const AlarmsSettingsTab: React.FC = () => {
                 key={opt.id}
                 type="button"
                 onClick={() => setFilterMode(opt.id)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-[0.6875rem] font-semibold transition-colors cursor-pointer ${
                   filterMode === opt.id
                     ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
                     : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
@@ -664,7 +664,7 @@ export const AlarmsSettingsTab: React.FC = () => {
                           {alarm.alarm_time || '--:--'}
                         </div>
                         {dateChip && (
-                          <div className="text-[10px] font-semibold opacity-80 flex items-center justify-center gap-0.5 mt-0.5">
+                          <div className="text-[0.625rem] font-semibold opacity-80 flex items-center justify-center gap-0.5 mt-0.5">
                             <Calendar className="w-2.5 h-2.5" />
                             <span>{dateChip}</span>
                           </div>
@@ -677,28 +677,28 @@ export const AlarmsSettingsTab: React.FC = () => {
                             {alarm.alarm_label || 'Untitled Alarm'}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${statusInfo.className}`}
+                            className={`px-2 py-0.5 rounded-md text-[0.625rem] font-bold border ${statusInfo.className}`}
                           >
                             {statusInfo.label}
                           </span>
                           {alarm.category && (
-                            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border border-stone-200/80 dark:border-stone-700">
+                            <span className="px-1.5 py-0.5 rounded-md text-[0.625rem] font-semibold bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border border-stone-200/80 dark:border-stone-700">
                               {getAlarmCategoryLabel(alarm.category)}
                             </span>
                           )}
                           {normalizedRepeat !== 'once' && (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800/70">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[0.625rem] font-semibold bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800/70">
                               <Repeat className="w-2.5 h-2.5" />
                               {getRepeatRuleLabel(normalizedRepeat)}
                             </span>
                           )}
                           {countdown && (
-                            <span className="text-[11px] font-mono font-semibold text-sky-700 dark:text-sky-300">
+                            <span className="text-[0.6875rem] font-mono font-semibold text-sky-700 dark:text-sky-300">
                               · {countdown}
                             </span>
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-stone-500 dark:text-stone-400">
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[0.6875rem] text-stone-500 dark:text-stone-400">
                           <span className="inline-flex items-center gap-1">
                             <Volume2 className="w-3 h-3 text-stone-400" />
                             {getAlarmSoundLabel(alarm.alarm_sound)} ·{' '}
@@ -797,7 +797,7 @@ export const AlarmsSettingsTab: React.FC = () => {
                         onMouseUp={() => playAlarmChime(alarm.alarm_sound, volumeEditorValue)}
                         onTouchEnd={() => playAlarmChime(alarm.alarm_sound, volumeEditorValue)}
                         aria-label="Adjust alarm volume"
-                        className="flex-1 min-w-[120px] accent-sky-600 cursor-pointer"
+                        className="flex-1 min-w-[7.5rem] accent-sky-600 cursor-pointer"
                       />
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
@@ -806,7 +806,7 @@ export const AlarmsSettingsTab: React.FC = () => {
                             unlockAlarmAudio();
                             playAlarmChime(alarm.alarm_sound, volumeEditorValue);
                           }}
-                          className="px-2.5 py-1 rounded-lg border border-sky-200 dark:border-sky-700 bg-white dark:bg-stone-900 text-[11px] font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/60 transition-colors cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg border border-sky-200 dark:border-sky-700 bg-white dark:bg-stone-900 text-[0.6875rem] font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/60 transition-colors cursor-pointer"
                         >
                           Test
                         </button>
@@ -824,7 +824,7 @@ export const AlarmsSettingsTab: React.FC = () => {
                               setIsSavingInlineVolume(false);
                             }
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[0.6875rem] font-bold transition-colors cursor-pointer disabled:opacity-50"
                         >
                           <Check className="w-3 h-3" />
                           <span>{isSavingInlineVolume ? 'Saving...' : 'Save'}</span>
@@ -957,7 +957,7 @@ export const AlarmsSettingsTab: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                   Default Alarm Sound
                 </label>
                 <div className="flex items-center gap-1.5">
@@ -991,10 +991,10 @@ export const AlarmsSettingsTab: React.FC = () => {
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                  <label className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                     Chime Volume
                   </label>
-                  <span className="text-[11px] font-mono font-bold text-sky-700 dark:text-sky-300">
+                  <span className="text-[0.6875rem] font-mono font-bold text-sky-700 dark:text-sky-300">
                     {prefsDraft.defaultVolumePct}%
                   </span>
                 </div>
@@ -1023,7 +1023,7 @@ export const AlarmsSettingsTab: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                   Default Snooze Duration
                 </label>
                 <select
@@ -1057,7 +1057,7 @@ export const AlarmsSettingsTab: React.FC = () => {
                   <h4 className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">
                     Quiet Hours
                   </h4>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                  <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                     Soften or mute alarm audio overnight while keeping the visual alert banner active.
                   </p>
                 </div>
@@ -1082,7 +1082,7 @@ export const AlarmsSettingsTab: React.FC = () => {
               }`}
             >
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                   Start Time
                 </label>
                 <input
@@ -1096,7 +1096,7 @@ export const AlarmsSettingsTab: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                   End Time
                 </label>
                 <input
@@ -1110,7 +1110,7 @@ export const AlarmsSettingsTab: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                   Alert Behavior
                 </label>
                 <select
@@ -1144,7 +1144,7 @@ export const AlarmsSettingsTab: React.FC = () => {
                   <h4 className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">
                     Auto-Cleanup
                   </h4>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                  <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                     Automatically remove completed one-off alarms (Triggered / Dismissed). Recurring &amp; active alarms are never deleted.
                   </p>
                 </div>
@@ -1169,7 +1169,7 @@ export const AlarmsSettingsTab: React.FC = () => {
                   prefsDraft.autoCleanupEnabled ? 'opacity-100' : 'opacity-50 pointer-events-none'
                 }`}
               >
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                   Clean Up Completed One-Off Alarms
                 </label>
                 <select
@@ -1290,7 +1290,7 @@ export const AlarmsSettingsTab: React.FC = () => {
                   setAlarmCategory(preset.category);
                   setRepeatRule(preset.repeatRule);
                 }}
-                className="px-2.5 py-1 rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/70 hover:bg-sky-50 dark:hover:bg-sky-950/40 hover:border-sky-300 dark:hover:border-sky-800 text-[11px] font-semibold text-stone-600 dark:text-stone-300 transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/70 hover:bg-sky-50 dark:hover:bg-sky-950/40 hover:border-sky-300 dark:hover:border-sky-800 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 transition-colors cursor-pointer"
               >
                 + {preset.label}
               </button>
@@ -1299,7 +1299,7 @@ export const AlarmsSettingsTab: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+              <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                 Alarm Date
               </label>
               <input
@@ -1311,7 +1311,7 @@ export const AlarmsSettingsTab: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+              <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                 Alarm Time *
               </label>
               <input
@@ -1324,7 +1324,7 @@ export const AlarmsSettingsTab: React.FC = () => {
             </div>
 
             <div className="sm:col-span-2 lg:col-span-2">
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+              <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                 Alarm Label *
               </label>
               <input
@@ -1338,7 +1338,7 @@ export const AlarmsSettingsTab: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+              <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                 Alarm Sound
               </label>
               <div className="flex items-center gap-1.5">
@@ -1370,10 +1370,10 @@ export const AlarmsSettingsTab: React.FC = () => {
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                <label className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                   Alarm Volume
                 </label>
-                <span className="text-[11px] font-mono font-bold text-sky-700 dark:text-sky-300">
+                <span className="text-[0.6875rem] font-mono font-bold text-sky-700 dark:text-sky-300">
                   {alarmVolume}%
                 </span>
               </div>
@@ -1396,7 +1396,7 @@ export const AlarmsSettingsTab: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+              <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                 Category
               </label>
               <select
@@ -1413,7 +1413,7 @@ export const AlarmsSettingsTab: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+              <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                 Repeat
               </label>
               <select
@@ -1430,7 +1430,7 @@ export const AlarmsSettingsTab: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+              <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                 Snooze
               </label>
               <select
@@ -1447,7 +1447,7 @@ export const AlarmsSettingsTab: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+              <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                 Status
               </label>
               <select
@@ -1464,14 +1464,14 @@ export const AlarmsSettingsTab: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+              <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                 Caregiver
               </label>
               <CaregiverChips value={loggedBy} onChange={setLoggedBy} />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+              <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                 Remark / Notes
               </label>
               <input

@@ -257,7 +257,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               ) : (
                 <Baby className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
               )}
-              <span className="min-w-[2.25rem] max-w-[72px] sm:max-w-[115px] truncate">
+              <span className="min-w-[2.25rem] max-w-[4.5rem] sm:max-w-[7.1875rem] truncate">
                 {activeProfile?.name?.split(' ')[0] || 'Add Profile'}
               </span>
               <ChevronDown className="w-3 h-3 text-stone-400 shrink-0" />
@@ -270,7 +270,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onClick={() => setProfileDropdownOpen(false)}
                 />
                 <div className="absolute left-0 mt-2 w-64 bg-white dark:bg-stone-800 rounded-2xl shadow-xl border border-stone-200 dark:border-stone-700 py-2 z-20 animate-in fade-in zoom-in-95 duration-150">
-                  <div className="px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+                  <div className="px-3.5 py-1 text-[0.625rem] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
                     Switch Profile
                   </div>
                   {profiles.map((p) => {
@@ -299,7 +299,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           )}
                           <div className="min-w-0">
                             <div className="text-xs break-words">{p.name}</div>
-                            <div className="text-[10px] text-stone-400 dark:text-stone-500 font-normal">
+                            <div className="text-[0.625rem] text-stone-400 dark:text-stone-500 font-normal">
                               {p.type === 'baby' ? 'Baby' : 'Pregnancy'} {p.attachedFetalProfileId ? '· Attached In-Womb' : ''}
                             </div>
                           </div>
@@ -500,7 +500,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-expanded={songDropdownOpen}
               aria-haspopup="menu"
               title="Select song & quick playback settings"
-              className="h-full px-1.5 sm:px-2 flex items-center gap-1 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 rounded-r-[11px] transition-colors cursor-pointer"
+              className="h-full px-1.5 sm:px-2 flex items-center gap-1 text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 rounded-r-[11px] transition-colors cursor-pointer"
             >
               <Music2
                 className={`w-3 h-3 shrink-0 ${
@@ -510,7 +510,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }`}
               />
               {showSongNameLabel && (
-                <span className="max-w-[60px] sm:max-w-[92px] xl:max-w-[105px] truncate">
+                <span className="max-w-[3.75rem] sm:max-w-[5.75rem] xl:max-w-[6.5625rem] truncate">
                   {currentSong?.songName || 'Songs'}
                 </span>
               )}
@@ -532,7 +532,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   aria-label="Song selection list"
                   className="fixed left-2 right-2 top-14 sm:absolute sm:left-auto sm:right-0 sm:top-full mt-2 sm:w-64 max-h-[70vh] overflow-y-auto bg-white dark:bg-stone-800 rounded-2xl shadow-xl border border-stone-200 dark:border-stone-700 p-2 z-20 animate-in fade-in zoom-in-95 duration-150"
                 >
-                  <div className="px-2.5 pt-1 pb-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+                  <div className="px-2.5 pt-1 pb-1.5 flex items-center justify-between text-[0.625rem] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
                     <span>Song List</span>
                     <span className="font-mono tabular-nums">
                       {activeSongs.length}/{APP_CONFIG.songs.maxSongs}
@@ -581,7 +581,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                               }`}
                             >
                               <div className="flex items-center gap-2 min-w-0">
-                                <span className="text-[10px] font-mono text-stone-400 tabular-nums shrink-0">
+                                <span className="text-[0.625rem] font-mono text-stone-400 tabular-nums shrink-0">
                                   {index + 1}.
                                 </span>
                                 <span className="text-xs break-words min-w-0">
@@ -589,7 +589,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 </span>
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
-                                <span className="text-[10px] font-mono text-stone-400 dark:text-stone-500 tabular-nums">
+                                <span className="text-[0.625rem] font-mono text-stone-400 dark:text-stone-500 tabular-nums">
                                   {song.volume !== null && song.volume !== undefined
                                     ? `${Math.max(0, Math.min(100, Math.round(song.volume)))}%`
                                     : `${APP_CONFIG.songs.defaultPlayerSettings.volume}%`}
@@ -616,7 +616,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             updateSongPlayerSettings({ loopMode: next });
                           }}
                           title="Cycle loop mode (Off / Loop One / Loop All)"
-                          className="px-2 py-1 rounded-lg text-[10px] font-bold border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 flex items-center gap-1 cursor-pointer"
+                          className="px-2 py-1 rounded-lg text-[0.625rem] font-bold border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 flex items-center gap-1 cursor-pointer"
                         >
                           {songPlayerSettings.loopMode === 'one' ? (
                             <Repeat1 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
@@ -649,7 +649,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             updateSongPlayerSettings({ playbackRate: next });
                           }}
                           title="Cycle playback speed"
-                          className="px-2 py-1 rounded-lg text-[10px] font-bold font-mono tabular-nums border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 cursor-pointer"
+                          className="px-2 py-1 rounded-lg text-[0.625rem] font-bold font-mono tabular-nums border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 cursor-pointer"
                         >
                           {songPlayerSettings.playbackRate}×
                         </button>
@@ -675,7 +675,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             setSongDropdownOpen(false);
                             onSelectSettingsSubTab('songs');
                           }}
-                          className="px-2 py-1 rounded-lg text-[10px] font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer"
+                          className="px-2 py-1 rounded-lg text-[0.625rem] font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer"
                         >
                           Manage
                         </button>
@@ -725,7 +725,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }`}
             >
               <Settings className="w-3.5 h-3.5 shrink-0" />
-              {showSettingsLabel && <span className="text-[11px]">Settings</span>}
+              {showSettingsLabel && <span className="text-[0.6875rem]">Settings</span>}
               <ChevronDown
                 className={`w-3 h-3 shrink-0 transition-transform duration-150 ${
                   settingsDropdownOpen ? 'rotate-180' : ''
@@ -751,7 +751,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       setSettingsDropdownOpen(false);
                       onSelectSettingsSubTab('home');
                     }}
-                    className="w-full px-2.5 pt-1 pb-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white cursor-pointer"
+                    className="w-full px-2.5 pt-1 pb-1.5 flex items-center justify-between text-[0.625rem] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white cursor-pointer"
                   >
                     <span>All settings</span>
                     <ChevronRight className="w-3 h-3" />
@@ -789,7 +789,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                               <div className="text-xs font-bold leading-tight break-words">
                                 {item.label}
                               </div>
-                              <div className="text-[10px] text-stone-500 dark:text-stone-400 leading-tight break-words mt-0.5">
+                              <div className="text-[0.625rem] text-stone-500 dark:text-stone-400 leading-tight break-words mt-0.5">
                                 {item.description}
                               </div>
                             </div>
@@ -807,7 +807,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   {/* Quick Percent Zoom Controls (Saved to Browser Cache & Cookies) */}
                   <div className="mt-2 pt-2 border-t border-stone-200/80 dark:border-stone-700/80 px-1">
                     <div className="flex items-center justify-between gap-2 mb-1.5 px-1">
-                      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                      <span className="inline-flex items-center gap-1.5 text-[0.625rem] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
                         <ZoomIn className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                         <span>Zoom (%)</span>
                       </span>
@@ -815,7 +815,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         <button
                           type="button"
                           onClick={resetDisplayZoom}
-                          className="inline-flex items-center gap-1 text-[10px] font-semibold text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 text-[0.625rem] font-semibold text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white transition-colors cursor-pointer"
                           title="Reset all zoom values to 100%"
                         >
                           <RotateCcw className="w-2.5 h-2.5" />
@@ -838,14 +838,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                             key={opt.id}
                             type="button"
                             onClick={() => setZoomTarget(opt.id)}
-                            className={`px-1.5 py-1 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
+                            className={`px-1.5 py-1 rounded-lg text-[0.625rem] font-bold transition-colors cursor-pointer ${
                               selected
                                 ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-white shadow-2xs'
                                 : 'text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
                             }`}
                           >
                             <div>{opt.label}</div>
-                            <div className="text-[9px] font-semibold opacity-75 tabular-nums">
+                            <div className="text-[0.5625rem] font-semibold opacity-75 tabular-nums">
                               {opt.value}%
                             </div>
                           </button>

@@ -1969,12 +1969,12 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                   Mass Import
                 </h3>
                 {activeProfile && (
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300">
+                  <span className="text-[0.6875rem] font-semibold px-2 py-0.5 rounded-lg bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300">
                     Profile: {activeProfile.name}
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+              <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                 Enter rows directly in Tabular Entry, or use Camera, Photo, or File Upload to let Gemini recognize and load rows into Tabular Entry before saving.
               </p>
             </div>
@@ -1996,7 +1996,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
           {/* Top Bar: Target Table + Defaults */}
           <div className="grid grid-cols-2 md:grid-cols-12 gap-2.5 sm:gap-3 items-end">
             <div className="col-span-2 md:col-span-6">
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1.5">
+              <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1.5">
                 Target Table
               </label>
               <div className="grid grid-cols-3 gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700">
@@ -2040,14 +2040,14 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
             </div>
 
             <div className="min-w-0 col-span-1 md:col-span-3">
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1.5">
+              <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1.5">
                 Default Caregiver
               </label>
               <CaregiverChips value={defaultLogger} onChange={setDefaultLogger} />
             </div>
 
             <div className="min-w-0 col-span-1 md:col-span-3">
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1.5">
+              <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1.5">
                 Default Date
               </label>
               <input
@@ -2073,7 +2073,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
               <Table2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Tabular Entry</span>
               {activeValidSelectedCount > 0 && (
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-md bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300">
+                <span className="text-[0.625rem] font-mono px-1.5 py-0.2 rounded-md bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300">
                   {activeValidSelectedCount}
                 </span>
               )}
@@ -2091,7 +2091,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
               <Camera className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
               <span>Camera Entry</span>
               {cameraPhotos.length > 0 && (
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-md bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300">
+                <span className="text-[0.625rem] font-mono px-1.5 py-0.2 rounded-md bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300">
                   {cameraPhotos.length}
                 </span>
               )}
@@ -2109,7 +2109,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
               <ImageIcon className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
               <span>Photo Entry</span>
               {selectedPhotos.length > 0 && (
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300">
+                <span className="text-[0.625rem] font-mono px-1.5 py-0.2 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300">
                   {selectedPhotos.length}
                 </span>
               )}
@@ -2127,7 +2127,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
               <Upload className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
               <span>File Upload</span>
               {uploadedFiles.length > 0 && (
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-md bg-teal-100 dark:bg-teal-950/70 text-teal-800 dark:text-teal-300">
+                <span className="text-[0.625rem] font-mono px-1.5 py-0.2 rounded-md bg-teal-100 dark:bg-teal-950/70 text-teal-800 dark:text-teal-300">
                   {uploadedFiles.length}
                 </span>
               )}
@@ -2157,7 +2157,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                   <h4 className="text-xs font-bold text-stone-900 dark:text-white">
                     Camera Entry (Gemini Recognition — Multiple Pages Supported)
                   </h4>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                  <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                     Snap one or more photos (up to {MAX_MULTI_FILES}) of handwritten logs, clinic charts, or feeding sheets. Gemini recognizes all photos together into Tabular Entry.
                   </p>
                 </div>
@@ -2240,12 +2240,12 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                             className="w-full h-28 object-cover"
                           />
                         ) : (
-                          <div className="w-full h-28 flex flex-col items-center justify-center gap-1 p-2 text-[11px] text-stone-500">
+                          <div className="w-full h-28 flex flex-col items-center justify-center gap-1 p-2 text-[0.6875rem] text-stone-500">
                             <ImageIcon className="w-5 h-5 text-emerald-600" />
                             <span className="truncate max-w-full">{photo.fileName}</span>
                           </div>
                         )}
-                        <div className="px-2 py-1 text-[10px] font-medium text-stone-600 dark:text-stone-300 truncate bg-stone-50 dark:bg-stone-800/80 border-t border-stone-200 dark:border-stone-700">
+                        <div className="px-2 py-1 text-[0.625rem] font-medium text-stone-600 dark:text-stone-300 truncate bg-stone-50 dark:bg-stone-800/80 border-t border-stone-200 dark:border-stone-700">
                           #{idx + 1} · {photo.fileName}
                         </div>
                         <button
@@ -2318,7 +2318,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                   <h4 className="text-xs font-bold text-stone-900 dark:text-white">
                     Photo Entry (Gemini Recognition — Multiple Photos Supported)
                   </h4>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                  <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                     Choose, drop, or paste one or more photos/screenshots (up to {MAX_MULTI_FILES}). Gemini recognizes all photos in one go and populates Tabular Entry.
                   </p>
                 </div>
@@ -2352,13 +2352,13 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                             className="w-full h-28 object-cover"
                           />
                         ) : (
-                          <div className="w-full h-28 flex flex-col items-center justify-center gap-1 p-2 text-[11px] text-stone-500 dark:text-stone-400 text-center">
+                          <div className="w-full h-28 flex flex-col items-center justify-center gap-1 p-2 text-[0.6875rem] text-stone-500 dark:text-stone-400 text-center">
                             <ImageIcon className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                             <span className="truncate max-w-full font-medium">{photo.fileName}</span>
-                            <span className="text-[10px]">{photo.mimeType}</span>
+                            <span className="text-[0.625rem]">{photo.mimeType}</span>
                           </div>
                         )}
-                        <div className="px-2 py-1 text-[10px] font-medium text-stone-600 dark:text-stone-300 truncate bg-stone-50 dark:bg-stone-800/80 border-t border-stone-200 dark:border-stone-700">
+                        <div className="px-2 py-1 text-[0.625rem] font-medium text-stone-600 dark:text-stone-300 truncate bg-stone-50 dark:bg-stone-800/80 border-t border-stone-200 dark:border-stone-700">
                           #{idx + 1} · {photo.fileName}
                         </div>
                         <button
@@ -2428,7 +2428,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                       <span className="font-semibold text-stone-700 dark:text-stone-300">
                         Tap or drop multiple photos / screenshots (PNG, JPG, HEIC, WEBP)
                       </span>
-                      <span className="text-[11px]">
+                      <span className="text-[0.6875rem]">
                         Up to {MAX_MULTI_FILES} photos recognized in a single Gemini call
                       </span>
                     </>
@@ -2458,7 +2458,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                   <h4 className="text-xs font-bold text-stone-900 dark:text-white">
                     File Upload Entry (Gemini Recognition — Multiple Files Supported)
                   </h4>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                  <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                     Upload or drop multiple CSV, TSV, TXT, JSON, PDF, or photo files (up to {MAX_MULTI_FILES}) — or paste raw notes below. Gemini parses everything together into Tabular Entry.
                   </p>
                 </div>
@@ -2479,7 +2479,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
 
               {uploadedFiles.length > 0 && (
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between text-[11px] text-stone-600 dark:text-stone-400">
+                  <div className="flex items-center justify-between text-[0.6875rem] text-stone-600 dark:text-stone-400">
                     <span className="font-semibold">
                       Queued Files ({uploadedFiles.length}/{MAX_MULTI_FILES})
                     </span>
@@ -2513,7 +2513,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                             <div className="font-semibold text-stone-800 dark:text-stone-200 truncate">
                               {item.fileName}
                             </div>
-                            <div className="text-[10px] text-stone-500 dark:text-stone-400">
+                            <div className="text-[0.625rem] text-stone-500 dark:text-stone-400">
                               {item.kind === 'text'
                                 ? `${(item.textContent?.length ?? 0).toLocaleString()} chars`
                                 : item.binary?.mimeType === 'application/pdf'
@@ -2554,7 +2554,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
               />
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] text-stone-500 dark:text-stone-400">
+                <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                   {targetTable === 'auto'
                     ? 'Auto-splits Routine (feeds/diapers) & Growth (weight/length/temp) across all uploaded files.'
                     : targetTable === 'routine'
@@ -2609,11 +2609,11 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                     ({activeValidSelectedCount} ready to save)
                   </div>
                   {aiSummary ? (
-                    <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
+                    <div className="text-[0.6875rem] text-emerald-700 dark:text-emerald-400 font-medium">
                       Gemini: {aiSummary}
                     </div>
                   ) : (
-                    <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                    <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                       Only rows here are written to the database. Layout matches the{' '}
                       {targetTable === 'auto'
                         ? 'Routine & Growth'
@@ -2626,7 +2626,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <label className="px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 dark:text-stone-200 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-lg inline-flex items-center gap-1.5 cursor-pointer select-none">
+                  <label className="px-2.5 py-1.5 text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-200 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-lg inline-flex items-center gap-1.5 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       aria-label="Select all rows"
@@ -2652,7 +2652,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                       <button
                         type="button"
                         onClick={() => addBlankRows(1, 'routine')}
-                        className="px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-white dark:bg-stone-900 hover:bg-emerald-50 dark:hover:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1.5 text-[0.6875rem] font-semibold text-emerald-700 dark:text-emerald-300 bg-white dark:bg-stone-900 hover:bg-emerald-50 dark:hover:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg flex items-center gap-1 cursor-pointer"
                       >
                         <Plus className="w-3 h-3" />
                         <span>Routine</span>
@@ -2660,7 +2660,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                       <button
                         type="button"
                         onClick={() => addBlankRows(1, 'growth')}
-                        className="px-2.5 py-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 bg-white dark:bg-stone-900 hover:bg-amber-50 dark:hover:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1.5 text-[0.6875rem] font-semibold text-amber-700 dark:text-amber-300 bg-white dark:bg-stone-900 hover:bg-amber-50 dark:hover:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg flex items-center gap-1 cursor-pointer"
                       >
                         <Plus className="w-3 h-3" />
                         <span>Growth</span>
@@ -2671,7 +2671,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                       <button
                         type="button"
                         onClick={() => addBlankRows(1)}
-                        className="px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 dark:text-stone-200 bg-white dark:bg-stone-900 hover:bg-stone-100 dark:hover:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1.5 text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-200 bg-white dark:bg-stone-900 hover:bg-stone-100 dark:hover:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg flex items-center gap-1 cursor-pointer"
                       >
                         <Plus className="w-3 h-3" />
                         <span>Add Row</span>
@@ -2679,7 +2679,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                       <button
                         type="button"
                         onClick={() => addBlankRows(5)}
-                        className="px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 dark:text-stone-200 bg-white dark:bg-stone-900 hover:bg-stone-100 dark:hover:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg cursor-pointer"
+                        className="px-2.5 py-1.5 text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-200 bg-white dark:bg-stone-900 hover:bg-stone-100 dark:hover:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg cursor-pointer"
                       >
                         +5 Rows
                       </button>
@@ -2688,7 +2688,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                   <button
                     type="button"
                     onClick={clearTabularRows}
-                    className="px-2.5 py-1.5 text-[11px] font-semibold text-stone-500 hover:text-rose-600 dark:text-stone-400 dark:hover:text-rose-400 rounded-lg cursor-pointer"
+                    className="px-2.5 py-1.5 text-[0.6875rem] font-semibold text-stone-500 hover:text-rose-600 dark:text-stone-400 dark:hover:text-rose-400 rounded-lg cursor-pointer"
                   >
                     Clear
                   </button>
@@ -2710,7 +2710,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                     <button
                       type="button"
                       onClick={uncheckAllFlagged}
-                      className="px-2.5 py-1 text-[11px] font-bold text-amber-900 dark:text-amber-200 bg-white dark:bg-stone-900 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-300 dark:border-amber-800 rounded-lg cursor-pointer"
+                      className="px-2.5 py-1 text-[0.6875rem] font-bold text-amber-900 dark:text-amber-200 bg-white dark:bg-stone-900 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-300 dark:border-amber-800 rounded-lg cursor-pointer"
                     >
                       Uncheck All Flagged ({activeFlaggedSelectedCount})
                     </button>
@@ -2730,7 +2730,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                         <button
                           type="button"
                           onClick={() => addBlankRows(1, 'routine')}
-                          className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                          className="text-[0.6875rem] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                         >
                           + Add Routine Row
                         </button>
@@ -2773,7 +2773,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                           </label>
                           {dupMatch && (
                             <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-md border ${
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 text-[0.625rem] font-bold rounded-md border ${
                                 dupMatch.level === 'duplicate'
                                   ? 'bg-rose-100/90 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800'
                                   : 'bg-amber-100/90 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border-amber-200 dark:border-amber-800'
@@ -2805,7 +2805,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                       </div>
 
                       {dupMatch && (
-                        <div className="px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/60 text-[11px] text-amber-900 dark:text-amber-200">
+                        <div className="px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/60 text-[0.6875rem] text-amber-900 dark:text-amber-200">
                           {dupMatch.reason}
                         </div>
                       )}
@@ -2813,7 +2813,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                       <div className="space-y-3">
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
                           <div className="min-w-0 col-span-2 sm:col-span-1">
-                            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                               Caregiver
                             </label>
                             <input
@@ -2834,7 +2834,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                           </div>
 
                           <div className="min-w-0">
-                            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                               Date
                             </label>
                             <input
@@ -2854,7 +2854,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                           </div>
 
                           <div className="min-w-0">
-                            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                               Time
                             </label>
                             <input
@@ -2876,7 +2876,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
 
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
                           <div className="min-w-0">
-                            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                               Feed Duration (min)
                             </label>
                             <input
@@ -2909,7 +2909,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                           </div>
 
                           <div className="min-w-0">
-                            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                               EBM (mL)
                             </label>
                             <input
@@ -2943,7 +2943,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                           </div>
 
                           <div className="min-w-0">
-                            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                               Formula (mL)
                             </label>
                             <input
@@ -2977,7 +2977,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                           </div>
 
                           <div className="min-w-0">
-                            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                               Method
                             </label>
                             <FeedingMethodSelect
@@ -2997,7 +2997,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
 
                         <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                           <div className="min-w-0">
-                            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                               Stool
                             </label>
                             <StoolSelect
@@ -3013,7 +3013,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                           </div>
 
                           <div className="min-w-0">
-                            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                               Diaper Load
                             </label>
                             <DiaperLoadControl
@@ -3030,7 +3030,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                         </div>
 
                         <div className="min-w-0">
-                          <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                          <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                             Diaper
                           </label>
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -3072,14 +3072,14 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                                 )
                               }
                               placeholder="Or custom..."
-                              className="flex-1 min-w-[110px] px-2.5 sm:px-3 py-1.5 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+                              className="flex-1 min-w-[6.875rem] px-2.5 sm:px-3 py-1.5 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
                             />
                           </div>
                         </div>
                       </div>
 
                       <div className="min-w-0">
-                        <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                        <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                           Remark
                         </label>
                         <input
@@ -3115,7 +3115,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                         <button
                           type="button"
                           onClick={() => addBlankRows(1, 'growth')}
-                          className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
+                          className="text-[0.6875rem] font-semibold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
                         >
                           + Add Growth Row
                         </button>
@@ -3164,7 +3164,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                             </label>
                             {dupMatch && (
                               <span
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-md border ${
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[0.625rem] font-bold rounded-md border ${
                                   dupMatch.level === 'duplicate'
                                     ? 'bg-rose-100/90 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800'
                                     : 'bg-amber-100/90 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border-amber-200 dark:border-amber-800'
@@ -3196,14 +3196,14 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                         </div>
 
                         {dupMatch && (
-                          <div className="px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/60 text-[11px] text-amber-900 dark:text-amber-200">
+                          <div className="px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/60 text-[0.6875rem] text-amber-900 dark:text-amber-200">
                             {dupMatch.reason}
                           </div>
                         )}
 
                         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
                           <div className="min-w-0">
-                            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                               Caregiver
                             </label>
                             <input
@@ -3224,7 +3224,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                           </div>
 
                           <div className="min-w-0">
-                            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                               Date
                             </label>
                             <input
@@ -3244,7 +3244,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                           </div>
 
                           <div className="min-w-0">
-                            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                               Time
                             </label>
                             <input
@@ -3264,7 +3264,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                           </div>
 
                           <div className="min-w-0">
-                            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                               Daily Weight (kg)
                             </label>
                             <input
@@ -3287,7 +3287,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                           </div>
 
                           <div className="min-w-0">
-                            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                               Daily Length (cm)
                             </label>
                             <input
@@ -3311,12 +3311,12 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
 
                           <div className="min-w-0">
                             <div className="flex items-center justify-between mb-1">
-                              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                              <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                                 Temperature (°C)
                               </label>
                               {liveTempPreview && (
                                 <span
-                                  className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full border ${tempBadgeClasses(
+                                  className={`text-[0.625rem] font-bold px-1.5 py-0.2 rounded-full border ${tempBadgeClasses(
                                     liveTempPreview.severity
                                   )}`}
                                 >
@@ -3346,7 +3346,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                         </div>
 
                         <div className="min-w-0">
-                          <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                          <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                             Remark
                           </label>
                           <input
@@ -3436,7 +3436,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
               )}
             </button>
           ) : (
-            <div className="text-[11px] text-stone-500 dark:text-stone-400">
+            <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
               Process via Gemini first to review rows in{' '}
               <button
                 type="button"

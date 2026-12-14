@@ -200,7 +200,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     ? 'Pediatric Recipe & Meal Suggestions'
                     : 'Maternal-Fetal Nourishment Recipes')}
               </h3>
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+              <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                 {profile.name} · {data.pointerCategory || 'Evidence-based pediatric & clinical guidance'}
               </p>
             </div>
@@ -225,7 +225,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="text-xs font-semibold text-emerald-900 dark:text-emerald-300">
                     Current Weight
                   </span>
-                  <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
+                  <span className="text-[0.6875rem] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
                     WHO Standard
                   </span>
                 </div>
@@ -234,7 +234,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     {data.weightKg ? UnitConverter.formatWeight(data.weightKg, unitSystem) : '9.12 kg'}
                   </div>
                   {data.smoothedWeightKg !== undefined && data.smoothingBadgeLabel && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 text-[10px] font-bold font-mono tabular-nums">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 text-[0.625rem] font-bold font-mono tabular-nums">
                       {data.smoothingBadgeLabel}: {UnitConverter.formatWeight(data.smoothedWeightKg, unitSystem)}
                     </span>
                   )}
@@ -242,7 +242,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
 
                 {/* Percentile visual track */}
                 <div className="mt-3">
-                  <div className="flex justify-between text-[10px] text-stone-500 dark:text-stone-400 mb-1 font-medium">
+                  <div className="flex justify-between text-[0.625rem] text-stone-500 dark:text-stone-400 mb-1 font-medium">
                     <span>3rd pct</span>
                     <span className="text-emerald-800 dark:text-emerald-300 font-bold">
                       {data.weightPct ?? 54}th Percentile (Ideal Median)
@@ -261,27 +261,27 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
               {/* Visual Insights Grid */}
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/70 dark:border-stone-700/60">
-                  <div className="flex items-center gap-1.5 text-stone-500 dark:text-stone-400 text-[10px] font-semibold uppercase">
+                  <div className="flex items-center gap-1.5 text-stone-500 dark:text-stone-400 text-[0.625rem] font-semibold uppercase">
                     <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
                     Gain Velocity
                   </div>
                   <div className="font-bold text-stone-900 dark:text-white mt-1 text-sm">
                     {data.weightVelocityLabel || 'Track ≥2 dates'}
                   </div>
-                  <p className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5">
+                  <p className="text-[0.625rem] text-stone-500 dark:text-stone-400 mt-0.5">
                     {data.weightVelocityLabel ? 'Measured between latest weights' : 'Log multiple weights to compute'}
                   </p>
                 </div>
 
                 <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/70 dark:border-stone-700/60">
-                  <div className="flex items-center gap-1.5 text-stone-500 dark:text-stone-400 text-[10px] font-semibold uppercase">
+                  <div className="flex items-center gap-1.5 text-stone-500 dark:text-stone-400 text-[0.625rem] font-semibold uppercase">
                     <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
                     Z-Score
                   </div>
                   <div className="font-bold text-stone-900 dark:text-white mt-1 text-sm">
                     {data.weightZScore || '—'}
                   </div>
-                  <p className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5">WHO LMS standard deviation</p>
+                  <p className="text-[0.625rem] text-stone-500 dark:text-stone-400 mt-0.5">WHO LMS standard deviation</p>
                 </div>
               </div>
 
@@ -299,7 +299,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                       <div className="font-semibold text-emerald-950 dark:text-emerald-200">
                         Nutritional Balance
                       </div>
-                      <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                      <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                         Pair breastmilk/formula with iron-rich foods (purees, soft avocado, scrambled egg yolk, shredded meats) 2–3 times daily.
                       </p>
                     </div>
@@ -311,7 +311,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                       <div className="font-semibold text-amber-950 dark:text-amber-200">
                         When to Consult Doctor
                       </div>
-                      <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                      <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                         Weight crossing 2 major percentile curves downward or refusal of liquids/solids for consecutive days warrant pediatric checkup.
                       </p>
                     </div>
@@ -329,7 +329,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="text-xs font-semibold text-teal-900 dark:text-teal-300">
                     Recumbent Length
                   </span>
-                  <span className="text-[11px] font-bold text-teal-700 dark:text-teal-400 uppercase tracking-wider">
+                  <span className="text-[0.6875rem] font-bold text-teal-700 dark:text-teal-400 uppercase tracking-wider">
                     Crown to Heel
                   </span>
                 </div>
@@ -338,7 +338,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                 </div>
 
                 <div className="mt-3">
-                  <div className="flex justify-between text-[10px] text-stone-500 dark:text-stone-400 mb-1 font-medium">
+                  <div className="flex justify-between text-[0.625rem] text-stone-500 dark:text-stone-400 mb-1 font-medium">
                     <span>3rd pct</span>
                     <span className="text-teal-800 dark:text-teal-300 font-bold">
                       {data.lengthPct ?? 61}th Percentile (Slightly Above Average)
@@ -356,22 +356,22 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
 
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/70 dark:border-stone-700/60">
-                  <div className="text-stone-500 dark:text-stone-400 text-[10px] font-semibold uppercase">
+                  <div className="text-stone-500 dark:text-stone-400 text-[0.625rem] font-semibold uppercase">
                     Growth Pattern
                   </div>
                   <div className="font-bold text-stone-900 dark:text-white mt-1 text-sm">
                     Saltatory Spurts
                   </div>
-                  <p className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5">Lengthens in surges during deep sleep</p>
+                  <p className="text-[0.625rem] text-stone-500 dark:text-stone-400 mt-0.5">Lengthens in surges during deep sleep</p>
                 </div>
                 <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/70 dark:border-stone-700/60">
-                  <div className="text-stone-500 dark:text-stone-400 text-[10px] font-semibold uppercase">
+                  <div className="text-stone-500 dark:text-stone-400 text-[0.625rem] font-semibold uppercase">
                     Monthly Velocity
                   </div>
                   <div className="font-bold text-stone-900 dark:text-white mt-1 text-sm">
                     ~1.2 cm / month
                   </div>
-                  <p className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5">Normal second-half infancy rate</p>
+                  <p className="text-[0.625rem] text-stone-500 dark:text-stone-400 mt-0.5">Normal second-half infancy rate</p>
                 </div>
               </div>
 
@@ -385,7 +385,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <div className="font-semibold text-teal-950 dark:text-teal-200">
                     🦴 Bone & Spinal Alignment
                   </div>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Ensure 400 IU Vitamin D daily. Floor freedom to stretch legs, kick, and roll strengthens hip joints and long bones.
                   </p>
                 </div>
@@ -401,7 +401,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="text-xs font-semibold text-amber-900 dark:text-amber-300">
                     Cranial Development
                   </span>
-                  <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
+                  <span className="text-[0.6875rem] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
                     Neuro Marker
                   </span>
                 </div>
@@ -412,7 +412,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                 </div>
 
                 <div className="mt-3">
-                  <div className="flex justify-between text-[10px] text-stone-500 dark:text-stone-400 mb-1 font-medium">
+                  <div className="flex justify-between text-[0.625rem] text-stone-500 dark:text-stone-400 mb-1 font-medium">
                     <span>3rd pct</span>
                     <span className="text-amber-800 dark:text-amber-300 font-bold">
                       {data.hcPct ?? 58}th Percentile (Ideal Neuro Growth)
@@ -431,9 +431,9 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
               <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/70 dark:border-stone-700/60 text-xs">
                 <div className="flex items-center justify-between font-semibold text-stone-900 dark:text-white">
                   <span>Anterior Fontanelle Status</span>
-                  <span className="text-emerald-700 dark:text-emerald-400 text-[11px]">Open & Pulsatile (Normal)</span>
+                  <span className="text-emerald-700 dark:text-emerald-400 text-[0.6875rem]">Open & Pulsatile (Normal)</span>
                 </div>
-                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-1 leading-relaxed">
+                <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-1 leading-relaxed">
                   The soft spot on the crown naturally closes between 9 and 18 months, accommodating dramatic brain volume expansion.
                 </p>
               </div>
@@ -448,7 +448,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <div className="font-semibold text-amber-950 dark:text-amber-200">
                     🧠 Cognitive & Synaptic Play
                   </div>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Point and name everyday objects; play peek-a-boo to solidify object permanence; respond to every babble to foster language maps.
                   </p>
                 </div>
@@ -464,14 +464,14 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="text-xs font-semibold text-rose-900 dark:text-rose-300">
                     CDC Developmental Milestones
                   </span>
-                  <span className="text-[11px] font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
+                  <span className="text-[0.6875rem] font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
                     AAP Surveillance
                   </span>
                 </div>
                 <div className="text-2xl font-bold text-stone-900 dark:text-white mt-1">
                   {data.completedMilestonesCount ?? 8} / {data.totalMilestonesCount ?? 8} Markers Achieved
                 </div>
-                <div className="text-[11px] text-rose-800 dark:text-rose-300 mt-1 font-medium">
+                <div className="text-[0.6875rem] text-rose-800 dark:text-rose-300 mt-1 font-medium">
                   Fully on track for Month 9 cognitive, social, and motor development!
                 </div>
               </div>
@@ -483,19 +483,19 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="p-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700">
                     <span className="font-semibold text-stone-900 dark:text-white">🧸 Gross Motor</span>
-                    <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">Cruising furniture & sturdy sitting</p>
+                    <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-0.5">Cruising furniture & sturdy sitting</p>
                   </div>
                   <div className="p-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700">
                     <span className="font-semibold text-stone-900 dark:text-white">🤏 Fine Motor</span>
-                    <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">Thumb & index pincer grasp practice</p>
+                    <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-0.5">Thumb & index pincer grasp practice</p>
                   </div>
                   <div className="p-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700">
                     <span className="font-semibold text-stone-900 dark:text-white">🗣️ Language</span>
-                    <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">Consonant chains (mamama, dadada)</p>
+                    <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-0.5">Consonant chains (mamama, dadada)</p>
                   </div>
                   <div className="p-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700">
                     <span className="font-semibold text-stone-900 dark:text-white">💖 Social</span>
-                    <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">Stranger awareness & peek-a-boo</p>
+                    <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-0.5">Stranger awareness & peek-a-boo</p>
                   </div>
                 </div>
               </div>
@@ -512,7 +512,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <h4 className="font-bold text-stone-900 dark:text-white text-sm">
                       Week {data.currentBabyWeeks || 38} · Wonder of Categories
                     </h4>
-                    <span className="text-[11px] text-amber-800 dark:text-amber-300 font-medium">
+                    <span className="text-[0.6875rem] text-amber-800 dark:text-amber-300 font-medium">
                       Developmental Leap 6
                     </span>
                   </div>
@@ -529,19 +529,19 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
                     <span className="font-semibold text-emerald-950 dark:text-emerald-200">🥗 Feeding</span>
-                    <p className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5">Soft table finger foods + sip cups</p>
+                    <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 mt-0.5">Soft table finger foods + sip cups</p>
                   </div>
                   <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20">
                     <span className="font-semibold text-indigo-950 dark:text-indigo-200">😴 Sleep</span>
-                    <p className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5">2.75–3.25h awake window, 2 naps</p>
+                    <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 mt-0.5">2.75–3.25h awake window, 2 naps</p>
                   </div>
                   <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
                     <span className="font-semibold text-amber-950 dark:text-amber-200">🧸 Activities</span>
-                    <p className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5">Dropping balls into containers</p>
+                    <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 mt-0.5">Dropping balls into containers</p>
                   </div>
                   <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20">
                     <span className="font-semibold text-rose-950 dark:text-rose-200">🩺 Safety</span>
-                    <p className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5">Anchor heavy bookshelves and TVs</p>
+                    <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 mt-0.5">Anchor heavy bookshelves and TVs</p>
                   </div>
                 </div>
               </div>
@@ -556,7 +556,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="text-xs font-semibold text-amber-900 dark:text-amber-300">
                     Gestational Progress
                   </span>
-                  <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
+                  <span className="text-[0.6875rem] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
                     Trimester 3
                   </span>
                 </div>
@@ -565,7 +565,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                 </div>
 
                 {/* Trimester visual progress */}
-                <div className="mt-3 grid grid-cols-3 gap-1.5 text-center text-[10px] font-semibold">
+                <div className="mt-3 grid grid-cols-3 gap-1.5 text-center text-[0.625rem] font-semibold">
                   <div className="py-1 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
                     Tri 1 (Weeks 1-13) ✓
                   </div>
@@ -583,7 +583,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                   Lung Surfactant Milestone
                 </div>
-                <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
+                <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-relaxed">
                   Type II cells in the fetal lungs begin producing surfactant to keep air sacs inflated; viability exceeds 95% with specialized neonatal care.
                 </p>
               </div>
@@ -601,7 +601,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                       <span className="font-semibold text-rose-950 dark:text-rose-200">
                         1-Hour Glucose Challenge & Tdap
                       </span>
-                      <p className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5">
+                      <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 mt-0.5">
                         Routine screening for gestational diabetes and Tdap vaccine to pass whooping cough antibodies to baby.
                       </p>
                     </div>
@@ -619,14 +619,14 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="text-xs font-semibold text-emerald-900 dark:text-emerald-300">
                     Estimated Fetal Weight (EFW)
                   </span>
-                  <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
+                  <span className="text-[0.6875rem] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
                     Hadlock 4 Formula
                   </span>
                 </div>
                 <div className="text-2xl font-bold text-stone-900 dark:text-white mt-1">
                   {data.efwGrams ? UnitConverter.formatFetalWeight(data.efwGrams, unitSystem) : '1,040 g'}
                 </div>
-                <p className="text-[11px] text-emerald-800 dark:text-emerald-300 mt-1">
+                <p className="text-[0.6875rem] text-emerald-800 dark:text-emerald-300 mt-1">
                   Plotted at the 50th percentile for 28 weeks (+/- 10% ultrasound standard error).
                 </p>
               </div>
@@ -635,7 +635,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                 <div className="font-semibold text-stone-900 dark:text-white mb-1.5">
                   Ultrasound Biometrics Parameters{data.fetalScanDate ? ` (${data.fetalScanDate})` : ''}:
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-[11px] text-stone-600 dark:text-stone-300">
+                <div className="grid grid-cols-2 gap-2 text-[0.6875rem] text-stone-600 dark:text-stone-300">
                   <div><strong>BPD:</strong> {data.fetalBpdMm ? `${data.fetalBpdMm} mm` : '—'} (Biparietal Diameter)</div>
                   <div><strong>HC:</strong> {data.fetalHcMm ? `${data.fetalHcMm} mm` : '—'} (Head Circumference)</div>
                   <div><strong>AC:</strong> {data.fetalAcMm ? `${data.fetalAcMm} mm` : '—'} (Abdominal Circ.)</div>
@@ -653,7 +653,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <div className="font-semibold text-emerald-950 dark:text-emerald-200">
                     🥗 Fetal Adiposity & Brain DHA
                   </div>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 mt-0.5 leading-relaxed">
                     Baby gains ~180g to 220g per week from now on. Focus on dietary protein (eggs, lentils, chicken) and 300mg Omega-3 DHA for brain myelin sheath development.
                   </p>
                 </div>
@@ -683,11 +683,11 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="p-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700">
                     <span className="font-semibold text-stone-900 dark:text-white">👁️ Blinking Eyes</span>
-                    <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">Opens eyes and turns toward bright light</p>
+                    <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-0.5">Opens eyes and turns toward bright light</p>
                   </div>
                   <div className="p-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700">
                     <span className="font-semibold text-stone-900 dark:text-white">👂 Hearing Voices</span>
-                    <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">Recognizes parent voice pitch and rhythm</p>
+                    <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-0.5">Recognizes parent voice pitch and rhythm</p>
                   </div>
                 </div>
               </div>
@@ -702,14 +702,14 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="text-xs font-semibold text-rose-900 dark:text-rose-300">
                     ACOG Count-to-10 Protocol
                   </span>
-                  <span className="text-[11px] font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
+                  <span className="text-[0.6875rem] font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
                     Fetal Well-Being
                   </span>
                 </div>
                 <div className="text-2xl font-bold text-stone-900 dark:text-white mt-1">
                   Target: 10 Movements in 2 Hours
                 </div>
-                <p className="text-[11px] text-rose-800 dark:text-rose-300 mt-1">
+                <p className="text-[0.6875rem] text-rose-800 dark:text-rose-300 mt-1">
                   Most babies achieve 10 distinct kicks/swishes in 15 to 30 minutes during active evening hours.
                 </p>
               </div>
@@ -722,7 +722,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <div className="font-semibold text-stone-900 dark:text-white">
                     🛌 Left Lateral Recumbent Position
                   </div>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-relaxed">
                     Lie comfortably on your left side after dinner. This maximizes blood flow from the inferior vena cava directly to the placenta.
                   </p>
                 </div>
@@ -732,7 +732,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <AlertCircle className="w-3.5 h-3.5 text-amber-700" />
                     When to Call Labor & Delivery
                   </div>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     If fewer than 10 kicks occur within 2 hours of quiet monitoring, or if there is a dramatic deviation from their habitual rhythm, contact triage immediately.
                   </p>
                 </div>
@@ -750,7 +750,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <h4 className="font-bold text-stone-900 dark:text-white text-sm">
                       Week {data.gestationalWeeks || 28} · The Third Trimester Gateway
                     </h4>
-                    <span className="text-[11px] text-amber-800 dark:text-amber-300 font-medium">
+                    <span className="text-[0.6875rem] text-amber-800 dark:text-amber-300 font-medium">
                       Brain Waves & REM Sleep
                     </span>
                   </div>
@@ -767,19 +767,19 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20">
                     <span className="font-semibold text-rose-950 dark:text-rose-200">🩺 Clinical</span>
-                    <p className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5">Glucose challenge & Tdap shot</p>
+                    <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 mt-0.5">Glucose challenge & Tdap shot</p>
                   </div>
                   <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
                     <span className="font-semibold text-amber-950 dark:text-amber-200">🤰 Comfort</span>
-                    <p className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5">Wedge pillow for side sleeping</p>
+                    <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 mt-0.5">Wedge pillow for side sleeping</p>
                   </div>
                   <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
                     <span className="font-semibold text-emerald-950 dark:text-emerald-200">🥗 Nutrition</span>
-                    <p className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5">Iron + Vitamin C for absorption</p>
+                    <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 mt-0.5">Iron + Vitamin C for absorption</p>
                   </div>
                   <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20">
                     <span className="font-semibold text-indigo-950 dark:text-indigo-200">👶 Bonding</span>
-                    <p className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5">Read evening stories aloud</p>
+                    <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 mt-0.5">Read evening stories aloud</p>
                   </div>
                 </div>
               </div>
@@ -796,7 +796,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <h4 className="font-bold text-emerald-950 dark:text-emerald-100 text-sm">
                       Infant Nutrition & Allergen Progression Plan
                     </h4>
-                    <span className="text-[11px] text-emerald-800 dark:text-emerald-300 font-semibold uppercase">
+                    <span className="text-[0.6875rem] text-emerald-800 dark:text-emerald-300 font-semibold uppercase">
                       WHO & AAP Guidelines
                     </span>
                   </div>
@@ -811,7 +811,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🥩 1. Iron & Zinc Priority
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Infant natural iron reserves deplete around 6 months. Prioritize iron-fortified oatmeal, pureed beef, lentils, and egg yolks alongside Vitamin C (papaya, steamed berries).
                   </p>
                 </div>
@@ -820,7 +820,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🥜 2. Early Allergen Introduction (LEAP Protocol)
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Introduce smooth peanut butter (thinned with breastmilk) and cooked eggs one by one in the morning, observing for 2 hours. Early introduction significantly reduces allergy risk.
                   </p>
                 </div>
@@ -829,7 +829,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🥤 3. Open Cup & Water Sips
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Offer 1–2 ounces of water in a small open cup or straw cup during meals. Avoid honey before age 1 (infant botulism risk) and limit added sodium/sugars.
                   </p>
                 </div>
@@ -844,7 +844,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                       Pediatrician-Approved Recipe Suggestions
                     </span>
                   </div>
-                  <span className="text-[10px] font-semibold text-emerald-800 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/80 px-2 py-0.5 rounded-full">
+                  <span className="text-[0.625rem] font-semibold text-emerald-800 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/80 px-2 py-0.5 rounded-full">
                     Stage-by-Stage
                   </span>
                 </div>
@@ -862,17 +862,17 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                             <h5 className="text-xs font-black text-stone-900 dark:text-white">
                               {recipe.title}
                             </h5>
-                            <span className="text-[10px] text-emerald-800 dark:text-emerald-400 font-semibold">
+                            <span className="text-[0.625rem] text-emerald-800 dark:text-emerald-400 font-semibold">
                               {recipe.stageBracket} · {recipe.texture}
                             </span>
                           </div>
                         </div>
-                        <span className="text-[10px] text-stone-500 font-mono shrink-0">
+                        <span className="text-[0.625rem] text-stone-500 font-mono shrink-0">
                           ⏱️ {recipe.prepTime}
                         </span>
                       </div>
 
-                      <div className="text-[11px] space-y-1.5 pt-1">
+                      <div className="text-[0.6875rem] space-y-1.5 pt-1">
                         <div>
                           <span className="font-bold text-stone-700 dark:text-stone-300">Ingredients: </span>
                           <span className="text-stone-600 dark:text-stone-400">
@@ -885,7 +885,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                             {recipe.instructions.join(' ')}
                           </span>
                         </div>
-                        <div className="p-2 rounded-xl bg-white/80 dark:bg-stone-800/80 border border-emerald-100 dark:border-emerald-900/40 text-[10px]">
+                        <div className="p-2 rounded-xl bg-white/80 dark:bg-stone-800/80 border border-emerald-100 dark:border-emerald-900/40 text-[0.625rem]">
                           <span className="font-bold text-emerald-900 dark:text-emerald-300">Nutritional Benefit: </span>
                           <span className="text-stone-600 dark:text-stone-300">{recipe.clinicalBenefit}</span>
                         </div>
@@ -907,7 +907,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <h4 className="font-bold text-indigo-950 dark:text-indigo-100 text-sm">
                       Sleep Architecture & Wake Windows
                     </h4>
-                    <span className="text-[11px] text-indigo-800 dark:text-indigo-300 font-semibold uppercase">
+                    <span className="text-[0.6875rem] text-indigo-800 dark:text-indigo-300 font-semibold uppercase">
                       Age-Calibrated Timetable
                     </span>
                   </div>
@@ -922,7 +922,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     ⏱️ 1. Optimal Awake Windows
                   </span>
-                  <div className="grid grid-cols-3 gap-1.5 text-center text-[10px] mt-1">
+                  <div className="grid grid-cols-3 gap-1.5 text-center text-[0.625rem] mt-1">
                     <div className="p-1.5 bg-white dark:bg-stone-700 rounded-lg">
                       <div className="text-stone-400">0–3 Mo</div>
                       <div className="font-bold text-stone-800 dark:text-stone-200">60–90 min</div>
@@ -942,7 +942,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🌙 2. Predictable 4-Step Bedtime Routine
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Warm bath → diaper and cozy sleep sack → gentle board book with cuddle → dim room with white noise machine set below 60 dB.
                   </p>
                 </div>
@@ -951,7 +951,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🛡️ 3. AAP Safe Sleep Environment
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Always place baby on their back on a firm, flat mattress in a bare crib or bassinet. Never use positioners, pillows, or loose blankets.
                   </p>
                 </div>
@@ -969,7 +969,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <h4 className="font-bold text-amber-950 dark:text-amber-100 text-sm">
                       Developmental & Sensory Play Exercises
                     </h4>
-                    <span className="text-[11px] text-amber-800 dark:text-amber-300 font-semibold uppercase">
+                    <span className="text-[0.6875rem] text-amber-800 dark:text-amber-300 font-semibold uppercase">
                       Motor & Cognitive Fuel
                     </span>
                   </div>
@@ -984,7 +984,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🧩 1. Object Permanence & Peek-a-Boo
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Hide a favorite rattle partially under a lightweight blanket. Celebrate excitedly when baby pulls the cloth away to find it!
                   </p>
                 </div>
@@ -993,7 +993,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🪇 2. Container & Stacking Play
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Babies love putting plastic balls into bowls, emptying laundry baskets, and knocking down towers of soft wooden blocks.
                   </p>
                 </div>
@@ -1002,7 +1002,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🗣️ 3. Reciprocal "Serve & Return" Babbling
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     When baby makes a sound like "ba-ba", look them right in the eyes, pause, repeat "Ba-ba! Yes, that's your ball!", and wait for their response.
                   </p>
                 </div>
@@ -1020,7 +1020,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <h4 className="font-bold text-rose-950 dark:text-rose-100 text-sm">
                       Home Babyproofing & Pediatric Health
                     </h4>
-                    <span className="text-[11px] text-rose-800 dark:text-rose-300 font-semibold uppercase">
+                    <span className="text-[0.6875rem] text-rose-800 dark:text-rose-300 font-semibold uppercase">
                       Clinical Safety Protocol
                     </span>
                   </div>
@@ -1035,7 +1035,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     ⚓ 1. Anchor All Heavy Furniture & TVs
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Babies use drawer handles as climbing ladders. Anchor all dressers, bookshelves, and televisions firmly into wall studs with anti-tip straps.
                   </p>
                 </div>
@@ -1044,7 +1044,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🚪 2. Stair Gates & Window Cords
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Install hardware-mounted safety gates at the top and bottom of staircases. Cut or tie all window blind cords out of reach.
                   </p>
                 </div>
@@ -1053,7 +1053,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🩺 3. Well-Child Immunization Schedule
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Keep appointments for 9-month and 12-month checkups. Routine vaccines safeguard against measles, mumps, rubella, varicella, and pneumococcal disease.
                   </p>
                 </div>
@@ -1071,7 +1071,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <h4 className="font-bold text-rose-950 dark:text-rose-100 text-sm">
                       Clinical Screenings & Tests Checklist
                     </h4>
-                    <span className="text-[11px] text-rose-800 dark:text-rose-300 font-semibold uppercase">
+                    <span className="text-[0.6875rem] text-rose-800 dark:text-rose-300 font-semibold uppercase">
                       ACOG Prenatal Protocols
                     </span>
                   </div>
@@ -1086,7 +1086,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🧪 1. 1-Hour Glucose Screening (Weeks 24–28)
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Evaluates gestational diabetes risk. Normal standard threshold is &lt; 140 mg/dL (or &lt; 130 mg/dL depending on clinic standards).
                   </p>
                 </div>
@@ -1095,7 +1095,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     💉 2. Tdap Vaccine & Rh Antibody Check
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Given between weeks 27 and 36 to pass whooping cough antibodies to baby. Rh-negative mothers receive RhoGAM injection at week 28.
                   </p>
                 </div>
@@ -1104,7 +1104,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🧫 3. Group B Strep Culture (Weeks 36–37)
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Routine vagino-rectal swab. If positive, simple prophylactic IV antibiotics are given during labor to safeguard newborn airways.
                   </p>
                 </div>
@@ -1122,7 +1122,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <h4 className="font-bold text-amber-950 dark:text-amber-100 text-sm">
                       Maternal Comfort & Left-Side Sleep
                     </h4>
-                    <span className="text-[11px] text-amber-800 dark:text-amber-300 font-semibold uppercase">
+                    <span className="text-[0.6875rem] text-amber-800 dark:text-amber-300 font-semibold uppercase">
                       Anatomical Rest Protocol
                     </span>
                   </div>
@@ -1137,7 +1137,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🌙 1. Left Lateral Sleeping Position
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Sleeping on your left side prevents the heavy uterus from compressing the inferior vena cava, ensuring maximum blood flow to the placenta and kidneys.
                   </p>
                 </div>
@@ -1146,7 +1146,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🧘 2. Pelvic Tilts & Wedge Pillows
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Place a wedge pillow under your bump and a pillow between your knees to keep your pelvis aligned and relieve sciatica and lower back ache.
                   </p>
                 </div>
@@ -1155,7 +1155,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🧦 3. Leg Cramps & Swelling Management
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Elevate feet in the evenings, wear gentle compression socks if standing, and maintain magnesium-rich snacks (pumpkin seeds, almonds) to reduce nocturnal calf cramps.
                   </p>
                 </div>
@@ -1173,7 +1173,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <h4 className="font-bold text-emerald-950 dark:text-emerald-100 text-sm">
                       Maternal Nutrition & Brain DHA Intake
                     </h4>
-                    <span className="text-[11px] text-emerald-800 dark:text-emerald-300 font-semibold uppercase">
+                    <span className="text-[0.6875rem] text-emerald-800 dark:text-emerald-300 font-semibold uppercase">
                       Third Trimester Adiposity
                     </span>
                   </div>
@@ -1188,7 +1188,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🧠 1. 300 mg Omega-3 DHA Daily
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Essential fatty acid needed for the rapid myelin sheath insulation of fetal brain neurons and retinal photoreceptors (low-mercury salmon, walnuts, algal oil).
                   </p>
                 </div>
@@ -1197,7 +1197,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🥩 2. Iron + Vitamin C Combination
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     27 mg elemental iron daily supports surging maternal blood volume. Pair spinach, lentils, or lean meats with citrus or bell peppers to double non-heme iron absorption.
                   </p>
                 </div>
@@ -1206,7 +1206,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     💧 3. Hydration & Electrolytes (2.5–3 Liters)
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Maintains amniotic fluid turnover (baby cycles amniotic fluid every 3 hours) and prevents dehydration-triggered Braxton Hicks contractions.
                   </p>
                 </div>
@@ -1221,7 +1221,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                       Maternal-Fetal Nourishment Recipes
                     </span>
                   </div>
-                  <span className="text-[10px] font-semibold text-emerald-800 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/80 px-2 py-0.5 rounded-full">
+                  <span className="text-[0.625rem] font-semibold text-emerald-800 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/80 px-2 py-0.5 rounded-full">
                     Brain DHA & Iron
                   </span>
                 </div>
@@ -1239,17 +1239,17 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                             <h5 className="text-xs font-black text-stone-900 dark:text-white">
                               {recipe.title}
                             </h5>
-                            <span className="text-[10px] text-emerald-800 dark:text-emerald-400 font-semibold">
+                            <span className="text-[0.625rem] text-emerald-800 dark:text-emerald-400 font-semibold">
                               {recipe.stageBracket}
                             </span>
                           </div>
                         </div>
-                        <span className="text-[10px] text-stone-500 font-mono shrink-0">
+                        <span className="text-[0.625rem] text-stone-500 font-mono shrink-0">
                           ⏱️ {recipe.prepTime}
                         </span>
                       </div>
 
-                      <div className="text-[11px] space-y-1.5 pt-1">
+                      <div className="text-[0.6875rem] space-y-1.5 pt-1">
                         <div>
                           <span className="font-bold text-stone-700 dark:text-stone-300">Ingredients: </span>
                           <span className="text-stone-600 dark:text-stone-400">
@@ -1262,7 +1262,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                             {recipe.instructions.join(' ')}
                           </span>
                         </div>
-                        <div className="p-2 rounded-xl bg-white/80 dark:bg-stone-800/80 border border-emerald-100 dark:border-emerald-900/40 text-[10px]">
+                        <div className="p-2 rounded-xl bg-white/80 dark:bg-stone-800/80 border border-emerald-100 dark:border-emerald-900/40 text-[0.625rem]">
                           <span className="font-bold text-emerald-900 dark:text-emerald-300">Nutritional Benefit: </span>
                           <span className="text-stone-600 dark:text-stone-300">{recipe.clinicalBenefit}</span>
                         </div>
@@ -1284,7 +1284,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <h4 className="font-bold text-indigo-950 dark:text-indigo-100 text-sm">
                       Fetal Voice Recognition & Bonding
                     </h4>
-                    <span className="text-[11px] text-indigo-800 dark:text-indigo-300 font-semibold uppercase">
+                    <span className="text-[0.6875rem] text-indigo-800 dark:text-indigo-300 font-semibold uppercase">
                       Auditory Cortex Awakening
                     </span>
                   </div>
@@ -1299,7 +1299,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🗣️ 1. Reading Bedtime Stories Aloud
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Research shows newborns recognize rhythmic stories read repeatedly during the third trimester. Have both parents take turns reading bedtime books to the bump.
                   </p>
                 </div>
@@ -1308,7 +1308,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🦶 2. Interactive Gentle Tapping
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     When you feel a kick, gently press your hand on that spot or tap twice. Babies often respond by rolling or nudging back against your hand.
                   </p>
                 </div>
@@ -1317,7 +1317,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     📝 3. Preparing a Family Birth Vision
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Discuss preferences for labor comfort, skin-to-skin golden hour, delayed cord clamping, and partner roles in the delivery suite.
                   </p>
                 </div>
@@ -1330,7 +1330,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
             <>
               <div className="bg-emerald-50/70 dark:bg-emerald-950/30 rounded-2xl p-4 border border-emerald-200/80 dark:border-emerald-900/40">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
+                  <span className="text-[0.625rem] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
                     CDC Surveillance Standard · {data.milestoneItem.category}
                   </span>
                   <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-200 font-bold">
@@ -1351,7 +1351,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <span className="font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
                       💡 Pediatric Recommendation & Home Practice
                     </span>
-                    <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                    <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                       {data.milestoneItem.recommendation}
                     </p>
                   </div>
@@ -1362,7 +1362,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <span className="font-bold text-indigo-900 dark:text-indigo-300 flex items-center gap-1.5">
                       🧸 Engaging Play Idea
                     </span>
-                    <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                    <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                       {data.milestoneItem.tips}
                     </p>
                   </div>
@@ -1373,7 +1373,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <span className="font-bold text-rose-800 dark:text-rose-300 flex items-center gap-1.5">
                       ⚠️ When to Consult Pediatrician
                     </span>
-                    <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                    <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                       {data.milestoneItem.whenToConsult}
                     </p>
                   </div>
@@ -1387,7 +1387,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
             <>
               <div className="bg-amber-50/70 dark:bg-amber-950/30 rounded-2xl p-4 border border-amber-200/80 dark:border-amber-900/40">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
+                  <span className="text-[0.625rem] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
                     {data.pointerBadge || 'Clinical Evidence Guide'}
                   </span>
                   <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 font-bold">
@@ -1409,14 +1409,14 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                       key={`${metric.label}-${idx}`}
                       className="p-3 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/70 dark:border-stone-700/60"
                     >
-                      <div className="text-[10px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                      <div className="text-[0.625rem] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
                         {metric.label}
                       </div>
                       <div className="font-bold font-mono tabular-nums text-stone-900 dark:text-white mt-0.5 text-sm">
                         {metric.value}
                       </div>
                       {metric.sub && (
-                        <div className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5">
+                        <div className="text-[0.625rem] text-stone-500 dark:text-stone-400 mt-0.5">
                           {metric.sub}
                         </div>
                       )}
@@ -1433,7 +1433,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                       🔬 Biological & Clinical Rationale
                     </span>
-                    <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                    <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                       {data.pointerEvidence}
                     </p>
                   </div>
@@ -1446,8 +1446,8 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     </span>
                     <ul className="space-y-1.5 pl-1">
                       {data.pointerActionSteps.map((step, idx) => (
-                        <li key={idx} className="flex items-start gap-2 text-[11px] text-stone-600 dark:text-stone-400">
-                          <span className="w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">
+                        <li key={idx} className="flex items-start gap-2 text-[0.6875rem] text-stone-600 dark:text-stone-400">
+                          <span className="w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 flex items-center justify-center text-[0.625rem] font-bold shrink-0 mt-0.5">
                             {idx + 1}
                           </span>
                           <span>{step}</span>
@@ -1462,7 +1462,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <span className="font-bold text-rose-800 dark:text-rose-300 flex items-center gap-1.5">
                       ⚠️ When to Consult Care Provider
                     </span>
-                    <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                    <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                       {data.pointerWhenToConsult}
                     </p>
                   </div>
@@ -1483,7 +1483,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <h4 className="font-bold text-rose-950 dark:text-rose-100 text-sm">
                       Fetal Cardiac Physiology & Heart Rate
                     </h4>
-                    <span className="text-[11px] text-rose-800 dark:text-rose-300 font-semibold">
+                    <span className="text-[0.6875rem] text-rose-800 dark:text-rose-300 font-semibold">
                       Normal Range: 110–160 beats per minute
                     </span>
                   </div>
@@ -1498,7 +1498,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     📈 Accelerations & Reactivity
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     When baby moves, healthy heart rates temporarily accelerate by 15+ bpm for at least 15 seconds. This is the cornerstone of non-stress tests (NST) in the 3rd trimester.
                   </p>
                 </div>
@@ -1507,7 +1507,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🩺 Routine Doppler Assessment
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     At every prenatal appointment, your OB/midwife checks the baseline rate and rhythm to confirm placental oxygenation and fetal autonomic tone.
                   </p>
                 </div>
@@ -1527,7 +1527,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <h4 className="font-bold text-amber-950 dark:text-amber-100 text-sm">
                       Anterior & Posterior Fontanelles
                     </h4>
-                    <span className="text-[11px] text-amber-800 dark:text-amber-300 font-semibold">
+                    <span className="text-[0.6875rem] text-amber-800 dark:text-amber-300 font-semibold">
                       Soft Spots & Cranial Expansion
                     </span>
                   </div>
@@ -1544,7 +1544,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     ✨ Normal Presentation
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Should feel soft and level with the scalp, with a gentle visible pulse matching baby's heartbeat. Pulsing is completely normal!
                   </p>
                 </div>
@@ -1553,7 +1553,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-rose-800 dark:text-rose-300 flex items-center gap-1.5">
                     ⚠️ Red Flags to Report
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     A sunken fontanelle may indicate dehydration (insufficient wet diapers). A persistently tense or bulging fontanelle when baby is quiet and upright requires immediate medical evaluation.
                   </p>
                 </div>
@@ -1573,7 +1573,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     <h4 className="font-bold text-indigo-950 dark:text-indigo-100 text-sm">
                       Awake Window Science & Sleep Pressure
                     </h4>
-                    <span className="text-[11px] text-indigo-800 dark:text-indigo-300 font-semibold">
+                    <span className="text-[0.6875rem] text-indigo-800 dark:text-indigo-300 font-semibold">
                       Preventing Overtiredness & Cortisol Surges
                     </span>
                   </div>
@@ -1588,7 +1588,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     🥱 Early Tired Cues
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Gazing into the distance, turning head away from toys, pinkish eyebrows, or slowing movements. Start the soothing bedtime routine as soon as you see these!
                   </p>
                 </div>
@@ -1597,7 +1597,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                     ⚡ Late Cues (Overtired)
                   </span>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     Ear tugging, frantic limb movements, back arching, or sudden inconsolable crying. If this occurs, dim the lights and use steady rhythmic rocking to settle the nervous system.
                   </p>
                 </div>

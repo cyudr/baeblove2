@@ -769,7 +769,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
                 <h3 className="text-base font-bold text-stone-900 dark:text-white break-words">
                   Optimise History with Gemini
                 </h3>
-                <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                   Standardizes fields and extracts misplaced data from remarks into the right columns.
                 </p>
               </div>
@@ -800,7 +800,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
                     type="button"
                     disabled={isAnalyzing || isApplying}
                     onClick={() => setScope(opt.id)}
-                    className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer ${
+                    className={`px-2.5 py-1 text-[0.6875rem] font-semibold rounded-lg transition-colors cursor-pointer ${
                       scope === opt.id
                         ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
                         : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
@@ -816,7 +816,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
                 value={rowLimit}
                 disabled={isAnalyzing || isApplying}
                 onChange={(e) => setRowLimit(e.target.value as '60' | '120' | 'all')}
-                className="px-2.5 py-1.5 text-[11px] font-semibold bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 rounded-xl focus:outline-hidden cursor-pointer"
+                className="px-2.5 py-1.5 text-[0.6875rem] font-semibold bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 rounded-xl focus:outline-hidden cursor-pointer"
               >
                 <option value="60">Latest 60 per table</option>
                 <option value="120">Latest 120 per table</option>
@@ -869,7 +869,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
                 <div className="text-xs font-bold text-stone-800 dark:text-stone-200">
                   {analysisProgress || 'Analyzing records with Gemini...'}
                 </div>
-                <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                   Checking remarks, feeding methods, diaper/stool codes, units, and naming consistency.
                 </p>
               </div>
@@ -904,7 +904,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
                     <div className="text-xs font-bold text-stone-800 dark:text-stone-200">
                       No edits needed
                     </div>
-                    <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                    <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                       Your scanned records are already clean and consistent.
                     </p>
                   </div>
@@ -920,7 +920,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
                           onClick={() =>
                             setSuggestions((prev) => prev.map((s) => ({ ...s, selected: true })))
                           }
-                          className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                          className="text-[0.6875rem] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                         >
                           Select All
                         </button>
@@ -930,7 +930,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
                           onClick={() =>
                             setSuggestions((prev) => prev.map((s) => ({ ...s, selected: false })))
                           }
-                          className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 hover:underline cursor-pointer"
+                          className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400 hover:underline cursor-pointer"
                         >
                           Deselect All
                         </button>
@@ -971,14 +971,14 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
                                   <span>
                                     {item.kind === 'routine' ? 'Routine' : 'Growth'} #{item.id}
                                   </span>
-                                  <span className="font-mono text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+                                  <span className="font-mono text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">
                                     · {item.date}
                                     {item.time ? ` ${item.time}` : ''}
                                   </span>
                                 </div>
                               </div>
 
-                              <p className="text-[11px] text-stone-600 dark:text-stone-300">
+                              <p className="text-[0.6875rem] text-stone-600 dark:text-stone-300">
                                 {item.reason}
                               </p>
 
@@ -986,7 +986,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
                                 {item.diffs.map((diff) => (
                                   <div
                                     key={diff.field}
-                                    className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200/70 dark:border-stone-700/70 text-[11px] flex items-center gap-1.5 min-w-0"
+                                    className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200/70 dark:border-stone-700/70 text-[0.6875rem] flex items-center gap-1.5 min-w-0"
                                   >
                                     <span className="font-semibold text-stone-500 dark:text-stone-400 shrink-0">
                                       {diff.label}:
@@ -1014,7 +1014,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
 
           {/* Footer */}
           <div className="px-5 sm:px-6 py-3.5 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between gap-3 shrink-0 bg-stone-50/50 dark:bg-stone-900">
-            <span className="text-[11px] text-stone-500 dark:text-stone-400">
+            <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
               Edits save directly to Supabase after confirmation.
             </span>
             <div className="flex items-center gap-2">

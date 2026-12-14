@@ -789,7 +789,7 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
 
       {/* Static-Height 3-Row Scrubber / Latest measurement summary strip (zero layout shift) */}
       <div
-        className={`mt-3 h-[76px] px-3.5 py-2 rounded-xl flex flex-col justify-between border text-xs overflow-hidden transition-colors ${
+        className={`mt-3 h-[4.75rem] px-3.5 py-2 rounded-xl flex flex-col justify-between border text-xs overflow-hidden transition-colors ${
           hoveredPoint || scrubberState
             ? 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-stone-800 dark:text-stone-200'
             : 'bg-stone-50 dark:bg-stone-800/60 border-stone-200/60 dark:border-stone-700/60 text-stone-700 dark:text-stone-300'
@@ -798,7 +798,7 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
         {hoveredPoint ? (
           <>
             {/* Row 1: Selected scan + Latest reset */}
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               <span className="font-bold text-amber-950 dark:text-amber-200 truncate">
                 Scan: <strong>{hoveredPoint.weekLabel}</strong>
               </span>
@@ -809,7 +809,7 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
                     setScrubberState(null);
                     setHoveredPoint(null);
                   }}
-                  className="text-[10px] font-semibold text-amber-900 dark:text-amber-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                  className="text-[0.625rem] font-semibold text-amber-900 dark:text-amber-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Latest
                 </button>
@@ -817,17 +817,17 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
             </div>
 
             {/* Row 2: Logged value + Date */}
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-700 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-700 text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
                 Logged: {currentCfg.formatVal(hoveredPoint.value)}
               </span>
-              <span className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
+              <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                 {hoveredPoint.date}
               </span>
             </div>
 
             {/* Row 3: Median & Band */}
-            <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums">
+            <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums">
               <span className="shrink-0">
                 <span className="font-sans text-stone-600 dark:text-stone-400">Median: </span>
                 <strong className="text-stone-900 dark:text-white">{currentCfg.formatVal(hoveredPoint.ref50)}</strong>
@@ -842,7 +842,7 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
         ) : scrubberState ? (
           <>
             {/* Row 1: Inspecting week + Latest reset */}
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               <span className="font-bold text-amber-950 dark:text-amber-200 truncate">
                 Inspecting: <strong>{formatGestationalWeeksLabel(scrubberState.week)}</strong>
               </span>
@@ -853,7 +853,7 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
                     setScrubberState(null);
                     setHoveredPoint(null);
                   }}
-                  className="text-[10px] font-semibold text-amber-900 dark:text-amber-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                  className="text-[0.625rem] font-semibold text-amber-900 dark:text-amber-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Latest
                 </button>
@@ -861,25 +861,25 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
             </div>
 
             {/* Row 2: Logged scan */}
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               {scrubberState.nearestMeasurement ? (
                 <>
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-700 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-700 text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
                     Logged: {currentCfg.formatVal(scrubberState.nearestMeasurement.val)}
                   </span>
-                  <span className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
+                  <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                     {scrubberState.nearestMeasurement.date}
                   </span>
                 </>
               ) : (
-                <span className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
+                <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400 truncate">
                   Logged: —
                 </span>
               )}
             </div>
 
             {/* Row 3: Median & Band */}
-            <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums">
+            <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums">
               <span className="shrink-0">
                 <span className="font-sans text-stone-600 dark:text-stone-400">Median: </span>
                 <strong className="text-stone-900 dark:text-white">{currentCfg.formatVal(scrubberState.ref50)}</strong>
@@ -894,20 +894,20 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
         ) : latest ? (
           <>
             {/* Row 1: Latest Scan value */}
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               <div className="flex items-center gap-1.5 min-w-0 truncate">
                 <span className="font-bold text-stone-900 dark:text-white shrink-0">Latest Scan:</span>
                 <span className="font-mono tabular-nums font-bold text-amber-900 dark:text-amber-400 shrink-0">
                   {currentCfg.formatVal(latest.val)}
                 </span>
               </div>
-              <span className="hidden sm:inline text-[10px] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">
+              <span className="hidden sm:inline text-[0.625rem] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">
                 Pinch to zoom · Drag or tap to inspect
               </span>
             </div>
 
             {/* Row 2: Gestational Age & Median */}
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none text-[11px]">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none text-[0.6875rem]">
               <span className="truncate">
                 Age: <strong className="text-stone-900 dark:text-white">{latest.weekLabel}</strong>
               </span>
@@ -918,19 +918,19 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
             </div>
 
             {/* Row 3: Date */}
-            <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
+            <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
               <span className="truncate">Date: {latest.date}</span>
             </div>
           </>
         ) : (
           <>
-            <div className="min-h-[18px] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-tight break-words">
+            <div className="min-h-[1.125rem] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-tight break-words">
               Hadlock Fetal Biometrics Reference
             </div>
-            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
+            <div className="min-h-[1.125rem] flex items-center text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-tight break-words">
               No ultrasound scans logged yet
             </div>
-            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
+            <div className="min-h-[1.125rem] flex items-center text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-tight break-words">
               Pinch to zoom · Drag or touch along the chart to inspect median and band values
             </div>
           </>
@@ -999,7 +999,7 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
                   x={padding.left - 8}
                   y={y + 3.5}
                   textAnchor="end"
-                  className="text-[10px] fill-stone-500 dark:fill-stone-400 font-mono"
+                  className="text-[0.625rem] fill-stone-500 dark:fill-stone-400 font-mono"
                 >
                   {tickVal.toFixed(yScale.decimals)} {currentCfg.unit}
                 </text>
@@ -1032,7 +1032,7 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
                   x={x}
                   y={height - padding.bottom + 18}
                   textAnchor="middle"
-                  className="text-[10px] fill-stone-500 dark:fill-stone-400 font-mono"
+                  className="text-[0.625rem] fill-stone-500 dark:fill-stone-400 font-mono"
                 >
                   {formatCompactNumber(wk, weekTickSpec.decimals)}w
                 </text>
@@ -1089,21 +1089,21 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
               <text
                 x={width - padding.right + 4}
                 y={scaleY(refCurve[refCurve.length - 1][currentCfg.keyP95]) + 3}
-                className="text-[9px] fill-amber-700 dark:fill-amber-400 font-sans font-medium"
+                className="text-[0.5625rem] fill-amber-700 dark:fill-amber-400 font-sans font-medium"
               >
                 95th
               </text>
               <text
                 x={width - padding.right + 4}
                 y={scaleY(refCurve[refCurve.length - 1][currentCfg.keyP50]) + 3}
-                className="text-[9px] fill-amber-900 dark:fill-amber-300 font-sans font-semibold"
+                className="text-[0.5625rem] fill-amber-900 dark:fill-amber-300 font-sans font-semibold"
               >
                 50th
               </text>
               <text
                 x={width - padding.right + 4}
                 y={scaleY(refCurve[refCurve.length - 1][currentCfg.keyP5]) + 3}
-                className="text-[9px] fill-amber-700 dark:fill-amber-400 font-sans font-medium"
+                className="text-[0.5625rem] fill-amber-700 dark:fill-amber-400 font-sans font-medium"
               >
                 5th
               </text>
@@ -1225,7 +1225,7 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
             x={(padding.left + width - padding.right) / 2}
             y={height - 10}
             textAnchor="middle"
-            className="text-[11px] fill-stone-500 dark:fill-stone-400 font-sans font-medium"
+            className="text-[0.6875rem] fill-stone-500 dark:fill-stone-400 font-sans font-medium"
           >
             Gestational Age (Weeks)
           </text>
@@ -1250,7 +1250,7 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-1 text-[11px] text-stone-400 dark:text-stone-500">
+        <div className="flex items-center gap-1 text-[0.6875rem] text-stone-400 dark:text-stone-500">
           <Info className="w-3.5 h-3.5" />
           <span>Hadlock ultrasound regression curves</span>
         </div>

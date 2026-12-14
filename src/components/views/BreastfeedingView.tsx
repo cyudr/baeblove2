@@ -1586,7 +1586,7 @@ export const BreastfeedingView: React.FC = () => {
           title="Expression schedule"
           className="w-11 h-11 rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 cursor-pointer"
         >
-          <SlidersHorizontal className="w-[18px] h-[18px]" />
+          <SlidersHorizontal className="w-[1.125rem] h-[1.125rem]" />
         </button>
         <button
           type="button"
@@ -1595,7 +1595,7 @@ export const BreastfeedingView: React.FC = () => {
           title="Milk freshness settings"
           className="w-11 h-11 rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-sky-700 dark:text-sky-400 flex items-center justify-center shrink-0 cursor-pointer"
         >
-          <Beaker className="w-[18px] h-[18px]" />
+          <Beaker className="w-[1.125rem] h-[1.125rem]" />
         </button>
       </div>
 
@@ -1604,7 +1604,7 @@ export const BreastfeedingView: React.FC = () => {
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <div
-              className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${
+              className={`flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-wide ${
                 nextExpressionStatus.isDue ? 'text-amber-700 dark:text-amber-300' : 'text-sky-700 dark:text-sky-300'
               }`}
             >
@@ -1613,7 +1613,7 @@ export const BreastfeedingView: React.FC = () => {
             </div>
             <div className="flex flex-wrap items-baseline gap-x-2">
               <span
-                className={`text-[26px] leading-tight font-bold font-mono tabular-nums ${
+                className={`text-[1.625rem] leading-tight font-bold font-mono tabular-nums ${
                   nextExpressionStatus.isDue ? 'text-amber-700 dark:text-amber-300' : 'text-sky-900 dark:text-sky-200'
                 }`}
               >
@@ -1650,7 +1650,7 @@ export const BreastfeedingView: React.FC = () => {
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700/70 px-3 py-2.5 min-w-0">
-            <div className="text-[10px] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+            <div className="text-[0.625rem] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
               Last expression
             </div>
             {latestExpression ? (
@@ -1660,7 +1660,7 @@ export const BreastfeedingView: React.FC = () => {
                     ? latestExpression.time
                     : `${latestExpression.date.slice(5)} ${latestExpression.time}`}
                 </div>
-                <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums truncate">
+                <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums truncate">
                   {latestExpression.volumeMl ? `${latestExpression.volumeMl} mL` : `${latestExpression.durationMin}m`}{' '}
                   {latestExpression.method === 'hand' ? 'hand' : 'pump'}
                   {nextExpressionStatus.lastElapsedLabel && ` · ${nextExpressionStatus.lastElapsedLabel}`}
@@ -1671,7 +1671,7 @@ export const BreastfeedingView: React.FC = () => {
             )}
           </div>
           <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700/70 px-3 py-2.5 min-w-0">
-            <div className="text-[10px] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+            <div className="text-[0.625rem] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
               Last latch
             </div>
             {lastLatchInfo ? (
@@ -1679,7 +1679,7 @@ export const BreastfeedingView: React.FC = () => {
                 <div className="text-lg font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
                   {lastLatchInfo.timeLabel}
                 </div>
-                <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums truncate">
+                <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums truncate">
                   {lastLatchInfo.durationMin}m {lastLatchInfo.sideLabel.toLowerCase()} · next{' '}
                   <strong className="text-stone-900 dark:text-white">{lastLatchInfo.nextSide}</strong>
                 </div>
@@ -1812,7 +1812,7 @@ export const BreastfeedingView: React.FC = () => {
             )}
 
             <div className="grid grid-cols-2 gap-2">
-              <label className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+              <label className="min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                 Date
                 <input
                   type="date"
@@ -1821,7 +1821,7 @@ export const BreastfeedingView: React.FC = () => {
                   className="mt-1 w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
                 />
               </label>
-              <label className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+              <label className="min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                 Time
                 <input
                   type="time"
@@ -1833,7 +1833,7 @@ export const BreastfeedingView: React.FC = () => {
             </div>
 
             <div>
-              <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">Caregiver</div>
+              <div className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">Caregiver</div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {availableLoggers.map((n) => (
                   <button
@@ -1856,7 +1856,7 @@ export const BreastfeedingView: React.FC = () => {
                   onChange={(e) => setFormLoggedBy(e.target.value)}
                   placeholder="Other…"
                   aria-label="Caregiver name"
-                  className="flex-1 min-w-[100px] px-3 h-9 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-full focus:outline-hidden focus:border-emerald-500"
+                  className="flex-1 min-w-[6.25rem] px-3 h-9 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-full focus:outline-hidden focus:border-emerald-500"
                 />
               </div>
             </div>
@@ -1894,7 +1894,7 @@ export const BreastfeedingView: React.FC = () => {
               ).map((f) => (
                 <div key={f.key} className="min-w-0">
                   <div
-                    className={`text-[11px] font-bold mb-1 ${
+                    className={`text-[0.6875rem] font-bold mb-1 ${
                       sessionType === 'expression' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
                     }`}
                   >
@@ -1935,7 +1935,7 @@ export const BreastfeedingView: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-2">
               {sessionType === 'expression' && (
-                <label className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                <label className="min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                   Total (mL)
                   <input
                     type="number"
@@ -1949,7 +1949,7 @@ export const BreastfeedingView: React.FC = () => {
                   />
                 </label>
               )}
-              <label className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+              <label className="min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                 {sessionType === 'expression' ? 'Duration (min)' : 'Total (min)'}
                 <input
                   type="number"
@@ -1964,7 +1964,7 @@ export const BreastfeedingView: React.FC = () => {
               </label>
               {sessionType === 'latch' && (
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-300">Side</div>
+                  <div className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">Side</div>
                   <div className="mt-1 grid grid-cols-3 gap-1">
                     {APP_CONFIG.breastfeeding.breastSides.map((sd) => (
                       <button
@@ -1988,7 +1988,7 @@ export const BreastfeedingView: React.FC = () => {
 
             {sessionType === 'expression' && (
               <div>
-                <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                <div className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                   Where did it go?
                 </div>
                 <div className="flex flex-wrap gap-1.5" role="group" aria-label="Milk destination">
@@ -2042,7 +2042,7 @@ export const BreastfeedingView: React.FC = () => {
             )}
 
             <div>
-              <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">Comfort</div>
+              <div className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">Comfort</div>
               <div className="flex flex-wrap gap-1.5" role="group" aria-label="Breast comfort">
                 {APP_CONFIG.breastfeeding.comfortLevels.map((c) => (
                   <button
@@ -2062,7 +2062,7 @@ export const BreastfeedingView: React.FC = () => {
               </div>
             </div>
 
-            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
               Remark
               <input
                 type="text"
@@ -2078,7 +2078,7 @@ export const BreastfeedingView: React.FC = () => {
             <button
               type="submit"
               disabled={isSavingForm}
-              className="w-full h-[52px] rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-base font-extrabold shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+              className="w-full h-[3.25rem] rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-base font-extrabold shadow-xs transition-colors cursor-pointer disabled:opacity-60"
             >
               {isSavingForm ? 'Saving…' : editingSessionId ? 'Update' : 'Save'}
             </button>
@@ -2131,7 +2131,7 @@ export const BreastfeedingView: React.FC = () => {
                   type="button"
                   aria-pressed={isOn}
                   onClick={() => toggleLatchSide(side)}
-                  className={`h-[84px] rounded-2xl border-2 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                  className={`h-[5.25rem] rounded-2xl border-2 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
                     isOn
                       ? 'bg-amber-700 border-amber-700 text-white'
                       : suggested
@@ -2144,7 +2144,7 @@ export const BreastfeedingView: React.FC = () => {
                     {label}
                   </span>
                   <span className="text-2xl font-bold font-mono tabular-nums">{formatTimerClock(sec)}</span>
-                  <span className="text-[11px] font-semibold opacity-90">
+                  <span className="text-[0.6875rem] font-semibold opacity-90">
                     {isOn ? 'Tap to pause' : suggested ? 'Start here (suggested)' : 'Tap to start'}
                   </span>
                 </button>
@@ -2159,7 +2159,7 @@ export const BreastfeedingView: React.FC = () => {
               if (!exprRunning && exprSec === 0) setExprMethod(breastfeedingSchedule.preferredMethod);
               toggleExprTimer();
             }}
-            className={`w-full h-[84px] rounded-2xl border-2 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+            className={`w-full h-[5.25rem] rounded-2xl border-2 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
               exprRunning
                 ? 'bg-emerald-700 border-emerald-700 text-white'
                 : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
@@ -2170,7 +2170,7 @@ export const BreastfeedingView: React.FC = () => {
               {exprMethod === 'hand' ? 'Hand expression' : 'Pump'} · {formatSideLabel(exprSide).toLowerCase()}
             </span>
             <span className="text-2xl font-bold font-mono tabular-nums">{formatTimerClock(exprSec)}</span>
-            <span className="text-[11px] font-semibold opacity-90">
+            <span className="text-[0.6875rem] font-semibold opacity-90">
               {exprRunning ? 'Tap to pause' : exprSec > 0 ? 'Tap to resume' : 'Tap to start'}
             </span>
           </button>
@@ -2225,7 +2225,7 @@ export const BreastfeedingView: React.FC = () => {
           <div className="text-xl font-bold font-mono tabular-nums text-stone-900 dark:text-white leading-none">
             {todayStats.pumpedMl}
             {breastfeedingSchedule.dailyVolumeTargetMl > 0 && (
-              <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+              <span className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">
                 {' '}
                 / {breastfeedingSchedule.dailyVolumeTargetMl}
               </span>
@@ -2241,7 +2241,7 @@ export const BreastfeedingView: React.FC = () => {
               />
             </div>
           )}
-          <div className="text-[11px] text-stone-500 dark:text-stone-400">
+          <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
             mL
             {breastfeedingSchedule.dailyVolumeTargetMl > 0 &&
               ` · ${Math.round((todayStats.pumpedMl / breastfeedingSchedule.dailyVolumeTargetMl) * 100)}%`}
@@ -2251,16 +2251,16 @@ export const BreastfeedingView: React.FC = () => {
           <div className="text-xs font-bold text-stone-700 dark:text-stone-300">Sessions</div>
           <div className="text-xl font-bold font-mono tabular-nums text-stone-900 dark:text-white leading-none">
             {todayStats.exprCount}
-            <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+            <span className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">
               {' '}
               / {breastfeedingSchedule.dailySessionsTarget}
             </span>
           </div>
-          <div className="text-[11px] text-stone-500 dark:text-stone-400">
+          <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
             {todayStats.exprCount} expr · {todayStats.latchCount} latch
           </div>
           {todayStats.avgMl !== null && (
-            <div className="text-[11px] text-stone-500 dark:text-stone-400">avg {todayStats.avgMl} mL</div>
+            <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">avg {todayStats.avgMl} mL</div>
           )}
         </div>
         <div className="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-2.5 min-w-0 space-y-1">
@@ -2274,12 +2274,12 @@ export const BreastfeedingView: React.FC = () => {
                 <div className="bg-amber-600" style={{ width: `${todayStats.leftPct}%` }} />
                 <div className="flex-1 bg-amber-300" />
               </div>
-              <div className="text-[11px] text-stone-500 dark:text-stone-400">
+              <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                 L {todayStats.leftPct}% · R {100 - todayStats.leftPct}%
               </div>
             </>
           ) : (
-            <div className="text-[11px] text-stone-500 dark:text-stone-400">
+            <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
               {todayStats.latchCount} session{todayStats.latchCount === 1 ? '' : 's'}
             </div>
           )}
@@ -2291,7 +2291,7 @@ export const BreastfeedingView: React.FC = () => {
         <div className="p-3.5 space-y-2.5">
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-bold text-stone-900 dark:text-white whitespace-nowrap">Milk stash</h3>
-            <span className="text-[13px] font-bold font-mono tabular-nums text-stone-900 dark:text-white whitespace-nowrap">
+            <span className="text-[0.8125rem] font-bold font-mono tabular-nums text-stone-900 dark:text-white whitespace-nowrap">
               {stashTotals.totalMl} mL
             </span>
             <span className="flex-1 min-w-0 text-xs text-stone-500 dark:text-stone-400 truncate">
@@ -2347,7 +2347,7 @@ export const BreastfeedingView: React.FC = () => {
                   title={`${loc.label}: ${stat.count} container${stat.count === 1 ? '' : 's'}${
                     stat.thawingCount > 0 ? `, ${stat.thawingCount} thawed` : ''
                   }`}
-                  className={`h-7 px-2.5 rounded-full text-[11px] flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  className={`h-7 px-2.5 rounded-full text-[0.6875rem] flex items-center gap-1.5 cursor-pointer transition-colors ${
                     isSelected
                       ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900'
                       : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300'
@@ -2410,7 +2410,7 @@ export const BreastfeedingView: React.FC = () => {
                       <div className={`flex-1 h-1.5 rounded-full overflow-hidden ${tone.track}`}>
                         <div className={`h-full ${tone.bar}`} style={{ width: `${pct}%` }} />
                       </div>
-                      <span className={`text-[11px] font-mono font-bold whitespace-nowrap ${tone.text}`}>
+                      <span className={`text-[0.6875rem] font-mono font-bold whitespace-nowrap ${tone.text}`}>
                         {freshness.state === 'expired' ? 'Expired' : freshness.detail}
                       </span>
                     </div>
@@ -2466,7 +2466,7 @@ export const BreastfeedingView: React.FC = () => {
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Expressed Date
                   </label>
                   <input
@@ -2481,7 +2481,7 @@ export const BreastfeedingView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Expressed Time
                   </label>
                   <input
@@ -2496,7 +2496,7 @@ export const BreastfeedingView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Container Type
                   </label>
                   <select
@@ -2517,7 +2517,7 @@ export const BreastfeedingView: React.FC = () => {
                 </div>
                 <div>
                   <div className="flex items-center justify-between gap-1 mb-1">
-                    <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                    <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                       Batch Label (type_time)
                     </label>
                     {isStashLabelOverridden && (
@@ -2529,7 +2529,7 @@ export const BreastfeedingView: React.FC = () => {
                             buildDefaultBatchLabel(stashContainerType, stashDate, stashTime)
                           );
                         }}
-                        className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+                        className="text-[0.625rem] font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
                       >
                         Auto
                       </button>
@@ -2551,7 +2551,7 @@ export const BreastfeedingView: React.FC = () => {
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Volume (mL)
                   </label>
                   <input
@@ -2564,7 +2564,7 @@ export const BreastfeedingView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Containers
                   </label>
                   <input
@@ -2577,7 +2577,7 @@ export const BreastfeedingView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Location
                   </label>
                   <select
@@ -2603,7 +2603,7 @@ export const BreastfeedingView: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Caregiver
                   </label>
                   <input
@@ -2621,7 +2621,7 @@ export const BreastfeedingView: React.FC = () => {
                 editingStashOriginalLocation &&
                 stashLocation !== editingStashOriginalLocation && (
                   <div className="p-3 rounded-xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/70 space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[0.6875rem]">
                       <span className="font-bold text-sky-900 dark:text-sky-200">
                         Movement Record: {formatStorageLocationLabel(editingStashOriginalLocation)} →{' '}
                         {formatStorageLocationLabel(stashLocation)}
@@ -2632,7 +2632,7 @@ export const BreastfeedingView: React.FC = () => {
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       <div>
-                        <label className="block text-[10px] font-semibold text-sky-800 dark:text-sky-300 mb-0.5">
+                        <label className="block text-[0.625rem] font-semibold text-sky-800 dark:text-sky-300 mb-0.5">
                           Moved Date
                         </label>
                         <input
@@ -2643,7 +2643,7 @@ export const BreastfeedingView: React.FC = () => {
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-semibold text-sky-800 dark:text-sky-300 mb-0.5">
+                        <label className="block text-[0.625rem] font-semibold text-sky-800 dark:text-sky-300 mb-0.5">
                           Moved Time
                         </label>
                         <input
@@ -2660,10 +2660,10 @@ export const BreastfeedingView: React.FC = () => {
               {/* Existing Movement History preview when editing */}
               {editingStashItem && (editingStashItem.movementHistory?.length ?? 0) > 0 && (
                 <div className="px-3 py-2 rounded-xl bg-white dark:bg-stone-900/70 border border-stone-200 dark:border-stone-700 space-y-1">
-                  <div className="text-[10px] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                  <div className="text-[0.625rem] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
                     Recorded Movement History ({editingStashItem.movementHistory?.length})
                   </div>
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-mono text-stone-600 dark:text-stone-300">
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-[0.6875rem] font-mono text-stone-600 dark:text-stone-300">
                     {editingStashItem.movementHistory?.map((mv) => (
                       <span key={mv.id}>
                         {formatCompactTimestamp(mv.movedAt)}: {formatStorageLocationLabel(mv.fromLocation)} →{' '}
@@ -2719,7 +2719,7 @@ export const BreastfeedingView: React.FC = () => {
                 key={tab.value}
                 type="button"
                 onClick={() => setStashFilter(tab.value)}
-                className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-2.5 py-1 text-[0.6875rem] font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                   stashFilter === tab.value
                     ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
                     : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
@@ -2758,7 +2758,7 @@ export const BreastfeedingView: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[11px] font-semibold">
+                <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[0.6875rem] font-semibold">
                   <th className="py-3 px-4">Expressed</th>
                   <th className="py-3 px-4">Batch</th>
                   <th className="py-3 px-4">Location</th>
@@ -2782,13 +2782,13 @@ export const BreastfeedingView: React.FC = () => {
                           <div>
                             <span>{item.expressedDate}</span>
                             {item.expressedTime && (
-                              <span className="ml-1.5 font-mono text-[11px] text-stone-500 dark:text-stone-400 font-normal">
+                              <span className="ml-1.5 font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400 font-normal">
                                 {item.expressedTime.slice(0, 5)}
                               </span>
                             )}
                           </div>
                           {item.loggedBy && (
-                            <div className="text-[10px] font-normal text-stone-400 dark:text-stone-500">
+                            <div className="text-[0.625rem] font-normal text-stone-400 dark:text-stone-500">
                               by {item.loggedBy}
                             </div>
                           )}
@@ -2802,7 +2802,7 @@ export const BreastfeedingView: React.FC = () => {
                                 item.expressedTime
                               )}
                           </div>
-                          <div className="text-[10px] text-stone-400 dark:text-stone-500">
+                          <div className="text-[0.625rem] text-stone-400 dark:text-stone-500">
                             {getContainerTypeMeta(inferContainerType(item)).label} · ×
                             {item.containerCount ?? 1}
                             {item.sourceMethod
@@ -2815,7 +2815,7 @@ export const BreastfeedingView: React.FC = () => {
                             {formatStorageLocationLabel(item.location)}
                           </div>
                           {(item.lastMovedAt || (item.movementHistory?.length ?? 0) > 0) && (
-                            <div className="text-[10px] font-mono text-stone-400 dark:text-stone-500">
+                            <div className="text-[0.625rem] font-mono text-stone-400 dark:text-stone-500">
                               Moved {formatCompactTimestamp(item.lastMovedAt ?? item.movementHistory?.[item.movementHistory.length - 1]?.movedAt)}
                               {(item.movementHistory?.length ?? 0) > 1
                                 ? ` (${item.movementHistory?.length}×)`
@@ -2826,7 +2826,7 @@ export const BreastfeedingView: React.FC = () => {
                         <td className="py-3 px-4 whitespace-nowrap font-mono font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
                           {item.remainingVolumeMl} mL
                           {item.remainingVolumeMl !== item.initialVolumeMl && (
-                            <span className="text-[10px] font-normal text-stone-400 dark:text-stone-500 ml-1">
+                            <span className="text-[0.625rem] font-normal text-stone-400 dark:text-stone-500 ml-1">
                               / {item.initialVolumeMl}
                             </span>
                           )}
@@ -2848,7 +2848,7 @@ export const BreastfeedingView: React.FC = () => {
                                   · {freshness.detail}
                                 </span>
                               </span>
-                              <div className="text-[10px] font-mono text-stone-400 dark:text-stone-500">
+                              <div className="text-[0.625rem] font-mono text-stone-400 dark:text-stone-500">
                                 {freshness.formulaSummary}
                               </div>
                             </div>
@@ -2856,14 +2856,14 @@ export const BreastfeedingView: React.FC = () => {
                             <span className="text-stone-500 dark:text-stone-400 font-semibold">
                               {item.status === 'used' ? 'Used' : 'Discarded'}
                               {item.usedAt && (
-                                <span className="font-mono font-normal ml-1.5 text-[11px]">
+                                <span className="font-mono font-normal ml-1.5 text-[0.6875rem]">
                                   · {formatCompactTimestamp(item.usedAt)}
                                 </span>
                               )}
                             </span>
                           )}
                         </td>
-                        <td className="py-3 px-4 max-w-[180px]">
+                        <td className="py-3 px-4 max-w-[11.25rem]">
                           <RemarkTooltipCell remark={item.notes || null} label="Notes" />
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap text-right">
@@ -2882,7 +2882,7 @@ export const BreastfeedingView: React.FC = () => {
                                     }
                                     setUsingStashId(isUsing ? null : item.id);
                                   }}
-                                  className="px-2 py-1 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900 border border-emerald-200 dark:border-emerald-800 rounded-lg transition-colors cursor-pointer"
+                                  className="px-2 py-1 text-[0.6875rem] font-semibold text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900 border border-emerald-200 dark:border-emerald-800 rounded-lg transition-colors cursor-pointer"
                                 >
                                   Use
                                 </button>
@@ -2922,7 +2922,7 @@ export const BreastfeedingView: React.FC = () => {
                                     void deleteMilkStashItem(item.id);
                                     setConfirmDeleteStashId(null);
                                   }}
-                                  className="px-2 py-1 text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
+                                  className="px-2 py-1 text-[0.6875rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
                                 >
                                   Delete
                                 </button>
@@ -2967,7 +2967,7 @@ export const BreastfeedingView: React.FC = () => {
                                     onChange={(e) => setUseAmountMl(e.target.value)}
                                     className="w-18 px-2 py-1 text-xs font-mono bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded-lg text-stone-900 dark:text-white"
                                   />
-                                  <span className="text-[11px] text-stone-500">
+                                  <span className="text-[0.6875rem] text-stone-500">
                                     / {item.remainingVolumeMl} mL
                                   </span>
                                 </div>
@@ -3055,7 +3055,7 @@ export const BreastfeedingView: React.FC = () => {
                                     onChange={(e) => setMoveTime(e.target.value)}
                                     className="px-2 py-1 text-xs bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded-lg text-stone-900 dark:text-white"
                                   />
-                                  <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                                  <label className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                                     <span>By</span>
                                     <input
                                       type="text"
@@ -3162,7 +3162,7 @@ export const BreastfeedingView: React.FC = () => {
           <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
             <div className="px-4 pt-4 pb-3 flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[15px] font-bold text-stone-900 dark:text-white">History</h3>
+                <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">History</h3>
                 {availableLoggers.length > 1 && (
                   <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs">
                     <Filter className="w-3.5 h-3.5 text-stone-400" />
@@ -3258,11 +3258,11 @@ export const BreastfeedingView: React.FC = () => {
                       <span className={`mt-1.5 w-2.5 h-2.5 rounded-sm shrink-0 ${marker}`} aria-hidden="true" />
                       <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                         <div className="flex flex-wrap items-baseline gap-x-1.5">
-                          <span className="font-mono text-[13px] font-bold text-stone-900 dark:text-white">{s.date}</span>
+                          <span className="font-mono text-[0.8125rem] font-bold text-stone-900 dark:text-white">{s.date}</span>
                           {s.time && (
-                            <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">{s.time.slice(0, 5)}</span>
+                            <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">{s.time.slice(0, 5)}</span>
                           )}
-                          <span className={`text-[11px] font-semibold ${typeClass}`}>{typeLabel}</span>
+                          <span className={`text-[0.6875rem] font-semibold ${typeClass}`}>{typeLabel}</span>
                         </div>
                         <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
                           <span className="truncate">
@@ -3273,7 +3273,7 @@ export const BreastfeedingView: React.FC = () => {
                       </div>
                       <div className="flex flex-col items-end gap-0.5 shrink-0 text-right">
                         <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">{mainValue}</span>
-                        {split && <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">{split}</span>}
+                        {split && <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">{split}</span>}
                       </div>
                       <div className="flex items-center shrink-0 -mr-1.5">
                         <button
@@ -3292,7 +3292,7 @@ export const BreastfeedingView: React.FC = () => {
                               setConfirmDeleteSessionId(null);
                               void deleteBreastfeedingSession(s.id);
                             }}
-                            className="px-2 py-1 text-[10px] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
+                            className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
                           >
                             Confirm
                           </button>
@@ -3360,7 +3360,7 @@ export const BreastfeedingView: React.FC = () => {
             <div className="p-6 space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Expression Interval (hours)
                   </label>
                   <input
@@ -3380,7 +3380,7 @@ export const BreastfeedingView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     First Session Time
                   </label>
                   <input
@@ -3396,7 +3396,7 @@ export const BreastfeedingView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Daily Sessions Target
                   </label>
                   <input
@@ -3416,7 +3416,7 @@ export const BreastfeedingView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Daily Output Goal (mL)
                   </label>
                   <input
@@ -3438,7 +3438,7 @@ export const BreastfeedingView: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1.5">
+                <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1.5">
                   Default Expression Method
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -3464,7 +3464,7 @@ export const BreastfeedingView: React.FC = () => {
               </div>
 
               <div className="pt-3 border-t border-stone-100 dark:border-stone-800 space-y-2">
-                <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                <div className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                   Suggested 24-Hour Schedule Slots
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-mono font-bold text-stone-800 dark:text-stone-200 tabular-nums">
@@ -3522,7 +3522,7 @@ export const BreastfeedingView: React.FC = () => {
             <div className="p-6 space-y-5 text-xs">
               {/* Formula Calculation Mode Selector */}
               <div className="space-y-2">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                <div className="text-[0.6875rem] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
                   Freshness Calculation Formula
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -3561,15 +3561,15 @@ export const BreastfeedingView: React.FC = () => {
                             {opt.title}
                           </span>
                           {selected && (
-                            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                            <span className="text-[0.625rem] font-bold text-emerald-700 dark:text-emerald-300">
                               Active
                             </span>
                           )}
                         </div>
-                        <div className="font-mono text-[11px] text-sky-700 dark:text-sky-300">
+                        <div className="font-mono text-[0.6875rem] text-sky-700 dark:text-sky-300">
                           {opt.equation}
                         </div>
-                        <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
+                        <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-relaxed">
                           {opt.desc}
                         </p>
                       </button>
@@ -3581,17 +3581,17 @@ export const BreastfeedingView: React.FC = () => {
               {/* Editable Per-Condition Shelf Life & Warning Thresholds */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                  <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
                     Condition Limits &amp; Status Thresholds
                   </span>
-                  <span className="text-[11px] text-stone-500 dark:text-stone-400">
+                  <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                     Expired &le; 0h · Use Soon &le; Warn · Fresh &gt; Warn
                   </span>
                 </div>
                 <div className="overflow-x-auto rounded-2xl border border-stone-200 dark:border-stone-800">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-stone-50 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+                      <tr className="bg-stone-50 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">
                         <th className="py-2.5 px-3.5">Storage Condition</th>
                         <th className="py-2.5 px-3.5">Max Shelf Life (hours)</th>
                         <th className="py-2.5 px-3.5">Use Soon Warn (hours)</th>
@@ -3662,7 +3662,7 @@ export const BreastfeedingView: React.FC = () => {
                                   }}
                                   className="w-24 px-2.5 py-1.5 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-lg"
                                 />
-                                <span className="text-[11px] font-mono text-stone-400 dark:text-stone-500">
+                                <span className="text-[0.6875rem] font-mono text-stone-400 dark:text-stone-500">
                                   ({formatShortDurationLimit(rule.maxHours)})
                                 </span>
                               </div>
@@ -3690,7 +3690,7 @@ export const BreastfeedingView: React.FC = () => {
                                   }}
                                   className="w-24 px-2.5 py-1.5 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-lg"
                                 />
-                                <span className="text-[11px] font-mono text-stone-400 dark:text-stone-500">
+                                <span className="text-[0.6875rem] font-mono text-stone-400 dark:text-stone-500">
                                   ({formatShortDurationLimit(rule.warnHours)})
                                 </span>
                               </div>
@@ -3703,7 +3703,7 @@ export const BreastfeedingView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="space-y-1.5 text-[11px] text-stone-600 dark:text-stone-300">
+              <div className="space-y-1.5 text-[0.6875rem] text-stone-600 dark:text-stone-300">
                 <p>
                   <strong className="text-stone-900 dark:text-white">FIFO Rotation &amp; Thawing:</strong>{' '}
                   Always thaw and feed oldest batches first. Moving a frozen batch to Fridge or Room records a movement timestamp and applies the thawed shelf-life limit; never refreeze thawed milk.

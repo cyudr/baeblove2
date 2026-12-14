@@ -349,7 +349,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
                   onClick={() => setSelIdx(i)}
                   aria-pressed={isSel}
                   aria-label={`${s.label}${isNow ? ', now' : ''}${hasWish ? ', has a wish' : ''}`}
-                  className={`shrink-0 w-[52px] h-14 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                  className={`shrink-0 w-[3.25rem] h-14 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
                     isSel
                       ? 'bg-stone-900 dark:bg-stone-100 border-stone-900 dark:border-stone-100 text-white dark:text-stone-900'
                       : isNow
@@ -357,14 +357,14 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
                         : 'bg-stone-50 dark:bg-stone-800/60 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
                   }`}
                 >
-                  <span className="text-[10px] font-semibold opacity-80">{s.unit}</span>
+                  <span className="text-[0.625rem] font-semibold opacity-80">{s.unit}</span>
                   <span className="font-mono text-base font-bold leading-none">{s.num}</span>
                   <span className={`w-1.5 h-1.5 rounded-full ${hasWish ? 'bg-rose-500' : 'bg-transparent'}`} />
                 </button>
               );
             })}
           </div>
-          <p className="px-3 text-[11px] text-stone-500 dark:text-stone-400">
+          <p className="px-3 text-[0.6875rem] text-stone-500 dark:text-stone-400">
             <span className="font-bold text-rose-600 dark:text-rose-400">Dot</span>: a wish was written
             {currentIdx >= 0 && (
               <>
@@ -410,14 +410,14 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
               type="button"
               onClick={() => onOpenLoveNoteModal(currentIdx >= 0 ? stops[currentIdx].label : stop.label)}
               disabled={!activeProfile}
-              className="h-14 rounded-2xl bg-rose-700 hover:bg-rose-800 disabled:opacity-50 text-white text-[15px] font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+              className="h-14 rounded-2xl bg-rose-700 hover:bg-rose-800 disabled:opacity-50 text-white text-[0.9375rem] font-extrabold flex items-center justify-center gap-2 cursor-pointer"
             >
               <Heart className="w-4 h-4 fill-white" /> Wish
             </button>
             <button
               type="button"
               onClick={openNewNote}
-              className="h-14 rounded-2xl bg-sky-700 hover:bg-sky-800 text-white text-[15px] font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+              className="h-14 rounded-2xl bg-sky-700 hover:bg-sky-800 text-white text-[0.9375rem] font-extrabold flex items-center justify-center gap-2 cursor-pointer"
             >
               <StickyNote className="w-4 h-4" /> Note
             </button>
@@ -454,7 +454,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
           ) : (
             journalGroups.map((g) => (
               <section key={g.label} className="space-y-2">
-                <h3 className="px-1 text-[13px] font-bold text-stone-700 dark:text-stone-300">{groupTitle(g.label)}</h3>
+                <h3 className="px-1 text-[0.8125rem] font-bold text-stone-700 dark:text-stone-300">{groupTitle(g.label)}</h3>
                 {g.entries.map((e) => {
                   const isWish = e.kind === 'wish';
                   return (
@@ -464,7 +464,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
                     >
                       <div className="flex items-center gap-2">
                         <span
-                          className={`text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                          className={`text-[0.6875rem] font-bold px-2 py-0.5 rounded-full shrink-0 ${
                             isWish
                               ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
                               : 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
@@ -484,7 +484,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
                                 if (e.wishId) deleteLoveNote(e.wishId);
                                 if (e.note) void removeNoteRecord(e.note.id);
                               }}
-                              className="h-8 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
+                              className="h-8 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[0.6875rem] font-bold cursor-pointer"
                             >
                               Delete
                             </button>
@@ -564,11 +564,11 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
             </div>
 
             <div className="space-y-1">
-              <span className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300">By</span>
+              <span className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">By</span>
               <CaregiverChips value={noteAuthor} onChange={setNoteAuthor} />
             </div>
 
-            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
               Note
               <textarea
                 rows={4}
@@ -579,7 +579,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
               />
             </label>
 
-            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
               Remark (optional)
               <input
                 type="text"

@@ -119,7 +119,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
               }`}
             >
               <span className="text-sm font-bold">{b.months}m</span>
-              <span className="text-[10px] font-mono opacity-80">
+              <span className="text-[0.625rem] font-mono opacity-80">
                 {done}/{items.length}
                 {isNow ? ' · now' : ''}
               </span>
@@ -196,7 +196,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
                       >
                         {m.title}
                       </span>
-                      <span className="block text-[11px] text-stone-500 dark:text-stone-400">
+                      <span className="block text-[0.6875rem] text-stone-500 dark:text-stone-400">
                         {SHORT_CATEGORY[m.category]}
                         {legacyIds.has(m.id) ? ' · from the older CDC list' : ''}
                         {record ? ` · ticked ${record.dateAchieved}` : ''}
@@ -208,7 +208,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
                   </button>
                 </div>
                 {isOpen && (
-                  <div className="pl-12 pb-3 space-y-1.5 text-[13px] leading-relaxed text-stone-600 dark:text-stone-300">
+                  <div className="pl-12 pb-3 space-y-1.5 text-[0.8125rem] leading-relaxed text-stone-600 dark:text-stone-300">
                     <p>{m.description}</p>
                     {m.tips && (
                       <p className="text-stone-800 dark:text-stone-100">
@@ -238,7 +238,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
         >
           <Plus className="w-4 h-4" /> Add your own milestone
         </button>
-        <p className="text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">
+        <p className="text-[0.6875rem] leading-relaxed text-stone-500 dark:text-stone-400">
           Each item is something most children (75% or more) can do by this age.
         </p>
         {pageUrl && <SourceLinks links={[{ label: `CDC: ${bracket.label} milestones`, url: pageUrl }]} />}
@@ -247,10 +247,10 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
       {/* CDC activities */}
       {activityTips.length > 0 && (
         <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-2">
-          <h3 className="text-[15px] font-bold text-stone-900 dark:text-white">Activities to try at {bracket.label}</h3>
+          <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Activities to try at {bracket.label}</h3>
           <ul className="space-y-1.5">
             {activityTips.map((tip) => (
-              <li key={tip} className="flex items-start gap-2 text-[13px] leading-relaxed text-stone-700 dark:text-stone-200">
+              <li key={tip} className="flex items-start gap-2 text-[0.8125rem] leading-relaxed text-stone-700 dark:text-stone-200">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" aria-hidden="true" />
                 <span>{tip}</span>
               </li>
@@ -263,7 +263,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
       {/* Family milestones */}
       {customMilestones.length > 0 && (
         <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-1">
-          <h3 className="text-[15px] font-bold text-stone-900 dark:text-white pb-1">
+          <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white pb-1">
             Family milestones ({customMilestones.length})
           </h3>
           {customMilestones.map((m, i) => (
@@ -273,7 +273,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
             >
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-stone-900 dark:text-white break-words">{m.customTitle}</p>
-                <p className="text-[11px] text-stone-500 dark:text-stone-400">{m.dateAchieved}</p>
+                <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">{m.dateAchieved}</p>
                 {m.notes && <p className="text-xs text-stone-600 dark:text-stone-300 mt-0.5 break-words">{m.notes}</p>}
               </div>
               {pendingDeleteId === m.milestoneId ? (
@@ -283,7 +283,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
                     removeCompletedMilestone(m.milestoneId);
                     setPendingDeleteId(null);
                   }}
-                  className="h-8 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                  className="h-8 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[0.6875rem] font-bold shrink-0 cursor-pointer"
                 >
                   Confirm
                 </button>
@@ -324,13 +324,13 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
           <div className="pb-4 space-y-2">
             <ul className="space-y-1.5">
               {ACT_EARLY_POINTS.map((point) => (
-                <li key={point} className="flex items-start gap-2 text-[13px] leading-relaxed text-stone-700 dark:text-stone-200">
+                <li key={point} className="flex items-start gap-2 text-[0.8125rem] leading-relaxed text-stone-700 dark:text-stone-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-rose-600 mt-2 shrink-0" aria-hidden="true" />
                   <span>{point}</span>
                 </li>
               ))}
               {screenings.length > 0 && (
-                <li className="flex items-start gap-2 text-[13px] leading-relaxed text-stone-700 dark:text-stone-200">
+                <li className="flex items-start gap-2 text-[0.8125rem] leading-relaxed text-stone-700 dark:text-stone-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-rose-600 mt-2 shrink-0" aria-hidden="true" />
                   <span>
                     The AAP recommends {screenings.join(' and ').toLowerCase()} at the {bracket.label.toLowerCase()} checkup.

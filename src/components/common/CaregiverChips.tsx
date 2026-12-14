@@ -54,7 +54,7 @@ export const CaregiverChips: React.FC<CaregiverChipsProps> = ({
         placeholder={placeholder}
         disabled={disabled}
         aria-label="Caregiver name"
-        className="flex-1 min-w-[100px] px-3 h-9 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-full focus:outline-hidden focus:border-emerald-500 disabled:opacity-50"
+        className="flex-1 min-w-[6.25rem] px-3 h-9 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-full focus:outline-hidden focus:border-emerald-500 disabled:opacity-50"
       />
     </div>
   );
