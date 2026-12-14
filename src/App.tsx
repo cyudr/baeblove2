@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { APP_CONFIG } from './appConfig';
 import type {
@@ -35,6 +35,8 @@ import { AddLoveNoteModal } from './components/modals/AddLoveNoteModal';
 import { FormulaSourceModal } from './components/modals/FormulaSourceModal';
 import { GlobalSongPlayer } from './components/common/GlobalSongPlayer';
 import { AlarmModalManager } from './components/common/AlarmModalManager';
+import { PullToRefresh } from './components/common/PullToRefresh';
+import { useSwipeBack } from './hooks/useSwipeBack';
 import { PasswordGate } from './components/auth/PasswordGate';
 import {
   isPasswordProtectionEnabled,
@@ -95,6 +97,41 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
       // Ignore storage access errors
     }
   }, [activeTab, settingsSubTab]);
+
+  // Tab history for the swipe-right back gesture. Swiping back walks through the
+  // tabs visited, and the last swipe always lands on the Overview (dashboard) tab.
+  const tabHistoryRef = useRef<string[]>([]);
+  const previousTabRef = useRef(activeTab);
+  const isGoingBackRef = useRef(false);
+
+  useEffect(() => {
+    const previous = previousTabRef.current;
+    if (previous === activeTab) return;
+    if (activeTab === 'dashboard') {
+      tabHistoryRef.current = [];
+    } else if (!isGoingBackRef.current) {
+      tabHistoryRef.current = [...tabHistoryRef.current, previous].slice(-30);
+    }
+    isGoingBackRef.current = false;
+    previousTabRef.current = activeTab;
+  }, [activeTab]);
+
+  useSwipeBack(() => {
+    if (activeTab === 'dashboard') return;
+    const history = tabHistoryRef.current;
+    let target = 'dashboard';
+    while (history.length > 0) {
+      const candidate = history.pop()!;
+      if (candidate !== activeTab && VALID_TABS.has(candidate)) {
+        target = candidate;
+        break;
+      }
+    }
+    isGoingBackRef.current = true;
+    setActiveTab(target);
+    window.scrollTo({ top: 0 });
+  });
+
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
   const [editingBabyMeasurement, setEditingBabyMeasurement] = useState<BabyMeasurement | null>(null);
   const [editingFetalMeasurement, setEditingFetalMeasurement] = useState<FetalMeasurement | null>(null);
@@ -357,6 +394,9 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
 
       {/* Persistent Global Care Alarm Confirmation & Ringing Overlay */}
       <AlarmModalManager />
+
+      {/* Pull down at the top of the page to reload */}
+      <PullToRefresh />
     </div>
   );
 }

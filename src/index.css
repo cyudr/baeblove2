@@ -14,3 +14,10 @@
 }
 
 
+
+/* The app has its own pull-to-refresh (PullToRefresh.tsx); stop the browser's
+   built-in one from firing at the same time. */
+html,
+body {
+  overscroll-behavior-y: none;
+}
