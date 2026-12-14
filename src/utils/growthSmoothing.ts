@@ -489,6 +489,8 @@ export function interpolateWHOPointFromCurve(rawCurve: WHODataPoint[], month: nu
     p50: lerp(low.p50, high.p50),
     p85: lerp(low.p85, high.p85),
     p97: lerp(low.p97, high.p97),
+    ...(low.p10 !== undefined && high.p10 !== undefined ? { p10: lerp(low.p10, high.p10) } : {}),
+    ...(low.p90 !== undefined && high.p90 !== undefined ? { p90: lerp(low.p90, high.p90) } : {}),
   };
 }
 

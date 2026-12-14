@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
-import { calculatePercentile, UnitConverter } from '../../data/growthStandards';
+import { calculatePercentile, UnitConverter, getActiveGrowthStandard } from '../../data/growthStandards';
 import {
   classifyTemperature,
   doesRecordMatchProfile,
@@ -550,7 +550,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 const age = formatAgeFromBirthDate(activeProfile.dateOfEvent, getCurrentDateStr());
                 return age ? ` · ${age}` : '';
               })()}
-              {' · WHO '}
+              {` · ${getActiveGrowthStandard().short} `}
               {activeProfile.gender === 'boy' ? 'boys' : 'girls'}
             </p>
           </div>
@@ -987,7 +987,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               )}
               {growthInsights.weightPercentile !== null && (
                 <div className="sm:hidden text-[0.625rem] font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
-                  WHO {growthInsights.weightPercentile}th %ile
+                  {getActiveGrowthStandard().short} {growthInsights.weightPercentile}th %ile
                 </div>
               )}
             </div>
@@ -1042,7 +1042,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               )}
               {growthInsights.lengthPercentile !== null && (
                 <div className="sm:hidden text-[0.625rem] font-bold text-teal-700 dark:text-teal-400 mt-0.5">
-                  WHO {growthInsights.lengthPercentile}th %ile
+                  {getActiveGrowthStandard().short} {growthInsights.lengthPercentile}th %ile
                 </div>
               )}
             </div>

@@ -10,6 +10,7 @@ import {
   LEGACY_MILESTONES,
 } from '../../data/milestonesData';
 import { ACT_EARLY_POINTS, WELL_CHILD_VISITS } from '../../data/stageGuidance';
+import { SG_BOOKLET_SOURCE, SG_VISION_HEARING_QUESTIONS, sgWindowForMonths } from '../../data/sgChildHealthBooklet';
 import { SourceLinks } from './StageGuidanceCard';
 import type { ChildProfile, MilestoneCategory, MilestoneItem } from '../../types';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
@@ -49,6 +50,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
   const [category, setCategory] = useState<'all' | MilestoneCategory>('all');
   const [openId, setOpenId] = useState<string | null>(null);
   const [flagsOpen, setFlagsOpen] = useState(false);
+  const [sgOpen, setSgOpen] = useState(false);
   const [guideItem, setGuideItem] = useState<MilestoneItem | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const chipRowRef = useRef<HTMLDivElement | null>(null);
@@ -66,6 +68,9 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
   const visit = WELL_CHILD_VISITS.find((v) => Math.abs(v.day / 30.4375 - bracket.months) < 0.5);
   const screenings = visit?.screenings.filter((s) => !s.toLowerCase().includes('depression')) ?? [];
   const customMilestones = activeCompletedMilestones.filter((c) => c.isCustom);
+  const sgWindow = sgWindowForMonths(bracket.months);
+  const sgAreas = Array.from(new Set(sgWindow.items.map((i) => i.area)));
+  const sgLink = [{ label: `HPB: ${SG_BOOKLET_SOURCE.title}`, url: SG_BOOKLET_SOURCE.url }];
 
   // Keep the selected bracket chip in view.
   useEffect(() => {
@@ -260,6 +265,52 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
         </section>
       )}
 
+      {/* Singapore Child Health Booklet developmental checklist for the matching screening window */}
+      <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 px-4 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setSgOpen((v) => !v)}
+          aria-expanded={sgOpen}
+          className="w-full min-h-14 py-2 flex items-center justify-between gap-2 text-left cursor-pointer"
+        >
+          <span className="min-w-0">
+            <span className="block text-sm font-bold text-stone-900 dark:text-white">Singapore developmental checklist</span>
+            <span className="block text-xs text-stone-500 dark:text-stone-400">
+              Screening at {sgWindow.label} · {sgWindow.items.length} items, with the age 90% of children reach each
+            </span>
+          </span>
+          <ChevronDown className={`w-4 h-4 text-stone-400 shrink-0 transition-transform ${sgOpen ? 'rotate-180' : ''}`} />
+        </button>
+        {sgOpen && (
+          <div className="pb-4 space-y-3">
+            {sgAreas.map((area) => (
+              <div key={area} className="space-y-1">
+                <h4 className="text-[0.6875rem] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">{area}</h4>
+                <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+                  {sgWindow.items
+                    .filter((i) => i.area === area)
+                    .map((i) => (
+                      <li key={i.label} className="py-1.5 flex items-start justify-between gap-3">
+                        <span className="min-w-0">
+                          <span className="block text-[0.8125rem] font-semibold text-stone-900 dark:text-white">{i.label}</span>
+                          <span className="block text-xs leading-relaxed text-stone-600 dark:text-stone-300">{i.detail}</span>
+                        </span>
+                        <span className="shrink-0 text-right text-[0.6875rem] font-mono font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                          {i.age90} mo
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ))}
+            <p className="text-[0.6875rem] leading-relaxed text-stone-500 dark:text-stone-400">
+              The number on the right is the age in months by which 90% of Singapore children reach that skill. If your child has not reached a skill by then, talk to your doctor.
+            </p>
+            <SourceLinks links={sgLink} />
+          </div>
+        )}
+      </section>
+
       {/* Family milestones */}
       {customMilestones.length > 0 && (
         <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-1">
@@ -329,6 +380,19 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
                   <span>{point}</span>
                 </li>
               ))}
+              {sgWindow.concerns.map((c) => (
+                <li key={c} className="flex items-start gap-2 text-[0.8125rem] leading-relaxed text-stone-700 dark:text-stone-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-600 mt-2 shrink-0" aria-hidden="true" />
+                  <span>Singapore booklet: tell your doctor if your child {c.charAt(0).toLowerCase() + c.slice(1)}.</span>
+                </li>
+              ))}
+              {bracket.months >= 15 &&
+                SG_VISION_HEARING_QUESTIONS.map((q) => (
+                  <li key={q} className="flex items-start gap-2 text-[0.8125rem] leading-relaxed text-stone-700 dark:text-stone-200">
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-600 mt-2 shrink-0" aria-hidden="true" />
+                    <span>{q}</span>
+                  </li>
+                ))}
               {screenings.length > 0 && (
                 <li className="flex items-start gap-2 text-[0.8125rem] leading-relaxed text-stone-700 dark:text-stone-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-rose-600 mt-2 shrink-0" aria-hidden="true" />
@@ -340,7 +404,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
             </ul>
             <SourceLinks
               ids={['cdc-screening', 'cdc-find-ei']}
-              links={pageUrl ? [{ label: `CDC: ${bracket.label} milestones`, url: pageUrl }] : []}
+              links={[...(pageUrl ? [{ label: `CDC: ${bracket.label} milestones`, url: pageUrl }] : []), ...sgLink]}
             />
           </div>
         )}

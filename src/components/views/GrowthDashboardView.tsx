@@ -4,7 +4,7 @@ import { BabyOverview } from '../overview/BabyOverview';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
 import { useApp } from '../../context/AppContext';
 import { APP_CONFIG } from '../../appConfig';
-import { calculatePercentile, UnitConverter } from '../../data/growthStandards';
+import { calculatePercentile, UnitConverter, getActiveGrowthStandard } from '../../data/growthStandards';
 import { calculateGestationalAge } from '../../data/fetalStandards';
 import {
   getBabyWeekStage,
@@ -1000,11 +1000,11 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                       className="hover:text-emerald-700 dark:hover:text-emerald-300 hover:underline cursor-pointer"
                     >
                       {isBaby
-                        ? 'WHO 2006 LMS Reference'
+                        ? getActiveGrowthStandard().name
                         : `${formulaSettings.fetalEfwFormula.toUpperCase()} · ${formulaSettings.gestationalMethod}`}
                     </button>
                   ) : (
-                    <span>{isBaby ? 'WHO 2006 LMS Reference' : 'Ultrasound Biometrics'}</span>
+                    <span>{isBaby ? getActiveGrowthStandard().name : 'Ultrasound Biometrics'}</span>
                   )}
                   {latestCheckupDate && (
                     <>
@@ -1515,7 +1515,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
               return (
                 <MiniWhoMetricCard
                   title="Length"
-                  subtitle="Height / Length vs WHO 3–97th"
+                  subtitle={`Height / Length vs ${getActiveGrowthStandard().short} 3–97th`}
                   metric="length"
                   accent="teal"
                   profile={activeProfile}
@@ -1530,7 +1530,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
               return (
                 <MiniWhoMetricCard
                   title="Cranial"
-                  subtitle="Head Circumference vs WHO 3–97th"
+                  subtitle={`Head Circumference vs ${getActiveGrowthStandard().short} 3–97th`}
                   metric="headCircumference"
                   accent="violet"
                   profile={activeProfile}

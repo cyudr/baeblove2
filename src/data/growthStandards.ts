@@ -11,11 +11,27 @@ export interface WHODataPoint {
   p50: number;
   p85: number;
   p97: number;
+  /** Extra percentile lines a standard may print (the Singapore charts print 10th, 25th, 75th, 90th). */
+  p10?: number;
+  p25?: number;
+  p75?: number;
+  p90?: number;
   // LMS parameters for exact z-score calculation
   L: number;
   M: number;
   S: number;
 }
+
+import {
+  SG_BOYS_BMI,
+  SG_BOYS_HC,
+  SG_BOYS_LENGTH,
+  SG_BOYS_WEIGHT,
+  SG_GIRLS_BMI,
+  SG_GIRLS_HC,
+  SG_GIRLS_LENGTH,
+  SG_GIRLS_WEIGHT,
+} from './sgGrowthCharts';
 
 export type MetricType = 'weight' | 'length' | 'headCircumference';
 export type WHOMetricType = MetricType | 'bmi';
@@ -206,11 +222,87 @@ export function calculateZScore(value: number, L: number, M: number, S: number):
   return (Math.pow(value / M, L) - 1) / (L * S);
 }
 
+// ---------------------------------------------------------------------------
+// Growth reference standard (Settings → Formulas & sources). WHO is the default;
+// 'sg' uses the Singapore charts from the HPB Child Health Booklet (sgGrowthCharts.ts).
+// The choice is kept in FormulaSettings.growthStandard; AppContext calls
+// setActiveGrowthStandard() so every chart, percentile and projection follows it.
+// ---------------------------------------------------------------------------
+
+export type GrowthBandKey = 'p10' | 'p15' | 'p85' | 'p90';
+
+export interface GrowthStandardMeta {
+  id: 'who' | 'sg';
+  /** Short name for chart labels, e.g. "WHO bands". */
+  short: string;
+  name: string;
+  /** Inner band drawn on the charts: the percentile lines this standard actually publishes. */
+  innerBand: [GrowthBandKey, GrowthBandKey];
+  innerBandLabel: string;
+  /** Oldest age (months) the data covers; older ages use the last row. */
+  maxMonths: number;
+  sourceLabel: string;
+  sourceUrl: string;
+}
+
+export const GROWTH_STANDARD_META: Record<'who' | 'sg', GrowthStandardMeta> = {
+  who: {
+    id: 'who',
+    short: 'WHO',
+    name: 'WHO Child Growth Standards (2006)',
+    innerBand: ['p15', 'p85'],
+    innerBandLabel: '15th–85th',
+    maxMonths: 36,
+    sourceLabel: 'WHO: Child growth standards',
+    sourceUrl: 'https://www.who.int/tools/child-growth-standards/standards',
+  },
+  sg: {
+    id: 'sg',
+    short: 'Singapore',
+    name: 'Singapore growth charts (HPB Child Health Booklet)',
+    innerBand: ['p10', 'p90'],
+    innerBandLabel: '10th–90th',
+    maxMonths: 72,
+    sourceLabel: 'HPB: Child Health Booklet',
+    sourceUrl: 'https://www.healthhub.sg/programmes/parent-hub/child-health-booklet',
+  },
+};
+
+let activeStandard: 'who' | 'sg' = 'who';
+
+/** Set by AppContext from FormulaSettings.growthStandard. Anything other than 'sg' means WHO. */
+export function setActiveGrowthStandard(id: string | undefined | null): void {
+  activeStandard = id === 'sg' ? 'sg' : 'who';
+}
+
+export function getActiveGrowthStandard(): GrowthStandardMeta {
+  return GROWTH_STANDARD_META[activeStandard];
+}
+
+function getSGCurve(metric: WHOMetricType, isGirl: boolean): WHODataPoint[] {
+  switch (metric) {
+    case 'weight':
+      return isGirl ? SG_GIRLS_WEIGHT : SG_BOYS_WEIGHT;
+    case 'length':
+      return isGirl ? SG_GIRLS_LENGTH : SG_BOYS_LENGTH;
+    case 'headCircumference':
+      return isGirl ? SG_GIRLS_HC : SG_BOYS_HC;
+    case 'bmi':
+      return isGirl ? SG_GIRLS_BMI : SG_BOYS_BMI;
+  }
+}
+
 /**
- * Get WHO curve array for metric and gender
+ * Reference curve for metric and gender in the active growth standard (WHO by default).
+ * Pass `standard` to force one, e.g. the WHO formula sandbox.
  */
-export function getWHOCurve(metric: WHOMetricType, gender: 'boy' | 'girl' | 'undisclosed'): WHODataPoint[] {
+export function getWHOCurve(
+  metric: WHOMetricType,
+  gender: 'boy' | 'girl' | 'undisclosed',
+  standard: 'who' | 'sg' = activeStandard
+): WHODataPoint[] {
   const isGirl = gender === 'girl';
+  if (standard === 'sg') return getSGCurve(metric, isGirl);
   switch (metric) {
     case 'weight':
       return isGirl ? WHO_GIRLS_WEIGHT : WHO_BOYS_WEIGHT;
@@ -229,9 +321,10 @@ export function getWHOCurve(metric: WHOMetricType, gender: 'boy' | 'girl' | 'und
 export function getInterpolatedWHOPoint(
   ageMonths: number,
   metric: WHOMetricType,
-  gender: 'boy' | 'girl' | 'undisclosed'
+  gender: 'boy' | 'girl' | 'undisclosed',
+  standard: 'who' | 'sg' = activeStandard
 ): WHODataPoint {
-  const curve = getWHOCurve(metric, gender);
+  const curve = getWHOCurve(metric, gender, standard);
   if (ageMonths <= curve[0].month) return curve[0];
   if (ageMonths >= curve[curve.length - 1].month) return curve[curve.length - 1];
 
@@ -247,9 +340,14 @@ export function getInterpolatedWHOPoint(
 
   const factor = (ageMonths - prev.month) / (next.month - prev.month);
   const lerp = (a: number, b: number) => a + (b - a) * factor;
+  const lerpOpt = (a?: number, b?: number) => (a === undefined || b === undefined ? undefined : lerp(a, b));
 
   return {
     month: ageMonths,
+    p10: lerpOpt(prev.p10, next.p10),
+    p25: lerpOpt(prev.p25, next.p25),
+    p75: lerpOpt(prev.p75, next.p75),
+    p90: lerpOpt(prev.p90, next.p90),
     p3: lerp(prev.p3, next.p3),
     p15: lerp(prev.p15, next.p15),
     p50: lerp(prev.p50, next.p50),
@@ -268,9 +366,10 @@ export function calculatePercentile(
   value: number,
   ageMonths: number,
   metric: WHOMetricType,
-  gender: 'boy' | 'girl' | 'undisclosed'
+  gender: 'boy' | 'girl' | 'undisclosed',
+  standard: 'who' | 'sg' = activeStandard
 ): { percentile: number; zScore: number; p50: number } {
-  const point = getInterpolatedWHOPoint(ageMonths, metric, gender);
+  const point = getInterpolatedWHOPoint(ageMonths, metric, gender, standard);
   const zScore = calculateZScore(value, point.L, point.M, point.S);
   const cdf = normalCDF(zScore);
   const percentile = Math.min(99.9, Math.max(0.1, Math.round(cdf * 1000) / 10));

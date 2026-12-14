@@ -6,7 +6,9 @@ import {
 } from '../../data/formulaSources';
 import {
   calculatePercentile,
+  getActiveGrowthStandard,
   getInterpolatedWHOPoint,
+  GROWTH_STANDARD_META,
   UnitConverter,
 } from '../../data/growthStandards';
 import { APP_CONFIG } from '../../appConfig';
@@ -51,6 +53,12 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
 
   const isPregnancy = activeProfile?.type === 'fetal';
   const isBaby = activeProfile?.type === 'baby';
+  const growthStd = getActiveGrowthStandard();
+  const [innerLowKey, innerHighKey] = growthStd.innerBand;
+  const bandRange = (pt: { p50: number; p10?: number; p15: number; p85: number; p90?: number }) => ({
+    low: pt[innerLowKey] ?? pt.p15,
+    high: pt[innerHighKey] ?? pt.p85,
+  });
 
   const [activeTab, setActiveTab] = useState<FormulaModalTab>(
     isPregnancy ? 'efw' : 'who'
@@ -894,7 +902,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white bg-stone-100 dark:bg-stone-800'
                 }`}
               >
-                WHO LMS Growth Standards
+                Growth standards
               </button>
               <button
                 type="button"
@@ -917,13 +925,71 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                 }`}
               >
                 <Calculator className="w-3.5 h-3.5" />
-                <span>WHO &amp; Feeding Sandbox</span>
+                <span>Growth &amp; Feeding Sandbox</span>
               </button>
             </div>
 
             {/* BABY TAB 1: WHO LMS GROWTH STANDARDS */}
             {activeTab === 'who' && (
               <div className="mt-4 space-y-4 max-h-[60vh] overflow-y-auto pr-1 text-xs text-stone-700 dark:text-stone-300 leading-relaxed">
+                {/* Growth standard picker: WHO (default) or the Singapore charts from the HPB Child Health Booklet */}
+                <div className="p-4 bg-white dark:bg-stone-800/60 rounded-2xl border border-stone-200 dark:border-stone-700 space-y-2.5">
+                  <h4 className="text-sm font-bold text-stone-900 dark:text-white">Growth standard for charts and percentiles</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {(['who', 'sg'] as const).map((id) => {
+                      const meta = GROWTH_STANDARD_META[id];
+                      const isActive = growthStd.id === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => updateFormulaSettings({ growthStandard: id })}
+                          aria-pressed={isActive}
+                          className={`text-left p-3 rounded-xl border transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 dark:border-emerald-700'
+                              : 'bg-stone-50 dark:bg-stone-900 border-stone-200 dark:border-stone-700 hover:border-stone-300 dark:hover:border-stone-600'
+                          }`}
+                        >
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-stone-900 dark:text-white">{meta.short}</span>
+                            {isActive && <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />}
+                          </span>
+                          <span className="block text-[0.6875rem] text-stone-600 dark:text-stone-400 mt-0.5">{meta.name}</span>
+                          <span className="block text-[0.6875rem] text-stone-500 dark:text-stone-500 mt-0.5">
+                            Bands: 3rd–97th and {meta.innerBandLabel} · 0–{meta.maxMonths} months
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                    Applies to every growth chart, percentile, weight trend and projection in the app. Saved with your settings.
+                  </p>
+                </div>
+
+                <div className="p-4 bg-sky-50/60 dark:bg-sky-950/30 rounded-2xl border border-sky-200/80 dark:border-sky-900/40 space-y-2">
+                  <h4 className="text-sm font-bold text-sky-950 dark:text-sky-200">
+                    Singapore growth charts (HPB Child Health Booklet, 0–72 months)
+                  </h4>
+                  <p>
+                    The percentile charts printed in Singapore&apos;s Child Health Booklet, from the Anthropometric Study on Pre-School Children in Singapore (2000, National Healthcare Group Polyclinics): weight, height/length, head circumference and BMI for boys and girls, with the 3rd, 10th, 25th, 50th, 75th, 90th and 97th percentiles.
+                  </p>
+                  <p>
+                    The booklet prints charts, not tables. BaeLove reads each curve from the booklet PDF at every month (exactly as drawn), then fits L, M and S to the seven curves for each month so percentiles and z-scores between the lines follow the booklet. The fit matches every printed curve to within 0.01 kg or cm.
+                  </p>
+                  <p>
+                    <a
+                      href={GROWTH_STANDARD_META.sg.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline underline-offset-2 font-semibold text-sky-800 dark:text-sky-300"
+                    >
+                      HealthHub: Child Health Booklet
+                    </a>
+                  </p>
+                </div>
+
                 <div className="p-4 bg-emerald-50/60 dark:bg-emerald-950/30 rounded-2xl border border-emerald-200/80 dark:border-emerald-900/40 space-y-2.5">
                   <h4 className="text-sm font-bold text-emerald-950 dark:text-emerald-300">
                     World Health Organization (WHO) Child Growth Standards (2006, 0–60 Months)
@@ -1203,7 +1269,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                 <div className="p-3 bg-emerald-50/60 dark:bg-emerald-950/30 rounded-xl border border-emerald-200/60 dark:border-emerald-900/40 text-xs text-emerald-950 dark:text-emerald-200 flex items-start gap-2">
                   <Sparkles className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Live WHO &amp; Feeding Sandbox:</strong> Test any age (0–60 months) and anthropometric measurements to compute exact WHO 2006 LMS percentiles, Z-scores, and daily milk targets.
+                    <strong>Live Growth &amp; Feeding Sandbox:</strong> Test any age (0–60 months) and anthropometric measurements to compute percentiles and Z-scores against the active standard ({growthStd.name}), and daily milk targets.
                   </span>
                 </div>
 
@@ -1282,10 +1348,10 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     <thead>
                       <tr className="bg-stone-50 dark:bg-stone-800 border-b border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400 font-semibold text-[0.6875rem]">
                         <th className="py-2.5 px-3">Metric</th>
-                        <th className="py-2.5 px-3">WHO Median (50th)</th>
-                        <th className="py-2.5 px-3">Expected (15th–85th)</th>
+                        <th className="py-2.5 px-3">{growthStd.short} Median (50th)</th>
+                        <th className="py-2.5 px-3">Expected ({growthStd.innerBandLabel})</th>
                         <th className="py-2.5 px-3">Z-Score</th>
-                        <th className="py-2.5 px-3 text-right">WHO Percentile</th>
+                        <th className="py-2.5 px-3 text-right">{growthStd.short} Percentile</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-100 dark:divide-stone-800 font-mono text-xs">
@@ -1298,7 +1364,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                         </td>
                         <td className="py-2 px-3 text-stone-500 dark:text-stone-400">
                           {babyWeightPoint
-                            ? `${UnitConverter.formatWeight(babyWeightPoint.p15, unitSystem)} – ${UnitConverter.formatWeight(babyWeightPoint.p85, unitSystem)}`
+                            ? `${UnitConverter.formatWeight(bandRange(babyWeightPoint).low, unitSystem)} – ${UnitConverter.formatWeight(bandRange(babyWeightPoint).high, unitSystem)}`
                             : '—'}
                         </td>
                         <td className="py-2 px-3 text-stone-700 dark:text-stone-300">
@@ -1319,7 +1385,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                         </td>
                         <td className="py-2 px-3 text-stone-500 dark:text-stone-400">
                           {babyLengthPoint
-                            ? `${UnitConverter.formatLength(babyLengthPoint.p15, unitSystem)} – ${UnitConverter.formatLength(babyLengthPoint.p85, unitSystem)}`
+                            ? `${UnitConverter.formatLength(bandRange(babyLengthPoint).low, unitSystem)} – ${UnitConverter.formatLength(bandRange(babyLengthPoint).high, unitSystem)}`
                             : '—'}
                         </td>
                         <td className="py-2 px-3 text-stone-700 dark:text-stone-300">
@@ -1340,7 +1406,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                         </td>
                         <td className="py-2 px-3 text-stone-500 dark:text-stone-400">
                           {babyHcPoint
-                            ? `${UnitConverter.formatLength(babyHcPoint.p15, unitSystem)} – ${UnitConverter.formatLength(babyHcPoint.p85, unitSystem)}`
+                            ? `${UnitConverter.formatLength(bandRange(babyHcPoint).low, unitSystem)} – ${UnitConverter.formatLength(bandRange(babyHcPoint).high, unitSystem)}`
                             : '—'}
                         </td>
                         <td className="py-2 px-3 text-stone-700 dark:text-stone-300">
@@ -1394,7 +1460,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
               </>
             ) : isBaby ? (
               <>
-                Active: <strong>WHO 2006 LMS (0–60m)</strong> ·{' '}
+                Active: <strong>{growthStd.name}</strong> ·{' '}
                 {activeProfile?.gender === 'girl' ? 'Girls' : 'Boys'} Standard
               </>
             ) : (

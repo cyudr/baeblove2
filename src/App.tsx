@@ -50,7 +50,7 @@ interface AppContentProps {
 }
 
 function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
-  const { activeProfile } = useApp();
+  const { activeProfile, formulaSettings } = useApp();
 
   const VALID_TABS = new Set(['dashboard', 'charts', 'routine', 'breastfeeding', 'stages-milestones', 'settings']);
   const VALID_SETTINGS_SUBTABS = new Set<SettingsSubTab>([
@@ -284,7 +284,10 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-5 lg:px-8 pt-3 sm:pt-4 pb-24 md:pb-10 transition-all">
+      {/* Keyed on the growth standard so every chart and percentile recomputes when it changes. */}
+      <main
+        key={formulaSettings.growthStandard ?? 'who'}
+        className="flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-5 lg:px-8 pt-3 sm:pt-4 pb-24 md:pb-10 transition-all">
         {activeTab === 'dashboard' && (
           <GrowthDashboardView
             onOpenLogModal={openNewLogModal}

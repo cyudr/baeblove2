@@ -58,7 +58,7 @@ export interface BabyMeasurement {
 
 export type FetalFormulaId = 'hadlock4' | 'hadlock3' | 'shepard' | 'intergrowth21' | 'custom';
 export type GestationalMethodId = 'naegele' | 'mittendorf' | 'customDays';
-export type GrowthStandardId = 'who' | 'cdc';
+export type GrowthStandardId = 'who' | 'cdc' | 'sg';
 
 export interface CustomFormulaConfig {
   name: string;

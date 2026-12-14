@@ -44,6 +44,7 @@ import {
 import { APP_CONFIG, type MilkFormulaConfig, type ScoopPrepRow } from '../appConfig';
 import { getJSONCookie, setJSONCookie } from '../utils/cookieUtils';
 import { DEFAULT_FORMULA_SETTINGS } from '../data/formulaSources';
+import { setActiveGrowthStandard } from '../data/growthStandards';
 import { computeExactAgeFromBirth, getLocalTodayDateStr } from '../utils/ageCalculator';
 import {
   fetchGrowthRecords,
@@ -728,6 +729,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return APP_CONFIG.ui.defaultUnitSystem;
   });
   const [formulaSettings, setFormulaSettings] = useState<FormulaSettings>(DEFAULT_FORMULA_SETTINGS);
+  // Charts, percentiles and projections read the growth standard from growthStandards.ts.
+  // Set it during render so children always see the current choice.
+  setActiveGrowthStandard(formulaSettings.growthStandard);
   const [breastfeedingSchedule, setBreastfeedingSchedule] =
     useState<BreastfeedingScheduleSettings>(APP_CONFIG.breastfeeding.defaultSchedule);
   const [milkFreshnessConfig, setMilkFreshnessConfig] = useState<MilkFreshnessConfig>(() =>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { APP_CONFIG } from '../../appConfig';
-import { calculatePercentile, UnitConverter } from '../../data/growthStandards';
+import { calculatePercentile, UnitConverter, getActiveGrowthStandard } from '../../data/growthStandards';
 import { calculateGestationalAge } from '../../data/fetalStandards';
 import { calculateDynamicEFW } from '../../data/formulaSources';
 import {
@@ -815,7 +815,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                   <div className="mt-1.5 flex items-center gap-1.5 text-xs text-emerald-800 dark:text-emerald-300">
                     <Sparkles className="w-3.5 h-3.5 shrink-0" />
                     <span>
-                      Approx. <strong>{weightPercentilePreview.percentile}th percentile</strong> (WHO median:{' '}
+                      Approx. <strong>{weightPercentilePreview.percentile}th percentile</strong> ({getActiveGrowthStandard().short} median:{' '}
                       {UnitConverter.formatWeight(weightPercentilePreview.p50, unitSystem)})
                     </span>
                   </div>

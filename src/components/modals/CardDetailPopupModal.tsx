@@ -20,7 +20,7 @@ import {
   Utensils,
 } from 'lucide-react';
 import { ChildProfile, UnitSystem } from '../../types';
-import { UnitConverter } from '../../data/growthStandards';
+import { UnitConverter, getActiveGrowthStandard } from '../../data/growthStandards';
 import {
   BABY_RECIPES,
   FETAL_MATERNAL_RECIPES,
@@ -226,7 +226,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     Current Weight
                   </span>
                   <span className="text-[0.6875rem] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
-                    WHO Standard
+                    {getActiveGrowthStandard().short} Standard
                   </span>
                 </div>
                 <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 mt-1">
