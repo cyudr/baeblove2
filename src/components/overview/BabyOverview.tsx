@@ -168,9 +168,31 @@ const FeedStrip: React.FC<{
   const maxMl = Math.max(1, ...feeds.map((f) => f.totalMl));
   const x = (min: number) => 8 + (min / MINUTES_PER_DAY) * (W - 16);
   const labelTimes = [0, 360, 720, 1080, 1440];
+  // Exact-time label under each feed. Labels go into stacked rows so they never overlap.
+  const LABEL_FONT = 9;
+  const LABEL_ROW_H = 11;
+  const labelW = (t: string) => t.length * LABEL_FONT * 0.6;
+  const rowEnds: number[] = [];
+  const feedLabels = [...feeds]
+    .sort((a, b) => a.min - b.min)
+    .map((f) => {
+      const w = labelW(f.time);
+      const cx = Math.min(Math.max(x(f.min), 8 + w / 2), W - 8 - w / 2);
+      const start = cx - w / 2;
+      let row = rowEnds.findIndex((end) => start >= end + 3);
+      if (row === -1) {
+        row = rowEnds.length;
+        rowEnds.push(0);
+      }
+      rowEnds[row] = cx + w / 2;
+      return { key: f.sortKey, time: f.time, cx, row };
+    });
+  const labelRows = rowEnds.length;
+  const axisY = 70 + labelRows * LABEL_ROW_H;
+  const H = axisY + 4;
   return (
     <div ref={ref} className="w-full">
-    <svg width={W} height={74} viewBox={`0 0 ${W} 74`} className="block" role="img" aria-label={`Feeds: ${feeds.map((f) => `${f.time} ${f.totalMl} mL`).join(', ') || 'none'}`}>
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="img" aria-label={`Feeds: ${feeds.map((f) => `${f.time} ${f.totalMl} mL`).join(', ') || 'none'}`}>
       <line x1="8" y1="34" x2={W - 8} y2="34" strokeWidth="6" strokeLinecap="round" className="stroke-stone-200 dark:stroke-stone-700" />
       {nowMin !== null && (
         <line x1="8" y1="34" x2={x(nowMin)} y2="34" strokeWidth="6" strokeLinecap="round" className="stroke-emerald-100 dark:stroke-emerald-900" />
@@ -192,15 +214,28 @@ const FeedStrip: React.FC<{
       )}
       {nowMin !== null && (
         <>
-          <line x1={x(nowMin)} y1="16" x2={x(nowMin)} y2="52" strokeWidth="2" className="stroke-stone-900 dark:stroke-white" />
+          <line x1={x(nowMin)} y1="16" x2={x(nowMin)} y2="46" strokeWidth="2" className="stroke-stone-900 dark:stroke-white" />
           <text x={x(nowMin)} y="11" textAnchor="middle" fontSize="10" fontWeight="700" className="fill-stone-900 dark:fill-white">now</text>
         </>
       )}
+      {feedLabels.map((l) => (
+        <text
+          key={`lbl-${l.key}`}
+          x={l.cx}
+          y={58 + l.row * LABEL_ROW_H}
+          fontSize={LABEL_FONT}
+          fontWeight="600"
+          textAnchor="middle"
+          className="fill-black dark:fill-white font-mono"
+        >
+          {l.time}
+        </text>
+      ))}
       {labelTimes.map((t, i) => (
         <text
           key={t}
           x={i === 0 ? 8 : i === labelTimes.length - 1 ? W - 8 : x(t)}
-          y="70"
+          y={axisY}
           fontSize="10"
           textAnchor={i === 0 ? 'start' : i === labelTimes.length - 1 ? 'end' : 'middle'}
           className="fill-stone-500 dark:fill-stone-400 font-mono"
