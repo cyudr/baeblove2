@@ -358,99 +358,106 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        {/* MILK TODAY */}
-        <button type="button" onClick={p.onOpenMilk} className={`${cardButtonClass} gap-3.5`}>
-          <SectionHeader
-            title={p.isTodayBucket ? 'Milk today' : `Milk · ${p.activeDateLabel}`}
-            right={
-              <span className="text-xs text-stone-500 dark:text-stone-400">
-                {bucket.feedCount} {bucket.feedCount === 1 ? 'feed' : 'feeds'}
-              </span>
-            }
-          />
-          {bucket.totalMl > 0 || hasTarget ? (
-            <div className="flex items-center gap-4">
-              <div className="relative w-36 h-36 shrink-0">
-                <MilkRing ebmMl={bucket.ebmMl} formulaMl={bucket.formulaMl} scaleMl={ringScale} />
-                <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-3xl font-bold font-mono tabular-nums leading-none text-stone-900 dark:text-white">
-                    {bucket.totalMl}
-                  </span>
-                  <span className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-                    {hasTarget ? `of ${p.targetMl} mL` : 'mL'}
-                  </span>
-                  {hasTarget && p.targetProgressPct !== null && (
-                    <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 mt-1">
-                      {p.targetProgressPct}%
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="flex-1 min-w-0 space-y-2 text-xs text-stone-600 dark:text-stone-300">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 shrink-0" />
-                  EBM
-                  <strong className="ml-auto font-mono tabular-nums text-stone-900 dark:text-white">{bucket.ebmMl} mL</strong>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-amber-500 shrink-0" />
-                  Formula
-                  <strong className="ml-auto font-mono tabular-nums text-stone-900 dark:text-white">{bucket.formulaMl} mL</strong>
-                </div>
-                <div className="h-px bg-stone-200 dark:bg-stone-700" />
-                {hasTarget && p.targetMinMl !== null && p.targetMaxMl !== null ? (
-                  <div>
-                    Rec. range{' '}
-                    <span className="block font-mono tabular-nums font-bold text-stone-900 dark:text-white">
-                      {p.targetMinMl}–{p.targetMaxMl} mL
-                    </span>
-                  </div>
-                ) : (
-                  <div>Daily target starts Day {p.targetStartsDay}</div>
-                )}
-                {gapMl !== null && gapMl > 0 && (
-                  <div>
-                    To go <span className="font-mono tabular-nums font-bold text-stone-900 dark:text-white">{gapMl} mL</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          ) : (
-            <p className="text-sm text-stone-500 dark:text-stone-400">No feeds logged yet.</p>
-          )}
-        </button>
-
-        {/* TODAY'S RHYTHM */}
-        <button type="button" onClick={p.onOpenRoutineTab} className={`${cardButtonClass} gap-3`}>
+        {/* TODAY'S RHYTHM (milk intake + 24h feed strip) */}
+        <section className={`${cardClass} lg:col-span-2 flex flex-col gap-3.5`}>
           <SectionHeader
             title={p.isTodayBucket ? "Today's rhythm" : `Rhythm · ${p.activeDateLabel}`}
             right={
-              avgGapMin !== null ? (
-                <span className="text-xs text-stone-500 dark:text-stone-400">
-                  avg gap{' '}
-                  <span className="font-mono tabular-nums font-bold text-stone-900 dark:text-white">
-                    {formatCountdown(avgGapMin)}
-                  </span>
-                </span>
-              ) : undefined
+              <span className="text-xs text-stone-500 dark:text-stone-400">
+                {bucket.feedCount} {bucket.feedCount === 1 ? 'feed' : 'feeds'}
+                {avgGapMin !== null && (
+                  <>
+                    {' · avg gap '}
+                    <span className="font-mono tabular-nums font-bold text-stone-900 dark:text-white">
+                      {formatCountdown(avgGapMin)}
+                    </span>
+                  </>
+                )}
+              </span>
             }
           />
-          {bucket.feedEntries.length > 0 || nowMin !== null ? (
-            <>
-              <FeedStrip bucket={bucket} nowMin={nowMin} nextMin={nextMin} />
-              <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-stone-500 dark:text-stone-400">
-                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500" />Mostly EBM</span>
-                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-500" />Mostly formula</span>
-                {nextMin !== null && (
-                  <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full border border-dashed border-emerald-500" />Next (expected)</span>
-                )}
-                <span>Dot size = volume</span>
-              </div>
-            </>
-          ) : (
-            <p className="text-sm text-stone-500 dark:text-stone-400">No feeds logged yet.</p>
-          )}
-        </button>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:items-center">
+            <button
+              type="button"
+              onClick={p.onOpenMilk}
+              aria-label="Milk intake details"
+              className="text-left cursor-pointer rounded-2xl -m-1 p-1 hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors"
+            >
+              {bucket.totalMl > 0 || hasTarget ? (
+                <div className="flex items-center gap-4">
+                  <div className="relative w-36 h-36 shrink-0">
+                    <MilkRing ebmMl={bucket.ebmMl} formulaMl={bucket.formulaMl} scaleMl={ringScale} />
+                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                      <span className="text-3xl font-bold font-mono tabular-nums leading-none text-stone-900 dark:text-white">
+                        {bucket.totalMl}
+                      </span>
+                      <span className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                        {hasTarget ? `of ${p.targetMl} mL` : 'mL'}
+                      </span>
+                      {hasTarget && p.targetProgressPct !== null && (
+                        <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 mt-1">
+                          {p.targetProgressPct}%
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-2 text-xs text-stone-600 dark:text-stone-300">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 shrink-0" />
+                      EBM
+                      <strong className="ml-auto font-mono tabular-nums text-stone-900 dark:text-white">{bucket.ebmMl} mL</strong>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-sm bg-amber-500 shrink-0" />
+                      Formula
+                      <strong className="ml-auto font-mono tabular-nums text-stone-900 dark:text-white">{bucket.formulaMl} mL</strong>
+                    </div>
+                    <div className="h-px bg-stone-200 dark:bg-stone-700" />
+                    {hasTarget && p.targetMinMl !== null && p.targetMaxMl !== null ? (
+                      <div>
+                        Rec. range{' '}
+                        <span className="block font-mono tabular-nums font-bold text-stone-900 dark:text-white">
+                          {p.targetMinMl}–{p.targetMaxMl} mL
+                        </span>
+                      </div>
+                    ) : (
+                      <div>Daily target starts Day {p.targetStartsDay}</div>
+                    )}
+                    {gapMl !== null && gapMl > 0 && (
+                      <div>
+                        To go <span className="font-mono tabular-nums font-bold text-stone-900 dark:text-white">{gapMl} mL</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-stone-500 dark:text-stone-400">No feeds logged yet.</p>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={p.onOpenRoutineTab}
+              aria-label="Open Routine tab"
+              className="text-left cursor-pointer rounded-2xl -m-1 p-1 flex flex-col gap-2.5 hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors"
+            >
+              {bucket.feedEntries.length > 0 || nowMin !== null ? (
+                <>
+                  <FeedStrip bucket={bucket} nowMin={nowMin} nextMin={nextMin} />
+                  <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-stone-500 dark:text-stone-400">
+                    <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500" />Mostly EBM</span>
+                    <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-500" />Mostly formula</span>
+                    {nextMin !== null && (
+                      <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full border border-dashed border-emerald-500" />Next (expected)</span>
+                    )}
+                    <span>Dot size = volume</span>
+                  </div>
+                </>
+              ) : (
+                null
+              )}
+            </button>
+          </div>
+        </section>
 
         {/* WEIGHT */}
         <button type="button" onClick={p.onOpenWeight} className={`${cardButtonClass} gap-2.5`}>
