@@ -1,6 +1,7 @@
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { APP_CONFIG } from '../appConfig';
 import { supabase, ENTRIES_TABLE } from './supabase';
+import { AUTO_PROFILE_ICON, isPresetProfileIcon } from '../data/profileIcons';
 import type {
   ChildProfile,
   BabyMeasurement,
@@ -75,6 +76,7 @@ export interface SettingPayload {
  *   remark         text (optional notes / remark)
  *   payload        json
  *   updated_at     timestamptz default now()
+ *   icon           varchar (profile rows only: picked profile icon id, or 'auto')
  */
 interface RawDbEntryRow {
   id: number | string;
@@ -85,6 +87,17 @@ interface RawDbEntryRow {
   remark?: string | null;
   payload: unknown;
   updated_at?: string;
+  icon?: string | null;
+}
+
+/**
+ * Value for the `icon` column of a profile row: the picked preset id, or 'auto'.
+ * Only profile rows carry the key, so other entry rows are left untouched.
+ */
+function profileIconColumn(row: EntryRow): { icon?: string } {
+  if (row.entry_type !== 'profile') return {};
+  const avatarIcon = (row.payload as Partial<ChildProfile> | null)?.avatarIcon;
+  return { icon: isPresetProfileIcon(avatarIcon) ? (avatarIcon as string) : AUTO_PROFILE_ICON };
 }
 
 interface PayloadEnvelope {
@@ -185,6 +198,7 @@ function toDbEntryRow(row: EntryRow, updatedAt: string): RawDbEntryRow {
     remark: normalizeOptionalText(row.remark),
     payload: buildEnvelope(row),
     updated_at: updatedAt,
+    ...profileIconColumn(row),
   };
 }
 
@@ -192,7 +206,8 @@ function hydratePayloadWithColumns(
   entryType: EntryType,
   data: unknown,
   profileName: string | null,
-  loggedBy: string | null
+  loggedBy: string | null,
+  icon: string | null = null
 ): unknown {
   if (!data || typeof data !== 'object') return data;
   const obj = { ...(data as Record<string, unknown>) };
@@ -204,6 +219,8 @@ function hydratePayloadWithColumns(
     if ((!obj.loggedBy || typeof obj.loggedBy !== 'string' || !obj.loggedBy.trim()) && loggedBy) {
       obj.loggedBy = loggedBy;
     }
+    // The `icon` column wins; the payload copy covers rows saved before it existed.
+    if (icon) obj.avatarIcon = icon;
     return obj;
   }
 
@@ -252,7 +269,8 @@ function fromDbEntryRow(raw: RawDbEntryRow): EntryRow | null {
       parsedPayload.__entry_type,
       parsedPayload.data,
       dbProfileName,
-      dbLoggedBy
+      dbLoggedBy,
+      normalizeOptionalText(raw.icon)
     );
     return {
       id: parsedPayload.__entry_key,
@@ -291,8 +309,11 @@ function fromDbEntryRow(raw: RawDbEntryRow): EntryRow | null {
         typeof obj.avatarColor === 'string' && obj.avatarColor
           ? obj.avatarColor
           : 'bg-emerald-600';
-      const avatarIcon =
-        typeof obj.avatarIcon === 'string' && obj.avatarIcon
+      // The `icon` column wins; the payload copy covers rows saved before it existed.
+      const dbIcon = normalizeOptionalText(raw.icon);
+      const avatarIcon = dbIcon
+        ? dbIcon
+        : typeof obj.avatarIcon === 'string' && obj.avatarIcon
           ? obj.avatarIcon
           : obj.type === 'fetal'
             ? 'HeartPulse'
@@ -675,6 +696,7 @@ async function upsertEntriesWithGeneratedIdentity(
     remark: string | null;
     payload: PayloadEnvelope;
     updated_at: string;
+    icon?: string;
   }> = [];
 
   for (const row of rows) {
@@ -686,6 +708,7 @@ async function upsertEntriesWithGeneratedIdentity(
       remark: normalizeOptionalText(row.remark),
       payload: buildEnvelope(row),
       updated_at: updatedAt,
+      ...profileIconColumn(row),
     };
 
     if (existingId !== undefined && existingByLogicalKey.has(row.id)) {
