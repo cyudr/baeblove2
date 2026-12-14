@@ -1,6 +1,20 @@
 @import "tailwindcss";
+/* Bundled typeface (self-hosted via Fontsource, no external requests, works offline). */
+@import "@fontsource-variable/plus-jakarta-sans";
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* App typefaces. Numbers keep their `font-mono` class but render in the same
+   family with tabular (fixed-width) figures, so they still line up. */
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+  --font-mono: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+.font-mono {
+  font-variant-numeric: tabular-nums;
+  word-spacing: 0.1em;
+}
 
 :root {
   color-scheme: light;
