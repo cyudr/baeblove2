@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Droplets, Scale, X } from 'lucide-react';
+import { CaregiverChips } from '../common/CaregiverChips';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import {
@@ -271,13 +272,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                   <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Caregiver
                   </label>
-                  <input
-                    type="text"
-                    value={loggedBy}
-                    onChange={(e) => setLoggedBy(e.target.value)}
-                    placeholder="e.g. Mom, Dad, Caregiver"
-                    className="w-full px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-amber-500"
-                  />
+                  <CaregiverChips value={loggedBy} onChange={setLoggedBy} />
                 </div>
               </div>
 
@@ -356,13 +351,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                   <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Caregiver
                   </label>
-                  <input
-                    type="text"
-                    value={loggedBy}
-                    onChange={(e) => setLoggedBy(e.target.value)}
-                    placeholder="e.g. Mom, Dad"
-                    className="w-full px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                  />
+                  <CaregiverChips value={loggedBy} onChange={setLoggedBy} />
                 </div>
               </div>
 

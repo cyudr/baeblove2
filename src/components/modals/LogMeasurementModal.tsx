@@ -13,6 +13,7 @@ import {
   AlarmClock,
   Volume2,
 } from 'lucide-react';
+import { CaregiverChips } from '../common/CaregiverChips';
 import {
   computeExactAgeFromBirth,
   getLocalTodayDateStr,
@@ -683,17 +684,11 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                     ))}
                   </select>
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 col-span-3">
                   <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
                     Caregiver
                   </label>
-                  <input
-                    type="text"
-                    placeholder={APP_CONFIG.alarms.defaultLoggedBy}
-                    value={loggedByInput}
-                    onChange={(e) => setLoggedByInput(e.target.value)}
-                    className="w-full min-w-0 px-2.5 py-2 text-xs bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-sky-500"
-                  />
+                  <CaregiverChips value={loggedByInput} onChange={setLoggedByInput} />
                 </div>
               </div>
             </>
@@ -714,17 +709,11 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                   />
                 </div>
 
-                <div className="min-w-0">
-                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
+                <div className="min-w-0 col-span-2">
+                  <div className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
                     Caregiver (optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Mom, Dad, Caregiver"
-                    value={loggedByInput}
-                    onChange={(e) => setLoggedByInput(e.target.value)}
-                    className="w-full min-w-0 px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
-                  />
+                  </div>
+                  <CaregiverChips value={loggedByInput} onChange={setLoggedByInput} />
                 </div>
               </div>
 

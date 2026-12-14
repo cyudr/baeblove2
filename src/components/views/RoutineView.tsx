@@ -35,6 +35,7 @@ import { StoolSelect } from '../common/StoolSelect';
 import { DiaperLoadControl } from '../common/DiaperLoadControl';
 import { FeedingMethodSelect } from '../common/FeedingMethodSelect';
 import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
+import { CaregiverChips } from '../common/CaregiverChips';
 import { RoutineSummaryAndChartsGrid } from '../charts/RoutineTrendCharts';
 import type { RoutineRecord } from '../../types';
 import {
@@ -1191,31 +1192,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
             <div>
               <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">Caregiver</div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {availableLoggers.map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setLoggedBy(loggedBy === n ? '' : n)}
-                    aria-pressed={loggedBy === n}
-                    className={`h-9 px-3 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
-                      loggedBy === n
-                        ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900 border-stone-900 dark:border-white'
-                        : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
-                    }`}
-                  >
-                    {n}
-                  </button>
-                ))}
-                <input
-                  type="text"
-                  value={availableLoggers.includes(loggedBy) ? '' : loggedBy}
-                  onChange={(e) => setLoggedBy(e.target.value)}
-                  placeholder={availableLoggers.length ? 'Other…' : 'e.g. Mom, Dad'}
-                  aria-label="Caregiver name"
-                  className="flex-1 min-w-[100px] px-3 h-9 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-full focus:outline-hidden focus:border-emerald-500"
-                />
-              </div>
+              <CaregiverChips value={loggedBy} onChange={setLoggedBy} knownNames={availableLoggers} />
             </div>
 
             {(logSheetMode === 'feed' || logSheetMode === 'both') && (

@@ -31,6 +31,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { CaregiverChips } from '../common/CaregiverChips';
 
 function formatCountdown(totalSec: number): string {
   const mins = Math.floor(totalSec / 60);
@@ -728,16 +729,7 @@ export const SongListSettingsTab: React.FC = () => {
               >
                 Caregiver
               </label>
-              <input
-                id="song-logged-by"
-                type="text"
-                value={loggedBy}
-                onChange={(e) => setLoggedBy(e.target.value)}
-                placeholder="Mum"
-                maxLength={60}
-                disabled={isAtCapacity}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:opacity-50"
-              />
+              <CaregiverChips value={loggedBy} onChange={setLoggedBy} disabled={isAtCapacity} />
             </div>
 
             <div className="space-y-1">
