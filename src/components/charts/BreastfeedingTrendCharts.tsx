@@ -138,7 +138,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
   const todayStr = useMemo(() => formatLocalYMD(new Date()), []);
   const [focusedDate, setFocusedDate] = useState<string>(todayStr);
 
-  // Which metric the single Trends card shows
+  // Which metric the single Rhythms card shows
   const [metric, setMetric] = useState<'volume' | 'duration'>('volume');
 
   // Shared chart controls
@@ -645,7 +645,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
   return (
     <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs p-4 space-y-3 transition-colors">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-bold text-stone-900 dark:text-white">Trends</h3>
+        <h3 className="text-sm font-bold text-stone-900 dark:text-white">Rhythms</h3>
       </div>
       <div
         role="group"

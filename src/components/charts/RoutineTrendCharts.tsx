@@ -3748,10 +3748,10 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
         </div>
       </div>
 
-      {/* Trends: one card, one control row, Milk / Diapers / Gaps tabs */}
+      {/* Rhythms: one card, one control row, Milk / Diapers / Gaps tabs */}
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 shadow-xs flex flex-col gap-3 transition-colors min-w-0">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-stone-900 dark:text-white">Trends</h3>
+          <h3 className="text-sm font-bold text-stone-900 dark:text-white">Rhythms</h3>
           <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
             Feeds within {APP_CONFIG.feeding.sessionMergeGapMin} min count as one
           </span>
