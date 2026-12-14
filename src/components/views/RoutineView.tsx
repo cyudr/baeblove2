@@ -1220,46 +1220,47 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
             {(logSheetMode === 'feed' || logSheetMode === 'both') && (
               <div className="space-y-2.5">
-                {(
-                  [
-                    { key: 'ebm', label: 'EBM', value: ebmMl, set: setEbmMl, color: 'text-emerald-700 dark:text-emerald-400' },
-                    { key: 'formula', label: 'Formula', value: formulaMl, set: setFormulaMl, color: 'text-amber-700 dark:text-amber-400' },
-                  ] as const
-                ).map((f) => (
-                  <div key={f.key} className="flex items-center gap-2">
-                    <span className={`w-16 text-xs font-bold ${f.color}`}>{f.label}</span>
-                    <button
-                      type="button"
-                      onClick={() => f.set(stepMl(f.value, -APP_CONFIG.feeding.quickStepMl))}
-                      aria-label={`Less ${f.label}`}
-                      className="w-11 h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
-                    >
-                      <Minus className="w-4 h-4" />
-                    </button>
-                    <div className="flex-1 min-w-0 relative">
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min="0"
-                        step="1"
-                        value={f.value}
-                        onChange={(e) => f.set(e.target.value)}
-                        placeholder="0"
-                        aria-label={`${f.label} mL`}
-                        className="w-full h-11 text-center text-xl font-bold font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500 pr-8"
-                      />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400">mL</span>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { key: 'ebm', label: 'EBM', value: ebmMl, set: setEbmMl, color: 'text-emerald-700 dark:text-emerald-400' },
+                      { key: 'formula', label: 'Formula', value: formulaMl, set: setFormulaMl, color: 'text-amber-700 dark:text-amber-400' },
+                    ] as const
+                  ).map((f) => (
+                    <div key={f.key} className="min-w-0">
+                      <div className={`text-[11px] font-bold mb-1 ${f.color}`}>{f.label} (mL)</div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => f.set(stepMl(f.value, -APP_CONFIG.feeding.quickStepMl))}
+                          aria-label={`Less ${f.label}`}
+                          className="w-10 h-11 shrink-0 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
+                        >
+                          <Minus className="w-4 h-4" />
+                        </button>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min="0"
+                          step="1"
+                          value={f.value}
+                          onChange={(e) => f.set(e.target.value)}
+                          placeholder="0"
+                          aria-label={`${f.label} mL`}
+                          className="flex-1 min-w-0 w-full h-11 px-1 text-center text-lg font-bold font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => f.set(stepMl(f.value, APP_CONFIG.feeding.quickStepMl))}
+                          aria-label={`More ${f.label}`}
+                          className="w-10 h-11 shrink-0 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => f.set(stepMl(f.value, APP_CONFIG.feeding.quickStepMl))}
-                      aria-label={`More ${f.label}`}
-                      className="w-11 h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))}
+                  ))}
+                </div>
                 <div className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">
                   Total{' '}
                   <strong className="font-mono text-stone-900 dark:text-white">
