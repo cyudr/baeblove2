@@ -29,7 +29,7 @@ import {
   getLocalTodayDateStr,
 } from './ageCalculator';
 import { calculateGestationalAge } from '../data/fetalStandards';
-import { calculatePercentile } from '../data/growthStandards';
+import { calculatePercentile, getActiveGrowthStandard } from '../data/growthStandards';
 
 export type GeminiChatFocus = 'growth' | 'routine';
 
@@ -118,10 +118,10 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
   if (growthRecords.length > 0) {
     lines.push(
       `Summary: latestWeight=${growthSummary.latestWeightKg !== null ? `${growthSummary.latestWeightKg} kg` : 'n/a'}` +
-        `${growthSummary.weightPercentile !== null ? ` (${growthSummary.weightPercentile}th WHO %ile)` : ''}` +
+        `${growthSummary.weightPercentile !== null ? ` (${growthSummary.weightPercentile}th ${getActiveGrowthStandard().short} %ile)` : ''}` +
         `${growthSummary.weightVelocityGramsPerDay !== null ? `, velocity=${growthSummary.weightVelocityGramsPerDay} g/day` : ''}` +
         `; latestLength=${growthSummary.latestLengthCm !== null ? `${growthSummary.latestLengthCm} cm` : 'n/a'}` +
-        `${growthSummary.lengthPercentile !== null ? ` (${growthSummary.lengthPercentile}th WHO %ile)` : ''}` +
+        `${growthSummary.lengthPercentile !== null ? ` (${growthSummary.lengthPercentile}th ${getActiveGrowthStandard().short} %ile)` : ''}` +
         `; latestTemp=${growthSummary.latestTempC !== null ? `${growthSummary.latestTempC}°C` : 'n/a'}` +
         `${growthSummary.feverEpisodes > 0 ? `, feverLogs=${growthSummary.feverEpisodes}` : ''}`
     );

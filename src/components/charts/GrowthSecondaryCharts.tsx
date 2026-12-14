@@ -10,6 +10,8 @@ import {
 import {
   calculatePercentile,
   getWHOCurve,
+  getActiveGrowthStandard,
+  type GrowthBandKey,
   UnitConverter,
   type MetricType,
   type WHODataPoint,
@@ -80,6 +82,8 @@ function interpolateWHO(rawCurve: WHODataPoint[], month: number): WHODataPoint {
     p50: lerp(low.p50, high.p50),
     p85: lerp(low.p85, high.p85),
     p97: lerp(low.p97, high.p97),
+    ...(low.p10 !== undefined && high.p10 !== undefined ? { p10: lerp(low.p10, high.p10) } : {}),
+    ...(low.p90 !== undefined && high.p90 !== undefined ? { p90: lerp(low.p90, high.p90) } : {}),
   };
 }
 
@@ -670,14 +674,14 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
   );
 
   const makeBandPath = useCallback(
-    (lowKey: 'p3' | 'p15', highKey: 'p97' | 'p85') => {
+    (lowKey: 'p3' | GrowthBandKey, highKey: 'p97' | GrowthBandKey) => {
       if (whoSamples.length < 2) return '';
       const top = whoSamples.map(
-        (s) => `${scaleX(s.day).toFixed(1)},${scaleY(toDisplayVal(s[highKey])).toFixed(1)}`
+        (s) => `${scaleX(s.day).toFixed(1)},${scaleY(toDisplayVal(s[highKey] ?? s.p50)).toFixed(1)}`
       );
       const bottom = [...whoSamples]
         .reverse()
-        .map((s) => `${scaleX(s.day).toFixed(1)},${scaleY(toDisplayVal(s[lowKey])).toFixed(1)}`);
+        .map((s) => `${scaleX(s.day).toFixed(1)},${scaleY(toDisplayVal(s[lowKey] ?? s.p50)).toFixed(1)}`);
       return `M ${top.join(' L ')} L ${bottom.join(' L ')} Z`;
     },
     [whoSamples, scaleX, scaleY, toDisplayVal]
@@ -697,7 +701,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
   );
 
   const outerBandPath = useMemo(() => makeBandPath('p3', 'p97'), [makeBandPath]);
-  const innerBandPath = useMemo(() => makeBandPath('p15', 'p85'), [makeBandPath]);
+  const innerBandPath = useMemo(() => makeBandPath(...getActiveGrowthStandard().innerBand), [makeBandPath]);
   const p97Path = useMemo(() => makeCurvePath('p97'), [makeCurvePath]);
   const p50Path = useMemo(() => makeCurvePath('p50'), [makeCurvePath]);
   const p3Path = useMemo(() => makeCurvePath('p3'), [makeCurvePath]);
@@ -1087,7 +1091,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
               No measurements logged yet
             </div>
             <div className="min-h-[1.125rem] flex items-center text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-tight break-words">
-              Log a measurement to plot WHO percentiles and inspect trends
+              Log a measurement to plot {getActiveGrowthStandard().short} percentiles and inspect trends
             </div>
           </>
         )}
@@ -1747,12 +1751,12 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
   );
 
   const makeBandPath = useCallback(
-    (lowKey: 'p3' | 'p15', highKey: 'p97' | 'p85') => {
+    (lowKey: 'p3' | GrowthBandKey, highKey: 'p97' | GrowthBandKey) => {
       if (whoSamples.length < 2) return '';
-      const top = whoSamples.map((s) => `${scaleX(s.day).toFixed(1)},${scaleY(s[highKey]).toFixed(1)}`);
+      const top = whoSamples.map((s) => `${scaleX(s.day).toFixed(1)},${scaleY(s[highKey] ?? s.p50).toFixed(1)}`);
       const bottom = [...whoSamples]
         .reverse()
-        .map((s) => `${scaleX(s.day).toFixed(1)},${scaleY(s[lowKey]).toFixed(1)}`);
+        .map((s) => `${scaleX(s.day).toFixed(1)},${scaleY(s[lowKey] ?? s.p50).toFixed(1)}`);
       return `M ${top.join(' L ')} L ${bottom.join(' L ')} Z`;
     },
     [whoSamples, scaleX, scaleY]
@@ -1769,7 +1773,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
   );
 
   const outerBandPath = useMemo(() => makeBandPath('p3', 'p97'), [makeBandPath]);
-  const innerBandPath = useMemo(() => makeBandPath('p15', 'p85'), [makeBandPath]);
+  const innerBandPath = useMemo(() => makeBandPath(...getActiveGrowthStandard().innerBand), [makeBandPath]);
   const p97Path = useMemo(() => makeCurvePath('p97'), [makeCurvePath]);
   const p50Path = useMemo(() => makeCurvePath('p50'), [makeCurvePath]);
   const p3Path = useMemo(() => makeCurvePath('p3'), [makeCurvePath]);
@@ -1899,7 +1903,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
             )}
           </div>
           <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-0.5 break-words">
-            {isFetal ? 'Postnatal weight-to-length index' : 'Logged length dates vs WHO 3–97th'}
+            {isFetal ? 'Postnatal weight-to-length index' : `Logged length dates vs ${getActiveGrowthStandard().short} 3–97th`}
           </p>
         </div>
 
@@ -2067,7 +2071,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
         ) : (
           <>
             <div className="min-h-[1.125rem] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-tight break-words">
-              WHO BMI-for-Age Curve
+              {getActiveGrowthStandard().short} BMI-for-Age Curve
             </div>
             <div className="min-h-[1.125rem] flex items-center text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-tight break-words">
               {isFetal
@@ -3180,7 +3184,7 @@ export const GrowthSecondaryCharts: React.FC<GrowthSecondaryChartsProps> = ({
       {/* 2. Length */}
       <MiniWhoMetricCard
         title="Length"
-        subtitle={isFetal ? 'Ultrasound CRL / Femur Length' : 'Height / Length vs WHO 3–97th'}
+        subtitle={isFetal ? 'Ultrasound CRL / Femur Length' : `Height / Length vs ${getActiveGrowthStandard().short} 3–97th`}
         metric="length"
         accent="teal"
         profile={profile}
@@ -3204,7 +3208,7 @@ export const GrowthSecondaryCharts: React.FC<GrowthSecondaryChartsProps> = ({
       <MiniWhoMetricCard
         title="Cranial"
         subtitle={
-          isFetal ? 'Ultrasound Head Circumference (HC)' : 'Head Circumference vs WHO 3–97th'
+          isFetal ? 'Ultrasound Head Circumference (HC)' : `Head Circumference vs ${getActiveGrowthStandard().short} 3–97th`
         }
         metric="headCircumference"
         accent="violet"

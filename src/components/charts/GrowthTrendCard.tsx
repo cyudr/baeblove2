@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { TrendingUp, TrendingDown, MoveRight } from 'lucide-react';
 import { BabyMeasurement, ChildProfile } from '../../types';
-import { calculatePercentile, getInterpolatedWHOPoint } from '../../data/growthStandards';
+import { calculatePercentile, getInterpolatedWHOPoint, getActiveGrowthStandard } from '../../data/growthStandards';
 import { DAYS_PER_MONTH } from '../../utils/ageCalculator';
 
 interface GrowthTrendCardProps {
@@ -132,7 +132,7 @@ export const GrowthTrendCard: React.FC<GrowthTrendCardProps> = ({
           <div
             className="relative h-2.5 rounded-full bg-stone-200 dark:bg-stone-700"
             role="img"
-            aria-label={`${weightVelocityGramsPerDay} grams per day against a WHO median of ${trend.medianGain} grams per day at this age`}
+            aria-label={`${weightVelocityGramsPerDay} grams per day against a ${getActiveGrowthStandard().short} median of ${trend.medianGain} grams per day at this age`}
           >
             <div className="absolute top-0 bottom-0 left-1/2 w-0.5 -ml-px bg-stone-400 dark:bg-stone-500" />
             <div
@@ -142,7 +142,7 @@ export const GrowthTrendCard: React.FC<GrowthTrendCardProps> = ({
           </div>
           <div className="flex justify-between font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">
             <span>0</span>
-            <span>WHO median {trend.medianGain} g/day</span>
+            <span>{getActiveGrowthStandard().short} median {trend.medianGain} g/day</span>
             <span>{barMax}</span>
           </div>
         </div>

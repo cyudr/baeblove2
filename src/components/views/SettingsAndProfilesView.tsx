@@ -416,7 +416,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
   const isPregnancyProfile = activeProfile?.type === 'fetal';
   const formulasSummary = isPregnancyProfile
     ? `${formulaSettings.fetalEfwFormula.toUpperCase()} EFW · ${formulaSettings.gestationalMethod} dating`
-    : 'WHO 2006 LMS percentiles · daily feeding targets';
+    : `${formulaSettings.growthStandard === 'sg' ? 'Singapore (HPB booklet)' : 'WHO 2006'} growth percentiles · daily feeding targets`;
 
   const formatScheduleHour = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 

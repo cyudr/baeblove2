@@ -328,6 +328,15 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
             />
           )}
 
+          {/* Same topics from Singapore's Child Health Booklet (HPB) */}
+          {!isFetal && (
+            <StageGuidanceCard
+              variant="sg"
+              ageDays={guidanceDay}
+              heading={relation === 0 ? 'Singapore Child Health Booklet' : `Singapore Child Health Booklet at ${stop.label}`}
+            />
+          )}
+
           {/* Milestones to watch */}
           {bracket && bracketItems.length > 0 && (
             <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-2.5">

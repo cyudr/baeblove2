@@ -8,6 +8,15 @@
  * parents to their pediatrician and the official schedule instead.
  */
 
+import {
+  SG_BOOKLET_SOURCE,
+  SG_USEFUL_NUMBERS,
+  nextSgTouchpoint,
+  sgHabitsFor,
+  sgSafetyFor,
+  sgTeethFor,
+} from './sgChildHealthBooklet';
+
 export type GuidanceSourceId =
   | 'aap-wellchild'
   | 'cdc-screening'
@@ -18,10 +27,11 @@ export type GuidanceSourceId =
   | 'cdc-vitamin-d'
   | 'cdc-foods-limit'
   | 'aap-car-seats'
-  | 'aap-media';
+  | 'aap-media'
+  | 'hpb-booklet';
 
 export interface GuidanceSource {
-  org: 'AAP' | 'CDC' | 'WHO';
+  org: 'AAP' | 'CDC' | 'WHO' | 'HPB';
   title: string;
   url: string;
 }
@@ -72,6 +82,11 @@ export const GUIDANCE_SOURCES: Record<GuidanceSourceId, GuidanceSource> = {
     title: 'Car seats: information for families',
     url: 'https://www.healthychildren.org/English/safety-prevention/on-the-go/Pages/Car-Safety-Seats-Information-for-Families.aspx',
   },
+  'hpb-booklet': {
+    org: 'HPB',
+    title: SG_BOOKLET_SOURCE.title,
+    url: SG_BOOKLET_SOURCE.url,
+  },
   'aap-media': {
     org: 'AAP',
     title: 'Why to avoid TV for infants and toddlers',
@@ -79,7 +94,7 @@ export const GUIDANCE_SOURCES: Record<GuidanceSourceId, GuidanceSource> = {
   },
 };
 
-export type GuidanceTopicId = 'checkup' | 'sleep' | 'feeding' | 'safety';
+export type GuidanceTopicId = 'checkup' | 'sleep' | 'feeding' | 'safety' | 'sg-checkup' | 'sg-habits' | 'sg-safety' | 'sg-teeth';
 
 export interface GuidanceTopic {
   id: GuidanceTopicId;
@@ -284,6 +299,68 @@ function safetyTopic(ageDays: number): GuidanceTopic {
 export function getStageGuidance(ageDays: number): GuidanceTopic[] {
   const day = Math.max(0, ageDays);
   return [checkupTopic(day), sleepTopic(day), feedingTopic(day), safetyTopic(day)];
+}
+
+/**
+ * The same kinds of guidance from Singapore's Child Health Booklet (HPB): the next developmental
+ * screening touchpoint, the Childhood Health Behaviours Checklist, the child safety checklist and
+ * oral health. Content and its page references live in sgChildHealthBooklet.ts.
+ */
+export function getSingaporeGuidance(ageDays: number): GuidanceTopic[] {
+  const day = Math.max(0, ageDays);
+  const m = day / DAYS_PER_MONTH;
+  const topics: GuidanceTopic[] = [];
+
+  const tp = nextSgTouchpoint(day);
+  if (tp) {
+    const daysAway = Math.round(tp.months * DAYS_PER_MONTH) - day;
+    topics.push({
+      id: 'sg-checkup',
+      tag: 'Developmental screening',
+      title: `${tp.label}, ${whenText(daysAway)}`,
+      points: [
+        ...tp.checks.map((c) => `${c}.`),
+        ...(tp.parentQuestions.length > 0
+          ? [`Before the visit, answer: ${tp.parentQuestions.join(' ')} If any answer is no, tell your doctor.`]
+          : []),
+        'Bring the Child Health Booklet to every visit. The doctor confirms which vaccinations are due from the national schedule in the booklet.',
+      ],
+      sources: ['hpb-booklet'],
+    });
+  } else {
+    topics.push({
+      id: 'sg-checkup',
+      tag: 'School health',
+      title: 'Yearly school health checks',
+      points: [
+        "The School Health Service visits schools every year for health checks and vaccinations. Hand in your child's Health Booklet and immunisation records before the screening.",
+      ],
+      sources: ['hpb-booklet'],
+    });
+  }
+
+  const habits = sgHabitsFor(m);
+  topics.push({
+    id: 'sg-habits',
+    tag: `Healthy habits (${habits.label})`,
+    title: habits.title,
+    points: habits.points,
+    sources: ['hpb-booklet'],
+  });
+
+  const safety = sgSafetyFor(m);
+  topics.push({
+    id: 'sg-safety',
+    tag: `Safety checklist (${safety.label})`,
+    title: m < 6 ? 'Back to sleep, in a cot, never alone' : m < 24 ? 'Choking, windows and water' : 'Kitchen, chemicals, roads and water',
+    points: [...safety.points, `Useful numbers: ${SG_USEFUL_NUMBERS}`],
+    sources: ['hpb-booklet'],
+  });
+
+  const teeth = sgTeethFor(m);
+  topics.push({ id: 'sg-teeth', tag: 'Teeth', title: teeth.title, points: teeth.points, sources: ['hpb-booklet'] });
+
+  return topics;
 }
 
 /** CDC advice for parents who are concerned about their child's development. */

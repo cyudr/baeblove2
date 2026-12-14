@@ -6,7 +6,7 @@ import {
   type RoutineChartGranularity,
   type WeeklySpanOption,
 } from '../appConfig';
-import { calculatePercentile, UnitConverter } from '../data/growthStandards';
+import { calculatePercentile, UnitConverter, getActiveGrowthStandard } from '../data/growthStandards';
 import { getAllProfileNumericIds } from '../lib/entriesStorage';
 import {
   computeExactAgeFromBirth,
@@ -487,7 +487,7 @@ export function interpretGrowthTable(
   const insights: string[] = [];
 
   if (latestWeightKg !== null) {
-    const pctText = weightPercentile !== null ? ` (~${weightPercentile}th WHO percentile)` : '';
+    const pctText = weightPercentile !== null ? ` (~${weightPercentile}th ${getActiveGrowthStandard().short} percentile)` : '';
     if (weightDeltaGrams !== null) {
       const sign = weightDeltaGrams >= 0 ? '+' : '';
       const velText =
@@ -503,7 +503,7 @@ export function interpretGrowthTable(
   }
 
   if (latestLengthCm !== null) {
-    const pctText = lengthPercentile !== null ? ` (~${lengthPercentile}th WHO percentile)` : '';
+    const pctText = lengthPercentile !== null ? ` (~${lengthPercentile}th ${getActiveGrowthStandard().short} percentile)` : '';
     if (lengthIsFromBirth) {
       insights.push(
         `Birth length is ${latestLengthCm.toFixed(1)} cm${pctText} (used until a newer length measurement is logged).`

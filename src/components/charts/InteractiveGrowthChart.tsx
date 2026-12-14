@@ -3,6 +3,8 @@ import {
   MetricType,
   WHODataPoint,
   getWHOCurve,
+  getActiveGrowthStandard,
+  GROWTH_STANDARD_META,
   calculatePercentile,
   UnitConverter,
 } from '../../data/growthStandards';
@@ -139,7 +141,9 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
   onOpenFormulaModal,
   metric: controlledMetric,
 }) => {
-  const { theme, displayZoom, activeGrowthFormulaConfig } = useApp();
+  const { theme, displayZoom, activeGrowthFormulaConfig, formulaSettings, updateFormulaSettings } = useApp();
+  const standard = getActiveGrowthStandard();
+  const [innerLowKey, innerHighKey] = standard.innerBand;
   const isDark = theme === 'dark';
   const figureScale = getFigureZoomScale(displayZoom);
   const [internalMetric, setMetric] = useState<MetricType>('weight');
@@ -1226,7 +1230,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               {METRIC_TITLES[metric]}
             </h3>
             <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-              WHO {profile.gender === 'boy' ? 'boys' : 'girls'} · {rangeSummaryLabel}
+              {standard.short} {profile.gender === 'boy' ? 'boys' : 'girls'} · {rangeSummaryLabel}
               {isCustomZoomed ? ' · Zoomed' : ''}
               {metric === 'weight' && weightProjection
                 ? ' · fitted from daily logs (visits excluded)'
@@ -1252,7 +1256,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               onClick={() => setShowSettings((prev) => !prev)}
               aria-expanded={showSettings}
               aria-label="Chart settings"
-              title="Chart settings: age unit, WHO formula"
+              title="Chart settings: age unit, growth standard"
               className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
                 showSettings
                   ? 'bg-stone-100 dark:bg-stone-800 border-stone-300 dark:border-stone-600 text-stone-900 dark:text-white'
@@ -1300,14 +1304,33 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-emerald-900 dark:text-emerald-300 font-semibold bg-emerald-100 dark:bg-emerald-950/80 px-2 py-0.5 rounded-lg border border-emerald-200/60 dark:border-emerald-800/60">
-                WHO LMS Standard (2006)
-              </span>
+              <span className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">Standard</span>
+              <div className="inline-flex p-0.5 bg-stone-100 dark:bg-stone-800 rounded-xl border border-stone-200/60 dark:border-stone-700/60">
+                {(['who', 'sg'] as const).map((id) => {
+                  const isActive = (formulaSettings.growthStandard === 'sg' ? 'sg' : 'who') === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => updateFormulaSettings({ growthStandard: id })}
+                      aria-pressed={isActive}
+                      title={GROWTH_STANDARD_META[id].name}
+                      className={`px-2 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
+                          : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {GROWTH_STANDARD_META[id].short}
+                    </button>
+                  );
+                })}
+              </div>
               {onOpenFormulaModal && (
                 <button
                   type="button"
                   onClick={onOpenFormulaModal}
-                  title="View WHO 2006 LMS mathematical formulas and peer-reviewed sources"
+                  title="View the growth standard formulas and sources"
                   className="px-3 py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-stone-100 dark:hover:bg-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <BookOpen className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
@@ -1316,7 +1339,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               )}
             </div>
             <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-              Age calculated from birthday ({profile.dateOfEvent}) against WHO Multicentre child growth references.
+              Age calculated from birthday ({profile.dateOfEvent}) against the {standard.name}.
             </p>
           </div>
         )}
@@ -1598,7 +1621,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
         ) : (
           <>
             <div className="min-h-[1.125rem] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-tight break-words">
-              WHO Growth Reference Curve
+              {standard.short} Growth Reference Curve
             </div>
             <div className="min-h-[1.125rem] flex items-center text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-tight break-words">
               No measurements logged yet
@@ -1735,7 +1758,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
             strokeWidth="1"
           />
 
-          {/* Percentile Bands (3rd-97th and 15th-85th) */}
+          {/* Percentile Bands (3rd-97th and the standard's inner band: WHO 15th-85th, Singapore 10th-90th) */}
           {showBands && curve.length > 0 && (
             <>
               <g clipPath="url(#whoPlotAreaClip)">
@@ -1745,7 +1768,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                   opacity="0.8"
                 />
                 <path
-                  d={makeAreaBand('p15', 'p85')}
+                  d={makeAreaBand(innerLowKey, innerHighKey)}
                   fill="url(#bandInnerGrad)"
                 />
                 <path
@@ -1756,7 +1779,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                   strokeDasharray="2 3"
                 />
                 <path
-                  d={makePath('p85')}
+                  d={makePath(innerHighKey)}
                   fill="none"
                   stroke={isDark ? '#059669' : '#86efac'}
                   strokeWidth="1"
@@ -1768,7 +1791,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                   strokeWidth="2"
                 />
                 <path
-                  d={makePath('p15')}
+                  d={makePath(innerLowKey)}
                   fill="none"
                   stroke={isDark ? '#059669' : '#86efac'}
                   strokeWidth="1"
@@ -2035,11 +2058,11 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
             type="button"
             onClick={() => setShowBands((prev) => !prev)}
             aria-pressed={showBands}
-            title="Show or hide the WHO 15th–85th and 3rd–97th percentile bands"
+            title={`Show or hide the ${standard.short} ${standard.innerBandLabel} and 3rd–97th percentile bands`}
             className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showBands ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'}`}
           >
             <Sliders className="w-3.5 h-3.5" />
-            <span>WHO bands</span>
+            <span>{standard.short} bands</span>
           </button>
           {metric === 'weight' && weightProjection && (
             <button
@@ -2079,7 +2102,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
           )}
           <span className="flex items-center gap-1">
             <span className="w-3 h-0.5 bg-emerald-600 dark:bg-emerald-400 rounded-full"></span>
-            WHO median
+            {standard.short} median
           </span>
           {projectionPaths?.hasMovingAverageLine && (
             <span className="flex items-center gap-1">
