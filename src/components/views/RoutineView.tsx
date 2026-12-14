@@ -735,13 +735,22 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       {/* Header Card */}
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 md:p-6 shadow-xs space-y-4 transition-colors">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-2xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shadow-2xs shrink-0">
               <Droplets className="w-4 h-4" />
             </div>
-            <h2 className="text-xl font-bold text-stone-900 dark:text-white">
+            <h2 className="text-xl font-bold text-stone-900 dark:text-white min-w-0">
               Routine Data Logging
             </h2>
+            <button
+              type="button"
+              onClick={() => setIsAskGeminiOpen(true)}
+              aria-label="Ask Gemini"
+              className="ml-0.5 px-2.5 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-xs font-bold text-emerald-900 dark:text-emerald-200 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span><span className="max-[419px]:hidden">Ask </span>Gemini</span>
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -976,15 +985,6 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 )}
               </div>
             )}
-
-            <button
-              type="button"
-              onClick={() => setIsAskGeminiOpen(true)}
-              className="px-3.5 py-2 text-xs font-bold text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 border border-emerald-200 dark:border-emerald-800 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>Ask Gemini</span>
-            </button>
           </div>
         </div>
       </div>

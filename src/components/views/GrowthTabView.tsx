@@ -454,27 +454,27 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
       {/* Header Card */}
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 md:p-6 shadow-xs space-y-4 transition-colors">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-2xl bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 flex items-center justify-center shadow-2xs shrink-0">
               <Scale className="w-4 h-4" />
             </div>
-            <h2 className="text-xl font-bold text-stone-900 dark:text-white">
+            <h2 className="text-xl font-bold text-stone-900 dark:text-white min-w-0">
               {activeProfile?.type === 'fetal'
                 ? 'Fetal Growth & Biometric Curves'
                 : 'Growth Tracking'}
             </h2>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setIsAskGeminiOpen(true)}
-              className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-xs font-bold text-emerald-900 dark:text-emerald-200 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
+              aria-label="Ask Gemini"
+              className="ml-0.5 px-2.5 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-xs font-bold text-emerald-900 dark:text-emerald-200 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
             >
               <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>Ask Gemini</span>
+              <span><span className="max-[419px]:hidden">Ask </span>Gemini</span>
             </button>
+          </div>
 
+          <div className="flex flex-wrap items-center gap-2">
             {activeProfile ? (
               <button
                 type="button"
