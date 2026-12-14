@@ -1,19 +1,28 @@
 @import "tailwindcss";
 /* Bundled typeface (self-hosted via Fontsource, no external requests, works offline). */
-@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/figtree";
+@import "@fontsource-variable/lora/wght-italic.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* App typefaces. Numbers keep their `font-mono` class but render in the same
    family with tabular (fixed-width) figures, so they still line up. */
 @theme {
-  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
-  --font-mono: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+  --font-mono: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Only used italic, for wishes and stage notes. */
+  --font-serif: "Lora Variable", ui-serif, Georgia, serif;
 }
 
 .font-mono {
   font-variant-numeric: tabular-nums;
-  word-spacing: 0.1em;
+}
+
+/* Crisper text rendering on macOS/iOS. */
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 :root {
