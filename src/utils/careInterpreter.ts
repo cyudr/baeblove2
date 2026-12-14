@@ -1742,6 +1742,8 @@ export interface NextFeedRecommendation {
   lastFeedDurationMin: number;
   elapsedSinceLastMin: number | null;
   elapsedSinceLastLabel: string | null;
+  /** Gap from now to the recommended next feed, e.g. "in 1h 20m", "now", "overdue by 15m". */
+  untilNextLabel: string | null;
   recommendedMl: number | null;
 }
 
@@ -2032,6 +2034,16 @@ export function computeNextFeedRecommendation(
         : `${formatDurationHm(elapsedSinceLastMin)} ago`
       : null;
 
+  const untilNextMin = Math.round((nextFeedMs - now.getTime()) / 60_000);
+  const untilNextLabel =
+    Math.abs(untilNextMin) > 48 * 60
+      ? null
+      : untilNextMin >= 1
+        ? `in ${formatDurationHm(untilNextMin)}`
+        : untilNextMin <= -1
+          ? `overdue by ${formatDurationHm(-untilNextMin)}`
+          : 'now';
+
   return {
     recommendedTime,
     recommendedDate,
@@ -2062,6 +2074,7 @@ export function computeNextFeedRecommendation(
     lastFeedDurationMin: latestSession.durationMin,
     elapsedSinceLastMin,
     elapsedSinceLastLabel,
+    untilNextLabel,
     recommendedMl: recommendedFeedMl,
   };
 }
