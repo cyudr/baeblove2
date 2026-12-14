@@ -21,6 +21,8 @@ export interface BabyOverviewProps {
   ageDays: number | null;
   unitSystem: 'metric' | 'imperial';
   heroSlot?: React.ReactNode;
+  /** The profile's chosen icon, shown in the hero emblem (falls back to the line drawing). */
+  icon?: React.ReactNode;
   onOpenStage: () => void;
   onOpenHistory?: () => void;
 
@@ -336,14 +338,18 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           <button
             type="button"
             onClick={p.onOpenStage}
-            className="w-13 h-13 rounded-2xl bg-emerald-500 flex items-center justify-center shrink-0 cursor-pointer hover:bg-emerald-400 transition-colors"
+            className={`w-13 h-13 rounded-2xl flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+              p.icon ? 'hover:scale-105' : 'bg-emerald-500 hover:bg-emerald-400'
+            }`}
             aria-label="View current stage"
           >
+            {p.icon ?? (
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <circle cx="12" cy="9" r="5" />
               <path d="M10 9h.01M14 9h.01M10.5 11.5a2 2 0 0 0 3 0" />
               <path d="M6 21a6 6 0 0 1 12 0" />
             </svg>
+            )}
           </button>
           <div className="min-w-0">
             <div className="text-xs font-semibold text-emerald-200">{greetingFor(now.getHours())}</div>

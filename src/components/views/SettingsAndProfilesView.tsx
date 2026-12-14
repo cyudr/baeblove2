@@ -805,15 +805,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                     aria-expanded={isOpen}
                     className="w-full flex items-center gap-3 text-left cursor-pointer"
                   >
-                    <span
-                      className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
-                        isBabyProfile
-                          ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
-                          : 'bg-violet-100 dark:bg-violet-950/60 text-violet-800 dark:text-violet-300'
-                      }`}
-                    >
-                      <ProfileIcon profile={p} className="text-2xl" />
-                    </span>
+                    <ProfileIcon profile={p} className="w-11 h-11" />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-base font-extrabold text-stone-900 dark:text-white break-words">{p.name}</span>
@@ -861,7 +853,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                         aria-expanded={iconPickerProfileId === p.id}
                         className={plainAction}
                       >
-                        <ProfileIcon profile={p} className="text-base" />
+                        <ProfileIcon profile={p} className="w-6 h-6" />
                         <span>Change icon</span>
                       </button>
                       <button

@@ -44,6 +44,7 @@ import {
   Timer,
   Pencil,
 } from 'lucide-react';
+import { ProfileIcon } from '../common/ProfileIcon';
 import {
   CardDetailPopupModal,
   PopupCardType,
@@ -761,6 +762,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
             ageDays={currentBabyAgeDays}
             unitSystem={unitSystem}
             heroSlot={<InstallAppButton className="absolute top-3 right-3 z-20" />}
+            icon={<ProfileIcon profile={activeProfile} className="w-13 h-13" />}
             onOpenStage={() => openPopup('baby-stage')}
             onOpenHistory={
               activeProfile.attachedFetalProfileId ? () => setIsHistoryModalOpen(true) : undefined
@@ -832,17 +834,9 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                 type="button"
                 onClick={() => openPopup(isBaby ? 'baby-stage' : 'fetal-heartbeat')}
                 title={isBaby ? 'View active stage overview' : 'View fetal cardiac rhythm & physiology'}
-                className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm transition-transform hover:scale-105 active:scale-95 cursor-pointer ${
-                  isBaby
-                    ? 'bg-linear-to-br from-emerald-600 to-teal-700 dark:from-emerald-500 dark:to-teal-600'
-                    : 'bg-linear-to-br from-rose-600 to-amber-600 dark:from-rose-500 dark:to-amber-500'
-                }`}
+                className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl shrink-0 shadow-sm transition-transform hover:scale-105 active:scale-95 cursor-pointer"
               >
-                {isBaby ? (
-                  <Baby className="w-7 h-7 sm:w-8 sm:h-8" />
-                ) : (
-                  <HeartPulse className="w-7 h-7 sm:w-8 sm:h-8 animate-pulse" />
-                )}
+                <ProfileIcon profile={activeProfile} className="w-full h-full" />
               </button>
 
               <div className="min-w-0 space-y-1">
