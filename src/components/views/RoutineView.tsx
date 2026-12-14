@@ -1312,12 +1312,6 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     <strong className="font-mono text-stone-800 dark:text-stone-200">
                       {UnitConverter.formatKgValue(currentWeightInfo.rawWeightKg ?? currentWeightKg)} kg
                     </strong>
-                    {currentWeightInfo.smoothingLabel && (
-                      <span className="font-mono font-semibold text-amber-700 dark:text-amber-400">
-                        {' '}
-                        · {currentWeightInfo.smoothingLabel}: {UnitConverter.formatKgValue(currentWeightKg)} kg
-                      </span>
-                    )}
                     {currentWeightInfo.date ? (
                       <span className="text-stone-400 dark:text-stone-500">
                         {' '}
@@ -1329,6 +1323,11 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                         ({currentWeightInfo.sourceLabel})
                       </span>
                     ) : null}
+                    {currentWeightInfo.smoothingLabel && (
+                      <span className="block font-mono font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
+                        {currentWeightInfo.smoothingLabel}: {UnitConverter.formatKgValue(currentWeightKg)} kg
+                      </span>
+                    )}
                   </>
                 ) : (
                   <span>No current weight logged yet</span>
