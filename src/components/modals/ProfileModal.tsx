@@ -131,7 +131,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       maternalHeightCm: type === 'fetal' ? parseOptionalFloat(maternalHeightCm) : undefined,
       avatarColor:
         type === 'baby' ? (gender === 'girl' ? 'bg-rose-600' : 'bg-emerald-600') : 'bg-amber-600',
-      avatarIcon: type === 'baby' ? 'Baby' : 'HeartPulse',
+      // Keep a picked preset icon; otherwise stay automatic (zodiac from the date).
+      avatarIcon: editingProfile?.avatarIcon ?? 'auto',
       notes: notes.trim() || undefined,
       loggedBy: loggedBy.trim() || undefined,
     };

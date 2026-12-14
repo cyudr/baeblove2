@@ -17,6 +17,8 @@ create table if not exists public.entries (
 alter table public.entries add column if not exists "profile name" text;
 alter table public.entries add column if not exists name text;
 alter table public.entries add column if not exists remark text;
+-- Profile rows only: picked profile icon id (see src/data/profileIcons.ts), or 'auto'.
+alter table public.entries add column if not exists icon varchar;
 create index if not exists entries_profile_id_idx on public.entries (profile_id);
 
 -- 2. Daily growth & vitals table: "growth"
