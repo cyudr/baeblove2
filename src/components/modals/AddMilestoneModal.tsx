@@ -5,6 +5,7 @@ import { CATEGORY_METADATA } from '../../data/milestonesData';
 import { X, Sparkles } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
+import { CaregiverChips } from '../common/CaregiverChips';
 
 interface AddMilestoneModalProps {
   isOpen: boolean;
@@ -112,17 +113,9 @@ export const AddMilestoneModal: React.FC<AddMilestoneModalProps> = ({
                 className="w-full px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
               />
             </div>
-            <div>
-              <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                Caregiver
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Mom, Dad"
-                value={loggedBy}
-                onChange={(e) => setLoggedBy(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
-              />
+            <div className="sm:col-span-2">
+              <span className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">Caregiver</span>
+              <CaregiverChips value={loggedBy} onChange={setLoggedBy} />
             </div>
           </div>
 
