@@ -1585,370 +1585,6 @@ export const BreastfeedingView: React.FC = () => {
         </div>
       </div>
 
-      {/* Live Session Timer Card (Latching L/R Stopwatch & Expression Stopwatch) */}
-      <div
-        onInput={resetLiveTimerAutoFold}
-        onFocusCapture={resetLiveTimerAutoFold}
-        onPointerDownCapture={resetLiveTimerAutoFold}
-        className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
-      >
-        <button
-          type="button"
-          onClick={() => setIsLiveTimerExpanded((prev) => !prev)}
-          aria-expanded={isLiveTimerExpanded}
-          title={
-            isLiveTimerExpanded
-              ? `Fold card (auto-folds after ${APP_CONFIG.ui.logFormAutoFoldMinutes} min)`
-              : 'Expand card'
-          }
-          className={`w-full p-5 md:p-6 flex items-center justify-between gap-3 text-left hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer ${
-            isLiveTimerExpanded ? 'border-b border-stone-100 dark:border-stone-800' : ''
-          }`}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-              <Timer className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-sm font-bold text-stone-900 dark:text-white">
-                  Live Session Timer
-                </h3>
-                {!isLiveTimerExpanded && (latchLeftSec + latchRightSec > 0 || exprSec > 0) && (
-                  <span className="text-xs font-mono font-bold tabular-nums text-amber-700 dark:text-amber-300">
-                    {isAnyTimerRunning ? '● ' : ''}
-                    {timerMode === 'latch' && latchLeftSec + latchRightSec > 0
-                      ? formatTimerClock(latchLeftSec + latchRightSec)
-                      : exprSec > 0
-                        ? formatTimerClock(exprSec)
-                        : formatTimerClock(latchLeftSec + latchRightSec)}
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                Track active latching per side or time a hand/pump expression session
-              </p>
-            </div>
-          </div>
-
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 dark:text-stone-400 shrink-0">
-            <span className="hidden sm:inline">{isLiveTimerExpanded ? 'Fold' : 'Expand'}</span>
-            <ChevronDown
-              className={`w-4 h-4 transition-transform ${isLiveTimerExpanded ? 'rotate-180' : ''}`}
-            />
-          </span>
-        </button>
-
-        {isLiveTimerExpanded && (
-        <div className="p-5 md:p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-stone-500 dark:text-stone-400">
-              <span>Caregiver</span>
-              <input
-                type="text"
-                value={formLoggedBy}
-                onChange={(e) => setFormLoggedBy(e.target.value)}
-                placeholder={defaultLoggedBy}
-                className="w-24 px-2.5 py-1.5 text-xs font-medium bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-              />
-            </label>
-
-            <div className="inline-flex items-center p-1 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700">
-              <button
-                type="button"
-                onClick={() => setTimerMode('latch')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                  timerMode === 'latch'
-                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                    : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
-                }`}
-              >
-                Latching Timer
-              </button>
-              <button
-                type="button"
-                onClick={() => setTimerMode('expression')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                  timerMode === 'expression'
-                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                    : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
-                }`}
-              >
-                Expression Timer
-              </button>
-            </div>
-          </div>
-
-        {timerMode === 'latch' ? (
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-            {/* Left & Right Independent Breast Buttons */}
-            <div className="md:col-span-7 grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => toggleLatchSide('left')}
-                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
-                  latchActiveSide === 'left'
-                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-400 dark:border-amber-600'
-                    : 'bg-stone-50/70 dark:bg-stone-800/40 border-stone-200 dark:border-stone-700 hover:border-amber-300 dark:hover:border-amber-700'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-stone-800 dark:text-stone-200">
-                    Left Side
-                    {lastLatchInfo?.nextSide === 'Left' && latchLeftSec === 0 && latchRightSec === 0 && (
-                      <span className="ml-1.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-                        · Suggested
-                      </span>
-                    )}
-                  </span>
-                  {latchActiveSide === 'left' ? (
-                    <Pause className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                  ) : (
-                    <Play className="w-4 h-4 text-stone-500 dark:text-stone-400" />
-                  )}
-                </div>
-                <div className="mt-2 text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
-                  {formatTimerClock(latchLeftSec)}
-                </div>
-                <div className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
-                  {latchActiveSide === 'left' ? 'Timing left · tap to pause' : 'Tap to start left'}
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleLatchSide('right')}
-                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
-                  latchActiveSide === 'right'
-                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-400 dark:border-amber-600'
-                    : 'bg-stone-50/70 dark:bg-stone-800/40 border-stone-200 dark:border-stone-700 hover:border-amber-300 dark:hover:border-amber-700'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-stone-800 dark:text-stone-200">
-                    Right Side
-                    {lastLatchInfo?.nextSide === 'Right' && latchLeftSec === 0 && latchRightSec === 0 && (
-                      <span className="ml-1.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-                        · Suggested
-                      </span>
-                    )}
-                  </span>
-                  {latchActiveSide === 'right' ? (
-                    <Pause className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                  ) : (
-                    <Play className="w-4 h-4 text-stone-500 dark:text-stone-400" />
-                  )}
-                </div>
-                <div className="mt-2 text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
-                  {formatTimerClock(latchRightSec)}
-                </div>
-                <div className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
-                  {latchActiveSide === 'right' ? 'Timing right · tap to pause' : 'Tap to start right'}
-                </div>
-              </button>
-            </div>
-
-            {/* Total & Finish Actions */}
-            <div className="md:col-span-5 flex flex-col justify-between gap-3 md:pl-4 md:border-l border-stone-100 dark:border-stone-800">
-              <div className="flex items-baseline justify-between">
-                <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">
-                  Total Latch Time
-                </span>
-                <span className="text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
-                  {formatTimerClock(latchLeftSec + latchRightSec)}
-                </span>
-              </div>
-
-              <label className="inline-flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={timerLatchAlsoLogRoutine}
-                  onChange={(e) => setTimerLatchAlsoLogRoutine(e.target.checked)}
-                  className="rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
-                />
-                <span>Also log latching duration in Routine tab</span>
-              </label>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={latchLeftSec + latchRightSec === 0 || isSavingTimer}
-                  onClick={() => void saveLatchTimerSession(false)}
-                  className="flex-1 px-4 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl transition-colors disabled:opacity-40 flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>{isSavingTimer ? 'Saving...' : 'Finish & Save'}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={latchLeftSec + latchRightSec === 0}
-                  onClick={() => void saveLatchTimerSession(true)}
-                  className="px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
-                >
-                  Edit in Form
-                </button>
-                <button
-                  type="button"
-                  disabled={latchLeftSec + latchRightSec === 0}
-                  onClick={resetLatchTimer}
-                  className="p-2 text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 bg-stone-100 dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-                  aria-label="Reset latch timer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-            {/* Expression Timer Controls */}
-            <div className="md:col-span-6 flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl border border-stone-200 dark:border-stone-700 bg-stone-50/70 dark:bg-stone-800/40">
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="inline-flex p-0.5 rounded-lg bg-stone-200/70 dark:bg-stone-700/70">
-                    {APP_CONFIG.breastfeeding.expressionMethods.map((m) => (
-                      <button
-                        key={m.value}
-                        type="button"
-                        onClick={() => setExprMethod(m.value)}
-                        className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
-                          exprMethod === m.value
-                            ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                            : 'text-stone-600 dark:text-stone-300'
-                        }`}
-                      >
-                        {m.value === 'pump' ? 'Pump' : 'Hand'}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="inline-flex p-0.5 rounded-lg bg-stone-200/70 dark:bg-stone-700/70">
-                    {APP_CONFIG.breastfeeding.breastSides.map((s) => (
-                      <button
-                        key={s.value}
-                        type="button"
-                        onClick={() => setExprSide(s.value)}
-                        className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
-                          exprSide === s.value
-                            ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                            : 'text-stone-600 dark:text-stone-300'
-                        }`}
-                      >
-                        {s.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
-                  {formatTimerClock(exprSec)}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={toggleExprTimer}
-                  className={`px-4 py-2.5 text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer ${
-                    exprRunning
-                      ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                      : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                  }`}
-                >
-                  {exprRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                  <span>{exprRunning ? 'Pause' : exprSec > 0 ? 'Resume' : 'Start'}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={exprSec === 0 && !exprQuickMl}
-                  onClick={resetExprTimer}
-                  className="p-2.5 text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-                  aria-label="Reset expression timer"
-                >
-                  <Square className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Quick Volume & Storage Destination on Finish */}
-            <div className="md:col-span-6 space-y-3">
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    Expressed Volume (mL)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    inputMode="numeric"
-                    value={exprQuickMl}
-                    onChange={(e) => setExprQuickMl(e.target.value)}
-                    placeholder="e.g. 120"
-                    className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    Store In
-                  </label>
-                  <select
-                    value={exprQuickStorage}
-                    onChange={(e) => setExprQuickStorage(e.target.value as MilkStorageLocation)}
-                    className="w-full px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                  >
-                    {APP_CONFIG.breastfeeding.storageLocations.map((loc) => (
-                      <option key={loc.value} value={loc.value}>
-                        {loc.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={(exprSec === 0 && !exprQuickMl.trim()) || isSavingTimer}
-                  onClick={() => void saveExprTimerSession(false)}
-                  className="flex-1 px-4 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl transition-colors disabled:opacity-40 flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>
-                    {isSavingTimer
-                      ? 'Saving...'
-                      : exprQuickStorage !== 'fed-fresh' && exprQuickMl.trim()
-                        ? 'Save & Add to Stash'
-                        : 'Finish & Save'}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  disabled={exprSec === 0 && !exprQuickMl.trim()}
-                  onClick={() => void saveExprTimerSession(true)}
-                  className="px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
-                >
-                  Edit in Form
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {timerNotice && (
-          <div className="px-3 py-2 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 text-xs text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-2">
-            <span>{timerNotice}</span>
-            <button
-              type="button"
-              onClick={() => setTimerNotice(null)}
-              className="text-emerald-700 dark:text-emerald-300 hover:opacity-80 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
-        </div>
-        )}
-      </div>
-
       {/* Foldable Log / Edit Breastfeeding Session Form — matches RoutineView */}
       <form
         onSubmit={handleSaveSessionForm}
@@ -2419,6 +2055,370 @@ export const BreastfeedingView: React.FC = () => {
           </div>
         )}
       </form>
+
+      {/* Live Session Timer Card (Latching L/R Stopwatch & Expression Stopwatch) */}
+      <div
+        onInput={resetLiveTimerAutoFold}
+        onFocusCapture={resetLiveTimerAutoFold}
+        onPointerDownCapture={resetLiveTimerAutoFold}
+        className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
+      >
+        <button
+          type="button"
+          onClick={() => setIsLiveTimerExpanded((prev) => !prev)}
+          aria-expanded={isLiveTimerExpanded}
+          title={
+            isLiveTimerExpanded
+              ? `Fold card (auto-folds after ${APP_CONFIG.ui.logFormAutoFoldMinutes} min)`
+              : 'Expand card'
+          }
+          className={`w-full p-5 md:p-6 flex items-center justify-between gap-3 text-left hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer ${
+            isLiveTimerExpanded ? 'border-b border-stone-100 dark:border-stone-800' : ''
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+              <Timer className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-sm font-bold text-stone-900 dark:text-white">
+                  Live Session Timer
+                </h3>
+                {!isLiveTimerExpanded && (latchLeftSec + latchRightSec > 0 || exprSec > 0) && (
+                  <span className="text-xs font-mono font-bold tabular-nums text-amber-700 dark:text-amber-300">
+                    {isAnyTimerRunning ? '● ' : ''}
+                    {timerMode === 'latch' && latchLeftSec + latchRightSec > 0
+                      ? formatTimerClock(latchLeftSec + latchRightSec)
+                      : exprSec > 0
+                        ? formatTimerClock(exprSec)
+                        : formatTimerClock(latchLeftSec + latchRightSec)}
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                Track active latching per side or time a hand/pump expression session
+              </p>
+            </div>
+          </div>
+
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 dark:text-stone-400 shrink-0">
+            <span className="hidden sm:inline">{isLiveTimerExpanded ? 'Fold' : 'Expand'}</span>
+            <ChevronDown
+              className={`w-4 h-4 transition-transform ${isLiveTimerExpanded ? 'rotate-180' : ''}`}
+            />
+          </span>
+        </button>
+
+        {isLiveTimerExpanded && (
+        <div className="p-5 md:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+              <span>Caregiver</span>
+              <input
+                type="text"
+                value={formLoggedBy}
+                onChange={(e) => setFormLoggedBy(e.target.value)}
+                placeholder={defaultLoggedBy}
+                className="w-24 px-2.5 py-1.5 text-xs font-medium bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+              />
+            </label>
+
+            <div className="inline-flex items-center p-1 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700">
+              <button
+                type="button"
+                onClick={() => setTimerMode('latch')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  timerMode === 'latch'
+                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                    : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
+                }`}
+              >
+                Latching Timer
+              </button>
+              <button
+                type="button"
+                onClick={() => setTimerMode('expression')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  timerMode === 'expression'
+                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                    : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
+                }`}
+              >
+                Expression Timer
+              </button>
+            </div>
+          </div>
+
+        {timerMode === 'latch' ? (
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+            {/* Left & Right Independent Breast Buttons */}
+            <div className="md:col-span-7 grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => toggleLatchSide('left')}
+                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+                  latchActiveSide === 'left'
+                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-400 dark:border-amber-600'
+                    : 'bg-stone-50/70 dark:bg-stone-800/40 border-stone-200 dark:border-stone-700 hover:border-amber-300 dark:hover:border-amber-700'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-stone-800 dark:text-stone-200">
+                    Left Side
+                    {lastLatchInfo?.nextSide === 'Left' && latchLeftSec === 0 && latchRightSec === 0 && (
+                      <span className="ml-1.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                        · Suggested
+                      </span>
+                    )}
+                  </span>
+                  {latchActiveSide === 'left' ? (
+                    <Pause className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  ) : (
+                    <Play className="w-4 h-4 text-stone-500 dark:text-stone-400" />
+                  )}
+                </div>
+                <div className="mt-2 text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
+                  {formatTimerClock(latchLeftSec)}
+                </div>
+                <div className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
+                  {latchActiveSide === 'left' ? 'Timing left · tap to pause' : 'Tap to start left'}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => toggleLatchSide('right')}
+                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+                  latchActiveSide === 'right'
+                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-400 dark:border-amber-600'
+                    : 'bg-stone-50/70 dark:bg-stone-800/40 border-stone-200 dark:border-stone-700 hover:border-amber-300 dark:hover:border-amber-700'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-stone-800 dark:text-stone-200">
+                    Right Side
+                    {lastLatchInfo?.nextSide === 'Right' && latchLeftSec === 0 && latchRightSec === 0 && (
+                      <span className="ml-1.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                        · Suggested
+                      </span>
+                    )}
+                  </span>
+                  {latchActiveSide === 'right' ? (
+                    <Pause className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  ) : (
+                    <Play className="w-4 h-4 text-stone-500 dark:text-stone-400" />
+                  )}
+                </div>
+                <div className="mt-2 text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
+                  {formatTimerClock(latchRightSec)}
+                </div>
+                <div className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
+                  {latchActiveSide === 'right' ? 'Timing right · tap to pause' : 'Tap to start right'}
+                </div>
+              </button>
+            </div>
+
+            {/* Total & Finish Actions */}
+            <div className="md:col-span-5 flex flex-col justify-between gap-3 md:pl-4 md:border-l border-stone-100 dark:border-stone-800">
+              <div className="flex items-baseline justify-between">
+                <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+                  Total Latch Time
+                </span>
+                <span className="text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
+                  {formatTimerClock(latchLeftSec + latchRightSec)}
+                </span>
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={timerLatchAlsoLogRoutine}
+                  onChange={(e) => setTimerLatchAlsoLogRoutine(e.target.checked)}
+                  className="rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
+                />
+                <span>Also log latching duration in Routine tab</span>
+              </label>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={latchLeftSec + latchRightSec === 0 || isSavingTimer}
+                  onClick={() => void saveLatchTimerSession(false)}
+                  className="flex-1 px-4 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl transition-colors disabled:opacity-40 flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>{isSavingTimer ? 'Saving...' : 'Finish & Save'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={latchLeftSec + latchRightSec === 0}
+                  onClick={() => void saveLatchTimerSession(true)}
+                  className="px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                >
+                  Edit in Form
+                </button>
+                <button
+                  type="button"
+                  disabled={latchLeftSec + latchRightSec === 0}
+                  onClick={resetLatchTimer}
+                  className="p-2 text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 bg-stone-100 dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  aria-label="Reset latch timer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+            {/* Expression Timer Controls */}
+            <div className="md:col-span-6 flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl border border-stone-200 dark:border-stone-700 bg-stone-50/70 dark:bg-stone-800/40">
+              <div>
+                <div className="flex items-center gap-2 mb-2">
+                  <div className="inline-flex p-0.5 rounded-lg bg-stone-200/70 dark:bg-stone-700/70">
+                    {APP_CONFIG.breastfeeding.expressionMethods.map((m) => (
+                      <button
+                        key={m.value}
+                        type="button"
+                        onClick={() => setExprMethod(m.value)}
+                        className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
+                          exprMethod === m.value
+                            ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                            : 'text-stone-600 dark:text-stone-300'
+                        }`}
+                      >
+                        {m.value === 'pump' ? 'Pump' : 'Hand'}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="inline-flex p-0.5 rounded-lg bg-stone-200/70 dark:bg-stone-700/70">
+                    {APP_CONFIG.breastfeeding.breastSides.map((s) => (
+                      <button
+                        key={s.value}
+                        type="button"
+                        onClick={() => setExprSide(s.value)}
+                        className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
+                          exprSide === s.value
+                            ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                            : 'text-stone-600 dark:text-stone-300'
+                        }`}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
+                  {formatTimerClock(exprSec)}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={toggleExprTimer}
+                  className={`px-4 py-2.5 text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer ${
+                    exprRunning
+                      ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                      : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                  }`}
+                >
+                  {exprRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                  <span>{exprRunning ? 'Pause' : exprSec > 0 ? 'Resume' : 'Start'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={exprSec === 0 && !exprQuickMl}
+                  onClick={resetExprTimer}
+                  className="p-2.5 text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  aria-label="Reset expression timer"
+                >
+                  <Square className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Quick Volume & Storage Destination on Finish */}
+            <div className="md:col-span-6 space-y-3">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                    Expressed Volume (mL)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputMode="numeric"
+                    value={exprQuickMl}
+                    onChange={(e) => setExprQuickMl(e.target.value)}
+                    placeholder="e.g. 120"
+                    className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                    Store In
+                  </label>
+                  <select
+                    value={exprQuickStorage}
+                    onChange={(e) => setExprQuickStorage(e.target.value as MilkStorageLocation)}
+                    className="w-full px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+                  >
+                    {APP_CONFIG.breastfeeding.storageLocations.map((loc) => (
+                      <option key={loc.value} value={loc.value}>
+                        {loc.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={(exprSec === 0 && !exprQuickMl.trim()) || isSavingTimer}
+                  onClick={() => void saveExprTimerSession(false)}
+                  className="flex-1 px-4 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl transition-colors disabled:opacity-40 flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>
+                    {isSavingTimer
+                      ? 'Saving...'
+                      : exprQuickStorage !== 'fed-fresh' && exprQuickMl.trim()
+                        ? 'Save & Add to Stash'
+                        : 'Finish & Save'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={exprSec === 0 && !exprQuickMl.trim()}
+                  onClick={() => void saveExprTimerSession(true)}
+                  className="px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                >
+                  Edit in Form
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {timerNotice && (
+          <div className="px-3 py-2 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 text-xs text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-2">
+            <span>{timerNotice}</span>
+            <button
+              type="button"
+              onClick={() => setTimerNotice(null)}
+              className="text-emerald-700 dark:text-emerald-300 hover:opacity-80 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+        </div>
+        )}
+      </div>
 
       {/* Breastmilk Storage & Inventory Card */}
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
