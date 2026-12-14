@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { InstallAppButton } from '../common/InstallAppButton';
+import { BabyOverview } from '../overview/BabyOverview';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
 import { useApp } from '../../context/AppContext';
 import { APP_CONFIG } from '../../appConfig';
@@ -383,11 +384,13 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
   let currentBabyMonth = 0;
   let currentBabyWeeks = 1;
   let currentBabyAgeLabel = 'Day 0';
+  let currentBabyAgeDays: number | null = null;
   let gestationalAgeInfo: { weeks: number; days: number; totalDays: number } | null = null;
 
   if (isBaby) {
     const exact = computeExactAgeFromBirth(activeProfile.dateOfEvent, todayDateStr);
     const totalDays = exact?.totalDays ?? 0;
+    currentBabyAgeDays = exact ? totalDays : null;
     currentBabyMonth = exact ? exact.calendarYears * 12 + exact.calendarMonths : 0;
     currentBabyWeeks = Math.max(1, Math.min(52, Math.floor(totalDays / 7) || 1));
     currentBabyAgeLabel = formatAdaptiveAgeFromDays(totalDays, {
@@ -607,6 +610,133 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     setIsPopupOpen(true);
   };
 
+  const openMilkDetails = () => {
+                  const totalMl = routineInsights.todayBucket.totalMl;
+                  const ebmMl = routineInsights.todayBucket.ebmMl;
+                  const formulaMl = routineInsights.todayBucket.formulaMl;
+                  const feeds = routineInsights.todayBucket.feedCount;
+                  const targetRangeText =
+                    routineInsights.milkTargetEligible &&
+                    routineInsights.targetMinMl !== null &&
+                    routineInsights.targetMaxMl !== null
+                      ? `${routineInsights.targetMinMl}–${routineInsights.targetMaxMl} ml/day`
+                      : `Starts Day ${APP_CONFIG.feeding.minMilkTargetAgeDays}`;
+
+                  openPointerModal(
+                    `Daily Milk Intake (${routineInsights.activeDateLabel})`,
+                    `Logged ${totalMl} ml across ${feeds} ${feeds === 1 ? 'feed' : 'feeds'} (${ebmMl} ml EBM, ${formulaMl} ml Formula).${
+                      routineInsights.milkTargetEligible && routineInsights.estimatedTargetMl !== null
+                        ? ` Daily weight-calibrated target is ${routineInsights.estimatedTargetMl} ml (${routineInsights.targetProgressPct ?? 0}% reached).`
+                        : ''
+                    }`,
+                    `Feeds logged within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are consolidated as a single feeding session. Daily fluid needs are calibrated using pediatric weight-based intake (${activeMilkFormulaConfig.minMlPerKg}–${activeMilkFormulaConfig.maxMlPerKg} ml/kg/day) once past Day ${APP_CONFIG.feeding.minMilkTargetAgeDays}.`,
+                    [
+                      'Offer responsive feeds on early hunger cues (rooting, lip smacking, hands to mouth)',
+                      'Track EBM and formula splits to review tolerance and daily energy consistency',
+                      'Use the Routine tab to flip through past days or check scoop preparation ratios',
+                    ],
+                    'Consult your pediatrician if daily intake drops markedly over consecutive days, wet diapers fall below 6/day, or feeding is accompanied by persistent vomiting or lethargy.',
+                    'Feeding Summary',
+                    'Daily Milk Intake',
+                    [
+                      {
+                        label: 'Total Intake',
+                        value: `${totalMl} ml`,
+                        sub: `${feeds} ${feeds === 1 ? 'feed' : 'feeds'} logged`,
+                      },
+                      {
+                        label: 'Daily Target',
+                        value:
+                          routineInsights.milkTargetEligible &&
+                          routineInsights.estimatedTargetMl !== null
+                            ? `${routineInsights.estimatedTargetMl} ml`
+                            : '—',
+                        sub:
+                          routineInsights.milkTargetEligible &&
+                          routineInsights.targetProgressPct !== null
+                            ? `${routineInsights.targetProgressPct}% · ${targetRangeText}`
+                            : targetRangeText,
+                      },
+                      {
+                        label: 'EBM (Breastmilk)',
+                        value: `${ebmMl} ml`,
+                        sub: totalMl > 0 ? `${Math.round((ebmMl / totalMl) * 100)}% of day` : '0%',
+                      },
+                      {
+                        label: 'Formula',
+                        value: `${formulaMl} ml`,
+                        sub: totalMl > 0 ? `${Math.round((formulaMl / totalMl) * 100)}% of day` : '0%',
+                      },
+                    ],
+                    'routine-milk'
+                  );
+                };
+
+  const openNextFeedDetails = () => {
+                  const statusLabel = nextFeedRec
+                    ? nextFeedRec.isDue
+                      ? 'Due now'
+                      : nextFeedDeltaMin !== null && nextFeedDeltaMin > 0
+                        ? `In ${formatCountdownMin(nextFeedDeltaMin)}`
+                        : nextFeedRec.isTomorrow
+                          ? 'Scheduled tomorrow'
+                          : 'Upcoming'
+                    : 'No feed logged yet';
+
+                  const activeAvgGap = focusIntervalBucket?.feedStats
+                    ? formatHoursHm(focusIntervalBucket.feedStats.mean)
+                    : intervalSummary.latestFeedIntervalHours !== null
+                      ? formatHoursHm(intervalSummary.latestFeedIntervalHours)
+                      : '—';
+
+                  openPointerModal(
+                    'Next Feed & Feeding Rhythm',
+                    nextFeedRec
+                      ? `Recommended next feed at ${nextFeedRec.recommendedTime} (${statusLabel})${
+                          nextFeedRec.recommendedMl !== null ? ` with an estimated ${nextFeedRec.recommendedMl} ml` : ''
+                        }, based on the last feed at ${nextFeedRec.lastFeedTime} (${nextFeedRec.lastFeedMl} ml) and your baby's feeding cadence.`
+                      : 'Log a feed in the Routine tab to compute your baby’s next recommended feed window and cadence.',
+                    `Timing adapts to both your baby's observed feed gap and daily feeding schedule (~${activeMilkFormulaConfig.feedsPerDay} feeds/day). Separate logs within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are grouped as one feeding session so top-ups do not distort intervals.`,
+                    [
+                      'Watch for early hunger cues even if slightly ahead of the suggested clock time',
+                      `Top-up bottles within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are automatically counted as the same feed`,
+                      'Review the Milk Preparation Reference in the Routine tab for exact scoop-to-water ratios',
+                    ],
+                    'If your newborn sleeps beyond 4 hours without feeding in the early weeks, or shows weak sucking and low energy, check in with your pediatrician.',
+                    'Feeding Schedule',
+                    'Next Feed & Cadence',
+                    [
+                      {
+                        label: 'Recommended Time',
+                        value: nextFeedRec ? nextFeedRec.recommendedTime : '—',
+                        sub: statusLabel,
+                      },
+                      {
+                        label: 'Suggested Volume',
+                        value:
+                          nextFeedRec?.recommendedMl !== null &&
+                          nextFeedRec?.recommendedMl !== undefined
+                            ? `~${nextFeedRec.recommendedMl} ml`
+                            : '—',
+                        sub: 'Calibrated to target & rhythm',
+                      },
+                      {
+                        label: 'Last Feed',
+                        value: nextFeedRec ? nextFeedRec.lastFeedTime : '—',
+                        sub: nextFeedRec ? `${nextFeedRec.lastFeedMl} ml` : 'No recent feed',
+                      },
+                      {
+                        label: 'Avg Feed Gap',
+                        value: activeAvgGap,
+                        sub: focusIntervalBucket?.feedStats
+                          ? `${formatHoursHm(focusIntervalBucket.feedStats.min)}–${formatHoursHm(focusIntervalBucket.feedStats.max)} range`
+                          : 'Latest interval',
+                      },
+                    ],
+                    'routine-next-feed'
+                  );
+                };
+
   const latestCheckupDate = isBaby
     ? mergedBabyMeasurements[mergedBabyMeasurements.length - 1]?.date ?? null
     : latestFetalM?.date ?? null;
@@ -622,8 +752,59 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     <>
       <div className="space-y-3 select-none">
         {/* ============================================================== */}
-        {/* HERO COCKPIT PROFILE HEADER CARD                               */}
+        {/* BABY: "TODAY AT A GLANCE" OVERVIEW (real logged data only)     */}
         {/* ============================================================== */}
+        {isBaby && (
+          <BabyOverview
+            name={activeProfile.name}
+            ageLabel={currentBabyAgeLabel}
+            ageDays={currentBabyAgeDays}
+            unitSystem={unitSystem}
+            heroSlot={<InstallAppButton className="absolute top-3 right-3 z-20" />}
+            onOpenStage={() => openPopup('baby-stage')}
+            onOpenHistory={
+              activeProfile.attachedFetalProfileId ? () => setIsHistoryModalOpen(true) : undefined
+            }
+            isTodayBucket={routineInsights.isToday}
+            activeDateLabel={routineInsights.activeDateLabel}
+            bucket={routineInsights.todayBucket}
+            targetEligible={routineInsights.milkTargetEligible}
+            targetMl={routineInsights.estimatedTargetMl}
+            targetMinMl={routineInsights.targetMinMl}
+            targetMaxMl={routineInsights.targetMaxMl}
+            targetProgressPct={routineInsights.targetProgressPct}
+            targetStartsDay={APP_CONFIG.feeding.minMilkTargetAgeDays}
+            nextFeed={nextFeedRec}
+            nextFeedDeltaMin={nextFeedDeltaMin}
+            onOpenMilk={openMilkDetails}
+            onOpenNextFeed={openNextFeedDetails}
+            onOpenRoutineTab={() => onNavigateTab('routine')}
+            weightKg={resolvedWeightKg ?? null}
+            weightDate={resolvedWeightDate}
+            weightIsFromBirth={weightIsFromBirth}
+            fittedWeightKg={
+              activeGrowthFormulaConfig.growthSmooth !== 'none'
+                ? (smoothedWeightTimeline.latest?.smoothedWeightKg ?? null)
+                : null
+            }
+            weightPercentile={weightPct?.percentile ?? null}
+            weightVelocityGPerDay={weightVelocityInfo?.gPerDay ?? null}
+            weightPoints={smoothedWeightTimeline.points}
+            showFittedLine={activeGrowthFormulaConfig.growthSmooth !== 'none'}
+            lengthCm={resolvedLengthCm ?? null}
+            lengthDate={resolvedLengthDate}
+            lengthIsFromBirth={lengthIsFromBirth}
+            lengthPercentile={lengthPct?.percentile ?? null}
+            onOpenWeight={() => openPopup('baby-weight', 'baby-weight')}
+            onOpenLength={() => openPopup('baby-length', 'baby-length')}
+            onOpenGrowthTab={() => onNavigateTab('charts')}
+          />
+        )}
+
+        {/* ============================================================== */}
+        {/* HERO COCKPIT PROFILE HEADER CARD (pregnancy)                   */}
+        {/* ============================================================== */}
+        {!isBaby && (
         <section
           id="card-cockpit"
           className={`relative overflow-hidden rounded-3xl border p-5 sm:p-6 md:p-7 shadow-xs transition-colors ${
@@ -791,10 +972,12 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
           </div>
           )}
         </section>
+        )}
 
         {/* ============================================================== */}
-        {/* CARD 1: SINGLE CONCISE GROWTH OVERVIEW CARD                    */}
+        {/* CARD 1: SINGLE CONCISE GROWTH OVERVIEW CARD (pregnancy)        */}
         {/* ============================================================== */}
+        {!isBaby && (
         <section
           id="card-growth-overview"
           className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
@@ -1090,11 +1273,12 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
             </div>
           </div>
         </section>
+        )}
 
         {/* ============================================================== */}
-        {/* CARD 2: SINGLE CONCISE ROUTINE OVERVIEW CARD                   */}
+        {/* CARD 2: SINGLE CONCISE ROUTINE OVERVIEW CARD (pregnancy)       */}
         {/* ============================================================== */}
-        {(isBaby || profileRoutineRecords.length > 0) && (
+        {!isBaby && profileRoutineRecords.length > 0 && (
           <section
             id="card-routine-overview"
             className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
@@ -1140,67 +1324,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
               {/* Quadrant 1: Milk Intake & Daily Target */}
               <button
                 type="button"
-                onClick={() => {
-                  const totalMl = routineInsights.todayBucket.totalMl;
-                  const ebmMl = routineInsights.todayBucket.ebmMl;
-                  const formulaMl = routineInsights.todayBucket.formulaMl;
-                  const feeds = routineInsights.todayBucket.feedCount;
-                  const targetRangeText =
-                    routineInsights.milkTargetEligible &&
-                    routineInsights.targetMinMl !== null &&
-                    routineInsights.targetMaxMl !== null
-                      ? `${routineInsights.targetMinMl}–${routineInsights.targetMaxMl} ml/day`
-                      : `Starts Day ${APP_CONFIG.feeding.minMilkTargetAgeDays}`;
-
-                  openPointerModal(
-                    `Daily Milk Intake (${routineInsights.activeDateLabel})`,
-                    `Logged ${totalMl} ml across ${feeds} ${feeds === 1 ? 'feed' : 'feeds'} (${ebmMl} ml EBM, ${formulaMl} ml Formula).${
-                      routineInsights.milkTargetEligible && routineInsights.estimatedTargetMl !== null
-                        ? ` Daily weight-calibrated target is ${routineInsights.estimatedTargetMl} ml (${routineInsights.targetProgressPct ?? 0}% reached).`
-                        : ''
-                    }`,
-                    `Feeds logged within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are consolidated as a single feeding session. Daily fluid needs are calibrated using pediatric weight-based intake (${activeMilkFormulaConfig.minMlPerKg}–${activeMilkFormulaConfig.maxMlPerKg} ml/kg/day) once past Day ${APP_CONFIG.feeding.minMilkTargetAgeDays}.`,
-                    [
-                      'Offer responsive feeds on early hunger cues (rooting, lip smacking, hands to mouth)',
-                      'Track EBM and formula splits to review tolerance and daily energy consistency',
-                      'Use the Routine tab to flip through past days or check scoop preparation ratios',
-                    ],
-                    'Consult your pediatrician if daily intake drops markedly over consecutive days, wet diapers fall below 6/day, or feeding is accompanied by persistent vomiting or lethargy.',
-                    'Feeding Summary',
-                    'Daily Milk Intake',
-                    [
-                      {
-                        label: 'Total Intake',
-                        value: `${totalMl} ml`,
-                        sub: `${feeds} ${feeds === 1 ? 'feed' : 'feeds'} logged`,
-                      },
-                      {
-                        label: 'Daily Target',
-                        value:
-                          routineInsights.milkTargetEligible &&
-                          routineInsights.estimatedTargetMl !== null
-                            ? `${routineInsights.estimatedTargetMl} ml`
-                            : '—',
-                        sub:
-                          routineInsights.milkTargetEligible &&
-                          routineInsights.targetProgressPct !== null
-                            ? `${routineInsights.targetProgressPct}% · ${targetRangeText}`
-                            : targetRangeText,
-                      },
-                      {
-                        label: 'EBM (Breastmilk)',
-                        value: `${ebmMl} ml`,
-                        sub: totalMl > 0 ? `${Math.round((ebmMl / totalMl) * 100)}% of day` : '0%',
-                      },
-                      {
-                        label: 'Formula',
-                        value: `${formulaMl} ml`,
-                        sub: totalMl > 0 ? `${Math.round((formulaMl / totalMl) * 100)}% of day` : '0%',
-                      },
-                    ],
-                    'routine-milk'
-                  );
-                }}
+                onClick={openMilkDetails}
                 className="p-4 sm:p-5 bg-white dark:bg-stone-900 hover:bg-stone-50/90 dark:hover:bg-stone-800/50 text-left flex flex-col justify-between gap-2.5 transition-colors cursor-pointer group min-w-0"
               >
                 <div>
@@ -1262,70 +1386,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
               {/* Quadrant 2: Next Feed & Cadence */}
               <button
                 type="button"
-                onClick={() => {
-                  const statusLabel = nextFeedRec
-                    ? nextFeedRec.isDue
-                      ? 'Due now'
-                      : nextFeedDeltaMin !== null && nextFeedDeltaMin > 0
-                        ? `In ${formatCountdownMin(nextFeedDeltaMin)}`
-                        : nextFeedRec.isTomorrow
-                          ? 'Scheduled tomorrow'
-                          : 'Upcoming'
-                    : 'No feed logged yet';
-
-                  const activeAvgGap = focusIntervalBucket?.feedStats
-                    ? formatHoursHm(focusIntervalBucket.feedStats.mean)
-                    : intervalSummary.latestFeedIntervalHours !== null
-                      ? formatHoursHm(intervalSummary.latestFeedIntervalHours)
-                      : '—';
-
-                  openPointerModal(
-                    'Next Feed & Feeding Rhythm',
-                    nextFeedRec
-                      ? `Recommended next feed at ${nextFeedRec.recommendedTime} (${statusLabel})${
-                          nextFeedRec.recommendedMl !== null ? ` with an estimated ${nextFeedRec.recommendedMl} ml` : ''
-                        }, based on the last feed at ${nextFeedRec.lastFeedTime} (${nextFeedRec.lastFeedMl} ml) and your baby's feeding cadence.`
-                      : 'Log a feed in the Routine tab to compute your baby’s next recommended feed window and cadence.',
-                    `Timing adapts to both your baby's observed feed gap and daily feeding schedule (~${activeMilkFormulaConfig.feedsPerDay} feeds/day). Separate logs within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are grouped as one feeding session so top-ups do not distort intervals.`,
-                    [
-                      'Watch for early hunger cues even if slightly ahead of the suggested clock time',
-                      `Top-up bottles within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are automatically counted as the same feed`,
-                      'Review the Milk Preparation Reference in the Routine tab for exact scoop-to-water ratios',
-                    ],
-                    'If your newborn sleeps beyond 4 hours without feeding in the early weeks, or shows weak sucking and low energy, check in with your pediatrician.',
-                    'Feeding Schedule',
-                    'Next Feed & Cadence',
-                    [
-                      {
-                        label: 'Recommended Time',
-                        value: nextFeedRec ? nextFeedRec.recommendedTime : '—',
-                        sub: statusLabel,
-                      },
-                      {
-                        label: 'Suggested Volume',
-                        value:
-                          nextFeedRec?.recommendedMl !== null &&
-                          nextFeedRec?.recommendedMl !== undefined
-                            ? `~${nextFeedRec.recommendedMl} ml`
-                            : '—',
-                        sub: 'Calibrated to target & rhythm',
-                      },
-                      {
-                        label: 'Last Feed',
-                        value: nextFeedRec ? nextFeedRec.lastFeedTime : '—',
-                        sub: nextFeedRec ? `${nextFeedRec.lastFeedMl} ml` : 'No recent feed',
-                      },
-                      {
-                        label: 'Avg Feed Gap',
-                        value: activeAvgGap,
-                        sub: focusIntervalBucket?.feedStats
-                          ? `${formatHoursHm(focusIntervalBucket.feedStats.min)}–${formatHoursHm(focusIntervalBucket.feedStats.max)} range`
-                          : 'Latest interval',
-                      },
-                    ],
-                    'routine-next-feed'
-                  );
-                }}
+                onClick={openNextFeedDetails}
                 className="p-4 sm:p-5 bg-white dark:bg-stone-900 hover:bg-stone-50/90 dark:hover:bg-stone-800/50 text-left flex flex-col justify-between gap-2.5 transition-colors cursor-pointer group min-w-0"
               >
                 <div>
