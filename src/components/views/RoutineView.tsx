@@ -840,15 +840,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                             : `${nextFeedRecommendation.recommendedDate.slice(5)} ${nextFeedRecommendation.recommendedTime}`}
                       </span>
                     )}
-                    {nextFeedRecommendation?.untilNextLabel && (
-                      <span
-                        className={`text-[10px] font-mono whitespace-nowrap ${
-                          nextFeedRecommendation.isDue
-                            ? 'text-amber-600 dark:text-amber-400'
-                            : 'text-stone-400 dark:text-stone-500'
-                        }`}
-                      >
-                        ({nextFeedRecommendation.untilNextLabel})
+                    {nextFeedRecommendation?.gapFromLastLabel && (
+                      <span className="text-[10px] font-mono text-stone-400 dark:text-stone-500 whitespace-nowrap">
+                        ({nextFeedRecommendation.gapFromLastLabel})
                       </span>
                     )}
                     {nextFeedRecommendation && routineInsights.recommendedFeedMl !== null && (
