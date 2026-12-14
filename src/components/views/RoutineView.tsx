@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { matchesCaregiverFilter } from '../../utils/caregiver';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
@@ -325,8 +326,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
   const filteredRoutine = useMemo(() => {
     if (loggerFilter === 'all') return profileRoutineRecords;
-    const target = loggerFilter.trim().toLowerCase();
-    return profileRoutineRecords.filter((r) => (r.name ?? '').trim().toLowerCase() === target);
+    return profileRoutineRecords.filter((r) => matchesCaregiverFilter(r.name, loggerFilter));
   }, [profileRoutineRecords, loggerFilter]);
 
   // Anchor milk intake recommendations on baby's smoothed weight (driven by appConfig growthSmooth & growthDays)
