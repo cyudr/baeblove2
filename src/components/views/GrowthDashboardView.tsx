@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { InstallAppButton } from '../common/InstallAppButton';
+import { useInstallPrompt } from '../../hooks/useInstallPrompt';
 import { useApp } from '../../context/AppContext';
 import { APP_CONFIG } from '../../appConfig';
 import { calculatePercentile, UnitConverter } from '../../data/growthStandards';
@@ -323,6 +325,8 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     return null;
   }, [activeProfile, mergedBabyMeasurements]);
 
+  const { mode: installMode } = useInstallPrompt();
+
   if (isEntriesLoading && !activeProfile) {
     return (
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-10 text-center text-xs text-stone-500 dark:text-stone-400">
@@ -637,9 +641,12 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
             }`}
           />
 
+          {/* Top-right: install web app (hidden once installed) */}
+          <InstallAppButton className="absolute top-3 right-3 z-20" />
+
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
             {/* Left: Interactive Stage Emblem & Profile Identity */}
-            <div className="flex items-start sm:items-center gap-4 min-w-0">
+            <div className={`flex items-start sm:items-center gap-4 min-w-0 ${installMode ? 'pr-24 md:pr-0' : ''}`}>
               <button
                 type="button"
                 onClick={() => openPopup(isBaby ? 'baby-stage' : 'fetal-heartbeat')}
@@ -736,7 +743,8 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
             </div>
           </div>
 
-          {/* Bottom Interactive Cockpit Strip */}
+          {/* Bottom Interactive Cockpit Strip (pregnancy only) */}
+          {!isBaby && (
           <div
             className={`relative z-10 mt-4 pt-3.5 border-t flex flex-wrap items-center justify-between gap-2.5 text-xs ${
               isBaby
@@ -744,50 +752,6 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                 : 'border-rose-200/60 dark:border-rose-900/40'
             }`}
           >
-            {isBaby ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => openPopup('awake-window-detail')}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/75 dark:bg-stone-800/70 hover:bg-white dark:hover:bg-stone-800 border border-stone-200/70 dark:border-stone-700/70 text-stone-700 dark:text-stone-200 font-semibold transition-colors cursor-pointer"
-                >
-                  <Clock className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                  <span>Awake Windows</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => openPopup('fontanelle-detail', 'baby-head')}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/75 dark:bg-stone-800/70 hover:bg-white dark:hover:bg-stone-800 border border-stone-200/70 dark:border-stone-700/70 text-stone-700 dark:text-stone-200 font-semibold transition-colors cursor-pointer"
-                >
-                  <Brain className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                  <span>Fontanelle Check</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    openPointerModal(
-                      'Biological Profile & Calibration',
-                      `Current active profile: ${activeProfile.name}, biological gender: ${activeProfile.gender}. Growth calculations calibrate directly against WHO 2006 reference percentiles for ${activeProfile.gender === 'girl' ? 'girls' : 'boys'}.`,
-                      'WHO Child Growth Standards (2006) provide sex-specific LMS parameters to model biological differences in weight, stature, and cranial expansion.',
-                      [
-                        'Verify birth date accuracy for exact age normalization',
-                        'Switch between metric or imperial units in Settings',
-                        'Export pediatric growth summary from Settings for checkup visits',
-                      ],
-                      'Contact your pediatrician if weight or length crosses more than two major percentile canals.',
-                      'Profile Metadata',
-                      'Clinical Calibration'
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/75 dark:bg-stone-800/70 hover:bg-white dark:hover:bg-stone-800 border border-stone-200/70 dark:border-stone-700/70 text-emerald-800 dark:text-emerald-300 font-semibold transition-colors cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>WHO 2006 Standard</span>
-                </button>
-              </div>
-            ) : (
               <div className="w-full space-y-2.5">
                 <div className="flex items-center justify-between text-[11px] font-medium text-stone-600 dark:text-stone-300 tabular-nums">
                   <span>Gestation Progress</span>
@@ -834,8 +798,8 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                   </button>
                 </div>
               </div>
-            )}
           </div>
+          )}
         </section>
 
         {/* ============================================================== */}
