@@ -778,7 +778,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
             <div className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
               Caregiver
             </div>
-            <CaregiverChips value={loggedBy} onChange={setLoggedBy} knownNames={availableLoggers} />
+            <CaregiverChips value={loggedBy} onChange={setLoggedBy} />
           </div>
 
           <div className="min-w-0">
