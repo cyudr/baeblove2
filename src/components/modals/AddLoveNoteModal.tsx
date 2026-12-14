@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import { X, Heart } from 'lucide-react';
@@ -24,6 +24,11 @@ export const AddLoveNoteModal: React.FC<AddLoveNoteModalProps> = ({
   const [stageLabel, setStageLabel] = useState(defaultStageLabel);
   const [selectedEmoji, setSelectedEmoji] = useState<string>(APP_CONFIG.ui.loveNotes.defaultEmoji);
   const [content, setContent] = useState('');
+
+  // The modal stays mounted, so pick up the stage it was opened for each time it opens.
+  useEffect(() => {
+    if (isOpen) setStageLabel(defaultStageLabel);
+  }, [isOpen, defaultStageLabel]);
 
   if (!isOpen || !activeProfile) return null;
 
