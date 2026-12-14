@@ -129,6 +129,8 @@ export const APP_CONFIG = {
 
     /** Maximum number of most recent entries displayed in foldable log cards before clicking Expand. */
     foldedLogPreviewCount: 5,
+    /** Default one-tap caregiver choices in the Growth and Routine log forms. */
+    caregiverPresets: ['Mum', 'Dad'] as string[],
 
     /** Persistent percent zoom configuration (saved locally in browser cache & cookies). */
     zoom: {

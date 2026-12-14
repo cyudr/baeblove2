@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ChildProfile, ProfileType, Gender } from '../../types';
 import { X, Baby, HeartPulse, Sparkles, Trash2, History } from 'lucide-react';
+import { CaregiverChips } from '../common/CaregiverChips';
 import { DeleteProfileModal } from './DeleteProfileModal';
 import { GraduateFetalModal } from './GraduateFetalModal';
 import { AttachedPrenatalHistoryModal } from './AttachedPrenatalHistoryModal';
@@ -286,13 +287,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
                   Caregiver
                 </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Mom, Dad, Caregiver"
-                  value={loggedBy}
-                  onChange={(e) => setLoggedBy(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
-                />
+                <CaregiverChips value={loggedBy} onChange={setLoggedBy} />
               </div>
             </div>
 
