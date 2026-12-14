@@ -234,7 +234,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                     {data.weightKg ? UnitConverter.formatWeight(data.weightKg, unitSystem) : '9.12 kg'}
                   </div>
                   {data.smoothedWeightKg !== undefined && data.smoothingBadgeLabel && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 text-xs font-bold font-mono tabular-nums">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 text-[10px] font-bold font-mono tabular-nums">
                       {data.smoothingBadgeLabel}: {UnitConverter.formatWeight(data.smoothedWeightKg, unitSystem)}
                     </span>
                   )}
