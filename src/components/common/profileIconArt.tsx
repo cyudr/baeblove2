@@ -11,17 +11,21 @@ const INK = '#3a2e2a';
 const BLUSH = '#ff8fa3';
 const WHITE = '#ffffff';
 
-type Art = { bg: string; draw: () => React.ReactNode };
+/** shine: [cx, cy, rx, ry] of a soft highlight on the head, for a little depth. */
+type Art = { bg: string; draw: () => React.ReactNode; shine?: [number, number, number, number] };
 
 // ---------------------------------------------------------------------------
 // Face kit
 // ---------------------------------------------------------------------------
-const Eyes = ({ y = 35, dx = 7, r = 2.4, cx = 32 }: { y?: number; dx?: number; r?: number; cx?: number }) => (
+const Eyes = ({ y = 35, dx = 7, r = 2.6, cx = 32 }: { y?: number; dx?: number; r?: number; cx?: number }) => (
   <>
-    <circle cx={cx - dx} cy={y} r={r} fill={INK} />
-    <circle cx={cx + dx} cy={y} r={r} fill={INK} />
-    <circle cx={cx - dx + r * 0.35} cy={y - r * 0.4} r={r * 0.36} fill={WHITE} />
-    <circle cx={cx + dx + r * 0.35} cy={y - r * 0.4} r={r * 0.36} fill={WHITE} />
+    {[cx - dx, cx + dx].map((x) => (
+      <g key={x}>
+        <circle cx={x} cy={y} r={r} fill={INK} />
+        <circle cx={x + r * 0.32} cy={y - r * 0.38} r={r * 0.42} fill={WHITE} />
+        <circle cx={x - r * 0.38} cy={y + r * 0.42} r={r * 0.17} fill={WHITE} />
+      </g>
+    ))}
   </>
 );
 
@@ -77,10 +81,11 @@ const Sparkle = ({ x, y, s = 1, fill = WHITE }: { x: number; y: number; s?: numb
 // ---------------------------------------------------------------------------
 const zodiac: Record<string, Art> = {
   'cn-zodiac:rat': {
+    shine: [25, 26, 4, 2.2],
     bg: '#e4e7f2',
     draw: () => (
       <>
-        <path d="M46 50 C54 52 58 46 55 41" stroke="#e79aa9" strokeWidth={2.4} strokeLinecap="round" fill="none" />
+        <path d="M44 46 C52 50 57 46 55 39" stroke="#e79aa9" strokeWidth={2.4} strokeLinecap="round" fill="none" />
         <circle cx={19} cy={22} r={8.5} fill="#9ea3b5" />
         <circle cx={45} cy={22} r={8.5} fill="#9ea3b5" />
         <circle cx={19} cy={22} r={5} fill="#f4c2cc" />
@@ -89,11 +94,12 @@ const zodiac: Record<string, Art> = {
         <path d="M26 42 C28 46 30 49 32 51 C34 49 36 46 38 42 C36 44 28 44 26 42Z" fill="#dfe1ea" />
         <Eyes y={33} dx={6} r={2.3} />
         <circle cx={32} cy={50} r={2} fill={INK} />
-        <path d="M27 45 L16 43 M27 47 L17 49 M37 45 L48 43 M37 47 L47 49" stroke="#6f7488" strokeWidth={1} strokeLinecap="round" />
+        <path d="M27 45 L19 43.5 M27 47 L20 49 M37 45 L45 43.5 M37 47 L44 49" stroke="#6f7488" strokeWidth={1} strokeLinecap="round" />
       </>
     ),
   },
   'cn-zodiac:ox': {
+    shine: [25, 20, 4, 2],
     bg: '#f3e5d3',
     draw: () => (
       <>
@@ -112,6 +118,7 @@ const zodiac: Record<string, Art> = {
     ),
   },
   'cn-zodiac:tiger': {
+    shine: [24, 26, 4.5, 2.4],
     bg: '#fdebd3',
     draw: () => (
       <>
@@ -130,6 +137,7 @@ const zodiac: Record<string, Art> = {
     ),
   },
   'cn-zodiac:rabbit': {
+    shine: [25, 31, 4, 2.2],
     bg: '#fde4ec',
     draw: () => (
       <>
@@ -145,6 +153,7 @@ const zodiac: Record<string, Art> = {
     ),
   },
   'cn-zodiac:dragon': {
+    shine: [25, 24, 4, 2],
     bg: '#dcefe6',
     draw: () => (
       <>
@@ -161,6 +170,7 @@ const zodiac: Record<string, Art> = {
     ),
   },
   'cn-zodiac:snake': {
+    shine: [28, 20, 4, 2],
     bg: '#e6f2d9',
     draw: () => (
       <>
@@ -181,29 +191,35 @@ const zodiac: Record<string, Art> = {
     ),
   },
   'cn-zodiac:horse': {
-    bg: '#efe6dc',
+    bg: '#f6e8da',
+    shine: [26, 21, 4, 2.4],
     draw: () => (
       <>
-        <path d="M22 18 L21 8 L28 14Z M42 18 L43 8 L36 14Z" fill="#a86f45" />
-        <path d="M21 22 C21 15 26 13 32 13 C38 13 43 15 43 22 L42 40 C42 48 38 53 32 53 C26 53 22 48 22 40Z" fill="#b97b50" />
-        <path d="M25 43 C25 39 28 38 32 38 C36 38 39 39 39 43 C39 49 36 53 32 53 C28 53 25 49 25 43Z" fill="#dcae86" />
-        <path d="M29 45 v1 M35 45 v1" stroke="#7a4e33" strokeWidth={1.8} strokeLinecap="round" />
-        <path d="M30 49.5 q2 1.6 4 0" stroke={INK} strokeWidth={1.4} strokeLinecap="round" fill="none" />
-        <path d="M24 16 C27 10 34 9 37 12 C40 10 44 13 43 18 C40 16 37 18 36 22 C34 18 30 17 28 20 C27 18 25 17 24 16Z" fill="#3e2a1e" />
-        <path d="M43 18 C48 22 50 30 47 38 C45 32 44 26 42 22Z" fill="#3e2a1e" />
-        <path d="M31 22 l1 5 l1 -5z" fill="#f7efe4" />
-        <Eyes y={30} dx={6.5} r={2.3} />
+        <path d="M21 21 C18 14 19 8 22 5 C25 8 27 13 28 18Z" fill="#c98b5e" />
+        <path d="M43 21 C46 14 45 8 42 5 C39 8 37 13 36 18Z" fill="#c98b5e" />
+        <path d="M22.5 17 C21.5 13 21.8 10 22.6 8.5 C24 10.5 25 13 25.5 16Z" fill="#f1c9a6" />
+        <path d="M41.5 17 C42.5 13 42.2 10 41.4 8.5 C40 10.5 39 13 38.5 16Z" fill="#f1c9a6" />
+        <path d="M19 29 C19 19 25 14 32 14 C39 14 45 19 45 29 C45 34 43 37 42 40 L22 40 C21 37 19 34 19 29Z" fill="#c98b5e" />
+        <ellipse cx={32} cy={44} rx={12.5} ry={9.5} fill="#f3d6bb" />
+        <path d="M32 22.5 l2.2 3.2 l-2.2 3.2 l-2.2 -3.2z" fill="#fff6ec" />
+        <path d="M23 19 C25 12 34 10 39 14 C41 15.5 41.5 18 41 20 C38 17.5 34.5 18 32.5 23 C31 19 27 17.5 23 19Z" fill="#6b3f26" />
+        <path d="M30 12 C30 8 33 6.5 35 7.5 C33.5 9 34 11 34.5 12.5Z" fill="#6b3f26" />
+        <Eyes y={30} dx={7.5} r={2.8} />
+        <ellipse cx={27.5} cy={43} rx={1.3} ry={1.9} fill="#9c6a47" transform="rotate(-20 27.5 43)" />
+        <ellipse cx={36.5} cy={43} rx={1.3} ry={1.9} fill="#9c6a47" transform="rotate(20 36.5 43)" />
+        <path d="M29 48.5 q3 2.4 6 0" stroke={INK} strokeWidth={1.6} strokeLinecap="round" fill="none" />
       </>
     ),
   },
   'cn-zodiac:goat': {
+    shine: [26, 22, 3.6, 2],
     bg: '#eef0e2',
     draw: () => (
       <>
         <path d="M25 20 C21 11 12 13 13 20 C14 24 18 24 18 21" stroke="#a8916a" strokeWidth={4} strokeLinecap="round" fill="none" />
         <path d="M39 20 C43 11 52 13 51 20 C50 24 46 24 46 21" stroke="#a8916a" strokeWidth={4} strokeLinecap="round" fill="none" />
-        <ellipse cx={14} cy={31} rx={7} ry={3} fill="#e8dfcf" transform="rotate(15 14 31)" />
-        <ellipse cx={50} cy={31} rx={7} ry={3} fill="#e8dfcf" transform="rotate(-15 50 31)" />
+        <path d="M21 27 C15 27 11 31 10 36 C15 36.5 19 34 22 31Z" fill="#ece3d2" />
+        <path d="M43 27 C49 27 53 31 54 36 C49 36.5 45 34 42 31Z" fill="#ece3d2" />
         <path d="M20 28 C20 20 26 18 32 18 C38 18 44 20 44 28 C44 38 39 46 32 46 C25 46 20 38 20 28Z" fill="#faf6ee" />
         <path d="M28 44 C29 50 31 55 32 57 C33 55 35 50 36 44Z" fill="#ece3d2" />
         <Eyes y={30} dx={6} />
@@ -213,6 +229,7 @@ const zodiac: Record<string, Art> = {
     ),
   },
   'cn-zodiac:monkey': {
+    shine: [22, 24, 3.5, 2],
     bg: '#f6e4cf',
     draw: () => (
       <>
@@ -232,6 +249,7 @@ const zodiac: Record<string, Art> = {
     ),
   },
   'cn-zodiac:rooster': {
+    shine: [25, 27, 4, 2.2],
     bg: '#fdeed6',
     draw: () => (
       <>
@@ -246,6 +264,7 @@ const zodiac: Record<string, Art> = {
     ),
   },
   'cn-zodiac:dog': {
+    shine: [25, 26, 4, 2],
     bg: '#f1e7da',
     draw: () => (
       <>
@@ -263,6 +282,7 @@ const zodiac: Record<string, Art> = {
     ),
   },
   'cn-zodiac:pig': {
+    shine: [24, 26, 4.5, 2.4],
     bg: '#fdeef2',
     draw: () => (
       <>
@@ -844,7 +864,20 @@ export function ProfileIconArt({ id, className = '', title }: { id: string; clas
         </filter>
       </defs>
       <rect width={64} height={64} rx={18} fill={art.bg} />
-      <g filter={`url(#${filterId})`}>{art.draw()}</g>
+      <g filter={`url(#${filterId})`}>
+        {art.draw()}
+        {art.shine && (
+          <ellipse
+            cx={art.shine[0]}
+            cy={art.shine[1]}
+            rx={art.shine[2]}
+            ry={art.shine[3]}
+            fill={WHITE}
+            opacity={0.35}
+            transform={`rotate(-25 ${art.shine[0]} ${art.shine[1]})`}
+          />
+        )}
+      </g>
     </svg>
   );
 }
