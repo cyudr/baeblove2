@@ -7,12 +7,11 @@
  * defaults, or 'auto') means "automatic": the Chinese zodiac animal of the birth
  * date, or of the due date for a pregnancy profile.
  *
- * Icons are standard Unicode emoji, so there is no third-party artwork.
+ * The artwork is drawn in src/components/common/profileIconArt.tsx (original SVG, no emoji).
  */
 
 export interface ProfileIconPreset {
   id: string;
-  emoji: string;
   label: string;
   /** Short extra line, e.g. the date range of a Western sign. */
   hint?: string;
@@ -28,78 +27,81 @@ export const AUTO_PROFILE_ICON = 'auto';
 
 /** Chinese zodiac, in cycle order starting with the Rat (1900, 1912, ... 2020 were Rat years). */
 const CHINESE_ZODIAC: ProfileIconPreset[] = [
-  { id: 'cn-zodiac:rat', emoji: '🐭', label: 'Rat' },
-  { id: 'cn-zodiac:ox', emoji: '🐮', label: 'Ox' },
-  { id: 'cn-zodiac:tiger', emoji: '🐯', label: 'Tiger' },
-  { id: 'cn-zodiac:rabbit', emoji: '🐰', label: 'Rabbit' },
-  { id: 'cn-zodiac:dragon', emoji: '🐲', label: 'Dragon' },
-  { id: 'cn-zodiac:snake', emoji: '🐍', label: 'Snake' },
-  { id: 'cn-zodiac:horse', emoji: '🐴', label: 'Horse' },
-  { id: 'cn-zodiac:goat', emoji: '🐑', label: 'Goat' },
-  { id: 'cn-zodiac:monkey', emoji: '🐵', label: 'Monkey' },
-  { id: 'cn-zodiac:rooster', emoji: '🐔', label: 'Rooster' },
-  { id: 'cn-zodiac:dog', emoji: '🐶', label: 'Dog' },
-  { id: 'cn-zodiac:pig', emoji: '🐷', label: 'Pig' },
+  { id: 'cn-zodiac:rat', label: 'Rat' },
+  { id: 'cn-zodiac:ox', label: 'Ox' },
+  { id: 'cn-zodiac:tiger', label: 'Tiger' },
+  { id: 'cn-zodiac:rabbit', label: 'Rabbit' },
+  { id: 'cn-zodiac:dragon', label: 'Dragon' },
+  { id: 'cn-zodiac:snake', label: 'Snake' },
+  { id: 'cn-zodiac:horse', label: 'Horse' },
+  { id: 'cn-zodiac:goat', label: 'Goat' },
+  { id: 'cn-zodiac:monkey', label: 'Monkey' },
+  { id: 'cn-zodiac:rooster', label: 'Rooster' },
+  { id: 'cn-zodiac:dog', label: 'Dog' },
+  { id: 'cn-zodiac:pig', label: 'Pig' },
 ];
 
 const WESTERN_SIGNS: ProfileIconPreset[] = [
-  { id: 'west-sign:aries', emoji: '♈', label: 'Aries', hint: 'Mar 21 – Apr 19' },
-  { id: 'west-sign:taurus', emoji: '♉', label: 'Taurus', hint: 'Apr 20 – May 20' },
-  { id: 'west-sign:gemini', emoji: '♊', label: 'Gemini', hint: 'May 21 – Jun 20' },
-  { id: 'west-sign:cancer', emoji: '♋', label: 'Cancer', hint: 'Jun 21 – Jul 22' },
-  { id: 'west-sign:leo', emoji: '♌', label: 'Leo', hint: 'Jul 23 – Aug 22' },
-  { id: 'west-sign:virgo', emoji: '♍', label: 'Virgo', hint: 'Aug 23 – Sep 22' },
-  { id: 'west-sign:libra', emoji: '♎', label: 'Libra', hint: 'Sep 23 – Oct 22' },
-  { id: 'west-sign:scorpio', emoji: '♏', label: 'Scorpio', hint: 'Oct 23 – Nov 21' },
-  { id: 'west-sign:sagittarius', emoji: '♐', label: 'Sagittarius', hint: 'Nov 22 – Dec 21' },
-  { id: 'west-sign:capricorn', emoji: '♑', label: 'Capricorn', hint: 'Dec 22 – Jan 19' },
-  { id: 'west-sign:aquarius', emoji: '♒', label: 'Aquarius', hint: 'Jan 20 – Feb 18' },
-  { id: 'west-sign:pisces', emoji: '♓', label: 'Pisces', hint: 'Feb 19 – Mar 20' },
+  { id: 'west-sign:aries', label: 'Aries', hint: 'Mar 21 – Apr 19' },
+  { id: 'west-sign:taurus', label: 'Taurus', hint: 'Apr 20 – May 20' },
+  { id: 'west-sign:gemini', label: 'Gemini', hint: 'May 21 – Jun 20' },
+  { id: 'west-sign:cancer', label: 'Cancer', hint: 'Jun 21 – Jul 22' },
+  { id: 'west-sign:leo', label: 'Leo', hint: 'Jul 23 – Aug 22' },
+  { id: 'west-sign:virgo', label: 'Virgo', hint: 'Aug 23 – Sep 22' },
+  { id: 'west-sign:libra', label: 'Libra', hint: 'Sep 23 – Oct 22' },
+  { id: 'west-sign:scorpio', label: 'Scorpio', hint: 'Oct 23 – Nov 21' },
+  { id: 'west-sign:sagittarius', label: 'Sagittarius', hint: 'Nov 22 – Dec 21' },
+  { id: 'west-sign:capricorn', label: 'Capricorn', hint: 'Dec 22 – Jan 19' },
+  { id: 'west-sign:aquarius', label: 'Aquarius', hint: 'Jan 20 – Feb 18' },
+  { id: 'west-sign:pisces', label: 'Pisces', hint: 'Feb 19 – Mar 20' },
 ];
 
+/** Fallback when a profile has no usable date. */
+export const FALLBACK_PROFILE_ICON_ID = 'baby:baby';
+
 const LITTLE_ONES: ProfileIconPreset[] = [
-  { id: 'baby:baby', emoji: '👶', label: 'Baby' },
-  { id: 'baby:baby-light', emoji: '👶🏻', label: 'Baby, light skin tone' },
-  { id: 'baby:baby-medium-light', emoji: '👶🏼', label: 'Baby, medium-light skin tone' },
-  { id: 'baby:baby-medium', emoji: '👶🏽', label: 'Baby, medium skin tone' },
-  { id: 'baby:baby-medium-dark', emoji: '👶🏾', label: 'Baby, medium-dark skin tone' },
-  { id: 'baby:baby-dark', emoji: '👶🏿', label: 'Baby, dark skin tone' },
-  { id: 'baby:child', emoji: '🧒', label: 'Child' },
-  { id: 'baby:girl', emoji: '👧', label: 'Girl' },
-  { id: 'baby:boy', emoji: '👦', label: 'Boy' },
-  { id: 'baby:angel', emoji: '👼', label: 'Baby angel' },
-  { id: 'baby:bottle', emoji: '🍼', label: 'Baby bottle' },
-  { id: 'baby:footprints', emoji: '👣', label: 'Little footprints' },
+  { id: 'baby:baby', label: 'Baby' },
+  { id: 'baby:baby-light', label: 'Baby, light skin tone' },
+  { id: 'baby:baby-medium-light', label: 'Baby, medium-light skin tone' },
+  { id: 'baby:baby-medium', label: 'Baby, medium skin tone' },
+  { id: 'baby:baby-medium-dark', label: 'Baby, medium-dark skin tone' },
+  { id: 'baby:baby-dark', label: 'Baby, dark skin tone' },
+  { id: 'baby:child', label: 'Child' },
+  { id: 'baby:girl', label: 'Girl' },
+  { id: 'baby:boy', label: 'Boy' },
+  { id: 'baby:angel', label: 'Baby angel' },
+  { id: 'baby:bottle', label: 'Baby bottle' },
+  { id: 'baby:footprints', label: 'Little footprints' },
 ];
 
 const SKY_AND_NATURE: ProfileIconPreset[] = [
-  { id: 'nature:sun', emoji: '☀️', label: 'Sun' },
-  { id: 'nature:moon', emoji: '🌙', label: 'Moon' },
-  { id: 'nature:rainbow', emoji: '🌈', label: 'Rainbow' },
-  { id: 'nature:cloud', emoji: '☁️', label: 'Cloud' },
-  { id: 'nature:sparkles', emoji: '✨', label: 'Sparkles' },
-  { id: 'nature:sunflower', emoji: '🌻', label: 'Sunflower' },
-  { id: 'nature:tulip', emoji: '🌷', label: 'Tulip' },
-  { id: 'nature:clover', emoji: '🍀', label: 'Clover' },
-  { id: 'nature:seedling', emoji: '🌱', label: 'Seedling' },
-  { id: 'nature:wave', emoji: '🌊', label: 'Wave' },
-  { id: 'nature:snowflake', emoji: '❄️', label: 'Snowflake' },
-  { id: 'nature:apple', emoji: '🍎', label: 'Apple' },
+  { id: 'nature:sun', label: 'Sun' },
+  { id: 'nature:moon', label: 'Moon' },
+  { id: 'nature:rainbow', label: 'Rainbow' },
+  { id: 'nature:cloud', label: 'Cloud' },
+  { id: 'nature:sparkles', label: 'Sparkles' },
+  { id: 'nature:sunflower', label: 'Sunflower' },
+  { id: 'nature:tulip', label: 'Tulip' },
+  { id: 'nature:clover', label: 'Clover' },
+  { id: 'nature:seedling', label: 'Seedling' },
+  { id: 'nature:wave', label: 'Wave' },
+  { id: 'nature:snowflake', label: 'Snowflake' },
+  { id: 'nature:apple', label: 'Apple' },
 ];
 
 const CUDDLY_FRIENDS: ProfileIconPreset[] = [
-  { id: 'friends:teddy', emoji: '🧸', label: 'Teddy' },
-  { id: 'friends:chick', emoji: '🐣', label: 'Chick' },
-  { id: 'friends:panda', emoji: '🐼', label: 'Panda' },
-  { id: 'friends:koala', emoji: '🐨', label: 'Koala' },
-  { id: 'friends:fox', emoji: '🦊', label: 'Fox' },
-  { id: 'friends:lion', emoji: '🦁', label: 'Lion' },
-  { id: 'friends:frog', emoji: '🐸', label: 'Frog' },
-  { id: 'friends:whale', emoji: '🐳', label: 'Whale' },
-  { id: 'friends:butterfly', emoji: '🦋', label: 'Butterfly' },
-  { id: 'friends:unicorn', emoji: '🦄', label: 'Unicorn' },
-  { id: 'friends:blossom', emoji: '🌸', label: 'Blossom' },
-  { id: 'friends:star', emoji: '⭐', label: 'Star' },
+  { id: 'friends:teddy', label: 'Teddy' },
+  { id: 'friends:chick', label: 'Chick' },
+  { id: 'friends:panda', label: 'Panda' },
+  { id: 'friends:koala', label: 'Koala' },
+  { id: 'friends:fox', label: 'Fox' },
+  { id: 'friends:lion', label: 'Lion' },
+  { id: 'friends:frog', label: 'Frog' },
+  { id: 'friends:whale', label: 'Whale' },
+  { id: 'friends:butterfly', label: 'Butterfly' },
+  { id: 'friends:unicorn', label: 'Unicorn' },
+  { id: 'friends:blossom', label: 'Blossom' },
+  { id: 'friends:star', label: 'Star' },
 ];
 
 export const PROFILE_ICON_SETS: ProfileIconSet[] = [

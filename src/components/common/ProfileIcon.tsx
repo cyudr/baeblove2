@@ -3,31 +3,28 @@ import { Check, Sparkles } from 'lucide-react';
 import type { ChildProfile } from '../../types';
 import {
   AUTO_PROFILE_ICON,
+  FALLBACK_PROFILE_ICON_ID,
   PROFILE_ICON_SETS,
   getChineseZodiacForDate,
   isPresetProfileIcon,
   resolveProfileIcon,
 } from '../../data/profileIcons';
+import { ProfileIconArt } from './profileIconArt';
 
 type IconProfile = Pick<ChildProfile, 'avatarIcon' | 'dateOfEvent' | 'type'>;
 
 /**
- * The profile's chosen emoji icon (or its automatic Chinese zodiac animal).
- * Size it with a text-* class; the emoji follows the font size.
+ * The profile's chosen illustrated icon (or its automatic Chinese zodiac animal).
+ * Size it with w-/h- classes; the artwork includes its own rounded tile.
  */
-export function ProfileIcon({ profile, className = '' }: { profile: IconProfile; className?: string }) {
+export function ProfileIcon({ profile, className = 'w-6 h-6' }: { profile: IconProfile; className?: string }) {
   const icon = resolveProfileIcon(profile);
-  if (!icon) {
-    return (
-      <span className={`leading-none shrink-0 ${className}`} role="img" aria-label="Profile">
-        {profile.type === 'fetal' ? '🤰' : '👶'}
-      </span>
-    );
-  }
   return (
-    <span className={`leading-none shrink-0 ${className}`} role="img" aria-label={icon.label} title={icon.label}>
-      {icon.emoji}
-    </span>
+    <ProfileIconArt
+      id={icon?.id ?? FALLBACK_PROFILE_ICON_ID}
+      title={icon?.label ?? 'Profile'}
+      className={`shrink-0 ${className}`}
+    />
   );
 }
 
@@ -46,10 +43,8 @@ export function ProfileIconPicker({
   const dateWord = profile.type === 'fetal' ? 'due date' : 'birth date';
 
   const tileCls = (selected: boolean) =>
-    `relative aspect-square rounded-xl border flex items-center justify-center text-2xl transition-colors cursor-pointer disabled:opacity-60 ${
-      selected
-        ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 ring-2 ring-emerald-500/40'
-        : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-stone-50 dark:hover:bg-stone-800'
+    `rounded-2xl p-0.5 transition-transform cursor-pointer disabled:opacity-60 hover:scale-105 ${
+      selected ? 'ring-[0.1875rem] ring-emerald-500' : 'ring-0'
     }`;
 
   return (
@@ -65,7 +60,7 @@ export function ProfileIconPicker({
             : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-stone-50 dark:hover:bg-stone-800'
         }`}
       >
-        <span className="text-2xl leading-none">{autoIcon?.emoji ?? '✨'}</span>
+        <ProfileIconArt id={autoIcon?.id ?? FALLBACK_PROFILE_ICON_ID} className="w-10 h-10 shrink-0" />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1 text-sm font-bold text-stone-900 dark:text-white">
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
@@ -99,7 +94,7 @@ export function ProfileIconPicker({
                   title={icon.hint ? `${icon.label} (${icon.hint})` : icon.label}
                   className={tileCls(selected)}
                 >
-                  <span className="leading-none">{icon.emoji}</span>
+                  <ProfileIconArt id={icon.id} className="w-full h-auto block" />
                 </button>
               );
             })}

@@ -254,7 +254,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               title="Switch or manage profiles"
             >
               {activeProfile ? (
-                <ProfileIcon profile={activeProfile} className="text-sm" />
+                <ProfileIcon profile={activeProfile} className="w-5 h-5" />
               ) : (
                 <Baby className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
               )}
@@ -293,7 +293,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           }}
                           className="flex items-center gap-2 min-w-0 text-left flex-1 cursor-pointer py-1"
                         >
-                          <ProfileIcon profile={p} className="text-base" />
+                          <ProfileIcon profile={p} className="w-7 h-7" />
                           <div className="min-w-0">
                             <div className="text-xs break-words">{p.name}</div>
                             <div className="text-[0.625rem] text-stone-400 dark:text-stone-500 font-normal">
