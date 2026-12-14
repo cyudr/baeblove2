@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Baby, Calendar, ChevronLeft, ChevronRight, Clock, Droplets, Timer } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Droplets } from 'lucide-react';
 import type { BabyMeasurement, ChildProfile, GrowthRecord, RoutineRecord } from '../../types';
 import { UnitConverter } from '../../data/growthStandards';
 import { parseCalendarDateUTC } from '../../utils/ageCalculator';
@@ -458,6 +458,28 @@ const ChartControls: React.FC<GranularityControlsProps> = ({
     </div>
   );
 };
+
+/** Shared Daily/Weekly/Monthly + span state so one control row can drive several charts. */
+export type SharedChartControls = GranularityControlsProps;
+
+export function useChartControlState(): SharedChartControls {
+  const [granularity, setGranularity] = useState<RoutineChartGranularity>('daily');
+  const [dailySpan, setDailySpan] = useState<DailySpanOption>(7);
+  const [weeklySpan, setWeeklySpan] = useState<WeeklySpanOption>(4);
+  const [monthlySpan, setMonthlySpan] = useState<MonthlySpanOption>(6);
+  return {
+    granularity,
+    onGranularityChange: setGranularity,
+    dailySpan,
+    onDailySpanChange: setDailySpan,
+    weeklySpan,
+    onWeeklySpanChange: setWeeklySpan,
+    monthlySpan,
+    onMonthlySpanChange: setMonthlySpan,
+  };
+}
+
+export { ChartControls };
 
 interface SvgBoxPlotProps {
   periods: RoutinePeriodBoxPlotBucket[];
@@ -965,6 +987,8 @@ interface FeedingVolumeTrendChartProps {
   focusDate?: string;
   birthDate?: string | null;
   resolveWeightForDate?: (dateStr: string) => ResolvedDailyWeight | null;
+  /** When given, the chart follows these controls and hides its own control row. */
+  sharedControls?: SharedChartControls;
 }
 
 export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = ({
@@ -979,13 +1003,13 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
   focusDate,
   birthDate = null,
   resolveWeightForDate,
+  sharedControls,
 }) => {
-  const [granularity, setGranularity] = useState<RoutineChartGranularity>('daily');
-  const [dailySpan, setDailySpan] = useState<DailySpanOption>(7);
-  const [weeklySpan, setWeeklySpan] = useState<WeeklySpanOption>(4);
+  const localControls = useChartControlState();
+  const controls = sharedControls ?? localControls;
+  const { granularity, dailySpan, weeklySpan, monthlySpan } = controls;
   const { displayZoom } = useApp();
   const figureScale = getFigureZoomScale(displayZoom);
-  const [monthlySpan, setMonthlySpan] = useState<MonthlySpanOption>(6);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const activeKey = hoveredKey ?? selectedKey;
@@ -1289,16 +1313,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
           </span>
         </div>
 
-        <ChartControls
-          granularity={granularity}
-          onGranularityChange={setGranularity}
-          dailySpan={dailySpan}
-          onDailySpanChange={setDailySpan}
-          weeklySpan={weeklySpan}
-          onWeeklySpanChange={setWeeklySpan}
-          monthlySpan={monthlySpan}
-          onMonthlySpanChange={setMonthlySpan}
-        />
+        {!sharedControls && <ChartControls {...controls} />}
       </div>
 
       {/* Live readout strip */}
@@ -1727,19 +1742,20 @@ interface DiaperOutputTrendChartProps {
   records: RoutineRecord[];
   focusDate?: string;
   birthDate?: string | null;
+  sharedControls?: SharedChartControls;
 }
 
 export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
   records,
   focusDate,
   birthDate = null,
+  sharedControls,
 }) => {
   const { displayZoom } = useApp();
   const figureScale = getFigureZoomScale(displayZoom);
-  const [granularity, setGranularity] = useState<RoutineChartGranularity>('daily');
-  const [dailySpan, setDailySpan] = useState<DailySpanOption>(7);
-  const [weeklySpan, setWeeklySpan] = useState<WeeklySpanOption>(4);
-  const [monthlySpan, setMonthlySpan] = useState<MonthlySpanOption>(6);
+  const localControls = useChartControlState();
+  const controls = sharedControls ?? localControls;
+  const { granularity, dailySpan, weeklySpan, monthlySpan } = controls;
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const activeKey = hoveredKey ?? selectedKey;
@@ -1856,16 +1872,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
           </span>
         </div>
 
-        <ChartControls
-          granularity={granularity}
-          onGranularityChange={setGranularity}
-          dailySpan={dailySpan}
-          onDailySpanChange={setDailySpan}
-          weeklySpan={weeklySpan}
-          onWeeklySpanChange={setWeeklySpan}
-          monthlySpan={monthlySpan}
-          onMonthlySpanChange={setMonthlySpan}
-        />
+        {!sharedControls && <ChartControls {...controls} />}
       </div>
 
       {/* Live readout strip */}
@@ -2138,6 +2145,7 @@ interface RoutineIntervalTrendChartProps {
   focusDate?: string;
   birthDate?: string | null;
   targetFeedCadenceHours?: number | null;
+  sharedControls?: SharedChartControls;
 }
 
 export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps> = ({
@@ -2145,13 +2153,13 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
   focusDate,
   birthDate = null,
   targetFeedCadenceHours = null,
+  sharedControls,
 }) => {
   const { displayZoom } = useApp();
   const figureScale = getFigureZoomScale(displayZoom);
-  const [granularity, setGranularity] = useState<RoutineChartGranularity>('daily');
-  const [dailySpan, setDailySpan] = useState<DailySpanOption>(7);
-  const [weeklySpan, setWeeklySpan] = useState<WeeklySpanOption>(4);
-  const [monthlySpan, setMonthlySpan] = useState<MonthlySpanOption>(6);
+  const localControls = useChartControlState();
+  const controls = sharedControls ?? localControls;
+  const { granularity, dailySpan, weeklySpan, monthlySpan } = controls;
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [showFeeds, setShowFeeds] = useState(true);
@@ -2517,16 +2525,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
           </span>
         </div>
 
-        <ChartControls
-          granularity={granularity}
-          onGranularityChange={setGranularity}
-          dailySpan={dailySpan}
-          onDailySpanChange={setDailySpan}
-          weeklySpan={weeklySpan}
-          onWeeklySpanChange={setWeeklySpan}
-          monthlySpan={monthlySpan}
-          onMonthlySpanChange={setMonthlySpan}
-        />
+        {!sharedControls && <ChartControls {...controls} />}
       </div>
 
       {/* Live readout strip */}
@@ -2999,6 +2998,13 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
   );
 };
 
+type TrendTab = 'milk' | 'diapers' | 'gaps';
+const TREND_TABS: Array<{ value: TrendTab; label: string }> = [
+  { value: 'milk', label: 'Milk' },
+  { value: 'diapers', label: 'Diapers' },
+  { value: 'gaps', label: 'Gaps' },
+];
+
 interface RoutineSummaryAndChartsGridProps {
   records: RoutineRecord[];
   routineInsights: RoutineInterpretation;
@@ -3106,6 +3112,10 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     Number.isFinite(feedsPerDay) && feedsPerDay > 0 ? 24 / feedsPerDay : null;
   const wetPlusMixed =
     routineInsights.todayBucket.wetDiapers + routineInsights.todayBucket.mixedDiapers;
+  const todayFeedEntries = routineInsights.todayBucket.feedEntries ?? [];
+  const lastTodayFeed = todayFeedEntries.length > 0 ? todayFeedEntries[todayFeedEntries.length - 1] : null;
+  const [trendTab, setTrendTab] = useState<TrendTab>('milk');
+  const trendControls = useChartControlState();
 
   // Per-day Milk Intake bucket & weight-resolved target calculations for activeMilkDate
   const milkBucket = useMemo<DailyRoutineBucket>(() => {
@@ -3421,6 +3431,87 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+      {/* Today strip: feeds, diapers vs hydration benchmark, average gaps */}
+      <div className="lg:col-span-2 grid grid-cols-3 gap-2">
+        <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-3 min-w-0">
+          <div className="text-xs font-bold text-stone-600 dark:text-stone-300">
+            Feeds{routineInsights.activeDateLabel !== 'Today' ? ` · ${routineInsights.activeDateLabel.slice(5)}` : ''}
+          </div>
+          <div className="text-xl font-black font-mono tabular-nums text-stone-900 dark:text-white mt-1">
+            {routineInsights.todayBucket.feedCount}
+          </div>
+          <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums leading-snug">
+            {lastTodayFeed ? (
+              <span className="block">
+                last <strong className="font-mono text-emerald-700 dark:text-emerald-400">{lastTodayFeed.time.slice(0, 5)}</strong>
+              </span>
+            ) : null}
+            <span className="block">
+              {routineInsights.avgMlPerFeed ? `avg ${routineInsights.avgMlPerFeed} mL` : 'avg —'}
+              {routineInsights.todayBucket.avgDurationMin !== null
+                ? ` · ${routineInsights.todayBucket.avgDurationMin} min`
+                : ''}
+            </span>
+          </div>
+        </div>
+        <div
+          className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-3 min-w-0"
+          title={`Counts Wet and Mixed diapers toward the ≥${APP_CONFIG.diaper.dailyWetHydrationBenchmark}/day hydration benchmark`}
+        >
+          <div className="text-xs font-bold text-stone-600 dark:text-stone-300">Diapers</div>
+          <div className="text-xl font-black font-mono tabular-nums text-stone-900 dark:text-white mt-1">
+            {routineInsights.todayBucket.totalDiapers}{' '}
+            <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+              {wetPlusMixed}/≥{APP_CONFIG.diaper.dailyWetHydrationBenchmark} wet
+            </span>
+          </div>
+          <div className="h-1.5 rounded-full bg-stone-200 dark:bg-stone-800 overflow-hidden my-1">
+            <div
+              className={`h-full ${
+                wetPlusMixed >= APP_CONFIG.diaper.dailyWetHydrationBenchmark ? 'bg-emerald-500' : 'bg-sky-500'
+              }`}
+              style={{
+                width: `${Math.min(100, (wetPlusMixed / APP_CONFIG.diaper.dailyWetHydrationBenchmark) * 100)}%`,
+              }}
+            />
+          </div>
+          <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums leading-snug">
+            {routineInsights.todayBucket.wetDiapers} wet · {routineInsights.todayBucket.mixedDiapers} mixed ·{' '}
+            {routineInsights.todayBucket.dirtyDiapers} dirty
+          </div>
+        </div>
+        <div
+          className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-3 min-w-0"
+          title={
+            focusIntervalBucket?.feedStats
+              ? `Feed gaps ${formatNum(focusIntervalBucket.feedStats.min)}–${formatNum(focusIntervalBucket.feedStats.max)}h (${focusIntervalBucket.feedStats.count})`
+              : '7-day average'
+          }
+        >
+          <div className="text-xs font-bold text-stone-600 dark:text-stone-300">Avg gap</div>
+          <div className="text-lg font-black font-mono tabular-nums text-emerald-700 dark:text-emerald-400 mt-1">
+            {focusIntervalBucket?.feedStats
+              ? formatHoursHm(focusIntervalBucket.feedStats.mean)
+              : recentFeedAvgHours !== null
+                ? formatHoursHm(recentFeedAvgHours)
+                : '—'}
+          </div>
+          <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums leading-snug">
+            diaper{' '}
+            <span className="font-mono">
+              {focusIntervalBucket?.diaperStats
+                ? formatHoursHm(focusIntervalBucket.diaperStats.mean)
+                : recentDiaperAvgHours !== null
+                  ? formatHoursHm(recentDiaperAvgHours)
+                  : '—'}
+            </span>
+            {targetFeedCadenceHours !== null && (
+              <span className="block">target ~{formatHoursHm(targetFeedCadenceHours)}</span>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* Milk Intake Summary Card */}
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 shadow-xs flex flex-col justify-between transition-colors">
         <div>
@@ -3766,251 +3857,74 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
         </div>
       </div>
 
-      {/* Feeding Rhythm & Interactive Volume Trend Card */}
-      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 shadow-xs flex flex-col justify-between gap-3 transition-colors">
-        <div>
-          <div className="flex items-center justify-between gap-2 text-xs font-bold text-stone-700 dark:text-stone-200">
-            <span className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
-              <span>Feeding Rhythm</span>
-            </span>
-            <span className="text-[10px] font-normal text-stone-500 dark:text-stone-400 break-words">
-              Last:{' '}
-              <strong className="font-mono font-semibold text-stone-700 dark:text-stone-200">
-                {routineInsights.lastFeedLabel ?? 'None yet'}
-              </strong>
-            </span>
-          </div>
-          <div className="flex flex-wrap items-baseline justify-between gap-2 mt-2">
-            <div className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
-              {routineInsights.todayBucket.feedCount}{' '}
-              <span className="text-base font-bold font-sans text-stone-400">
-                feed{routineInsights.todayBucket.feedCount === 1 ? '' : 's'}
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
-              <span>
-                Avg:{' '}
-                <strong className="font-mono text-stone-800 dark:text-stone-200">
-                  {routineInsights.avgMlPerFeed ? `${routineInsights.avgMlPerFeed} mL` : '—'}
-                </strong>
-              </span>
-              <span>
-                Dur:{' '}
-                <strong className="font-mono text-stone-800 dark:text-stone-200">
-                  {routineInsights.todayBucket.avgDurationMin !== null
-                    ? `${routineInsights.todayBucket.avgDurationMin} min`
-                    : '—'}
-                </strong>
-              </span>
-            </div>
-          </div>
-          {routineInsights.recommendedFeedMl !== null &&
-            routineInsights.perFeedMinMl !== null &&
-            routineInsights.perFeedMaxMl !== null && (
-              <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-1 tabular-nums">
-                Rec. target:{' '}
-                <strong className="font-mono text-emerald-700 dark:text-emerald-400">
-                  {routineInsights.recommendedFeedMl} mL
-                </strong>{' '}
-                <span className="font-mono text-stone-400">
-                  ({routineInsights.perFeedMinMl}–{routineInsights.perFeedMaxMl})
-                </span>
-              </div>
-            )}
+      {/* Trends: one card, one control row, Milk / Diapers / Gaps tabs */}
+      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 shadow-xs flex flex-col gap-3 transition-colors min-w-0">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-stone-900 dark:text-white">Trends</h3>
+          <span className="text-[11px] text-stone-500 dark:text-stone-400">
+            Feeds within {APP_CONFIG.feeding.sessionMergeGapMin} min count as one
+          </span>
         </div>
-
-        <FeedingVolumeTrendChart
-          records={records}
-          estimatedTargetMl={routineInsights.estimatedTargetMl}
-          recommendedFeedMl={routineInsights.recommendedFeedMl}
-          targetMinMl={routineInsights.targetMinMl}
-          targetMaxMl={routineInsights.targetMaxMl}
-          minRateMlPerKg={routineInsights.minRateMlPerKg}
-          maxRateMlPerKg={routineInsights.maxRateMlPerKg}
-          effectiveTargetMlPerKg={routineInsights.effectiveTargetMlPerKg}
-          focusDate={focusDate}
-          birthDate={birthDate}
-          resolveWeightForDate={resolveWeightForDate}
-        />
-      </div>
-
-      {/* Diaper Output Summary & Interactive Trend Chart */}
-      <div className="lg:col-span-2 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-stone-100 dark:divide-stone-800 h-full">
-          {/* Diaper Output Summary */}
-          <div className="lg:col-span-4 p-5 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between gap-2 text-xs font-bold text-stone-700 dark:text-stone-200">
-                <span className="flex items-center gap-2">
-                  <Baby className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <span>Diaper Output ({routineInsights.activeDateLabel})</span>
-                </span>
-                <span
-                  className={`text-[11px] font-mono tabular-nums font-bold ${
-                    wetPlusMixed >= APP_CONFIG.diaper.dailyWetHydrationBenchmark
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-stone-500 dark:text-stone-400'
-                  }`}
-                  title={`Counts both Wet and Mixed diapers toward the ≥${APP_CONFIG.diaper.dailyWetHydrationBenchmark}/day hydration benchmark`}
-                >
-                  {wetPlusMixed}/{APP_CONFIG.diaper.dailyWetHydrationBenchmark} wet+mixed
-                </span>
-              </div>
-              <div className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white mt-2">
-                {routineInsights.todayBucket.totalDiapers}{' '}
-                <span className="text-base font-bold font-sans text-stone-400">changes</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-2 text-[11px] font-medium text-stone-600 dark:text-stone-300 tabular-nums">
-                <span>
-                  Wet:{' '}
-                  <strong className="font-mono text-sky-700 dark:text-sky-400">
-                    {routineInsights.todayBucket.wetDiapers}
-                  </strong>
-                </span>
-                <span aria-hidden="true" className="text-stone-300 dark:text-stone-600">
-                  ·
-                </span>
-                <span>
-                  Mixed:{' '}
-                  <strong className="font-mono text-emerald-700 dark:text-emerald-400">
-                    {routineInsights.todayBucket.mixedDiapers}
-                  </strong>
-                </span>
-                <span aria-hidden="true" className="text-stone-300 dark:text-stone-600">
-                  ·
-                </span>
-                <span>
-                  Dirty:{' '}
-                  <strong className="font-mono text-amber-700 dark:text-amber-400">
-                    {routineInsights.todayBucket.dirtyDiapers}
-                  </strong>
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-4 pt-2.5 border-t border-stone-100 dark:border-stone-800 text-[10px] text-stone-500 dark:text-stone-400">
-              Pediatric hydration benchmark: ≥{APP_CONFIG.diaper.dailyWetHydrationBenchmark} wet + mixed diapers/day
-            </div>
-          </div>
-
-          {/* Diaper Output Interactive Chart */}
-          <div className="lg:col-span-8 min-w-0 p-5">
-            <DiaperOutputTrendChart
-              records={records}
-              focusDate={focusDate}
-              birthDate={birthDate}
-            />
-          </div>
+        <div
+          role="tablist"
+          aria-label="Trend metric"
+          className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-stone-100 dark:bg-stone-800"
+        >
+          {TREND_TABS.map((tab) => {
+            const active = trendTab === tab.value;
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTrendTab(tab.value)}
+                className={`h-9 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                    : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
-      </div>
+        <ChartControls {...trendControls} />
 
-      {/* Feeding & Diaper Time Interval Summary & Interactive Trend Chart */}
-      <div className="lg:col-span-2 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-stone-100 dark:divide-stone-800 h-full">
-          {/* Time Interval Summary */}
-          <div className="lg:col-span-4 p-5 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between gap-2 text-xs font-bold text-stone-700 dark:text-stone-200">
-                <span className="flex items-center gap-2">
-                  <Timer className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Time Intervals ({routineInsights.activeDateLabel})</span>
-                </span>
-                {targetFeedCadenceHours !== null && (
-                  <span className="text-[11px] font-mono tabular-nums font-bold text-pink-600 dark:text-pink-400">
-                    ~{formatHoursHm(targetFeedCadenceHours)} target
-                  </span>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 mt-3">
-                {/* Feeding Interval KPI */}
-                <div className="rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200/70 dark:border-emerald-900/50 p-3">
-                  <div className="text-[10px] font-bold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">
-                    Feed Gap
-                  </div>
-                  <div className="text-xl font-black font-mono tabular-nums text-stone-900 dark:text-white mt-1">
-                    {focusIntervalBucket?.feedStats
-                      ? formatHoursHm(focusIntervalBucket.feedStats.mean)
-                      : recentFeedAvgHours !== null
-                        ? formatHoursHm(recentFeedAvgHours)
-                        : '—'}
-                  </div>
-                  <div className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1">
-                    {focusIntervalBucket?.feedStats
-                      ? `${formatNum(focusIntervalBucket.feedStats.min)}–${formatNum(focusIntervalBucket.feedStats.max)}h (${focusIntervalBucket.feedStats.count})`
-                      : recentFeedAvgHours !== null
-                        ? '7D avg'
-                        : 'Need ≥2 feeds'}
-                  </div>
-                </div>
-
-                {/* Diaper Interval KPI */}
-                <div className="rounded-2xl bg-sky-50/60 dark:bg-sky-950/25 border border-sky-200/70 dark:border-sky-900/50 p-3">
-                  <div className="text-[10px] font-bold uppercase tracking-wide text-sky-800 dark:text-sky-300">
-                    Diaper Gap
-                  </div>
-                  <div className="text-xl font-black font-mono tabular-nums text-stone-900 dark:text-white mt-1">
-                    {focusIntervalBucket?.diaperStats
-                      ? formatHoursHm(focusIntervalBucket.diaperStats.mean)
-                      : recentDiaperAvgHours !== null
-                        ? formatHoursHm(recentDiaperAvgHours)
-                        : '—'}
-                  </div>
-                  <div className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1">
-                    {focusIntervalBucket?.diaperStats
-                      ? `${formatNum(focusIntervalBucket.diaperStats.min)}–${formatNum(focusIntervalBucket.diaperStats.max)}h (${focusIntervalBucket.diaperStats.count})`
-                      : recentDiaperAvgHours !== null
-                        ? '7D avg'
-                        : 'Need ≥2 logs'}
-                  </div>
-                </div>
-              </div>
-
-              {(intervalSummary.latestFeedIntervalHours !== null ||
-                intervalSummary.latestDiaperIntervalHours !== null) && (
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-2.5 text-[11px] font-medium text-stone-600 dark:text-stone-300 tabular-nums">
-                  {intervalSummary.latestFeedIntervalHours !== null && (
-                    <span>
-                      Last feed gap:{' '}
-                      <strong className="font-mono text-emerald-700 dark:text-emerald-400">
-                        {formatHoursHm(intervalSummary.latestFeedIntervalHours)}
-                      </strong>
-                    </span>
-                  )}
-                  {intervalSummary.latestFeedIntervalHours !== null &&
-                    intervalSummary.latestDiaperIntervalHours !== null && (
-                      <span aria-hidden="true" className="text-stone-300 dark:text-stone-600">
-                        ·
-                      </span>
-                    )}
-                  {intervalSummary.latestDiaperIntervalHours !== null && (
-                    <span>
-                      Last diaper gap:{' '}
-                      <strong className="font-mono text-sky-700 dark:text-sky-400">
-                        {formatHoursHm(intervalSummary.latestDiaperIntervalHours)}
-                      </strong>
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="mt-4 pt-2.5 border-t border-stone-100 dark:border-stone-800 text-[10px] text-stone-500 dark:text-stone-400">
-              Feed sessions clustered within {APP_CONFIG.feeding.sessionMergeGapMin} min · Compares feeding vs. diaper spacing over time
-            </div>
-          </div>
-
-          {/* Feeding & Diaper Time Interval Interactive Chart */}
-          <div className="lg:col-span-8 min-w-0 p-5">
-            <RoutineIntervalTrendChart
-              records={records}
-              focusDate={focusDate}
-              birthDate={birthDate}
-              targetFeedCadenceHours={targetFeedCadenceHours}
-            />
-          </div>
-        </div>
+        {trendTab === 'milk' && (
+          <FeedingVolumeTrendChart
+            records={records}
+            estimatedTargetMl={routineInsights.estimatedTargetMl}
+            recommendedFeedMl={routineInsights.recommendedFeedMl}
+            targetMinMl={routineInsights.targetMinMl}
+            targetMaxMl={routineInsights.targetMaxMl}
+            minRateMlPerKg={routineInsights.minRateMlPerKg}
+            maxRateMlPerKg={routineInsights.maxRateMlPerKg}
+            effectiveTargetMlPerKg={routineInsights.effectiveTargetMlPerKg}
+            focusDate={focusDate}
+            birthDate={birthDate}
+            resolveWeightForDate={resolveWeightForDate}
+            sharedControls={trendControls}
+          />
+        )}
+        {trendTab === 'diapers' && (
+          <DiaperOutputTrendChart
+            records={records}
+            focusDate={focusDate}
+            birthDate={birthDate}
+            sharedControls={trendControls}
+          />
+        )}
+        {trendTab === 'gaps' && (
+          <RoutineIntervalTrendChart
+            records={records}
+            focusDate={focusDate}
+            birthDate={birthDate}
+            targetFeedCadenceHours={targetFeedCadenceHours}
+            sharedControls={trendControls}
+          />
+        )}
       </div>
     </div>
   );

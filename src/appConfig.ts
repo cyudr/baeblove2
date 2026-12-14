@@ -129,6 +129,9 @@ export const APP_CONFIG = {
 
     /** Maximum number of most recent entries displayed in foldable log cards before clicking Expand. */
     foldedLogPreviewCount: 5,
+    /** Routine tab Log list: days shown at first, and days added per "Show earlier days" tap. */
+    routineLogInitialDays: 2,
+    routineLogDaysStep: 5,
 
     /** Persistent percent zoom configuration (saved locally in browser cache & cookies). */
     zoom: {
@@ -258,6 +261,9 @@ export const APP_CONFIG = {
      * as a single feeding session across all charts, averages, counts, and predictions.
      */
     sessionMergeGapMin: 30,
+
+    /** Step (mL) of the −/+ buttons for EBM and Formula in the Routine log sheet. */
+    quickStepMl: 10,
 
     /** Next-feed timing recommendation & rhythm-blending model parameters. */
     nextFeedPrediction: {
