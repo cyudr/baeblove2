@@ -794,7 +794,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                   : '—'}
               </div>
               {latestSmoothedWeightKg !== null && (
-                <div className="text-[10px] sm:text-[11px] font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400 mt-0.5 break-words">
+                <div className="text-[9px] sm:text-[10px] font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400 mt-0.5 break-words">
                   {FITTED_VALUE_CARD_LABEL}: {UnitConverter.formatWeight(latestSmoothedWeightKg, unitSystem)}
                 </div>
               )}
