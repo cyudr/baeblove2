@@ -845,3 +845,32 @@ export function playAlarmChime(soundInput?: string | null, volumePct = 100): voi
     }
   }
 }
+
+/** True when an alarm is switched on (status `active` or `snoozed`). */
+export function isAlarmLive(alarm: Pick<AlarmRecord, 'status'>): boolean {
+  const st = (alarm.status ?? 'active').toLowerCase();
+  return st === 'active' || st === 'snoozed';
+}
+
+/**
+ * Finds the live alarm that rings next, with the Date it rings at.
+ * Returns null when no alarm is switched on.
+ */
+export function findNextLiveAlarm<T extends AlarmRecord>(
+  alarms: T[]
+): { alarm: T; at: Date } | null {
+  let best: { alarm: T; at: Date } | null = null;
+  const now = Date.now();
+  for (const alarm of alarms) {
+    if (!isAlarmLive(alarm)) continue;
+    let at = resolveAlarmRecordDate(alarm);
+    if (!at) continue;
+    if (at.getTime() < now - 60_000 && alarm.alarm_time) {
+      // A past dated alarm that repeats rings again at its next time of day.
+      if (normalizeRepeatRule(alarm.repeat_rule) === 'once') continue;
+      at = resolveUpcomingAlarmDate(alarm.alarm_time);
+    }
+    if (!best || at.getTime() < best.at.getTime()) best = { alarm, at };
+  }
+  return best;
+}

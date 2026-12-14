@@ -20,6 +20,7 @@ import {
   computeExactAgeFromBirth,
   formatAdaptiveAgeFromDays,
   formatAgeFromBirthDate,
+  getLocalTodayDateStr,
 } from '../../utils/ageCalculator';
 import {
   ClipboardList,
@@ -41,6 +42,7 @@ import {
   X,
   Wand2,
   ChevronDown,
+  MoreHorizontal,
 } from 'lucide-react';
 import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
 import { EditAuthModal } from '../modals/EditAuthModal';
@@ -120,7 +122,8 @@ interface HistoryLogsViewProps {
   onEditGrowthRecord?: (record: GrowthRecord) => void;
   onNavigateTab?: (tab: string) => void;
   onOpenEditProfileModal?: () => void;
-  onOpenExportModal: () => void;
+  /** Kept for callers; the report now lives in Settings → Reports & backup. */
+  onOpenExportModal?: () => void;
 }
 
 export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
@@ -163,6 +166,8 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
   const [isGrowthHistoryExpanded, setIsGrowthHistoryExpanded] = useState(false);
   const [isClinicalHistoryExpanded, setIsClinicalHistoryExpanded] = useState(false);
   const [isAttachedFetalExpanded, setIsAttachedFetalExpanded] = useState(false);
+  const [isToolsOpen, setIsToolsOpen] = useState(false);
+  const [timelineDays, setTimelineDays] = useState<number>(APP_CONFIG.ui.historyTimelineDaysStep);
 
   const foldedLogLimit = APP_CONFIG.ui.foldedLogPreviewCount;
 
@@ -199,6 +204,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     setIsGrowthHistoryExpanded(false);
     setIsClinicalHistoryExpanded(false);
     setIsAttachedFetalExpanded(false);
+    setTimelineDays(APP_CONFIG.ui.historyTimelineDaysStep);
   }, [activeProfile?.id]);
 
   // Scope routine & growth history to the active profile loaded from "entries" via profile_id
@@ -1422,133 +1428,420 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     );
   };
 
+  type TimelineEntry = {
+    key: string;
+    date: string;
+    time: string;
+    kind: 'routine' | 'growth' | 'baby' | 'fetal';
+    title: string;
+    sub: string;
+    who: string;
+    editAction: PendingEditAction;
+  };
+
+  const timelineEntries = useMemo<TimelineEntry[]>(() => {
+    const out: TimelineEntry[] = [];
+    for (const row of displayedRoutine) {
+      const feed: string[] = [];
+      if (row.formula_mL !== null) feed.push(`Formula ${row.formula_mL} mL`);
+      if (row.emb_mL !== null) feed.push(`EBM ${row.emb_mL} mL`);
+      const extra: string[] = [];
+      const methodLabel = formatFeedingMethodLabel(row.feeding_method);
+      if (methodLabel) extra.push(methodLabel);
+      if (row.feed_duration_min !== null) extra.push(`${row.feed_duration_min} min`);
+      const diaper = row.diaper
+        ? `Diaper ${row.diaper}${row['diaper load'] !== null ? ` (${formatDiaperLoad(row['diaper load'])})` : ''}`
+        : '';
+      if (row.stool) extra.push(`Stool ${row.stool}`);
+      const title = feed.length > 0 ? feed.join(' + ') : diaper || 'Routine entry';
+      if (feed.length > 0 && diaper) extra.unshift(diaper);
+      if (row.remark?.trim()) extra.push(row.remark.trim());
+      out.push({
+        key: `routine-${row.id}`,
+        date: getRoutineRecordDate(row),
+        time: normalizeRoutineTimeHHMM(row.time),
+        kind: 'routine',
+        title,
+        sub: extra.join(' · '),
+        who: row.name?.trim() ?? '',
+        editAction: { kind: 'routine', record: row },
+      });
+    }
+    for (const row of displayedGrowth) {
+      const parts: string[] = [];
+      if (row.daily_weight !== null) parts.push(UnitConverter.formatWeight(row.daily_weight, unitSystem));
+      if (row.daily_length !== null) parts.push(UnitConverter.formatLength(row.daily_length, unitSystem));
+      const extra: string[] = [];
+      if (row.temperature !== null) extra.push(`Temp ${row.temperature.toFixed(1)}°C`);
+      if (row.remark?.trim()) extra.push(row.remark.trim());
+      out.push({
+        key: `growth-${row.id}`,
+        date: getGrowthRecordDate(row),
+        time: normalizeRoutineTimeHHMM(row.time),
+        kind: 'growth',
+        title: parts.length > 0 ? parts.join(' · ') : extra.length > 0 ? 'Temperature' : 'Growth entry',
+        sub: extra.join(' · '),
+        who: row.name?.trim() ?? '',
+        editAction: { kind: 'growth', record: row },
+      });
+    }
+    if (activeProfile && isBaby) {
+      for (const m of displayedBabyMeasurements) {
+        const parts: string[] = [];
+        if (m.weightKg) parts.push(UnitConverter.formatWeight(m.weightKg, unitSystem));
+        if (m.lengthCm) parts.push(UnitConverter.formatLength(m.lengthCm, unitSystem));
+        if (m.headCircumferenceCm) parts.push(`HC ${UnitConverter.formatLength(m.headCircumferenceCm, unitSystem)}`);
+        out.push({
+          key: `baby-m-${m.id}`,
+          date: (m.date || '').slice(0, 10),
+          time: '',
+          kind: 'baby',
+          title: m.pediatricianVisit ? 'Pediatrician checkup' : 'Measurement',
+          sub: [parts.join(' · '), m.notes?.trim() ?? ''].filter(Boolean).join(' · '),
+          who: m.loggedBy?.trim() ?? '',
+          editAction: { kind: 'baby', record: m },
+        });
+      }
+    } else if (activeProfile) {
+      for (const m of displayedFetalMeasurements) {
+        const parts: string[] = [];
+        if (m.efwGrams) parts.push(`EFW ${UnitConverter.formatFetalWeight(m.efwGrams, unitSystem)}`);
+        if (m.notes?.trim()) parts.push(m.notes.trim());
+        out.push({
+          key: `fetal-m-${m.id}`,
+          date: (m.date || '').slice(0, 10),
+          time: '',
+          kind: 'fetal',
+          title: `Scan · ${m.gestationalWeeks}w ${m.gestationalDays}d`,
+          sub: parts.join(' · '),
+          who: m.loggedBy?.trim() ?? '',
+          editAction: { kind: 'fetal', record: m },
+        });
+      }
+    }
+    out.sort((a, b) => `${b.date}T${b.time || '00:00'}`.localeCompare(`${a.date}T${a.time || '00:00'}`));
+    return out;
+  }, [
+    displayedRoutine,
+    displayedGrowth,
+    displayedBabyMeasurements,
+    displayedFetalMeasurements,
+    activeProfile,
+    isBaby,
+    unitSystem,
+  ]);
+
+  const timelineDayGroups = useMemo(() => {
+    const groups: Array<{ date: string; entries: TimelineEntry[] }> = [];
+    for (const entry of timelineEntries) {
+      const last = groups[groups.length - 1];
+      if (last && last.date === entry.date) last.entries.push(entry);
+      else groups.push({ date: entry.date, entries: [entry] });
+    }
+    return groups;
+  }, [timelineEntries]);
+
+  const formatTimelineDay = (date: string): string => {
+    if (!date) return 'No date';
+    const today = getLocalTodayDateStr();
+    const d = new Date(`${date}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return date;
+    const yesterday = new Date(`${today}T00:00:00`);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const label = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+    if (date === today) return `Today · ${label}`;
+    if (d.getTime() === yesterday.getTime()) return `Yesterday · ${label}`;
+    return label;
+  };
+
+  const TIMELINE_KIND_STYLE: Record<TimelineEntry['kind'], { icon: React.ComponentType<{ className?: string }>; cls: string }> = {
+    routine: { icon: Droplets, cls: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300' },
+    growth: { icon: Scale, cls: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300' },
+    baby: { icon: Baby, cls: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300' },
+    fetal: { icon: HeartPulse, cls: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300' },
+  };
+
+  const renderTimeline = () => {
+    if (timelineDayGroups.length === 0) {
+      return (
+        <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-8 text-center space-y-3">
+          <p className="text-sm text-stone-500 dark:text-stone-400">
+            {loggerFilter === 'all'
+              ? 'Nothing logged yet. Feeds, diapers and growth you log show up here, newest first.'
+              : `Nothing logged by ${loggerFilter}.`}
+          </p>
+          <button
+            type="button"
+            onClick={onOpenLogModal}
+            className="inline-flex items-center gap-1.5 h-10 px-4 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-900 rounded-xl cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Log a measurement</span>
+          </button>
+        </div>
+      );
+    }
+    const visible = timelineDayGroups.slice(0, timelineDays);
+    return (
+      <div className="space-y-3">
+        {visible.map((group) => (
+          <section
+            key={group.date || 'none'}
+            className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 px-4 py-1.5"
+          >
+            <div className="flex items-baseline justify-between gap-2 pt-2 pb-1">
+              <h3 className="text-sm font-extrabold text-stone-900 dark:text-white">{formatTimelineDay(group.date)}</h3>
+              <span className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">
+                {group.entries.length} {group.entries.length === 1 ? 'entry' : 'entries'}
+              </span>
+            </div>
+            {group.entries.map((entry) => {
+              const style = TIMELINE_KIND_STYLE[entry.kind];
+              const Icon = style.icon;
+              return (
+                <button
+                  key={entry.key}
+                  type="button"
+                  onClick={() => setPendingEditAction(entry.editAction)}
+                  title="Tap to edit"
+                  className="w-full min-h-13 py-2 border-t border-stone-100 dark:border-stone-800 flex items-center gap-2.5 text-left cursor-pointer hover:bg-stone-50/80 dark:hover:bg-stone-800/40"
+                >
+                  <span className="w-11 shrink-0 font-mono tabular-nums text-xs text-stone-500 dark:text-stone-400">
+                    {entry.time || '—'}
+                  </span>
+                  <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${style.cls}`}>
+                    <Icon className="w-4 h-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold text-stone-900 dark:text-white break-words">{entry.title}</span>
+                    {entry.sub && (
+                      <span className="text-xs text-stone-500 dark:text-stone-400 line-clamp-2 break-words">{entry.sub}</span>
+                    )}
+                    {entry.who && (
+                      <span className="block text-xs font-semibold text-stone-600 dark:text-stone-300 truncate">{entry.who}</span>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </section>
+        ))}
+        {timelineDayGroups.length > timelineDays ? (
+          <button
+            type="button"
+            onClick={() => setTimelineDays((n) => n + APP_CONFIG.ui.historyTimelineDaysStep)}
+            className="w-full h-11 rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-xs font-bold text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800 cursor-pointer"
+          >
+            Show older days ({timelineDayGroups.length - timelineDays} more)
+          </button>
+        ) : (
+          <p className="text-center text-xs text-stone-500 dark:text-stone-400">
+            Tap an entry to edit it. Use the Feeds &amp; diapers or Growth chips to delete.
+          </p>
+        )}
+      </div>
+    );
+  };
+
+  const typeChips: Array<{ id: HistorySubTab; label: string; count: number }> = [
+    {
+      id: 'all',
+      label: 'All',
+      count:
+        filteredRoutine.length +
+        filteredGrowth.length +
+        (activeProfile ? (isBaby ? filteredBabyMeasurements.length : filteredFetalMeasurements.length) : 0),
+    },
+    { id: 'routine', label: 'Feeds & diapers', count: filteredRoutine.length },
+    { id: 'growth', label: 'Growth', count: filteredGrowth.length },
+    ...(activeProfile
+      ? [{ id: 'clinical' as HistorySubTab, label: isBaby ? 'Checkups' : 'Scans', count: clinicalCount }]
+      : []),
+    ...(hasAttachedFetal
+      ? [{ id: 'fetal-history' as HistorySubTab, label: 'In-womb', count: attachedFetalScans.length }]
+      : []),
+  ];
+
+  const historyTools: Array<{
+    key: string;
+    label: string;
+    hint: string;
+    icon: React.ComponentType<{ className?: string }>;
+    onClick: () => void;
+  }> = [
+    {
+      key: 'import',
+      label: 'Import many logs',
+      hint: 'Paste a list or a photo of a written log',
+      icon: Sparkles,
+      onClick: () =>
+        setMassImportTable(
+          activeSubTab === 'growth' ? 'growth' : activeSubTab === 'routine' ? 'routine' : 'auto'
+        ),
+    },
+    {
+      key: 'duplicates',
+      label: isDuplicateScanOpen ? 'Hide duplicate check' : 'Find duplicates',
+      hint:
+        duplicateGroups.length > 0
+          ? `${duplicateGroups.length} group${duplicateGroups.length === 1 ? '' : 's'} share the same date and time`
+          : 'Entries with the same date, time and type',
+      icon: Copy,
+      onClick: () =>
+        setIsDuplicateScanOpen((prev) => {
+          if (prev) setShowDuplicatesOnly(false);
+          return !prev;
+        }),
+    },
+    {
+      key: 'optimise',
+      label: 'Tidy up with Gemini',
+      hint: 'Suggests fixes and moves details out of remarks; you approve each one',
+      icon: Wand2,
+      onClick: () =>
+        setOptimizeScope(
+          activeSubTab === 'growth' ? 'growth' : activeSubTab === 'routine' ? 'routine' : 'both'
+        ),
+    },
+    ...(activeProfile && onOpenEditProfileModal
+      ? [
+          {
+            key: 'birth',
+            label: isBaby ? 'Birth details' : 'Pregnancy details',
+            hint: isBaby ? 'Birth date, weight, length and head' : 'Due date and profile details',
+            icon: Pencil,
+            onClick: onOpenEditProfileModal,
+          },
+        ]
+      : []),
+    ...(hasAttachedFetal
+      ? [
+          {
+            key: 'womb',
+            label: 'In-womb history',
+            hint: 'Scans from the pregnancy profile',
+            icon: HeartPulse,
+            onClick: () => setIsHistoryModalOpen(true),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="space-y-3">
-      {/* Header Card */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 md:p-6 shadow-xs transition-colors">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-200 flex items-center justify-center shadow-2xs">
-              <ClipboardList className="w-4 h-4" />
-            </div>
-            <h2 className="text-xl font-bold text-stone-900 dark:text-white">
-              Routine &amp; Growth History
-            </h2>
-          </div>
-          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-            Live synced history of routine logs, daily growth records, and clinical measurements from Supabase.
-          </p>
+      {/* Filters: entry type chips, caregiver and Tools */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Show entry type">
+          {typeChips.map((chip) => {
+            const on = activeSubTab === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setActiveSubTab(chip.id)}
+                aria-pressed={on}
+                className={`h-9 px-3 rounded-full border text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  on
+                    ? 'bg-stone-900 text-white border-stone-900 dark:bg-stone-100 dark:text-stone-900 dark:border-stone-100'
+                    : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-800 hover:bg-stone-50 dark:hover:bg-stone-800'
+                }`}
+              >
+                <span>{chip.label}</span>
+                <span className={`font-mono tabular-nums ${on ? 'opacity-80' : 'text-stone-400 dark:text-stone-500'}`}>
+                  {chip.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs">
-            <Filter className="w-3.5 h-3.5 text-stone-400" />
-            <select
-              aria-label="Filter history by caregiver"
-              value={loggerFilter}
-              onChange={(e) => setLoggerFilter(e.target.value)}
-              className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer"
-            >
-              <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">All Caregivers</option>
-              {availableLoggers.map((n) => (
-                <option key={n} value={n} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
-                  {n}
-                </option>
-              ))}
-            </select>
+        <div className="flex items-center justify-between gap-2">
+          <div
+            className="flex items-center gap-1 p-1 bg-stone-200/70 dark:bg-stone-800 rounded-xl overflow-x-auto min-w-0"
+            role="group"
+            aria-label="Filter history by caregiver"
+          >
+            {['all', ...availableLoggers].map((name) => {
+              const on = loggerFilter === name;
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => setLoggerFilter(name)}
+                  aria-pressed={on}
+                  className={`h-8 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                    on
+                      ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-xs'
+                      : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                  }`}
+                >
+                  {name === 'all' ? 'Everyone' : name}
+                </button>
+              );
+            })}
           </div>
-
           <button
             type="button"
-            onClick={() =>
-              setMassImportTable(
-                activeSubTab === 'growth'
-                  ? 'growth'
-                  : activeSubTab === 'routine'
-                    ? 'routine'
-                    : 'auto'
-              )
-            }
-            className="px-3 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:text-stone-950 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+            onClick={() => setIsToolsOpen(true)}
+            className="h-10 px-3.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-stone-800 dark:text-stone-100 hover:bg-stone-50 dark:hover:bg-stone-800 flex items-center gap-1.5 shrink-0 cursor-pointer"
           >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Mass Import</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setOptimizeScope(
-                activeSubTab === 'growth'
-                  ? 'growth'
-                  : activeSubTab === 'routine'
-                    ? 'routine'
-                    : 'both'
-              )
-            }
-            className="px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200/60 dark:border-stone-700/60 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-            title="Let Gemini suggest consistency cleanups and move structured details from remarks into the right columns"
-          >
-            <Wand2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>Optimise with Gemini</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setIsDuplicateScanOpen((prev) => {
-                if (prev) setShowDuplicatesOnly(false);
-                return !prev;
-              });
-            }}
-            className={`px-3 py-2 text-xs font-semibold rounded-xl border transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-              isDuplicateScanOpen
-                ? 'text-amber-950 dark:text-amber-100 bg-amber-100 dark:bg-amber-950/70 border-amber-300 dark:border-amber-700 shadow-2xs'
-                : 'text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border-stone-200/60 dark:border-stone-700/60'
-            }`}
-            title="Check history entries for duplicates when both date and time match"
-          >
-            <Copy className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-            <span>Detect Duplicates</span>
-            {duplicateGroups.length > 0 && (
-              <span className="font-mono tabular-nums text-[0.6875rem] font-bold text-amber-700 dark:text-amber-300">
-                ({duplicateGroups.length})
+            <MoreHorizontal className="w-4 h-4" />
+            <span>Tools</span>
+            {duplicateGroups.length > 0 && isDuplicateScanOpen && (
+              <span className="font-mono tabular-nums text-amber-700 dark:text-amber-300">
+                {duplicateGroups.length}
               </span>
             )}
           </button>
-
-          {activeProfile && onOpenEditProfileModal && (
-            <button
-              type="button"
-              onClick={onOpenEditProfileModal}
-              className="px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200/60 dark:border-stone-700/60 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <Pencil className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>{isBaby ? 'Edit Birth Data' : 'Edit Profile'}</span>
-            </button>
-          )}
-
-          {hasAttachedFetal && (
-            <button
-              type="button"
-              onClick={() => setIsHistoryModalOpen(true)}
-              className="px-3 py-2 text-xs font-semibold text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900 border border-amber-200 dark:border-amber-800 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <History className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-              <span>In-Womb</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onOpenExportModal}
-            className="px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200/60 dark:border-stone-700/60 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
-          >
-            <FileText className="w-3.5 h-3.5 text-stone-500 dark:text-stone-400" />
-            <span>Report</span>
-          </button>
         </div>
       </div>
+
+      {/* Tools sheet */}
+      {isToolsOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-label="History tools">
+          <button
+            type="button"
+            aria-label="Close history tools"
+            onClick={() => setIsToolsOpen(false)}
+            className="absolute inset-0 bg-stone-950/45 cursor-default"
+          />
+          <div className="relative w-full max-w-md bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 space-y-1">
+            <div className="flex items-center justify-between pb-1">
+              <h3 className="text-base font-extrabold text-stone-900 dark:text-white">History tools</h3>
+              <button
+                type="button"
+                onClick={() => setIsToolsOpen(false)}
+                aria-label="Close"
+                className="w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {historyTools.map((tool) => {
+              const Icon = tool.icon;
+              return (
+                <button
+                  key={tool.key}
+                  type="button"
+                  onClick={() => {
+                    setIsToolsOpen(false);
+                    tool.onClick();
+                  }}
+                  className="w-full min-h-14 px-1 py-2 border-t border-stone-100 dark:border-stone-800 first:border-t-0 flex items-center gap-3 text-left cursor-pointer hover:bg-stone-50 dark:hover:bg-stone-800/60 rounded-xl"
+                >
+                  <span className="w-9 h-9 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200 flex items-center justify-center shrink-0">
+                    <Icon className="w-4 h-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold text-stone-900 dark:text-white">{tool.label}</span>
+                    <span className="block text-xs text-stone-500 dark:text-stone-400">{tool.hint}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Duplicate Detection Results Panel */}
       {isDuplicateScanOpen && (
@@ -1703,92 +1996,8 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
         </div>
       )}
 
-      {/* Sub-Tab Bar */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-stone-100 dark:bg-stone-800 rounded-2xl border border-stone-200 dark:border-stone-700/80 transition-colors">
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('all')}
-          className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer ${
-            activeSubTab === 'all'
-              ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-xs font-bold'
-              : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-          }`}
-        >
-          <History className="w-3.5 h-3.5 text-stone-500" />
-          <span>All Logs ({filteredRoutine.length + filteredGrowth.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('routine')}
-          className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer ${
-            activeSubTab === 'routine'
-              ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-xs font-bold'
-              : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-          }`}
-        >
-          <Droplets className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-          <span>Routine History ({filteredRoutine.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('growth')}
-          className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer ${
-            activeSubTab === 'growth'
-              ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-xs font-bold'
-              : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-          }`}
-        >
-          <Scale className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-          <span>Growth History ({filteredGrowth.length})</span>
-        </button>
-
-        {activeProfile && (
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('clinical')}
-            className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer ${
-              activeSubTab === 'clinical'
-                ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-xs font-bold'
-                : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-            }`}
-          >
-            {isBaby ? (
-              <Baby className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-            ) : (
-              <HeartPulse className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-            )}
-            <span>
-              {isBaby ? `Pediatric Checkups (${clinicalCount})` : `Ultrasound Scans (${clinicalCount})`}
-            </span>
-          </button>
-        )}
-
-        {hasAttachedFetal && (
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('fetal-history')}
-            className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer ${
-              activeSubTab === 'fetal-history'
-                ? 'bg-white dark:bg-stone-900 text-amber-900 dark:text-amber-200 shadow-xs font-bold'
-                : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-            }`}
-          >
-            <HeartPulse className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-            <span>Attached In-Womb ({attachedFetalScans.length})</span>
-          </button>
-        )}
-      </div>
-
       {/* Rendered Tables */}
-      {activeSubTab === 'all' && (
-        <div className="space-y-3">
-          {renderRoutineTable()}
-          {renderGrowthTable()}
-          {activeProfile && clinicalCount > 0 && renderClinicalTable()}
-        </div>
-      )}
+      {activeSubTab === 'all' && renderTimeline()}
 
       {activeSubTab === 'routine' && renderRoutineTable()}
       {activeSubTab === 'growth' && renderGrowthTable()}

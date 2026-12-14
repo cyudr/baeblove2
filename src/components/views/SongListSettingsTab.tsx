@@ -172,8 +172,9 @@ export const SongListSettingsTab: React.FC = () => {
           setFormError(res.error);
           return;
         }
-        setFormSuccess('Song updated in Supabase.');
+        setFormSuccess('Song updated.');
         resetForm();
+        setIsAddSongExpanded(false);
       } else {
         const res = await addSongRecord({
           songName: songName.trim(),
@@ -186,8 +187,9 @@ export const SongListSettingsTab: React.FC = () => {
           setFormError(res.error);
           return;
         }
-        setFormSuccess('Song added to your Song List.');
+        setFormSuccess('Song added to your lullabies.');
         resetForm();
+        setIsAddSongExpanded(false);
       }
     } finally {
       setIsSaving(false);
@@ -206,281 +208,150 @@ export const SongListSettingsTab: React.FC = () => {
     }
   };
 
+  const openAddSong = () => {
+    resetForm();
+    setFormSuccess(null);
+    setIsAddSongExpanded(true);
+  };
+
   return (
     <div className="space-y-3">
-      {/* ================================================================== */}
-      {/* CARD 1: NOW PLAYING & PLAYBACK SETTINGS                            */}
-      {/* ================================================================== */}
-      <section
-        onInput={resetControlsAutoFold}
-        onFocusCapture={resetControlsAutoFold}
-        onPointerDownCapture={resetControlsAutoFold}
-        className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
-      >
-        <div
-          role="button"
-          tabIndex={0}
-          aria-expanded={isControlsExpanded}
-          title={
-            isControlsExpanded
-              ? `Fold card (auto-folds after ${APP_CONFIG.ui.logFormAutoFoldMinutes} min)`
-              : 'Expand card'
-          }
-          onClick={() => setIsControlsExpanded((prev) => !prev)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              setIsControlsExpanded((prev) => !prev);
-            }
-          }}
-          className={`px-5 py-4 flex flex-wrap items-center justify-between gap-3 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer select-none ${
-            isControlsExpanded ? 'border-b border-stone-100 dark:border-stone-800' : ''
-          }`}
-        >
-          <div className="flex items-center gap-2.5 min-w-0 flex-1 basis-52">
-            <div className="w-9 h-9 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0">
-              <Music2 className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-bold text-stone-900 dark:text-white">
-                Song List &amp; Playback Controls
-              </h2>
-              <p className="text-xs text-stone-500 dark:text-stone-400 font-mono tabular-nums">
-                {activeSongs.length} / {maxSongs} songs saved · Synced to Supabase
-              </p>
-            </div>
-          </div>
-
-          <div
-            className="flex flex-wrap items-center justify-end gap-2 ml-auto"
-            onClick={(e) => e.stopPropagation()}
+      {/* Now playing */}
+      <section className="rounded-3xl bg-stone-900 dark:bg-stone-950 border border-stone-900 dark:border-stone-800 text-stone-50 p-4 space-y-3.5">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={togglePlayCurrentSong}
+            disabled={!currentSong}
+            aria-label={isSongPlaying ? 'Pause' : 'Play'}
+            className="w-13 h-13 rounded-full bg-amber-400 text-stone-900 hover:bg-amber-300 disabled:opacity-40 flex items-center justify-center shrink-0 cursor-pointer"
           >
-            {isControlsExpanded && currentSong && (
-              <button
-                type="button"
-                onClick={() => setShowSongEmbedPreview((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors cursor-pointer"
-              >
-                {showSongEmbedPreview ? (
-                  <>
-                    <EyeOff className="w-3.5 h-3.5" />
-                    <span>Hide Player</span>
-                  </>
-                ) : (
-                  <>
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>Show Player</span>
-                  </>
-                )}
-              </button>
+            {isSongPlaying ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current ml-0.5" />}
+          </button>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-bold text-amber-300 flex items-center gap-2 flex-wrap">
+              <span>{isSongPlaying ? 'Now playing' : currentSong ? 'Paused' : 'Nothing selected'}</span>
+              {sleepTimerRemainingSec !== null && sleepTimerRemainingSec > 0 && (
+                <span className="inline-flex items-center gap-1 font-mono tabular-nums text-stone-300">
+                  <Moon className="w-3 h-3" />
+                  {formatCountdown(sleepTimerRemainingSec)}
+                </span>
+              )}
+            </div>
+            <div className="text-base font-bold break-words line-clamp-2">
+              {currentSong?.songName || (activeSongs.length > 0 ? 'Pick a song below' : 'Add a song to start')}
+            </div>
+            {currentSong && (
+              <div className="text-xs text-stone-400">{currentSongSource?.label || 'Link'}</div>
             )}
-            {isControlsExpanded && (
-              <button
-                type="button"
-                onClick={resetSongPlayerSettings}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors cursor-pointer"
-                title="Reset loop, speed, volume, shuffle, and sleep timer to defaults"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset Controls</span>
-              </button>
-            )}
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              onClick={() => setIsControlsExpanded((prev) => !prev)}
-              aria-label={
-                isControlsExpanded
-                  ? 'Fold Song List & Playback Controls'
-                  : 'Expand Song List & Playback Controls'
-              }
-              className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+              onClick={playPreviousSong}
+              disabled={activeSongs.length === 0}
+              aria-label="Previous song"
+              className="w-10 h-10 rounded-xl border border-stone-700 text-stone-200 hover:bg-stone-800 disabled:opacity-40 flex items-center justify-center cursor-pointer"
             >
-              {isControlsExpanded ? (
-                <ChevronUp className="w-4 h-4" />
-              ) : (
-                <ChevronDown className="w-4 h-4" />
-              )}
+              <SkipBack className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => playNextSong(false)}
+              disabled={activeSongs.length === 0}
+              aria-label="Next song"
+              className="w-10 h-10 rounded-xl border border-stone-700 text-stone-200 hover:bg-stone-800 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+            >
+              <SkipForward className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {isControlsExpanded && (
-        <>
-        {/* Now Playing Transport Bar */}
-        <div className="p-5 border-b border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-950/40">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-[0.6875rem] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500 flex items-center gap-2">
-                <span>{isSongPlaying ? 'Now Playing' : 'Selected Song'}</span>
-                {sleepTimerRemainingSec !== null && sleepTimerRemainingSec > 0 && (
-                  <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-mono tabular-nums normal-case">
-                    <Moon className="w-3 h-3" />
-                    <span>Sleep in {formatCountdown(sleepTimerRemainingSec)}</span>
-                  </span>
-                )}
-              </div>
-              <div className="text-sm sm:text-base font-extrabold text-stone-900 dark:text-white break-words mt-0.5">
-                {currentSong?.songName || 'No song selected yet'}
-              </div>
-              {currentSong && (
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                    {currentSongSource?.label || 'Link'}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono tabular-nums">{songPlayerSettings.playbackRate}×</span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    {songPlayerSettings.loopMode === 'one'
-                      ? 'Loop One'
-                      : songPlayerSettings.loopMode === 'all'
-                        ? 'Loop All'
-                        : 'No Loop'}
-                  </span>
-                  {currentSong.remark && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="break-words [overflow-wrap:anywhere]">{currentSong.remark}</span>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={playPreviousSong}
-                disabled={activeSongs.length === 0}
-                aria-label="Previous song"
-                title="Previous song"
-                className="w-9 h-9 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <SkipBack className="w-4 h-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={togglePlayCurrentSong}
-                disabled={!currentSong}
-                aria-label={isSongPlaying ? 'Pause song' : 'Play song'}
-                className={`h-9 px-4 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40 shadow-xs ${
-                  isSongPlaying
-                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:text-stone-950'
-                    : 'bg-stone-900 hover:bg-stone-800 text-white dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900'
-                }`}
-              >
-                {isSongPlaying ? (
-                  <>
-                    <Pause className="w-3.5 h-3.5 fill-current" />
-                    <span>Pause</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>Play</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={stopSongPlayback}
-                disabled={!isSongPlaying}
-                aria-label="Stop playback"
-                title="Stop playback"
-                className="w-9 h-9 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <Square className="w-3.5 h-3.5 fill-current" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => playNextSong(false)}
-                disabled={activeSongs.length === 0}
-                aria-label="Next song"
-                title="Next song"
-                className="w-9 h-9 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <SkipForward className="w-4 h-4" />
-              </button>
-            </div>
+        {songPlayerStatus && (
+          <div className="px-3 py-2 rounded-xl bg-amber-950/60 border border-amber-800/80 text-xs text-amber-100 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-amber-400" />
+            <span>{songPlayerStatus}</span>
           </div>
+        )}
 
-          {songPlayerStatus && (
-            <div className="mt-3 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <span>{songPlayerStatus}</span>
-            </div>
-          )}
+        <div className="space-y-1.5">
+          <div className="text-xs text-stone-400">Sleep timer</div>
+          <div className="flex flex-wrap gap-1.5">
+            {APP_CONFIG.songs.sleepTimerPresetsMin.map((mins) => {
+              const on = songPlayerSettings.sleepTimerMin === mins;
+              return (
+                <button
+                  key={mins}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => updateSongPlayerSettings({ sleepTimerMin: mins })}
+                  className={`h-9 px-3 rounded-xl border text-xs font-bold tabular-nums cursor-pointer ${on ? 'bg-amber-400 text-stone-900 border-amber-400' : 'bg-transparent text-stone-100 border-stone-600 hover:bg-stone-800'}`}
+                >
+                  {mins === 0 ? 'Off' : `${mins} min`}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Playback Settings Controls */}
-        <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Loop Mode */}
-          <div className="rounded-2xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-950/40 p-3.5 space-y-2.5">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-stone-900 dark:text-white">
-              {songPlayerSettings.loopMode === 'one' ? (
-                <Repeat1 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              ) : (
-                <Repeat className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              )}
-              <span>Looping</span>
-            </div>
-            <div className="grid grid-cols-3 gap-1 p-1 bg-stone-200/70 dark:bg-stone-800 rounded-xl">
-              {APP_CONFIG.songs.loopModes.map((opt) => {
-                const active = songPlayerSettings.loopMode === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => updateSongPlayerSettings({ loopMode: opt.value })}
-                    className={`px-2 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
-                        : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
+        <div className="space-y-1.5">
+          <div className="text-xs text-stone-400">Loop</div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {APP_CONFIG.songs.loopModes.map((opt) => {
+              const on = songPlayerSettings.loopMode === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => updateSongPlayerSettings({ loopMode: opt.value })}
+                  className={`h-9 px-2 rounded-xl border text-xs font-bold cursor-pointer ${on ? 'bg-amber-400 text-stone-900 border-amber-400' : 'bg-transparent text-stone-100 border-stone-600 hover:bg-stone-800'}`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
+        </div>
 
-          {/* Playback Speed */}
-          <div className="rounded-2xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-950/40 p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-bold text-stone-900 dark:text-white">
-                <Gauge className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>Playback Speed</span>
-              </span>
-              <span className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
-                {songPlayerSettings.playbackRate}×
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-1">
-              {APP_CONFIG.songs.playbackRates.map((rate) => {
-                const active = songPlayerSettings.playbackRate === rate;
-                return (
-                  <button
-                    key={rate}
-                    type="button"
-                    onClick={() => updateSongPlayerSettings({ playbackRate: rate })}
-                    className={`px-2 py-1 text-xs font-bold rounded-lg border font-mono tabular-nums transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-emerald-600 text-white border-emerald-600 dark:bg-emerald-500 dark:text-stone-950 dark:border-emerald-500'
-                        : 'bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700'
-                    }`}
-                  >
-                    {rate}×
-                  </button>
-                );
-              })}
-            </div>
+        <div className="space-y-1.5">
+          <div className="text-xs text-stone-400">Speed</div>
+          <div className="flex flex-wrap gap-1.5">
+            {APP_CONFIG.songs.playbackRates.map((rate) => {
+              const on = songPlayerSettings.playbackRate === rate;
+              return (
+                <button
+                  key={rate}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => updateSongPlayerSettings({ playbackRate: rate })}
+                  className={`h-9 px-3 rounded-xl border text-xs font-bold font-mono tabular-nums cursor-pointer ${on ? 'bg-amber-400 text-stone-900 border-amber-400' : 'bg-transparent text-stone-100 border-stone-600 hover:bg-stone-800'}`}
+                >
+                  {rate}×
+                </button>
+              );
+            })}
           </div>
+        </div>
 
-          {/* Volume & Mute */}
+        <button
+          type="button"
+          onClick={() => setIsControlsExpanded((prev) => !prev)}
+          aria-expanded={isControlsExpanded}
+          className="w-full min-h-10 pt-2 border-t border-stone-800 flex items-center justify-between text-sm font-bold text-stone-100 cursor-pointer"
+        >
+          <span>More: volume, shuffle, player</span>
+          {isControlsExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+        </button>
+      </section>
+
+      {isControlsExpanded && (
+        <section
+          onInput={resetControlsAutoFold}
+          onFocusCapture={resetControlsAutoFold}
+          onPointerDownCapture={resetControlsAutoFold}
+          className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 space-y-3"
+        >
           <div className="rounded-2xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-950/40 p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-xs font-bold text-stone-900 dark:text-white">
@@ -537,295 +408,74 @@ export const SongListSettingsTab: React.FC = () => {
             </div>
           </div>
 
-          {/* Sleep Timer, Shuffle & Auto-Next */}
-          <div className="rounded-2xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-950/40 p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-bold text-stone-900 dark:text-white">
-                <Moon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>Sleep Timer &amp; Queue</span>
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => updateSongPlayerSettings({ shuffle: !songPlayerSettings.shuffle })}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 text-[0.6875rem] font-bold rounded-lg border transition-colors cursor-pointer ${
-                    songPlayerSettings.shuffle
-                      ? 'bg-emerald-600 text-white border-emerald-600 dark:bg-emerald-500 dark:text-stone-950'
-                      : 'bg-white dark:bg-stone-800 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700'
-                  }`}
-                >
-                  <Shuffle className="w-3 h-3" />
-                  <span>Shuffle</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateSongPlayerSettings({ autoNext: !songPlayerSettings.autoNext })
-                  }
-                  className={`px-2 py-0.5 text-[0.6875rem] font-bold rounded-lg border transition-colors cursor-pointer ${
-                    songPlayerSettings.autoNext
-                      ? 'bg-emerald-600 text-white border-emerald-600 dark:bg-emerald-500 dark:text-stone-950'
-                      : 'bg-white dark:bg-stone-800 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700'
-                  }`}
-                >
-                  Auto-Next
-                </button>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-1">
-              {APP_CONFIG.songs.sleepTimerPresetsMin.map((mins) => {
-                const active = songPlayerSettings.sleepTimerMin === mins;
-                return (
-                  <button
-                    key={mins}
-                    type="button"
-                    onClick={() => updateSongPlayerSettings({ sleepTimerMin: mins })}
-                    className={`px-2.5 py-1 text-xs font-bold rounded-lg border font-mono tabular-nums transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-emerald-600 text-white border-emerald-600 dark:bg-emerald-500 dark:text-stone-950 dark:border-emerald-500'
-                        : 'bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700'
-                    }`}
-                  >
-                    {mins === 0 ? 'Off' : `${mins}m`}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-        </>
-        )}
-      </section>
-
-      {/* ================================================================== */}
-      {/* CARD 2: ADD / EDIT SONG FORM                                       */}
-      {/* ================================================================== */}
-      <section
-        onInput={resetAddSongAutoFold}
-        onFocusCapture={resetAddSongAutoFold}
-        onPointerDownCapture={resetAddSongAutoFold}
-        className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
-      >
-        <div
-          role="button"
-          tabIndex={0}
-          aria-expanded={isAddSongExpanded}
-          title={
-            isAddSongExpanded
-              ? `Fold card (auto-folds after ${APP_CONFIG.ui.logFormAutoFoldMinutes} min)`
-              : 'Expand card'
-          }
-          onClick={() => setIsAddSongExpanded((prev) => !prev)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              setIsAddSongExpanded((prev) => !prev);
-            }
-          }}
-          className={`px-5 py-3.5 flex items-center justify-between gap-2 hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer select-none ${
-            isAddSongExpanded ? 'border-b border-stone-100 dark:border-stone-800' : ''
-          }`}
-        >
-          <div>
-            <h3 className="text-sm font-bold text-stone-900 dark:text-white">
-              {editingSongId !== null ? 'Edit Saved Song' : 'Add Song to Playlist'}
-            </h3>
-            <p className="text-xs text-stone-500 dark:text-stone-400">
-              Supports YouTube, YouTube Music, direct MP3/WAV/OGG audio links, Spotify, SoundCloud, and Vimeo (up to {maxSongs} songs)
-            </p>
-          </div>
-          <div
-            className="flex items-center gap-2 shrink-0"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {editingSongId !== null && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              aria-pressed={songPlayerSettings.shuffle}
+              onClick={() => updateSongPlayerSettings({ shuffle: !songPlayerSettings.shuffle })}
+              className={`h-10 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                songPlayerSettings.shuffle
+                  ? 'bg-emerald-600 text-white border-emerald-600'
+                  : 'bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700'
+              }`}
+            >
+              <Shuffle className="w-3.5 h-3.5" />
+              <span>Shuffle</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={songPlayerSettings.autoNext}
+              onClick={() => updateSongPlayerSettings({ autoNext: !songPlayerSettings.autoNext })}
+              className={`h-10 px-3 rounded-xl border text-xs font-bold cursor-pointer ${
+                songPlayerSettings.autoNext
+                  ? 'bg-emerald-600 text-white border-emerald-600'
+                  : 'bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700'
+              }`}
+            >
+              Play next automatically
+            </button>
+            {currentSong && (
               <button
                 type="button"
-                onClick={resetForm}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 rounded-xl cursor-pointer"
+                onClick={() => setShowSongEmbedPreview((prev) => !prev)}
+                className="h-10 px-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-xs font-bold text-stone-700 dark:text-stone-200 inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
-                <span>Cancel</span>
+                {showSongEmbedPreview ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                <span>{showSongEmbedPreview ? 'Hide video player' : 'Show video player'}</span>
               </button>
             )}
             <button
               type="button"
-              onClick={() => setIsAddSongExpanded((prev) => !prev)}
-              aria-label={
-                isAddSongExpanded
-                  ? 'Fold Add Song to Playlist'
-                  : 'Expand Add Song to Playlist'
-              }
-              className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+              onClick={() => void stopSongPlayback()}
+              disabled={!isSongPlaying}
+              className="h-10 px-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-xs font-bold text-stone-700 dark:text-stone-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
             >
-              {isAddSongExpanded ? (
-                <ChevronUp className="w-4 h-4" />
-              ) : (
-                <ChevronDown className="w-4 h-4" />
-              )}
+              <Square className="w-3.5 h-3.5 fill-current" />
+              <span>Stop</span>
             </button>
-          </div>
-        </div>
-
-        {isAddSongExpanded && (
-        <form onSubmit={handleSubmit} className="p-5 space-y-3.5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label
-                htmlFor="song-custom-name"
-                className="block text-xs font-bold text-stone-700 dark:text-stone-300"
-              >
-                Song Name <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="song-custom-name"
-                type="text"
-                value={songName}
-                onChange={(e) => setSongName(e.target.value)}
-                placeholder="e.g. Brahms Lullaby, Rain White Noise"
-                maxLength={100}
-                disabled={isAtCapacity}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:opacity-50"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label
-                htmlFor="song-url-input"
-                className="flex items-center justify-between text-xs font-bold text-stone-700 dark:text-stone-300"
-              >
-                <span>
-                  Song URL <span className="text-rose-500">*</span>
-                </span>
-                {urlPreview && (
-                  <span
-                    className={`text-[0.625rem] font-semibold ${
-                      urlPreview.isValid
-                        ? 'text-emerald-700 dark:text-emerald-400'
-                        : 'text-rose-600 dark:text-rose-400'
-                    }`}
-                  >
-                    {urlPreview.isValid ? `Detected: ${urlPreview.label}` : urlPreview.label}
-                  </span>
-                )}
-              </label>
-              <input
-                id="song-url-input"
-                type="url"
-                value={songURL}
-                onChange={(e) => setSongURL(e.target.value)}
-                placeholder="https://www.youtube.com/watch?v=... or https://music.youtube.com/..."
-                disabled={isAtCapacity}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:opacity-50"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="space-y-1">
-              <label
-                htmlFor="song-logged-by"
-                className="block text-xs font-bold text-stone-700 dark:text-stone-300"
-              >
-                Caregiver
-              </label>
-              <CaregiverChips value={loggedBy} onChange={setLoggedBy} disabled={isAtCapacity} />
-            </div>
-
-            <div className="space-y-1">
-              <label
-                htmlFor="song-volume-input"
-                className="flex items-center justify-between text-xs font-bold text-stone-700 dark:text-stone-300"
-              >
-                <span className="inline-flex items-center gap-1">
-                  {songVolume === 0 ? (
-                    <VolumeX className="w-3.5 h-3.5 text-rose-500" />
-                  ) : (
-                    <Volume2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  )}
-                  <span>Track Volume</span>
-                </span>
-                <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                  {songVolume}%
-                </span>
-              </label>
-              <div className="h-[2.125rem] px-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 flex items-center">
-                <input
-                  id="song-volume-input"
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={5}
-                  value={songVolume}
-                  onChange={(e) => setSongVolume(Number(e.target.value))}
-                  disabled={isAtCapacity}
-                  aria-label="Track playback volume"
-                  className="w-full accent-emerald-600 dark:accent-emerald-400 cursor-pointer disabled:opacity-50"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <label
-                htmlFor="song-remark"
-                className="block text-xs font-bold text-stone-700 dark:text-stone-300"
-              >
-                Remark (Optional)
-              </label>
-              <input
-                id="song-remark"
-                type="text"
-                value={remark}
-                onChange={(e) => setRemark(e.target.value)}
-                placeholder="e.g. Helps baby settle during night feeds"
-                maxLength={200}
-                disabled={isAtCapacity}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:opacity-50"
-              />
-            </div>
-          </div>
-
-          {formError && (
-            <div className="px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-xs text-rose-800 dark:text-rose-200 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{formError}</span>
-            </div>
-          )}
-
-          {formSuccess && (
-            <div className="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
-              <Check className="w-4 h-4 shrink-0" />
-              <span>{formSuccess}</span>
-            </div>
-          )}
-
-          <div className="flex items-center justify-between gap-3 pt-1">
-            <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400 font-mono tabular-nums">
-              {isAtCapacity
-                ? `Limit of ${maxSongs} songs reached — delete or edit an existing song.`
-                : `${maxSongs - activeSongs.length} of ${maxSongs} slots available`}
-            </span>
             <button
-              type="submit"
-              disabled={isSaving || isAtCapacity}
-              className="px-4 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+              type="button"
+              onClick={resetSongPlayerSettings}
+              className="h-10 px-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-xs font-bold text-stone-700 dark:text-stone-200 inline-flex items-center gap-1.5 cursor-pointer"
             >
-              {editingSongId !== null ? (
-                <>
-                  <Check className="w-3.5 h-3.5" />
-                  <span>{isSaving ? 'Saving...' : 'Update Song'}</span>
-                </>
-              ) : (
-                <>
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{isSaving ? 'Saving...' : 'Add Song'}</span>
-                </>
-              )}
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset controls</span>
             </button>
           </div>
-        </form>
-        )}
-      </section>
+        </section>
+      )}
+
+      {(formSuccess || formError) && !isAddSongExpanded && (
+        <div
+          className={`px-4 py-2.5 rounded-2xl border text-xs font-semibold ${
+            formError
+              ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+              : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+          }`}
+        >
+          {formError || formSuccess}
+        </div>
+      )}
 
       {/* ================================================================== */}
       {/* CARD 3: SAVED SONGS LIST                                           */}
@@ -833,10 +483,10 @@ export const SongListSettingsTab: React.FC = () => {
       <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
         <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-stone-900 dark:text-white">
-            Saved Songs ({activeSongs.length}/{maxSongs})
+            Playlist
           </h3>
           <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-            Click Play on any track or select from the top bar
+            Tap a song to play it here or from the top bar
           </span>
         </div>
 
@@ -847,7 +497,7 @@ export const SongListSettingsTab: React.FC = () => {
               No songs saved yet
             </p>
             <p className="text-xs text-stone-500 dark:text-stone-400 max-w-md mx-auto">
-              Add up to {maxSongs} YouTube, YouTube Music, or audio URLs above so you can play soothing lullabies or white noise right from the top bar.
+              Add up to {maxSongs} YouTube, YouTube Music or audio links so you can play lullabies or white noise right from the top bar.
             </p>
           </div>
         ) : (
@@ -1065,6 +715,214 @@ export const SongListSettingsTab: React.FC = () => {
           </div>
         )}
       </section>
+
+      <button
+        type="button"
+        onClick={openAddSong}
+        disabled={isAtCapacity}
+        className="w-full h-12 rounded-2xl border-2 border-dashed border-stone-300 dark:border-stone-700 text-sm font-bold text-stone-700 dark:text-stone-300 hover:bg-white dark:hover:bg-stone-900 disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-1.5"
+      >
+        <Plus className="w-4 h-4" />
+        <span>{isAtCapacity ? `Playlist full (${maxSongs} songs)` : 'Add a song link'}</span>
+      </button>
+
+      {isAddSongExpanded && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-label={editingSongId !== null ? 'Edit song' : 'Add a song'}>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => {
+              setIsAddSongExpanded(false);
+              resetForm();
+            }}
+            className="absolute inset-0 bg-stone-950/45 cursor-default"
+          />
+          <div
+            onInput={resetAddSongAutoFold}
+            onFocusCapture={resetAddSongAutoFold}
+            onPointerDownCapture={resetAddSongAutoFold}
+            className="relative w-full max-w-lg max-h-[92vh] overflow-y-auto bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 sm:p-5"
+          >
+            <div className="flex items-start justify-between gap-2 pb-3">
+              <div>
+                <h3 className="text-lg font-extrabold text-stone-900 dark:text-white">
+                  {editingSongId !== null ? 'Edit song' : 'Add a song'}
+                </h3>
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  YouTube, YouTube Music, MP3/WAV/OGG links, Spotify, SoundCloud or Vimeo
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAddSongExpanded(false);
+                  resetForm();
+                }}
+                aria-label="Close"
+                className="w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label
+                htmlFor="song-custom-name"
+                className="block text-xs font-bold text-stone-700 dark:text-stone-300"
+              >
+                Song Name <span className="text-rose-500">*</span>
+              </label>
+              <input
+                id="song-custom-name"
+                type="text"
+                value={songName}
+                onChange={(e) => setSongName(e.target.value)}
+                placeholder="e.g. Brahms Lullaby, Rain White Noise"
+                maxLength={100}
+                disabled={isAtCapacity}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:opacity-50"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="song-url-input"
+                className="flex items-center justify-between text-xs font-bold text-stone-700 dark:text-stone-300"
+              >
+                <span>
+                  Song URL <span className="text-rose-500">*</span>
+                </span>
+                {urlPreview && (
+                  <span
+                    className={`text-[0.625rem] font-semibold ${
+                      urlPreview.isValid
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-rose-600 dark:text-rose-400'
+                    }`}
+                  >
+                    {urlPreview.isValid ? `Detected: ${urlPreview.label}` : urlPreview.label}
+                  </span>
+                )}
+              </label>
+              <input
+                id="song-url-input"
+                type="url"
+                value={songURL}
+                onChange={(e) => setSongURL(e.target.value)}
+                placeholder="https://www.youtube.com/watch?v=... or https://music.youtube.com/..."
+                disabled={isAtCapacity}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:opacity-50"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1">
+              <label
+                htmlFor="song-logged-by"
+                className="block text-xs font-bold text-stone-700 dark:text-stone-300"
+              >
+                Caregiver
+              </label>
+              <CaregiverChips value={loggedBy} onChange={setLoggedBy} disabled={isAtCapacity} />
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="song-volume-input"
+                className="flex items-center justify-between text-xs font-bold text-stone-700 dark:text-stone-300"
+              >
+                <span className="inline-flex items-center gap-1">
+                  {songVolume === 0 ? (
+                    <VolumeX className="w-3.5 h-3.5 text-rose-500" />
+                  ) : (
+                    <Volume2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  )}
+                  <span>Track Volume</span>
+                </span>
+                <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                  {songVolume}%
+                </span>
+              </label>
+              <div className="h-[2.125rem] px-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 flex items-center">
+                <input
+                  id="song-volume-input"
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={songVolume}
+                  onChange={(e) => setSongVolume(Number(e.target.value))}
+                  disabled={isAtCapacity}
+                  aria-label="Track playback volume"
+                  className="w-full accent-emerald-600 dark:accent-emerald-400 cursor-pointer disabled:opacity-50"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="song-remark"
+                className="block text-xs font-bold text-stone-700 dark:text-stone-300"
+              >
+                Remark (Optional)
+              </label>
+              <input
+                id="song-remark"
+                type="text"
+                value={remark}
+                onChange={(e) => setRemark(e.target.value)}
+                placeholder="e.g. Helps baby settle during night feeds"
+                maxLength={200}
+                disabled={isAtCapacity}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:opacity-50"
+              />
+            </div>
+          </div>
+
+          {formError && (
+            <div className="px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-xs text-rose-800 dark:text-rose-200 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          {formSuccess && (
+            <div className="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+              <Check className="w-4 h-4 shrink-0" />
+              <span>{formSuccess}</span>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400 font-mono tabular-nums">
+              {isAtCapacity
+                ? `Limit of ${maxSongs} songs reached — delete or edit an existing song.`
+                : `${maxSongs - activeSongs.length} of ${maxSongs} slots available`}
+            </span>
+            <button
+              type="submit"
+              disabled={isSaving || isAtCapacity}
+              className="px-4 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+            >
+              {editingSongId !== null ? (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  <span>{isSaving ? 'Saving...' : 'Update Song'}</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{isSaving ? 'Saving...' : 'Add Song'}</span>
+                </>
+              )}
+            </button>
+          </div>
+          </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

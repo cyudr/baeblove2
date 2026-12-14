@@ -152,6 +152,8 @@ export const APP_CONFIG = {
 
     /** Maximum number of most recent entries displayed in foldable log cards before clicking Expand. */
     foldedLogPreviewCount: 5,
+    /** Days shown per page in the Settings → History day-grouped timeline ("Show older days" adds this many). */
+    historyTimelineDaysStep: 7,
     /** Default one-tap caregiver choices in the Growth and Routine log forms. */
     caregiverPresets: ['Mum', 'Dad'] as string[],
 

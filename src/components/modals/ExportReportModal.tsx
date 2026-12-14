@@ -11,11 +11,14 @@ import { X, Printer, Download, Upload, Check, Copy } from 'lucide-react';
 interface ExportReportModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Which part opens first: the visit summary or the JSON backup. */
+  initialTab?: 'report' | 'backup';
 }
 
 export const ExportReportModal: React.FC<ExportReportModalProps> = ({
   isOpen,
   onClose,
+  initialTab = 'report',
 }) => {
   const {
     activeProfile,
@@ -27,7 +30,7 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
     importDataJSON,
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'report' | 'backup'>('report');
+  const [activeTab, setActiveTab] = useState<'report' | 'backup'>(initialTab);
   const [copied, setCopied] = useState(false);
   const [importStatus, setImportStatus] = useState<string | null>(null);
 
