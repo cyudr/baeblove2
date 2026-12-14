@@ -2,7 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { Check, ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { AGE_BRACKETS, CDC_MILESTONES } from '../../data/milestonesData';
+import {
+  AGE_BRACKETS,
+  CDC_ACTIVITY_TIPS,
+  CDC_MILESTONES,
+  CDC_MILESTONE_PAGE_URLS,
+  LEGACY_MILESTONES,
+} from '../../data/milestonesData';
+import { ACT_EARLY_POINTS, WELL_CHILD_VISITS } from '../../data/stageGuidance';
+import { SourceLinks } from './StageGuidanceCard';
 import type { ChildProfile, MilestoneCategory, MilestoneItem } from '../../types';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
 import { CardDetailPopupModal } from '../modals/CardDetailPopupModal';
@@ -49,7 +57,14 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
   const completedById = new Map(activeCompletedMilestones.map((c) => [c.milestoneId, c]));
   const official = CDC_MILESTONES.filter((m) => m.ageMonthBracket === bracket.months);
   const doneCount = official.filter((m) => completedById.has(m.id)).length;
-  const visible = official.filter((m) => category === 'all' || m.category === category);
+  // Ticks saved against items from the older CDC list stay visible (not counted in the total).
+  const legacyTicked = LEGACY_MILESTONES.filter((m) => m.ageMonthBracket === bracket.months && completedById.has(m.id));
+  const legacyIds = new Set(legacyTicked.map((m) => m.id));
+  const visible = [...official, ...legacyTicked].filter((m) => category === 'all' || m.category === category);
+  const activityTips = CDC_ACTIVITY_TIPS[bracket.months] ?? [];
+  const pageUrl = CDC_MILESTONE_PAGE_URLS[bracket.months];
+  const visit = WELL_CHILD_VISITS.find((v) => Math.abs(v.day / 30.4375 - bracket.months) < 0.5);
+  const screenings = visit?.screenings.filter((s) => !s.toLowerCase().includes('depression')) ?? [];
   const customMilestones = activeCompletedMilestones.filter((c) => c.isCustom);
 
   // Keep the selected bracket chip in view.
@@ -183,6 +198,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
                       </span>
                       <span className="block text-[11px] text-stone-500 dark:text-stone-400">
                         {SHORT_CATEGORY[m.category]}
+                        {legacyIds.has(m.id) ? ' · from the older CDC list' : ''}
                         {record ? ` · ticked ${record.dateAchieved}` : ''}
                       </span>
                     </span>
@@ -222,7 +238,27 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
         >
           <Plus className="w-4 h-4" /> Add your own milestone
         </button>
+        <p className="text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">
+          Each item is something most children (75% or more) can do by this age.
+        </p>
+        {pageUrl && <SourceLinks links={[{ label: `CDC: ${bracket.label} milestones`, url: pageUrl }]} />}
       </section>
+
+      {/* CDC activities */}
+      {activityTips.length > 0 && (
+        <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-2">
+          <h3 className="text-[15px] font-bold text-stone-900 dark:text-white">Activities to try at {bracket.label}</h3>
+          <ul className="space-y-1.5">
+            {activityTips.map((tip) => (
+              <li key={tip} className="flex items-start gap-2 text-[13px] leading-relaxed text-stone-700 dark:text-stone-200">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" aria-hidden="true" />
+                <span>{tip}</span>
+              </li>
+            ))}
+          </ul>
+          {pageUrl && <SourceLinks links={[{ label: 'CDC: what you can do for your child', url: pageUrl }]} />}
+        </section>
+      )}
 
       {/* Family milestones */}
       {customMilestones.length > 0 && (
@@ -266,7 +302,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
         </section>
       )}
 
-      {/* Red flags */}
+      {/* When to talk to your pediatrician (CDC Act Early + AAP screening) */}
       <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 px-4 shadow-xs">
         <button
           type="button"
@@ -277,24 +313,35 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
           <span className="min-w-0">
             <span className="block text-sm font-bold text-stone-900 dark:text-white">When to talk to your pediatrician</span>
             <span className="block text-xs text-stone-500 dark:text-stone-400">
-              {bracket.warningSigns.length} signs to mention at {bracket.label}
+              {screenings.length > 0
+                ? `Recommended at the ${bracket.label} visit: ${screenings.join(' and ').toLowerCase()}`
+                : 'If you are concerned, act early'}
             </span>
           </span>
           <ChevronDown className={`w-4 h-4 text-stone-400 shrink-0 transition-transform ${flagsOpen ? 'rotate-180' : ''}`} />
         </button>
         {flagsOpen && (
           <div className="pb-4 space-y-2">
-            <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
-              Every child develops at their own pace. Mention any of these to your pediatrician:
-            </p>
             <ul className="space-y-1.5">
-              {bracket.warningSigns.map((sign) => (
-                <li key={sign} className="flex items-start gap-2 text-[13px] text-rose-900 dark:text-rose-200">
-                  <span className="w-1.5 h-1.5 rounded-full bg-rose-600 mt-2 shrink-0" />
-                  <span>{sign}</span>
+              {ACT_EARLY_POINTS.map((point) => (
+                <li key={point} className="flex items-start gap-2 text-[13px] leading-relaxed text-stone-700 dark:text-stone-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-600 mt-2 shrink-0" aria-hidden="true" />
+                  <span>{point}</span>
                 </li>
               ))}
+              {screenings.length > 0 && (
+                <li className="flex items-start gap-2 text-[13px] leading-relaxed text-stone-700 dark:text-stone-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-600 mt-2 shrink-0" aria-hidden="true" />
+                  <span>
+                    The AAP recommends {screenings.join(' and ').toLowerCase()} at the {bracket.label.toLowerCase()} checkup.
+                  </span>
+                </li>
+              )}
             </ul>
+            <SourceLinks
+              ids={['cdc-screening', 'cdc-find-ei']}
+              links={pageUrl ? [{ label: `CDC: ${bracket.label} milestones`, url: pageUrl }] : []}
+            />
           </div>
         )}
       </section>
