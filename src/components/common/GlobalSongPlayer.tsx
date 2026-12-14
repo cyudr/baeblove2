@@ -986,8 +986,8 @@ export const GlobalSongPlayer: React.FC = () => {
       <div
         className={
           showFloatingDrawer
-            ? 'fixed bottom-20 md:bottom-5 right-3 sm:right-5 z-40 w-[336px] max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border border-stone-200 dark:border-stone-700 shadow-2xl overflow-hidden'
-            : 'fixed bottom-0 right-0 w-[240px] h-[200px] opacity-[0.01] overflow-hidden pointer-events-none z-0'
+            ? 'fixed bottom-20 md:bottom-5 right-3 sm:right-5 z-40 w-[21rem] max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border border-stone-200 dark:border-stone-700 shadow-2xl overflow-hidden'
+            : 'fixed bottom-0 right-0 w-[15rem] h-[12.5rem] opacity-[0.01] overflow-hidden pointer-events-none z-0'
         }
       >
         {showFloatingDrawer && currentSong && (
@@ -1024,7 +1024,7 @@ export const GlobalSongPlayer: React.FC = () => {
         )}
 
         {showFloatingDrawer && songPlayerStatus && (
-          <div className="px-3 py-1.5 bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200/70 dark:border-amber-800/60 text-[11px] font-medium text-amber-800 dark:text-amber-200">
+          <div className="px-3 py-1.5 bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200/70 dark:border-amber-800/60 text-[0.6875rem] font-medium text-amber-800 dark:text-amber-200">
             {songPlayerStatus}
           </div>
         )}
@@ -1035,9 +1035,9 @@ export const GlobalSongPlayer: React.FC = () => {
           className={
             showFloatingDrawer
               ? isYouTube
-                ? 'w-full h-[180px] bg-stone-950'
+                ? 'w-full h-[11.25rem] bg-stone-950'
                 : 'hidden'
-              : 'w-full h-[200px]'
+              : 'w-full h-[12.5rem]'
           }
         />
 

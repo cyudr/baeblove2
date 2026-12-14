@@ -228,7 +228,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                   ? `Edit Growth Record #${growthRecord?.id}`
                   : `Edit Routine Record #${routineRecord?.id}`}
               </h3>
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+              <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                 Changes save directly to Supabase
               </p>
             </div>
@@ -247,7 +247,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
             <>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Date
                   </label>
                   <input
@@ -258,7 +258,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Time
                   </label>
                   <input
@@ -269,7 +269,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Caregiver
                   </label>
                   <CaregiverChips value={loggedBy} onChange={setLoggedBy} />
@@ -278,7 +278,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Daily Weight (kg)
                   </label>
                   <input
@@ -292,7 +292,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Daily Length (cm)
                   </label>
                   <input
@@ -306,7 +306,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Temperature (°C)
                   </label>
                   <input
@@ -326,7 +326,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
             <>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Date
                   </label>
                   <input
@@ -337,7 +337,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Time
                   </label>
                   <input
@@ -348,7 +348,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Caregiver
                   </label>
                   <CaregiverChips value={loggedBy} onChange={setLoggedBy} />
@@ -357,7 +357,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     EBM (mL)
                   </label>
                   <input
@@ -372,7 +372,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Formula (mL)
                   </label>
                   <input
@@ -387,7 +387,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Feed Duration (min)
                   </label>
                   <input
@@ -401,7 +401,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Method
                   </label>
                   <FeedingMethodSelect
@@ -416,13 +416,13 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Stool
                   </label>
                   <StoolSelect value={stool} onChange={setStool} />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Diaper Load
                   </label>
                   <DiaperLoadControl value={diaperLoad} onChange={setDiaperLoad} />
@@ -430,7 +430,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                   Diaper
                 </label>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -453,7 +453,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                     value={diaper}
                     onChange={(e) => setDiaper(e.target.value)}
                     placeholder="Custom..."
-                    className="flex-1 min-w-[110px] px-3 py-1.5 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+                    className="flex-1 min-w-[6.875rem] px-3 py-1.5 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
                   />
                 </div>
               </div>
@@ -461,7 +461,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
           )}
 
           <div>
-            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
               Remark
             </label>
             <input

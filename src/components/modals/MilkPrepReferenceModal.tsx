@@ -356,7 +356,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
               >
                 Milk Preparation Reference
               </h3>
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+              <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                 Verified tin scoop &amp; weighed exact-volume preparation guide
                 {hasCustomScoopPrepRows ? ' · Custom DB table' : ' · Default tin'}
               </p>
@@ -381,7 +381,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                 <h4 className="text-xs font-bold text-stone-900 dark:text-white">
                   Standard Scoop-Based Preparation (Verified Against Your Tin)
                 </h4>
-                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-0.5">
                   Based on{' '}
                   <strong className="text-stone-800 dark:text-stone-200 font-semibold">
                     1 level scoop ({tinRatios.gramsPerScoop.toFixed(1)} g) +{' '}
@@ -400,7 +400,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                       setFeedback(null);
                       setIsEditingRows(true);
                     }}
-                    className="px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                    className="px-2.5 py-1.5 text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
                   >
                     <Pencil className="w-3 h-3" />
                     <span>Edit Table</span>
@@ -415,7 +415,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                         setFeedback(null);
                       }}
                       disabled={isSavingRows}
-                      className="px-2.5 py-1.5 text-[11px] font-semibold text-stone-600 dark:text-stone-300 bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                      className="px-2.5 py-1.5 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
                     >
                       Cancel
                     </button>
@@ -423,7 +423,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                       type="button"
                       onClick={() => void handleSaveScoopRows()}
                       disabled={isSavingRows}
-                      className="px-2.5 py-1.5 text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      className="px-2.5 py-1.5 text-[0.6875rem] font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
                     >
                       <Check className="w-3 h-3" />
                       <span>{isSavingRows ? 'Saving...' : 'Save to DB'}</span>
@@ -437,7 +437,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="bg-stone-50 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+                    <tr className="bg-stone-50 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">
                       <th className="py-2.5 px-3 whitespace-nowrap">Cooled Boiled Water</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">
                         Level Scoops ({tinRatios.gramsPerScoop.toFixed(1)} g)
@@ -478,12 +478,12 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                                   {row.resultantMl.toFixed(1)} ml
                                 </span>
                                 {row.note && (
-                                  <span className="ml-1.5 font-sans italic text-[11px] text-stone-500 dark:text-stone-400">
+                                  <span className="ml-1.5 font-sans italic text-[0.6875rem] text-stone-500 dark:text-stone-400">
                                     ({row.note})
                                   </span>
                                 )}
                                 {isNearest && recommendedFeedMl !== null && (
-                                  <span className="ml-2 font-sans font-semibold text-[10px] text-emerald-700 dark:text-emerald-400">
+                                  <span className="ml-2 font-sans font-semibold text-[0.625rem] text-emerald-700 dark:text-emerald-400">
                                     · nearest to {recommendedFeedMl} ml
                                   </span>
                                 )}
@@ -599,7 +599,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Scoop Row</span>
                   </button>
-                  <span className="text-[10px] text-stone-500 dark:text-stone-400">
+                  <span className="text-[0.625rem] text-stone-500 dark:text-stone-400">
                     Units: Water (ml), Powder (g), Resultant (ml), Calories (kcal)
                   </span>
                 </div>
@@ -614,7 +614,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                 <Scale className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>Exact Target Volume Table (Weighed Preparation)</span>
               </h4>
-              <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+              <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-0.5">
                 Based directly on your tin&apos;s{' '}
                 <strong className="text-stone-800 dark:text-stone-200 font-semibold">
                   {tinRatios.refWaterMl} ml water + {tinRatios.refPowderG.toFixed(1)} g powder ={' '}
@@ -637,7 +637,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label
                   htmlFor="custom-milk-target-ml"
-                  className="text-[11px] font-bold text-emerald-950 dark:text-emerald-200"
+                  className="text-[0.6875rem] font-bold text-emerald-950 dark:text-emerald-200"
                 >
                   Quick Weighed Target Calculator
                 </label>
@@ -647,7 +647,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setCustomTargetInput(String(Math.round(recommendedFeedMl)))}
-                        className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                        className="text-[0.625rem] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                       >
                         Use suggested ({Math.round(recommendedFeedMl)} ml)
                       </button>
@@ -663,7 +663,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                       onChange={(e) => setCustomTargetInput(e.target.value)}
                       className="w-20 px-2.5 py-1 text-xs font-mono font-bold text-right bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-lg focus:outline-hidden focus:border-emerald-500"
                     />
-                    <span className="text-[11px] font-mono text-stone-500 dark:text-stone-400">
+                    <span className="text-[0.6875rem] font-mono text-stone-500 dark:text-stone-400">
                       ml
                     </span>
                   </div>
@@ -673,7 +673,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
               {parsedCustomTarget !== null && (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-emerald-200/60 dark:border-emerald-900/40 font-mono tabular-nums">
                   <div>
-                    <div className="text-[10px] font-sans uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                    <div className="text-[0.625rem] font-sans uppercase tracking-wider text-stone-500 dark:text-stone-400">
                       Boiled Water
                     </div>
                     <div className="text-sm font-bold text-stone-900 dark:text-white mt-0.5">
@@ -681,7 +681,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] font-sans uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                    <div className="text-[0.625rem] font-sans uppercase tracking-wider text-stone-500 dark:text-stone-400">
                       Powder Weight
                     </div>
                     <div className="text-sm font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
@@ -689,7 +689,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] font-sans uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                    <div className="text-[0.625rem] font-sans uppercase tracking-wider text-stone-500 dark:text-stone-400">
                       Approx. Scoops
                     </div>
                     <div className="text-sm font-bold text-stone-800 dark:text-stone-200 mt-0.5">
@@ -700,7 +700,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] font-sans uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                    <div className="text-[0.625rem] font-sans uppercase tracking-wider text-stone-500 dark:text-stone-400">
                       Exact Calories
                     </div>
                     <div className="text-sm font-bold text-stone-900 dark:text-white mt-0.5">
@@ -716,7 +716,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="bg-stone-50 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+                    <tr className="bg-stone-50 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">
                       <th className="py-2.5 px-3.5 whitespace-nowrap">Target Final Volume</th>
                       <th className="py-2.5 px-3.5 whitespace-nowrap">Cooled Boiled Water</th>
                       <th className="py-2.5 px-3.5 whitespace-nowrap">Powder Weight</th>
@@ -736,7 +736,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                         <td className="py-2 px-3.5 font-bold text-stone-900 dark:text-white whitespace-nowrap">
                           {row.targetMl} ml
                           {row.isSuggested && (
-                            <span className="ml-2 font-sans font-semibold text-[10px] text-emerald-700 dark:text-emerald-400">
+                            <span className="ml-2 font-sans font-semibold text-[0.625rem] text-emerald-700 dark:text-emerald-400">
                               · suggested feed
                             </span>
                           )}
@@ -785,7 +785,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset Defaults</span>
             </button>
-            <span className="text-[10px] text-stone-500 dark:text-stone-400 hidden sm:inline">
+            <span className="text-[0.625rem] text-stone-500 dark:text-stone-400 hidden sm:inline">
               Always verify scoop weight &amp; water ratio against your formula tin label.
             </span>
           </div>

@@ -118,7 +118,7 @@ export const GrowthVelocityCard: React.FC<GrowthVelocityCardProps> = ({
               ? `${(totalWeightGainGrams / 1000).toFixed(2)} kg gained`
               : `${((totalWeightGainGrams / 1000) * 2.20462).toFixed(2)} lb gained`}
           </div>
-          <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-1">
+          <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-1">
             Expected: {expectedGainStr}
           </p>
         </div>
@@ -142,7 +142,7 @@ export const GrowthVelocityCard: React.FC<GrowthVelocityCardProps> = ({
                 : `+${((latest.lengthCm - previous.lengthCm) / 2.54).toFixed(1)} in total`
               : 'N/A'}
           </div>
-          <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-1">
+          <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-1">
             Linear skeletal elongation following normal percentile trajectory.
           </p>
         </div>

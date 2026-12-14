@@ -106,11 +106,11 @@ export const DeleteProfileModal: React.FC<DeleteProfileModalProps> = ({
           <div>
             <div className="text-xs font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
               <span>{profileToDelete.name}</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-stone-200/60 dark:bg-stone-800 text-stone-600 dark:text-stone-300 capitalize">
+              <span className="text-[0.625rem] px-1.5 py-0.5 rounded-md bg-stone-200/60 dark:bg-stone-800 text-stone-600 dark:text-stone-300 capitalize">
                 {profileToDelete.type === 'baby' ? 'Baby' : 'Pregnancy'}
               </span>
             </div>
-            <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+            <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-0.5">
               {profileToDelete.type === 'baby' ? 'Born' : 'Due'}: {profileToDelete.dateOfEvent}
             </div>
           </div>
@@ -120,7 +120,7 @@ export const DeleteProfileModal: React.FC<DeleteProfileModalProps> = ({
         </div>
 
         {isOnlyProfile && (
-          <div className="mt-3 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-2">
+          <div className="mt-3 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-[0.6875rem] text-amber-800 dark:text-amber-300 flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
               This is currently your only profile. Deleting it will create a fresh blank starter profile so you can start anew.
@@ -144,7 +144,7 @@ export const DeleteProfileModal: React.FC<DeleteProfileModalProps> = ({
               onChange={(e) => setPassword(e.target.value)}
               className="w-full px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-rose-400"
             />
-            <p className="text-[10px] text-stone-500 dark:text-stone-400 mt-1">
+            <p className="text-[0.625rem] text-stone-500 dark:text-stone-400 mt-1">
               {hasConfiguredPasswords
                 ? 'Authorized passkey required to guard against unauthorized or accidental deletions.'
                 : 'Enter your site password (or type DELETE if no env passkey is active).'}

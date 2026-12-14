@@ -48,7 +48,7 @@ export const PasswordGate: React.FC<PasswordGateProps> = ({ onAuthenticated }) =
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-linear-to-tr from-amber-500 via-rose-500 to-emerald-500 text-white shadow-md mx-auto mb-1">
             <Lock className="w-7 h-7" />
           </div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 text-[11px] font-bold uppercase tracking-wider">
+          <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 text-[0.6875rem] font-bold uppercase tracking-wider">
             <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
             <span>Protected Access Portal</span>
           </div>
@@ -118,7 +118,7 @@ export const PasswordGate: React.FC<PasswordGateProps> = ({ onAuthenticated }) =
         </form>
 
         {/* Footer Info & Cookie Storage Indicator */}
-        <div className="pt-4 border-t border-stone-100 dark:border-stone-800 text-center text-[11px] text-stone-500 dark:text-stone-400">
+        <div className="pt-4 border-t border-stone-100 dark:border-stone-800 text-center text-[0.6875rem] text-stone-500 dark:text-stone-400">
           <div className="flex items-center justify-center gap-1.5 text-stone-600 dark:text-stone-300 font-medium">
             <span>🍪 Session saved in secure browser cookies</span>
           </div>

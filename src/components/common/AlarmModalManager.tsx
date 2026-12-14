@@ -585,7 +585,7 @@ export const AlarmModalManager: React.FC = () => {
                       {timeInput || '--:--'}
                     </span>
                     {previewDate && (
-                      <span className="text-[11px] font-semibold text-sky-700 dark:text-sky-300 break-words">
+                      <span className="text-[0.6875rem] font-semibold text-sky-700 dark:text-sky-300 break-words">
                         {formatCountdownShort(previewDate.getTime(), Date.now())}
                       </span>
                     )}
@@ -593,7 +593,7 @@ export const AlarmModalManager: React.FC = () => {
                   <div className="text-xs font-bold text-stone-800 dark:text-stone-200 break-words">
                     {cleanLabel}
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-stone-500 dark:text-stone-400">
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[0.6875rem] text-stone-500 dark:text-stone-400">
                     {previewDate && (
                       <span>
                         {previewDate.toLocaleDateString(undefined, {
@@ -648,7 +648,7 @@ export const AlarmModalManager: React.FC = () => {
                     <SlidersHorizontal className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                     <span>Alarm Input Form</span>
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+                  <span className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">
                     <span>{isFormExpanded ? 'Fold' : 'Customize'}</span>
                     {isFormExpanded ? (
                       <ChevronUp className="w-3.5 h-3.5" />
@@ -662,7 +662,7 @@ export const AlarmModalManager: React.FC = () => {
                   <div className="p-3.5 space-y-3">
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                        <label className="block text-[0.6875rem] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
                           Alarm Date
                         </label>
                         <input
@@ -673,7 +673,7 @@ export const AlarmModalManager: React.FC = () => {
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                        <label className="block text-[0.6875rem] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
                           Alarm Time
                         </label>
                         <input
@@ -686,7 +686,7 @@ export const AlarmModalManager: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                      <label className="block text-[0.6875rem] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
                         Alarm Label
                       </label>
                       <input
@@ -699,7 +699,7 @@ export const AlarmModalManager: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                      <label className="block text-[0.6875rem] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
                         Alarm Sound
                       </label>
                       <select
@@ -721,10 +721,10 @@ export const AlarmModalManager: React.FC = () => {
 
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                        <label className="text-[0.6875rem] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
                           Alarm Volume
                         </label>
-                        <span className="text-[11px] font-mono font-bold text-sky-700 dark:text-sky-300">
+                        <span className="text-[0.6875rem] font-mono font-bold text-sky-700 dark:text-sky-300">
                           {volumeInput}%
                         </span>
                       </div>
@@ -744,7 +744,7 @@ export const AlarmModalManager: React.FC = () => {
 
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                        <label className="block text-[0.6875rem] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
                           Repeat
                         </label>
                         <select
@@ -760,7 +760,7 @@ export const AlarmModalManager: React.FC = () => {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                        <label className="block text-[0.6875rem] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
                           Snooze
                         </label>
                         <select
@@ -778,7 +778,7 @@ export const AlarmModalManager: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                      <label className="block text-[0.6875rem] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
                         Remark / Notes
                       </label>
                       <input
@@ -794,7 +794,7 @@ export const AlarmModalManager: React.FC = () => {
               </div>
 
               {saveError && (
-                <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-[11px] font-medium text-rose-700 dark:text-rose-300">
+                <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-[0.6875rem] font-medium text-rose-700 dark:text-rose-300">
                   {saveError}
                 </div>
               )}
@@ -832,13 +832,13 @@ export const AlarmModalManager: React.FC = () => {
               {/* Native Device Clock Section — only show genuinely supported OS launchers */}
               <div className="pt-2.5 border-t border-stone-200/80 dark:border-stone-800 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+                  <span className="text-[0.625rem] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
                     Device Clock App
                   </span>
                   <button
                     type="button"
                     onClick={handleCopyAlarmText}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
                   >
                     {copiedTime ? (
                       <>
@@ -882,7 +882,7 @@ export const AlarmModalManager: React.FC = () => {
                         <span>Run Apple Clock Shortcut ({timeInput})</span>
                       </a>
                     ) : (
-                      <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-snug">
+                      <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-snug">
                         Safari/iPadOS blocks websites from opening the Apple Clock app directly. Use{' '}
                         <strong className="text-stone-700 dark:text-stone-200">
                           Confirm &amp; Set Alarm
@@ -891,7 +891,7 @@ export const AlarmModalManager: React.FC = () => {
                       </p>
                     )}
 
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <div className="flex items-center justify-between gap-2 text-[0.6875rem]">
                       <label className="inline-flex items-center gap-1.5 text-stone-600 dark:text-stone-300 cursor-pointer select-none">
                         <input
                           type="checkbox"
@@ -906,7 +906,7 @@ export const AlarmModalManager: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setShowShortcutGuide((v) => !v)}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 cursor-pointer"
                       >
                         <Info className="w-3 h-3" />
                         <span>{showShortcutGuide ? 'Hide steps' : 'Setup steps'}</span>
@@ -922,18 +922,18 @@ export const AlarmModalManager: React.FC = () => {
                         }
                         placeholder="Set Care Alarm"
                         aria-label="Apple Shortcut name"
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 text-[11px] font-medium text-stone-800 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 text-[0.6875rem] font-medium text-stone-800 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
                       />
                     )}
 
                     {showShortcutGuide && (
-                      <div className="p-2.5 rounded-xl bg-stone-100/90 dark:bg-stone-800/70 text-[11px] text-stone-600 dark:text-stone-300 leading-relaxed space-y-1">
+                      <div className="p-2.5 rounded-xl bg-stone-100/90 dark:bg-stone-800/70 text-[0.6875rem] text-stone-600 dark:text-stone-300 leading-relaxed space-y-1">
                         <p className="font-semibold text-stone-800 dark:text-stone-100">
                           One-time Apple Shortcut setup:
                         </p>
                         <p>
                           1. Open Apple <strong>Shortcuts</strong> and create a shortcut named{' '}
-                          <code className="px-1 py-0.5 rounded bg-white dark:bg-stone-900 font-mono text-[10px]">
+                          <code className="px-1 py-0.5 rounded bg-white dark:bg-stone-900 font-mono text-[0.625rem]">
                             {shortcutCfg.shortcutName || 'Set Care Alarm'}
                           </code>
                           .
@@ -959,7 +959,7 @@ export const AlarmModalManager: React.FC = () => {
                 )}
 
                 {platform === 'android' && (
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-snug">
+                  <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-snug">
                     Android Chrome blocks web pages from launching the native Clock app directly. Use{' '}
                     <strong className="text-stone-700 dark:text-stone-200">
                       Confirm &amp; Set Alarm
@@ -969,7 +969,7 @@ export const AlarmModalManager: React.FC = () => {
                 )}
 
                 {notificationPermission === 'denied' && (
-                  <p className="text-[10px] text-amber-700 dark:text-amber-400">
+                  <p className="text-[0.625rem] text-amber-700 dark:text-amber-400">
                     Browser notifications are blocked in site settings — the in-app chime &amp; ringing popup will still alert you while this tab is open.
                   </p>
                 )}
@@ -981,18 +981,18 @@ export const AlarmModalManager: React.FC = () => {
 
       {/* Ringing Alarm Toast / Banner */}
       {ringingAlarm && (
-        <div className="fixed top-4 right-4 left-4 sm:left-auto sm:w-[340px] z-50 rounded-2xl bg-amber-50 dark:bg-stone-900 border-2 border-amber-400 dark:border-amber-500 shadow-2xl p-4">
+        <div className="fixed top-4 right-4 left-4 sm:left-auto sm:w-[21.25rem] z-50 rounded-2xl bg-amber-50 dark:bg-stone-900 border-2 border-amber-400 dark:border-amber-500 shadow-2xl p-4">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 animate-bounce">
               <BellRing className="w-5 h-5" />
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                <span className="text-[0.625rem] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
                   Alarm · {ringingAlarm.timeLabel}
                 </span>
                 {ringingAlarm.quietModeApplied && (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950/70 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950/70 text-[0.625rem] font-bold text-indigo-700 dark:text-indigo-300">
                     <Moon className="w-2.5 h-2.5" />
                     {ringingAlarm.quietModeApplied === 'visual-only' ? 'Quiet · Silent' : 'Quiet · Low'}
                   </span>

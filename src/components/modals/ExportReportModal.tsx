@@ -127,7 +127,7 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
                     {activeProfile.gender}
                   </div>
                 </div>
-                <div className="text-right text-stone-500 dark:text-stone-400 font-mono text-[11px]">
+                <div className="text-right text-stone-500 dark:text-stone-400 font-mono text-[0.6875rem]">
                   Generated: {new Date().toLocaleDateString()}
                 </div>
               </div>
@@ -139,7 +139,7 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
-                        <tr className="border-b border-stone-200 dark:border-stone-700 text-[11px] text-stone-500 dark:text-stone-400 font-semibold">
+                        <tr className="border-b border-stone-200 dark:border-stone-700 text-[0.6875rem] text-stone-500 dark:text-stone-400 font-semibold">
                           <th className="py-1">Date</th>
                           <th className="py-1">Age</th>
                           <th className="py-1">Weight</th>
@@ -148,7 +148,7 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
                           <th className="py-1">Head Circ.</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-stone-200/60 dark:divide-stone-700/60 font-mono text-[11px] text-stone-700 dark:text-stone-300">
+                      <tbody className="divide-y divide-stone-200/60 dark:divide-stone-700/60 font-mono text-[0.6875rem] text-stone-700 dark:text-stone-300">
                         {activeBabyMeasurements.map((m) => {
                           const exactAge = computeExactAgeFromBirth(activeProfile.dateOfEvent, m.date);
                           const exactMonths = exactAge ? exactAge.exactMonths : m.ageInMonths;
@@ -184,7 +184,7 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
-                        <tr className="border-b border-stone-200 dark:border-stone-700 text-[11px] text-stone-500 dark:text-stone-400 font-semibold">
+                        <tr className="border-b border-stone-200 dark:border-stone-700 text-[0.6875rem] text-stone-500 dark:text-stone-400 font-semibold">
                           <th className="py-1">Date</th>
                           <th className="py-1">GA</th>
                           <th className="py-1">EFW</th>
@@ -194,7 +194,7 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
                           <th className="py-1">FL</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-stone-200/60 dark:divide-stone-700/60 font-mono text-[11px] text-stone-700 dark:text-stone-300">
+                      <tbody className="divide-y divide-stone-200/60 dark:divide-stone-700/60 font-mono text-[0.6875rem] text-stone-700 dark:text-stone-300">
                         {activeFetalMeasurements.map((m) => (
                           <tr key={m.id} className="py-1">
                             <td className="py-1">{m.date}</td>
@@ -246,7 +246,7 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
                 <Download className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 <div>
                   <div className="text-xs font-semibold text-stone-900 dark:text-white">Download JSON Backup</div>
-                  <div className="text-[11px] text-stone-500 dark:text-stone-400">Save complete file to disk</div>
+                  <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">Save complete file to disk</div>
                 </div>
               </button>
 
@@ -263,7 +263,7 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
                   <div className="text-xs font-semibold text-stone-900 dark:text-white">
                     {copied ? 'Copied to Clipboard!' : 'Copy JSON to Clipboard'}
                   </div>
-                  <div className="text-[11px] text-stone-500 dark:text-stone-400">Paste into notes or text file</div>
+                  <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">Paste into notes or text file</div>
                 </div>
               </button>
             </div>
@@ -276,7 +276,7 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
               <label className="border-2 border-dashed border-stone-200 dark:border-stone-700 hover:border-stone-400 dark:hover:border-stone-500 rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer transition-colors bg-stone-50/30 dark:bg-stone-800/30">
                 <Upload className="w-5 h-5 text-stone-400 mb-1" />
                 <span className="text-xs font-medium text-stone-700 dark:text-stone-300">Click to choose JSON file</span>
-                <span className="text-[11px] text-stone-400">Supports Sprout & Bloom exports</span>
+                <span className="text-[0.6875rem] text-stone-400">Supports Sprout & Bloom exports</span>
                 <input
                   type="file"
                   accept=".json,application/json"

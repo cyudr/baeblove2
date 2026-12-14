@@ -258,7 +258,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
         {/* What helps right now */}
         <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 px-4 pt-3 pb-1 shadow-xs">
-          <h3 className="text-[15px] font-bold text-stone-900 dark:text-white pb-1">
+          <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white pb-1">
             {relation === 0 ? 'What helps right now' : `What helps at ${stop.label}`}
           </h3>
           {focus.map((row, i) => {
@@ -279,7 +279,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
                     {React.createElement((isFetal ? FETAL_ICONS : BABY_ICONS)[i] ?? Sparkles, { className: 'w-4 h-4' })}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[11px] font-bold text-stone-500 dark:text-stone-400">{row.tag}</span>
+                    <span className="block text-[0.6875rem] font-bold text-stone-500 dark:text-stone-400">{row.tag}</span>
                     <span className="block text-sm font-bold text-stone-900 dark:text-white leading-snug">{row.title}</span>
                   </span>
                   {hasMore && (
@@ -289,7 +289,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
                   )}
                 </button>
                 {isOpen && (
-                  <div className="pl-12 pb-3 space-y-1.5 text-[13px] leading-relaxed text-stone-600 dark:text-stone-300">
+                  <div className="pl-12 pb-3 space-y-1.5 text-[0.8125rem] leading-relaxed text-stone-600 dark:text-stone-300">
                     {row.desc && <p>{row.desc}</p>}
                     {row.more && <p className="text-stone-800 dark:text-stone-100">{row.more}</p>}
                     {row.popup && (
@@ -314,7 +314,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
             <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <h3 className="text-[15px] font-bold text-stone-900 dark:text-white">Milestones to watch</h3>
+                  <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Milestones to watch</h3>
                   <p className="text-xs text-stone-500 dark:text-stone-400">
                     CDC {bracket.label} checklist ·{' '}
                     <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
@@ -364,7 +364,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
                       >
                         {m.title}
                       </span>
-                      <span className="text-[11px] text-stone-500 dark:text-stone-400 shrink-0">
+                      <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400 shrink-0">
                         {SHORT_CATEGORY[m.category] ?? CATEGORY_METADATA[m.category]?.label}
                       </span>
                     </button>
@@ -377,7 +377,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
           {/* Recipes */}
           {showRecipes ? (
             <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-2.5">
-              <h3 className="text-[15px] font-bold text-stone-900 dark:text-white">
+              <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">
                 {isFetal ? 'Nourishing recipes for you' : 'First foods for this age'}
               </h3>
               <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none snap-x">
@@ -388,8 +388,8 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
                     onClick={() => setPopupType(isFetal ? 'fetal-rec-nutrition' : 'baby-rec-nutrition')}
                     className="snap-start shrink-0 w-52 min-h-24 p-3 rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 text-left flex flex-col gap-1.5 cursor-pointer hover:border-amber-400"
                   >
-                    <span className="text-[13px] font-bold leading-snug text-stone-900 dark:text-white">{r.title}</span>
-                    <span className="text-[11px] text-amber-900 dark:text-amber-300">
+                    <span className="text-[0.8125rem] font-bold leading-snug text-stone-900 dark:text-white">{r.title}</span>
+                    <span className="text-[0.6875rem] text-amber-900 dark:text-amber-300">
                       {r.stageBracket.replace(/\s*\(.*\)\s*$/, '')} · {r.prepTime}
                     </span>
                   </button>
@@ -407,7 +407,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
           {/* Wish card */}
           <section className="rounded-3xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 p-4 space-y-2.5">
             <p className="text-xs font-bold text-rose-700 dark:text-rose-300">A wish for {stop.label}</p>
-            <p className="text-[17px] leading-snug font-bold text-stone-900 dark:text-white">{prompt}</p>
+            <p className="text-[1.0625rem] leading-snug font-bold text-stone-900 dark:text-white">{prompt}</p>
             {stageWishes.map((note) => (
               <div key={note.id} className="bg-white dark:bg-stone-900 rounded-2xl p-3 space-y-1">
                 <p className="text-sm leading-relaxed text-stone-900 dark:text-stone-100 break-words">
@@ -426,14 +426,14 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
                           deleteLoveNote(note.id);
                           setPendingDeleteId(null);
                         }}
-                        className="h-8 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
+                        className="h-8 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[0.6875rem] font-bold cursor-pointer"
                       >
                         Delete
                       </button>
                       <button
                         type="button"
                         onClick={() => setPendingDeleteId(null)}
-                        className="h-8 px-2 rounded-lg text-[11px] font-semibold text-stone-500 cursor-pointer"
+                        className="h-8 px-2 rounded-lg text-[0.6875rem] font-semibold text-stone-500 cursor-pointer"
                       >
                         Cancel
                       </button>
@@ -455,7 +455,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
               type="button"
               onClick={() => onOpenLoveNoteModal(stop.label)}
               disabled={!activeProfile}
-              className="w-full h-12 rounded-2xl bg-rose-700 hover:bg-rose-800 disabled:opacity-50 text-white text-[15px] font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full h-12 rounded-2xl bg-rose-700 hover:bg-rose-800 disabled:opacity-50 text-white text-[0.9375rem] font-extrabold flex items-center justify-center gap-2 cursor-pointer"
             >
               <Heart className="w-4 h-4 fill-white" />
               Write a wish

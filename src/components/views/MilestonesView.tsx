@@ -104,7 +104,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
               }`}
             >
               <span className="text-sm font-bold">{b.months}m</span>
-              <span className="text-[10px] font-mono opacity-80">
+              <span className="text-[0.625rem] font-mono opacity-80">
                 {done}/{items.length}
                 {isNow ? ' · now' : ''}
               </span>
@@ -181,7 +181,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
                       >
                         {m.title}
                       </span>
-                      <span className="block text-[11px] text-stone-500 dark:text-stone-400">
+                      <span className="block text-[0.6875rem] text-stone-500 dark:text-stone-400">
                         {SHORT_CATEGORY[m.category]}
                         {record ? ` · ticked ${record.dateAchieved}` : ''}
                       </span>
@@ -192,7 +192,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
                   </button>
                 </div>
                 {isOpen && (
-                  <div className="pl-12 pb-3 space-y-1.5 text-[13px] leading-relaxed text-stone-600 dark:text-stone-300">
+                  <div className="pl-12 pb-3 space-y-1.5 text-[0.8125rem] leading-relaxed text-stone-600 dark:text-stone-300">
                     <p>{m.description}</p>
                     {m.tips && (
                       <p className="text-stone-800 dark:text-stone-100">
@@ -227,7 +227,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
       {/* Family milestones */}
       {customMilestones.length > 0 && (
         <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-1">
-          <h3 className="text-[15px] font-bold text-stone-900 dark:text-white pb-1">
+          <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white pb-1">
             Family milestones ({customMilestones.length})
           </h3>
           {customMilestones.map((m, i) => (
@@ -237,7 +237,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
             >
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-stone-900 dark:text-white break-words">{m.customTitle}</p>
-                <p className="text-[11px] text-stone-500 dark:text-stone-400">{m.dateAchieved}</p>
+                <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">{m.dateAchieved}</p>
                 {m.notes && <p className="text-xs text-stone-600 dark:text-stone-300 mt-0.5 break-words">{m.notes}</p>}
               </div>
               {pendingDeleteId === m.milestoneId ? (
@@ -247,7 +247,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
                     removeCompletedMilestone(m.milestoneId);
                     setPendingDeleteId(null);
                   }}
-                  className="h-8 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                  className="h-8 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[0.6875rem] font-bold shrink-0 cursor-pointer"
                 >
                   Confirm
                 </button>
@@ -289,7 +289,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
             </p>
             <ul className="space-y-1.5">
               {bracket.warningSigns.map((sign) => (
-                <li key={sign} className="flex items-start gap-2 text-[13px] text-rose-900 dark:text-rose-200">
+                <li key={sign} className="flex items-start gap-2 text-[0.8125rem] text-rose-900 dark:text-rose-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-rose-600 mt-2 shrink-0" />
                   <span>{sign}</span>
                 </li>

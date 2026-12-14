@@ -510,7 +510,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
             key={opt.value}
             type="button"
             onClick={() => setGranularity(opt.value)}
-            className={`px-2 py-1 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer ${
+            className={`px-2 py-1 text-[0.6875rem] font-semibold rounded-lg transition-colors cursor-pointer ${
               granularity === opt.value
                 ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
                 : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
@@ -528,7 +528,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
               key={String(opt.value)}
               type="button"
               onClick={() => setDailySpan(opt.value)}
-              className={`px-2 py-1 text-[11px] font-mono font-semibold rounded-lg transition-colors cursor-pointer ${
+              className={`px-2 py-1 text-[0.6875rem] font-mono font-semibold rounded-lg transition-colors cursor-pointer ${
                 dailySpan === opt.value
                   ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
                   : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
@@ -543,7 +543,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
               key={String(opt.value)}
               type="button"
               onClick={() => setWeeklySpan(opt.value)}
-              className={`px-2 py-1 text-[11px] font-mono font-semibold rounded-lg transition-colors cursor-pointer ${
+              className={`px-2 py-1 text-[0.6875rem] font-mono font-semibold rounded-lg transition-colors cursor-pointer ${
                 weeklySpan === opt.value
                   ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
                   : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
@@ -558,7 +558,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
               key={String(opt.value)}
               type="button"
               onClick={() => setMonthlySpan(opt.value)}
-              className={`px-2 py-1 text-[11px] font-mono font-semibold rounded-lg transition-colors cursor-pointer ${
+              className={`px-2 py-1 text-[0.6875rem] font-mono font-semibold rounded-lg transition-colors cursor-pointer ${
                 monthlySpan === opt.value
                   ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
                   : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
@@ -686,7 +686,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
       {/* Both panels stay mounted so each chart keeps measuring its width; only one shows */}
           <div className={metric === 'volume' ? 'min-w-0 flex flex-col gap-3' : 'hidden'}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-3 text-[11px] text-stone-500 dark:text-stone-400">
+              <div className="flex flex-wrap items-center gap-3 text-[0.6875rem] text-stone-500 dark:text-stone-400">
                 <span className="font-bold text-stone-800 dark:text-stone-200 text-xs">
                   Expression Volume Trend (mL)
                 </span>
@@ -748,7 +748,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                             x={volYAxisW - 6}
                             y={y + 3.5}
                             textAnchor="end"
-                            className="fill-stone-400 dark:fill-stone-500 text-[10px] font-mono tabular-nums"
+                            className="fill-stone-400 dark:fill-stone-500 text-[0.625rem] font-mono tabular-nums"
                           >
                             {formatCompactNumber(val, volScale.decimals)}
                           </text>
@@ -883,7 +883,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                                 x={cx}
                                 y={svgH - 8}
                                 textAnchor="middle"
-                                className={`text-[10px] font-mono ${
+                                className={`text-[0.625rem] font-mono ${
                                   isFocused
                                     ? 'fill-emerald-700 dark:fill-emerald-300 font-bold'
                                     : 'fill-stone-400 dark:fill-stone-500'
@@ -900,7 +900,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                 </div>
 
                 {/* Always-mounted fixed-height detail bar so clicking/hovering never resizes card */}
-                <div className="mt-2 h-9 px-3 rounded-xl bg-stone-50 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 flex items-center justify-between gap-3 text-[11px] tabular-nums overflow-x-auto whitespace-nowrap">
+                <div className="mt-2 h-9 px-3 rounded-xl bg-stone-50 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 flex items-center justify-between gap-3 text-[0.6875rem] tabular-nums overflow-x-auto whitespace-nowrap">
                   {activeVolBucket ? (
                     <>
                       <span className="font-bold text-stone-900 dark:text-white shrink-0">
@@ -933,7 +933,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
           </div>
           <div className={metric === 'duration' ? 'min-w-0 flex flex-col gap-3' : 'hidden'}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-3 text-[11px] text-stone-500 dark:text-stone-400">
+              <div className="flex items-center gap-3 text-[0.6875rem] text-stone-500 dark:text-stone-400">
                 <span className="font-bold text-stone-800 dark:text-stone-200 text-xs">
                   Session Duration Trend (min)
                 </span>
@@ -989,7 +989,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                             x={durYAxisW - 6}
                             y={y + 3.5}
                             textAnchor="end"
-                            className="fill-stone-400 dark:fill-stone-500 text-[10px] font-mono tabular-nums"
+                            className="fill-stone-400 dark:fill-stone-500 text-[0.625rem] font-mono tabular-nums"
                           >
                             {formatCompactNumber(val, durScale.decimals)}m
                           </text>
@@ -1107,7 +1107,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                                 x={cx}
                                 y={svgH - 8}
                                 textAnchor="middle"
-                                className={`text-[10px] font-mono ${
+                                className={`text-[0.625rem] font-mono ${
                                   isFocused
                                     ? 'fill-amber-700 dark:fill-amber-300 font-bold'
                                     : 'fill-stone-400 dark:fill-stone-500'
@@ -1124,7 +1124,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                 </div>
 
                 {/* Always-mounted fixed-height detail bar so clicking/hovering never resizes card */}
-                <div className="mt-2 h-9 px-3 rounded-xl bg-stone-50 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 flex items-center justify-between gap-3 text-[11px] tabular-nums overflow-x-auto whitespace-nowrap">
+                <div className="mt-2 h-9 px-3 rounded-xl bg-stone-50 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 flex items-center justify-between gap-3 text-[0.6875rem] tabular-nums overflow-x-auto whitespace-nowrap">
                   {activeDurBucket ? (
                     <>
                       <span className="font-bold text-stone-900 dark:text-white shrink-0">

@@ -95,7 +95,7 @@ export const RemarkTooltipCell: React.FC<RemarkTooltipCellProps> = ({
         aria-expanded={isOpen}
         aria-label={`View ${label.toLowerCase()}`}
         title={`Click to view ${label.toLowerCase()}`}
-        className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+        className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[0.6875rem] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
           isOpen
             ? 'bg-emerald-100 dark:bg-emerald-950/70 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
             : 'bg-stone-100/90 dark:bg-stone-800 border-stone-200/80 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-200/70 dark:hover:bg-stone-700 hover:text-stone-900 dark:hover:text-white'
@@ -123,7 +123,7 @@ export const RemarkTooltipCell: React.FC<RemarkTooltipCellProps> = ({
             className="rounded-2xl bg-stone-900 dark:bg-stone-800 text-stone-100 border border-stone-700 dark:border-stone-600 shadow-xl p-3 text-xs"
           >
             <div className="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-stone-700/80">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+              <span className="text-[0.625rem] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
                 <MessageSquareText className="w-3 h-3" />
                 <span>{label}</span>
               </span>

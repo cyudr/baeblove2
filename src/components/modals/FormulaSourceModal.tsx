@@ -442,7 +442,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                           <div>
                             <div className="flex items-center gap-2">
                               <h4 className="text-sm font-bold text-stone-900 dark:text-white">{f.name}</h4>
-                              <span className="text-[11px] text-stone-400 dark:text-stone-500">({f.year})</span>
+                              <span className="text-[0.6875rem] text-stone-400 dark:text-stone-500">({f.year})</span>
                             </div>
                             <span className="text-xs text-amber-900 dark:text-amber-400 font-medium block mt-0.5">
                               {f.source}
@@ -459,7 +459,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                           </div>
                         </div>
 
-                        <div className="mt-2.5 p-2.5 bg-stone-50 dark:bg-stone-800 rounded-xl font-mono text-[11px] text-stone-800 dark:text-stone-200 border border-stone-200/60 dark:border-stone-700/60 overflow-x-auto">
+                        <div className="mt-2.5 p-2.5 bg-stone-50 dark:bg-stone-800 rounded-xl font-mono text-[0.6875rem] text-stone-800 dark:text-stone-200 border border-stone-200/60 dark:border-stone-700/60 overflow-x-auto">
                           {f.equationDisplay}
                         </div>
 
@@ -467,7 +467,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                           {f.clinicalNotes}
                         </p>
 
-                        <div className="mt-2 pt-2 border-t border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 gap-1">
+                        <div className="mt-2 pt-2 border-t border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between text-[0.6875rem] text-stone-500 dark:text-stone-400 gap-1">
                           <span>
                             Requires: <strong>{f.requiredParameters.join(', ')}</strong>
                           </span>
@@ -487,14 +487,14 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                         Configure Custom Formula Coefficients
                       </h4>
                     </div>
-                    <span className="text-[11px] text-stone-500 dark:text-stone-400">
+                    <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                       Log10 Polynomial Model
                     </span>
                   </div>
 
                   <form onSubmit={handleSaveCustomFormula} className="space-y-3">
                     <div>
-                      <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                      <label className="block text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-300 mb-1">
                         Formula Name / Clinic Protocol
                       </label>
                       <input
@@ -507,7 +507,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                       <div>
-                        <label className="block text-[10px] text-stone-500 dark:text-stone-400 mb-0.5">
+                        <label className="block text-[0.625rem] text-stone-500 dark:text-stone-400 mb-0.5">
                           Base Intercept (a)
                         </label>
                         <input
@@ -519,7 +519,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] text-stone-500 dark:text-stone-400 mb-0.5">
+                        <label className="block text-[0.625rem] text-stone-500 dark:text-stone-400 mb-0.5">
                           AC Coeff (b)
                         </label>
                         <input
@@ -531,7 +531,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] text-stone-500 dark:text-stone-400 mb-0.5">
+                        <label className="block text-[0.625rem] text-stone-500 dark:text-stone-400 mb-0.5">
                           FL Coeff (c)
                         </label>
                         <input
@@ -543,7 +543,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] text-stone-500 dark:text-stone-400 mb-0.5">
+                        <label className="block text-[0.625rem] text-stone-500 dark:text-stone-400 mb-0.5">
                           HC Coeff (d)
                         </label>
                         <input
@@ -555,7 +555,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] text-stone-500 dark:text-stone-400 mb-0.5">
+                        <label className="block text-[0.625rem] text-stone-500 dark:text-stone-400 mb-0.5">
                           BPD Coeff (e)
                         </label>
                         <input
@@ -567,7 +567,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                         />
                       </div>
                       <div className="col-span-2">
-                        <label className="block text-[10px] text-stone-500 dark:text-stone-400 mb-0.5">
+                        <label className="block text-[0.625rem] text-stone-500 dark:text-stone-400 mb-0.5">
                           AC · FL Interaction (f)
                         </label>
                         <input
@@ -624,7 +624,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                         {gestationalMethod === 'naegele' && <Check className="w-3 h-3 stroke-[3]" />}
                       </div>
                     </div>
-                    <div className="mt-1.5 font-mono text-[11px] text-stone-700 dark:text-stone-300 bg-stone-50 dark:bg-stone-800 p-2 rounded-xl border border-stone-200/60 dark:border-stone-700/60">
+                    <div className="mt-1.5 font-mono text-[0.6875rem] text-stone-700 dark:text-stone-300 bg-stone-50 dark:bg-stone-800 p-2 rounded-xl border border-stone-200/60 dark:border-stone-700/60">
                       Gestational Age = Days since LMP = (Due Date − 280 Days)
                     </div>
                     <p className="text-xs text-stone-500 dark:text-stone-400 mt-1.5">
@@ -655,7 +655,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                         {gestationalMethod === 'mittendorf' && <Check className="w-3 h-3 stroke-[3]" />}
                       </div>
                     </div>
-                    <div className="mt-1.5 font-mono text-[11px] text-stone-700 dark:text-stone-300 bg-stone-50 dark:bg-stone-800 p-2 rounded-xl border border-stone-200/60 dark:border-stone-700/60">
+                    <div className="mt-1.5 font-mono text-[0.6875rem] text-stone-700 dark:text-stone-300 bg-stone-50 dark:bg-stone-800 p-2 rounded-xl border border-stone-200/60 dark:border-stone-700/60">
                       Primigravida Duration = LMP + 288 Days (41 weeks + 1 day)
                     </div>
                     <p className="text-xs text-stone-500 dark:text-stone-400 mt-1.5">
@@ -732,7 +732,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   <div>
-                    <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                    <label className="block text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-300 mb-1">
                       BPD (mm)
                     </label>
                     <input
@@ -743,7 +743,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                    <label className="block text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-300 mb-1">
                       HC (mm)
                     </label>
                     <input
@@ -754,7 +754,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                    <label className="block text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-300 mb-1">
                       AC (mm)
                     </label>
                     <input
@@ -765,7 +765,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                    <label className="block text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-300 mb-1">
                       FL (mm)
                     </label>
                     <input
@@ -780,7 +780,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                 <div className="overflow-x-auto rounded-2xl border border-stone-200 dark:border-stone-700">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="bg-stone-50 dark:bg-stone-800 border-b border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400 font-semibold text-[11px]">
+                      <tr className="bg-stone-50 dark:bg-stone-800 border-b border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400 font-semibold text-[0.6875rem]">
                         <th className="py-2.5 px-3">Formula Standard</th>
                         <th className="py-2.5 px-3">Estimated Weight</th>
                         <th className="py-2.5 px-3">Imperial Equivalent</th>
@@ -804,7 +804,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                         <td className="py-2 px-3 text-stone-600 dark:text-stone-400">
                           {testHadlock4 ? `${(testHadlock4.efwGrams * 0.035274).toFixed(1)} oz` : '—'}
                         </td>
-                        <td className="py-2 px-3 text-right font-sans text-[11px] text-amber-800 dark:text-amber-400">
+                        <td className="py-2 px-3 text-right font-sans text-[0.6875rem] text-amber-800 dark:text-amber-400">
                           {formulaSettings.fetalEfwFormula === 'hadlock4' ? 'Active' : ''}
                         </td>
                       </tr>
@@ -824,7 +824,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                         <td className="py-2 px-3 text-stone-600 dark:text-stone-400">
                           {testHadlock3 ? `${(testHadlock3.efwGrams * 0.035274).toFixed(1)} oz` : '—'}
                         </td>
-                        <td className="py-2 px-3 text-right font-sans text-[11px] text-amber-800 dark:text-amber-400">
+                        <td className="py-2 px-3 text-right font-sans text-[0.6875rem] text-amber-800 dark:text-amber-400">
                           {formulaSettings.fetalEfwFormula === 'hadlock3' ? 'Active' : ''}
                         </td>
                       </tr>
@@ -844,7 +844,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                         <td className="py-2 px-3 text-stone-600 dark:text-stone-400">
                           {testShepard ? `${(testShepard.efwGrams * 0.035274).toFixed(1)} oz` : '—'}
                         </td>
-                        <td className="py-2 px-3 text-right font-sans text-[11px] text-amber-800 dark:text-amber-400">
+                        <td className="py-2 px-3 text-right font-sans text-[0.6875rem] text-amber-800 dark:text-amber-400">
                           {formulaSettings.fetalEfwFormula === 'shepard' ? 'Active' : ''}
                         </td>
                       </tr>
@@ -866,7 +866,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                             ? `${(testIntergrowth.efwGrams * 0.035274).toFixed(1)} oz`
                             : '—'}
                         </td>
-                        <td className="py-2 px-3 text-right font-sans text-[11px] text-amber-800 dark:text-amber-400">
+                        <td className="py-2 px-3 text-right font-sans text-[0.6875rem] text-amber-800 dark:text-amber-400">
                           {formulaSettings.fetalEfwFormula === 'intergrowth21' ? 'Active' : ''}
                         </td>
                       </tr>
@@ -931,7 +931,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                   <p>
                     The WHO Multicentre Growth Reference Study (MGRS) assessed 8,440 healthy breastfed infants and toddlers across six diverse countries (Brazil, Ghana, India, Norway, Oman, USA) raised in optimal socio-environmental conditions.
                   </p>
-                  <div className="font-mono text-[11px] p-2.5 bg-white dark:bg-stone-800 rounded-xl border border-emerald-200 dark:border-stone-700 text-emerald-950 dark:text-emerald-300 space-y-1">
+                  <div className="font-mono text-[0.6875rem] p-2.5 bg-white dark:bg-stone-800 rounded-xl border border-emerald-200 dark:border-stone-700 text-emerald-950 dark:text-emerald-300 space-y-1">
                     <div>Z-Score (L ≠ 0): Z = [ (X / M)^L − 1 ] / (L · S)</div>
                     <div>Z-Score (L = 0): Z = ln(X / M) / S</div>
                     <div>Percentile: P = Φ(Z) × 100  (Standard Normal CDF)</div>
@@ -957,7 +957,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     <h4 className="text-sm font-bold text-indigo-950 dark:text-indigo-200">
                       Conditional Weight Projection &amp; ±1 SE Zone (Cole, 1995)
                     </h4>
-                    <span className="text-[11px] font-medium text-indigo-800 dark:text-indigo-300">
+                    <span className="text-[0.6875rem] font-medium text-indigo-800 dark:text-indigo-300">
                       Arch Dis Child 1995;73(1):8–16
                     </span>
                   </div>
@@ -971,7 +971,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     </strong>{' '}
                     in WHO 2006 LMS Z-space), coupled with the inverse WHO 2006 LMS Box-Cox curve to smooth day-to-day scale fluctuations and capture natural infant growth deceleration.
                   </p>
-                  <div className="font-mono text-[11px] p-2.5 bg-white dark:bg-stone-800 rounded-xl border border-indigo-200/70 dark:border-stone-700 text-indigo-950 dark:text-indigo-200 space-y-1">
+                  <div className="font-mono text-[0.6875rem] p-2.5 bg-white dark:bg-stone-800 rounded-xl border border-indigo-200/70 dark:border-stone-700 text-indigo-950 dark:text-indigo-200 space-y-1">
                     <div>
                       z_smooth(t₁) ={' '}
                       {activeGrowthFormulaConfig.growthSmooth === 'loess'
@@ -1003,7 +1003,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                         <Sliders className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                         <span>Growth Smoothing &amp; Velocity Parameters</span>
                       </h5>
-                      <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                      <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-0.5">
                         Synced to Supabase <code className="font-mono">appConfig</code> (
                         <code className="font-mono">growthSmooth</code>,{' '}
                         <code className="font-mono">growthDays</code>,{' '}
@@ -1014,7 +1014,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                       type="button"
                       onClick={() => void handleResetGrowthFormula()}
                       disabled={isSavingGrowthFormula}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-stone-600 dark:text-stone-300 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>Reset</span>
@@ -1025,7 +1025,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     <div>
                       <label
                         htmlFor="growth-smooth-method"
-                        className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                        className="block text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-300 mb-1"
                       >
                         Smoothing Method
                       </label>
@@ -1048,7 +1048,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     <div>
                       <label
                         htmlFor="growth-smooth-days"
-                        className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                        className="block text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-300 mb-1"
                       >
                         Smoothing Window (days)
                       </label>
@@ -1066,7 +1066,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     <div>
                       <label
                         htmlFor="velocity-lookback-days"
-                        className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                        className="block text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-300 mb-1"
                       >
                         Velocity Lookback (days)
                       </label>
@@ -1083,7 +1083,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <span className="text-[11px] text-stone-500 dark:text-stone-400">
+                    <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                       {
                         GROWTH_SMOOTHING_OPTIONS.find((o) => o.id === growthSmoothInput)
                           ?.description
@@ -1101,7 +1101,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
 
                   {growthFormulaFeedback && (
                     <div
-                      className={`px-3 py-1.5 rounded-xl text-[11px] font-medium ${
+                      className={`px-3 py-1.5 rounded-xl text-[0.6875rem] font-medium ${
                         growthFormulaFeedback.type === 'success'
                           ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
                           : 'bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
@@ -1132,11 +1132,11 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     <h4 className="text-sm font-bold text-stone-900 dark:text-white">
                       Weight-Based Daily Milk Intake Target
                     </h4>
-                    <span className="text-[11px] font-mono text-emerald-800 dark:text-emerald-300">
+                    <span className="text-[0.6875rem] font-mono text-emerald-800 dark:text-emerald-300">
                       Default: {DEFAULT_MILK_FORMULA.minMlPerKg}–{DEFAULT_MILK_FORMULA.maxMlPerKg} mL/kg/day
                     </span>
                   </div>
-                  <div className="font-mono text-[11px] p-2.5 bg-white dark:bg-stone-800 rounded-xl border border-stone-200/70 dark:border-stone-700 space-y-1 text-stone-800 dark:text-stone-200">
+                  <div className="font-mono text-[0.6875rem] p-2.5 bg-white dark:bg-stone-800 rounded-xl border border-stone-200/70 dark:border-stone-700 space-y-1 text-stone-800 dark:text-stone-200">
                     <div>Eligibility = Day {MIN_MILK_TARGET_AGE_DAYS} onwards</div>
                     <div>
                       Weight Basis = Smoothed Weight (
@@ -1162,11 +1162,11 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     <h4 className="text-sm font-bold text-stone-900 dark:text-white">
                       Infant Weight Gain Velocity
                     </h4>
-                    <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
+                    <span className="text-[0.6875rem] font-mono text-emerald-700 dark:text-emerald-400">
                       Lookback: {activeGrowthFormulaConfig.velocityDays} days
                     </span>
                   </div>
-                  <div className="font-mono text-[11px] p-2.5 bg-stone-50 dark:bg-stone-800 rounded-xl border border-stone-200/70 dark:border-stone-700 text-stone-800 dark:text-stone-200">
+                  <div className="font-mono text-[0.6875rem] p-2.5 bg-stone-50 dark:bg-stone-800 rounded-xl border border-stone-200/70 dark:border-stone-700 text-stone-800 dark:text-stone-200">
                     Velocity (g/day) = [ (Latest Weight kg − Weight {activeGrowthFormulaConfig.velocityDays}d Prior kg) × 1000 ] ÷ Days Elapsed
                   </div>
                   <p className="text-stone-600 dark:text-stone-400">
@@ -1179,7 +1179,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                   <h4 className="text-sm font-bold text-stone-900 dark:text-white">
                     Pediatric Body Temperature Bands
                   </h4>
-                  <div className="font-mono text-[11px] p-2.5 bg-stone-50 dark:bg-stone-800 rounded-xl border border-stone-200/70 dark:border-stone-700 space-y-1 text-stone-800 dark:text-stone-200">
+                  <div className="font-mono text-[0.6875rem] p-2.5 bg-stone-50 dark:bg-stone-800 rounded-xl border border-stone-200/70 dark:border-stone-700 space-y-1 text-stone-800 dark:text-stone-200">
                     <div>°F = (°C × 9 / 5) + 32</div>
                     <div>
                       Low: &lt; {APP_CONFIG.clinical.temperatureC.lowMaxExclusive.toFixed(1)}°C · Normal:{' '}
@@ -1209,7 +1209,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
 
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                   <div>
-                    <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                    <label className="block text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-300 mb-1">
                       Age (months)
                     </label>
                     <input
@@ -1223,7 +1223,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                    <label className="block text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-300 mb-1">
                       Sex
                     </label>
                     <select
@@ -1236,7 +1236,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                    <label className="block text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-300 mb-1">
                       Weight (kg)
                     </label>
                     <input
@@ -1249,7 +1249,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                    <label className="block text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-300 mb-1">
                       Length (cm)
                     </label>
                     <input
@@ -1262,7 +1262,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                    <label className="block text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-300 mb-1">
                       Head Circ. (cm)
                     </label>
                     <input
@@ -1280,7 +1280,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                 <div className="overflow-x-auto rounded-2xl border border-stone-200 dark:border-stone-700">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="bg-stone-50 dark:bg-stone-800 border-b border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400 font-semibold text-[11px]">
+                      <tr className="bg-stone-50 dark:bg-stone-800 border-b border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400 font-semibold text-[0.6875rem]">
                         <th className="py-2.5 px-3">Metric</th>
                         <th className="py-2.5 px-3">WHO Median (50th)</th>
                         <th className="py-2.5 px-3">Expected (15th–85th)</th>

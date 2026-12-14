@@ -951,7 +951,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 <div
-                  className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${
+                  className={`flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-wide ${
                     nextFeedRecommendation?.isDue
                       ? 'text-amber-700 dark:text-amber-300'
                       : 'text-sky-700 dark:text-sky-300'
@@ -1024,7 +1024,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           {(nextFeedRecommendation || lastDiaperSummary) && (
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700/70 px-3 py-2.5 min-w-0">
-                <div className="text-[10px] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                <div className="text-[0.625rem] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
                   Last feed
                 </div>
                 {nextFeedRecommendation ? (
@@ -1034,7 +1034,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                         ? nextFeedRecommendation.lastFeedTime
                         : `${nextFeedRecommendation.lastFeedDate.slice(5)} ${nextFeedRecommendation.lastFeedTime}`}
                     </div>
-                    <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
+                    <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums">
                       {nextFeedRecommendation.lastFeedMl > 0
                         ? `${nextFeedRecommendation.lastFeedMl} mL`
                         : nextFeedRecommendation.lastFeedDurationMin > 0
@@ -1049,7 +1049,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 )}
               </div>
               <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700/70 px-3 py-2.5 min-w-0">
-                <div className="text-[10px] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                <div className="text-[0.625rem] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
                   Last diaper
                 </div>
                 {lastDiaperSummary ? (
@@ -1059,7 +1059,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                         ? lastDiaperSummary.lastDiaperTime
                         : `${lastDiaperSummary.lastDiaperDate.slice(5)} ${lastDiaperSummary.lastDiaperTime}`}
                     </div>
-                    <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums flex flex-wrap items-center gap-x-1">
+                    <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums flex flex-wrap items-center gap-x-1">
                       {lastDiaperSummary.diaperLabel && (
                         <span className={`font-semibold ${getDiaperBadgeClass(lastDiaperSummary.rawDiaper)}`}>
                           {lastDiaperSummary.diaperLabel}
@@ -1097,7 +1097,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               key={btn.mode}
               type="button"
               onClick={() => openLogSheet(btn.mode)}
-              className={`h-[72px] rounded-2xl flex flex-col items-center justify-center gap-1 text-sm font-bold text-white shadow-xs transition-colors cursor-pointer ${btn.className}`}
+              className={`h-[4.5rem] rounded-2xl flex flex-col items-center justify-center gap-1 text-sm font-bold text-white shadow-xs transition-colors cursor-pointer ${btn.className}`}
             >
               <Plus className="w-5 h-5" />
               {btn.label}
@@ -1170,7 +1170,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             )}
 
             <div className="grid grid-cols-2 gap-2">
-              <label className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+              <label className="min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                 Date
                 <input
                   type="date"
@@ -1179,7 +1179,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   className="mt-1 w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
                 />
               </label>
-              <label className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+              <label className="min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                 Time
                 <input
                   type="time"
@@ -1191,7 +1191,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             </div>
 
             <div>
-              <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">Caregiver</div>
+              <div className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">Caregiver</div>
               <CaregiverChips value={loggedBy} onChange={setLoggedBy} />
             </div>
 
@@ -1205,7 +1205,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     ] as const
                   ).map((f) => (
                     <div key={f.key} className="min-w-0">
-                      <div className={`text-[11px] font-bold mb-1 ${f.color}`}>{f.label} (mL)</div>
+                      <div className={`text-[0.6875rem] font-bold mb-1 ${f.color}`}>{f.label} (mL)</div>
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
@@ -1254,7 +1254,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <label className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                  <label className="min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                     Duration (min)
                     <input
                       type="number"
@@ -1267,7 +1267,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                       className="mt-1 w-full min-w-0 px-3 h-10 text-sm font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
                     />
                   </label>
-                  <div className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                  <div className="min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                     Method
                     <div className="mt-1">
                       <FeedingMethodSelect
@@ -1303,13 +1303,13 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   ))}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                  <div className="min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                     Load
                     <div className="mt-1">
                       <DiaperLoadControl value={diaperLoad} onChange={setDiaperLoad} />
                     </div>
                   </div>
-                  <div className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                  <div className="min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                     Stool
                     <div className="mt-1">
                       <StoolSelect value={stool} onChange={setStool} />
@@ -1317,7 +1317,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   </div>
                 </div>
                 {diaper && !DIAPER_PRESETS.includes(diaper as (typeof DIAPER_PRESETS)[number]) && (
-                  <div className="text-[11px] text-stone-500 dark:text-stone-400">Diaper: {diaper}</div>
+                  <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">Diaper: {diaper}</div>
                 )}
               </div>
             )}
@@ -1353,7 +1353,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 <button
                   type="button"
                   onClick={() => requestEditRoutine(dateTimeCollision.existing)}
-                  className="px-2.5 py-1 text-[11px] font-bold bg-white dark:bg-stone-900 border border-current/25 rounded-lg hover:opacity-85 transition-opacity cursor-pointer shrink-0"
+                  className="px-2.5 py-1 text-[0.6875rem] font-bold bg-white dark:bg-stone-900 border border-current/25 rounded-lg hover:opacity-85 transition-opacity cursor-pointer shrink-0"
                 >
                   Edit Existing
                 </button>
@@ -1389,7 +1389,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         milkSuggestionSlot={
           activeProfile?.type !== 'fetal' ? (
             <div className="flex items-start justify-between gap-2 mt-2">
-              <p className="text-[11px] text-stone-500 dark:text-stone-400 min-w-0 flex-1">
+              <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 min-w-0 flex-1">
                 <span className="block">
                   Weight basis
                   {currentWeightKg !== null &&
@@ -1408,7 +1408,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                       </strong>
                     </span>
                     {currentWeightInfo.smoothingLabel && (
-                      <span className="block text-[10px] font-mono font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
+                      <span className="block text-[0.625rem] font-mono font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
                         {currentWeightInfo.smoothingLabel}: {UnitConverter.formatKgValue(currentWeightKg)} kg
                       </span>
                     )}
@@ -1454,7 +1454,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
             <div className="px-4 pt-4 pb-3 flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[15px] font-bold text-stone-900 dark:text-white">History</h3>
+                <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">History</h3>
                 {availableLoggers.length > 1 && (
                   <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs">
                     <Filter className="w-3.5 h-3.5 text-stone-400" />
@@ -1532,11 +1532,11 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                       />
                       <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                         <div className="flex flex-wrap items-baseline gap-x-1.5">
-                          <span className="font-mono text-[13px] font-bold text-stone-900 dark:text-white">{recordDateStr}</span>
+                          <span className="font-mono text-[0.8125rem] font-bold text-stone-900 dark:text-white">{recordDateStr}</span>
                           {row.time && (
-                            <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">{row.time.slice(0, 5)}</span>
+                            <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">{row.time.slice(0, 5)}</span>
                           )}
-                          {ageLabel && <span className="text-[11px] text-emerald-800 dark:text-emerald-300 font-semibold">{ageLabel}</span>}
+                          {ageLabel && <span className="text-[0.6875rem] text-emerald-800 dark:text-emerald-300 font-semibold">{ageLabel}</span>}
                         </div>
                         <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
                           <span className="truncate">{subParts.join(' · ')}</span>
@@ -1548,12 +1548,12 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                           {totalMl > 0 ? `${totalMl} mL` : row.diaper ? '' : '—'}
                         </span>
                         {totalMl > 0 && (
-                          <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">
+                          <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">
                             {[ebm > 0 ? `EBM ${ebm}` : null, formula > 0 ? `F ${formula}` : null].filter(Boolean).join(' · ')}
                           </span>
                         )}
                         {(row.diaper || row.stool) && (
-                          <span className="inline-flex items-center gap-1 text-[11px]">
+                          <span className="inline-flex items-center gap-1 text-[0.6875rem]">
                             {row.diaper && (
                               <span className={`font-semibold ${getDiaperBadgeClass(row.diaper)}`}>{row.diaper}</span>
                             )}
@@ -1585,7 +1585,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                               setPendingDeleteId(null);
                               void removeRoutineRecord(row.id);
                             }}
-                            className="px-2 py-1 text-[10px] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
+                            className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
                           >
                             Confirm
                           </button>
@@ -1648,7 +1648,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   >
                     Milk Intake Formula &amp; Configuration
                   </h3>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                  <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                     Calculated automatically from baby&apos;s current weight · Applies from Day {MIN_MILK_TARGET_AGE_DAYS} onwards
                   </p>
                 </div>
@@ -1668,7 +1668,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               {/* Current Baby Weight Basis */}
               <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200/80 dark:border-stone-700/70 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="text-[10px] uppercase tracking-wider font-semibold text-stone-500 dark:text-stone-400">
+                  <div className="text-[0.625rem] uppercase tracking-wider font-semibold text-stone-500 dark:text-stone-400">
                     Current Baby Weight Basis
                   </div>
                   <div className="text-sm font-bold text-stone-900 dark:text-white mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -1678,7 +1678,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                           {UnitConverter.formatKgValue(currentWeightInfo.rawWeightKg ?? currentWeightKg)} kg
                         </span>
                         {currentWeightInfo.smoothingLabel && (
-                          <span className="text-[10px] font-mono font-semibold text-amber-700 dark:text-amber-400">
+                          <span className="text-[0.625rem] font-mono font-semibold text-amber-700 dark:text-amber-400">
                             {currentWeightInfo.smoothingLabel}: {UnitConverter.formatKgValue(currentWeightKg)} kg
                           </span>
                         )}
@@ -1691,7 +1691,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   </div>
                 </div>
                 {(currentWeightInfo.date || currentWeightInfo.sourceLabel) && (
-                  <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400">
+                  <span className="text-[0.6875rem] font-medium text-stone-500 dark:text-stone-400">
                     {currentWeightInfo.date ?? currentWeightInfo.sourceLabel}
                   </span>
                 )}
@@ -1700,7 +1700,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               {/* Editable Configuration Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Min Rate <span className="font-mono text-stone-400">(x, mL/kg/day)</span>
                   </label>
                   <input
@@ -1714,7 +1714,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Max Rate <span className="font-mono text-stone-400">(y, mL/kg/day)</span>
                   </label>
                   <input
@@ -1729,10 +1729,10 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                    <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                       Feeds / Day
                     </label>
-                    <span className="text-[10px] font-mono text-stone-400">
+                    <span className="text-[0.625rem] font-mono text-stone-400">
                       ~{(24 / milkFormulaConfig.feedsPerDay).toFixed(1)}h apart
                     </span>
                   </div>
@@ -1752,7 +1752,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                         onClick={() =>
                           setFeedsPerDayInput(String(routineInsights.todayBucket.feedCount))
                         }
-                        className="mt-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                        className="mt-1.5 text-[0.6875rem] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                       >
                         Use {routineInsights.activeDateLabel.toLowerCase()}&apos;s{' '}
                         {routineInsights.todayBucket.feedCount} feeds
@@ -1762,10 +1762,10 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                    <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                       Target in Range <span className="font-mono text-stone-400">(z%)</span>
                     </label>
-                    <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
+                    <span className="text-[0.625rem] font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
                       {routineInsights.effectiveTargetMlPerKg} mL/kg
                     </span>
                   </div>
@@ -1796,7 +1796,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 <div className="font-bold text-emerald-950 dark:text-emerald-200">
                   Formula Breakdown
                 </div>
-                <div className="space-y-1.5 font-mono text-[11px] text-stone-700 dark:text-stone-300">
+                <div className="space-y-1.5 font-mono text-[0.6875rem] text-stone-700 dark:text-stone-300">
                   <div className="flex flex-wrap justify-between gap-2">
                     <span>Daily Min = Weight × x</span>
                     <span className="font-bold text-stone-900 dark:text-white">
@@ -1843,7 +1843,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 routineInsights.targetMaxMl !== null && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="rounded-2xl border border-stone-200 dark:border-stone-800 p-3 space-y-2">
-                      <div className="flex items-center justify-between text-[11px] font-bold text-stone-700 dark:text-stone-200">
+                      <div className="flex items-center justify-between text-[0.6875rem] font-bold text-stone-700 dark:text-stone-200">
                         <span>Per Feed ({milkFormulaConfig.targetRangePct}%)</span>
                         <span className="font-mono text-emerald-700 dark:text-emerald-400">
                           {routineInsights.recommendedFeedMl} mL
@@ -1859,14 +1859,14 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                           style={{ left: `${milkFormulaConfig.targetRangePct}%` }}
                         />
                       </div>
-                      <div className="flex justify-between text-[10px] font-mono text-stone-500 dark:text-stone-400">
+                      <div className="flex justify-between text-[0.625rem] font-mono text-stone-500 dark:text-stone-400">
                         <span>Min {routineInsights.perFeedMinMl} mL</span>
                         <span>Max {routineInsights.perFeedMaxMl} mL</span>
                       </div>
                     </div>
 
                     <div className="rounded-2xl border border-stone-200 dark:border-stone-800 p-3 space-y-2">
-                      <div className="flex items-center justify-between text-[11px] font-bold text-stone-700 dark:text-stone-200">
+                      <div className="flex items-center justify-between text-[0.6875rem] font-bold text-stone-700 dark:text-stone-200">
                         <span>Per Day ({milkFormulaConfig.targetRangePct}%)</span>
                         <span className="font-mono text-stone-900 dark:text-white">
                           {routineInsights.estimatedTargetMl} mL
@@ -1882,7 +1882,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                           style={{ left: `${milkFormulaConfig.targetRangePct}%` }}
                         />
                       </div>
-                      <div className="flex justify-between text-[10px] font-mono text-stone-500 dark:text-stone-400">
+                      <div className="flex justify-between text-[0.625rem] font-mono text-stone-500 dark:text-stone-400">
                         <span>Min {routineInsights.targetMinMl} mL</span>
                         <span>Max {routineInsights.targetMaxMl} mL</span>
                       </div>

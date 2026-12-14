@@ -1267,7 +1267,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
         {showSettings && (
           <div className="flex flex-col gap-2.5 p-3 rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/70 dark:border-stone-700/60">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">Age axis</span>
+              <span className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">Age axis</span>
               <div className="inline-flex p-0.5 bg-stone-100 dark:bg-stone-800 rounded-xl border border-stone-200/60 dark:border-stone-700/60">
                 {(
                   [
@@ -1315,7 +1315,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                 </button>
               )}
             </div>
-            <p className="text-[11px] text-stone-500 dark:text-stone-400">
+            <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
               Age calculated from birthday ({profile.dateOfEvent}) against WHO Multicentre child growth references.
             </p>
           </div>
@@ -1384,7 +1384,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
 
       {/* Static-Height Scrubber / Latest measurement summary strip (zero layout shift) */}
       <div
-        className={`mt-3 ${hasFittedRow ? 'h-[98px]' : 'h-[76px]'} px-3.5 py-2 rounded-xl flex flex-col justify-between border text-xs overflow-hidden transition-colors ${
+        className={`mt-3 ${hasFittedRow ? 'h-[6.125rem]' : 'h-[4.75rem]'} px-3.5 py-2 rounded-xl flex flex-col justify-between border text-xs overflow-hidden transition-colors ${
           hoveredPoint || scrubberState
             ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-stone-800 dark:text-stone-200'
             : 'bg-stone-50 dark:bg-stone-800/60 border-stone-200/60 dark:border-stone-700/60 text-stone-700 dark:text-stone-300'
@@ -1393,7 +1393,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
         {hoveredPoint ? (
           <>
             {/* Row 1: Selected Point Age + Latest reset */}
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               <span className="font-bold text-emerald-950 dark:text-emerald-200 truncate">
                 Measured Age: {hoveredPoint.ageLabel}
               </span>
@@ -1404,7 +1404,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                     setScrubberState(null);
                     setHoveredPoint(null);
                   }}
-                  className="text-[10px] font-semibold text-emerald-800 dark:text-emerald-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                  className="text-[0.625rem] font-semibold text-emerald-800 dark:text-emerald-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Latest
                 </button>
@@ -1412,29 +1412,29 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
             </div>
 
             {/* Row 2: Logged value & Date */}
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap shrink-0">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap shrink-0">
                 Logged: {displayValue(hoveredPoint.value)} ({hoveredPoint.percentile}%)
               </span>
-              <span className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
+              <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                 {hoveredPoint.date}
               </span>
             </div>
 
             {/* Row 3: Fitted (smoothing/LOESS) value on its own row */}
             {hasFittedRow && weightProjection && (
-              <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+              <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
                 {hoveredMovingAvg ? (
                   <>
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
                       {weightProjection.smoothingBadgeLabel}: {displayValue(hoveredMovingAvg.val)} ({hoveredMovingAvg.percentile}%)
                     </span>
-                    <span className="text-[10px] font-mono tabular-nums text-amber-800/80 dark:text-amber-300/80 shrink-0 whitespace-nowrap">
+                    <span className="text-[0.625rem] font-mono tabular-nums text-amber-800/80 dark:text-amber-300/80 shrink-0 whitespace-nowrap">
                       Z: {hoveredMovingAvg.zScore > 0 ? `+${hoveredMovingAvg.zScore}` : hoveredMovingAvg.zScore}
                     </span>
                   </>
                 ) : (
-                  <span className="text-[10px] text-stone-500 dark:text-stone-400 truncate">
+                  <span className="text-[0.625rem] text-stone-500 dark:text-stone-400 truncate">
                     {weightProjection.smoothingBadgeLabel}: —
                   </span>
                 )}
@@ -1442,7 +1442,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
             )}
 
             {/* Row 4: Percentile & Z-score */}
-            <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
+            <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
               <span className="shrink-0">
                 {hoveredPoint.percentile}th %ile
               </span>
@@ -1455,12 +1455,12 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
         ) : scrubberState ? (
           <>
             {/* Row 1: Inspecting Age + Latest reset */}
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               <span className="font-bold text-emerald-950 dark:text-emerald-200 truncate">
                 Inspecting Age: {scrubberAgeLabel}
               </span>
               {scrubberState.projected?.date && !scrubberState.nearestMeasurement && (
-                <span className="ml-auto text-[10px] font-mono tabular-nums text-indigo-700 dark:text-indigo-300 shrink-0 whitespace-nowrap">
+                <span className="ml-auto text-[0.625rem] font-mono tabular-nums text-indigo-700 dark:text-indigo-300 shrink-0 whitespace-nowrap">
                   {scrubberState.projected.date}
                 </span>
               )}
@@ -1471,7 +1471,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                     setScrubberState(null);
                     setHoveredPoint(null);
                   }}
-                  className="text-[10px] font-semibold text-emerald-800 dark:text-emerald-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                  className="text-[0.625rem] font-semibold text-emerald-800 dark:text-emerald-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Latest
                 </button>
@@ -1479,27 +1479,27 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
             </div>
 
             {/* Row 2: Logged measurement (or Projection when no fitted row) */}
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               {scrubberState.nearestMeasurement ? (
                 <>
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap shrink-0">
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap shrink-0">
                     Logged: {displayValue(scrubberState.nearestMeasurement.val)} ({scrubberState.nearestMeasurement.percentile}%)
                   </span>
-                  <span className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
+                  <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                     {scrubberState.nearestMeasurement.date}
                   </span>
                 </>
               ) : !hasFittedRow && scrubberState.projected ? (
                 <>
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-indigo-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-indigo-600 text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
                     Projected: {displayValue(scrubberState.projected.val)} ({scrubberState.projected.percentile}%)
                   </span>
-                  <span className="text-[10px] font-mono tabular-nums text-indigo-700 dark:text-indigo-300 shrink-0 whitespace-nowrap">
+                  <span className="text-[0.625rem] font-mono tabular-nums text-indigo-700 dark:text-indigo-300 shrink-0 whitespace-nowrap">
                     ±SE: {displayValue(scrubberState.projected.low)}–{displayValue(scrubberState.projected.high)}
                   </span>
                 </>
               ) : (
-                <span className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
+                <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400 truncate">
                   Logged: —
                 </span>
               )}
@@ -1507,27 +1507,27 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
 
             {/* Row 3: Fitted (smoothing/LOESS) or Projected on its own row */}
             {hasFittedRow && weightProjection && (
-              <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+              <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
                 {scrubberState.movingAverage ? (
                   <>
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
                       {weightProjection.smoothingBadgeLabel}: {displayValue(scrubberState.movingAverage.val)} ({scrubberState.movingAverage.percentile}%)
                     </span>
-                    <span className="text-[10px] font-mono tabular-nums text-amber-800/80 dark:text-amber-300/80 shrink-0 whitespace-nowrap">
+                    <span className="text-[0.625rem] font-mono tabular-nums text-amber-800/80 dark:text-amber-300/80 shrink-0 whitespace-nowrap">
                       Z: {scrubberState.movingAverage.zScore > 0 ? `+${scrubberState.movingAverage.zScore}` : scrubberState.movingAverage.zScore}
                     </span>
                   </>
                 ) : scrubberState.projected ? (
                   <>
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-indigo-600 text-white font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-indigo-600 text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
                       Projected: {displayValue(scrubberState.projected.val)} ({scrubberState.projected.percentile}%)
                     </span>
-                    <span className="text-[10px] font-mono tabular-nums text-indigo-700 dark:text-indigo-300 shrink-0 whitespace-nowrap">
+                    <span className="text-[0.625rem] font-mono tabular-nums text-indigo-700 dark:text-indigo-300 shrink-0 whitespace-nowrap">
                       ±SE: {displayValue(scrubberState.projected.low)}–{displayValue(scrubberState.projected.high)}
                     </span>
                   </>
                 ) : (
-                  <span className="text-[10px] text-stone-500 dark:text-stone-400 truncate">
+                  <span className="text-[0.625rem] text-stone-500 dark:text-stone-400 truncate">
                     {weightProjection.smoothingBadgeLabel}: —
                   </span>
                 )}
@@ -1535,7 +1535,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
             )}
 
             {/* Row 4: Median & Band */}
-            <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums">
+            <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums">
               <span className="shrink-0">
                 <span className="font-sans text-stone-600 dark:text-stone-400">Median: </span>
                 <strong className="text-stone-900 dark:text-white">{displayValue(scrubberState.p50)}</strong>
@@ -1550,22 +1550,22 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
         ) : latest ? (
           <>
             {/* Row 1: Age & interaction hint */}
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
-              <span className="truncate text-[11px]">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
+              <span className="truncate text-[0.6875rem]">
                 Age: <strong className="text-stone-900 dark:text-white">{latest.ageLabel}</strong>
               </span>
-              <span className="hidden sm:inline text-[10px] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">
+              <span className="hidden sm:inline text-[0.625rem] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">
                 Pinch to zoom · Hover or touch to inspect
               </span>
             </div>
 
             {/* Row 2: Latest logged value & Percentile */}
-            <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
+            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               <span className="inline-flex items-center gap-1 font-bold text-stone-900 dark:text-white whitespace-nowrap shrink-0">
                 <span>Latest:</span>
                 <span className="font-mono tabular-nums">{displayValue(latest.val)}</span>
               </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-400 shrink-0 whitespace-nowrap">
+              <span className="inline-flex items-center gap-1 text-[0.6875rem] font-bold text-emerald-800 dark:text-emerald-400 shrink-0 whitespace-nowrap">
                 <TrendingUp className="w-3.5 h-3.5" />
                 <span>{latest.percentile}th %ile</span>
               </span>
@@ -1573,11 +1573,11 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
 
             {/* Row 3: Fitted (smoothing/LOESS) value on its own row */}
             {hasFittedRow && weightProjection && latestFittedMeta && (
-              <div className="h-[18px] flex items-center justify-between gap-2 min-w-0 leading-none">
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[10px] font-mono tabular-nums whitespace-nowrap truncate">
+              <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
                   {weightProjection.smoothingBadgeLabel}: {displayValue(latestFittedMeta.val)}
                 </span>
-                <span className="text-[10px] font-mono tabular-nums text-amber-800/80 dark:text-amber-300/80 shrink-0 whitespace-nowrap">
+                <span className="text-[0.625rem] font-mono tabular-nums text-amber-800/80 dark:text-amber-300/80 shrink-0 whitespace-nowrap">
                   {latestFittedMeta.percentile}th %ile
                   {latestFittedMeta.zScore !== undefined
                     ? ` · Z: ${latestFittedMeta.zScore > 0 ? `+${latestFittedMeta.zScore}` : latestFittedMeta.zScore}`
@@ -1587,7 +1587,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
             )}
 
             {/* Row 4: Date & Z-score */}
-            <div className="h-[18px] flex items-center gap-2 min-w-0 text-[11px] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
+            <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
               <span className="truncate">Date: {latest.date}</span>
               <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">|</span>
               <span className="shrink-0">
@@ -1597,13 +1597,13 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
           </>
         ) : (
           <>
-            <div className="min-h-[18px] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-tight break-words">
+            <div className="min-h-[1.125rem] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-tight break-words">
               WHO Growth Reference Curve
             </div>
-            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
+            <div className="min-h-[1.125rem] flex items-center text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-tight break-words">
               No measurements logged yet
             </div>
-            <div className="min-h-[18px] flex items-center text-[11px] text-stone-500 dark:text-stone-400 leading-tight break-words">
+            <div className="min-h-[1.125rem] flex items-center text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-tight break-words">
               Pinch to zoom · Hover or touch along the chart to inspect median and band values
             </div>
           </>
@@ -1675,7 +1675,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                   x={padding.left - 8}
                   y={y + 3.5}
                   textAnchor="end"
-                  className="text-[10px] fill-stone-500 dark:fill-stone-400 font-mono"
+                  className="text-[0.625rem] fill-stone-500 dark:fill-stone-400 font-mono"
                 >
                   {tickVal.toFixed(yScale.decimals)} {yUnitSuffix}
                 </text>
@@ -1709,7 +1709,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                   x={x}
                   y={height - padding.bottom + 18}
                   textAnchor="middle"
-                  className="text-[10px] fill-stone-500 dark:fill-stone-400 font-mono"
+                  className="text-[0.625rem] fill-stone-500 dark:fill-stone-400 font-mono"
                 >
                   {formatAgeAxisTick(tickVal, effectiveUnit, xTickSpec.decimals)}
                 </text>
@@ -1787,7 +1787,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                 <text
                   x={width - padding.right + 4}
                   y={scaleY(curve[curve.length - 1].p97) + 3}
-                  className="text-[9px] fill-stone-400 dark:fill-stone-400 font-sans font-medium"
+                  className="text-[0.5625rem] fill-stone-400 dark:fill-stone-400 font-sans font-medium"
                 >
                   97th
                 </text>
@@ -1796,7 +1796,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                 <text
                   x={width - padding.right + 4}
                   y={scaleY(curve[curve.length - 1].p50) + 3}
-                  className="text-[9px] fill-emerald-800 dark:fill-emerald-400 font-sans font-semibold"
+                  className="text-[0.5625rem] fill-emerald-800 dark:fill-emerald-400 font-sans font-semibold"
                 >
                   50th
                 </text>
@@ -1805,7 +1805,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                 <text
                   x={width - padding.right + 4}
                   y={scaleY(curve[curve.length - 1].p3) + 3}
-                  className="text-[9px] fill-stone-400 dark:fill-stone-400 font-sans font-medium"
+                  className="text-[0.5625rem] fill-stone-400 dark:fill-stone-400 font-sans font-medium"
                 >
                   3rd
                 </text>
@@ -2018,7 +2018,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
             x={(padding.left + width - padding.right) / 2}
             y={height - 10}
             textAnchor="middle"
-            className="text-[11px] fill-stone-500 dark:fill-stone-400 font-sans font-medium"
+            className="text-[0.6875rem] fill-stone-500 dark:fill-stone-400 font-sans font-medium"
           >
             {getAgeAxisLabel(effectiveUnit)}
             {effectiveUnit !== 'days' && xSpanDays <= 35
@@ -2066,7 +2066,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
             </button>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-stone-500 dark:text-stone-400">
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">
           <span className="flex items-center gap-1">
             <span className="text-teal-700 dark:text-teal-400 font-bold leading-none" aria-hidden="true">×</span>
             {metric === 'weight' ? 'Daily log' : 'Logged'}

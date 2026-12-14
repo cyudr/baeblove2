@@ -530,7 +530,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
               Routine Data History ({displayedRoutine.length})
             </h3>
             {canExpand && !isRoutineHistoryExpanded && (
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+              <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                 Showing last {foldedLogLimit} of {displayedRoutine.length} entries
               </p>
             )}
@@ -583,7 +583,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[11px] font-semibold">
+              <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[0.6875rem] font-semibold">
                 <th className="py-3 px-4">Date &amp; Time</th>
                 <th className="py-3 px-4">Caregiver</th>
                 <th className="py-3 px-4">EBM (mL)</th>
@@ -616,12 +616,12 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                     <td className="py-3 px-4 whitespace-nowrap font-bold text-stone-900 dark:text-white">
                       <span>{getRoutineRecordDate(row)}</span>
                       {row.time && (
-                        <span className="ml-1.5 font-mono text-[11px] text-stone-500 dark:text-stone-400 font-normal">
+                        <span className="ml-1.5 font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400 font-normal">
                           {row.time.slice(0, 5)}
                         </span>
                       )}
                       {isDup && (
-                        <span className="ml-2 text-[10px] font-bold text-amber-700 dark:text-amber-400">
+                        <span className="ml-2 text-[0.625rem] font-bold text-amber-700 dark:text-amber-400">
                           · Duplicate
                         </span>
                       )}
@@ -705,7 +705,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                               setPendingDeleteKey(null);
                               void removeRoutineRecord(row.id);
                             }}
-                            className="px-2 py-1 text-[10px] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
+                            className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
                           >
                             Confirm
                           </button>
@@ -765,7 +765,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
               Growth Data History ({displayedGrowth.length})
             </h3>
             {canExpand && !isGrowthHistoryExpanded && (
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+              <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                 Showing last {foldedLogLimit} of {displayedGrowth.length} entries
               </p>
             )}
@@ -818,7 +818,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[11px] font-semibold">
+              <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[0.6875rem] font-semibold">
                 <th className="py-3 px-4">Date &amp; Time</th>
                 {isBaby && <th className="py-3 px-4">Age</th>}
                 <th className="py-3 px-4">Caregiver</th>
@@ -853,22 +853,22 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                       <div>
                         <span>{recordDateStr}</span>
                         {row.time && (
-                          <span className="ml-1.5 font-mono text-[11px] text-stone-500 dark:text-stone-400 font-normal">
+                          <span className="ml-1.5 font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400 font-normal">
                             {row.time.slice(0, 5)}
                           </span>
                         )}
                         {isDup && (
-                          <span className="ml-2 text-[10px] font-bold text-amber-700 dark:text-amber-400">
+                          <span className="ml-2 text-[0.625rem] font-bold text-amber-700 dark:text-amber-400">
                             · Duplicate
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] font-normal text-stone-400 dark:text-stone-500">
+                      <div className="text-[0.625rem] font-normal text-stone-400 dark:text-stone-500">
                         {formatDateTime(row.created_at)}
                       </div>
                     </td>
                     {isBaby && (
-                      <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                      <td className="py-3 px-4 whitespace-nowrap font-mono text-[0.6875rem] font-semibold text-emerald-800 dark:text-emerald-300">
                         {autoAgeLabel ?? '—'}
                       </td>
                     )}
@@ -886,12 +886,12 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                     <td className="py-3 px-4 whitespace-nowrap">
                       {row.temperature !== null && tempInfo ? (
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border font-mono font-bold text-[11px] ${tempBadgeClasses(
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border font-mono font-bold text-[0.6875rem] ${tempBadgeClasses(
                             tempInfo.severity
                           )}`}
                         >
                           <span>{row.temperature.toFixed(1)}°C</span>
-                          <span className="font-sans font-semibold text-[10px]">
+                          <span className="font-sans font-semibold text-[0.625rem]">
                             {tempInfo.label}
                           </span>
                         </span>
@@ -919,7 +919,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                               setPendingDeleteKey(null);
                               void removeGrowthRecord(row.id);
                             }}
-                            className="px-2 py-1 text-[10px] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
+                            className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
                           >
                             Confirm
                           </button>
@@ -1000,7 +1000,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                   : `Ultrasound Scans (${newestFetalRows.length})`}
               </h3>
               {canExpand && !isClinicalHistoryExpanded && (
-                <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                   Showing last {foldedLogLimit} of {clinicalTotal} entries
                 </p>
               )}
@@ -1044,7 +1044,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[11px] font-semibold">
+                  <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[0.6875rem] font-semibold">
                     <th className="py-3 px-4">Date</th>
                     <th className="py-3 px-4">Caregiver</th>
                     <th className="py-3 px-4">Age</th>
@@ -1085,12 +1085,12 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                         <td className="py-3.5 px-4 font-bold text-stone-900 dark:text-white whitespace-nowrap">
                           {m.date}
                           {isDup && (
-                            <span className="ml-2 text-[10px] font-bold text-amber-700 dark:text-amber-400">
+                            <span className="ml-2 text-[0.625rem] font-bold text-amber-700 dark:text-amber-400">
                               · Duplicate
                             </span>
                           )}
                           {m.pediatricianVisit && (
-                            <span className="block text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                            <span className="block text-[0.625rem] text-emerald-700 dark:text-emerald-400 font-semibold">
                               Well-child check
                             </span>
                           )}
@@ -1139,7 +1139,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                                   setPendingDeleteKey(null);
                                   deleteBabyMeasurement(m.id);
                                 }}
-                                className="px-2 py-1 text-[10px] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
+                                className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
                               >
                                 Confirm
                               </button>
@@ -1172,7 +1172,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[11px] font-semibold">
+                <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[0.6875rem] font-semibold">
                   <th className="py-3 px-4">Date</th>
                   <th className="py-3 px-4">Caregiver</th>
                   <th className="py-3 px-4">Gestational Age</th>
@@ -1203,7 +1203,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                       <td className="py-3.5 px-4 font-bold text-stone-900 dark:text-white whitespace-nowrap">
                         {m.date}
                         {isDup && (
-                          <span className="ml-2 text-[10px] font-bold text-amber-700 dark:text-amber-400">
+                          <span className="ml-2 text-[0.625rem] font-bold text-amber-700 dark:text-amber-400">
                             · Duplicate
                           </span>
                         )}
@@ -1259,7 +1259,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                                 setPendingDeleteKey(null);
                                 deleteFetalMeasurement(m.id);
                               }}
-                              className="px-2 py-1 text-[10px] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
+                              className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
                             >
                               Confirm
                             </button>
@@ -1320,7 +1320,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
               Attached Ultrasound Scans ({newestAttached.length})
             </h3>
             {canExpand && !isAttachedFetalExpanded && (
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+              <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                 Showing last {foldedLogLimit} of {newestAttached.length} entries
               </p>
             )}
@@ -1360,7 +1360,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-amber-50/60 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-900 text-stone-600 dark:text-stone-300 text-[11px] font-semibold">
+              <tr className="bg-amber-50/60 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-900 text-stone-600 dark:text-stone-300 text-[0.6875rem] font-semibold">
                 <th className="py-3 px-4">Date</th>
                 <th className="py-3 px-4">Gestational Age</th>
                 <th className="py-3 px-4">EFW</th>
@@ -1511,7 +1511,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
             <Copy className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
             <span>Detect Duplicates</span>
             {duplicateGroups.length > 0 && (
-              <span className="font-mono tabular-nums text-[11px] font-bold text-amber-700 dark:text-amber-300">
+              <span className="font-mono tabular-nums text-[0.6875rem] font-bold text-amber-700 dark:text-amber-300">
                 ({duplicateGroups.length})
               </span>
             )}
@@ -1566,7 +1566,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                     ? `${duplicateGroups.length} duplicate group${duplicateGroups.length === 1 ? '' : 's'} detected (${totalDuplicateEntries} entries)`
                     : 'No duplicates detected'}
                 </h3>
-                <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                   Checked entries with matching date, time, and entry type (entries without a time are skipped).
                 </p>
               </div>
@@ -1577,7 +1577,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowDuplicatesOnly((prev) => !prev)}
-                  className={`px-2.5 py-1.5 text-[11px] font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`px-2.5 py-1.5 text-[0.6875rem] font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
                     showDuplicatesOnly
                       ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 border-stone-900 dark:border-stone-100'
                       : 'bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-700'
@@ -1601,7 +1601,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
           </div>
 
           {duplicateGroups.length > 0 && (
-            <div className="divide-y divide-stone-100 dark:divide-stone-800 max-h-[380px] overflow-y-auto">
+            <div className="divide-y divide-stone-100 dark:divide-stone-800 max-h-[23.75rem] overflow-y-auto">
               {duplicateGroups.map((group) => (
                 <div key={group.groupKey} className="px-5 py-3.5 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1628,13 +1628,13 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                       <span aria-hidden="true" className="text-stone-300 dark:text-stone-600">
                         ·
                       </span>
-                      <span className="font-sans text-[11px] text-stone-500 dark:text-stone-400">
+                      <span className="font-sans text-[0.6875rem] text-stone-500 dark:text-stone-400">
                         {group.items.length} entries
                       </span>
                     </div>
 
                     <span
-                      className={`text-[11px] font-semibold ${
+                      className={`text-[0.6875rem] font-semibold ${
                         group.isExactMatch
                           ? 'text-rose-700 dark:text-rose-400'
                           : 'text-amber-700 dark:text-amber-400'
@@ -1656,7 +1656,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                             <div className="font-medium text-stone-800 dark:text-stone-100 break-words">
                               {item.summary}
                             </div>
-                            <div className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-0.5">
+                            <div className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-0.5">
                               {item.meta}
                             </div>
                           </div>
@@ -1677,7 +1677,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                                   setPendingDeleteKey(null);
                                   item.onDelete();
                                 }}
-                                className="px-2 py-1 text-[10px] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
+                                className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
                               >
                                 Confirm
                               </button>
