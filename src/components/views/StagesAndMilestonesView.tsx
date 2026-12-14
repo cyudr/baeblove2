@@ -6,6 +6,7 @@ import { StagesAndWishesView } from './StagesAndWishesView';
 import { MilestonesView } from './MilestonesView';
 import { FetalHubView } from './FetalHubView';
 import { EditAuthModal } from '../modals/EditAuthModal';
+import { CaregiverChips } from '../common/CaregiverChips';
 import type { NoteRecord } from '../../types';
 import {
   formatProfileAge,
@@ -571,35 +572,10 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
               </button>
             </div>
 
-            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300">
-              By
-              <input
-                type="text"
-                value={noteAuthor}
-                onChange={(e) => setNoteAuthor(e.target.value)}
-                placeholder="Mom, Dad, caregiver"
-                className="mt-1 w-full h-11 px-3 text-base sm:text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-sky-500"
-              />
-            </label>
-            {recentAuthors.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 -mt-1">
-                {recentAuthors.map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => setNoteAuthor(name)}
-                    aria-pressed={noteAuthor === name}
-                    className={`h-8 px-3 rounded-full border text-xs font-bold max-w-[12rem] truncate cursor-pointer ${
-                      noteAuthor === name
-                        ? 'bg-stone-900 dark:bg-stone-100 border-stone-900 dark:border-stone-100 text-white dark:text-stone-900'
-                        : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
-                    }`}
-                  >
-                    {name}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="space-y-1">
+              <span className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300">By</span>
+              <CaregiverChips value={noteAuthor} onChange={setNoteAuthor} knownNames={recentAuthors} />
+            </div>
 
             <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300">
               Note

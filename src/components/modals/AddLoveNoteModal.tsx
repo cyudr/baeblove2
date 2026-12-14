@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { X, Heart } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
+import { CaregiverChips } from '../common/CaregiverChips';
 
 interface AddLoveNoteModalProps {
   isOpen: boolean;
@@ -18,7 +19,8 @@ export const AddLoveNoteModal: React.FC<AddLoveNoteModalProps> = ({
   onClose,
   defaultStageLabel = 'Today',
 }) => {
-  const { activeProfile, addLoveNote } = useApp();
+  const { activeProfile, addLoveNote, activeLoveNotes } = useApp();
+  const knownAuthors = Array.from(new Set(activeLoveNotes.map((n) => n.author).filter(Boolean)));
 
   const [author, setAuthor] = useState<string>(APP_CONFIG.ui.loveNotes.defaultAuthor);
   const [stageLabel, setStageLabel] = useState(defaultStageLabel);
@@ -34,7 +36,7 @@ export const AddLoveNoteModal: React.FC<AddLoveNoteModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!content.trim()) return;
+    if (!content.trim() || !author.trim()) return;
 
     addLoveNote({
       date: getLocalTodayDateStr(),
@@ -79,20 +81,11 @@ export const AddLoveNoteModal: React.FC<AddLoveNoteModalProps> = ({
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
-                Written by
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Mama, Papa, Grandma..."
-                value={author}
-                onChange={(e) => setAuthor(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-amber-400"
-              />
+            <div className="col-span-2">
+              <span className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">Written by</span>
+              <CaregiverChips value={author} onChange={setAuthor} knownNames={knownAuthors} />
             </div>
-            <div>
+            <div className="col-span-2">
               <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
                 Stage / Milestone
               </label>
