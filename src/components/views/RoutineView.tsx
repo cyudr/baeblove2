@@ -14,7 +14,6 @@ import {
   formatFeedingMethodLabel,
   getDiaperBadgeClass,
   getDiaperLoadBadgeClass,
-  getFeedingMethodBadgeClass,
   getRoutineRecordDate,
   getStoolBadgeClass,
   interpretRoutineTable,
@@ -35,7 +34,6 @@ import { MilkPrepReferenceModal } from '../modals/MilkPrepReferenceModal';
 import { StoolSelect } from '../common/StoolSelect';
 import { DiaperLoadControl } from '../common/DiaperLoadControl';
 import { FeedingMethodSelect } from '../common/FeedingMethodSelect';
-import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
 import { RoutineSummaryAndChartsGrid } from '../charts/RoutineTrendCharts';
 import type { RoutineRecord } from '../../types';
 import {
@@ -46,30 +44,231 @@ import {
   subscribeScheduledAlarms,
 } from '../../utils/alarmTrigger';
 import {
-  Droplets,
   Plus,
   Pencil,
   Trash2,
   Check,
   X,
   Sparkles,
-  Filter,
   RotateCcw,
   Lock,
   Calculator,
   SlidersHorizontal,
-  ChevronDown,
   AlertTriangle,
   Clock,
   AlarmClock,
   Beaker,
+  Minus,
 } from 'lucide-react';
 import {
   getLocalTodayDateStr as getCurrentDateStr,
   getLocalNowTimeStr as getCurrentTimeStr,
+  computeExactAgeFromBirth,
 } from '../../utils/ageCalculator';
 
 const DIAPER_PRESETS = APP_CONFIG.diaper.presets;
+const FEED_MERGE_GAP_MIN = APP_CONFIG.feeding.sessionMergeGapMin;
+
+type LogSheetMode = 'feed' | 'diaper' | 'both';
+
+const QUICK_LOG_BUTTONS: Array<{ mode: LogSheetMode; label: string; className: string }> = [
+  { mode: 'feed', label: 'Feed', className: 'bg-emerald-700 hover:bg-emerald-800' },
+  { mode: 'diaper', label: 'Diaper', className: 'bg-sky-700 hover:bg-sky-800' },
+  {
+    mode: 'both',
+    label: 'Both',
+    className: 'bg-stone-900 hover:bg-stone-800 dark:bg-stone-700 dark:hover:bg-stone-600',
+  },
+];
+
+/** Adds `delta` mL to a numeric text field, never below 0 (empty when it reaches 0). */
+function stepMl(value: string, delta: number): string {
+  const current = parseInt(value, 10);
+  const next = Math.max(0, (Number.isFinite(current) ? current : 0) + delta);
+  return next > 0 ? String(next) : '';
+}
+
+function isFeedRow(row: RoutineRecord): boolean {
+  return (
+    (row.emb_mL ?? 0) > 0 ||
+    (row.formula_mL ?? 0) > 0 ||
+    (row.feed_duration_min ?? 0) > 0
+  );
+}
+
+/** One-line summary of a routine row, e.g. "40 EBM + 60 formula = 100 mL". */
+function describeRoutineRow(row: RoutineRecord): string {
+  const parts: string[] = [];
+  if ((row.emb_mL ?? 0) > 0) parts.push(`${row.emb_mL} EBM`);
+  if ((row.formula_mL ?? 0) > 0) parts.push(`${row.formula_mL} formula`);
+  let text =
+    parts.length > 1
+      ? `${parts.join(' + ')} = ${(row.emb_mL ?? 0) + (row.formula_mL ?? 0)} mL`
+      : parts.length === 1
+        ? (row.emb_mL ?? 0) > 0
+          ? `${row.emb_mL} mL EBM`
+          : `${row.formula_mL} mL formula`
+        : '';
+  if (!text && (row.feed_duration_min ?? 0) > 0) {
+    const method = formatFeedingMethodLabel(row.feeding_method);
+    text = `${method || 'Feed'} ${row.feed_duration_min} min`;
+  }
+  if (row.diaper) text = text ? `${text} · ${row.diaper}` : row.diaper;
+  if (!text && row.remark) text = row.remark;
+  return text || 'Entry';
+}
+
+function timeToMinutes(time: string | null | undefined): number | null {
+  const clean = normalizeRoutineTimeHHMM(time);
+  if (!clean) return null;
+  const [h, m] = clean.split(':').map((v) => parseInt(v, 10));
+  return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
+}
+
+interface RoutineLogGroup {
+  key: string;
+  time: string;
+  main: string;
+  sub: string;
+  diaper: string | null;
+  diaperLoad: number | null;
+  stool: string | null;
+  rows: RoutineRecord[];
+}
+
+interface RoutineLogDay {
+  date: string;
+  title: string;
+  totals: string;
+  groups: RoutineLogGroup[];
+}
+
+function formatLogDayTitle(date: string, today: string): string {
+  const d = new Date(`${date}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return date;
+  const label = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const t = new Date(`${today}T00:00:00`);
+  const diffDays = Math.round((t.getTime() - d.getTime()) / 86_400_000);
+  if (diffDays === 0) return `Today · ${label}`;
+  if (diffDays === 1) return `Yesterday · ${label}`;
+  return `${d.toLocaleDateString(undefined, { weekday: 'short' })} · ${label}`;
+}
+
+/**
+ * Groups logged rows by day (newest first). Feed rows within FEED_MERGE_GAP_MIN of
+ * each other on the same day form one session row, matching how charts count feeds.
+ */
+function buildRoutineLogDays(
+  records: RoutineRecord[],
+  typeFilter: 'all' | 'feed' | 'diaper'
+): RoutineLogDay[] {
+  const today = getCurrentDateStr();
+  const sorted = [...records]
+    .filter((r) =>
+      typeFilter === 'all' ? true : typeFilter === 'feed' ? isFeedRow(r) : Boolean(r.diaper || r.stool)
+    )
+    .sort((a, b) => {
+      const ka = `${getRoutineRecordDate(a)} ${normalizeRoutineTimeHHMM(a.time)}`;
+      const kb = `${getRoutineRecordDate(b)} ${normalizeRoutineTimeHHMM(b.time)}`;
+      return kb.localeCompare(ka) || b.id - a.id;
+    });
+
+  const days: RoutineLogDay[] = [];
+  const byDate = new Map<string, RoutineRecord[][]>();
+  for (const row of sorted) {
+    const date = getRoutineRecordDate(row) || 'Unknown date';
+    let groups = byDate.get(date);
+    if (!groups) {
+      groups = [];
+      byDate.set(date, groups);
+    }
+    const prev = groups[groups.length - 1];
+    if (prev && isFeedRow(row) && prev.every(isFeedRow)) {
+      const prevEarliest = timeToMinutes(prev[prev.length - 1].time);
+      const cur = timeToMinutes(row.time);
+      if (prevEarliest !== null && cur !== null && prevEarliest - cur <= FEED_MERGE_GAP_MIN) {
+        prev.push(row);
+        continue;
+      }
+    }
+    groups.push([row]);
+  }
+
+  for (const [date, groups] of byDate) {
+    let feedSessions = 0;
+    let totalMl = 0;
+    let diapers = 0;
+    const builtGroups: RoutineLogGroup[] = groups.map((rows) => {
+      const oldest = rows[rows.length - 1];
+      const feed = rows.some(isFeedRow);
+      if (feed) feedSessions += 1;
+      const ebm = rows.reduce((t, r) => t + (r.emb_mL ?? 0), 0);
+      const formula = rows.reduce((t, r) => t + (r.formula_mL ?? 0), 0);
+      const duration = rows.reduce((t, r) => t + (r.feed_duration_min ?? 0), 0);
+      totalMl += ebm + formula;
+      const diaperRow = rows.find((r) => r.diaper || r.stool) ?? null;
+      diapers += rows.filter((r) => r.diaper).length;
+
+      let main: string;
+      if (ebm > 0 || formula > 0) {
+        const parts: string[] = [];
+        if (ebm > 0) parts.push(`${ebm} EBM`);
+        if (formula > 0) parts.push(`${formula} formula`);
+        main =
+          parts.length > 1
+            ? `${parts.join(' + ')} = ${ebm + formula} mL`
+            : ebm > 0
+              ? `${ebm} mL EBM`
+              : `${formula} mL formula`;
+      } else if (duration > 0) {
+        main = `${formatFeedingMethodLabel(oldest.feeding_method) || 'Feed'} ${duration} min`;
+      } else if (diaperRow) {
+        main = 'Diaper change';
+      } else {
+        main = oldest.remark || 'Entry';
+      }
+
+      const names = Array.from(new Set(rows.map((r) => r.name?.trim()).filter(Boolean)));
+      const subParts: string[] = [];
+      if (names.length) subParts.push(names.join(', '));
+      const method = formatFeedingMethodLabel(oldest.feeding_method);
+      if (feed && method && !main.startsWith(method)) subParts.push(method);
+      if (feed && duration > 0 && (ebm > 0 || formula > 0)) subParts.push(`${duration} min`);
+      if (rows.length > 1) {
+        subParts.push(
+          `${rows.length} entries ${rows
+            .map((r) => normalizeRoutineTimeHHMM(r.time))
+            .filter(Boolean)
+            .reverse()
+            .join(' + ')}`
+        );
+      } else if (oldest.remark && main !== oldest.remark) {
+        subParts.push(oldest.remark);
+      }
+
+      return {
+        key: `${date}-${rows.map((r) => r.id).join('-')}`,
+        time: normalizeRoutineTimeHHMM(oldest.time) || '—',
+        main,
+        sub: subParts.join(' · '),
+        diaper: diaperRow?.diaper ?? null,
+        diaperLoad: diaperRow ? diaperRow['diaper load'] : null,
+        stool: diaperRow?.stool ? normalizeStoolValue(diaperRow.stool) : null,
+        rows,
+      };
+    });
+
+    const totals = [
+      `${feedSessions} feed${feedSessions === 1 ? '' : 's'}`,
+      totalMl > 0 ? `${totalMl} mL` : null,
+      `${diapers} diaper${diapers === 1 ? '' : 's'}`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    days.push({ date, title: formatLogDayTitle(date, today), totals, groups: builtGroups });
+  }
+  return days;
+}
 
 interface RoutineViewProps {
   initialEditRecord?: RoutineRecord | null;
@@ -121,13 +320,14 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const [pendingAuthRecord, setPendingAuthRecord] = useState<RoutineRecord | null>(null);
   const [isAskGeminiOpen, setIsAskGeminiOpen] = useState(false);
-  const [isLogCardExpanded, setIsLogCardExpanded] = useState(false);
+  const [logSheetMode, setLogSheetMode] = useState<LogSheetMode | null>(null);
   const { resetAutoFoldTimer: resetRoutineAutoFold } = useAutoFoldTimer(
-    isLogCardExpanded,
-    () => setIsLogCardExpanded(false)
+    logSheetMode !== null,
+    () => setLogSheetMode(null)
   );
-  const [isRoutineTableExpanded, setIsRoutineTableExpanded] = useState(false);
-  const foldedLogLimit = APP_CONFIG.ui.foldedLogPreviewCount;
+  const [logTypeFilter, setLogTypeFilter] = useState<'all' | 'feed' | 'diaper'>('all');
+  const [openLogGroup, setOpenLogGroup] = useState<string | null>(null);
+  const [visibleLogDays, setVisibleLogDays] = useState<number>(APP_CONFIG.ui.routineLogInitialDays);
 
   // Editable Milk Intake Formula state (x–y mL/kg/day, feeds/day, z% target in range)
   const [isFormulaModalOpen, setIsFormulaModalOpen] = useState(false);
@@ -176,7 +376,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
   useEffect(() => {
     setLoggerFilter('all');
-    setIsRoutineTableExpanded(false);
+    setLogTypeFilter('all');
+    setOpenLogGroup(null);
+    setVisibleLogDays(APP_CONFIG.ui.routineLogInitialDays);
   }, [activeProfile?.id]);
 
   useEffect(() => {
@@ -236,7 +438,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setRoutineRemark(initialEditRecord.remark ?? '');
     setRoutineError(null);
     setRetrieveNotice(null);
-    setIsLogCardExpanded(true);
+    setLogSheetMode('both');
     onClearInitialEdit?.();
   }, [initialEditRecord, onClearInitialEdit]);
 
@@ -651,8 +853,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setRoutineRemark(row.remark ?? '');
     setRoutineError(null);
     setRetrieveNotice(null);
-    setIsLogCardExpanded(true);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setLogSheetMode('both');
   };
 
   const requestEditRoutine = (row: RoutineRecord) => {
@@ -724,40 +925,71 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         setRoutineError(res.error);
       } else {
         resetRoutineForm(editingRoutineId === null);
+        setLogSheetMode(null);
       }
     } finally {
       setIsSavingRoutine(false);
     }
   };
 
-  return (
-    <div className="space-y-3">
-      {/* Header Card */}
-      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 md:p-6 shadow-xs space-y-4 transition-colors">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-2xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shadow-2xs shrink-0">
-              <Droplets className="w-4 h-4" />
-            </div>
-            <h2 className="text-xl font-bold text-stone-900 dark:text-white min-w-0">
-              Routine Data Logging
-            </h2>
-            <button
-              type="button"
-              onClick={() => setIsAskGeminiOpen(true)}
-              aria-label="Ask Gemini"
-              className="ml-0.5 px-2.5 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-xs font-bold text-emerald-900 dark:text-emerald-200 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>Ask Gemini</span>
-            </button>
-          </div>
+  const openLogSheet = (mode: LogSheetMode) => {
+    if (editingRoutineId !== null) resetRoutineForm(true);
+    else {
+      setRoutineDate(getCurrentDateStr());
+      setRoutineTime(getCurrentTimeStr());
+    }
+    if (mode === 'feed') {
+      setDiaper('');
+      setDiaperLoad(DEFAULT_DIAPER_LOAD);
+      setStool('');
+    } else if (mode === 'diaper') {
+      setEbmMl('');
+      setFormulaMl('');
+      setFeedDurationMin('');
+      setFeedingMethod('');
+      setMethodTouched(false);
+    }
+    setRetrieveNotice(null);
+    setRoutineError(null);
+    setLogSheetMode(mode);
+  };
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            {(nextFeedRecommendation || routineInsights.recommendedFeedMl !== null || lastDiaperSummary) && (
-              <div
-                className="flex flex-col items-start md:items-end gap-0.5 select-none"
-                title={
+  const sheetTitle =
+    editingRoutineId !== null
+      ? 'Edit entry'
+      : logSheetMode === 'feed'
+        ? 'Log feed'
+        : logSheetMode === 'diaper'
+          ? 'Log diaper'
+          : 'Log feed + diaper';
+
+  const ageLine = (() => {
+    if (activeProfile?.type !== 'baby' || !activeProfile.dateOfEvent) return null;
+    const age = computeExactAgeFromBirth(activeProfile.dateOfEvent);
+    if (!age) return null;
+    return `Day ${age.totalDays} · ${age.wholeWeeks}w ${age.remainingWeekDays}d`;
+  })();
+
+  const nextFeedCountdown = (() => {
+    if (!nextFeedRecommendation) return null;
+    if (nextFeedRecommendation.isDue) return 'due now';
+    const target = parseLocalDateTime(
+      nextFeedRecommendation.recommendedDate,
+      nextFeedRecommendation.recommendedTime
+    );
+    if (!target) return null;
+    const mins = Math.round((target.getTime() - nowTick) / 60_000);
+    if (mins <= 0) return 'due now';
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return `in ${h > 0 ? `${h}h ` : ''}${m}m`;
+  })();
+
+  const lastEntrySummary = latestRoutineRecord ? describeRoutineRow(latestRoutineRecord) : '';
+
+  const logDays = buildRoutineLogDays(filteredRoutine, logTypeFilter);
+
+  const statusTitle =
                   [
                     nextFeedRecommendation
                       ? [
@@ -818,484 +1050,491 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                       : null,
                   ]
                     .filter(Boolean)
-                    .join(' | ')
-                }
-              >
-                {/* Row 1: Next Feed Recommendation */}
-                {(nextFeedRecommendation || routineInsights.recommendedFeedMl !== null) && (
-                  <div className="inline-flex flex-wrap items-center gap-1.5 text-xs">
-                    <Clock
-                      className={`w-3.5 h-3.5 shrink-0 ${
-                        nextFeedRecommendation?.isDue
-                          ? 'text-amber-600 dark:text-amber-300 [filter:drop-shadow(0_0_6px_rgba(245,158,11,0.7))] dark:[filter:drop-shadow(0_0_8px_rgba(251,191,36,0.9))]'
-                          : 'text-sky-600 dark:text-sky-300 [filter:drop-shadow(0_0_6px_rgba(14,165,233,0.65))] dark:[filter:drop-shadow(0_0_8px_rgba(56,189,248,0.85))]'
-                      }`}
-                    />
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                      Next Feed
-                    </span>
-                    {nextFeedRecommendation && (
-                      <span
-                        className={`font-mono font-bold whitespace-nowrap ${
-                          nextFeedRecommendation.isDue
-                            ? 'text-amber-700 dark:text-amber-300 [text-shadow:0_0_10px_rgba(245,158,11,0.65)] dark:[text-shadow:0_0_12px_rgba(251,191,36,0.9)]'
-                            : 'text-sky-700 dark:text-sky-300 [text-shadow:0_0_10px_rgba(14,165,233,0.6)] dark:[text-shadow:0_0_12px_rgba(56,189,248,0.85)]'
-                        }`}
-                      >
-                        {nextFeedRecommendation.isTomorrow
-                          ? `Tmr ${nextFeedRecommendation.recommendedTime}`
-                          : nextFeedRecommendation.isToday
-                            ? nextFeedRecommendation.recommendedTime
-                            : `${nextFeedRecommendation.recommendedDate.slice(5)} ${nextFeedRecommendation.recommendedTime}`}
-                      </span>
-                    )}
-                    {nextFeedRecommendation?.gapFromLastLabel && (
-                      <span className="text-[10px] font-mono text-stone-400 dark:text-stone-500 whitespace-nowrap">
-                        ({nextFeedRecommendation.gapFromLastLabel})
-                      </span>
-                    )}
-                    {nextFeedRecommendation && routineInsights.recommendedFeedMl !== null && (
-                      <span className="text-stone-300 dark:text-stone-600 font-bold">·</span>
-                    )}
-                    {routineInsights.recommendedFeedMl !== null && (
-                      <span className="font-mono font-bold whitespace-nowrap text-emerald-700 dark:text-emerald-300 [text-shadow:0_0_10px_rgba(16,185,129,0.6)] dark:[text-shadow:0_0_12px_rgba(52,211,153,0.85)]">
-                        {routineInsights.recommendedFeedMl} mL
-                      </span>
-                    )}
-                    {nextFeedRecommendation && (
-                      <button
-                        type="button"
-                        onClick={handleAddNextFeedAlarm}
-                        title={
-                          activeFeedAlarmTime
-                            ? `Feed alarm active for ${activeFeedAlarmTime} — click to edit or cancel`
-                            : `Set alarm for Next Feed at ${nextFeedRecommendation.recommendedTime}`
-                        }
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                          activeFeedAlarmTime
-                            ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
-                            : 'border-sky-200 dark:border-sky-800/80 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60'
-                        }`}
-                      >
-                        {activeFeedAlarmTime ? (
-                          <>
-                            <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                            <span>Alarm {activeFeedAlarmTime}</span>
-                          </>
-                        ) : (
-                          <>
-                            <AlarmClock className="w-3 h-3" />
-                            <span>Add to Alarm</span>
-                          </>
-                        )}
-                      </button>
-                    )}
-                  </div>
-                )}
+                    .join(' | ') || undefined;
 
-                {/* Row 2: Last Feed Information */}
-                {nextFeedRecommendation && (
-                  <div className="inline-flex items-center gap-1.5 text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
-                    <span className="text-[10px] font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500">
-                      Last Feed
-                    </span>
-                    <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300 [text-shadow:0_0_10px_rgba(16,185,129,0.55)] dark:[text-shadow:0_0_12px_rgba(52,211,153,0.85)] whitespace-nowrap">
-                      {nextFeedRecommendation.lastFeedIsToday
-                        ? nextFeedRecommendation.lastFeedTime
-                        : `${nextFeedRecommendation.lastFeedDate.slice(5)} ${nextFeedRecommendation.lastFeedTime}`}
-                    </span>
-                    {(nextFeedRecommendation.lastFeedMl > 0 ||
-                      nextFeedRecommendation.lastFeedDurationMin > 0) && (
-                      <>
-                        <span className="text-stone-300 dark:text-stone-600">·</span>
-                        <span className="font-mono font-semibold text-stone-600 dark:text-stone-300 whitespace-nowrap">
-                          {nextFeedRecommendation.lastFeedMl > 0
-                            ? `${nextFeedRecommendation.lastFeedMl} mL`
-                            : `${nextFeedRecommendation.lastFeedDurationMin} min`}
-                        </span>
-                      </>
-                    )}
-                    {nextFeedRecommendation.elapsedSinceLastLabel && (
-                      <span className="text-[10px] font-mono text-stone-400 dark:text-stone-500 whitespace-nowrap">
-                        ({nextFeedRecommendation.elapsedSinceLastLabel})
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                {/* Row 3: Last Diaper Change Information */}
-                {lastDiaperSummary && (
-                  <div className="inline-flex flex-wrap items-center gap-1.5 text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
-                    <span className="text-[10px] font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500">
-                      Last Diaper
-                    </span>
-                    <span className="font-mono font-semibold text-stone-700 dark:text-stone-300 whitespace-nowrap">
-                      {lastDiaperSummary.lastDiaperIsToday
-                        ? lastDiaperSummary.lastDiaperTime
-                        : `${lastDiaperSummary.lastDiaperDate.slice(5)} ${lastDiaperSummary.lastDiaperTime}`}
-                    </span>
-                    {(lastDiaperSummary.diaperLabel ||
-                      lastDiaperSummary.diaperLoadLabel ||
-                      lastDiaperSummary.stool) && (
-                      <>
-                        <span className="text-stone-300 dark:text-stone-600">·</span>
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                          {lastDiaperSummary.diaperLabel && (
-                            <span
-                              className={`font-semibold ${getDiaperBadgeClass(
-                                lastDiaperSummary.rawDiaper
-                              )}`}
-                            >
-                              {lastDiaperSummary.diaperLabel}
-                            </span>
-                          )}
-                          {lastDiaperSummary.diaperLoadLabel && (
-                            <span
-                              className={`font-mono font-semibold ${getDiaperLoadBadgeClass(
-                                lastDiaperSummary.diaperLoadCount
-                              )}`}
-                            >
-                              {lastDiaperSummary.diaperLoadLabel}
-                            </span>
-                          )}
-                          {lastDiaperSummary.stool && (
-                            <span
-                              className={`font-mono font-semibold ${getStoolBadgeClass(
-                                lastDiaperSummary.stool
-                              )}`}
-                            >
-                              {lastDiaperSummary.stool}
-                            </span>
-                          )}
-                        </span>
-                      </>
-                    )}
-                    {lastDiaperSummary.elapsedSinceLastLabel && (
-                      <span className="text-[10px] font-mono text-stone-400 dark:text-stone-500 whitespace-nowrap">
-                        ({lastDiaperSummary.elapsedSinceLastLabel})
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
+  return (
+    <div className="space-y-3">
+      {/* Header: title + Ask Gemini, age line */}
+      <div className="flex items-center gap-2.5 px-1 pt-1">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-2xl font-extrabold tracking-tight text-stone-900 dark:text-white">Routine</h2>
+            <button
+              type="button"
+              onClick={() => setIsAskGeminiOpen(true)}
+              aria-label="Ask Gemini"
+              className="px-3 h-8 rounded-full border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-xs font-bold text-emerald-900 dark:text-emerald-200 transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>Ask Gemini</span>
+            </button>
           </div>
+          {activeProfile && (
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+              {activeProfile.name}
+              {ageLine && <span className="font-mono"> · {ageLine}</span>}
+            </p>
+          )}
         </div>
       </div>
 
-      {/* Record / Edit Routine Form */}
-      <form
-        onSubmit={handleSaveRoutine}
-        onInput={resetRoutineAutoFold}
-        onFocusCapture={resetRoutineAutoFold}
-        onPointerDownCapture={resetRoutineAutoFold}
-        className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
-      >
-        <button
-          type="button"
-          onClick={() => setIsLogCardExpanded((prev) => !prev)}
-          aria-expanded={isLogCardExpanded}
-          title={
-            isLogCardExpanded
-              ? `Fold card (auto-folds after ${APP_CONFIG.ui.logFormAutoFoldMinutes} min)`
-              : 'Expand card'
-          }
-          className={`w-full p-5 md:p-6 flex items-center justify-between gap-3 text-left hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer ${
-            isLogCardExpanded ? 'border-b border-stone-100 dark:border-stone-800' : ''
-          }`}
+      {/* Status: Next feed, Last feed, Last diaper */}
+      {(nextFeedRecommendation || routineInsights.recommendedFeedMl !== null || lastDiaperSummary) && (
+        <div
+          className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors"
+          title={statusTitle}
         >
-          <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <h3 className="text-sm font-bold text-stone-900 dark:text-white flex items-center gap-2 whitespace-nowrap">
-              <Plus className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>
-                {editingRoutineId !== null
-                  ? `Edit Routine Entry #${editingRoutineId}`
-                  : 'Log Routine Entry'}
-              </span>
-            </h3>
-            {activeProfile && (
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 whitespace-nowrap">
-                Profile: {activeProfile.name}
-              </span>
-            )}
-          </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 dark:text-stone-400 shrink-0">
-            <span className="hidden sm:inline">{isLogCardExpanded ? 'Fold' : 'Expand'}</span>
-            <ChevronDown
-              className={`w-4 h-4 transition-transform ${isLogCardExpanded ? 'rotate-180' : ''}`}
-            />
-          </span>
-        </button>
-
-        {isLogCardExpanded && (
-          <div className="p-5 md:p-6 space-y-4">
-            {(latestRoutineRecord || editingRoutineId !== null) && (
-              <div className="flex flex-wrap items-center gap-2">
-                {latestRoutineRecord && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={handleRetrieveLastRoutine}
-                      className="px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
-                      title="Copy values from the latest routine entry into a new log"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      <span>Retrieve Last</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => requestEditRoutine(latestRoutineRecord)}
-                      className="px-2.5 py-1.5 text-[11px] font-semibold text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900 border border-emerald-200 dark:border-emerald-800 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
-                      title="Confirm to edit the latest routine entry"
-                    >
-                      <Lock className="w-3 h-3" />
-                      <span>Edit Last</span>
-                    </button>
-                  </>
-                )}
-                {editingRoutineId !== null && (
-                  <button
-                    type="button"
-                    onClick={() => resetRoutineForm(false)}
-                    className="px-2 py-1.5 text-xs font-semibold text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 flex items-center gap-1 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Cancel edit</span>
-                  </button>
-                )}
-              </div>
-            )}
-
-        {retrieveNotice && (
-          <div className="px-3 py-2 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 text-xs text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-2">
-            <span>{retrieveNotice}</span>
-            <button
-              type="button"
-              onClick={() => setRetrieveNotice(null)}
-              className="text-emerald-700 dark:text-emerald-300 hover:opacity-80 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
-
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
-            <div className="min-w-0 col-span-2 sm:col-span-1">
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                Caregiver
-              </label>
-              <input
-                type="text"
-                value={loggedBy}
-                onChange={(e) => setLoggedBy(e.target.value)}
-                placeholder="e.g. Mom, Dad, Caregiver"
-                className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-              />
-            </div>
-
-            <div className="min-w-0">
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                Date
-              </label>
-              <input
-                type="date"
-                value={routineDate}
-                onChange={(e) => setRoutineDate(e.target.value)}
-                className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-              />
-            </div>
-
-            <div className="min-w-0">
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                Time
-              </label>
-              <input
-                type="time"
-                value={routineTime}
-                onChange={(e) => setRoutineTime(e.target.value)}
-                className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-            <div className="min-w-0">
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                Feed Duration (min)
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="1"
-                value={feedDurationMin}
-                onChange={(e) => setFeedDurationMin(e.target.value)}
-                placeholder="e.g. 20"
-                className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-              />
-            </div>
-
-            <div className="min-w-0">
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                EBM (mL)
-              </label>
-              <input
-                type="number"
-                inputMode="numeric"
-                min="0"
-                step="1"
-                value={ebmMl}
-                onChange={(e) => setEbmMl(e.target.value)}
-                placeholder="e.g. 90"
-                className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-              />
-            </div>
-
-            <div className="min-w-0">
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                Formula (mL)
-              </label>
-              <input
-                type="number"
-                inputMode="numeric"
-                min="0"
-                step="1"
-                value={formulaMl}
-                onChange={(e) => setFormulaMl(e.target.value)}
-                placeholder="e.g. 60"
-                className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-              />
-            </div>
-
-            <div className="min-w-0">
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                Method
-              </label>
-              <FeedingMethodSelect
-                value={feedingMethod}
-                onChange={(val) => {
-                  setFeedingMethod(val);
-                  setMethodTouched(true);
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-            <div className="min-w-0">
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                Stool
-              </label>
-              <StoolSelect value={stool} onChange={setStool} />
-            </div>
-
-            <div className="min-w-0">
-              <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                Diaper Load
-              </label>
-              <DiaperLoadControl value={diaperLoad} onChange={setDiaperLoad} />
-            </div>
-          </div>
-
-          <div className="min-w-0">
-            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-              Diaper
-            </label>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {DIAPER_PRESETS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => setDiaper(diaper === preset ? '' : preset)}
-                  className={`px-2.5 py-1.5 text-xs font-semibold rounded-xl border transition-colors cursor-pointer ${
-                    diaper === preset
-                      ? 'bg-emerald-600 text-white border-emerald-600'
-                      : 'bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700'
+          {(nextFeedRecommendation || routineInsights.recommendedFeedMl !== null) && (
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <div
+                  className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${
+                    nextFeedRecommendation?.isDue
+                      ? 'text-amber-700 dark:text-amber-300'
+                      : 'text-sky-700 dark:text-sky-300'
                   }`}
                 >
-                  {preset}
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                  Next feed
+                </div>
+                {nextFeedRecommendation ? (
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span
+                      className={`text-3xl font-bold font-mono tabular-nums ${
+                        nextFeedRecommendation.isDue
+                          ? 'text-amber-700 dark:text-amber-300'
+                          : 'text-sky-900 dark:text-sky-200'
+                      }`}
+                    >
+                      {nextFeedRecommendation.isTomorrow
+                        ? `Tmr ${nextFeedRecommendation.recommendedTime}`
+                        : nextFeedRecommendation.isToday
+                          ? nextFeedRecommendation.recommendedTime
+                          : `${nextFeedRecommendation.recommendedDate.slice(5)} ${nextFeedRecommendation.recommendedTime}`}
+                    </span>
+                    {nextFeedRecommendation.gapFromLastLabel && (
+                      <span className="text-xs font-mono text-stone-500 dark:text-stone-400">
+                        ({nextFeedRecommendation.gapFromLastLabel})
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                    Log a feed to estimate the next one.
+                  </div>
+                )}
+                <div className="text-xs text-stone-600 dark:text-stone-300 tabular-nums">
+                  {nextFeedCountdown && <span>{nextFeedCountdown}</span>}
+                  {nextFeedCountdown && routineInsights.recommendedFeedMl !== null && <span> · </span>}
+                  {routineInsights.recommendedFeedMl !== null && (
+                    <span>
+                      target{' '}
+                      <strong className="font-mono text-emerald-700 dark:text-emerald-400">
+                        {routineInsights.recommendedFeedMl} mL
+                      </strong>
+                    </span>
+                  )}
+                </div>
+              </div>
+              {nextFeedRecommendation && (
+                <button
+                  type="button"
+                  onClick={handleAddNextFeedAlarm}
+                  aria-label={
+                    activeFeedAlarmTime
+                      ? `Feed alarm set for ${activeFeedAlarmTime}, tap to edit or cancel`
+                      : `Add alarm for next feed at ${nextFeedRecommendation.recommendedTime}`
+                  }
+                  className={`h-12 px-3.5 rounded-2xl border text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                    activeFeedAlarmTime
+                      ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300'
+                      : 'border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300'
+                  }`}
+                >
+                  {activeFeedAlarmTime ? <Check className="w-4 h-4" /> : <AlarmClock className="w-4 h-4" />}
+                  <span>{activeFeedAlarmTime ? `Alarm ${activeFeedAlarmTime}` : 'Alarm'}</span>
                 </button>
-              ))}
-              <input
-                type="text"
-                value={diaper}
-                onChange={(e) => setDiaper(e.target.value)}
-                placeholder="Or custom..."
-                className="flex-1 min-w-[110px] px-2.5 sm:px-3 py-1.5 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-              />
+              )}
             </div>
-          </div>
-        </div>
+          )}
 
-        {dateTimeCollision && (
-          <div
-            className={`px-3 py-2.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
-              dateTimeCollision.level === 'duplicate'
-                ? 'bg-rose-50/90 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/70 text-rose-900 dark:text-rose-200'
-                : 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/70 text-amber-900 dark:text-amber-200'
-            }`}
-          >
-            <div className="flex items-start gap-2 min-w-0 flex-1">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <div className="min-w-0">
-                <span className="font-bold">
-                  {dateTimeCollision.level === 'duplicate'
-                    ? 'Duplicate entry detected (same date & time): '
-                    : 'Conflicting entry at same date & time: '}
-                </span>
-                <span className="break-words">{dateTimeCollision.summary}</span>
+          {(nextFeedRecommendation || lastDiaperSummary) && (
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700/70 px-3 py-2.5 min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                  Last feed
+                </div>
+                {nextFeedRecommendation ? (
+                  <>
+                    <div className="text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                      {nextFeedRecommendation.lastFeedIsToday
+                        ? nextFeedRecommendation.lastFeedTime
+                        : `${nextFeedRecommendation.lastFeedDate.slice(5)} ${nextFeedRecommendation.lastFeedTime}`}
+                    </div>
+                    <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
+                      {nextFeedRecommendation.lastFeedMl > 0
+                        ? `${nextFeedRecommendation.lastFeedMl} mL`
+                        : nextFeedRecommendation.lastFeedDurationMin > 0
+                          ? `${nextFeedRecommendation.lastFeedDurationMin} min`
+                          : ''}
+                      {nextFeedRecommendation.elapsedSinceLastLabel &&
+                        `${nextFeedRecommendation.lastFeedMl > 0 || nextFeedRecommendation.lastFeedDurationMin > 0 ? ' · ' : ''}${nextFeedRecommendation.elapsedSinceLastLabel}`}
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">None yet</div>
+                )}
+              </div>
+              <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700/70 px-3 py-2.5 min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                  Last diaper
+                </div>
+                {lastDiaperSummary ? (
+                  <>
+                    <div className="text-lg font-bold font-mono tabular-nums text-stone-900 dark:text-white">
+                      {lastDiaperSummary.lastDiaperIsToday
+                        ? lastDiaperSummary.lastDiaperTime
+                        : `${lastDiaperSummary.lastDiaperDate.slice(5)} ${lastDiaperSummary.lastDiaperTime}`}
+                    </div>
+                    <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums flex flex-wrap items-center gap-x-1">
+                      {lastDiaperSummary.diaperLabel && (
+                        <span className={`font-semibold ${getDiaperBadgeClass(lastDiaperSummary.rawDiaper)}`}>
+                          {lastDiaperSummary.diaperLabel}
+                        </span>
+                      )}
+                      {lastDiaperSummary.diaperLoadLabel && (
+                        <span className={`font-mono font-semibold ${getDiaperLoadBadgeClass(lastDiaperSummary.diaperLoadCount)}`}>
+                          {lastDiaperSummary.diaperLoadLabel}
+                        </span>
+                      )}
+                      {lastDiaperSummary.stool && (
+                        <span className={`font-mono font-semibold ${getStoolBadgeClass(lastDiaperSummary.stool)}`}>
+                          {lastDiaperSummary.stool}
+                        </span>
+                      )}
+                      {lastDiaperSummary.elapsedSinceLastLabel && (
+                        <span>· {lastDiaperSummary.elapsedSinceLastLabel}</span>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">None yet</div>
+                )}
               </div>
             </div>
+          )}
+        </div>
+      )}
+
+      {/* Quick log: Feed / Diaper / Both open the log sheet */}
+      <div className="space-y-1.5">
+        <div className="grid grid-cols-3 gap-2">
+          {QUICK_LOG_BUTTONS.map((btn) => (
+            <button
+              key={btn.mode}
+              type="button"
+              onClick={() => openLogSheet(btn.mode)}
+              className={`h-[72px] rounded-2xl flex flex-col items-center justify-center gap-1 text-sm font-bold text-white shadow-xs transition-colors cursor-pointer ${btn.className}`}
+            >
+              <Plus className="w-5 h-5" />
+              {btn.label}
+            </button>
+          ))}
+        </div>
+        {latestRoutineRecord && (
+          <div className="flex items-center justify-between gap-2 px-1">
             <button
               type="button"
-              onClick={() => requestEditRoutine(dateTimeCollision.existing)}
-              className="px-2.5 py-1 text-[11px] font-bold bg-white dark:bg-stone-900 border border-current/25 rounded-lg hover:opacity-85 transition-opacity cursor-pointer shrink-0"
+              onClick={() => {
+                handleRetrieveLastRoutine();
+                setLogSheetMode('both');
+              }}
+              className="min-h-9 text-xs font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 cursor-pointer min-w-0"
+              title="Copy values from the latest entry into a new log"
             >
-              Edit Existing
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Repeat last{lastEntrySummary ? ` (${lastEntrySummary})` : ''}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => requestEditRoutine(latestRoutineRecord)}
+              className="min-h-9 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center gap-1 cursor-pointer shrink-0"
+              title="Edit the latest entry"
+            >
+              <Lock className="w-3 h-3" />
+              Edit last
             </button>
           </div>
         )}
+      </div>
 
-        <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch sm:items-end">
-          <div className="flex-1 min-w-0">
-            <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-              Remark
-            </label>
+      {/* Log sheet (new entry or edit) */}
+      {logSheetMode !== null && (
+        <div
+          className="fixed inset-0 z-50 bg-stone-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center"
+          onClick={() => setLogSheetMode(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={sheetTitle}
+        >
+          <form
+            onSubmit={handleSaveRoutine}
+            onClick={(e) => e.stopPropagation()}
+            onInput={resetRoutineAutoFold}
+            onFocusCapture={resetRoutineAutoFold}
+            onPointerDownCapture={resetRoutineAutoFold}
+            className="w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-lg font-extrabold text-stone-900 dark:text-white">{sheetTitle}</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setLogSheetMode(null);
+                  if (editingRoutineId !== null) resetRoutineForm(true);
+                }}
+                aria-label="Close"
+                className="w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {retrieveNotice && (
+              <div className="px-3 py-2 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 text-xs text-emerald-900 dark:text-emerald-200">
+                {retrieveNotice}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2">
+              <label className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                Date
+                <input
+                  type="date"
+                  value={routineDate}
+                  onChange={(e) => setRoutineDate(e.target.value)}
+                  className="mt-1 w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+                />
+              </label>
+              <label className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                Time
+                <input
+                  type="time"
+                  value={routineTime}
+                  onChange={(e) => setRoutineTime(e.target.value)}
+                  className="mt-1 w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+                />
+              </label>
+            </div>
+
+            <div>
+              <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-1">Caregiver</div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {availableLoggers.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setLoggedBy(loggedBy === n ? '' : n)}
+                    aria-pressed={loggedBy === n}
+                    className={`h-9 px-3 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
+                      loggedBy === n
+                        ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900 border-stone-900 dark:border-white'
+                        : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+                <input
+                  type="text"
+                  value={availableLoggers.includes(loggedBy) ? '' : loggedBy}
+                  onChange={(e) => setLoggedBy(e.target.value)}
+                  placeholder={availableLoggers.length ? 'Other…' : 'e.g. Mom, Dad'}
+                  aria-label="Caregiver name"
+                  className="flex-1 min-w-[100px] px-3 h-9 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-full focus:outline-hidden focus:border-emerald-500"
+                />
+              </div>
+            </div>
+
+            {(logSheetMode === 'feed' || logSheetMode === 'both') && (
+              <div className="space-y-2.5">
+                {(
+                  [
+                    { key: 'ebm', label: 'EBM', value: ebmMl, set: setEbmMl, color: 'text-emerald-700 dark:text-emerald-400' },
+                    { key: 'formula', label: 'Formula', value: formulaMl, set: setFormulaMl, color: 'text-amber-700 dark:text-amber-400' },
+                  ] as const
+                ).map((f) => (
+                  <div key={f.key} className="flex items-center gap-2">
+                    <span className={`w-16 text-xs font-bold ${f.color}`}>{f.label}</span>
+                    <button
+                      type="button"
+                      onClick={() => f.set(stepMl(f.value, -APP_CONFIG.feeding.quickStepMl))}
+                      aria-label={`Less ${f.label}`}
+                      className="w-11 h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
+                    >
+                      <Minus className="w-4 h-4" />
+                    </button>
+                    <div className="flex-1 min-w-0 relative">
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min="0"
+                        step="1"
+                        value={f.value}
+                        onChange={(e) => f.set(e.target.value)}
+                        placeholder="0"
+                        aria-label={`${f.label} mL`}
+                        className="w-full h-11 text-center text-xl font-bold font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500 pr-8"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400">mL</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => f.set(stepMl(f.value, APP_CONFIG.feeding.quickStepMl))}
+                      aria-label={`More ${f.label}`}
+                      className="w-11 h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+                <div className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">
+                  Total{' '}
+                  <strong className="font-mono text-stone-900 dark:text-white">
+                    {(parseInt(ebmMl, 10) || 0) + (parseInt(formulaMl, 10) || 0)} mL
+                  </strong>
+                  {routineInsights.recommendedFeedMl !== null && (
+                    <span>
+                      {' '}
+                      · rec.{' '}
+                      <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                        {routineInsights.recommendedFeedMl} mL
+                      </span>
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                    Duration (min)
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min="0"
+                      step="1"
+                      value={feedDurationMin}
+                      onChange={(e) => setFeedDurationMin(e.target.value)}
+                      placeholder="—"
+                      className="mt-1 w-full min-w-0 px-3 h-10 text-sm font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+                    />
+                  </label>
+                  <div className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                    Method
+                    <div className="mt-1">
+                      <FeedingMethodSelect
+                        value={feedingMethod}
+                        onChange={(val) => {
+                          setFeedingMethod(val);
+                          setMethodTouched(true);
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {(logSheetMode === 'diaper' || logSheetMode === 'both') && (
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-3 gap-1.5">
+                  {DIAPER_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setDiaper(diaper === preset ? '' : preset)}
+                      aria-pressed={diaper === preset}
+                      className={`h-11 rounded-xl border text-sm font-bold transition-colors cursor-pointer ${
+                        diaper === preset
+                          ? 'bg-sky-700 text-white border-sky-700'
+                          : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                    Load
+                    <div className="mt-1">
+                      <DiaperLoadControl value={diaperLoad} onChange={setDiaperLoad} />
+                    </div>
+                  </div>
+                  <div className="min-w-0 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                    Stool
+                    <div className="mt-1">
+                      <StoolSelect value={stool} onChange={setStool} />
+                    </div>
+                  </div>
+                </div>
+                {diaper && !DIAPER_PRESETS.includes(diaper as (typeof DIAPER_PRESETS)[number]) && (
+                  <div className="text-[11px] text-stone-500 dark:text-stone-400">Diaper: {diaper}</div>
+                )}
+              </div>
+            )}
+
             <input
               type="text"
               value={routineRemark}
               onChange={(e) => setRoutineRemark(e.target.value)}
-              placeholder="Optional observation (e.g. burped well, sleepy after feed)"
-              className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+              placeholder="Remark (optional)"
+              aria-label="Remark"
+              className="w-full min-w-0 px-3 h-10 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
             />
-          </div>
 
-          <button
-            type="submit"
-            disabled={isSavingRoutine}
-            className="px-5 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
-          >
-            {editingRoutineId !== null ? (
-              <Check className="w-3.5 h-3.5" />
-            ) : (
-              <Plus className="w-3.5 h-3.5" />
+            {dateTimeCollision && (
+              <div
+                className={`px-3 py-2.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
+                  dateTimeCollision.level === 'duplicate'
+                    ? 'bg-rose-50/90 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/70 text-rose-900 dark:text-rose-200'
+                    : 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/70 text-amber-900 dark:text-amber-200'
+                }`}
+              >
+                <div className="flex items-start gap-2 min-w-0 flex-1">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <span className="font-bold">
+                      {dateTimeCollision.level === 'duplicate'
+                        ? 'Duplicate entry detected (same date & time): '
+                        : 'Conflicting entry at same date & time: '}
+                    </span>
+                    <span className="break-words">{dateTimeCollision.summary}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => requestEditRoutine(dateTimeCollision.existing)}
+                  className="px-2.5 py-1 text-[11px] font-bold bg-white dark:bg-stone-900 border border-current/25 rounded-lg hover:opacity-85 transition-opacity cursor-pointer shrink-0"
+                >
+                  Edit Existing
+                </button>
+              </div>
             )}
-            <span>
-              {isSavingRoutine
-                ? 'Saving...'
-                : editingRoutineId !== null
-                  ? 'Update Entry'
-                  : 'Save Routine'}
-            </span>
-          </button>
-        </div>
 
             {routineError && (
               <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{routineError}</p>
             )}
-          </div>
-        )}
-      </form>
+
+            <button
+              type="submit"
+              disabled={isSavingRoutine}
+              className="w-full h-12 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-base font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              {editingRoutineId !== null ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+              {isSavingRoutine ? 'Saving…' : editingRoutineId !== null ? 'Update entry' : 'Save'}
+            </button>
+          </form>
+        </div>
+      )}
 
       {/* Analytics & Interactive Daily / Weekly / Monthly Box Plot Charts
           (the Milk Intake card here also holds the former Milk Intake Suggestion controls) */}
@@ -1362,212 +1601,169 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         }
       />
 
-      {/* Recent Routine Entries Table */}
-      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-        <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
-              Logged Routine Entries ({filteredRoutine.length})
-            </h3>
-            {filteredRoutine.length > foldedLogLimit && !isRoutineTableExpanded && (
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                Showing last {foldedLogLimit} of {filteredRoutine.length} entries
-              </p>
-            )}
+      {/* Log: entries grouped by day, feeds within the merge gap shown as one session */}
+      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs p-4 space-y-2.5 transition-colors">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-stone-900 dark:text-white">Log</h3>
+          <span className="text-xs text-stone-500 dark:text-stone-400">
+            {filteredRoutine.length} {filteredRoutine.length === 1 ? 'entry' : 'entries'}
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter log">
+          {(
+            [
+              { key: 'all', label: 'All' },
+              { key: 'feed', label: 'Feeds' },
+              { key: 'diaper', label: 'Diapers' },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              aria-pressed={logTypeFilter === f.key}
+              onClick={() => setLogTypeFilter(f.key)}
+              className={`h-8 px-3 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
+                logTypeFilter === f.key
+                  ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900 border-stone-900 dark:border-white'
+                  : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+          {availableLoggers.length > 1 && (
+            <>
+              <span className="w-px h-6 self-center bg-stone-200 dark:bg-stone-700 mx-0.5" aria-hidden="true" />
+              {availableLoggers.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={loggerFilter === n}
+                  onClick={() => setLoggerFilter(loggerFilter === n ? 'all' : n)}
+                  title="Filters the log and the charts above"
+                  className={`h-8 px-3 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
+                    loggerFilter === n
+                      ? 'bg-emerald-700 text-white border-emerald-700'
+                      : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                  }`}
+                >
+                  {n}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+
+        {logDays.length === 0 ? (
+          <div className="py-8 text-center text-xs text-stone-500 dark:text-stone-400">
+            No routine entries yet. Use Feed, Diaper or Both above to log one.
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs transition-colors">
-              <Filter className="w-3.5 h-3.5 text-stone-400" />
-              <select
-                aria-label="Filter routine records by caregiver"
-                value={loggerFilter}
-                onChange={(e) => setLoggerFilter(e.target.value)}
-                className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer"
-              >
-                <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">All Caregivers</option>
-                {availableLoggers.map((n) => (
-                  <option key={n} value={n} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {filteredRoutine.length > foldedLogLimit && (
+        ) : (
+          <div>
+            {logDays.slice(0, visibleLogDays).map((day) => (
+              <div key={day.date}>
+                <div className="flex items-baseline justify-between gap-2 pt-2.5 pb-1 border-b border-stone-200 dark:border-stone-700">
+                  <span className="text-xs font-extrabold text-stone-900 dark:text-white">{day.title}</span>
+                  <span className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400">
+                    {day.totals}
+                  </span>
+                </div>
+                {day.groups.map((g) => {
+                  const isOpen = openLogGroup === g.key;
+                  return (
+                    <div key={g.key} className="border-b border-stone-100 dark:border-stone-800">
+                      <button
+                        type="button"
+                        onClick={() => setOpenLogGroup(isOpen ? null : g.key)}
+                        aria-expanded={isOpen}
+                        className={`w-full text-left py-2.5 px-0.5 flex items-center gap-2.5 min-h-[52px] cursor-pointer ${
+                          isOpen ? 'bg-stone-50 dark:bg-stone-800/50' : ''
+                        }`}
+                      >
+                        <span className="w-11 shrink-0 text-[13px] font-bold font-mono tabular-nums text-stone-900 dark:text-white">
+                          {g.time}
+                        </span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-[13px] text-stone-900 dark:text-stone-100 truncate">{g.main}</span>
+                          {g.sub && (
+                            <span className="block text-[11px] text-stone-500 dark:text-stone-400 truncate">{g.sub}</span>
+                          )}
+                        </span>
+                        {g.diaper && (
+                          <span className={`shrink-0 text-[11px] font-bold ${getDiaperBadgeClass(g.diaper)}`}>
+                            {g.diaper}
+                            {g.diaperLoad !== null && g.diaperLoad > 1 ? ` ×${g.diaperLoad}` : ''}
+                          </span>
+                        )}
+                        {g.stool && (
+                          <span className={`shrink-0 text-[11px] font-mono font-bold ${getStoolBadgeClass(g.stool)}`}>
+                            {g.stool}
+                          </span>
+                        )}
+                      </button>
+                      {isOpen && (
+                        <div className="pb-2.5 pl-[52px] space-y-1.5">
+                          {g.rows.map((row) => (
+                            <div key={row.id} className="flex flex-wrap items-center gap-1.5">
+                              {g.rows.length > 1 && (
+                                <span className="text-[11px] font-mono text-stone-500 dark:text-stone-400 w-full">
+                                  {row.time ? row.time.slice(0, 5) : '—'} · {describeRoutineRow(row)}
+                                </span>
+                              )}
+                              {row.remark && g.rows.length === 1 && (
+                                <span className="text-[11px] text-stone-500 dark:text-stone-400 w-full break-words">
+                                  {row.remark}
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => requestEditRoutine(row)}
+                                className="h-9 px-3.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-stone-800 dark:text-stone-200 flex items-center gap-1.5 cursor-pointer"
+                              >
+                                {!isEditUnlocked && <Lock className="w-3 h-3" />}
+                                <Pencil className="w-3.5 h-3.5" />
+                                Edit
+                              </button>
+                              {pendingDeleteId === row.id ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setPendingDeleteId(null);
+                                    void removeRoutineRecord(row.id);
+                                  }}
+                                  className="h-9 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-bold text-white cursor-pointer"
+                                >
+                                  Confirm delete
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setPendingDeleteId(row.id)}
+                                  className="h-9 px-3.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 text-xs font-bold text-rose-700 dark:text-rose-300 flex items-center gap-1.5 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  Delete
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+            {logDays.length > visibleLogDays && (
               <button
                 type="button"
-                onClick={() => setIsRoutineTableExpanded((prev) => !prev)}
-                aria-expanded={isRoutineTableExpanded}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200/80 dark:hover:bg-stone-700/80 border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer"
+                onClick={() => setVisibleLogDays((n) => n + APP_CONFIG.ui.routineLogDaysStep)}
+                className="mt-2.5 w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-bold text-emerald-700 dark:text-emerald-400 cursor-pointer"
               >
-                <span>{isRoutineTableExpanded ? 'Fold' : 'Expand'}</span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                    isRoutineTableExpanded ? 'rotate-180' : ''
-                  }`}
-                />
+                Show earlier days ({logDays.length - visibleLogDays} more)
               </button>
             )}
           </div>
-        </div>
-        {filteredRoutine.length === 0 ? (
-          <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
-            No routine records found yet. Log an entry above or click Refresh to load from Supabase.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[11px] font-semibold">
-                  <th className="py-3 px-4">Date &amp; Time</th>
-                  <th className="py-3 px-4">Caregiver</th>
-                  <th className="py-3 px-4">EBM (mL)</th>
-                  <th className="py-3 px-4">Formula (mL)</th>
-                  <th className="py-3 px-4">Total (mL)</th>
-                  <th className="py-3 px-4">Duration</th>
-                  <th className="py-3 px-4">Method</th>
-                  <th className="py-3 px-4">Diaper</th>
-                  <th className="py-3 px-4">Diaper Load</th>
-                  <th className="py-3 px-4">Stool</th>
-                  <th className="py-3 px-4">Remark</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-                {(isRoutineTableExpanded ? filteredRoutine : filteredRoutine.slice(0, foldedLogLimit)).map((row) => {
-                  const totalVol = (row.emb_mL ?? 0) + (row.formula_mL ?? 0);
-                  const methodLabel = formatFeedingMethodLabel(row.feeding_method);
-                  return (
-                    <tr
-                      key={row.id}
-                      className="hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors"
-                    >
-                      <td className="py-3 px-4 whitespace-nowrap font-bold text-stone-900 dark:text-white">
-                        <span>{getRoutineRecordDate(row)}</span>
-                        {row.time && (
-                          <span className="ml-1.5 font-mono text-[11px] text-stone-500 dark:text-stone-400 font-normal">
-                            {row.time.slice(0, 5)}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">{row.name || '—'}</td>
-                      <td className="py-3 px-4 font-mono whitespace-nowrap text-emerald-700 dark:text-emerald-400 font-semibold">
-                        {row.emb_mL !== null ? `${row.emb_mL} mL` : '—'}
-                      </td>
-                      <td className="py-3 px-4 font-mono whitespace-nowrap text-amber-700 dark:text-amber-400 font-semibold">
-                        {row.formula_mL !== null ? `${row.formula_mL} mL` : '—'}
-                      </td>
-                      <td className="py-3 px-4 font-mono font-bold whitespace-nowrap">
-                        {totalVol > 0 ? `${totalVol} mL` : '—'}
-                      </td>
-                      <td className="py-3 px-4 font-mono whitespace-nowrap">
-                        {row.feed_duration_min !== null
-                          ? `${row.feed_duration_min} min`
-                          : '—'}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        {methodLabel ? (
-                          <span
-                            className={`inline-block font-semibold ${getFeedingMethodBadgeClass(row.feeding_method)}`}
-                          >
-                            {methodLabel}
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        {row.diaper ? (
-                          <span
-                            className={`inline-block font-semibold ${getDiaperBadgeClass(row.diaper)}`}
-                          >
-                            {row.diaper}
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        {row['diaper load'] !== null ? (
-                          <span
-                            className={`inline-block font-mono font-bold ${getDiaperLoadBadgeClass(row['diaper load'])}`}
-                          >
-                            {formatDiaperLoad(row['diaper load'])}
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        {row.stool ? (
-                          <span
-                            className={`inline-block font-mono font-bold ${getStoolBadgeClass(row.stool)}`}
-                          >
-                            {row.stool}
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <RemarkTooltipCell remark={row.remark} />
-                      </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => requestEditRoutine(row)}
-                            className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                            title="Confirm to edit routine entry"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          {pendingDeleteId === row.id ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPendingDeleteId(null);
-                                void removeRoutineRecord(row.id);
-                              }}
-                              className="px-2 py-1 text-[10px] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
-                            >
-                              Confirm
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setPendingDeleteId(row.id)}
-                              className="p-1.5 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                              title="Delete routine entry"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {filteredRoutine.length > foldedLogLimit && (
-          <button
-            type="button"
-            onClick={() => setIsRoutineTableExpanded((prev) => !prev)}
-            className="w-full px-5 py-2.5 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <span>
-              {isRoutineTableExpanded
-                ? `Fold to last ${foldedLogLimit} entries`
-                : `Expand all ${filteredRoutine.length} entries (+${filteredRoutine.length - foldedLogLimit} more)`}
-            </span>
-            <ChevronDown
-              className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                isRoutineTableExpanded ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
         )}
       </div>
 
