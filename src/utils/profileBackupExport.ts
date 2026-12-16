@@ -11,14 +11,18 @@ import type {
   FetalMeasurement,
   FormulaSettings,
   GrowthRecord,
+  HealthRecord,
+  ImmunisationRecord,
   KickSession,
   LoveNote,
   MilkFormulaTableRecord,
   MilkFreshnessConfig,
+  MealRecord,
   MilkStashItem,
   NoteRecord,
   NursingRecord,
   RoutineRecord,
+  SleepRecord,
   SongPlayerSettings,
   SongRecord,
   UnitSystem,
@@ -50,6 +54,10 @@ export interface ProfileBackupDataset {
   songPlayerSettings: SongPlayerSettings;
   alarmPreferences: AlarmPreferences;
   unitSystem: UnitSystem;
+  sleepRecords?: SleepRecord[];
+  healthRecords?: HealthRecord[];
+  mealRecords?: MealRecord[];
+  immunisationRecords?: ImmunisationRecord[];
 }
 
 export interface ProfileBackupExportResult {
@@ -772,6 +780,49 @@ export async function exportProfileBackupZip(
         notes: s.notes ?? null,
         createdAt: s.createdAt ?? null,
       }))
+    );
+  }
+
+  // 13b. Newer care tables (sleep, health, meals, immunisations), same columns as in Supabase
+  const careTableSheets: Array<{ table: string; rows: unknown[] | undefined; columns: string[] }> = [
+    {
+      table: 'sleep',
+      rows: dataset.sleepRecords,
+      columns: ['date', 'time', 'end_date', 'end_time', 'duration_min', 'sleep_type', 'place'],
+    },
+    {
+      table: 'health',
+      rows: dataset.healthRecords,
+      columns: ['date', 'time', 'kind', 'medicine', 'dose', 'dose_unit', 'symptom'],
+    },
+    {
+      table: 'meals',
+      rows: dataset.mealRecords,
+      columns: ['date', 'time', 'food', 'amount', 'first_time', 'allergen', 'reaction', 'recipe_id'],
+    },
+    {
+      table: 'immunisations',
+      rows: dataset.immunisationRecords,
+      columns: ['vaccine', 'dose_label', 'due_date', 'given_date', 'place', 'batch'],
+    },
+  ];
+  for (const sheet of careTableSheets) {
+    if (!sheet.rows) continue;
+    const headers = ['id', 'created_at', 'profile_id', ...sheet.columns, 'name', 'remark'];
+    const scoped = (sheet.rows as Array<Record<string, unknown> & { profile_id: string | null }>)
+      .filter((r) => doesRecordMatchProfile({ profile_id: r.profile_id, name: null }, profile))
+      .sort((a, b) => String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')));
+    if (scoped.length === 0 && profile.type !== 'baby') continue;
+    addTableSpreadsheet(
+      `${sheet.table}.xlsx`,
+      `public.${sheet.table}`,
+      sheet.table,
+      headers,
+      scoped.map((r) => {
+        const out: SpreadsheetRow = {};
+        for (const h of headers) out[h] = toCellValue(r[h]);
+        return out;
+      })
     );
   }
 
