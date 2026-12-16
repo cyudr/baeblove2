@@ -576,7 +576,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
           id: 'history',
           icon: History,
           tint: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300',
-          sub: 'Feeds, diapers, growth and checkups',
+          sub: 'Everything logged, day by day',
           pill: `${logsThisWeek} this week`,
         },
         {

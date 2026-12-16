@@ -6,6 +6,7 @@ import type { SmoothedWeightPoint } from '../../utils/growthSmoothing';
 import { FITTED_VALUE_CARD_LABEL } from '../../utils/growthSmoothing';
 import { QuickLogRow, startQuickLog } from '../common/QuickLogButton';
 import { OverviewHubCards } from './OverviewHubCards';
+import { OverviewToday } from './OverviewToday';
 import { timelineDotScale } from '../../utils/timelineScale';
 import { useElementWidth } from '../../hooks/useElementWidth';
 
@@ -536,6 +537,9 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           )}
         </section>
       </div>
+
+      {/* TODAY: one timeline across feeds, meals, diapers and sleep, and the latest records */}
+      <OverviewToday onNavigateTab={p.onNavigateTab} />
 
       {/* HUB: one small card per area, each opens its tab */}
       <OverviewHubCards bucket={bucket} isTodayBucket={p.isTodayBucket} onNavigateTab={p.onNavigateTab} />

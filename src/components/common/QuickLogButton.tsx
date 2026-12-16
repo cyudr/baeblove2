@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Plus, X, Milk, Baby, Moon, Sun, HeartPulse, Droplet, Scale, Thermometer, Pill, StickyNote, Utensils, Sparkles } from 'lucide-react';
+import { Plus, X, Sun, Scale, Thermometer, Sparkles } from 'lucide-react';
+import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
 import type { LucideIcon } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { QUICK_LOG_TAB, requestQuickLog, type QuickLogKind } from '../../lib/quickLogIntent';
@@ -13,34 +14,27 @@ export interface QuickLogItem {
   tone: string;
 }
 
-const TONES = {
-  emerald: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200',
-  sky: 'bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-200',
-  indigo: 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-200',
-  rose: 'bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200',
-  amber: 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200',
-  teal: 'bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-200',
-  stone: 'bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-200',
-};
+/** Tile colour from the kind's shared style, so a kind looks the same in every tab. */
+const tone = (kind: DataKind) => `${DATA_KINDS[kind].soft} ${DATA_KINDS[kind].text}`;
 
 /** Everything the quick log can open, in menu order. `sleepRunning` swaps Sleep for "Woke up". */
 export function getQuickLogItems(sleepRunning: boolean): QuickLogItem[] {
   return [
-    { kind: 'feed', label: 'Feed', icon: Milk, tone: TONES.emerald },
-    { kind: 'diaper', label: 'Diaper', icon: Baby, tone: TONES.sky },
+    { kind: 'feed', label: 'Milk', icon: DATA_KINDS.milk.icon, tone: tone('milk') },
+    { kind: 'diaper', label: 'Diaper', icon: DATA_KINDS.diaper.icon, tone: tone('diaper') },
     {
       kind: 'sleep',
       label: sleepRunning ? 'Woke up' : 'Start sleep',
-      icon: sleepRunning ? Sun : Moon,
-      tone: TONES.indigo,
+      icon: sleepRunning ? Sun : DATA_KINDS.sleep.icon,
+      tone: tone('sleep'),
     },
-    { kind: 'latch', label: 'Latch', icon: HeartPulse, tone: TONES.rose },
-    { kind: 'pump', label: 'Pump', icon: Droplet, tone: TONES.rose },
-    { kind: 'weight', label: 'Weight', icon: Scale, tone: TONES.amber },
-    { kind: 'temperature', label: 'Temperature', icon: Thermometer, tone: TONES.amber },
-    { kind: 'meal', label: 'Meal', icon: Utensils, tone: TONES.emerald },
-    { kind: 'medicine', label: 'Medicine', icon: Pill, tone: TONES.teal },
-    { kind: 'note', label: 'Note', icon: StickyNote, tone: TONES.stone },
+    { kind: 'latch', label: 'Latch', icon: DATA_KINDS.latch.icon, tone: tone('latch') },
+    { kind: 'pump', label: 'Pump', icon: DATA_KINDS.pump.icon, tone: tone('pump') },
+    { kind: 'weight', label: 'Weight', icon: Scale, tone: tone('growth') },
+    { kind: 'temperature', label: 'Temperature', icon: Thermometer, tone: tone('growth') },
+    { kind: 'meal', label: 'Meal', icon: DATA_KINDS.meal.icon, tone: tone('meal') },
+    { kind: 'medicine', label: 'Medicine', icon: DATA_KINDS.medicine.icon, tone: tone('medicine') },
+    { kind: 'note', label: 'Note', icon: DATA_KINDS.note.icon, tone: tone('note') },
   ];
 }
 

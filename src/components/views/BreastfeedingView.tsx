@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuickLogIntent } from '../../lib/quickLogIntent';
+import { useRecordEditIntent } from '../../lib/recordEditIntent';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
 import {
   AlarmClock,
@@ -981,6 +982,9 @@ export const BreastfeedingView: React.FC = () => {
     setFormError(null);
     setIsLogFormExpanded(true);
   };
+
+  // Settings History: edit a session in this tab's log sheet (the edit lock was passed there).
+  useRecordEditIntent('nursing', (session) => loadSessionIntoForm(session));
 
   const handleRetrieveLastSession = () => {
     const latest = activeBreastfeedingSessions[0];
