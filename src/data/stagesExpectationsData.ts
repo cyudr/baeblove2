@@ -577,7 +577,7 @@ export const BABY_WEEK_STAGES: BabyWeekStage[] = [
       milestoneFocus: ['Brings hands together over chest', 'Opens fists into relaxed open palms', 'Turns head directly toward speaking voices'],
       interactionIdea: 'Talk in a melodious singsong voice, pause, and wait for baby to coo back in conversation.',
     },
-    growthNote: 'Your back-and-forth cooing is laying the foundational wiring for human language and empathy.',
+    growthNote: 'Your back-and-forth cooing is a lovely first conversation. Keep chatting.',
     wishPrompt: 'What kind of conversations do you imagine having with them in 10 years?',
   },
   {
@@ -611,7 +611,7 @@ export const BABY_WEEK_STAGES: BabyWeekStage[] = [
       milestoneFocus: ['Rolls from tummy to back', 'First belly laughs', 'Brings objects straight to mouth for tactile exploration'],
       interactionIdea: 'Play peek-a-boo with a soft cloth over your face, dropping it with an exuberant "BOO!".',
     },
-    growthNote: 'Sleep challenges at this stage are not a regression; they are a sign of tremendous mental expansion.',
+    growthNote: 'Every baby sleeps a little differently at this age. Rest when you can; you are doing well.',
     wishPrompt: 'What makes your baby laugh from the bottom of their belly?',
   },
   {
@@ -679,7 +679,7 @@ export const BABY_WEEK_STAGES: BabyWeekStage[] = [
       milestoneFocus: ['Uncovers a toy hidden under a blanket', 'Claps hands when hearing singing', 'Crawls or scoots across rooms with purpose'],
       interactionIdea: 'Play hide-and-seek behind a door: pop out with a gentle singing voice.',
     },
-    growthNote: 'Their clinginess is not a step backward; it is proof of how deeply and safely they love you.',
+    growthNote: 'When they want to stay close, your lap is their safe home base.',
     wishPrompt: 'What brings your baby the greatest sense of calm when they feel overwhelmed?',
   },
   {

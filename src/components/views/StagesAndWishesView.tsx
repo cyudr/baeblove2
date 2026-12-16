@@ -279,13 +279,13 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
   return (
     <div className="space-y-3">
       {/* Hero */}
-      <section className="rounded-3xl bg-stone-900 dark:bg-stone-950 border border-stone-900 dark:border-stone-800 text-stone-50 p-5 space-y-2.5 shadow-xs">
+      <section className="rounded-3xl bg-amber-50 dark:bg-stone-950 border border-amber-200 dark:border-stone-800 text-stone-900 dark:text-stone-50 p-5 space-y-2.5 shadow-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-bold text-amber-300">{stop.label}</span>
+          <span className="text-sm font-bold text-amber-800 dark:text-amber-300">{stop.label}</span>
           {whenText && (
             <span
               className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
-                relation === 0 ? 'bg-amber-400 text-stone-900' : 'bg-stone-700 text-stone-200'
+                relation === 0 ? 'bg-amber-400 text-stone-900' : 'bg-stone-200 text-stone-700 dark:bg-stone-700 dark:text-stone-200'
               }`}
             >
               {whenText}
@@ -295,24 +295,25 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
         <h3 className="text-2xl font-black leading-tight tracking-tight">{title}</h3>
         {isFetal ? (
           <>
-            <p className="text-sm text-stone-300">{leap}</p>
-            <p className="text-sm leading-relaxed text-stone-200">{wonder}</p>
+            <p className="text-sm text-stone-600 dark:text-stone-300">{leap}</p>
+            <p className="text-sm leading-relaxed text-stone-700 dark:text-stone-200">{wonder}</p>
           </>
         ) : (
           bracket &&
           heroMilestones.length > 0 && (
             <div className="space-y-1">
-              <p className="text-xs font-bold text-stone-300">By {bracket.label.toLowerCase()}, most babies (CDC checklist):</p>
+              <p className="text-xs font-bold text-stone-600 dark:text-stone-300">By {bracket.label.toLowerCase()}, most babies (CDC checklist):</p>
               <ul className="space-y-0.5">
                 {heroMilestones.map((m) => (
-                  <li key={m.id} className="flex items-start gap-2 text-sm leading-relaxed text-stone-100">
+                  <li key={m.id} className="flex items-start gap-2 text-sm leading-relaxed text-stone-800 dark:text-stone-100">
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-400 mt-2 shrink-0" aria-hidden="true" />
                     <span>{m.title}</span>
                   </li>
                 ))}
               </ul>
-              <p className="text-[0.6875rem] text-stone-400">
-                Every child develops at their own pace. Stage names are a general guide.
+              <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                Every child develops at their own pace. The checklist is from the CDC; stage names and notes are
+                BaeLove&apos;s own, not from a health source.
               </p>
             </div>
           )
@@ -320,15 +321,15 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
         <button
           type="button"
           onClick={() => setPopupType(isFetal ? 'fetal-stage' : 'baby-stage')}
-          className="inline-flex items-center gap-1 min-h-11 -my-1.5 text-xs font-bold text-amber-300 hover:text-amber-200 cursor-pointer"
+          className="inline-flex items-center gap-1 min-h-11 -my-1.5 text-xs font-bold text-amber-800 hover:text-amber-900 dark:text-amber-300 dark:hover:text-amber-200 cursor-pointer"
         >
           More about this stage <ChevronRight className="w-3.5 h-3.5" />
         </button>
         <div className="space-y-1.5 pt-1">
-          <div className="h-1.5 rounded-full bg-stone-700 overflow-hidden">
+          <div className="h-1.5 rounded-full bg-amber-200/70 dark:bg-stone-700 overflow-hidden">
             <div className="h-full bg-amber-400 rounded-full" style={{ width: `${progressPct}%` }} />
           </div>
-          <p className="text-xs text-stone-300">{nextLine}</p>
+          <p className="text-xs text-stone-600 dark:text-stone-300">{nextLine}</p>
         </div>
       </section>
 
