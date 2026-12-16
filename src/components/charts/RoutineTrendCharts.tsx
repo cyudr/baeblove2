@@ -3555,6 +3555,29 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             </div>
           </div>
 
+          {/* Today / Tomorrow switch: one tap to the next-day forecast (easier than the day arrows). */}
+          <div role="radiogroup" aria-label="Milk intake day" className="mt-2 flex gap-1 p-1 rounded-2xl bg-stone-100 dark:bg-stone-800">
+            {[
+              { key: 'today', label: 'Today', active: activeMilkDate === todayStr, date: todayStr },
+              { key: 'tomorrow', label: 'Tomorrow (forecast)', active: isForecastDay, date: forecastDate },
+            ].map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                role="radio"
+                aria-checked={opt.active}
+                onClick={() => setSelectedMilkDate(opt.date === focusDate ? null : opt.date)}
+                className={`h-10 flex-1 px-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer touch-manipulation ${
+                  opt.active
+                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                    : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
           {milkSuggestionSlot}
 
           {isForecastDay ? (
