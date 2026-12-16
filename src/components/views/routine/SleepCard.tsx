@@ -1,42 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Moon, Sun, Play, Square, Plus, Lock, X, Trash2 } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
 import { EditAuthModal } from '../../modals/EditAuthModal';
 import type { SleepRecord } from '../../../types';
-
-type SleepType = 'nap' | 'night';
-
-interface RunningSleep {
-  startMs: number;
-  type: SleepType;
-}
+import { readTimers, writeTimer, type RunningSleep, type SleepType } from '../../../lib/sleepTimerStore';
+import { useQuickLogIntent } from '../../../lib/quickLogIntent';
+import { formatSleepMinutes, getSleepSpans, parseLocal, summariseSleep } from '../../../utils/sleepSummary';
 
 const MINUTE = 60_000;
-
-// ---- running timer, kept in localStorage per profile ----------------------
-
-function readTimers(): Record<string, RunningSleep> {
-  try {
-    const raw = window.localStorage.getItem(APP_CONFIG.sleep.timerStorageKey);
-    const parsed = raw ? (JSON.parse(raw) as Record<string, RunningSleep>) : {};
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeTimer(profileId: string, value: RunningSleep | null) {
-  const all = readTimers();
-  if (value) all[profileId] = value;
-  else delete all[profileId];
-  try {
-    window.localStorage.setItem(APP_CONFIG.sleep.timerStorageKey, JSON.stringify(all));
-  } catch {
-    // Storage full or blocked: the timer still runs until the page reloads.
-  }
-}
 
 // ---- date helpers --------------------------------------------------------
 
@@ -44,35 +17,9 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const toDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const toTimeStr = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-function parseLocal(date: string | null, time: string | null): number | null {
-  if (!date) return null;
-  const t = (time || '00:00').slice(0, 5);
-  const ms = new Date(`${date}T${t}`).getTime();
-  return Number.isFinite(ms) ? ms : null;
-}
-
-function sleepSpan(r: SleepRecord): { start: number; end: number } | null {
-  const start = parseLocal(r.date, r.time);
-  if (start === null) return null;
-  let end = parseLocal(r.end_date ?? r.date, r.end_time);
-  if (end === null || !r.end_time) {
-    end = r.duration_min ? start + r.duration_min * MINUTE : null;
-  }
-  if (end === null || end <= start) return null;
-  return { start, end };
-}
-
 function defaultType(at: Date): SleepType {
   const h = at.getHours();
   return h >= APP_CONFIG.sleep.nightStartHour || h < APP_CONFIG.sleep.nightEndHour ? 'night' : 'nap';
-}
-
-export function formatSleepMinutes(totalMin: number): string {
-  const m = Math.max(0, Math.round(totalMin));
-  const h = Math.floor(m / 60);
-  const rest = m % 60;
-  if (h === 0) return `${rest} min`;
-  return rest ? `${h} h ${rest} min` : `${h} h`;
 }
 
 function formatClock(ms: number): string {
@@ -128,6 +75,7 @@ export const SleepCard: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pendingEdit, setPendingEdit] = useState<SleepRecord | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
 
   // Reload the timer when the profile changes or another tab changes it.
   useEffect(() => {
@@ -152,37 +100,8 @@ export const SleepCard: React.FC = () => {
     };
   }, [running]);
 
-  const spans = useMemo(
-    () =>
-      sleep.activeRecords
-        .map((r) => ({ record: r, span: sleepSpan(r) }))
-        .filter((x): x is { record: SleepRecord; span: { start: number; end: number } } => x.span !== null)
-        .sort((a, b) => b.span.start - a.span.start),
-    [sleep.activeRecords]
-  );
-
-  const today = useMemo(() => {
-    const midnight = new Date(now);
-    midnight.setHours(0, 0, 0, 0);
-    const dayStart = midnight.getTime();
-    let totalMs = 0;
-    let naps = 0;
-    for (const { record, span } of spans) {
-      const overlap = Math.min(span.end, now) - Math.max(span.start, dayStart);
-      if (overlap > 0) {
-        totalMs += overlap;
-        if (record.sleep_type === 'nap') naps += 1;
-      }
-    }
-    if (running) {
-      const overlap = now - Math.max(running.startMs, dayStart);
-      if (overlap > 0) totalMs += overlap;
-    }
-    return { totalMin: totalMs / MINUTE, naps };
-  }, [spans, running, now]);
-
-  const lastWake = spans.length ? Math.max(...spans.map((s) => s.span.end)) : null;
-  const awakeMs = !running && lastWake !== null && lastWake <= now ? now - lastWake : null;
+  const spans = useMemo(() => getSleepSpans(sleep.activeRecords), [sleep.activeRecords]);
+  const { today, awakeMs } = useMemo(() => summariseSleep(spans, running, now), [spans, running, now]);
   const recent = spans.slice(0, APP_CONFIG.sleep.recentCount);
 
   const startTimer = () => {
@@ -309,8 +228,15 @@ export const SleepCard: React.FC = () => {
     setForm(null);
   };
 
+  // Quick log "Sleep": start the timer, or open "Woke up" when it is already running.
+  useQuickLogIntent(['sleep'], () => {
+    cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (running) openWokeUp();
+    else startTimer();
+  });
+
   return (
-    <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors">
+    <div ref={cardRef} className="scroll-mt-24 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
           <Moon className="w-3.5 h-3.5" />

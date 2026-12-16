@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuickLogIntent } from '../../lib/quickLogIntent';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
 import {
   AlarmClock,
@@ -523,6 +524,12 @@ export const BreastfeedingView: React.FC = () => {
   // Live Session Timer State (Latching L/R + Expression Hand/Pump)
   // =========================================================================
   const [timerMode, setTimerMode] = useState<BreastfeedingSessionType>('latch');
+  const liveTimerRef = useRef<HTMLDivElement | null>(null);
+  // Quick log "Latch" or "Pump" from any tab: show the live timer in that mode.
+  useQuickLogIntent(['latch', 'pump'], (kind) => {
+    setTimerMode(kind === 'latch' ? 'latch' : 'expression');
+    liveTimerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   // Latching independent Left/Right clocks (seconds)
   // Clocks live in nursingTimerStore (wall-clock based, saved on this device), so they keep
   // counting through tab switches, refreshes and a locked phone.
@@ -2412,7 +2419,7 @@ export const BreastfeedingView: React.FC = () => {
       )}
 
       {/* Live timer: always open. Finish opens the log sheet filled in from the timer */}
-      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs p-4 space-y-3 transition-colors">
+      <div ref={liveTimerRef} className="scroll-mt-24 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs p-4 space-y-3 transition-colors">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
             <Timer className="w-4 h-4 text-amber-600 dark:text-amber-400" />

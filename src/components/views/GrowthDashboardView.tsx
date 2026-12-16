@@ -823,6 +823,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
             onOpenWeight={() => openPopup('baby-weight', 'baby-weight')}
             onOpenLength={() => openPopup('baby-length', 'baby-length')}
             onOpenGrowthTab={() => onNavigateTab('charts')}
+            onNavigateTab={onNavigateTab}
           />
         )}
 

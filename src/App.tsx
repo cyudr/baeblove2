@@ -23,6 +23,7 @@ import {
 import { GrowthTabView } from './components/views/GrowthTabView';
 import { RoutineView } from './components/views/RoutineView';
 import { BreastfeedingView } from './components/views/BreastfeedingView';
+import { QuickLogButton } from './components/common/QuickLogButton';
 import { NursingTimerPill } from './components/common/NursingTimerPill';
 import {
   SettingsAndProfilesView,
@@ -205,6 +206,16 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
       setActiveTab('stages-milestones');
       return;
     }
+    if (tab === 'reminders') {
+      setSettingsSubTab('alarms');
+      setActiveTab('settings');
+      return;
+    }
+    if (tab === 'journal') {
+      setStagesMilestonesSubTab('notes');
+      setActiveTab('stages-milestones');
+      return;
+    }
     if (tab === 'daily-care') {
       setActiveTab('routine');
       return;
@@ -361,6 +372,9 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
           />
         )}
       </main>
+
+      {/* Quick log: the same + button on every tab */}
+      <QuickLogButton onNavigate={navigateToTab} />
 
       {/* Mobile Bottom Tab Bar */}
       <MobileTabBar activeTab={activeTab} setActiveTab={navigateToTab} />
