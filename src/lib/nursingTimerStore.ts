@@ -43,8 +43,10 @@ export interface PowerPumpRun {
   kinds?: PowerStepKind[];
   /** Set while the run is paused; the clock stands still at this moment. */
   pausedAtMs?: number | null;
-  /** Mode id from APP_CONFIG.breastfeeding.powerPump.modes, or "custom". */
+  /** Mode id from APP_CONFIG.breastfeeding.powerPump.modes, or a saved recipe id. */
   modeId?: string;
+  /** Mode or recipe name shown while it runs. */
+  label?: string;
 }
 
 export interface PowerPumpProgress {
@@ -168,6 +170,7 @@ function readPower(raw: unknown): PowerPumpRun | null {
     kinds,
     pausedAtMs: typeof p.pausedAtMs === 'number' ? p.pausedAtMs : null,
     modeId: typeof p.modeId === 'string' ? p.modeId : undefined,
+    label: typeof p.label === 'string' ? p.label : undefined,
   };
 }
 
@@ -344,7 +347,7 @@ export function exprClockSec(s: NursingTimerState, which: 'left' | 'right' | 'to
 
 /** Power pump: both sides pump and rest by the clock. Normal clocks are paused while it runs. */
 export function startPowerPump(
-  steps: { stepsMin: number[]; kinds?: PowerStepKind[]; modeId?: string },
+  steps: { stepsMin: number[]; kinds?: PowerStepKind[]; modeId?: string; label?: string },
   startedAt: TimerStart
 ) {
   const now = Date.now();
@@ -354,7 +357,7 @@ export function startPowerPump(
     exprRight: pause(state.exprRight, now),
     exprTotal: pause(state.exprTotal, now),
     exprStartedAt: state.exprStartedAt ?? startedAt,
-    power: { startedAtMs: now, stepsMin: [...steps.stepsMin], kinds: steps.kinds, modeId: steps.modeId, pausedAtMs: null },
+    power: { startedAtMs: now, stepsMin: [...steps.stepsMin], kinds: steps.kinds, modeId: steps.modeId, label: steps.label, pausedAtMs: null },
     exprWasPower: true,
   });
 }
