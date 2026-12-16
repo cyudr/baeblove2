@@ -155,8 +155,10 @@ export const DatabaseCheckCard: React.FC = () => {
                           ? 'Table missing'
                           : t.error
                             ? 'Could not read'
-                            : issues > 0
-                              ? `${issues} to fix`
+                            : t.isPrivate
+                              ? 'Private, server only'
+                              : issues > 0
+                                ? `${issues} to fix`
                               : `${t.columns.length} columns match`}
                       </span>
                       <ChevronDown className={`w-4 h-4 shrink-0 text-stone-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
@@ -167,6 +169,11 @@ export const DatabaseCheckCard: React.FC = () => {
                           <p className="text-xs text-stone-600 dark:text-stone-300">
                             This table is not in the database. Run supabase/schema.sql in the Supabase SQL Editor; it
                             only creates what is missing.
+                          </p>
+                        )}
+                        {t.isPrivate && (
+                          <p className="text-xs text-stone-600 dark:text-stone-300">
+                            Only the server can read this table, so its columns are not checked from here.
                           </p>
                         )}
                         {t.error && <p className="text-xs text-rose-700 dark:text-rose-300 break-words">{t.error}</p>}
