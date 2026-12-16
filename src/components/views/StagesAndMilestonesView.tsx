@@ -6,6 +6,8 @@ import { useApp } from '../../context/AppContext';
 import { doesNoteMatchProfile } from '../../utils/careInterpreter';
 import { StagesAndWishesView } from './StagesAndWishesView';
 import { MilestonesView } from './MilestonesView';
+import { EntryPhoto } from '../common/EntryPhoto';
+import { photoKey, removePhoto, useProfilePhotos } from '../../lib/photoClient';
 import { FetalHubView } from './FetalHubView';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { CaregiverChips } from '../common/CaregiverChips';
@@ -113,6 +115,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
     if (row && chip) row.scrollTo({ left: Math.max(0, chip.offsetLeft - row.clientWidth / 2 + chip.offsetWidth / 2), behavior: 'smooth' });
   }, [stop.key, subTab]);
 
+  const photos = useProfilePhotos(activeProfile?.id);
   const wishStageLabels = useMemo(() => new Set(activeLoveNotes.map((n) => n.stageLabel)), [activeLoveNotes]);
 
   // ---- Journal: notes table + love notes ----------------------------------
@@ -524,6 +527,8 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
                                 setPendingDeleteKey(null);
                                 if (e.wishId) deleteLoveNote(e.wishId);
                                 if (e.note) void removeNoteRecord(e.note.id);
+                                // The entry's photo goes with it (nothing happens when there is none).
+                                if (activeProfile && photos.urls[photoKey(e.key)]) void removePhoto(activeProfile.id, e.key);
                               }}
                               className="h-8 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[0.6875rem] font-bold cursor-pointer"
                             >
@@ -567,6 +572,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
                       {e.remark && (
                         <p className="text-xs text-stone-500 dark:text-stone-400 break-words">{isMilestone ? '' : 'Remark: '}{e.remark}</p>
                       )}
+                      {activeProfile && <EntryPhoto profileId={activeProfile.id} entryKey={e.key} label={e.text || 'Journal entry'} />}
                     </div>
                   );
                 })}

@@ -219,6 +219,14 @@ export const APP_CONFIG = {
   // ==========================================================================
   // 3. DATABASE, STORAGE & SYNC
   // ==========================================================================
+  /** Photos on Journal entries (src/lib/photoClient.ts, api/photos.ts). */
+  photos: {
+    /** Pictures are shrunk in the browser so the longer edge is at most this many pixels. */
+    maxEdgePx: 1600,
+    jpegQuality: 0.82,
+    /** Photo links last one hour on the server; ask for new ones after this long. */
+    linkRefreshMs: 45 * 60 * 1000,
+  },
   storage: {
     /** Supabase table identifiers. */
     tables: {
