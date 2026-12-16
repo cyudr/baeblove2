@@ -39,7 +39,8 @@ export type SettingKey =
   | 'breastfeeding_schedule'
   | 'breastfeeding_freshness'
   | 'song_player_settings'
-  | 'alarm_preferences';
+  | 'alarm_preferences'
+  | 'caregivers';
 
 export interface EntryRow {
   id: string;
@@ -63,6 +64,7 @@ export interface SettingPayload {
     | MilkFreshnessConfig
     | SongPlayerSettings
     | AlarmPreferences
+    | string[]
     | string;
 }
 
@@ -552,6 +554,7 @@ export function toSettingRow(
     | MilkFreshnessConfig
     | SongPlayerSettings
     | AlarmPreferences
+    | string[]
     | string,
   profileName?: string | null,
   loggedBy?: string | null

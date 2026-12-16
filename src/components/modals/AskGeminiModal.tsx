@@ -13,8 +13,10 @@ import { useApp } from '../../context/AppContext';
 import { doesNoteMatchProfile, doesRecordMatchProfile } from '../../utils/careInterpreter';
 import {
   buildGeminiSystemInstruction,
+  GEMINI_FOCUS_LABELS,
   type GeminiChatFocus,
 } from '../../utils/geminiContextBuilder';
+import { buildGeminiExtraSections } from '../../utils/geminiExtraContext';
 import { APP_CONFIG } from '../../appConfig';
 import { formatAgeFromBirthDate, getLocalTodayDateStr } from '../../utils/ageCalculator';
 
@@ -129,6 +131,12 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
     unitSystem,
     activeGrowthFormulaConfig,
     activeMilkFormulaConfig,
+    sleep,
+    meals,
+    health,
+    activeBreastfeedingSessions,
+    activeMilkStashItems,
+    activeCompletedMilestones,
   } = useApp();
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -162,9 +170,32 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
     [noteRecords, activeProfile]
   );
 
+  const extraSections = useMemo(
+    () =>
+      buildGeminiExtraSections({
+        activeProfile,
+        sleepRecords: sleep.activeRecords,
+        mealRecords: meals.activeRecords,
+        healthRecords: health.activeRecords,
+        nursingSessions: activeBreastfeedingSessions,
+        stashItems: activeMilkStashItems,
+        milestones: activeCompletedMilestones,
+      }),
+    [
+      activeProfile,
+      sleep.activeRecords,
+      meals.activeRecords,
+      health.activeRecords,
+      activeBreastfeedingSessions,
+      activeMilkStashItems,
+      activeCompletedMilestones,
+    ]
+  );
+
   const systemInstruction = useMemo(
     () =>
       buildGeminiSystemInstruction({
+        extraSections,
         focus,
         activeProfile,
         unitSystem,
@@ -177,6 +208,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
         milkFormulaConfig: activeMilkFormulaConfig,
       }),
     [
+      extraSections,
       focus,
       activeProfile,
       unitSystem,
@@ -353,7 +385,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
             </div>
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-bold text-stone-900 dark:text-white break-words">
-                Ask Gemini · {focus === 'growth' ? 'Growth Insights' : 'Routine Insights'}
+                Ask Gemini · {GEMINI_FOCUS_LABELS[focus].title}
               </h3>
               <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 break-words">
                 {activeProfile ? (

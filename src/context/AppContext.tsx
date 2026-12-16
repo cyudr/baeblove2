@@ -256,6 +256,9 @@ interface AppContextType {
   ) => Promise<{ error?: string }>;
   deleteMilkStashItem: (id: string) => Promise<{ error?: string }>;
 
+  /** Caregiver chips on every log form; edited in Settings, Family. */
+  caregivers: string[];
+  updateCaregivers: (names: string[]) => void;
   breastfeedingSchedule: BreastfeedingScheduleSettings;
   updateBreastfeedingSchedule: (updates: Partial<BreastfeedingScheduleSettings>) => void;
 
@@ -711,6 +714,22 @@ function writeCachedPreferencesToBrowser(prefs: BrowserPreferencesCache): void {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
+/** Caregiver names from a saved setting: trimmed, no blanks, no repeats; null when unusable. */
+function normalizeCaregiverList(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of value) {
+    if (typeof raw !== 'string') continue;
+    const name = raw.trim();
+    const key = name.toLowerCase();
+    if (!name || seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+  }
+  return out.length > 0 ? out : null;
+}
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const initialBrowserPrefsRef = useRef<{
     cache: Partial<BrowserPreferencesCache> | null;
@@ -750,6 +769,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Charts, percentiles and projections read the growth standard from growthStandards.ts.
   // Set it during render so children always see the current choice.
   setActiveGrowthStandard(formulaSettings.growthStandard);
+  const [caregivers, setCaregivers] = useState<string[]>(() => [...APP_CONFIG.ui.caregiverPresets]);
   const [breastfeedingSchedule, setBreastfeedingSchedule] =
     useState<BreastfeedingScheduleSettings>(APP_CONFIG.breastfeeding.defaultSchedule);
   const [milkFreshnessConfig, setMilkFreshnessConfig] = useState<MilkFreshnessConfig>(() =>
@@ -1159,6 +1179,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         } else if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
           setFormulaSettings(setting.value as FormulaSettings);
+        } else if (setting.key === 'caregivers') {
+          const list = normalizeCaregiverList(setting.value);
+          if (list) setCaregivers(list);
         } else if (
           setting.key === 'breastfeeding_schedule' &&
           setting.value &&
@@ -1309,6 +1332,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 loadedUnits = setting.value;
               } else if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
                 loadedFormulaSettings = setting.value as FormulaSettings;
+              } else if (setting.key === 'caregivers') {
+                const list = normalizeCaregiverList(setting.value);
+                if (list) setCaregivers(list);
               } else if (
                 setting.key === 'breastfeeding_schedule' &&
                 setting.value &&
@@ -2637,6 +2663,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return deleteEntryById(makeMilkStashItemEntryId(id));
   };
 
+  const updateCaregivers = (names: string[]) => {
+    const next = normalizeCaregiverList(names);
+    if (!next) return;
+    setCaregivers(next);
+    void upsertEntry(toSettingRow('caregivers', next));
+  };
+
   const updateBreastfeedingSchedule = (updates: Partial<BreastfeedingScheduleSettings>) => {
     setBreastfeedingSchedule((prev) => {
       const next: BreastfeedingScheduleSettings = { ...prev, ...updates };
@@ -2758,6 +2791,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 loadedUnits = setting.value;
               } else if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
                 loadedFormulaSettings = setting.value as FormulaSettings;
+              } else if (setting.key === 'caregivers') {
+                const list = normalizeCaregiverList(setting.value);
+                if (list) setCaregivers(list);
               } else if (
                 setting.key === 'breastfeeding_schedule' &&
                 setting.value &&
@@ -3763,6 +3799,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addMilkStashItem,
         updateMilkStashItem,
         deleteMilkStashItem,
+        caregivers,
+        updateCaregivers,
         breastfeedingSchedule,
         updateBreastfeedingSchedule,
         milkFreshnessConfig,

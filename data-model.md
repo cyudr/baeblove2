@@ -168,6 +168,7 @@ Columns: `id bigint` (52-bit hash of the logical key), `profile_id text` (logica
 | Key | Value | Written when | Also stored |
 | :--- | :--- | :--- | :--- |
 | `units` | `metric` / `imperial` | Display & units change, reset | `localStorage` preferences |
+| `caregivers` | `string[]`: caregiver names shown as one-tap chips on the log forms (defaults to `APP_CONFIG.ui.caregiverPresets` until first edited) | Settings, Family, Caregivers: a name is added or removed (`updateCaregivers`) | none |
 | `formula_settings` | `FormulaSettings`: `fetalEfwFormula`, `gestationalMethod`, `customGestationalDays`, `growthStandard` (`who`/`sg`; type also allows `cdc`), `customFormula{…}` | Reports & backup → formulas | — |
 | `active_profile` | profile id | Profile switch / create | — |
 | `breastfeeding_schedule` | `intervalHours`, `dailySessionsTarget`, `dailyVolumeTargetMl`, `preferredMethod`, `firstSessionTime`, `powerPumpStepsMin[]` (custom mode minutes, pump/rest in turn), `powerPumpModeId`, `powerPumpSoftChime`, `powerPumpCourse{startDate, days, reminderTime}`, `nightIntervalHours`, `nightStart`, `nightEnd`, `weaning{startDate, stepDays, fromSessions}` | Nursing → schedule | — |

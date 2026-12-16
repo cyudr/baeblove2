@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, X, Milk, Baby, Moon, Sun, HeartPulse, Droplet, Scale, Thermometer, Pill, StickyNote, Utensils } from 'lucide-react';
+import { Plus, X, Milk, Baby, Moon, Sun, HeartPulse, Droplet, Scale, Thermometer, Pill, StickyNote, Utensils, Sparkles } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { QUICK_LOG_TAB, requestQuickLog, type QuickLogKind } from '../../lib/quickLogIntent';
@@ -52,10 +52,12 @@ export function startQuickLog(kind: QuickLogKind, navigate: (tab: string) => voi
 
 interface QuickLogButtonProps {
   onNavigate: (tab: string) => void;
+  /** Opens Ask Gemini for the tab on screen; the row is hidden when not given. */
+  onAskGemini?: () => void;
 }
 
 /** The + button in the same place on every tab (above the tab bar on phones). */
-export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate }) => {
+export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate, onAskGemini }) => {
   const { activeProfile } = useApp();
   const [isOpen, setIsOpen] = useState(false);
   const [sleepRunning, setSleepRunning] = useState(false);
@@ -123,6 +125,19 @@ export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate }) =>
                 );
               })}
             </div>
+            {onAskGemini && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  onAskGemini();
+                }}
+                className="w-full min-h-11 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-sm font-bold text-emerald-900 dark:text-emerald-200 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                Ask Gemini about your data
+              </button>
+            )}
           </div>
         </div>
       )}
