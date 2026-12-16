@@ -31,7 +31,8 @@ import { formatDayLabel, toYmd } from '../../../utils/dayLabel';
 type RecordKind = 'milk' | 'meal' | 'diaper' | 'sleep' | 'medicine';
 /** The Records toggle, in the same order as the log form. */
 type ToggleKind = 'feed' | 'diaper' | 'sleep' | 'medicine';
-type RecordFilter = 'all' | ToggleKind;
+/** The kinds picked in the Records toggle (several allowed); empty shows all. */
+type RecordFilter = ToggleKind[];
 type RoutineEditTarget = Extract<RecordEditTarget, { kind: 'sleep' | 'meal' | 'medicine' }>;
 
 type RecordItem =
@@ -49,15 +50,18 @@ const formatDose = (r: HealthRecord) =>
 const hhmm = (t: string | null) => (t ?? '').slice(0, 5);
 const pad = (n: number) => String(n).padStart(2, '0');
 
-function matches(item: RecordItem, filter: RecordFilter, feedPart: FeedPart): boolean {
-  if (filter === 'all') return true;
+function matchesKind(item: RecordItem, kind: ToggleKind, feedPart: FeedPart): boolean {
   if (item.kind === 'routine') {
-    if (filter === 'feed') return feedPart !== 'meal' && isFeedRow(item.row);
-    if (filter === 'diaper') return isDiaperRow(item.row);
+    if (kind === 'feed') return feedPart !== 'meal' && isFeedRow(item.row);
+    if (kind === 'diaper') return isDiaperRow(item.row);
     return false;
   }
-  if (item.kind === 'meal') return filter === 'feed' && feedPart !== 'milk';
-  return item.kind === filter;
+  if (item.kind === 'meal') return kind === 'feed' && feedPart !== 'milk';
+  return item.kind === kind;
+}
+
+function matches(item: RecordItem, filter: RecordFilter, feedPart: FeedPart): boolean {
+  return filter.length === 0 || filter.some((kind) => matchesKind(item, kind, feedPart));
 }
 
 interface DayTotals {
@@ -72,9 +76,10 @@ interface DayTotals {
 function dayTotalsText(t: DayTotals, filter: RecordFilter, feedPart: FeedPart): string {
   const parts: string[] = [];
   const show = (k: RecordKind) =>
-    filter === 'all' ||
-    filter === k ||
-    (filter === 'feed' && ((k === 'milk' && feedPart !== 'meal') || (k === 'meal' && feedPart !== 'milk')));
+    filter.length === 0 ||
+    filter.some(
+      (f) => f === k || (f === 'feed' && ((k === 'milk' && feedPart !== 'meal') || (k === 'meal' && feedPart !== 'milk')))
+    );
   if (show('milk') && t.feeds > 0) {
     parts.push(t.milkMl > 0 ? `${t.milkMl} mL` : `${t.feeds} ${t.feeds === 1 ? 'feed' : 'feeds'}`);
   }
@@ -88,8 +93,8 @@ function dayTotalsText(t: DayTotals, filter: RecordFilter, feedPart: FeedPart): 
 interface RoutineRecordsCardProps {
   /** Routine rows of the active profile, already filtered by caregiver. */
   routineRows: RoutineRecord[];
-  loggerFilter: string;
-  onLoggerFilterChange: (value: string) => void;
+  loggerFilter: string[];
+  onLoggerFilterChange: (value: string[]) => void;
   /** Caregiver names from routine rows; sleep and meal names are added here. */
   routineLoggers: string[];
   /** Feeding stage parts (src/lib/feedingStage.ts): which parts the Feed filter offers. */
@@ -113,7 +118,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
   onDeleteRoutine,
 }) => {
   const { activeProfile, sleep, meals, health, isEditUnlocked } = useApp();
-  const [filter, setFilter] = useState<RecordFilter>('all');
+  const [filter, setFilter] = useState<RecordFilter>([]);
   const mealsOffered = feedParts.meal;
   // Milk / Meals / Both inside Feed, offered while the baby has both; otherwise Feed is the one part.
   const [chosenFeedPart, setFeedPart] = useState<FeedPart>('both');
@@ -136,7 +141,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
   const medicineOffered = useMemo(() => health.activeRecords.some(isMedicineDose), [health.activeRecords]);
 
   const items = useMemo<RecordItem[]>(() => {
-    const byCaregiver = (name: string | null) => loggerFilter === 'all' || matchesCaregiverFilter(name, loggerFilter);
+    const byCaregiver = (name: string | null) => loggerFilter.length === 0 || matchesCaregiverFilter(name, loggerFilter);
     const list: RecordItem[] = [];
     for (const row of routineRows) {
       const date = getRoutineRecordDate(row);
@@ -236,7 +241,8 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     .map((kind) => ({ kind: kind as DataKind, label: toggleLabels[kind], count: kind === 'feed' ? feedCount : counts[kind] }));
 
   const pick = (next: RecordFilter) => {
-    setFilter(next);
+    // Kept in the toggle's order, so the empty-list words and totals read the same whichever was tapped first.
+    setFilter(toggleKinds.filter((k) => next.includes(k)));
     setExpanded(false);
     setPendingDelete(null);
   };
@@ -254,14 +260,17 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     else void meals.remove(it.row.id);
   };
 
+  const only = filter.length === 1 ? filter[0] : null;
   const emptyText =
-    filter === 'feed'
+    filter.length > 1
+      ? 'Nothing of these kinds logged yet.'
+      : only === 'feed'
       ? `No ${feedPart === 'meal' ? 'meals' : feedPart === 'milk' ? 'milk feeds' : 'feeds'} logged yet. Tap Feed to add one.`
-      : filter === 'diaper'
+      : only === 'diaper'
         ? 'No diaper changes logged yet. Tap Diaper to add one.'
-        : filter === 'sleep'
+        : only === 'sleep'
           ? 'No sleeps logged yet. Tap Sleep to start the timer or log a past sleep.'
-            : filter === 'medicine'
+            : only === 'medicine'
               ? 'No medicine doses logged yet. Tap Log a dose on the Medicine card.'
             : 'Nothing logged yet. Tap Feed, Diaper or Sleep to add an entry.';
 
@@ -360,11 +369,14 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
           label="Show records of"
           className="flex-wrap"
           items={toggleItems}
-          selected={filter === 'all' ? [] : [filter]}
-          onToggle={(kind) => pick(kind as ToggleKind)}
-          all={{ selected: filter === 'all', onSelect: () => pick('all'), count: items.length }}
+          selected={filter}
+          onToggle={(kind) => {
+            const k = kind as ToggleKind;
+            pick(filter.includes(k) ? filter.filter((f) => f !== k) : [...filter, k]);
+          }}
+          all={{ selected: filter.length === 0, onSelect: () => pick([]), count: items.length }}
         />
-        {filter === 'feed' && feedParts.milk && feedParts.meal && (
+        {filter.includes('feed') && feedParts.milk && feedParts.meal && (
           <FeedPartSwitch
             label="Feed records"
             plural

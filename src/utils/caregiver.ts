@@ -7,17 +7,22 @@ export const splitCaregivers = (name: string | null | undefined): string[] =>
     .map((part) => part.trim())
     .filter(Boolean);
 
-/**
- * Caregiver filter match: the exact name, or one of its parts, so the
- * "Mum" filter also shows entries logged by "Mum & Dad".
- */
-export const matchesCaregiverFilter = (name: string | null | undefined, filter: string): boolean => {
+/** One caregiver filter value: a name, or OTHER_CAREGIVERS_FILTER for everyone under "Others". */
+const matchesOne = (name: string | null | undefined, filter: string): boolean => {
   if (filter === OTHER_CAREGIVERS_FILTER) return isOtherCaregiver(name);
   const target = filter.trim().toLowerCase();
   if (!target) return true;
   if ((name ?? '').trim().toLowerCase() === target) return true;
   return splitCaregivers(name).some((part) => part.toLowerCase() === target);
 };
+
+/**
+ * Caregiver filter match. The filter holds the caregivers picked (several allowed); an empty
+ * filter shows everyone. A name matches when it is one of the picks or has one as a part, so the
+ * "Mum" pick also shows entries logged by "Mum & Dad".
+ */
+export const matchesCaregiverFilter = (name: string | null | undefined, filter: readonly string[]): boolean =>
+  filter.length === 0 || filter.some((f) => matchesOne(name, f));
 
 /** Filter value for "Others": everyone who is not one of the main caregivers. */
 export const OTHER_CAREGIVERS_FILTER = '__others__';
@@ -49,6 +54,31 @@ export const groupCaregivers = (names: string[]): { main: string[]; others: stri
   return { main, others };
 };
 
-/** Words for a filter value in sentences such as "Nothing logged by …". */
-export const caregiverFilterLabel = (filter: string): string =>
-  filter === OTHER_CAREGIVERS_FILTER ? 'other caregivers' : filter;
+/** Words for one filter value. */
+const pickLabel = (value: string): string => (value === OTHER_CAREGIVERS_FILTER ? 'other caregivers' : value);
+
+/** Words for the picked caregivers in sentences such as "Nothing logged by …": "Mum", "Mum or Dad". */
+export const caregiverFilterLabel = (filter: readonly string[]): string => {
+  const words = filter.map(pickLabel);
+  if (words.length <= 1) return words[0] ?? 'everyone';
+  return `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`;
+};
+
+/**
+ * Turns one caregiver on or off in a multi-pick filter. Picking "Others" replaces single other
+ * people (it already covers them); picking one other person drops "Others"; picking every other
+ * person one by one becomes "Others".
+ */
+export const toggleCaregiverPick = (filter: readonly string[], value: string, others: readonly string[]): string[] => {
+  if (filter.includes(value)) return filter.filter((v) => v !== value);
+  // Turning one person off while "Others" is on: keep the rest of the others picked.
+  if (others.includes(value) && filter.includes(OTHER_CAREGIVERS_FILTER)) {
+    return [...filter.filter((v) => v !== OTHER_CAREGIVERS_FILTER), ...others.filter((o) => o !== value)];
+  }
+  if (value === OTHER_CAREGIVERS_FILTER) return [...filter.filter((v) => !others.includes(v)), value];
+  const next = [...filter.filter((v) => v !== OTHER_CAREGIVERS_FILTER), value];
+  if (others.length > 1 && others.every((o) => next.includes(o))) {
+    return [...next.filter((v) => !others.includes(v)), OTHER_CAREGIVERS_FILTER];
+  }
+  return next;
+};

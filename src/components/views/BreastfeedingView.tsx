@@ -482,7 +482,8 @@ function generateDailyScheduleSlots(firstTimeHHMM: string, intervalHours: number
 }
 
 type StashFilterMode = 'available' | 'use-soon' | 'room' | 'fridge' | 'freezer' | 'deep-freezer' | 'history';
-type SessionFilterMode = 'all' | 'expression' | 'latch' | 'stash';
+/** Kinds in the Nursing Records toggle; several can be picked at once (empty shows all). */
+type SessionFilterMode = 'expression' | 'latch' | 'stash';
 
 /** One stash event in Records: a batch stored, moved, or finished (used or discarded). */
 interface StashEvent {
@@ -500,7 +501,7 @@ type NursingRecord =
   | { key: string; date: string; sortKey: string; type: 'session'; s: BreastfeedingSession }
   | { key: string; date: string; sortKey: string; type: 'stash'; e: StashEvent };
 
-const NURSING_RECORD_TOGGLE: Array<{ id: Exclude<SessionFilterMode, 'all'>; kind: DataKind; label: string }> = [
+const NURSING_RECORD_TOGGLE: Array<{ id: SessionFilterMode; kind: DataKind; label: string }> = [
   { id: 'latch', kind: 'latch', label: 'Latch' },
   { id: 'expression', kind: 'pump', label: 'Expression' },
   { id: 'stash', kind: 'stash', label: 'Stash' },
@@ -1698,7 +1699,7 @@ export const BreastfeedingView: React.FC = () => {
   // =========================================================================
   // Foldable Logged Sessions Table State
   // =========================================================================
-  const [sessionFilter, setSessionFilter] = useState<SessionFilterMode>('all');
+  const [sessionFilter, setSessionFilter] = useState<SessionFilterMode[]>([]);
   const [confirmDeleteSessionId, setConfirmDeleteSessionId] = useState<string | null>(null);
 
 
@@ -1845,11 +1846,11 @@ export const BreastfeedingView: React.FC = () => {
   };
 
   // History list (Growth-tab style): caregiver filter on top of the type filter, newest first
-  const [historyLoggerFilter, setHistoryLoggerFilter] = useState<string>('all');
+  const [historyLoggerFilter, setHistoryLoggerFilter] = useState<string[]>([]);
   const [isSessionTableExpanded, setIsSessionTableExpanded] = useState<boolean>(false);
   const loggerFilteredSessions = useMemo(
     () =>
-      historyLoggerFilter === 'all'
+      historyLoggerFilter.length === 0
         ? activeBreastfeedingSessions
         : activeBreastfeedingSessions.filter((s) => matchesCaregiverFilter(s.loggedBy, historyLoggerFilter)),
     [activeBreastfeedingSessions, historyLoggerFilter]
@@ -1857,9 +1858,9 @@ export const BreastfeedingView: React.FC = () => {
   const historySessions = useMemo(
     () =>
       loggerFilteredSessions.filter((s) => {
-        if (sessionFilter === 'all') return true;
-        if (sessionFilter === 'expression') return s.sessionType === 'expression';
-        if (sessionFilter === 'latch') return s.sessionType === 'latch';
+        if (sessionFilter.length === 0) return true;
+        if (s.sessionType === 'expression') return sessionFilter.includes('expression');
+        if (s.sessionType === 'latch') return sessionFilter.includes('latch');
         return false;
       }),
     [loggerFilteredSessions, sessionFilter]
@@ -1869,7 +1870,7 @@ export const BreastfeedingView: React.FC = () => {
   const stashEvents = useMemo<StashEvent[]>(() => {
     const out: StashEvent[] = [];
     const byCaregiver = (name?: string) =>
-      historyLoggerFilter === 'all' || matchesCaregiverFilter(name ?? null, historyLoggerFilter);
+      historyLoggerFilter.length === 0 || matchesCaregiverFilter(name ?? null, historyLoggerFilter);
     for (const item of activeMilkStashItems) {
       const label = item.containerLabel?.trim() || `${item.initialVolumeMl} mL batch`;
       if (byCaregiver(item.loggedBy)) {
@@ -1927,9 +1928,11 @@ export const BreastfeedingView: React.FC = () => {
       type: 'session' as const,
       s,
     }));
-    if (sessionFilter === 'all' || sessionFilter === 'stash') {
+    if (sessionFilter.length === 0 || sessionFilter.includes('stash')) {
+      // While expressions are listed too, a batch stored from a logged expression is already on that row.
+      const expressionsShown = sessionFilter.length === 0 || sessionFilter.includes('expression');
       for (const e of stashEvents) {
-        if (sessionFilter === 'all' && e.kind === 'stored' && e.item.sourceSessionId) continue;
+        if (expressionsShown && e.kind === 'stored' && e.item.sourceSessionId) continue;
         rows.push({ key: e.key, date: e.date, sortKey: `${e.date}T${e.time || '00:00'}`, type: 'stash', e });
       }
     }
@@ -3763,15 +3766,16 @@ export const BreastfeedingView: React.FC = () => {
 
       {/* History: one list like the Growth tab, newest first, folded to the latest few */}
       {(() => {
-        const counts: Record<Exclude<SessionFilterMode, 'all'>, number> = {
+        const counts: Record<SessionFilterMode, number> = {
           latch: loggerFilteredSessions.filter((s) => s.sessionType === 'latch').length,
           expression: loggerFilteredSessions.filter((s) => s.sessionType === 'expression').length,
           stash: stashEvents.length,
         };
         const total = nursingRecords.length;
         const canExpand = total > foldedLogLimit;
-        const pickFilter = (id: SessionFilterMode) => {
-          setSessionFilter(id);
+        // Several kinds can be picked; kept in the toggle's order. Empty shows all.
+        const pickFilter = (next: SessionFilterMode[]) => {
+          setSessionFilter(NURSING_RECORD_TOGGLE.map((t) => t.id).filter((id) => next.includes(id)));
           setIsSessionTableExpanded(false);
         };
         return (
@@ -3794,24 +3798,29 @@ export const BreastfeedingView: React.FC = () => {
               <KindToggle
                 label="Show records of"
                 className="flex-wrap"
-                items={NURSING_RECORD_TOGGLE.filter((t) => t.id !== 'stash' || counts.stash > 0 || sessionFilter === 'stash').map((t) => ({
+                items={NURSING_RECORD_TOGGLE.filter((t) => t.id !== 'stash' || counts.stash > 0 || sessionFilter.includes('stash')).map((t) => ({
                   kind: t.kind,
                   label: t.label,
                   count: counts[t.id],
                 }))}
-                selected={sessionFilter === 'all' ? [] : [NURSING_RECORD_TOGGLE.find((t) => t.id === sessionFilter)!.kind]}
-                onToggle={(kind) => pickFilter(NURSING_RECORD_TOGGLE.find((t) => t.kind === kind)!.id)}
-                all={{ selected: sessionFilter === 'all', onSelect: () => pickFilter('all'), count: counts.latch + counts.expression + stashEvents.filter((e) => !(e.kind === 'stored' && e.item.sourceSessionId)).length }}
+                selected={NURSING_RECORD_TOGGLE.filter((t) => sessionFilter.includes(t.id)).map((t) => t.kind)}
+                onToggle={(kind) => {
+                  const id = NURSING_RECORD_TOGGLE.find((t) => t.kind === kind)!.id;
+                  pickFilter(sessionFilter.includes(id) ? sessionFilter.filter((f) => f !== id) : [...sessionFilter, id]);
+                }}
+                all={{ selected: sessionFilter.length === 0, onSelect: () => pickFilter([]), count: counts.latch + counts.expression + stashEvents.filter((e) => !(e.kind === 'stored' && e.item.sourceSessionId)).length }}
               />
             </div>
 
             {total === 0 ? (
               <div className="px-6 pb-8 pt-4 text-center text-xs text-stone-500 dark:text-stone-400">
-                {sessionFilter === 'latch'
+                {sessionFilter.length > 1
+                  ? 'Nothing of these kinds logged yet.'
+                  : sessionFilter[0] === 'latch'
                   ? 'No latches logged yet. Tap Latch to add one.'
-                  : sessionFilter === 'all'
+                  : sessionFilter.length === 0
                     ? 'Nothing logged yet. Tap Pump or Latch, or use the live timer.'
-                    : sessionFilter === 'stash'
+                    : sessionFilter[0] === 'stash'
                       ? 'No stash batches yet. Tap + in Milk stash, or choose Fridge or Freezer when you log a pump.'
                       : 'No pump sessions logged yet. Tap Pump to add one.'}
               </div>

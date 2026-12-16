@@ -180,7 +180,9 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
   } = useApp();
 
   const [activeSubTab, setActiveSubTab] = useState<HistorySubTab>('all');
-  const [loggerFilter, setLoggerFilter] = useState<string>('all');
+  // Timeline kinds picked together (Sleep plus Meals, for example) while the timeline is open; empty shows all.
+  const [pickedKinds, setPickedKinds] = useState<RecordKindChip[]>([]);
+  const [loggerFilter, setLoggerFilter] = useState<string[]>([]);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [pendingDeleteKey, setPendingDeleteKey] = useState<string | null>(null);
   const [pendingEditAction, setPendingEditAction] = useState<PendingEditAction | null>(null);
@@ -241,7 +243,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     hasAttachedFetal && activeProfile ? getAttachedFetalMeasurements(activeProfile.id) : [];
 
   useEffect(() => {
-    setLoggerFilter('all');
+    setLoggerFilter([]);
     setIsRoutineHistoryExpanded(false);
     setIsGrowthHistoryExpanded(false);
     setIsClinicalHistoryExpanded(false);
@@ -278,22 +280,22 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
   }, [profileRoutineRecords, profileGrowthRecords, activeBabyMeasurements, activeFetalMeasurements]);
 
   const filteredRoutine = useMemo(() => {
-    if (loggerFilter === 'all') return profileRoutineRecords;
+    if (loggerFilter.length === 0) return profileRoutineRecords;
     return profileRoutineRecords.filter((r) => matchesCaregiverFilter(r.name, loggerFilter));
   }, [profileRoutineRecords, loggerFilter]);
 
   const filteredGrowth = useMemo(() => {
-    if (loggerFilter === 'all') return profileGrowthRecords;
+    if (loggerFilter.length === 0) return profileGrowthRecords;
     return profileGrowthRecords.filter((g) => matchesCaregiverFilter(g.name, loggerFilter));
   }, [profileGrowthRecords, loggerFilter]);
 
   const filteredBabyMeasurements = useMemo(() => {
-    if (loggerFilter === 'all') return activeBabyMeasurements;
+    if (loggerFilter.length === 0) return activeBabyMeasurements;
     return activeBabyMeasurements.filter((m) => matchesCaregiverFilter(m.loggedBy, loggerFilter));
   }, [activeBabyMeasurements, loggerFilter]);
 
   const filteredFetalMeasurements = useMemo(() => {
-    if (loggerFilter === 'all') return activeFetalMeasurements;
+    if (loggerFilter.length === 0) return activeFetalMeasurements;
     return activeFetalMeasurements.filter((m) => matchesCaregiverFilter(m.loggedBy, loggerFilter));
   }, [activeFetalMeasurements, loggerFilter]);
 
@@ -1561,7 +1563,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     }
     if (activeProfile && isBaby) {
       const byWho = (name: string | null | undefined) =>
-        loggerFilter === 'all' || matchesCaregiverFilter(name ?? null, loggerFilter);
+        loggerFilter.length === 0 || matchesCaregiverFilter(name ?? null, loggerFilter);
       for (const r of sleep.activeRecords) {
         if (!r.date || !byWho(r.name)) continue;
         const span = sleepSpan(r);
@@ -1655,15 +1657,15 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
 
   const timelineDayGroups = useMemo(() => {
     const groups: Array<{ date: string; entries: TimelineEntry[] }> = [];
-    const kindFilter = isRecordKindChip(activeSubTab) ? activeSubTab : null;
+    const kindFilter = activeSubTab === 'all' && pickedKinds.length > 0 ? pickedKinds : null;
     for (const entry of timelineEntries) {
-      if (kindFilter && entry.kind !== kindFilter) continue;
+      if (kindFilter && !kindFilter.some((k) => k === entry.kind)) continue;
       const last = groups[groups.length - 1];
       if (last && last.date === entry.date) last.entries.push(entry);
       else groups.push({ date: entry.date, entries: [entry] });
     }
     return groups;
-  }, [timelineEntries, activeSubTab]);
+  }, [timelineEntries, activeSubTab, pickedKinds]);
 
   const formatTimelineDay = (date: string): string => {
     if (!date) return 'No date';
@@ -1691,9 +1693,9 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
       return (
         <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-8 text-center space-y-3">
           <p className="text-sm text-stone-500 dark:text-stone-400">
-            {isRecordKindChip(activeSubTab)
-              ? `No ${RECORD_KIND_CHIPS.find((c) => c.id === activeSubTab)!.label.toLowerCase()} records${loggerFilter === 'all' ? '' : ` by ${caregiverFilterLabel(loggerFilter)}`} yet.`
-              : loggerFilter === 'all'
+            {pickedKinds.length > 0
+              ? `No ${pickedKinds.length > 1 ? 'records of these kinds' : `${RECORD_KIND_CHIPS.find((c) => c.id === pickedKinds[0])!.label.toLowerCase()} records`}${loggerFilter.length === 0 ? '' : ` by ${caregiverFilterLabel(loggerFilter)}`} yet.`
+              : loggerFilter.length === 0
                 ? 'Nothing logged yet. Everything you log shows up here, newest first.'
                 : `Nothing logged by ${caregiverFilterLabel(loggerFilter)}.`}
           </p>
@@ -1815,7 +1817,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
       id: c.id as HistorySubTab,
       label: c.label,
       count: timelineEntries.filter((e) => e.kind === c.id).length,
-    })).filter((c) => c.count > 0 || activeSubTab === c.id),
+    })).filter((c) => c.count > 0 || pickedKinds.some((k) => k === c.id)),
     ...(hasAttachedFetal
       ? [{ id: 'fetal-history' as HistorySubTab, label: 'In-womb', count: attachedFetalScans.length }]
       : []),
@@ -1899,12 +1901,28 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Show entry type">
           {typeChips.map((chip) => {
-            const on = activeSubTab === chip.id;
+            const kindChip = isRecordKindChip(chip.id) ? chip.id : null;
+            const on = kindChip
+              ? activeSubTab === 'all' && pickedKinds.includes(kindChip)
+              : chip.id === 'all'
+                ? activeSubTab === 'all' && pickedKinds.length === 0
+                : activeSubTab === chip.id;
             return (
               <button
                 key={chip.id}
                 type="button"
-                onClick={() => setActiveSubTab(chip.id)}
+                onClick={() => {
+                  // Timeline kinds combine (tap again to drop one); All and the tables show on their own.
+                  if (kindChip) {
+                    const base = activeSubTab === 'all' ? pickedKinds : [];
+                    const next = base.includes(kindChip) ? base.filter((k) => k !== kindChip) : [...base, kindChip];
+                    setPickedKinds(RECORD_KIND_CHIPS.map((c) => c.id).filter((id) => next.includes(id)));
+                    setActiveSubTab('all');
+                  } else {
+                    setPickedKinds([]);
+                    setActiveSubTab(chip.id);
+                  }
+                }}
                 aria-pressed={on}
                 className={`h-9 px-3 rounded-full border text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
                   on
@@ -2149,7 +2167,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
       )}
 
       {/* Rendered Tables */}
-      {(activeSubTab === 'all' || isRecordKindChip(activeSubTab)) && renderTimeline()}
+      {activeSubTab === 'all' && renderTimeline()}
 
       {activeSubTab === 'routine' && renderRoutineTable()}
       {activeSubTab === 'growth' && renderGrowthTable()}
