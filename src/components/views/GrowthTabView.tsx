@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { useQuickLogIntent } from '../../lib/quickLogIntent';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
 import { APP_CONFIG } from '../../appConfig';
 import { formatProfileAge } from '../../utils/stageTimeline';
@@ -203,6 +204,9 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
       logFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   };
+
+  // Quick log "Weight" or "Temperature" from any tab opens the daily log form.
+  useQuickLogIntent(['weight', 'temperature'], () => openDailyLogForm());
 
   useEffect(() => {
     if (!initialEditRecord) return;

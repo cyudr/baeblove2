@@ -42,6 +42,7 @@ import { FeedingMethodSelect } from '../common/FeedingMethodSelect';
 import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { SleepCard } from './routine/SleepCard';
+import { useQuickLogIntent } from '../../lib/quickLogIntent';
 import { RoutineSummaryAndChartsGrid } from '../charts/RoutineTrendCharts';
 import type { RoutineRecord } from '../../types';
 import {
@@ -880,6 +881,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setRoutineError(null);
     setLogSheetMode(mode);
   };
+
+  // Quick log from any tab: Feed or Diaper opens this tab's log sheet.
+  useQuickLogIntent(['feed', 'diaper'], (kind) => openLogSheet(kind === 'feed' ? 'feed' : 'diaper'));
 
   const sheetTitle =
     editingRoutineId !== null

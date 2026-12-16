@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronRight, History, Timer } from 'lucide-react';
+import { ChevronRight, History, Plus, Timer } from 'lucide-react';
 import { UnitConverter } from '../../data/growthStandards';
 import type { DailyRoutineBucket, NextFeedRecommendation } from '../../utils/careInterpreter';
 import type { SmoothedWeightPoint } from '../../utils/growthSmoothing';
 import { FITTED_VALUE_CARD_LABEL } from '../../utils/growthSmoothing';
+import { QuickLogRow, startQuickLog } from '../common/QuickLogButton';
+import { OverviewHubCards } from './OverviewHubCards';
 
 /**
  * Baby Overview ("Today at a glance").
@@ -58,6 +60,9 @@ export interface BabyOverviewProps {
   onOpenWeight: () => void;
   onOpenLength: () => void;
   onOpenGrowthTab: () => void;
+
+  /** Switches tab (App's navigateToTab ids). Used by the quick log row and the hub cards. */
+  onNavigateTab: (tab: string) => void;
 }
 
 function formatCountdown(minutes: number): string {
@@ -118,45 +123,6 @@ const SectionHeader: React.FC<{ title: string; right?: React.ReactNode }> = ({ t
   </div>
 );
 
-// ---------------------------------------------------------------------------
-// Milk ring
-// ---------------------------------------------------------------------------
-const MilkRing: React.FC<{ ebmMl: number; formulaMl: number; scaleMl: number }> = ({
-  ebmMl,
-  formulaMl,
-  scaleMl,
-}) => {
-  const r = 66;
-  const c = 2 * Math.PI * r;
-  const ebmLen = scaleMl > 0 ? Math.min(1, ebmMl / scaleMl) * c : 0;
-  const formulaLen = scaleMl > 0 ? Math.min(1, formulaMl / scaleMl) * c : 0;
-  const formulaVisible = Math.max(0, Math.min(formulaLen, c - ebmLen));
-  return (
-    <svg viewBox="0 0 156 156" className="w-full h-full" aria-hidden="true">
-      <circle cx="78" cy="78" r={r} fill="none" strokeWidth="14" className="stroke-stone-100 dark:stroke-stone-800" />
-      {ebmLen > 0 && (
-        <circle
-          cx="78" cy="78" r={r} fill="none" strokeWidth="14"
-          className="stroke-emerald-500"
-          strokeDasharray={`${ebmLen} ${c}`}
-          transform="rotate(-90 78 78)"
-        />
-      )}
-      {formulaVisible > 0 && (
-        <circle
-          cx="78" cy="78" r={r} fill="none" strokeWidth="14"
-          className="stroke-amber-500"
-          strokeDasharray={`${formulaVisible} ${c}`}
-          strokeDashoffset={-ebmLen}
-          transform="rotate(-90 78 78)"
-        />
-      )}
-    </svg>
-  );
-};
-
-// ---------------------------------------------------------------------------
-// 24h feed strip
 // ---------------------------------------------------------------------------
 const FeedStrip: React.FC<{
   bucket: DailyRoutineBucket;
@@ -325,6 +291,12 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
   const avgGapMin =
     feedMins.length >= 2 ? (feedMins[feedMins.length - 1] - feedMins[0]) / (feedMins.length - 1) : null;
 
+  const lastFeedTime =
+    [...bucket.feedEntries.map((f) => f.time), ...bucket.breastfeedEntries.map((f) => f.time)]
+      .filter(Boolean)
+      .sort()
+      .pop() ?? null;
+
   const sparkPoints = (() => {
     if (p.weightPoints.length === 0) return [];
     const cutoff = Date.now() - SPARKLINE_DAYS * MS_PER_DAY;
@@ -376,28 +348,38 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={p.onOpenNextFeed}
-          className="w-full rounded-2xl bg-white/10 hover:bg-white/15 transition-colors p-3.5 flex items-center gap-3 text-left cursor-pointer"
-        >
-          <Timer className="w-5 h-5 text-emerald-300 shrink-0" aria-hidden="true" />
-          {p.nextFeed && nextFeedStatus ? (
-            <div className="min-w-0">
-              <div className="text-xs text-emerald-200">Next feed</div>
-              <div className="text-base font-bold">
-                {nextFeedStatus}{' '}
-                <span className="text-xs font-medium font-mono tabular-nums text-emerald-200">
-                  ~{p.nextFeed.recommendedTime}
-                  {p.nextFeed.recommendedMl ? ` · ${p.nextFeed.recommendedMl} mL` : ''}
-                </span>
+        <div className="flex items-stretch gap-2">
+          <button
+            type="button"
+            onClick={p.onOpenNextFeed}
+            className="flex-1 min-w-0 rounded-2xl bg-white/10 hover:bg-white/15 transition-colors p-3.5 flex items-center gap-3 text-left cursor-pointer"
+          >
+            <Timer className="w-5 h-5 text-emerald-300 shrink-0" aria-hidden="true" />
+            {p.nextFeed && nextFeedStatus ? (
+              <div className="min-w-0">
+                <div className="text-xs text-emerald-200">Next feed</div>
+                <div className="text-base font-bold">
+                  {nextFeedStatus}{' '}
+                  <span className="text-xs font-medium font-mono tabular-nums text-emerald-200">
+                    ~{p.nextFeed.recommendedTime}
+                    {p.nextFeed.recommendedMl ? ` · ${p.nextFeed.recommendedMl} mL` : ''}
+                  </span>
+                </div>
               </div>
-            </div>
-          ) : (
-            <div className="text-sm text-emerald-100">Log a feed to see when the next one is due</div>
-          )}
-          <ChevronRight className="w-4 h-4 ml-auto text-emerald-300 shrink-0" aria-hidden="true" />
-        </button>
+            ) : (
+              <div className="text-sm text-emerald-100">Log a feed to see when the next one is due</div>
+            )}
+            <ChevronRight className="w-4 h-4 ml-auto text-emerald-300 shrink-0" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => startQuickLog('feed', p.onNavigateTab)}
+            className="shrink-0 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-emerald-950 px-3.5 flex flex-col items-center justify-center gap-0.5 text-xs font-bold cursor-pointer"
+          >
+            <Plus className="w-5 h-5" aria-hidden="true" />
+            Log it now
+          </button>
+        </div>
 
         {p.onOpenHistory && (
           <button
@@ -411,11 +393,14 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
         )}
       </section>
 
+      {/* QUICK LOG: the same forms as the + button */}
+      <QuickLogRow kinds={['feed', 'diaper', 'sleep', 'latch']} onNavigate={p.onNavigateTab} />
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        {/* TODAY'S RHYTHM (milk intake + 24h feed strip) */}
-        <section className={`${cardClass} lg:col-span-2 flex flex-col gap-3.5`}>
+        {/* FEEDING: intake so far, last feed, today's feed strip */}
+        <section className={`${cardClass} flex flex-col gap-3`}>
           <SectionHeader
-            title={p.isTodayBucket ? "Today's rhythm" : `Rhythm · ${p.activeDateLabel}`}
+            title={p.isTodayBucket ? 'Feeding today' : `Feeding · ${p.activeDateLabel}`}
             right={
               <span className="text-xs text-stone-500 dark:text-stone-400">
                 {bucket.feedCount} {bucket.feedCount === 1 ? 'feed' : 'feeds'}
@@ -430,73 +415,44 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
               </span>
             }
           />
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:items-center">
-            <button
-              type="button"
-              onClick={p.onOpenMilk}
-              aria-label="Milk intake details"
-              className="text-left cursor-pointer rounded-2xl -m-1 p-1 hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors"
-            >
-              {bucket.totalMl > 0 || hasTarget || bucket.breastfeedCount > 0 ? (
-                <div className="flex items-center gap-4">
-                  <div className="relative w-36 h-36 shrink-0">
-                    <MilkRing ebmMl={bucket.ebmMl} formulaMl={bucket.formulaMl} scaleMl={ringScale} />
-                    <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      <span className="text-3xl font-black font-mono tabular-nums leading-none text-stone-900 dark:text-white">
-                        {bucket.totalMl}
-                      </span>
-                      <span className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-                        {hasTarget ? `of ${p.targetMl} mL` : 'mL'}
-                      </span>
-                      {hasTarget && p.targetProgressPct !== null && (
-                        <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 mt-1">
-                          {p.targetProgressPct}%
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex-1 min-w-0 space-y-2 text-xs text-stone-600 dark:text-stone-300">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 shrink-0" />
-                      EBM
-                      <strong className="ml-auto font-mono tabular-nums text-stone-900 dark:text-white">{bucket.ebmMl} mL</strong>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-sm bg-amber-500 shrink-0" />
-                      Formula
-                      <strong className="ml-auto font-mono tabular-nums text-stone-900 dark:text-white">{bucket.formulaMl} mL</strong>
-                    </div>
-                    {bucket.breastfeedCount > 0 && (
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full border-2 border-rose-500 shrink-0" />
-                        Breastfeeds
-                        <strong className="ml-auto font-mono tabular-nums text-stone-900 dark:text-white">
-                          {bucket.breastfeedCount} · {bucket.breastfeedMin} min
-                        </strong>
-                      </div>
-                    )}
-                    <div className="h-px bg-stone-200 dark:bg-stone-700" />
-                    {hasTarget && p.targetMinMl !== null && p.targetMaxMl !== null ? (
-                      <div>
-                        Rec. range{' '}
-                        <span className="block font-mono tabular-nums font-bold text-stone-900 dark:text-white">
-                          {p.targetMinMl}–{p.targetMaxMl} mL
-                        </span>
-                      </div>
-                    ) : (
-                      <div>Daily target starts Day {p.targetStartsDay}</div>
-                    )}
-                    {gapMl !== null && gapMl > 0 && (
-                      <div>
-                        To go <span className="font-mono tabular-nums font-bold text-stone-900 dark:text-white">{gapMl} mL</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <p className="text-sm text-stone-500 dark:text-stone-400">No feeds logged yet.</p>
-              )}
-            </button>
+          <button
+            type="button"
+            onClick={p.onOpenMilk}
+            aria-label="Milk intake details"
+            className="text-left cursor-pointer rounded-2xl -m-1 p-1 hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors grid grid-cols-3 gap-2"
+          >
+            <div className="min-w-0">
+              <div className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">Milk</div>
+              <div className="text-xl font-black font-mono tabular-nums text-stone-900 dark:text-white leading-tight">
+                {bucket.totalMl} <span className="text-xs font-bold">mL</span>
+              </div>
+              <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                {hasTarget
+                  ? `of ${p.targetMl} mL${p.targetProgressPct !== null ? ` · ${p.targetProgressPct}%` : ''}`
+                  : `Target from Day ${p.targetStartsDay}`}
+              </div>
+            </div>
+            <div className="min-w-0">
+              <div className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">Last feed</div>
+              <div className="text-xl font-black font-mono tabular-nums text-stone-900 dark:text-white leading-tight">
+                {lastFeedTime ?? '–'}
+              </div>
+              <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                {gapMl !== null && gapMl > 0 ? `${gapMl} mL to go` : hasTarget ? 'Target reached' : ''}
+              </div>
+            </div>
+            <div className="min-w-0">
+              <div className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">
+                {bucket.breastfeedCount > 0 ? 'Breastfeeds' : 'EBM · Formula'}
+              </div>
+              <div className="text-xl font-black font-mono tabular-nums text-stone-900 dark:text-white leading-tight">
+                {bucket.breastfeedCount > 0 ? bucket.breastfeedCount : `${bucket.ebmMl}·${bucket.formulaMl}`}
+              </div>
+              <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                {bucket.breastfeedCount > 0 ? `${bucket.breastfeedMin} min, not in mL` : 'mL'}
+              </div>
+            </div>
+          </button>
             <button
               type="button"
               onClick={p.onOpenRoutineTab}
@@ -522,115 +478,79 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                 null
               )}
             </button>
-          </div>
         </section>
 
-        {/* WEIGHT */}
-        <button type="button" onClick={p.onOpenWeight} className={`${cardButtonClass} gap-2.5`}>
-          <SectionHeader
-            title="Weight"
-            right={
-              p.weightPercentile !== null && !p.weightIsFromBirth ? (
-                <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 rounded-full">
-                  {ordinal(p.weightPercentile)} pct
-                </span>
-              ) : undefined
-            }
-          />
-          {p.weightKg !== null ? (
-            <>
-              <div className="flex flex-wrap items-baseline gap-x-2.5">
-                <span className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
-                  {UnitConverter.formatWeight(p.weightKg, p.unitSystem)}
-                </span>
-                {p.weightVelocityGPerDay !== null && (
-                  <span className="text-xs font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                    {p.weightVelocityGPerDay >= 0 ? '+' : ''}
-                    {p.weightVelocityGPerDay} g/day
+        {/* GROWTH: weight, and length once one is logged */}
+        <section className={`${cardClass} flex flex-col gap-2.5`}>
+          <button type="button" onClick={p.onOpenWeight} className="text-left cursor-pointer flex flex-col gap-2.5 rounded-2xl -m-1 p-1 hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors">
+            <SectionHeader
+              title="Growth"
+              right={
+                p.weightPercentile !== null && !p.weightIsFromBirth ? (
+                  <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 rounded-full">
+                    {ordinal(p.weightPercentile)} pct
                   </span>
-                )}
-              </div>
-              <div className="text-xs text-stone-500 dark:text-stone-400">
-                {p.weightIsFromBirth ? 'Birth weight' : 'Weighed'}
-                {p.weightDate ? ` ${p.weightDate}` : ''}
-                {p.fittedWeightKg !== null && !p.weightIsFromBirth && (
-                  <>
-                    {' · '}
-                    <span className="font-semibold text-amber-700 dark:text-amber-400">
-                      {FITTED_VALUE_CARD_LABEL} {UnitConverter.formatWeight(p.fittedWeightKg, p.unitSystem)}
+                ) : undefined
+              }
+            />
+            {p.weightKg !== null ? (
+              <>
+                <div className="flex flex-wrap items-baseline gap-x-2.5">
+                  <span className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
+                    {UnitConverter.formatWeight(p.weightKg, p.unitSystem)}
+                  </span>
+                  {p.weightVelocityGPerDay !== null && (
+                    <span className="text-xs font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                      {p.weightVelocityGPerDay >= 0 ? '+' : ''}
+                      {p.weightVelocityGPerDay} g/day
                     </span>
+                  )}
+                </div>
+                <div className="text-xs text-stone-500 dark:text-stone-400">
+                  {p.weightIsFromBirth ? 'Birth weight' : 'Weighed'}
+                  {p.weightDate ? ` ${p.weightDate}` : ''}
+                  {p.fittedWeightKg !== null && !p.weightIsFromBirth && (
+                    <>
+                      {' · '}
+                      <span className="font-semibold text-amber-700 dark:text-amber-400">
+                        {FITTED_VALUE_CARD_LABEL} {UnitConverter.formatWeight(p.fittedWeightKg, p.unitSystem)}
+                      </span>
+                    </>
+                  )}
+                </div>
+                {sparkPoints.length >= 2 && (
+                  <>
+                    <WeightSparkline points={sparkPoints} showFitted={p.showFittedLine} />
+                    <div className="flex justify-between text-[0.6875rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
+                      <span>{sparkPoints[0].date}</span>
+                      <span>{sparkPoints[sparkPoints.length - 1].date}</span>
+                    </div>
                   </>
                 )}
-              </div>
-              {sparkPoints.length >= 2 && (
-                <>
-                  <WeightSparkline points={sparkPoints} showFitted={p.showFittedLine} />
-                  <div className="flex justify-between text-[0.6875rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
-                    <span>{sparkPoints[0].date}</span>
-                    <span>{sparkPoints[sparkPoints.length - 1].date}</span>
-                  </div>
-                </>
-              )}
-            </>
-          ) : (
-            <p className="text-sm text-stone-500 dark:text-stone-400">No weight logged yet.</p>
+              </>
+            ) : (
+              <p className="text-sm text-stone-500 dark:text-stone-400">No weight logged yet.</p>
+            )}
+          </button>
+          {p.lengthCm !== null && (
+            <button
+              type="button"
+              onClick={p.onOpenLength}
+              className="text-left cursor-pointer flex items-baseline gap-2 border-t border-stone-100 dark:border-stone-800 pt-2.5 text-xs text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
+            >
+              Length
+              <span className="text-base font-black font-mono tabular-nums text-stone-900 dark:text-white">
+                {UnitConverter.formatLength(p.lengthCm, p.unitSystem)}
+              </span>
+              {p.lengthPercentile !== null && <span>{ordinal(p.lengthPercentile)} percentile</span>}
+              <span className="ml-auto font-mono tabular-nums">{p.lengthIsFromBirth ? 'Birth' : p.lengthDate}</span>
+            </button>
           )}
-        </button>
-
-        {/* LENGTH */}
-        <button type="button" onClick={p.onOpenLength} className={`${cardButtonClass} gap-2.5`}>
-          <SectionHeader
-            title="Length"
-            right={
-              p.lengthDate ? (
-                <span className="text-xs font-mono tabular-nums text-stone-500 dark:text-stone-400">
-                  {p.lengthIsFromBirth ? 'Birth' : p.lengthDate}
-                </span>
-              ) : undefined
-            }
-          />
-          {p.lengthCm !== null ? (
-            <>
-              <div className="flex flex-wrap items-baseline gap-x-2.5">
-                <span className="text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
-                  {UnitConverter.formatLength(p.lengthCm, p.unitSystem)}
-                </span>
-                {p.lengthPercentile !== null && (
-                  <span className="text-xs text-stone-500 dark:text-stone-400">
-                    {ordinal(p.lengthPercentile)} percentile
-                  </span>
-                )}
-              </div>
-              {p.lengthPercentile !== null && (
-                <>
-                  <div className="relative h-2.5 rounded-full bg-stone-200 dark:bg-stone-700" aria-hidden="true">
-                    <div className="absolute inset-y-0 left-[3%] right-[3%] rounded-full bg-teal-100 dark:bg-teal-950" />
-                    <div className="absolute inset-y-0 left-[15%] right-[15%] rounded-full bg-teal-200 dark:bg-teal-900" />
-                    <div
-                      className="absolute -top-1 w-1 h-4.5 -ml-0.5 rounded-sm bg-teal-700 dark:bg-teal-400"
-                      style={{ left: `${Math.min(99, Math.max(1, p.lengthPercentile))}%` }}
-                    />
-                  </div>
-                  <div className="flex justify-between text-[0.6875rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
-                    <span>3rd</span><span>15th</span><span>50th</span><span>85th</span><span>97th</span>
-                  </div>
-                </>
-              )}
-            </>
-          ) : (
-            <p className="text-sm text-stone-500 dark:text-stone-400">No length logged yet.</p>
-          )}
-        </button>
+        </section>
       </div>
 
-      <div className="flex flex-wrap justify-end gap-4 px-1 text-xs">
-        <button type="button" onClick={p.onOpenGrowthTab} className="font-semibold text-emerald-800 dark:text-emerald-300 hover:underline cursor-pointer">
-          Growth curves →
-        </button>
-        <button type="button" onClick={p.onOpenRoutineTab} className="font-semibold text-sky-800 dark:text-sky-300 hover:underline cursor-pointer">
-          Routine →
-        </button>
-      </div>
+      {/* HUB: one small card per area, each opens its tab */}
+      <OverviewHubCards bucket={bucket} isTodayBucket={p.isTodayBucket} onNavigateTab={p.onNavigateTab} />
     </div>
   );
 };

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuickLogIntent } from '../../lib/quickLogIntent';
 import { ChevronLeft, ChevronRight, Heart, Pencil, Plus, Sparkles, StickyNote, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { doesNoteMatchProfile } from '../../utils/careInterpreter';
@@ -187,6 +188,12 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
     setNoteError(null);
     setNoteSheetOpen(true);
   };
+
+  // Quick log "Note" from any tab opens a new Journal note.
+  useQuickLogIntent(['note'], () => {
+    setSubTab('notes');
+    openNewNote();
+  });
 
   const openEditNote = (note: NoteRecord) => {
     setEditingNoteId(note.id);

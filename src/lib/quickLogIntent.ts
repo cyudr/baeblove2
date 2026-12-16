@@ -1,0 +1,56 @@
+import { useEffect, useRef } from 'react';
+
+/**
+ * Quick log from anywhere: the + button (or the Overview quick log row) asks for a form,
+ * the app switches to the tab that owns it, and that tab opens its own form.
+ * One form per thing, wherever the button was tapped.
+ */
+export type QuickLogKind = 'feed' | 'diaper' | 'sleep' | 'latch' | 'pump' | 'weight' | 'temperature' | 'note';
+
+/** Tab id (as App's navigateToTab understands it) that owns each kind. */
+export const QUICK_LOG_TAB: Record<QuickLogKind, string> = {
+  feed: 'routine',
+  diaper: 'routine',
+  sleep: 'routine',
+  latch: 'breastfeeding',
+  pump: 'breastfeeding',
+  weight: 'charts',
+  temperature: 'charts',
+  note: 'journal',
+};
+
+let pending: QuickLogKind | null = null;
+const listeners = new Set<() => void>();
+
+/** Ask for a form. The caller also switches to QUICK_LOG_TAB[kind]. */
+export function requestQuickLog(kind: QuickLogKind) {
+  pending = kind;
+  listeners.forEach((l) => l());
+}
+
+/**
+ * Used by the tab that owns the forms: runs `handler` once for each request of one of `kinds`,
+ * whether the request came before this tab mounted or while it is open.
+ */
+export function useQuickLogIntent(kinds: QuickLogKind[], handler: (kind: QuickLogKind) => void) {
+  const handlerRef = useRef(handler);
+  handlerRef.current = handler;
+  const key = kinds.join(',');
+
+  useEffect(() => {
+    const own = key.split(',') as QuickLogKind[];
+    const check = () => {
+      if (pending && own.includes(pending)) {
+        const kind = pending;
+        pending = null;
+        // Let the tab finish its first render before opening the form.
+        window.requestAnimationFrame(() => handlerRef.current(kind));
+      }
+    };
+    check();
+    listeners.add(check);
+    return () => {
+      listeners.delete(check);
+    };
+  }, [key]);
+}

@@ -1,0 +1,212 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Baby, Moon, HeartPulse, Sparkles, BellRing, ChevronRight } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+import type { DailyRoutineBucket } from '../../utils/careInterpreter';
+import { readTimer } from '../../lib/sleepTimerStore';
+import { formatSleepMinutes, getSleepSpans, summariseSleep } from '../../utils/sleepSummary';
+import { getProfileAgeDays, getStageStops, stopIndexForAge } from '../../utils/stageTimeline';
+import { nextSgTouchpoint } from '../../data/sgChildHealthBooklet';
+import { findNextLiveAlarm } from '../../utils/alarmTrigger';
+import { APP_CONFIG } from '../../appConfig';
+
+/**
+ * Overview hub: one small card per area, each opening its tab. Every number comes from logged
+ * data; a card with nothing logged says so instead of showing a number.
+ */
+
+const DAYS_PER_MONTH = APP_CONFIG.calendar.daysPerMonth;
+
+const smallCardClass =
+  'bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs p-3.5 sm:p-4 w-full text-left cursor-pointer hover:border-stone-300 dark:hover:border-stone-700 transition-colors flex flex-col gap-1.5 min-w-0';
+
+const HubCard: React.FC<{
+  title: string;
+  className?: string;
+  icon: LucideIcon;
+  iconClass: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}> = ({ title, className = '', icon: Icon, iconClass, onClick, children }) => (
+  <button type="button" onClick={onClick} className={`${smallCardClass} ${className}`}>
+    <div className="flex items-center gap-1.5">
+      <Icon className={`w-3.5 h-3.5 shrink-0 ${iconClass}`} aria-hidden="true" />
+      <h2 className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300 truncate">{title}</h2>
+      <ChevronRight className="w-3.5 h-3.5 ml-auto text-stone-400 shrink-0" aria-hidden="true" />
+    </div>
+    {children}
+  </button>
+);
+
+const Big: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="text-xl font-black font-mono tabular-nums text-stone-900 dark:text-white leading-tight">{children}</div>
+);
+const Sub: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="text-xs text-stone-500 dark:text-stone-400">{children}</div>
+);
+
+function minutesAgo(date: string, time: string, now: number): number | null {
+  const ms = new Date(`${date}T${(time || '00:00').slice(0, 5)}`).getTime();
+  return Number.isFinite(ms) ? Math.max(0, (now - ms) / 60_000) : null;
+}
+
+function formatAgo(min: number): string {
+  if (min < 1) return 'just now';
+  return `${formatSleepMinutes(min)} ago`;
+}
+
+/** '' for today, 'Tomorrow', or a short date. */
+function dayLabel(at: Date, now: number): string {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const diffDays = Math.round((new Date(at).setHours(0, 0, 0, 0) - today.getTime()) / 86_400_000);
+  if (diffDays <= 0) return '';
+  if (diffDays === 1) return 'Tomorrow';
+  return at.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+interface OverviewHubCardsProps {
+  bucket: DailyRoutineBucket;
+  isTodayBucket: boolean;
+  onNavigateTab: (tab: string) => void;
+}
+
+export const OverviewHubCards: React.FC<OverviewHubCardsProps> = ({ bucket, isTodayBucket, onNavigateTab }) => {
+  const { activeProfile, sleep, activeBreastfeedingSessions, activeMilkStashItems, activeAlarms } = useApp();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Sleep
+  const running = readTimer(activeProfile?.id);
+  const sleepSpans = useMemo(() => getSleepSpans(sleep.activeRecords), [sleep.activeRecords]);
+  const sleepSummary = summariseSleep(sleepSpans, running, now);
+
+  // Nursing
+  const lastLatch = activeBreastfeedingSessions.find((s) => s.sessionType === 'latch') ?? null;
+  const lastPump = activeBreastfeedingSessions.find((s) => s.sessionType === 'expression') ?? null;
+  const stashMl = activeMilkStashItems
+    .filter((s) => s.status === 'available' || s.status === 'thawing')
+    .reduce((sum, s) => sum + (s.remainingVolumeMl || 0), 0);
+
+  // This week
+  const ageDays = getProfileAgeDays(activeProfile);
+  const stops = useMemo(() => getStageStops(false), []);
+  const stop = ageDays !== null ? stops[stopIndexForAge(stops, ageDays)] : null;
+  const touchpoint = ageDays !== null ? nextSgTouchpoint(ageDays) : null;
+  const touchpointInDays =
+    touchpoint && ageDays !== null ? Math.round(touchpoint.months * DAYS_PER_MONTH) - ageDays : null;
+
+  // Next reminder
+  const nextAlarm = findNextLiveAlarm(activeAlarms);
+
+  return (
+    <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <HubCard title="Diapers" icon={Baby} iconClass="text-sky-600 dark:text-sky-400" onClick={() => onNavigateTab('routine')}>
+        {bucket.totalDiapers > 0 ? (
+          <>
+            <Big>
+              {bucket.wetDiapers + bucket.mixedDiapers} wet · {bucket.dirtyDiapers + bucket.mixedDiapers} dirty
+            </Big>
+            <Sub>{isTodayBucket ? 'Today' : 'That day'}: {bucket.totalDiapers} {bucket.totalDiapers === 1 ? 'change' : 'changes'}</Sub>
+          </>
+        ) : (
+          <Sub>No diapers logged {isTodayBucket ? 'today' : 'that day'}.</Sub>
+        )}
+      </HubCard>
+
+      <HubCard title="Sleep" icon={Moon} iconClass="text-indigo-600 dark:text-indigo-400" onClick={() => onNavigateTab('routine')}>
+        {running ? (
+          <>
+            <Big>Asleep</Big>
+            <Sub>for {formatSleepMinutes((now - running.startMs) / 60_000)}</Sub>
+          </>
+        ) : sleep.isMissing ? (
+          <Sub>Sleep log is not set up yet.</Sub>
+        ) : sleepSpans.length === 0 ? (
+          <Sub>No sleep logged yet.</Sub>
+        ) : (
+          <>
+            <Big>{formatSleepMinutes(sleepSummary.today.totalMin)}</Big>
+            <Sub>
+              today{sleepSummary.awakeMs !== null ? ` · awake ${formatSleepMinutes(sleepSummary.awakeMs / 60_000)}` : ''}
+            </Sub>
+          </>
+        )}
+      </HubCard>
+
+      <HubCard title="Nursing" icon={HeartPulse} iconClass="text-rose-600 dark:text-rose-400" onClick={() => onNavigateTab('breastfeeding')}>
+        {lastLatch || lastPump || stashMl > 0 ? (
+          <>
+            {lastLatch ? (
+              <Sub>
+                Latch{' '}
+                <span className="font-bold text-stone-900 dark:text-white">
+                  {(() => {
+                    const m = minutesAgo(lastLatch.date, lastLatch.time, now);
+                    return m !== null ? formatAgo(m) : lastLatch.time;
+                  })()}
+                </span>
+              </Sub>
+            ) : null}
+            {lastPump ? (
+              <Sub>
+                Pump{' '}
+                <span className="font-bold text-stone-900 dark:text-white">
+                  {(() => {
+                    const m = minutesAgo(lastPump.date, lastPump.time, now);
+                    return m !== null ? formatAgo(m) : lastPump.time;
+                  })()}
+                </span>
+                {lastPump.volumeMl ? ` · ${lastPump.volumeMl} mL` : ''}
+              </Sub>
+            ) : null}
+            <Sub>
+              Stash <span className="font-bold font-mono tabular-nums text-stone-900 dark:text-white">{stashMl} mL</span>
+            </Sub>
+          </>
+        ) : (
+          <Sub>No sessions logged yet.</Sub>
+        )}
+      </HubCard>
+
+      <HubCard title="This week" icon={Sparkles} iconClass="text-amber-600 dark:text-amber-400" onClick={() => onNavigateTab('stages')}>
+        {stop ? <Big>{stop.label}</Big> : <Sub>Add a birth date to see the stage.</Sub>}
+        {touchpoint && touchpointInDays !== null && (
+          <Sub>
+            {touchpoint.label}{' '}
+            {touchpointInDays <= 0
+              ? 'is due now'
+              : touchpointInDays < 14
+                ? `in ${touchpointInDays} ${touchpointInDays === 1 ? 'day' : 'days'}`
+                : `in about ${Math.round(touchpointInDays / 7)} weeks`}
+          </Sub>
+        )}
+      </HubCard>
+
+      <HubCard
+        title="Next reminder"
+        className="col-span-2 lg:col-span-1"
+        icon={BellRing}
+        iconClass="text-emerald-600 dark:text-emerald-400"
+        onClick={() => onNavigateTab('reminders')}
+      >
+        {nextAlarm ? (
+          <>
+            <Big>
+              {String(nextAlarm.at.getHours()).padStart(2, '0')}:{String(nextAlarm.at.getMinutes()).padStart(2, '0')}
+            </Big>
+            {dayLabel(nextAlarm.at, now) && <Sub>{dayLabel(nextAlarm.at, now)}</Sub>}
+            <Sub>
+              <span className="line-clamp-2">{nextAlarm.alarm.alarm_label || 'Reminder'}</span>
+            </Sub>
+          </>
+        ) : (
+          <Sub>No reminders switched on.</Sub>
+        )}
+      </HubCard>
+    </div>
+  );
+};
