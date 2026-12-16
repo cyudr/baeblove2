@@ -55,6 +55,7 @@ import { MealFields, emptyMealDraft, mealDraftToPayload, type MealDraft } from '
 import { summariseMeals } from '../../utils/mealSummary';
 import { DayRhythm, MealsTrend, MedicineTrend, SleepTrend } from './routine/RhythmViews';
 import { readTimer } from '../../lib/sleepTimerStore';
+import { readActivityTimer } from '../../lib/activityTimerStore';
 import { FEEDING_STAGES, useFeedingStage, type FeedPart } from '../../lib/feedingStage';
 import { FeedCourseDoses, useFeedCourseDoses } from './routine/FeedCourseDoses';
 import { FeedingStagePicker } from '../common/FeedingStagePicker';
@@ -155,6 +156,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     updateMilkStashItem,
     meals,
     sleep,
+    activities,
     health,
   } = useApp();
 
@@ -1774,6 +1776,11 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               sleep={sleep.activeRecords}
               medicine={health.activeRecords}
               runningSleep={readTimer(activeProfile?.id)}
+              activities={activities.activeRecords}
+              runningActivities={{
+                bath: readActivityTimer(activeProfile?.id, 'bath'),
+                activity: readActivityTimer(activeProfile?.id, 'activity'),
+              }}
               showMeals={mealsOffered}
               alwaysShowMedicine
             />

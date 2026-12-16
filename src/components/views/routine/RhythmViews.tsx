@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { useHorizontalSwipe } from '../../../hooks/useHorizontalSwipe';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import type { HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../types';
+import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../types';
+import type { RunningActivity, TimedActivityKind } from '../../../lib/activityTimerStore';
+import { activityKindOf, activitySpan, activityTitle } from '../../../utils/activitySummary';
 import { DATA_KINDS, type DataKind } from '../../../lib/dataKinds';
 import { useElementWidth } from '../../../hooks/useElementWidth';
 import { timelineDotScale } from '../../../utils/timelineScale';
@@ -12,7 +14,7 @@ import { formatChartDay } from '../../../utils/formatDate';
 
 /**
  * Rhythm views added by the data organisation plan (Dec 2026): the day timeline (feeds, meals,
- * diapers, sleep and medicine doses on one 24 hour strip) and the 7 / 30 day charts for sleep,
+ * diapers, sleep, bath, activities and medicine doses on one 24 hour strip) and the 7 / 30 day charts for sleep,
  * meals and medicine doses.
  * Shown as tabs of the Routine "Rhythms" card. Plain SVG, sized from the card's width.
  */
@@ -48,7 +50,7 @@ const tinyBtn =
 // Day timeline
 // ---------------------------------------------------------------------------
 
-type LaneKind = Extract<DataKind, 'milk' | 'meal' | 'diaper' | 'sleep' | 'medicine'>;
+type LaneKind = Extract<DataKind, 'milk' | 'meal' | 'diaper' | 'sleep' | 'bath' | 'activity' | 'medicine'>;
 
 const isMedicineDose = (r: HealthRecord) => (r.kind ?? 'medicine') === 'medicine' && Boolean((r.medicine ?? '').trim());
 
@@ -59,12 +61,25 @@ interface DayRhythmProps {
   /** Rows of the `health` table. */
   medicine: HealthRecord[];
   runningSleep: RunningSleep | null;
+  /** Bath and activities (Activity card); each lane appears once one has been logged or is running. */
+  activities?: ActivityRecord[];
+  runningActivities?: Partial<Record<TimedActivityKind, RunningActivity | null>>;
   showMeals: boolean;
   /** Always show the medicine lane (Routine). Otherwise it appears once a dose has been logged. */
   alwaysShowMedicine?: boolean;
 }
 
-export const DayRhythm: React.FC<DayRhythmProps> = ({ routine, meals, sleep, medicine, runningSleep, showMeals, alwaysShowMedicine = false }) => {
+export const DayRhythm: React.FC<DayRhythmProps> = ({
+  routine,
+  meals,
+  sleep,
+  medicine,
+  runningSleep,
+  activities = [],
+  runningActivities = {},
+  showMeals,
+  alwaysShowMedicine = false,
+}) => {
   const today = ymd(new Date());
   const [date, setDate] = useState(today);
   const [focus, setFocus] = useState<LaneKind | null>(null);
@@ -76,11 +91,20 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({ routine, meals, sleep, med
   );
 
   const showMedicine = useMemo(() => alwaysShowMedicine || medicine.some(isMedicineDose), [alwaysShowMedicine, medicine]);
+  const runningBath = runningActivities.bath ?? null;
+  const runningActivity = runningActivities.activity ?? null;
+  const showBath = useMemo(() => Boolean(runningBath) || activities.some((r) => activityKindOf(r) === 'bath'), [activities, runningBath]);
+  const showActivity = useMemo(
+    () => Boolean(runningActivity) || activities.some((r) => activityKindOf(r) === 'activity'),
+    [activities, runningActivity]
+  );
   const lanes: LaneKind[] = [
     'milk',
     ...(showMeals ? (['meal'] as LaneKind[]) : []),
     'diaper',
     'sleep',
+    ...(showBath ? (['bath'] as LaneKind[]) : []),
+    ...(showActivity ? (['activity'] as LaneKind[]) : []),
     ...(showMedicine ? (['medicine'] as LaneKind[]) : []),
   ];
   const LABEL_W = 52;
@@ -127,8 +151,25 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({ routine, meals, sleep, med
       .map((s) => ({ ...s, fromMin: (s.from - dayStart) / 60_000, toMin: (s.to - dayStart) / 60_000 }));
     const sleepMin = sleeps.reduce((a, s) => a + (s.toMin - s.fromMin), 0);
     const totalMl = feeds.reduce((a, f) => a + f.ml, 0);
-    return { feeds, diapers, dayMeals, doses, sleeps, sleepMin, totalMl };
-  }, [routine, meals, sleep, medicine, runningSleep, date]);
+    const barsFor = (kind: TimedActivityKind, running: RunningActivity | null) => {
+      const list = activities
+        .filter((r) => activityKindOf(r) === kind)
+        .map((r) => ({ r, span: activitySpan(r) }))
+        .filter((x): x is { r: ActivityRecord; span: { start: number; end: number } } => x.span !== null)
+        .map(({ r, span }) => ({ id: String(r.id), start: span.start, end: span.end, running: false, what: activityTitle(r) }));
+      if (running) {
+        list.push({ id: 'running', start: running.startMs, end: now, running: true, what: running.activity || DATA_KINDS[kind].label });
+      }
+      return list
+        .map((s) => ({ ...s, from: Math.max(s.start, dayStart), to: Math.min(s.end, dayEnd) }))
+        .filter((s) => s.to > s.from)
+        .map((s) => ({ ...s, fromMin: (s.from - dayStart) / 60_000, toMin: (s.to - dayStart) / 60_000 }));
+    };
+    const baths = barsFor('bath', runningBath);
+    const acts = barsFor('activity', runningActivity);
+    const activityMin = acts.reduce((a, s) => a + (s.toMin - s.fromMin), 0);
+    return { feeds, diapers, dayMeals, doses, sleeps, sleepMin, totalMl, baths, acts, activityMin };
+  }, [routine, meals, sleep, medicine, runningSleep, activities, runningBath, runningActivity, date]);
 
   const nowMin = date === today ? new Date().getHours() * 60 + new Date().getMinutes() : null;
   const maxMl = Math.max(1, ...data.feeds.map((f) => f.ml));
@@ -143,9 +184,11 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({ routine, meals, sleep, med
     meal: String(data.dayMeals.length),
     diaper: String(data.diapers.length),
     sleep: data.sleepMin > 0 ? formatSleepMinutes(data.sleepMin) : '0',
+    bath: String(data.baths.length),
+    activity: data.activityMin > 0 ? formatSleepMinutes(data.activityMin) : '0',
     medicine: String(data.doses.length),
   };
-  const empty = data.feeds.length + data.diapers.length + data.dayMeals.length + data.sleeps.length + data.doses.length === 0;
+  const empty = data.feeds.length + data.diapers.length + data.dayMeals.length + data.sleeps.length + data.doses.length + data.baths.length + data.acts.length === 0;
 
   return (
     <div className="flex flex-col gap-3 min-w-0" data-no-swipe-back {...swipe}>
@@ -272,6 +315,21 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({ routine, meals, sleep, med
                     opacity={s.running ? 0.55 : 1}
                   >
                     <title>{`${formatSleepMinutes(s.toMin - s.fromMin)}${s.running ? ' so far' : ''}`}</title>
+                  </rect>
+                ))}
+              {(k === 'bath' || k === 'activity') &&
+                (k === 'bath' ? data.baths : data.acts).map((s) => (
+                  <rect
+                    key={s.id}
+                    x={x(s.fromMin)}
+                    y={laneY(i) - TRACK_H}
+                    width={Math.max(3, x(s.toMin) - x(s.fromMin))}
+                    height={TRACK_H * 2}
+                    rx="3"
+                    fill={DATA_KINDS[k].chart}
+                    opacity={s.running ? 0.55 : 1}
+                  >
+                    <title>{`${s.what} · ${formatSleepMinutes(s.toMin - s.fromMin)}${s.running ? ' so far' : ''}`}</title>
                   </rect>
                 ))}
             </g>

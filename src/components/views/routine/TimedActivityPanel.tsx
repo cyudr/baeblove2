@@ -96,13 +96,15 @@ interface TimedActivityPanelProps {
   editRequest: { record: ActivityRecord; nonce: number } | null;
   /** Bumped by the Activity card's "Log a past ..." button while this sub tab is open. */
   pastRequest: number;
+  /** Bumped by a quick log request: opens the Done form when this timer is running. */
+  stopRequest: number;
 }
 
 /**
  * Bath and Activity sub tabs of the Routine Activity card: a timer (shared with other devices like
  * the sleep timer), today's summary, and a form to log or edit a past session. Saved to `activities`.
  */
-export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({ kind, editRequest, pastRequest }) => {
+export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({ kind, editRequest, pastRequest, stopRequest }) => {
   const { activeProfile, activities } = useApp();
   const profileId = activeProfile?.id ?? '';
   const words = WORDS[kind];
@@ -299,6 +301,14 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({ kind, ed
     openPast();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pastRequest]);
+
+  const handledStop = useRef(stopRequest);
+  useEffect(() => {
+    if (stopRequest === handledStop.current) return;
+    handledStop.current = stopRequest;
+    if (running) openStop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stopRequest]);
 
   const formStart = form ? parseLocal(form.startDate, form.startTime) : null;
   const formEnd = form ? parseLocal(form.endDate, form.endTime) : null;
