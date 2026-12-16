@@ -14,6 +14,7 @@ import {
   getGrowthRecordDate,
   getRoutineRecordDate,
   getStoolBadgeClass,
+  formatStoolWord,
   normalizeRoutineTimeHHMM,
 } from '../../utils/careInterpreter';
 import {
@@ -680,9 +681,9 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                     <td className="py-3 px-4 whitespace-nowrap">
                       {row.stool ? (
                         <span
-                          className={`inline-block font-mono font-bold ${getStoolBadgeClass(row.stool)}`}
+                          className={`inline-block font-bold ${getStoolBadgeClass(row.stool)}`}
                         >
-                          {row.stool}
+                          {formatStoolWord(row.stool)}
                         </span>
                       ) : (
                         '—'

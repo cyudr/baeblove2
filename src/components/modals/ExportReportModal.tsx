@@ -53,7 +53,7 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `sprout_growth_data_${activeProfile.name.toLowerCase().replace(/\s+/g, '_')}.json`;
+    a.download = `baelove_backup_${activeProfile.name.toLowerCase().replace(/\s+/g, '_')}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -279,7 +279,7 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
               <label className="border-2 border-dashed border-stone-200 dark:border-stone-700 hover:border-stone-400 dark:hover:border-stone-500 rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer transition-colors bg-stone-50/30 dark:bg-stone-800/30">
                 <Upload className="w-5 h-5 text-stone-400 mb-1" />
                 <span className="text-xs font-medium text-stone-700 dark:text-stone-300">Click to choose JSON file</span>
-                <span className="text-[0.6875rem] text-stone-400">Supports Sprout & Bloom exports</span>
+                <span className="text-[0.6875rem] text-stone-400">Supports BaeLove backups</span>
                 <input
                   type="file"
                   accept=".json,application/json"

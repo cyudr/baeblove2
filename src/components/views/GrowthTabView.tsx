@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
 import { APP_CONFIG } from '../../appConfig';
+import { formatProfileAge } from '../../utils/stageTimeline';
 import { useApp } from '../../context/AppContext';
 import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
 import { calculatePercentile, UnitConverter, getActiveGrowthStandard } from '../../data/growthStandards';
@@ -547,8 +548,8 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
             <p className="text-[0.8125rem] text-stone-500 dark:text-stone-400 break-words">
               {activeProfile.name}
               {(() => {
-                const age = formatAgeFromBirthDate(activeProfile.dateOfEvent, getCurrentDateStr());
-                return age ? ` · ${age}` : '';
+                const age = formatProfileAge(activeProfile);
+                return age ? <span className="font-mono">{` · ${age}`}</span> : '';
               })()}
               {` · ${getActiveGrowthStandard().short} `}
               {activeProfile.gender === 'boy' ? 'boys' : 'girls'}

@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
 import { APP_CONFIG } from '../../appConfig';
+import { formatProfileAge } from '../../utils/stageTimeline';
 import { useApp } from '../../context/AppContext';
 import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
 import { UnitConverter } from '../../data/growthStandards';
@@ -17,6 +18,8 @@ import {
   getDiaperLoadBadgeClass,
   getRoutineRecordDate,
   getStoolBadgeClass,
+  formatStoolWord,
+  isStoolWarning,
   interpretRoutineTable,
   MIN_MILK_TARGET_AGE_DAYS,
   normalizeDiaperLoad,
@@ -823,12 +826,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           ? 'Log diaper'
           : 'Log feed + diaper';
 
-  const ageLine = (() => {
-    if (activeProfile?.type !== 'baby' || !activeProfile.dateOfEvent) return null;
-    const age = computeExactAgeFromBirth(activeProfile.dateOfEvent);
-    if (!age) return null;
-    return `Day ${age.totalDays} · ${age.wholeWeeks}w ${age.remainingWeekDays}d`;
-  })();
+  const ageLine = activeProfile?.type === 'baby' ? formatProfileAge(activeProfile) : null;
 
   const nextFeedCountdown = (() => {
     if (!nextFeedRecommendation) return null;
@@ -902,7 +900,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                       ? `Last diaper: ${lastDiaperSummary.lastDiaperDate} ${lastDiaperSummary.lastDiaperTime} · ${[
                           lastDiaperSummary.diaperLabel,
                           lastDiaperSummary.diaperLoadLabel,
-                          lastDiaperSummary.stool ? `Stool ${lastDiaperSummary.stool}` : null,
+                          lastDiaperSummary.stool ? `Stool ${formatStoolWord(lastDiaperSummary.stool)}` : null,
                         ]
                           .filter(Boolean)
                           .join(' ')}${
@@ -1074,8 +1072,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                         </span>
                       )}
                       {lastDiaperSummary.stool && (
-                        <span className={`font-mono font-semibold ${getStoolBadgeClass(lastDiaperSummary.stool)}`}>
-                          {lastDiaperSummary.stool}
+                        <span className={`font-semibold ${getStoolBadgeClass(lastDiaperSummary.stool)}`}>
+                          {formatStoolWord(lastDiaperSummary.stool)}
                         </span>
                       )}
                       {lastDiaperSummary.elapsedSinceLastLabel && (
@@ -1316,6 +1314,11 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     Stool
                     <div className="mt-1">
                       <StoolSelect value={stool} onChange={setStool} />
+                      {isStoolWarning(stool) && (
+                        <p role="note" className="mt-1.5 text-xs font-semibold text-red-700 dark:text-red-300">
+                          {APP_CONFIG.diaper.stoolWarningText}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1566,7 +1569,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                               </span>
                             )}
                             {row.stool && (
-                              <span className={`font-mono font-bold ${getStoolBadgeClass(row.stool)}`}>{row.stool}</span>
+                              <span className={`font-bold ${getStoolBadgeClass(row.stool)}`}>{formatStoolWord(row.stool)}</span>
                             )}
                           </span>
                         )}

@@ -54,7 +54,7 @@ Reads also accept legacy spellings `weight_kg`/`weight`, `length_cm`/`length`, `
 | `feeding_method` | `varchar` | `feeding_method` | `bottle` / `latch` / `cup` / `stringe` (`APP_CONFIG.feeding.methodOptions`; free text allowed). |
 | `diaper` | `varchar` | `diaper` | Free text; presets `Wet` / `Dirty` / `Mixed`, classified by `classifyDiaperValue`. |
 | `"diaper load"` | `smallint` | `'diaper load'` | Load multiplier (x1, x2 …). Column name has a space. |
-| `stool` | `varchar` | `stool` | Stool colour code `M` / `G` / `GY` / `Y` (`APP_CONFIG.diaper.stoolTypeOptions`). |
+| `stool` | `varchar` | `stool` | Stool colour code `M` / `G` / `GY` / `Y` / `BR` / `P` / `R` / `BL` (`APP_CONFIG.diaper.stoolTypeOptions`; shown as words via `stoolTypeWords`; `P`, `R`, `BL` show a talk-to-your-doctor note). |
 | `name`, `remark`, `profile_id` | | | Caregiver, note, profile. |
 
 ### 2.3 `nursing` — latch and expression sessions (Nursing tab)

@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { APP_CONFIG } from '../../appConfig';
+import { formatProfileAge } from '../../utils/stageTimeline';
 import { useApp } from '../../context/AppContext';
 import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
 import {
@@ -1683,12 +1684,7 @@ export const BreastfeedingView: React.FC = () => {
   // =========================================================================
   const todayStr = getCurrentDateStr();
 
-  const ageLine = (() => {
-    if (activeProfile?.type !== 'baby' || !activeProfile.dateOfEvent) return null;
-    const age = computeExactAgeFromBirth(activeProfile.dateOfEvent);
-    if (!age) return null;
-    return `Day ${age.totalDays} · ${age.wholeWeeks}w ${age.remainingWeekDays}d`;
-  })();
+  const ageLine = activeProfile?.type === 'baby' ? formatProfileAge(activeProfile) : null;
 
   const availableLoggers = useMemo(() => {
     const seen: string[] = [];

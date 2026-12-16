@@ -763,7 +763,15 @@ export function parseStoolValue(raw: string | null | undefined): ParsedStoolValu
   const lower = trimmed.toLowerCase();
 
   let type: StoolTypeCode | '' = '';
-  if (
+  if (/\bp\b/i.test(trimmed) || lower.includes('pale') || lower.includes('white') || lower.includes('clay')) {
+    type = 'P';
+  } else if (/\bbl\b/i.test(trimmed) || lower.includes('black')) {
+    type = 'BL';
+  } else if (/\bbr\b/i.test(trimmed) || lower.includes('brown')) {
+    type = 'BR';
+  } else if (/\br\b/i.test(trimmed) || /\bred\b/i.test(lower) || lower.includes('bloody')) {
+    type = 'R';
+  } else if (
     /\bgy\b/i.test(trimmed) ||
     lower.includes('greenish yellow') ||
     lower.includes('green-yellow') ||
@@ -859,9 +867,28 @@ export function getDiaperBadgeClass(diaper: string | null | undefined): string {
   }
 }
 
+/** Plain word for a stool value ('Y' becomes 'Yellow'); free text is returned as typed. */
+export function formatStoolWord(raw: string | null | undefined): string {
+  const parsed = parseStoolValue(raw);
+  if (parsed.type) return APP_CONFIG.diaper.stoolTypeWords[parsed.type] ?? parsed.type;
+  return parsed.custom;
+}
+
+/** True when the stool value is one the doctor should hear about (pale, red, black). */
+export function isStoolWarning(raw: string | null | undefined): boolean {
+  const parsed = parseStoolValue(raw);
+  return Boolean(parsed.type) && APP_CONFIG.diaper.stoolWarningCodes.includes(parsed.type);
+}
+
 export function getStoolBadgeClass(raw: string | null | undefined): string {
   const parsed = parseStoolValue(raw);
   switch (parsed.type) {
+    case 'BR':
+      return 'text-amber-800 dark:text-amber-300';
+    case 'P':
+    case 'R':
+    case 'BL':
+      return 'text-red-700 dark:text-red-300 underline decoration-dotted';
     case 'M':
       return 'text-zinc-800 dark:text-zinc-200 [text-shadow:0_0_10px_rgba(63,63,70,0.55)] dark:[text-shadow:0_0_12px_rgba(212,212,216,0.65)]';
     case 'G':

@@ -3605,6 +3605,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       growthRecords,
       routineRecords,
       noteRecords,
+      // Reminders are included so a backup holds everything; import leaves alarms untouched.
+      alarmRecords,
       unitSystem,
     };
     return JSON.stringify(fullData, null, 2);
