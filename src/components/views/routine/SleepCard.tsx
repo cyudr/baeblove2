@@ -6,7 +6,9 @@ import { CaregiverChips } from '../../common/CaregiverChips';
 import { EditAuthModal } from '../../modals/EditAuthModal';
 import type { SleepRecord } from '../../../types';
 import { readTimers, writeTimer, type RunningSleep, type SleepType } from '../../../lib/sleepTimerStore';
-import { useQuickLogIntent } from '../../../lib/quickLogIntent';
+import { requestQuickLog, useQuickLogIntent } from '../../../lib/quickLogIntent';
+import { KindToggle } from '../../common/KindToggle';
+import { getProfileAgeDays } from '../../../utils/stageTimeline';
 import { formatSleepMinutes, getSleepSpans, parseLocal, summariseSleep } from '../../../utils/sleepSummary';
 
 const MINUTE = 60_000;
@@ -63,7 +65,11 @@ function chipClass(active: boolean) {
  * how long the baby has been awake, and the latest sleeps. Saved to the `sleep` table.
  */
 export const SleepCard: React.FC = () => {
-  const { activeProfile, sleep } = useApp();
+  const { activeProfile, sleep, meals } = useApp();
+  // Same rule as the Routine log form: meals from about six months, or once one is logged.
+  const mealAge = getProfileAgeDays(activeProfile);
+  const mealsOffered =
+    meals.activeRecords.length > 0 || mealAge === null || mealAge >= APP_CONFIG.meals.startAgeDays;
   const profileId = activeProfile?.id ?? '';
 
   const [running, setRunning] = useState<RunningSleep | null>(() =>
@@ -229,9 +235,10 @@ export const SleepCard: React.FC = () => {
   };
 
   // Quick log "Sleep": start the timer, or open "Woke up" when it is already running.
-  useQuickLogIntent(['sleep'], () => {
+  useQuickLogIntent(['sleep', 'sleep-past'], (kind) => {
     cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     if (running) openWokeUp();
+    else if (kind === 'sleep-past') openPast();
     else startTimer();
   });
 
@@ -382,6 +389,22 @@ export const SleepCard: React.FC = () => {
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {/* Same toggle as the Routine log form: another kind hands the form over. */}
+            {form.editingId === null && !form.fromTimer && (
+              <KindToggle
+                label="What to log"
+                items={(['milk', 'meal', 'diaper', 'sleep'] as const)
+                  .filter((k) => k !== 'meal' || mealsOffered)
+                  .map((kind) => ({ kind }))}
+                selected={['sleep']}
+                onToggle={(kind) => {
+                  if (kind === 'sleep') return;
+                  setForm(null);
+                  requestQuickLog(kind === 'milk' ? 'feed' : kind === 'meal' ? 'meal' : 'diaper');
+                }}
+              />
+            )}
 
             <div className="grid grid-cols-2 gap-2">
               <label className={labelClass}>

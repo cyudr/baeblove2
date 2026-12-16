@@ -1,0 +1,115 @@
+/**
+ * One name, colour and icon per kind of logged data, shared by log forms, charts, record rows
+ * and Overview cards so a kind looks the same everywhere (data organisation plan, Dec 2026).
+ * Class names are written out in full so Tailwind keeps them.
+ */
+import type { LucideIcon } from 'lucide-react';
+import { Baby, Droplets, HeartPulse, Milk, Moon, NotebookPen, Pill, Ruler, Syringe, Utensils } from 'lucide-react';
+
+export type DataKind =
+  | 'milk'
+  | 'meal'
+  | 'diaper'
+  | 'sleep'
+  | 'latch'
+  | 'pump'
+  | 'growth'
+  | 'medicine'
+  | 'immunisation'
+  | 'note';
+
+export interface DataKindStyle {
+  label: string;
+  icon: LucideIcon;
+  /** Selected chip or solid button. */
+  solid: string;
+  /** Icon or small text on a plain card. */
+  text: string;
+  /** Soft tile behind an icon. */
+  soft: string;
+  /** Chart colour (hex), readable on light and dark cards. */
+  chart: string;
+}
+
+export const DATA_KINDS: Record<DataKind, DataKindStyle> = {
+  milk: {
+    label: 'Milk',
+    icon: Milk,
+    solid: 'bg-emerald-700 border-emerald-700 text-white',
+    text: 'text-emerald-700 dark:text-emerald-300',
+    soft: 'bg-emerald-50 dark:bg-emerald-950/40',
+    chart: '#059669',
+  },
+  meal: {
+    label: 'Meal',
+    icon: Utensils,
+    solid: 'bg-orange-700 border-orange-700 text-white',
+    text: 'text-orange-700 dark:text-orange-300',
+    soft: 'bg-orange-50 dark:bg-orange-950/40',
+    chart: '#ea580c',
+  },
+  diaper: {
+    label: 'Diaper',
+    icon: Droplets,
+    solid: 'bg-sky-700 border-sky-700 text-white',
+    text: 'text-sky-700 dark:text-sky-300',
+    soft: 'bg-sky-50 dark:bg-sky-950/40',
+    chart: '#0284c7',
+  },
+  sleep: {
+    label: 'Sleep',
+    icon: Moon,
+    solid: 'bg-indigo-700 border-indigo-700 text-white',
+    text: 'text-indigo-700 dark:text-indigo-300',
+    soft: 'bg-indigo-50 dark:bg-indigo-950/40',
+    chart: '#4f46e5',
+  },
+  latch: {
+    label: 'Latch',
+    icon: Baby,
+    solid: 'bg-violet-700 border-violet-700 text-white',
+    text: 'text-violet-700 dark:text-violet-300',
+    soft: 'bg-violet-50 dark:bg-violet-950/40',
+    chart: '#7c3aed',
+  },
+  pump: {
+    label: 'Expression',
+    icon: HeartPulse,
+    solid: 'bg-emerald-700 border-emerald-700 text-white',
+    text: 'text-emerald-700 dark:text-emerald-300',
+    soft: 'bg-emerald-50 dark:bg-emerald-950/40',
+    chart: '#059669',
+  },
+  growth: {
+    label: 'Measurement',
+    icon: Ruler,
+    solid: 'bg-teal-700 border-teal-700 text-white',
+    text: 'text-teal-700 dark:text-teal-300',
+    soft: 'bg-teal-50 dark:bg-teal-950/40',
+    chart: '#0f766e',
+  },
+  medicine: {
+    label: 'Medicine',
+    icon: Pill,
+    solid: 'bg-rose-700 border-rose-700 text-white',
+    text: 'text-rose-700 dark:text-rose-300',
+    soft: 'bg-rose-50 dark:bg-rose-950/40',
+    chart: '#e11d48',
+  },
+  immunisation: {
+    label: 'Immunisation',
+    icon: Syringe,
+    solid: 'bg-cyan-700 border-cyan-700 text-white',
+    text: 'text-cyan-700 dark:text-cyan-300',
+    soft: 'bg-cyan-50 dark:bg-cyan-950/40',
+    chart: '#0e7490',
+  },
+  note: {
+    label: 'Note',
+    icon: NotebookPen,
+    solid: 'bg-stone-700 border-stone-700 text-white',
+    text: 'text-stone-600 dark:text-stone-300',
+    soft: 'bg-stone-100 dark:bg-stone-800',
+    chart: '#78716c',
+  },
+};
