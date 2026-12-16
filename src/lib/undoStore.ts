@@ -9,6 +9,8 @@ export interface PendingAction {
   key: string;
   label: string;
   expiresAt: number;
+  /** Word shown before the label in the Undo bar; "Deleted" when left out. */
+  verb?: string;
 }
 
 const UNDO_MS = 6000;
@@ -24,7 +26,7 @@ function finish(key: string) {
 }
 
 /** Hides `key` now and runs `run` after the undo window. A second call for the same key is ignored. */
-export function deleteWithUndo(key: string, label: string, run: () => void) {
+export function deleteWithUndo(key: string, label: string, run: () => void, verb?: string) {
   if (timers.has(key)) return;
   const id = window.setTimeout(() => {
     const t = timers.get(key);
@@ -32,7 +34,7 @@ export function deleteWithUndo(key: string, label: string, run: () => void) {
     t?.run();
   }, UNDO_MS);
   timers.set(key, { id, run });
-  pending = [...pending.filter((p) => p.key !== key), { key, label, expiresAt: Date.now() + UNDO_MS }];
+  pending = [...pending.filter((p) => p.key !== key), { key, label, expiresAt: Date.now() + UNDO_MS, verb }];
   emit();
 }
 

@@ -8,6 +8,7 @@ import {
   ArrowRightLeft,
   Beaker,
   Check,
+  CheckSquare,
   ChevronDown,
   Clock,
   Lock,
@@ -43,6 +44,7 @@ import { PowerPumpCourseLine, PowerPumpRunBanner, PowerPumpSetupSheet } from './
 import { averageDailyEbmIntake, intervalHoursAfter, toLocalYmd, weaningStatus } from '../../utils/nursingInsights';
 import { NursingNotes } from './nursing/NursingNotes';
 import { StashTrend } from './nursing/StashTrend';
+import { StashBatchBar } from './nursing/StashBatchBar';
 import { KindToggle } from '../common/KindToggle';
 import { TabHeader, TAB_TOOL_BUTTON } from '../common/TabHeader';
 import { AskGeminiModal } from '../modals/AskGeminiModal';
@@ -1406,7 +1408,10 @@ export const BreastfeedingView: React.FC = () => {
   const [moveDate, setMoveDate] = useState<string>(getCurrentDateStr);
   const [moveTime, setMoveTime] = useState<string>(getCurrentTimeStr);
   const [moveLoggedBy, setMoveLoggedBy] = useState<string>(defaultLoggedBy);
-  const [confirmDeleteStashId, setConfirmDeleteStashId] = useState<string | null>(null);
+  // Select mode: tick several bags and apply one action to all (StashBatchBar).
+  const [isStashSelectMode, setIsStashSelectMode] = useState<boolean>(false);
+  const [selectedStashIds, setSelectedStashIds] = useState<Set<string>>(() => new Set());
+  const [hiddenStashIds, setHiddenStashIds] = useState<Set<string>>(() => new Set());
 
   const editingStashItem = useMemo(
     () => (editingStashId ? activeMilkStashItems.find((i) => i.id === editingStashId) ?? null : null),
@@ -1488,14 +1493,39 @@ export const BreastfeedingView: React.FC = () => {
 
   const filteredStashEntries = useMemo(() => {
     if (stashFilter === 'history') return historyStashEntries;
-    if (stashFilter === 'available') return activeStashEntries;
+    // Bags waiting in a batch action's undo window are hidden.
+    const activeShown =
+      hiddenStashIds.size > 0
+        ? activeStashEntries.filter(({ item }) => !hiddenStashIds.has(item.id))
+        : activeStashEntries;
+    if (stashFilter === 'available') return activeShown;
     if (stashFilter === 'use-soon') {
-      return activeStashEntries.filter(
+      return activeShown.filter(
         ({ freshness }) => freshness.state === 'use-soon' || freshness.state === 'expired'
       );
     }
-    return activeStashEntries.filter(({ item }) => item.location === stashFilter);
-  }, [stashFilter, activeStashEntries, historyStashEntries]);
+    return activeShown.filter(({ item }) => item.location === stashFilter);
+  }, [stashFilter, activeStashEntries, historyStashEntries, hiddenStashIds]);
+
+  const canSelectStash = stashFilter !== 'history';
+  const selectedStashItems = useMemo(
+    () =>
+      canSelectStash
+        ? filteredStashEntries.filter(({ item }) => selectedStashIds.has(item.id)).map(({ item }) => item)
+        : [],
+    [canSelectStash, filteredStashEntries, selectedStashIds]
+  );
+  const toggleStashSelected = (id: string) =>
+    setSelectedStashIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const exitStashSelectMode = () => {
+    setIsStashSelectMode(false);
+    setSelectedStashIds(new Set());
+  };
 
   const resetStashForm = () => {
     const today = getCurrentDateStr();
@@ -3328,8 +3358,8 @@ export const BreastfeedingView: React.FC = () => {
         </div>
 
         {/* Inventory Filter & Expand Bar */}
-        <div className="px-5 py-3 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700">
+        <div className="px-5 py-3 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between gap-2">
+          <div role="group" aria-label="Show bags" className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
             {(
               [
                 { value: 'available', label: `Available (${activeStashEntries.length})` },
@@ -3347,10 +3377,11 @@ export const BreastfeedingView: React.FC = () => {
                 key={tab.value}
                 type="button"
                 onClick={() => setStashFilter(tab.value)}
-                className={`px-2.5 py-1 text-[0.6875rem] font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                aria-pressed={stashFilter === tab.value}
+                className={`shrink-0 min-h-10 px-3 rounded-full text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap ${
                   stashFilter === tab.value
-                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                    : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
+                    ? 'bg-stone-800 border-stone-800 text-white dark:bg-stone-100 dark:border-stone-100 dark:text-stone-900'
+                    : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
                 }`}
               >
                 {tab.label}
@@ -3358,6 +3389,22 @@ export const BreastfeedingView: React.FC = () => {
             ))}
           </div>
 
+          <div className="shrink-0 flex items-center gap-2">
+          {canSelectStash && !isStashSelectMode && filteredStashEntries.length > 1 && (
+            <button
+              type="button"
+              onClick={() => {
+                setUsingStashId(null);
+                setMovingStashId(null);
+                setSelectedStashIds(new Set());
+                setIsStashSelectMode(true);
+              }}
+              className="min-h-10 inline-flex items-center gap-1.5 px-3 rounded-full bg-white dark:bg-stone-900 hover:bg-stone-50 dark:hover:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs font-bold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer"
+            >
+              <CheckSquare className="w-3.5 h-3.5" />
+              <span>Select</span>
+            </button>
+          )}
           {filteredStashEntries.length > foldedLogLimit && (
             <button
               type="button"
@@ -3373,7 +3420,29 @@ export const BreastfeedingView: React.FC = () => {
               />
             </button>
           )}
+          </div>
         </div>
+
+        <StashBatchBar
+          active={isStashSelectMode && canSelectStash}
+          selected={selectedStashItems}
+          selectableCount={filteredStashEntries.length}
+          onSelectAll={() => {
+            setSelectedStashIds(new Set(filteredStashEntries.map(({ item }) => item.id)));
+            setIsStashTableExpanded(true);
+          }}
+          onClearSelection={() => setSelectedStashIds(new Set())}
+          onDone={exitStashSelectMode}
+          onHiddenChange={setHiddenStashIds}
+          updateMilkStashItem={updateMilkStashItem}
+          deleteMilkStashItem={deleteMilkStashItem}
+          addRoutineRecord={addRoutineRecord}
+          profileId={activeProfile?.id ?? null}
+          defaultLoggedBy={formLoggedBy.trim() || defaultLoggedBy}
+          todayDate={getCurrentDateStr}
+          nowTime={getCurrentTimeStr}
+          locationLabel={formatStorageLocationLabel}
+        />
 
         {/* Inventory Table */}
         {filteredStashEntries.length === 0 ? (
@@ -3383,137 +3452,97 @@ export const BreastfeedingView: React.FC = () => {
               : 'No milk in the stash. Pumps saved with a volume appear here, or add milk with the + button above.'}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[0.6875rem] font-semibold">
-                  <th className="py-3 px-4">Expressed</th>
-                  <th className="py-3 px-4">Batch</th>
-                  <th className="py-3 px-4">Location</th>
-                  <th className="py-3 px-4">Volume</th>
-                  <th className="py-3 px-4">Freshness / Status</th>
-                  <th className="py-3 px-4">Note</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-                {visibleStashRows.map(({ item, freshness }) => {
+          <ul className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300 text-xs">
+                {isStashSelectMode && canSelectStash && (
+                  <li className="px-4 py-2 bg-stone-50/80 dark:bg-stone-800/50">
+                    <label className="inline-flex items-center gap-2.5 min-h-9 text-xs font-bold text-stone-900 dark:text-white cursor-pointer">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all bags"
+                        checked={selectedStashItems.length > 0 && selectedStashItems.length === filteredStashEntries.length}
+                        ref={(el) => {
+                          if (el)
+                            el.indeterminate =
+                              selectedStashItems.length > 0 && selectedStashItems.length < filteredStashEntries.length;
+                        }}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedStashIds(new Set(filteredStashEntries.map(({ item }) => item.id)));
+                            setIsStashTableExpanded(true);
+                          } else {
+                            setSelectedStashIds(new Set());
+                          }
+                        }}
+                        className="w-5 h-5 rounded border-stone-300 text-emerald-600 cursor-pointer"
+                      />
+                      <span>All {filteredStashEntries.length} bags in this list</span>
+                    </label>
+                  </li>
+                )}
+                {visibleStashRows.filter(({ item }) => !isPendingDelete(`stash:${item.id}`)).map(({ item, freshness }) => {
                   const isActive = item.status === 'available' || item.status === 'thawing';
                   const isUsing = usingStashId === item.id;
                   const isMoving = movingStashId === item.id;
-                  const isConfirmDelete = confirmDeleteStashId === item.id;
+                  const isSelecting = isStashSelectMode && canSelectStash;
+                  const isPicked = isSelecting && selectedStashIds.has(item.id);
+                  const batchLabel =
+                    item.containerLabel ||
+                    buildDefaultBatchLabel(inferContainerType(item), item.expressedDate, item.expressedTime);
+                  const movedAt = item.lastMovedAt ?? item.movementHistory?.[item.movementHistory.length - 1]?.movedAt;
+                  const iconBtn =
+                    'w-9 h-9 inline-flex items-center justify-center rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 transition-colors cursor-pointer';
 
                   return (
                     <React.Fragment key={item.id}>
-                      <tr className="hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors">
-                        <td className="py-3 px-4 whitespace-nowrap font-bold text-stone-900 dark:text-white tabular-nums">
-                          <div>
-                            <span>{item.expressedDate}</span>
-                            {item.expressedTime && (
-                              <span className="ml-1.5 font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400 font-normal">
-                                {item.expressedTime.slice(0, 5)}
-                              </span>
-                            )}
-                          </div>
-                          {item.loggedBy && (
-                            <div className="text-[0.625rem] font-normal text-stone-400 dark:text-stone-500">
-                              by {item.loggedBy}
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 whitespace-nowrap">
-                          <div className="font-semibold font-mono text-stone-800 dark:text-stone-200">
-                            {item.containerLabel ||
-                              buildDefaultBatchLabel(
-                                inferContainerType(item),
-                                item.expressedDate,
-                                item.expressedTime
-                              )}
-                          </div>
-                          <div className="text-[0.625rem] text-stone-400 dark:text-stone-500">
-                            {getContainerTypeMeta(inferContainerType(item)).label} · ×
-                            {item.containerCount ?? 1}
-                            {item.sourceMethod
-                              ? ` · ${item.sourceMethod === 'hand' ? 'Hand' : 'Pump'}`
-                              : ''}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 whitespace-nowrap">
-                          <div className="font-semibold text-stone-700 dark:text-stone-200">
-                            {formatStorageLocationLabel(item.location)}
-                          </div>
-                          {(item.lastMovedAt || (item.movementHistory?.length ?? 0) > 0) && (
-                            <div className="text-[0.625rem] font-mono text-stone-400 dark:text-stone-500">
-                              Moved {formatCompactTimestamp(item.lastMovedAt ?? item.movementHistory?.[item.movementHistory.length - 1]?.movedAt)}
-                              {(item.movementHistory?.length ?? 0) > 1
-                                ? ` (${item.movementHistory?.length}×)`
-                                : ''}
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 whitespace-nowrap font-mono font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
-                          {item.remainingVolumeMl} mL
-                          {item.remainingVolumeMl !== item.initialVolumeMl && (
-                            <span className="text-[0.625rem] font-normal text-stone-400 dark:text-stone-500 ml-1">
-                              / {item.initialVolumeMl}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 whitespace-nowrap tabular-nums">
-                          {isActive ? (
-                            <div>
-                              <span
-                                className={`font-semibold ${
-                                  freshness.state === 'expired'
-                                    ? 'text-rose-700 dark:text-rose-400'
-                                    : freshness.state === 'use-soon'
-                                      ? 'text-amber-700 dark:text-amber-300'
-                                      : 'text-emerald-700 dark:text-emerald-300'
+                      <li
+                        onClick={isSelecting ? () => toggleStashSelected(item.id) : undefined}
+                        aria-selected={isSelecting ? isPicked : undefined}
+                        className={`px-4 py-2.5 flex items-center gap-3 transition-colors ${
+                          isPicked
+                            ? 'bg-emerald-50/80 dark:bg-emerald-950/30'
+                            : isUsing || isMoving
+                              ? 'bg-stone-50/70 dark:bg-stone-800/40'
+                              : ''
+                        } ${isSelecting ? 'cursor-pointer' : ''}`}
+                      >
+                        {/* Left: tick box in select mode, otherwise the bag's actions */}
+                        {isSelecting ? (
+                          <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${batchLabel}`}
+                              checked={isPicked}
+                              onChange={() => toggleStashSelected(item.id)}
+                              className="w-5 h-5 rounded border-stone-300 text-emerald-600 cursor-pointer"
+                            />
+                          </span>
+                        ) : (
+                          <div className="shrink-0 w-[7.5rem] flex flex-col gap-1.5">
+                            {isActive && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setMovingStashId(null);
+                                  if (!isUsing) {
+                                    setUseDate(getCurrentDateStr());
+                                    setUseTime(getCurrentTimeStr());
+                                    setUseLoggedBy(formLoggedBy.trim() || defaultLoggedBy);
+                                    setUseAmountMl(String(item.remainingVolumeMl));
+                                  }
+                                  setUsingStashId(isUsing ? null : item.id);
+                                }}
+                                aria-expanded={isUsing}
+                                className={`h-9 w-full text-xs font-bold rounded-lg border transition-colors cursor-pointer ${
+                                  isUsing
+                                    ? 'text-white bg-emerald-600 border-emerald-600'
+                                    : 'text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900 border-emerald-200 dark:border-emerald-800'
                                 }`}
                               >
-                                {freshness.label}
-                                <span className="font-mono font-normal text-stone-500 dark:text-stone-400 ml-1.5">
-                                  · {freshness.detail}
-                                </span>
-                              </span>
-                              <div className="text-[0.625rem] font-mono text-stone-400 dark:text-stone-500">
-                                {freshness.formulaSummary}
-                              </div>
-                            </div>
-                          ) : (
-                            <span className="text-stone-500 dark:text-stone-400 font-semibold">
-                              {item.status === 'used' ? 'Used' : 'Discarded'}
-                              {item.usedAt && (
-                                <span className="font-mono font-normal ml-1.5 text-[0.6875rem]">
-                                  · {formatCompactTimestamp(item.usedAt)}
-                                </span>
-                              )}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 max-w-[11.25rem]">
-                          <RemarkTooltipCell remark={item.notes || null} label="Notes" />
-                        </td>
-                        <td className="py-3 px-4 whitespace-nowrap text-right">
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            {isActive && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setMovingStashId(null);
-                                    if (!isUsing) {
-                                      setUseDate(getCurrentDateStr());
-                                      setUseTime(getCurrentTimeStr());
-                                      setUseLoggedBy(formLoggedBy.trim() || defaultLoggedBy);
-                                      setUseAmountMl(String(item.remainingVolumeMl));
-                                    }
-                                    setUsingStashId(isUsing ? null : item.id);
-                                  }}
-                                  className="px-2 py-1 text-[0.6875rem] font-semibold text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900 border border-emerald-200 dark:border-emerald-800 rounded-lg transition-colors cursor-pointer"
-                                >
-                                  Use
-                                </button>
+                                Use
+                              </button>
+                            )}
+                            <div className="flex items-center gap-1.5">
+                              {isActive && (
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -3525,63 +3554,106 @@ export const BreastfeedingView: React.FC = () => {
                                     }
                                     setMovingStashId(isMoving ? null : item.id);
                                   }}
-                                  className="p-1.5 text-stone-500 hover:text-stone-900 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
-                                  title="Move location / Thaw"
-                                  aria-label="Move storage location"
+                                  aria-expanded={isMoving}
+                                  className={`${iconBtn} ${
+                                    isMoving
+                                      ? 'text-sky-700 dark:text-sky-300 border-sky-400'
+                                      : 'text-stone-500 hover:text-stone-900 dark:hover:text-white hover:border-sky-400'
+                                  }`}
+                                  title="Move or thaw"
+                                  aria-label="Move or thaw this bag"
                                 >
-                                  <ArrowRightLeft className="w-3.5 h-3.5" />
+                                  <ArrowRightLeft className="w-4 h-4" />
                                 </button>
-                              </>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => runWithEditAuth(() => openEditStash(item))}
-                              className="p-1.5 text-stone-500 hover:text-stone-900 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
-                              title="Edit batch (requires confirmation)"
-                              aria-label="Edit batch"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                            {isConfirmDelete ? (
-                              <div className="inline-flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    void deleteMilkStashItem(item.id);
-                                    setConfirmDeleteStashId(null);
-                                  }}
-                                  className="px-2 py-1 text-[0.6875rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
-                                >
-                                  Delete
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteStashId(null)}
-                                  className="p-1 text-stone-400 hover:text-stone-700 cursor-pointer"
-                                  aria-label="Cancel delete"
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            ) : (
+                              )}
                               <button
                                 type="button"
-                                onClick={() => setConfirmDeleteStashId(item.id)}
-                                className="p-1.5 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-                                aria-label="Delete batch"
+                                onClick={() => runWithEditAuth(() => openEditStash(item))}
+                                className={`${iconBtn} text-stone-500 hover:text-stone-900 dark:hover:text-white`}
+                                title="Edit bag"
+                                aria-label="Edit bag"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Pencil className="w-4 h-4" />
                               </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (usingStashId === item.id) setUsingStashId(null);
+                                  if (movingStashId === item.id) setMovingStashId(null);
+                                  deleteWithUndo(`stash:${item.id}`, `${item.remainingVolumeMl} mL bag`, () =>
+                                    void deleteMilkStashItem(item.id)
+                                  );
+                                }}
+                                className={`${iconBtn} text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-300`}
+                                title="Delete bag"
+                                aria-label="Delete bag"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Right: what the bag is, laid out like a Records row */}
+                        <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                          <span className="flex items-baseline justify-between gap-2 min-w-0">
+                            <span className="text-[0.8125rem] font-semibold text-stone-900 dark:text-white truncate">
+                              {formatStorageLocationLabel(item.location)}
+                              {item.status === 'thawing' ? ' · thawing' : ''}
+                            </span>
+                            <span className="font-mono text-sm font-bold text-stone-900 dark:text-white whitespace-nowrap">
+                              {item.remainingVolumeMl} mL
+                            </span>
+                          </span>
+                          <div className="flex items-center gap-1.5 text-xs min-w-0">
+                            {item.notes && <RemarkTooltipCell remark={item.notes} label="Notes" />}
+                            {isActive ? (
+                              <span
+                                className={`truncate font-semibold ${
+                                  freshness.state === 'expired'
+                                    ? 'text-rose-700 dark:text-rose-400'
+                                    : freshness.state === 'use-soon'
+                                      ? 'text-amber-700 dark:text-amber-300'
+                                      : 'text-emerald-700 dark:text-emerald-300'
+                                }`}
+                                title={freshness.formulaSummary}
+                              >
+                                {freshness.label}
+                                <span className="font-normal text-stone-500 dark:text-stone-400"> · {freshness.detail}</span>
+                              </span>
+                            ) : (
+                              <span className="truncate font-semibold text-stone-500 dark:text-stone-400">
+                                {item.status === 'used' ? 'Used' : 'Discarded'}
+                                {item.usedAt ? ` · ${formatCompactTimestamp(item.usedAt)}` : ''}
+                              </span>
                             )}
                           </div>
-                        </td>
-                      </tr>
+                          <span className="text-xs text-stone-500 dark:text-stone-400 truncate">
+                            {[
+                              `${formatDateWords(item.expressedDate)}${item.expressedTime ? ` ${item.expressedTime.slice(0, 5)}` : ''}`,
+                              item.loggedBy || null,
+                              item.remainingVolumeMl !== item.initialVolumeMl ? `${item.initialVolumeMl} mL at first` : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                          <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400 truncate">
+                            {batchLabel} · {getContainerTypeMeta(inferContainerType(item)).label} ×{item.containerCount ?? 1}
+                            {item.sourceMethod ? ` · ${item.sourceMethod === 'hand' ? 'Hand' : 'Pump'}` : ''}
+                            {movedAt
+                              ? ` · moved ${formatCompactTimestamp(movedAt)}${
+                                  (item.movementHistory?.length ?? 0) > 1 ? ` (${item.movementHistory?.length} times)` : ''
+                                }`
+                              : ''}
+                          </span>
+                        </div>
+                      </li>
 
                       {/* Inline Use / Deduct Bar */}
-                      {isUsing && (
-                        <tr className="bg-emerald-50/50 dark:bg-emerald-950/20">
-                          <td colSpan={7} className="px-4 py-3">
-                            <div className="flex flex-wrap items-center justify-between gap-3">
+                      {isUsing && !isSelecting && (
+                        <li className="bg-emerald-50/50 dark:bg-emerald-950/20 px-4 py-3">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-3">
                               <div className="flex flex-wrap items-center gap-2.5">
                                 <span className="text-xs font-bold text-stone-800 dark:text-stone-200">
                                   Use:
@@ -3655,16 +3727,16 @@ export const BreastfeedingView: React.FC = () => {
                                 </button>
                               </div>
                             </div>
-                          </td>
-                        </tr>
+                          </div>
+                        </li>
                       )}
 
                       {/* Inline Move / Thaw Bar with editable Movement Timestamp & Logged By */}
-                      {isMoving && (
-                        <tr className="bg-sky-50/50 dark:bg-sky-950/20">
-                          <td colSpan={7} className="px-4 py-3">
+                      {isMoving && !isSelecting && (
+                        <li className="bg-sky-50/50 dark:bg-sky-950/20 px-4 py-3">
+                          <div>
                             <div className="space-y-2.5">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="text-xs font-bold text-stone-800 dark:text-stone-200">
                                     Movement time:
@@ -3732,15 +3804,13 @@ export const BreastfeedingView: React.FC = () => {
                                 })}
                               </div>
                             </div>
-                          </td>
-                        </tr>
+                          </div>
+                        </li>
                       )}
                     </React.Fragment>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
+          </ul>
         )}
 
         {filteredStashEntries.length > foldedLogLimit && !isStashTableExpanded && (
