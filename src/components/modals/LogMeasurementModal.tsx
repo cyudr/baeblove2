@@ -63,11 +63,11 @@ const toInches = (cm: number | null): number | null => (cm === null ? null : Mat
 function latestMeasured(
   list: BabyMeasurement[],
   daily: GrowthRecord[]
-): { weightKg: number | null; lengthCm: number | null; headCm: number | null } {
-  type Row = { date: string; weightKg?: number | null; lengthCm?: number | null; headCm?: number | null };
+): { weightKg: number | null; lengthCm: number | null; headCm: number | null; tempC: number | null } {
+  type Row = { date: string; weightKg?: number | null; lengthCm?: number | null; headCm?: number | null; tempC?: number | null };
   const rows: Row[] = [
     ...list.map((m) => ({ date: m.date, weightKg: m.weightKg, lengthCm: m.lengthCm, headCm: m.headCircumferenceCm })),
-    ...daily.map((g) => ({ date: `${g.date ?? ''} ${g.time ?? ''}`, weightKg: g.daily_weight, lengthCm: g.daily_length })),
+    ...daily.map((g) => ({ date: `${g.date ?? ''} ${g.time ?? ''}`, weightKg: g.daily_weight, lengthCm: g.daily_length, tempC: g.temperature })),
   ].sort((a, b) => b.date.localeCompare(a.date));
   const pick = (f: (r: Row) => number | null | undefined) => {
     for (const r of rows) {
@@ -76,7 +76,7 @@ function latestMeasured(
     }
     return null;
   };
-  return { weightKg: pick((r) => r.weightKg), lengthCm: pick((r) => r.lengthCm), headCm: pick((r) => r.headCm) };
+  return { weightKg: pick((r) => r.weightKg), lengthCm: pick((r) => r.lengthCm), headCm: pick((r) => r.headCm), tempC: pick((r) => r.tempC) };
 }
 
 export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
@@ -856,7 +856,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                   unit="°C"
                   value={temperatureInput}
                   onChange={setTemperatureInput}
-                  range={GS.temperatureC}
+                  range={{ ...GS.temperatureC, centre: lastMeasured.tempC }}
                 />
               </div>
 
