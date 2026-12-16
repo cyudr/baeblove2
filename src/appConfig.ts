@@ -438,6 +438,25 @@ export const APP_CONFIG = {
     /** Nursing quick-log sheet stepper sizes (mL per tap for volumes, minutes per tap for latch sides). */
     quickStepMl: 10,
     quickStepMin: 1,
+    /** Windows used by the Nursing insights card and the stash planner. */
+    insights: {
+      /** Days of Routine feeds used for the average daily expressed-milk intake. */
+      intakeLookbackDays: 7,
+      sideLookbackDays: 14,
+      hourLookbackDays: 30,
+      hourBlockHours: 3,
+      /** A time-of-day block needs this many sessions before it can be called the best. */
+      minSessionsPerBlock: 2,
+    },
+    /** "Bottles for tomorrow" checklist in the milk stash (kept on this device). */
+    bottlePlan: {
+      storageKey: 'bae_nursing_bottle_plan_v1',
+      defaultCount: 3,
+      defaultMl: 120,
+      maxCount: 12,
+      stepMl: 10,
+      maxMl: 400,
+    },
     /** Status card leads with "since last latch" when latches outnumber expressions over this many days. */
     heroLookbackDays: 7,
     /** Default caregiver label for Nursing tab sessions, stash batches, and movements. */

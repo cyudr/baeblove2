@@ -34,6 +34,10 @@ import {
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
 import { BreastfeedingTrendCharts } from '../charts/BreastfeedingTrendCharts';
+import { NursingInsights } from '../charts/NursingInsights';
+import { StashPlanner } from './nursing/StashPlanner';
+import { averageDailyEbmIntake } from '../../utils/nursingInsights';
+import { doesRecordMatchProfile } from '../../utils/careInterpreter';
 import {
   useNursingTimerState,
   clockSec,
@@ -499,6 +503,7 @@ export const BreastfeedingView: React.FC = () => {
     updateMilkFreshnessConfig,
     resetMilkFreshnessConfig,
     addRoutineRecord,
+    routineRecords,
     activeAlarms,
     isEditUnlocked,
     unlockEditing,
@@ -1754,6 +1759,13 @@ export const BreastfeedingView: React.FC = () => {
   const [isStashPanelOpen, setIsStashPanelOpen] = useState<boolean>(false);
   const nextStashEntry = activeStashEntries[0] ?? null;
 
+  // Baby's logged feeds for the active profile (stash planner and insights).
+  const profileRoutineRecords = useMemo(
+    () => (activeProfile ? routineRecords.filter((r) => doesRecordMatchProfile(r, activeProfile)) : routineRecords),
+    [routineRecords, activeProfile]
+  );
+  const avgDailyEbmMl = useMemo(() => averageDailyEbmIntake(profileRoutineRecords), [profileRoutineRecords]);
+
   const openStashAction = (item: MilkStashItem, action: 'use' | 'move') => {
     setStashFilter('available');
     setIsStashPanelOpen(true);
@@ -2912,6 +2924,19 @@ export const BreastfeedingView: React.FC = () => {
               No milk in the stash. Choose Fridge or Freezer when you log an expression, or tap + to add a batch.
             </p>
           )}
+
+          <StashPlanner
+            totalMl={stashTotals.totalMl}
+            avgDailyEbmMl={avgDailyEbmMl}
+            entries={activeStashEntries.map(({ item, freshness }) => ({
+              id: item.id,
+              label: `${item.containerLabel || getContainerTypeMeta(inferContainerType(item)).code} · ${formatStorageLocationLabel(item.location)} · ${item.expressedDate.slice(5)}`,
+              location: item.location,
+              remainingMl: Math.max(0, item.remainingVolumeMl),
+              expired: freshness.state === 'expired',
+              onThaw: () => openStashAction(item, 'move'),
+            }))}
+          />
         </div>
 
         {isStashPanelOpen && (
@@ -3612,6 +3637,8 @@ export const BreastfeedingView: React.FC = () => {
         sessions={activeBreastfeedingSessions}
         schedule={breastfeedingSchedule}
       />
+
+      <NursingInsights sessions={activeBreastfeedingSessions} routine={profileRoutineRecords} />
 
       {/* History: one list like the Growth tab, newest first, folded to the latest few */}
       {(() => {
