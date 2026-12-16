@@ -596,21 +596,37 @@ export interface MilkFreshnessConfig {
   roomIsWarm?: boolean;
 }
 
+/** A power pump recipe the owner named and saved (up to APP_CONFIG.breastfeeding.powerPump.maxRecipes). */
+export interface PowerPumpRecipe {
+  /** Stable slot id: "custom1", "custom2", "custom3". */
+  id: string;
+  name: string;
+  /** Minutes per step. */
+  stepsMin: number[];
+  /** What happens in each step, same length as `stepsMin`. */
+  kinds: Array<'both' | 'left' | 'right' | 'rest'>;
+}
+
 export interface BreastfeedingScheduleSettings {
   intervalHours: number;
   dailySessionsTarget: number;
   dailyVolumeTargetMl: number;
   preferredMethod: ExpressionMethod;
   firstSessionTime: string; // HH:MM
-  /** Power pump steps in minutes, alternating pump, rest, pump, ... */
+  /**
+   * Power pump steps in minutes, alternating pump, rest, pump, ... (the single "Custom" mode
+   * before named recipes). Kept as is; read as the first recipe until `powerPumpRecipes` is saved.
+   */
   powerPumpStepsMin?: number[];
+  /** Named power pump recipes the owner saved (up to 3). */
+  powerPumpRecipes?: PowerPumpRecipe[];
   /** Longer gap after expressions that start in the night window (e.g. 5h between 23:00 and 06:00). */
   nightIntervalHours?: number;
   nightStart?: string; // HH:MM
   nightEnd?: string; // HH:MM
   /** Weaning: one session fewer from `startDate`, then one fewer every `stepDays`. */
   weaning?: { startDate: string; stepDays: number; fromSessions: number } | null;
-  /** Last chosen power pump mode (id from APP_CONFIG.breastfeeding.powerPump.modes, or "custom"). */
+  /** Last chosen power pump mode (id from APP_CONFIG.breastfeeding.powerPump.modes, a recipe id, or the older "custom"). */
   powerPumpModeId?: string;
   /** Softer chime and no vibration at power pump step changes (night). */
   powerPumpSoftChime?: boolean;
