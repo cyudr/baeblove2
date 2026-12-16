@@ -1,0 +1,125 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
+import { useApp } from '../../../context/AppContext';
+import { DATA_KINDS, type DataKind } from '../../../lib/dataKinds';
+import { formatSleepMinutes } from '../../../utils/sleepSummary';
+import { getActiveMedicines, getMedicineDoses } from './MedicineCard';
+import { buildImmunisationSchedule } from './ImmunisationCard';
+import { toYmd } from '../../../utils/dayLabel';
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const clock = (ms: number) => `${pad(new Date(ms).getHours())}:${pad(new Date(ms).getMinutes())}`;
+const longDate = (date: string) =>
+  new Date(`${date}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+
+interface Tile {
+  kind: DataKind;
+  label: string;
+  value: string;
+  detail: string;
+  /** Highlight when something is due now or overdue. */
+  attention?: boolean;
+  targetId: string;
+}
+
+/**
+ * Growth "Now" strip (data organisation plan step 5): what is due next for medicine and
+ * immunisations, at the top of the tab. Each tile scrolls to the card that logs it.
+ * Tiles only appear when there is something to show.
+ */
+export const GrowthNowStrip: React.FC = () => {
+  const { activeProfile, health, immunisations } = useApp();
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const tiles = useMemo<Tile[]>(() => {
+    const out: Tile[] = [];
+    const active = getActiveMedicines(getMedicineDoses(health.activeRecords), now);
+    if (active.length > 0) {
+      const waiting = active.filter((m) => m.nextMs !== null && m.nextMs > now).sort((a, b) => a.nextMs! - b.nextMs!);
+      const allowed = active.filter((m) => m.nextMs !== null && m.nextMs <= now);
+      if (waiting.length > 0) {
+        const m = waiting[0];
+        const sameDay = toYmd(new Date(m.nextMs!)) === toYmd(new Date(now));
+        out.push({
+          kind: 'medicine',
+          label: 'Next dose allowed',
+          value: sameDay ? clock(m.nextMs!) : `${clock(m.nextMs!)} tomorrow`,
+          detail: `${m.last.medicine} · in ${formatSleepMinutes((m.nextMs! - now) / 60_000)}`,
+          targetId: 'growth-medicine',
+        });
+      } else if (allowed.length > 0) {
+        out.push({
+          kind: 'medicine',
+          label: 'Next dose allowed',
+          value: 'Now',
+          detail: allowed.map((m) => m.last.medicine).join(', '),
+          targetId: 'growth-medicine',
+        });
+      } else {
+        const m = active[0];
+        out.push({
+          kind: 'medicine',
+          label: 'Last dose',
+          value: clock(m.lastMs),
+          detail: m.last.medicine ?? '',
+          targetId: 'growth-medicine',
+        });
+      }
+    }
+
+    const birth = activeProfile?.type === 'baby' ? activeProfile.dateOfEvent : null;
+    if (birth) {
+      const { groups } = buildImmunisationSchedule(immunisations.activeRecords, activeProfile?.gender, birth);
+      const next = groups.find((g) => !g.allGiven);
+      if (next) {
+        const today = toYmd(new Date(now));
+        const due = next.nextDue;
+        out.push({
+          kind: 'immunisation',
+          label: 'Next vaccines',
+          value: next.slot.label,
+          detail: !due ? 'Not recorded' : due <= today ? 'Due, not recorded yet' : `About ${longDate(due)}`,
+          attention: Boolean(due && due <= today),
+          targetId: 'growth-immunisations',
+        });
+      }
+    }
+    return out;
+  }, [health.activeRecords, immunisations.activeRecords, activeProfile, now]);
+
+  if (tiles.length === 0) return null;
+
+  return (
+    <div className={`grid gap-2 ${tiles.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+      {tiles.map((t) => {
+        const style = DATA_KINDS[t.kind];
+        const Icon = style.icon;
+        return (
+          <button
+            key={t.kind}
+            type="button"
+            onClick={() => document.getElementById(t.targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className={`text-left rounded-2xl border px-3 py-2.5 min-w-0 flex flex-col gap-0.5 cursor-pointer transition-colors ${
+              t.attention
+                ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/60'
+                : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-800'
+            }`}
+          >
+            <span className="flex items-center gap-1.5 text-[0.625rem] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+              <Icon className={`w-3.5 h-3.5 ${style.text}`} aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">{t.label}</span>
+              <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            </span>
+            <span className={`text-lg font-bold tabular-nums ${t.kind === 'medicine' ? 'font-mono' : ''} ${style.text}`}>{t.value}</span>
+            <span className="text-[0.6875rem] text-stone-600 dark:text-stone-300 break-words">{t.detail}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+};

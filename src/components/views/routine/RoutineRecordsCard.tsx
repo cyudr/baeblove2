@@ -27,6 +27,7 @@ import { formatDayLabel, toYmd } from '../../../utils/dayLabel';
 /** Kinds the Routine Records toggle can show, in the same order as the log form. */
 type RecordKind = 'milk' | 'meal' | 'diaper' | 'sleep';
 type RecordFilter = 'all' | RecordKind;
+type RoutineEditTarget = Extract<RecordEditTarget, { kind: 'sleep' | 'meal' }>;
 
 type RecordItem =
   | { key: string; date: string; sortKey: string; kind: 'routine'; row: RoutineRecord }
@@ -99,7 +100,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
   const [filter, setFilter] = useState<RecordFilter>('all');
   const [expanded, setExpanded] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-  const [pendingEdit, setPendingEdit] = useState<RecordEditTarget | null>(null);
+  const [pendingEdit, setPendingEdit] = useState<RoutineEditTarget | null>(null);
   const foldedLimit = APP_CONFIG.ui.foldedLogPreviewCount;
   const today = toYmd(new Date());
 
@@ -203,7 +204,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     setPendingDelete(null);
   };
 
-  const askEdit = (target: RecordEditTarget) => {
+  const askEdit = (target: RoutineEditTarget) => {
     if (isEditUnlocked) requestRecordEdit(target);
     else setPendingEdit(target);
   };

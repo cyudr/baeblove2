@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { useQuickLogIntent } from '../../lib/quickLogIntent';
+import { requestQuickLog, useQuickLogIntent } from '../../lib/quickLogIntent';
 import { MedicineCard } from './growth/MedicineCard';
 import { ImmunisationCard } from './growth/ImmunisationCard';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
@@ -41,7 +41,12 @@ import { GrowthTrendCard } from '../charts/GrowthTrendCard';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { AskGeminiModal } from '../modals/AskGeminiModal';
 import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
-import type { BabyMeasurement, FetalMeasurement, GrowthRecord } from '../../types';
+import type { BabyMeasurement, FetalMeasurement, GrowthRecord, HealthRecord, ImmunisationRecord } from '../../types';
+import { GrowthNowStrip } from './growth/GrowthNowStrip';
+import { KindToggle } from '../common/KindToggle';
+import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
+import { requestRecordEdit } from '../../lib/recordEditIntent';
+import { formatDayLabel } from '../../utils/dayLabel';
 import {
   Scale,
   Ruler,
@@ -63,11 +68,41 @@ import {
 } from 'lucide-react';
 import { CaregiverChips } from '../common/CaregiverChips';
 
-type HistoryFilter = 'all' | 'daily' | 'visits';
+type HistoryFilter = 'all' | 'daily' | 'visits' | 'medicine' | 'immunisation';
 
 type HistoryRow =
   | { kind: 'daily'; key: string; sortKey: string; row: GrowthRecord }
-  | { kind: 'visit'; key: string; sortKey: string; m: BabyMeasurement };
+  | { kind: 'visit'; key: string; sortKey: string; m: BabyMeasurement }
+  | { kind: 'medicine'; key: string; sortKey: string; record: HealthRecord }
+  | { kind: 'immunisation'; key: string; sortKey: string; record: ImmunisationRecord };
+
+/** Records toggle: each filter shown with its data kind's name, icon and colour. */
+const HISTORY_TOGGLE: Array<{ id: Exclude<HistoryFilter, 'all'>; kind: DataKind; label: string }> = [
+  { id: 'daily', kind: 'growth', label: 'Measurements' },
+  { id: 'visits', kind: 'visit', label: 'Visits' },
+  { id: 'medicine', kind: 'medicine', label: 'Medicine' },
+  { id: 'immunisation', kind: 'immunisation', label: 'Immunisations' },
+];
+
+const KindTileLarge: React.FC<{ kind: DataKind }> = ({ kind }) => {
+  const style = DATA_KINDS[kind];
+  const Icon = style.icon;
+  return (
+    <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${style.soft} ${style.text}`} aria-hidden="true">
+      <Icon className="w-5 h-5" />
+    </span>
+  );
+};
+
+const KindTile: React.FC<{ kind: DataKind }> = ({ kind }) => {
+  const style = DATA_KINDS[kind];
+  const Icon = style.icon;
+  return (
+    <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${style.soft}`} aria-hidden="true">
+      <Icon className={`w-4 h-4 ${style.text}`} />
+    </span>
+  );
+};
 
 function formatDateTime(iso: string): string {
   const d = new Date(iso);
@@ -107,7 +142,9 @@ interface GrowthTabViewProps {
 type PendingAuthEdit =
   | { kind: 'growth'; record: GrowthRecord }
   | { kind: 'baby'; record: BabyMeasurement }
-  | { kind: 'fetal'; record: FetalMeasurement };
+  | { kind: 'fetal'; record: FetalMeasurement }
+  | { kind: 'medicine'; record: HealthRecord }
+  | { kind: 'immunisation'; record: ImmunisationRecord };
 
 export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   onOpenLogModal,
@@ -132,6 +169,8 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     activeGrowthFormulaConfig,
     isEditUnlocked,
     theme,
+    health,
+    immunisations,
   } = useApp();
   const isDark = theme === 'dark';
   const isBaby = activeProfile?.type === 'baby';
@@ -286,7 +325,27 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     [filteredGrowth, isDailyGrowthExpanded, foldedLogLimit]
   );
 
-  // Daily growth rows and pediatrician visits in one newest-first list (baby profiles)
+  // Medicine doses and given vaccines for Records, following the caregiver filter.
+  const historyMedicine = useMemo(
+    () =>
+      health.activeRecords.filter(
+        (r) =>
+          (r.kind ?? 'medicine') === 'medicine' &&
+          r.date &&
+          (r.medicine ?? '').trim() &&
+          (loggerFilter === 'all' || matchesCaregiverFilter(r.name, loggerFilter))
+      ),
+    [health.activeRecords, loggerFilter]
+  );
+  const historyImmunisations = useMemo(
+    () =>
+      immunisations.activeRecords.filter(
+        (r) => r.given_date && (loggerFilter === 'all' || matchesCaregiverFilter(r.name, loggerFilter))
+      ),
+    [immunisations.activeRecords, loggerFilter]
+  );
+
+  // Daily growth rows, pediatrician visits, medicine and vaccines in one newest-first list (baby profiles)
   const historyRows = useMemo<HistoryRow[]>(() => {
     if (!isBaby) return [];
     const rows: HistoryRow[] = [];
@@ -301,13 +360,23 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
         });
       }
     }
-    if (historyFilter !== 'daily') {
+    if (historyFilter === 'all' || historyFilter === 'visits') {
       for (const m of activeBabyMeasurements) {
         rows.push({ kind: 'visit', key: `v-${m.id}`, sortKey: `${(m.date ?? '').slice(0, 10)}T00:00`, m });
       }
     }
+    if (historyFilter === 'all' || historyFilter === 'medicine') {
+      for (const record of historyMedicine) {
+        rows.push({ kind: 'medicine', key: `h-${record.id}`, sortKey: `${record.date}T${(record.time ?? '').slice(0, 5) || '00:00'}`, record });
+      }
+    }
+    if (historyFilter === 'all' || historyFilter === 'immunisation') {
+      for (const record of historyImmunisations) {
+        rows.push({ kind: 'immunisation', key: `i-${record.id}`, sortKey: `${record.given_date}T00:00`, record });
+      }
+    }
     return rows.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
-  }, [isBaby, historyFilter, filteredGrowth, activeBabyMeasurements]);
+  }, [isBaby, historyFilter, filteredGrowth, activeBabyMeasurements, historyMedicine, historyImmunisations]);
 
   const visibleHistoryRows = useMemo(
     () => (isHistoryExpanded ? historyRows : historyRows.slice(0, foldedLogLimit)),
@@ -483,6 +552,17 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     setPendingAuthEdit({ kind: 'growth', record: row });
   };
 
+  /** Medicine and vaccine rows open the form of the card that logged them. */
+  const requestEditCareRecord = (
+    target: { kind: 'medicine'; record: HealthRecord } | { kind: 'immunisation'; record: ImmunisationRecord }
+  ) => {
+    if (isEditUnlocked) {
+      requestRecordEdit(target);
+      return;
+    }
+    setPendingAuthEdit(target);
+  };
+
   const requestEditBabyMeasurement = (m: BabyMeasurement) => {
     if (isEditUnlocked) {
       onEditBabyMeasurement?.(m);
@@ -620,11 +700,44 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                     </span>
                   </span>
                 </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsLogMenuOpen(false);
+                    requestQuickLog('medicine');
+                  }}
+                  className="text-left rounded-xl p-2.5 flex items-center gap-3 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                >
+                  <KindTileLarge kind="medicine" />
+                  <span className="flex flex-col min-w-0">
+                    <span className="text-sm font-bold text-stone-900 dark:text-white">Medicine dose</span>
+                    <span className="text-xs text-stone-500 dark:text-stone-400">Dose, waiting time until the next one</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsLogMenuOpen(false);
+                    requestQuickLog('immunisation');
+                  }}
+                  className="text-left rounded-xl p-2.5 flex items-center gap-3 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                >
+                  <KindTileLarge kind="immunisation" />
+                  <span className="flex flex-col min-w-0">
+                    <span className="text-sm font-bold text-stone-900 dark:text-white">Immunisation</span>
+                    <span className="text-xs text-stone-500 dark:text-stone-400">Mark vaccines as given, or add another vaccine</span>
+                  </span>
+                </button>
               </div>
             )}
           </div>
         </div>
       )}
+
+      {/* Now: next medicine dose and next vaccines (baby profiles) */}
+      {isBaby && activeProfile && <GrowthNowStrip />}
 
       {!isBaby && (
 <>
@@ -1231,25 +1344,28 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
 
       {/* History: daily logs and pediatrician visits in one list (baby profiles) */}
       {isBaby && activeProfile && (() => {
-        const dailyCount = filteredGrowth.length;
-        const visitCount = activeBabyMeasurements.length;
+        const counts: Record<Exclude<HistoryFilter, 'all'>, number> = {
+          daily: filteredGrowth.length,
+          visits: activeBabyMeasurements.length,
+          medicine: historyMedicine.length,
+          immunisation: historyImmunisations.length,
+        };
         const total = historyRows.length;
         const canExpand = total > foldedLogLimit;
-        const filters: Array<{ id: HistoryFilter; label: string; count: number }> = [
-          { id: 'all', label: 'All', count: dailyCount + visitCount },
-          { id: 'daily', label: 'Daily', count: dailyCount },
-          { id: 'visits', label: 'Visits', count: visitCount },
-        ];
+        const pickFilter = (id: HistoryFilter) => {
+          setHistoryFilter(id);
+          setIsHistoryExpanded(false);
+        };
         return (
           <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
             <div className="px-4 pt-4 pb-3 flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">History</h3>
+                <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Records</h3>
                 {availableLoggers.length > 1 && (
                   <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs">
                     <Filter className="w-3.5 h-3.5 text-stone-400" />
                     <select
-                      aria-label="Filter daily logs by caregiver"
+                      aria-label="Filter records by caregiver"
                       value={loggerFilter}
                       onChange={(e) => setLoggerFilter(e.target.value)}
                       className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer max-w-[9rem]"
@@ -1264,26 +1380,18 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                   </div>
                 )}
               </div>
-              <div role="group" aria-label="Filter history" className="grid grid-cols-3 gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl">
-                {filters.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    aria-pressed={historyFilter === f.id}
-                    onClick={() => {
-                      setHistoryFilter(f.id);
-                      setIsHistoryExpanded(false);
-                    }}
-                    className={`py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
-                      historyFilter === f.id
-                        ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                        : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {f.label} <span className="font-mono font-semibold opacity-70">{f.count}</span>
-                  </button>
-                ))}
-              </div>
+              <KindToggle
+                label="Show records of"
+                className="flex-wrap"
+                items={HISTORY_TOGGLE.map((t) => ({ kind: t.kind, label: t.label, count: counts[t.id] }))}
+                selected={historyFilter === 'all' ? [] : [HISTORY_TOGGLE.find((t) => t.id === historyFilter)!.kind]}
+                onToggle={(kind) => pickFilter(HISTORY_TOGGLE.find((t) => t.kind === kind)!.id)}
+                all={{
+                  selected: historyFilter === 'all',
+                  onSelect: () => pickFilter('all'),
+                  count: counts.daily + counts.visits + counts.medicine + counts.immunisation,
+                }}
+              />
             </div>
 
             {total === 0 ? (
@@ -1292,7 +1400,11 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                   ? `No pediatrician visits logged yet for ${activeProfile.name}.`
                   : historyFilter === 'daily'
                     ? 'No daily growth logs yet. Tap Log to add one.'
-                    : 'Nothing logged yet. Tap Log to add a daily weigh-in or a pediatrician visit.'}
+                    : historyFilter === 'medicine'
+                      ? 'No medicine doses logged yet. Tap Log, then Medicine dose.'
+                      : historyFilter === 'immunisation'
+                        ? 'No vaccines recorded as given yet. Tap Log, then Immunisation.'
+                        : 'Nothing logged yet. Tap Log to add a weigh-in, a visit, a medicine dose or a vaccine.'}
               </div>
             ) : (
               <ul className="divide-y divide-stone-100 dark:divide-stone-800 border-t border-stone-100 dark:border-stone-800">
@@ -1307,10 +1419,10 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                     const ageLabel = formatAgeFromBirthDate(activeProfile.dateOfEvent, recordDateStr);
                     return (
                       <li key={item.key} className="px-4 py-3 flex items-start gap-3">
-                        <span className="mt-1.5 w-2.5 h-2.5 rounded-sm bg-teal-400 dark:bg-teal-500 shrink-0" aria-hidden="true" />
+                        <KindTile kind="growth" />
                         <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                           <div className="flex flex-wrap items-baseline gap-x-1.5">
-                            <span className="font-mono text-[0.8125rem] font-bold text-stone-900 dark:text-white">{recordDateStr}</span>
+                            <span className="text-[0.8125rem] font-bold text-stone-900 dark:text-white">{formatDayLabel(recordDateStr)}</span>
                             {row.time && (
                               <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">{row.time.slice(0, 5)}</span>
                             )}
@@ -1374,6 +1486,80 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                     );
                   }
 
+                  if (item.kind === 'medicine' || item.kind === 'immunisation') {
+                    const isDose = item.kind === 'medicine';
+                    const date = isDose ? item.record.date ?? '' : (item as { record: ImmunisationRecord }).record.given_date ?? '';
+                    const time = isDose ? (item.record as HealthRecord).time?.slice(0, 5) ?? '' : '';
+                    const ageLabel = formatAgeFromBirthDate(activeProfile.dateOfEvent, date);
+                    const dose = isDose ? (item.record as HealthRecord) : null;
+                    const vaccine = isDose ? null : (item.record as ImmunisationRecord);
+                    const title = dose ? dose.medicine ?? 'Medicine' : `${vaccine!.vaccine ?? 'Vaccine'}${vaccine!.dose_label ? ` · ${vaccine!.dose_label}` : ''}`;
+                    const detail = (dose ? [dose.name] : [vaccine!.place, vaccine!.batch ? `Batch ${vaccine!.batch}` : null, vaccine!.name])
+                      .filter(Boolean)
+                      .join(' · ');
+                    const doseText =
+                      dose && dose.dose !== null && dose.dose !== undefined
+                        ? `${dose.dose} ${dose.dose === 1 && dose.dose_unit === 'drops' ? 'drop' : dose.dose_unit ?? ''}`.trim()
+                        : '';
+                    const what = isDose ? 'medicine dose' : 'vaccine';
+                    return (
+                      <li key={item.key} className="px-4 py-3 flex items-start gap-3">
+                        <KindTile kind={item.kind} />
+                        <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                          <div className="flex flex-wrap items-baseline gap-x-1.5">
+                            <span className="text-[0.8125rem] font-bold text-stone-900 dark:text-white">{formatDayLabel(date)}</span>
+                            {time && <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">{time}</span>}
+                            {ageLabel && <span className="text-[0.6875rem] text-emerald-800 dark:text-emerald-300 font-semibold">{ageLabel}</span>}
+                          </div>
+                          <div className="text-xs font-semibold text-stone-800 dark:text-stone-100 break-words">{title}</div>
+                          {(detail || item.record.remark) && (
+                            <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
+                              <span className="min-w-0 break-words">{detail}</span>
+                              {item.record.remark && <RemarkTooltipCell remark={item.record.remark} />}
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex flex-col items-end gap-0.5 shrink-0 text-right">
+                          <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">{isDose ? doseText || '—' : 'Given'}</span>
+                        </div>
+                        <div className="flex items-center shrink-0 -mr-1.5">
+                          <button
+                            type="button"
+                            onClick={() => requestEditCareRecord(dose ? { kind: 'medicine', record: dose } : { kind: 'immunisation', record: vaccine! })}
+                            className="p-2 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                            title={`Edit ${what}`}
+                            aria-label={`Edit ${what} ${title} ${formatDayLabel(date)}`}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          {pendingClinicalDeleteKey === item.key ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPendingClinicalDeleteKey(null);
+                                if (dose) void health.remove(dose.id);
+                                else void immunisations.remove(vaccine!.id);
+                              }}
+                              className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
+                            >
+                              Confirm
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setPendingClinicalDeleteKey(item.key)}
+                              className="p-2 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                              title={`Delete ${what}`}
+                              aria-label={`Delete ${what} ${title} ${formatDayLabel(date)}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  }
+
                   const m = item.m;
                   const exactAge = computeExactAgeFromBirth(activeProfile.dateOfEvent, m.date);
                   const exactDays = exactAge ? exactAge.totalDays : m.ageInDays ?? m.ageInMonths * DAYS_PER_MONTH;
@@ -1388,10 +1574,10 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                   ].filter(Boolean);
                   return (
                     <li key={item.key} className="px-4 py-3 flex items-start gap-3">
-                      <span className="mt-1.5 w-2.5 h-2.5 rounded-sm bg-black dark:bg-stone-100 shrink-0" aria-hidden="true" />
+                      <KindTile kind="visit" />
                       <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                         <div className="flex flex-wrap items-baseline gap-x-1.5">
-                          <span className="font-mono text-[0.8125rem] font-bold text-stone-900 dark:text-white">{m.date}</span>
+                          <span className="text-[0.8125rem] font-bold text-stone-900 dark:text-white">{formatDayLabel(m.date.slice(0, 10))}</span>
                           <span className="text-[0.6875rem] text-emerald-800 dark:text-emerald-300 font-semibold">{ageLabel}</span>
                         </div>
                         <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
@@ -1969,7 +2155,11 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
             ? 'Confirm Edit Paediatric Checkup'
             : pendingAuthEdit?.kind === 'fetal'
               ? 'Confirm Edit Ultrasound Scan'
-              : 'Confirm Edit Growth Entry'
+              : pendingAuthEdit?.kind === 'medicine'
+                ? 'Confirm Edit Dose'
+                : pendingAuthEdit?.kind === 'immunisation'
+                  ? 'Confirm Edit Vaccine'
+                  : 'Confirm Edit Growth Entry'
         }
         description={
           pendingAuthEdit?.kind === 'growth'
@@ -1978,7 +2168,11 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               ? `Check the box below to edit paediatric checkup on ${pendingAuthEdit.record.date}.`
               : pendingAuthEdit?.kind === 'fetal'
                 ? `Check the box below to edit ultrasound scan on ${pendingAuthEdit.record.date}.`
-                : undefined
+                : pendingAuthEdit?.kind === 'medicine'
+                  ? `Check the box below to edit the ${pendingAuthEdit.record.medicine ?? 'medicine'} dose from ${pendingAuthEdit.record.date ?? ''} ${(pendingAuthEdit.record.time ?? '').slice(0, 5)}.`
+                  : pendingAuthEdit?.kind === 'immunisation'
+                    ? `Check the box below to edit ${pendingAuthEdit.record.vaccine ?? 'the vaccine'} given on ${pendingAuthEdit.record.given_date ?? ''}.`
+                    : undefined
         }
         onClose={() => setPendingAuthEdit(null)}
         onAuthenticated={() => {
@@ -1991,6 +2185,8 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
             onEditBabyMeasurement?.(target.record);
           } else if (target.kind === 'fetal') {
             onEditFetalMeasurement?.(target.record);
+          } else {
+            requestRecordEdit(target);
           }
         }}
       />

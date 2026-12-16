@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pill, Plus, Lock, X, Trash2, Bell, Check } from 'lucide-react';
+import { Pill, Plus, X, Trash2, Bell, Check } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
-import { EditAuthModal } from '../../modals/EditAuthModal';
 import type { HealthRecord } from '../../../types';
 import { useQuickLogIntent } from '../../../lib/quickLogIntent';
+import { useRecordEditIntent } from '../../../lib/recordEditIntent';
 import { unlockAlarmAudio } from '../../../utils/alarmTrigger';
 
 const HOUR = 3_600_000;
@@ -46,12 +46,42 @@ interface DoseForm {
   remark: string;
 }
 
-interface ActiveMedicine {
+export interface ActiveMedicine {
   key: string;
   last: HealthRecord;
   lastMs: number;
   /** Earliest time the next dose is allowed, when a waiting time was saved. */
   nextMs: number | null;
+}
+
+/** Medicine doses with a valid date, newest first. */
+export function getMedicineDoses(records: HealthRecord[]): Array<{ record: HealthRecord; ms: number }> {
+  return records
+    .filter((r) => (r.kind ?? 'medicine') === 'medicine' && (r.medicine ?? '').trim())
+    .map((r) => ({ record: r, ms: parseLocal(r.date, r.time) }))
+    .filter((d): d is { record: HealthRecord; ms: number } => d.ms !== null)
+    .sort((a, b) => b.ms - a.ms);
+}
+
+/** One entry per medicine given in the last `activeWindowHours`, with when the next dose is allowed. */
+export function getActiveMedicines(doses: Array<{ record: HealthRecord; ms: number }>, now: number): ActiveMedicine[] {
+  const cutoff = now - APP_CONFIG.medicine.activeWindowHours * HOUR;
+  const seen = new Set<string>();
+  const out: ActiveMedicine[] = [];
+  for (const d of doses) {
+    const key = (d.record.medicine ?? '').trim().toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (d.ms < cutoff) continue;
+    const hours = Number(d.record.interval_hours);
+    out.push({
+      key,
+      last: d.record,
+      lastMs: d.ms,
+      nextMs: Number.isFinite(hours) && hours > 0 ? d.ms + hours * HOUR : null,
+    });
+  }
+  return out;
 }
 
 const inputClass =
@@ -81,7 +111,6 @@ export const MedicineCard: React.FC = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [pendingEdit, setPendingEdit] = useState<HealthRecord | null>(null);
   const [remindedFor, setRemindedFor] = useState<number[]>([]);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
@@ -96,13 +125,7 @@ export const MedicineCard: React.FC = () => {
   }, []);
 
   /** Medicine doses, newest first. */
-  const doses = useMemo(() => {
-    return health.activeRecords
-      .filter((r) => (r.kind ?? 'medicine') === 'medicine' && (r.medicine ?? '').trim())
-      .map((r) => ({ record: r, ms: parseLocal(r.date, r.time) }))
-      .filter((d): d is { record: HealthRecord; ms: number } => d.ms !== null)
-      .sort((a, b) => b.ms - a.ms);
-  }, [health.activeRecords]);
+  const doses = useMemo(() => getMedicineDoses(health.activeRecords), [health.activeRecords]);
 
   /** Names used before, most recent first, for one-tap chips. */
   const knownMedicines = useMemo(() => {
@@ -118,27 +141,8 @@ export const MedicineCard: React.FC = () => {
   }, [doses]);
 
   /** One line per medicine given in the last `activeWindowHours`. */
-  const active = useMemo<ActiveMedicine[]>(() => {
-    const cutoff = now - APP_CONFIG.medicine.activeWindowHours * HOUR;
-    const seen = new Set<string>();
-    const out: ActiveMedicine[] = [];
-    for (const d of doses) {
-      const key = (d.record.medicine ?? '').trim().toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      if (d.ms < cutoff) continue;
-      const hours = Number(d.record.interval_hours);
-      out.push({
-        key,
-        last: d.record,
-        lastMs: d.ms,
-        nextMs: Number.isFinite(hours) && hours > 0 ? d.ms + hours * HOUR : null,
-      });
-    }
-    return out;
-  }, [doses, now]);
+  const active = useMemo(() => getActiveMedicines(doses, now), [doses, now]);
 
-  const recent = doses.slice(0, APP_CONFIG.medicine.recentCount);
 
   const openForm = (next: DoseForm) => {
     setError(null);
@@ -272,6 +276,9 @@ export const MedicineCard: React.FC = () => {
     setNotice(`Reminder set for ${formatWhen(m.nextMs, Date.now())}. You can change it in Reminders.`);
   };
 
+  // Growth Records: edit a dose in this card's form (the edit lock was passed there).
+  useRecordEditIntent('medicine', (record) => openEdit(record));
+
   useQuickLogIntent(['medicine'], () => {
     cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     openNew();
@@ -280,6 +287,7 @@ export const MedicineCard: React.FC = () => {
   return (
     <div
       ref={cardRef}
+      id="growth-medicine"
       className="scroll-mt-24 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors"
     >
       <div className="flex items-center justify-between gap-2">
@@ -319,7 +327,7 @@ export const MedicineCard: React.FC = () => {
         </div>
       )}
 
-      {active.length === 0 && recent.length === 0 && !health.isMissing && (
+      {active.length === 0 && doses.length === 0 && !health.isMissing && (
         <p className="text-xs text-stone-500 dark:text-stone-400">
           No doses logged. Log each dose with the waiting time from the label, and this card shows when
           the next dose is allowed.
@@ -407,35 +415,6 @@ export const MedicineCard: React.FC = () => {
               </li>
             );
           })}
-        </ul>
-      )}
-
-      {recent.length > 0 && (
-        <ul className="divide-y divide-stone-100 dark:divide-stone-800 border-t border-stone-100 dark:border-stone-800">
-          {recent.map(({ record, ms }) => (
-            <li key={record.id}>
-              <button
-                type="button"
-                onClick={() => setPendingEdit(record)}
-                className="w-full min-h-11 py-2 flex items-center gap-2 text-left cursor-pointer"
-                title="Edit this dose"
-              >
-                <Pill className="w-4 h-4 text-teal-600 dark:text-teal-300 shrink-0" />
-                <span className="min-w-0 flex-1 text-xs text-stone-700 dark:text-stone-200">
-                  <span className="font-mono tabular-nums">
-                    {new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}{' '}
-                    {toTimeStr(new Date(ms))}
-                  </span>
-                  {` · ${record.medicine}`}
-                  {record.name ? ` · ${record.name}` : ''}
-                </span>
-                <span className="text-xs font-bold font-mono tabular-nums text-stone-900 dark:text-white">
-                  {formatDose(record)}
-                </span>
-                <Lock className="w-3 h-3 text-stone-400 shrink-0" />
-              </button>
-            </li>
-          ))}
         </ul>
       )}
 
@@ -616,23 +595,6 @@ export const MedicineCard: React.FC = () => {
         </div>
       )}
 
-      <EditAuthModal
-        isOpen={Boolean(pendingEdit)}
-        title="Confirm Edit Dose"
-        description={
-          pendingEdit
-            ? `Check the box below to edit the ${pendingEdit.medicine ?? 'medicine'} dose from ${pendingEdit.date ?? ''} ${(pendingEdit.time ?? '').slice(0, 5)}.`
-            : undefined
-        }
-        onClose={() => setPendingEdit(null)}
-        onAuthenticated={() => {
-          if (pendingEdit) {
-            const target = pendingEdit;
-            setPendingEdit(null);
-            openEdit(target);
-          }
-        }}
-      />
     </div>
   );
 };
