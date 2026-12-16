@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarCheck, ChevronDown, Minus, Plus } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { toLocalYmd } from '../../../utils/nursingInsights';
+import { sharedSlotChanged } from '../../../lib/sharedState';
+import { BOTTLE_PLAN_SLOT_ID } from '../../../hooks/useSharedStateSync';
 import type { MilkStashLocation } from '../../../types';
 
 export interface StashPlannerEntry {
@@ -59,12 +61,24 @@ export const StashPlanner: React.FC<{
   const [plan, setPlan] = useState<BottlePlan>(loadPlan);
 
   useEffect(() => {
+    // Nothing changed (first render, or a plan just taken over from another device).
+    if (JSON.stringify(loadPlan()) === JSON.stringify(plan)) return;
     try {
       window.localStorage.setItem(cfg.storageKey, JSON.stringify(plan));
+      sharedSlotChanged(BOTTLE_PLAN_SLOT_ID);
     } catch {
       // Storage blocked: the plan lasts until the page reloads.
     }
   }, [plan, cfg.storageKey]);
+
+  // Another tab or another device (see useSharedStateSync) changed the plan.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === cfg.storageKey) setPlan(loadPlan());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [cfg.storageKey]);
 
   const fridgeMl = useMemo(
     () => entries.filter((e) => e.location === 'fridge' && !e.expired).reduce((a, e) => a + e.remainingMl, 0),

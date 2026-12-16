@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { APP_CONFIG } from '../appConfig';
+import { sharedSlotChanged } from './sharedState';
 
 /**
  * Nursing live timer state, kept outside React so it survives tab switches, refreshes and a
@@ -202,9 +203,31 @@ function persist() {
   }
 }
 
+/** Name of the nursing timers in sharedState.ts (one set for the family, not per profile). */
+export const NURSING_SLOT_ID = 'nursing';
+
 function commit(next: NursingTimerState) {
   state = next;
   persist();
+  listeners.forEach((l) => l());
+  sharedSlotChanged(NURSING_SLOT_ID);
+}
+
+/** True when no clock has counted anything and nothing runs: there is nothing to share. */
+export function isNursingTimerIdle(s: NursingTimerState = state): boolean {
+  const clocks = [s.latchLeft, s.latchRight, s.exprLeft, s.exprRight, s.exprTotal];
+  return s.power === null && clocks.every((c) => c.accumMs === 0 && c.runningSince === null);
+}
+
+/** Takes over the timers as another device left them (null: saved or reset there). */
+export function adoptRemoteNursingState(raw: unknown) {
+  try {
+    if (raw === null) window.localStorage.removeItem(APP_CONFIG.breastfeeding.timerStorageKey);
+    else window.localStorage.setItem(APP_CONFIG.breastfeeding.timerStorageKey, JSON.stringify(raw));
+  } catch {
+    return;
+  }
+  state = load();
   listeners.forEach((l) => l());
 }
 

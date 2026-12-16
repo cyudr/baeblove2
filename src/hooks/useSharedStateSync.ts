@@ -1,0 +1,124 @@
+import { useEffect } from 'react';
+import { APP_CONFIG } from '../appConfig';
+import type { ChildProfile } from '../types';
+import { getProfileNumericId } from '../lib/entriesStorage';
+import { announceStorageChange, registerSharedSlot } from '../lib/sharedState';
+import { adoptRemoteTimer, readTimer, sleepSlotId, type RunningSleep } from '../lib/sleepTimerStore';
+import {
+  NURSING_SLOT_ID,
+  adoptRemoteNursingState,
+  getNursingTimerState,
+  isNursingTimerIdle,
+  type NursingTimerState,
+} from '../lib/nursingTimerStore';
+
+export const BOTTLE_PLAN_SLOT_ID = 'bottle-plan';
+
+interface StoredBottlePlan {
+  count: number;
+  ml: number;
+  tickedOn: string;
+  ticked: number[];
+}
+
+const tables = APP_CONFIG.storage.tables;
+
+function readBottlePlan(): StoredBottlePlan | null {
+  try {
+    const raw = window.localStorage.getItem(APP_CONFIG.breastfeeding.bottlePlan.storageKey);
+    const json = raw ? (JSON.parse(raw) as Partial<StoredBottlePlan>) : null;
+    if (!json || !Number.isFinite(Number(json.count)) || !Number.isFinite(Number(json.ml))) return null;
+    return {
+      count: Number(json.count),
+      ml: Number(json.ml),
+      tickedOn: typeof json.tickedOn === 'string' ? json.tickedOn : '',
+      ticked: Array.isArray(json.ticked) ? json.ticked.map(Number).filter(Number.isInteger) : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Mirrors the running sleep timer (of the open profile), the nursing timers and the milk stash
+ * bottle plan to the database, so a second phone or another caregiver sees the same state.
+ * Mounted once, near the top of the app.
+ */
+export function useSharedStateSync(activeProfile: ChildProfile | undefined): void {
+  const profileId = activeProfile?.id;
+
+  // Sleep timer of the open profile.
+  useEffect(() => {
+    if (!profileId) return;
+    return registerSharedSlot<RunningSleep>({
+      id: sleepSlotId(profileId),
+      table: tables.activeTimers,
+      profileId: getProfileNumericId(profileId),
+      timerType: 'sleep',
+      read: () => readTimer(profileId),
+      write: (value) => adoptRemoteTimer(profileId, value),
+      toRow: (value) => ({ started_at: new Date(value.startMs).toISOString(), state: value }),
+      fromRow: (row) => {
+        const s = row.state as Partial<RunningSleep> | null;
+        return s && typeof s.startMs === 'number' && (s.type === 'nap' || s.type === 'night')
+          ? { startMs: s.startMs, type: s.type }
+          : null;
+      },
+      pushUntracked: true,
+    });
+  }, [profileId]);
+
+  // Nursing timers and the bottle plan belong to the family, not to one profile.
+  useEffect(() => {
+    const stopNursing = registerSharedSlot<NursingTimerState>({
+      id: NURSING_SLOT_ID,
+      table: tables.activeTimers,
+      profileId: null,
+      timerType: 'nursing',
+      read: () => (isNursingTimerIdle() ? null : getNursingTimerState()),
+      write: (value) => adoptRemoteNursingState(value),
+      toRow: (value) => ({ state: value }),
+      fromRow: (row) => (row.state && typeof row.state === 'object' ? (row.state as NursingTimerState) : null),
+      pushUntracked: true,
+    });
+    const stopPlan = registerSharedSlot<StoredBottlePlan>({
+      id: BOTTLE_PLAN_SLOT_ID,
+      table: tables.bottlePlans,
+      profileId: null,
+      read: readBottlePlan,
+      write: (value) => {
+        if (!value) return; // a plan is never removed, only replaced
+        const key = APP_CONFIG.breastfeeding.bottlePlan.storageKey;
+        try {
+          window.localStorage.setItem(key, JSON.stringify(value));
+          announceStorageChange(key);
+        } catch {
+          /* storage blocked */
+        }
+      },
+      toRow: (value) => ({
+        bottle_count: Math.round(value.count),
+        bottle_ml: value.ml,
+        ticked_on: /^\d{4}-\d{2}-\d{2}$/.test(value.tickedOn) ? value.tickedOn : null,
+        ticked: value.ticked,
+      }),
+      fromRow: (row) => {
+        const count = Number(row.bottle_count);
+        const ml = Number(row.bottle_ml);
+        if (!Number.isFinite(count) || !Number.isFinite(ml)) return null;
+        return {
+          count,
+          ml,
+          tickedOn: typeof row.ticked_on === 'string' ? row.ticked_on : '',
+          ticked: Array.isArray(row.ticked) ? row.ticked.map(Number).filter(Number.isInteger) : [],
+        };
+      },
+      // A plan nobody has touched is just the default: do not write it to the database.
+      pushUntracked: false,
+    });
+    return () => {
+      stopNursing();
+      stopPlan();
+    };
+  }, []);
+}
