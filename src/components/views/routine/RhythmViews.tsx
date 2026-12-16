@@ -265,13 +265,13 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({ routine, meals, sleep, run
 // 7 / 30 day bars (sleep hours, meals)
 // ---------------------------------------------------------------------------
 
-interface DayValue {
+export interface DayValue {
   date: string;
   /** Stacked parts, bottom first. */
   parts: number[];
 }
 
-const RangeToggle: React.FC<{ days: number; onChange: (d: number) => void }> = ({ days, onChange }) => (
+export const RangeToggle: React.FC<{ days: number; onChange: (d: number) => void }> = ({ days, onChange }) => (
   <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-stone-100 dark:bg-stone-800 w-40" role="group" aria-label="Range">
     {[7, 30].map((d) => (
       <button
@@ -289,7 +289,7 @@ const RangeToggle: React.FC<{ days: number; onChange: (d: number) => void }> = (
   </div>
 );
 
-const DailyBars: React.FC<{
+export const DailyBars: React.FC<{
   values: DayValue[];
   colours: Array<{ fill: string; opacity: number }>;
   format: (total: number) => string;
@@ -299,9 +299,10 @@ const DailyBars: React.FC<{
   const H = 150;
   const TOP = 14;
   const BOTTOM = 20;
-  const LEFT = 30;
   const totals = values.map((v) => v.parts.reduce((a, b) => a + b, 0));
   const max = Math.max(1, ...totals);
+  // Room for the top axis label (about 5.6 px per monospace character at 9 px).
+  const LEFT = Math.max(30, Math.ceil(format(max).length * 5.6) + 8);
   const plotH = H - TOP - BOTTOM;
   const slot = (W - LEFT) / values.length;
   const barW = Math.max(2, Math.min(22, slot * 0.62));
@@ -353,7 +354,7 @@ const DailyBars: React.FC<{
   );
 };
 
-const lastDays = (n: number): string[] => {
+export const lastDays = (n: number): string[] => {
   const today = ymd(new Date());
   return Array.from({ length: n }, (_, i) => shiftYmd(today, i - (n - 1)));
 };

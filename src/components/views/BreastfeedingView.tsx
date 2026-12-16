@@ -41,6 +41,10 @@ import { StashPlanner } from './nursing/StashPlanner';
 import { PowerPumpCourseLine, PowerPumpRunBanner, PowerPumpSetupSheet } from './nursing/PowerPump';
 import { averageDailyEbmIntake, intervalHoursAfter, toLocalYmd, weaningStatus } from '../../utils/nursingInsights';
 import { NursingNotes } from './nursing/NursingNotes';
+import { StashTrend } from './nursing/StashTrend';
+import { KindToggle } from '../common/KindToggle';
+import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
+import { formatDayLabel } from '../../utils/dayLabel';
 import { NURSING_GUIDANCE, NURSING_SOURCES, SG_HEALTHHUB_FRESHNESS_RULES } from '../../data/nursingGuidance';
 import { doesRecordMatchProfile } from '../../utils/careInterpreter';
 import {
@@ -120,22 +124,6 @@ function formatSessionDuration(min: number | undefined, sec: number | undefined,
     return s === 0 ? `${m}m` : `${m}m ${String(s).padStart(2, '0')}s`;
   }
   return longUnit ? `${min ?? 0} min` : `${min ?? 0}m`;
-}
-
-/** History day header: Today, Yesterday, or "Mon 14 Dec" (with the year when it is not this year). */
-function formatHistoryDayLabel(ymd: string): string {
-  const [y, m, d] = ymd.split('-').map((n) => parseInt(n, 10));
-  const date = new Date(y, (m || 1) - 1, d || 1);
-  if (Number.isNaN(date.getTime())) return ymd;
-  const today = new Date();
-  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-  const diffDays = Math.round((startOfToday - date.getTime()) / 86_400_000);
-  if (diffDays === 0) return 'Today';
-  if (diffDays === 1) return 'Yesterday';
-  const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date.getDay()];
-  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][date.getMonth()];
-  const base = `${weekday} ${date.getDate()} ${month}`;
-  return date.getFullYear() === today.getFullYear() ? base : `${base} ${date.getFullYear()}`;
 }
 
 function parseLocalDateTimeMs(dateStr: string, timeStr: string): number | null {
@@ -489,7 +477,48 @@ function generateDailyScheduleSlots(firstTimeHHMM: string, intervalHours: number
 }
 
 type StashFilterMode = 'available' | 'use-soon' | 'room' | 'fridge' | 'freezer' | 'deep-freezer' | 'history';
-type SessionFilterMode = 'all' | 'expression' | 'latch' | 'pump' | 'hand';
+type SessionFilterMode = 'all' | 'expression' | 'latch' | 'stash';
+
+/** One stash event in Records: a batch stored, moved, or finished (used or discarded). */
+interface StashEvent {
+  key: string;
+  item: MilkStashItem;
+  kind: 'stored' | 'moved' | 'used' | 'discarded';
+  date: string;
+  time: string;
+  title: string;
+  detail: string;
+  loggedBy?: string;
+}
+
+type NursingRecord =
+  | { key: string; date: string; sortKey: string; type: 'session'; s: BreastfeedingSession }
+  | { key: string; date: string; sortKey: string; type: 'stash'; e: StashEvent };
+
+const NURSING_RECORD_TOGGLE: Array<{ id: Exclude<SessionFilterMode, 'all'>; kind: DataKind; label: string }> = [
+  { id: 'latch', kind: 'latch', label: 'Latch' },
+  { id: 'expression', kind: 'pump', label: 'Expression' },
+  { id: 'stash', kind: 'stash', label: 'Stash' },
+];
+
+/** Splits a stored timestamp ("YYYY-MM-DDTHH:mm" or ISO) into local date and time. */
+function splitStamp(stamp: string): { date: string; time: string } {
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(stamp)) return { date: stamp.slice(0, 10), time: stamp.slice(11, 16) };
+  const d = new Date(stamp);
+  if (Number.isNaN(d.getTime())) return { date: stamp.slice(0, 10), time: stamp.slice(11, 16) };
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
+}
+
+const RecordKindTile: React.FC<{ kind: DataKind }> = ({ kind }) => {
+  const style = DATA_KINDS[kind];
+  const Icon = style.icon;
+  return (
+    <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${style.soft}`} aria-hidden="true">
+      <Icon className={`w-4 h-4 ${style.text}`} />
+    </span>
+  );
+};
 
 export const BreastfeedingView: React.FC = () => {
   const {
@@ -1823,11 +1852,81 @@ export const BreastfeedingView: React.FC = () => {
         if (sessionFilter === 'all') return true;
         if (sessionFilter === 'expression') return s.sessionType === 'expression';
         if (sessionFilter === 'latch') return s.sessionType === 'latch';
-        if (sessionFilter === 'pump') return s.sessionType === 'expression' && s.method !== 'hand';
-        return s.sessionType === 'expression' && s.method === 'hand';
+        return false;
       }),
     [loggerFilteredSessions, sessionFilter]
   );
+
+  // Stash movements for Records: stored, moved between places, used or discarded.
+  const stashEvents = useMemo<StashEvent[]>(() => {
+    const out: StashEvent[] = [];
+    const byCaregiver = (name?: string) =>
+      historyLoggerFilter === 'all' || matchesCaregiverFilter(name ?? null, historyLoggerFilter);
+    for (const item of activeMilkStashItems) {
+      const label = item.containerLabel?.trim() || `${item.initialVolumeMl} mL batch`;
+      if (byCaregiver(item.loggedBy)) {
+        out.push({
+          key: `st-${item.id}`,
+          item,
+          kind: 'stored',
+          date: item.expressedDate,
+          time: (item.expressedTime || '').slice(0, 5),
+          title: `Stored ${item.initialVolumeMl} mL`,
+          detail: [label, (item.movementHistory?.[0]?.fromLocation ?? item.location) ? formatStorageLocationLabel(item.movementHistory?.[0]?.fromLocation ?? item.location) : null]
+            .filter(Boolean)
+            .join(' · '),
+          loggedBy: item.loggedBy,
+        });
+      }
+      for (const mv of item.movementHistory ?? []) {
+        if (!byCaregiver(mv.loggedBy)) continue;
+        const at = splitStamp(mv.movedAt);
+        out.push({
+          key: `mv-${item.id}-${mv.id}`,
+          item,
+          kind: 'moved',
+          date: at.date,
+          time: at.time,
+          title: `Moved to ${formatStorageLocationLabel(mv.toLocation).toLowerCase()}`,
+          detail: [label, `from ${formatStorageLocationLabel(mv.fromLocation).toLowerCase()}`].join(' · '),
+          loggedBy: mv.loggedBy,
+        });
+      }
+      if ((item.status === 'used' || item.status === 'discarded') && item.usedAt && byCaregiver(item.loggedBy)) {
+        const at = splitStamp(item.usedAt);
+        out.push({
+          key: `us-${item.id}`,
+          item,
+          kind: item.status,
+          date: at.date,
+          time: at.time,
+          title: item.status === 'used' ? 'Used' : `Discarded ${item.remainingVolumeMl > 0 ? `${item.remainingVolumeMl} mL` : ''}`.trim(),
+          detail: label,
+          loggedBy: item.loggedBy,
+        });
+      }
+    }
+    return out;
+  }, [activeMilkStashItems, historyLoggerFilter]);
+
+  // Sessions and stash events in one newest-first list. "All" leaves out a batch stored from a
+  // logged expression, since the expression row already shows it.
+  const nursingRecords = useMemo<NursingRecord[]>(() => {
+    const rows: NursingRecord[] = historySessions.map((s) => ({
+      key: `s-${s.id}`,
+      date: s.date,
+      sortKey: `${s.date}T${(s.time || '00:00').slice(0, 5)}`,
+      type: 'session' as const,
+      s,
+    }));
+    if (sessionFilter === 'all' || sessionFilter === 'stash') {
+      for (const e of stashEvents) {
+        if (sessionFilter === 'all' && e.kind === 'stored' && e.item.sourceSessionId) continue;
+        rows.push({ key: e.key, date: e.date, sortKey: `${e.date}T${e.time || '00:00'}`, type: 'stash', e });
+      }
+    }
+    return rows.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+  }, [historySessions, stashEvents, sessionFilter]);
 
 
 
@@ -2780,8 +2879,8 @@ export const BreastfeedingView: React.FC = () => {
         </div>
       </div>
 
-      {/* Milk stash: compact summary; full inventory, filters and history behind "All" */}
-      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+      {/* Milk stash: compact summary; full inventory and filters behind "All" (used batches are in Records) */}
+      <div id="nursing-stash" className="scroll-mt-24 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
         <div className="p-3.5 space-y-2.5">
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-bold text-stone-900 dark:text-white whitespace-nowrap">Milk stash</h3>
@@ -3226,7 +3325,6 @@ export const BreastfeedingView: React.FC = () => {
                 { value: 'fridge', label: 'Fridge' },
                 { value: 'freezer', label: 'Freezer' },
                 { value: 'deep-freezer', label: 'Deep' },
-                { value: 'history', label: `Used / Discarded (${historyStashEntries.length})` },
               ] as Array<{ value: StashFilterMode; label: string }>
             ).map((tab) => (
               <button
@@ -3650,6 +3748,11 @@ export const BreastfeedingView: React.FC = () => {
       <BreastfeedingTrendCharts
         sessions={activeBreastfeedingSessions}
         schedule={breastfeedingSchedule}
+        stashSlot={
+          activeMilkStashItems.length > 0 ? (
+            <StashTrend items={activeMilkStashItems} inStashMl={stashTotals.totalMl} />
+          ) : undefined
+        }
       />
 
       <NursingInsights
@@ -3660,32 +3763,22 @@ export const BreastfeedingView: React.FC = () => {
 
       {/* History: one list like the Growth tab, newest first, folded to the latest few */}
       {(() => {
-        const countFor = (k: 'all' | 'pump' | 'hand' | 'latch') =>
-          loggerFilteredSessions.filter((s) =>
-            k === 'all'
-              ? true
-              : k === 'latch'
-                ? s.sessionType === 'latch'
-                : s.sessionType === 'expression' && (k === 'hand' ? s.method === 'hand' : s.method !== 'hand')
-          ).length;
-        const filters = (
-          [
-            { id: 'all', label: 'All' },
-            { id: 'pump', label: 'Pump' },
-            { id: 'hand', label: 'Hand' },
-            { id: 'latch', label: 'Latch' },
-          ] as const
-        )
-          .map((f) => ({ ...f, count: countFor(f.id) }))
-          // A kind that was never logged (usually Hand) is left out, unless it is the active filter.
-          .filter((f) => f.id === 'all' || f.count > 0 || sessionFilter === f.id);
-        const total = historySessions.length;
+        const counts: Record<Exclude<SessionFilterMode, 'all'>, number> = {
+          latch: loggerFilteredSessions.filter((s) => s.sessionType === 'latch').length,
+          expression: loggerFilteredSessions.filter((s) => s.sessionType === 'expression').length,
+          stash: stashEvents.length,
+        };
+        const total = nursingRecords.length;
         const canExpand = total > foldedLogLimit;
+        const pickFilter = (id: SessionFilterMode) => {
+          setSessionFilter(id);
+          setIsSessionTableExpanded(false);
+        };
         return (
           <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
             <div className="px-4 pt-4 pb-3 flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">History</h3>
+                <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Records</h3>
                 {availableLoggers.length > 1 && (
                   <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs">
                     <Filter className="w-3.5 h-3.5 text-stone-400" />
@@ -3710,31 +3803,18 @@ export const BreastfeedingView: React.FC = () => {
                   </div>
                 )}
               </div>
-              <div
-                role="group"
-                aria-label="Filter history"
-                className="grid gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl"
-                style={{ gridTemplateColumns: `repeat(${filters.length}, minmax(0, 1fr))` }}
-              >
-                {filters.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    aria-pressed={sessionFilter === f.id}
-                    onClick={() => {
-                      setSessionFilter(f.id);
-                      setIsSessionTableExpanded(false);
-                    }}
-                    className={`py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
-                      sessionFilter === f.id
-                        ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                        : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {f.label} <span className="font-mono font-semibold opacity-70">{f.count}</span>
-                  </button>
-                ))}
-              </div>
+              <KindToggle
+                label="Show records of"
+                className="flex-wrap"
+                items={NURSING_RECORD_TOGGLE.filter((t) => t.id !== 'stash' || counts.stash > 0 || sessionFilter === 'stash').map((t) => ({
+                  kind: t.kind,
+                  label: t.label,
+                  count: counts[t.id],
+                }))}
+                selected={sessionFilter === 'all' ? [] : [NURSING_RECORD_TOGGLE.find((t) => t.id === sessionFilter)!.kind]}
+                onToggle={(kind) => pickFilter(NURSING_RECORD_TOGGLE.find((t) => t.kind === kind)!.id)}
+                all={{ selected: sessionFilter === 'all', onSelect: () => pickFilter('all'), count: counts.latch + counts.expression + stashEvents.filter((e) => !(e.kind === 'stored' && e.item.sourceSessionId)).length }}
+              />
             </div>
 
             {total === 0 ? (
@@ -3743,21 +3823,71 @@ export const BreastfeedingView: React.FC = () => {
                   ? 'No latch sessions logged yet.'
                   : sessionFilter === 'all'
                     ? 'Nothing logged yet. Use Log pump, Log latch or the live timer above.'
-                    : 'No expression sessions of this kind logged yet.'}
+                    : sessionFilter === 'stash'
+                      ? 'No stash batches yet. Add one in Milk stash, or store milk when you log an expression.'
+                      : 'No expression sessions logged yet.'}
               </div>
             ) : (
               <ul className="divide-y divide-stone-100 dark:divide-stone-800 border-t border-stone-100 dark:border-stone-800">
-                {(isSessionTableExpanded ? historySessions : historySessions.slice(0, foldedLogLimit)).map((s, idx, shown) => {
-                  const startsDay = idx === 0 || shown[idx - 1].date !== s.date;
+                {(isSessionTableExpanded ? nursingRecords : nursingRecords.slice(0, foldedLogLimit)).map((rec, idx, shown) => {
+                  const startsDay = idx === 0 || shown[idx - 1].date !== rec.date;
+                  const dayHeader = startsDay && (
+                    <li className="px-4 pt-3 pb-1.5 bg-stone-50 dark:bg-stone-800/40 text-xs font-bold text-stone-700 dark:text-stone-200">
+                      {formatDayLabel(rec.date)}
+                    </li>
+                  );
+                  if (rec.type === 'stash') {
+                    const e = rec.e;
+                    return (
+                      <React.Fragment key={rec.key}>
+                        {dayHeader}
+                        <li className="px-4 py-3 flex items-start gap-3">
+                          <RecordKindTile kind="stash" />
+                          <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                            <div className="flex flex-wrap items-baseline gap-x-1.5">
+                              <span className="font-mono text-[0.8125rem] font-bold text-stone-900 dark:text-white">{e.time || '—'}</span>
+                              <span className={`text-[0.6875rem] font-semibold ${e.kind === 'discarded' ? 'text-rose-700 dark:text-rose-300' : DATA_KINDS.stash.text}`}>
+                                {e.title}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
+                              <span className="min-w-0 break-words">{[e.loggedBy || null, e.detail].filter(Boolean).join(' · ')}</span>
+                              {e.kind === 'stored' && e.item.notes && <RemarkTooltipCell remark={e.item.notes} label="Notes" />}
+                            </div>
+                          </div>
+                          <div className="flex flex-col items-end gap-0.5 shrink-0 text-right">
+                            <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">
+                              {e.kind === 'stored' ? `${e.item.initialVolumeMl} mL` : e.item.status === 'available' || e.item.status === 'thawing' ? `${e.item.remainingVolumeMl} mL left` : ''}
+                            </span>
+                          </div>
+                          <div className="flex items-center shrink-0 -mr-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                runWithEditAuth(() => {
+                                  setIsStashPanelOpen(true);
+                                  openEditStash(e.item);
+                                  window.requestAnimationFrame(() =>
+                                    document.getElementById('nursing-stash')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                                  );
+                                })
+                              }
+                              className="p-2 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                              title="Edit batch"
+                              aria-label={`Edit stash batch ${e.detail} ${formatDayLabel(e.date)} ${e.time}`}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </li>
+                      </React.Fragment>
+                    );
+                  }
+                  const s = rec.s;
                   const isLatch = s.sessionType === 'latch';
                   const isHand = !isLatch && s.method === 'hand';
-                  const marker = isLatch ? 'bg-amber-500' : isHand ? 'bg-sky-500' : 'bg-emerald-500';
                   const typeLabel = isLatch ? 'Latch' : isHand ? 'Hand' : 'Pump';
-                  const typeClass = isLatch
-                    ? 'text-amber-800 dark:text-amber-300'
-                    : isHand
-                      ? 'text-sky-800 dark:text-sky-300'
-                      : 'text-emerald-800 dark:text-emerald-300';
+                  const typeClass = isLatch ? DATA_KINDS.latch.text : DATA_KINDS.pump.text;
                   const durationLabel = formatSessionDuration(s.durationMin, s.durationSec, true);
                   const mainValue = isLatch
                     ? durationLabel
@@ -3787,13 +3917,9 @@ export const BreastfeedingView: React.FC = () => {
                   ].filter(Boolean);
                   return (
                     <React.Fragment key={s.id}>
-                    {startsDay && (
-                      <li className="px-4 pt-3 pb-1.5 bg-stone-50 dark:bg-stone-800/40 text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">
-                        {formatHistoryDayLabel(s.date)}
-                      </li>
-                    )}
+                    {dayHeader}
                     <li className="px-4 py-3 flex items-start gap-3">
-                      <span className={`mt-1.5 w-2.5 h-2.5 rounded-sm shrink-0 ${marker}`} aria-hidden="true" />
+                      <RecordKindTile kind={isLatch ? 'latch' : 'pump'} />
                       <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                         <div className="flex flex-wrap items-baseline gap-x-1.5">
                           <span className="font-mono text-[0.8125rem] font-bold text-stone-900 dark:text-white">
