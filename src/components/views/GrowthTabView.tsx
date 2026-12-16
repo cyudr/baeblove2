@@ -70,7 +70,8 @@ import {
 import { CaregiverChips } from '../common/CaregiverChips';
 import { formatPercentile } from '../../utils/formatNumber';
 
-type HistoryFilter = 'all' | 'daily' | 'visits' | 'immunisation';
+/** Kinds in the Growth Records toggle; several can be picked at once. */
+type HistoryKind = 'daily' | 'visits' | 'immunisation';
 
 type HistoryRow =
   | { kind: 'daily'; key: string; sortKey: string; row: GrowthRecord }
@@ -78,7 +79,7 @@ type HistoryRow =
   | { kind: 'immunisation'; key: string; sortKey: string; record: ImmunisationRecord };
 
 /** Records toggle: each filter shown with its data kind's name, icon and colour. */
-const HISTORY_TOGGLE: Array<{ id: Exclude<HistoryFilter, 'all'>; kind: DataKind; label: string }> = [
+const HISTORY_TOGGLE: Array<{ id: HistoryKind; kind: DataKind; label: string }> = [
   { id: 'daily', kind: 'growth', label: 'Weights' },
   { id: 'visits', kind: 'visit', label: 'Visits' },
   { id: 'immunisation', kind: 'immunisation', label: 'Vaccines' },
@@ -185,11 +186,11 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
 
   // Redesigned baby layout: tiles pick the chart metric; one Log menu; merged history list
   const [chartMetric, setChartMetric] = useState<GrowthTileMetric>('weight');
-  const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all');
+  const [historyFilter, setHistoryFilter] = useState<HistoryKind[]>([]);
   const [isHistoryExpanded, setIsHistoryExpanded] = useState(false);
   const logFormRef = useRef<HTMLFormElement | null>(null);
 
-  const [loggerFilter, setLoggerFilter] = useState<string>('all');
+  const [loggerFilter, setLoggerFilter] = useState<string[]>([]);
 
   // Growth form state (`name` column = person logging the info; `profile_id` = active profile from entries)
   const [editingGrowthId, setEditingGrowthId] = useState<number | null>(null);
@@ -219,11 +220,11 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   const foldedLogLimit = APP_CONFIG.ui.foldedLogPreviewCount;
 
   useEffect(() => {
-    setLoggerFilter('all');
+    setLoggerFilter([]);
     setIsClinicalLogsExpanded(false);
     setIsDailyGrowthExpanded(false);
     setIsHistoryExpanded(false);
-    setHistoryFilter('all');
+    setHistoryFilter([]);
   }, [activeProfile?.id]);
 
   const openDailyLogForm = () => {
@@ -287,7 +288,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   }, [profileGrowthRecords]);
 
   const filteredGrowth = useMemo(() => {
-    if (loggerFilter === 'all') return profileGrowthRecords;
+    if (loggerFilter.length === 0) return profileGrowthRecords;
     return profileGrowthRecords.filter((g) => matchesCaregiverFilter(g.name, loggerFilter));
   }, [profileGrowthRecords, loggerFilter]);
 
@@ -327,7 +328,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   const historyImmunisations = useMemo(
     () =>
       immunisations.activeRecords.filter(
-        (r) => r.given_date && (loggerFilter === 'all' || matchesCaregiverFilter(r.name, loggerFilter))
+        (r) => r.given_date && (loggerFilter.length === 0 || matchesCaregiverFilter(r.name, loggerFilter))
       ),
     [immunisations.activeRecords, loggerFilter]
   );
@@ -336,7 +337,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   const historyRows = useMemo<HistoryRow[]>(() => {
     if (!isBaby) return [];
     const rows: HistoryRow[] = [];
-    if (historyFilter !== 'visits') {
+    if (historyFilter.length === 0 || historyFilter.includes('daily')) {
       for (const row of filteredGrowth) {
         const time = row.time ? row.time.slice(0, 5) : (row.created_at ?? '').slice(11, 16);
         rows.push({
@@ -347,12 +348,12 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
         });
       }
     }
-    if (historyFilter === 'all' || historyFilter === 'visits') {
+    if (historyFilter.length === 0 || historyFilter.includes('visits')) {
       for (const m of activeBabyMeasurements) {
         rows.push({ kind: 'visit', key: `v-${m.id}`, sortKey: `${(m.date ?? '').slice(0, 10)}T00:00`, m });
       }
     }
-    if (historyFilter === 'all' || historyFilter === 'immunisation') {
+    if (historyFilter.length === 0 || historyFilter.includes('immunisation')) {
       for (const record of historyImmunisations) {
         rows.push({ kind: 'immunisation', key: `i-${record.id}`, sortKey: `${record.given_date}T00:00`, record });
       }
@@ -1290,15 +1291,16 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
 
       {/* History: daily logs and pediatrician visits in one list (baby profiles) */}
       {isBaby && activeProfile && (() => {
-        const counts: Record<Exclude<HistoryFilter, 'all'>, number> = {
+        const counts: Record<HistoryKind, number> = {
           daily: filteredGrowth.length,
           visits: activeBabyMeasurements.length,
           immunisation: historyImmunisations.length,
         };
         const total = historyRows.length;
         const canExpand = total > foldedLogLimit;
-        const pickFilter = (id: HistoryFilter) => {
-          setHistoryFilter(id);
+        // Several kinds can be picked; kept in the toggle's order. Empty shows all.
+        const pickFilter = (next: HistoryKind[]) => {
+          setHistoryFilter(HISTORY_TOGGLE.map((t) => t.id).filter((id) => next.includes(id)));
           setIsHistoryExpanded(false);
         };
         return (
@@ -1314,11 +1316,14 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 label="Show records of"
                 className="flex-wrap"
                 items={HISTORY_TOGGLE.map((t) => ({ kind: t.kind, label: t.label, count: counts[t.id] }))}
-                selected={historyFilter === 'all' ? [] : [HISTORY_TOGGLE.find((t) => t.id === historyFilter)!.kind]}
-                onToggle={(kind) => pickFilter(HISTORY_TOGGLE.find((t) => t.kind === kind)!.id)}
+                selected={HISTORY_TOGGLE.filter((t) => historyFilter.includes(t.id)).map((t) => t.kind)}
+                onToggle={(kind) => {
+                  const id = HISTORY_TOGGLE.find((t) => t.kind === kind)!.id;
+                  pickFilter(historyFilter.includes(id) ? historyFilter.filter((f) => f !== id) : [...historyFilter, id]);
+                }}
                 all={{
-                  selected: historyFilter === 'all',
-                  onSelect: () => pickFilter('all'),
+                  selected: historyFilter.length === 0,
+                  onSelect: () => pickFilter([]),
                   count: counts.daily + counts.visits + counts.immunisation,
                 }}
               />
@@ -1326,11 +1331,13 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
 
             {total === 0 ? (
               <div className="px-6 pb-8 pt-4 text-center text-xs text-stone-500 dark:text-stone-400">
-                {historyFilter === 'visits'
+                {historyFilter.length > 1
+                  ? 'Nothing of these kinds logged yet.'
+                  : historyFilter[0] === 'visits'
                   ? `No pediatrician visits logged yet for ${activeProfile.name}.`
-                  : historyFilter === 'daily'
+                  : historyFilter[0] === 'daily'
                     ? 'No weights logged yet. Tap Weight to add one.'
-                    : historyFilter === 'immunisation'
+                    : historyFilter[0] === 'immunisation'
                       ? 'No vaccines recorded as given yet. Tap Vaccine to add one.'
                       : 'Nothing logged yet. Tap Weight, Vaccine or Visit to add an entry.'}
               </div>

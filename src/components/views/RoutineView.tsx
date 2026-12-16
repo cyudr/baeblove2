@@ -160,7 +160,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     health,
   } = useApp();
 
-  const [loggerFilter, setLoggerFilter] = useState<string>('all');
+  const [loggerFilter, setLoggerFilter] = useState<string[]>([]);
 
   // Routine form state (`name` column = person logging the info; `profile_id` = active profile from entries)
   const [editingRoutineId, setEditingRoutineId] = useState<number | null>(null);
@@ -247,7 +247,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   }, []);
 
   useEffect(() => {
-    setLoggerFilter('all');
+    setLoggerFilter([]);
   }, [activeProfile?.id]);
 
   useEffect(() => {
@@ -333,7 +333,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   }, [profileRoutineRecords]);
 
   const filteredRoutine = useMemo(() => {
-    if (loggerFilter === 'all') return profileRoutineRecords;
+    if (loggerFilter.length === 0) return profileRoutineRecords;
     return profileRoutineRecords.filter((r) => matchesCaregiverFilter(r.name, loggerFilter));
   }, [profileRoutineRecords, loggerFilter]);
 
@@ -482,7 +482,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       withNursingLatchFeeds(
         filteredRoutine,
         activeBreastfeedingSessions.filter(
-          (s) => loggerFilter === 'all' || matchesCaregiverFilter(s.loggedBy ?? null, loggerFilter)
+          (s) => loggerFilter.length === 0 || matchesCaregiverFilter(s.loggedBy ?? null, loggerFilter)
         )
       ),
     [filteredRoutine, activeBreastfeedingSessions, loggerFilter]
