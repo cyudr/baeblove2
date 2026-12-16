@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { requestQuickLog, useQuickLogIntent } from '../../lib/quickLogIntent';
+import { useQuickLogIntent } from '../../lib/quickLogIntent';
+import { GrowthLogToggle } from './growth/GrowthLogToggle';
 import { MedicineCard } from './growth/MedicineCard';
 import { ImmunisationCard } from './growth/ImmunisationCard';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
@@ -84,15 +85,25 @@ const HISTORY_TOGGLE: Array<{ id: Exclude<HistoryFilter, 'all'>; kind: DataKind;
   { id: 'immunisation', kind: 'immunisation', label: 'Immunisations' },
 ];
 
-const KindTileLarge: React.FC<{ kind: DataKind }> = ({ kind }) => {
-  const style = DATA_KINDS[kind];
-  const Icon = style.icon;
-  return (
-    <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${style.soft} ${style.text}`} aria-hidden="true">
-      <Icon className="w-5 h-5" />
-    </span>
+/** On baby profiles the weigh-in form is a bottom sheet like the other Growth forms; fetal profiles keep the card. */
+const GrowthSheetFrame: React.FC<{ sheet: boolean; onClose: () => void; children: React.ReactNode }> = ({
+  sheet,
+  onClose,
+  children,
+}) =>
+  sheet ? (
+    <div
+      className="fixed inset-0 z-50 bae-overlay bg-stone-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Log at home"
+    >
+      {children}
+    </div>
+  ) : (
+    <>{children}</>
   );
-};
 
 const KindTile: React.FC<{ kind: DataKind }> = ({ kind }) => {
   const style = DATA_KINDS[kind];
@@ -177,11 +188,9 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
 
   // Redesigned baby layout: tiles pick the chart metric; one Log menu; merged history list
   const [chartMetric, setChartMetric] = useState<GrowthTileMetric>('weight');
-  const [isLogMenuOpen, setIsLogMenuOpen] = useState(false);
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all');
   const [isHistoryExpanded, setIsHistoryExpanded] = useState(false);
   const logFormRef = useRef<HTMLFormElement | null>(null);
-  const logMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [loggerFilter, setLoggerFilter] = useState<string>('all');
 
@@ -220,27 +229,11 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     setHistoryFilter('all');
   }, [activeProfile?.id]);
 
-  // Close the Log menu on outside tap or Escape
-  useEffect(() => {
-    if (!isLogMenuOpen) return;
-    const onPointer = (e: PointerEvent) => {
-      if (logMenuRef.current && !logMenuRef.current.contains(e.target as Node)) {
-        setIsLogMenuOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsLogMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [isLogMenuOpen]);
-
   const openDailyLogForm = () => {
-    setIsLogMenuOpen(false);
+    if (isBaby && editingGrowthId === null) {
+      setGrowthDate(getCurrentDateStr());
+      setGrowthTime(getCurrentTimeStr());
+    }
     setIsLogCardExpanded(true);
     window.requestAnimationFrame(() => {
       logFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -249,6 +242,14 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
 
   // Quick log "Weight" or "Temperature" from any tab opens the daily log form.
   useQuickLogIntent(['weight', 'temperature'], () => openDailyLogForm());
+  // The Visit kind in the Growth log toggle opens the pediatrician visit form.
+  useQuickLogIntent(['visit'], () => onOpenLogModal());
+
+  /** Closes the weigh-in sheet (baby profiles); an unsaved edit is dropped. */
+  const closeDailySheet = () => {
+    setIsLogCardExpanded(false);
+    if (editingGrowthId !== null) resetGrowthForm(true);
+  };
 
   useEffect(() => {
     if (!initialEditRecord) return;
@@ -619,6 +620,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
         setGrowthError(res.error);
       } else {
         resetGrowthForm(editingGrowthId === null);
+        if (isBaby) setIsLogCardExpanded(false);
       }
     } finally {
       setIsSavingGrowth(false);
@@ -627,7 +629,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* Compact header with one Log menu (baby profiles) */}
+      {/* Compact header; Log opens the weigh-in form, whose toggle switches to the other Growth forms */}
       {isBaby && activeProfile && (
         <div className="flex items-center gap-2.5 px-1 pt-1">
           <div className="min-w-0">
@@ -651,88 +653,14 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           >
             <Sparkles className="w-4.5 h-4.5" />
           </button>
-          <div ref={logMenuRef} className="relative shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsLogMenuOpen((prev) => !prev)}
-              aria-expanded={isLogMenuOpen}
-              aria-haspopup="menu"
-              className="h-11 px-4 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Log</span>
-            </button>
-            {isLogMenuOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] z-30 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-2xl shadow-xl p-1.5 flex flex-col gap-0.5"
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={openDailyLogForm}
-                  className="text-left rounded-xl p-2.5 flex items-center gap-3 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                >
-                  <span className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
-                    <Scale className="w-5 h-5" />
-                  </span>
-                  <span className="flex flex-col min-w-0">
-                    <span className="text-sm font-bold text-stone-900 dark:text-white">Daily weigh-in</span>
-                    <span className="text-xs text-stone-500 dark:text-stone-400">Weight, length, temperature at home</span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setIsLogMenuOpen(false);
-                    onOpenLogModal();
-                  }}
-                  className="text-left rounded-xl p-2.5 flex items-center gap-3 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                >
-                  <span className="w-10 h-10 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 flex items-center justify-center shrink-0">
-                    <Stethoscope className="w-5 h-5" />
-                  </span>
-                  <span className="flex flex-col min-w-0">
-                    <span className="text-sm font-bold text-stone-900 dark:text-white">Pediatrician visit</span>
-                    <span className="text-xs text-stone-500 dark:text-stone-400">
-                      Clinic weight, length, head. Shown in black, not smoothed
-                    </span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setIsLogMenuOpen(false);
-                    requestQuickLog('medicine');
-                  }}
-                  className="text-left rounded-xl p-2.5 flex items-center gap-3 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                >
-                  <KindTileLarge kind="medicine" />
-                  <span className="flex flex-col min-w-0">
-                    <span className="text-sm font-bold text-stone-900 dark:text-white">Medicine dose</span>
-                    <span className="text-xs text-stone-500 dark:text-stone-400">Dose, waiting time until the next one</span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setIsLogMenuOpen(false);
-                    requestQuickLog('immunisation');
-                  }}
-                  className="text-left rounded-xl p-2.5 flex items-center gap-3 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                >
-                  <KindTileLarge kind="immunisation" />
-                  <span className="flex flex-col min-w-0">
-                    <span className="text-sm font-bold text-stone-900 dark:text-white">Immunisation</span>
-                    <span className="text-xs text-stone-500 dark:text-stone-400">Mark vaccines as given, or add another vaccine</span>
-                  </span>
-                </button>
-              </div>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={openDailyLogForm}
+            className="shrink-0 h-11 px-4 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Log</span>
+          </button>
         </div>
       )}
 
@@ -798,14 +726,41 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
 
       {/* Record / Edit Daily Growth Form (Supabase "growth" table) */}
       {(!isBaby || isLogCardExpanded) && (
+      <GrowthSheetFrame sheet={isBaby} onClose={closeDailySheet}>
       <form
         ref={logFormRef}
         onSubmit={handleSaveGrowth}
+        onClick={isBaby ? (e) => e.stopPropagation() : undefined}
         onInput={resetGrowthAutoFold}
         onFocusCapture={resetGrowthAutoFold}
         onPointerDownCapture={resetGrowthAutoFold}
-        className="scroll-mt-20 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors"
+        className={
+          isBaby
+            ? 'bae-panel w-full sm:max-w-lg bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3.5'
+            : 'scroll-mt-20 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors'
+        }
       >
+        {isBaby && (
+          <>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-lg font-bold text-stone-900 dark:text-white">
+                {editingGrowthId !== null ? 'Edit weigh-in' : 'Log at home'}
+              </h3>
+              <button
+                type="button"
+                onClick={closeDailySheet}
+                aria-label="Close"
+                className="bae-close w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            {editingGrowthId === null && (
+              <GrowthLogToggle current="growth" onLeave={closeDailySheet} />
+            )}
+          </>
+        )}
+        {!isBaby && (
         <button
           type="button"
           onClick={() => setIsLogCardExpanded((prev) => !prev)}
@@ -841,9 +796,10 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
             />
           </span>
         </button>
+        )}
 
         {isLogCardExpanded && (
-          <div className="p-5 md:p-6 space-y-4">
+          <div className={isBaby ? 'space-y-4' : 'p-5 md:p-6 space-y-4'}>
             {(latestGrowthRecord || editingGrowthId !== null) && (
               <div className="flex flex-wrap items-center gap-2">
                 {latestGrowthRecord && (
@@ -1074,6 +1030,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           </div>
         )}
       </form>
+      </GrowthSheetFrame>
       )}
 
       {/* Latest tiles double as chart tabs (baby profiles) */}
@@ -1401,9 +1358,9 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                   : historyFilter === 'daily'
                     ? 'No daily growth logs yet. Tap Log to add one.'
                     : historyFilter === 'medicine'
-                      ? 'No medicine doses logged yet. Tap Log, then Medicine dose.'
+                      ? 'No medicine doses logged yet. Tap Log, then Medicine.'
                       : historyFilter === 'immunisation'
-                        ? 'No vaccines recorded as given yet. Tap Log, then Immunisation.'
+                        ? 'No vaccines recorded as given yet. Tap Log, then Vaccine.'
                         : 'Nothing logged yet. Tap Log to add a weigh-in, a visit, a medicine dose or a vaccine.'}
               </div>
             ) : (

@@ -18,20 +18,22 @@ interface KindToggleProps {
   className?: string;
   /** Adds an "All" chip in front, for record lists. */
   all?: { selected: boolean; onSelect: () => void; count?: number };
+  /** Slightly tighter chips, so four kinds fit one row in a phone-width sheet. */
+  dense?: boolean;
 }
 
 /**
  * The kind toggle used at the top of log forms, chart cards and record cards: the same names,
  * order, icons and colours wherever a tab switches between kinds of data.
  */
-export const KindToggle: React.FC<KindToggleProps> = ({ items, selected, onToggle, label, className = '', all }) => (
-  <div role="group" aria-label={label} className={`flex gap-1.5 overflow-x-auto scrollbar-none ${className}`}>
+export const KindToggle: React.FC<KindToggleProps> = ({ items, selected, onToggle, label, className = '', all, dense = false }) => (
+  <div role="group" aria-label={label} className={`flex ${dense ? 'gap-1' : 'gap-1.5'} overflow-x-auto scrollbar-none ${className}`}>
     {all && (
       <button
         type="button"
         aria-pressed={all.selected}
         onClick={all.onSelect}
-        className={`shrink-0 min-h-10 px-3 rounded-full text-xs font-bold border flex items-center gap-1.5 transition-colors cursor-pointer ${
+        className={`shrink-0 min-h-10 ${dense ? 'px-2.5' : 'px-3'} rounded-full text-xs font-bold border flex items-center ${dense ? 'gap-1' : 'gap-1.5'} transition-colors cursor-pointer ${
           all.selected
             ? 'bg-stone-800 border-stone-800 text-white dark:bg-stone-100 dark:border-stone-100 dark:text-stone-900'
             : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
@@ -51,7 +53,7 @@ export const KindToggle: React.FC<KindToggleProps> = ({ items, selected, onToggl
           type="button"
           aria-pressed={on}
           onClick={() => onToggle(item.kind)}
-          className={`shrink-0 min-h-10 px-3 rounded-full text-xs font-bold border flex items-center gap-1.5 transition-colors cursor-pointer ${
+          className={`shrink-0 min-h-10 ${dense ? 'px-2.5' : 'px-3'} rounded-full text-xs font-bold border flex items-center ${dense ? 'gap-1' : 'gap-1.5'} transition-colors cursor-pointer ${
             on
               ? style.solid
               : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'

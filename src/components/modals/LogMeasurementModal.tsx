@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { GrowthLogToggle } from '../views/growth/GrowthLogToggle';
 import { useApp } from '../../context/AppContext';
 import { APP_CONFIG } from '../../appConfig';
 import { calculatePercentile, UnitConverter, getActiveGrowthStandard } from '../../data/growthStandards';
@@ -42,6 +43,8 @@ interface LogMeasurementModalProps {
   onOpenFormulaModal?: () => void;
   editingBabyMeasurement?: BabyMeasurement | null;
   editingFetalMeasurement?: FetalMeasurement | null;
+  /** Lets the Growth log toggle switch to another form, which may live in the Growth tab. */
+  onNavigateTab?: (tab: string) => void;
 }
 
 export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
@@ -50,6 +53,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
   onOpenFormulaModal,
   editingBabyMeasurement = null,
   editingFetalMeasurement = null,
+  onNavigateTab,
 }) => {
   const {
     activeProfile,
@@ -450,8 +454,8 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
   const isUpcomingVisitMode = !isEditing && activeProfile.type === 'baby' && visitMode === 'upcoming';
 
   return (
-    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs">
-      <div className="bae-panel bg-white dark:bg-stone-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-stone-200 dark:border-stone-800 relative transition-colors">
+    <div className="fixed inset-0 z-50 bae-overlay flex items-end sm:items-center justify-center sm:p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs">
+      <div className="bae-panel bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl max-w-lg w-full p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6 shadow-2xl border border-stone-200 dark:border-stone-800 relative transition-colors">
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-stone-100 dark:border-stone-800">
           <div>
@@ -487,6 +491,13 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Same "What to log" toggle as the other Growth forms (new baby entries only) */}
+        {!isEditing && activeProfile.type === 'baby' && (
+          <div className="mt-4">
+            <GrowthLogToggle current="visit" onLeave={onClose} onNavigateTab={onNavigateTab} />
+          </div>
+        )}
 
         {/* Current Visit vs Upcoming Visit Toggle (new baby entries only) */}
         {!isEditing && activeProfile.type === 'baby' && (
