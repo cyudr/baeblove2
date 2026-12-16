@@ -827,12 +827,12 @@ export const APP_CONFIG = {
    * earlier record the slider is centred on it, ± halfRange; without one it spans min to max.
    */
   growthLogSliders: {
-    /** Daily weigh-in on the Growth tab (home scale, 5 g steps). */
+    /** Daily weigh-in on the Growth tab (1 g steps, owner asked Dec 2026). */
     daily: {
-      weightKg: { min: 1.5, max: 20, step: 0.005, halfRange: 0.5 },
+      weightKg: { min: 1.5, max: 20, step: 0.001, halfRange: 0.5 },
     },
     metric: {
-      weightKg: { min: 1.5, max: 20, step: 0.01, halfRange: 1 },
+      weightKg: { min: 1.5, max: 20, step: 0.001, halfRange: 1 },
       lengthCm: { min: 40, max: 110, step: 0.1, halfRange: 5 },
       headCm: { min: 28, max: 55, step: 0.1, halfRange: 3 },
     },
