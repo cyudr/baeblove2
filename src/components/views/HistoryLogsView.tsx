@@ -170,6 +170,15 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
   const [isAttachedFetalExpanded, setIsAttachedFetalExpanded] = useState(false);
   const [isToolsOpen, setIsToolsOpen] = useState(false);
   const [timelineDays, setTimelineDays] = useState<number>(APP_CONFIG.ui.historyTimelineDaysStep);
+  /** Day cards are folded by default; this holds the dates the user unfolded. */
+  const [openTimelineDays, setOpenTimelineDays] = useState<Set<string>>(() => new Set());
+  const toggleTimelineDay = (date: string) =>
+    setOpenTimelineDays((prev) => {
+      const next = new Set(prev);
+      if (next.has(date)) next.delete(date);
+      else next.add(date);
+      return next;
+    });
 
   const foldedLogLimit = APP_CONFIG.ui.foldedLogPreviewCount;
 
@@ -1580,20 +1589,33 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
       );
     }
     const visible = timelineDayGroups.slice(0, timelineDays);
+    const todayDate = getLocalTodayDateStr();
+    const previewCount = APP_CONFIG.ui.historyTodayPreviewCount;
     return (
       <div className="space-y-3">
-        {visible.map((group) => (
+        {visible.map((group) => {
+          const isOpen = openTimelineDays.has(group.date);
+          // Folded: only today shows its latest few entries; other days show the header alone.
+          const shown = isOpen ? group.entries : group.date === todayDate ? group.entries.slice(0, previewCount) : [];
+          const hidden = group.entries.length - shown.length;
+          return (
           <section
             key={group.date || 'none'}
             className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 px-4 py-1.5"
           >
-            <div className="flex items-baseline justify-between gap-2 pt-2 pb-1">
+            <button
+              type="button"
+              onClick={() => toggleTimelineDay(group.date)}
+              aria-expanded={isOpen}
+              className="w-full min-h-11 flex items-center justify-between gap-2 text-left cursor-pointer"
+            >
               <h3 className="text-sm font-bold text-stone-900 dark:text-white">{formatTimelineDay(group.date)}</h3>
-              <span className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">
+              <span className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 tabular-nums">
                 {group.entries.length} {group.entries.length === 1 ? 'entry' : 'entries'}
+                <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
               </span>
-            </div>
-            {group.entries.map((entry) => {
+            </button>
+            {shown.map((entry) => {
               const style = TIMELINE_KIND_STYLE[entry.kind];
               const Icon = style.icon;
               return (
@@ -1622,8 +1644,18 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                 </button>
               );
             })}
+            {!isOpen && shown.length > 0 && hidden > 0 && (
+              <button
+                type="button"
+                onClick={() => toggleTimelineDay(group.date)}
+                className="w-full min-h-11 border-t border-stone-100 dark:border-stone-800 text-xs font-bold text-stone-700 dark:text-stone-200 cursor-pointer"
+              >
+                Show all {group.entries.length} entries
+              </button>
+            )}
           </section>
-        ))}
+          );
+        })}
         {timelineDayGroups.length > timelineDays ? (
           <button
             type="button"
@@ -1634,7 +1666,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
           </button>
         ) : (
           <p className="text-center text-xs text-stone-500 dark:text-stone-400">
-            Tap an entry to edit it. Use the Feeds &amp; diapers or Growth chips to delete.
+            Tap a day to unfold it, and an entry to edit it. Use the Feeds &amp; diapers or Growth chips to delete.
           </p>
         )}
       </div>

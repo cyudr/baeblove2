@@ -156,6 +156,8 @@ export const APP_CONFIG = {
     foldedLogPreviewCount: 5,
     /** Days shown per page in the Settings → History day-grouped timeline ("Show older days" adds this many). */
     historyTimelineDaysStep: 7,
+    /** History: entries shown in the folded "Today" card (latest first). */
+    historyTodayPreviewCount: 5,
     /** Default one-tap caregiver choices until the family edits the list in Settings, Family (entries row setting:caregivers). */
     caregiverPresets: ['Mum', 'Dad'] as string[],
     /** Limits for the editable caregiver list. */
