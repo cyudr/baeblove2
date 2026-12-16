@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlarmClock, ChevronDown, FastForward, Pause, Play, X } from 'lucide-react';
+import { AlarmClock, ChevronDown, FastForward, Pause, Pencil, Play, Plus, Trash2, X } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import {
   extendPowerPumpStep,
@@ -11,7 +11,7 @@ import {
   type PowerStepKind,
 } from '../../../lib/nursingTimerStore';
 import { powerCourseStatus, toLocalYmd } from '../../../utils/nursingInsights';
-import type { BreastfeedingScheduleSettings, BreastfeedingSession } from '../../../types';
+import type { BreastfeedingScheduleSettings, BreastfeedingSession, PowerPumpRecipe } from '../../../types';
 import { formatDateWords } from '../../../utils/formatDate';
 
 const cfg = APP_CONFIG.breastfeeding.powerPump;
@@ -31,23 +31,68 @@ const formatMin = (m: number) => (Number.isInteger(m) ? String(m) : m.toFixed(1)
 
 export interface PowerPumpPlan {
   modeId: string;
+  label: string;
   stepsMin: number[];
   kinds: PowerStepKind[];
 }
 
-/** Steps for a mode id; "custom" uses the owner's own pump/rest minutes. */
+const STEP_KINDS: PowerStepKind[] = ['both', 'left', 'right', 'rest'];
+const alternateKinds = (n: number): PowerStepKind[] =>
+  Array.from({ length: n }, (_, i) => (i % 2 === 0 ? 'both' : 'rest'));
+
+function cleanRecipe(raw: unknown): PowerPumpRecipe | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Partial<PowerPumpRecipe>;
+  if (typeof r.id !== 'string' || !Array.isArray(r.stepsMin)) return null;
+  const stepsMin = r.stepsMin
+    .map(Number)
+    .filter((n) => Number.isFinite(n) && n > 0)
+    .slice(0, cfg.maxSteps);
+  if (stepsMin.length === 0) return null;
+  const kinds =
+    Array.isArray(r.kinds) && r.kinds.length >= stepsMin.length && r.kinds.every((k) => STEP_KINDS.includes(k))
+      ? (r.kinds.slice(0, stepsMin.length) as PowerStepKind[])
+      : alternateKinds(stepsMin.length);
+  const name = typeof r.name === 'string' && r.name.trim() ? r.name.trim() : cfg.legacyRecipeName;
+  return { id: r.id, name, stepsMin, kinds };
+}
+
+/**
+ * The owner's saved recipes. Before any recipe is saved, the older single Custom mode
+ * (`powerPumpStepsMin`) shows as the first recipe, so its minutes are not lost.
+ */
+export function getPowerPumpRecipes(schedule: BreastfeedingScheduleSettings): PowerPumpRecipe[] {
+  if (Array.isArray(schedule.powerPumpRecipes)) {
+    return schedule.powerPumpRecipes
+      .map(cleanRecipe)
+      .filter((r): r is PowerPumpRecipe => r !== null)
+      .slice(0, cfg.maxRecipes);
+  }
+  const legacy = schedule.powerPumpStepsMin;
+  if (Array.isArray(legacy) && legacy.length > 0) {
+    const r = cleanRecipe({ id: 'custom1', name: cfg.legacyRecipeName, stepsMin: legacy });
+    return r ? [r] : [];
+  }
+  return [];
+}
+
+/** Steps for a built-in mode id or a saved recipe id; anything unknown falls back to the default mode. */
 export function resolvePowerPumpPlan(schedule: BreastfeedingScheduleSettings, modeId?: string): PowerPumpPlan {
   const id = modeId ?? schedule.powerPumpModeId ?? cfg.defaultModeId;
-  const mode = cfg.modes.find((m) => m.id === id);
-  if (mode) {
-    return { modeId: mode.id, stepsMin: mode.steps.map((s) => s[1]), kinds: mode.steps.map((s) => s[0]) };
+  const recipes = getPowerPumpRecipes(schedule);
+  const recipe = id === 'custom' ? recipes[0] : recipes.find((r) => r.id === id);
+  if (recipe) {
+    return { modeId: recipe.id, label: recipe.name, stepsMin: [...recipe.stepsMin], kinds: [...recipe.kinds] };
   }
-  const custom =
-    schedule.powerPumpStepsMin && schedule.powerPumpStepsMin.length > 0
-      ? schedule.powerPumpStepsMin
-      : cfg.defaultStepsMin;
-  return { modeId: 'custom', stepsMin: [...custom], kinds: custom.map((_, i) => (i % 2 === 0 ? 'both' : 'rest')) };
+  const mode = cfg.modes.find((m) => m.id === id) ?? cfg.modes.find((m) => m.id === cfg.defaultModeId) ?? cfg.modes[0];
+  return { modeId: mode.id, label: mode.label, stepsMin: mode.steps.map((s) => s[1]), kinds: mode.steps.map((s) => s[0]) };
 }
+
+const describeSteps = (stepsMin: number[], kinds: PowerStepKind[]) =>
+  stepsMin
+    .map((m, i) => `${kinds[i] === 'rest' ? 'rest' : kindLabel(kinds[i]).replace('Pump', 'pump')} ${formatMin(m)}`)
+    .join(', ')
+    .replace(/^./, (c) => c.toUpperCase());
 
 const StepBar: React.FC<{ stepsMin: number[]; kinds: PowerStepKind[]; currentIndex?: number }> = ({
   stepsMin,
@@ -94,7 +139,7 @@ export const PowerPumpRunBanner: React.FC<{
       <div className="flex items-end justify-between gap-2">
         <div className="min-w-0">
           <div className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">
-            Power pump{progress.paused ? ' · paused' : ''}
+            Power pump{run.label ? ` · ${run.label}` : ''}{progress.paused ? ' · paused' : ''}
           </div>
           <div className="text-base font-bold text-stone-900 dark:text-white">
             {progress.isPump
@@ -160,7 +205,7 @@ export const PowerPumpCourseLine: React.FC<{
   );
 };
 
-/** Sheet shown before a power pump starts: pick a mode, chime, and an optional multi-day course. */
+/** Sheet shown before a power pump starts: pick a built-in mode or saved recipe, edit recipes, chime, and an optional multi-day course. */
 export const PowerPumpSetupSheet: React.FC<{
   schedule: BreastfeedingScheduleSettings;
   sessions: BreastfeedingSession[];
@@ -178,20 +223,73 @@ export const PowerPumpSetupSheet: React.FC<{
   const [isCourseOpen, setIsCourseOpen] = useState<boolean>(false);
   const [reminderTime, setReminderTime] = useState<string>(course?.reminderTime ?? cfg.course.defaultReminderTime);
 
-  const options = [
-    ...cfg.modes.map((m) => ({
-      id: m.id,
-      label: m.label,
-      hint: m.hint,
-      stepsMin: m.steps.map((s) => s[1]),
-      kinds: m.steps.map((s) => s[0]),
-    })),
-    (() => {
-      const c = resolvePowerPumpPlan(schedule, 'custom');
-      return { id: 'custom', label: 'Custom', hint: 'Your own minutes: pump, rest, pump, rest…', stepsMin: c.stepsMin, kinds: c.kinds };
-    })(),
-  ];
+  const recipes = getPowerPumpRecipes(schedule);
+  const selectedRecipe = recipes.find((r) => r.id === plan.modeId) ?? null;
+  const selectedMode = cfg.modes.find((m) => m.id === plan.modeId) ?? null;
+  const freeRecipeId = Array.from({ length: cfg.maxRecipes }, (_, i) => `custom${i + 1}`).find(
+    (id) => !recipes.some((r) => r.id === id)
+  );
+  // Recipe being edited: an existing one, or a new one (id not yet in `recipes`).
+  const [draft, setDraft] = useState<PowerPumpRecipe | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
 
+  const openEditor = (recipe: PowerPumpRecipe | null) => {
+    setDraftError(null);
+    setConfirmDelete(false);
+    if (recipe) {
+      setDraft({ ...recipe, stepsMin: [...recipe.stepsMin], kinds: [...recipe.kinds] });
+    } else if (freeRecipeId) {
+      const base = resolvePowerPumpPlan(schedule, modeId);
+      setDraft({
+        id: freeRecipeId,
+        name: `Recipe ${freeRecipeId.replace('custom', '')}`,
+        stepsMin: [...base.stepsMin],
+        kinds: [...base.kinds],
+      });
+    }
+  };
+
+  const saveDraft = () => {
+    if (!draft) return;
+    const name = draft.name.trim().slice(0, cfg.maxRecipeNameLength);
+    if (!name) return setDraftError('Give the recipe a name.');
+    if (draft.stepsMin.some((m) => !Number.isFinite(m) || m <= 0 || m > cfg.maxStepMin)) {
+      return setDraftError(`Each step needs 1 to ${cfg.maxStepMin} minutes.`);
+    }
+    if (!draft.kinds.some((k) => k !== 'rest')) return setDraftError('Add at least one pump step.');
+    const saved: PowerPumpRecipe = { ...draft, name };
+    const exists = recipes.some((r) => r.id === saved.id);
+    const next = exists ? recipes.map((r) => (r.id === saved.id ? saved : r)) : [...recipes, saved];
+    onUpdateSchedule({ powerPumpRecipes: next.slice(0, cfg.maxRecipes), powerPumpModeId: saved.id });
+    setModeId(saved.id);
+    setDraft(null);
+  };
+
+  const deleteDraft = () => {
+    if (!draft) return;
+    if (!confirmDelete) return setConfirmDelete(true);
+    const next = recipes.filter((r) => r.id !== draft.id);
+    onUpdateSchedule({ powerPumpRecipes: next, powerPumpModeId: cfg.defaultModeId });
+    setModeId(cfg.defaultModeId);
+    setDraft(null);
+  };
+
+  const updateStep = (i: number, patch: { min?: number; kind?: PowerStepKind }) =>
+    setDraft((d) =>
+      d
+        ? {
+            ...d,
+            stepsMin: d.stepsMin.map((m, j) => (j === i && patch.min !== undefined ? patch.min : m)),
+            kinds: d.kinds.map((k, j) => (j === i && patch.kind ? patch.kind : k)),
+          }
+        : d
+    );
+
+  const inputBase =
+    'h-11 px-3 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500';
+  const smallButton =
+    'h-10 px-3 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-bold text-stone-700 dark:text-stone-200 flex items-center justify-center gap-1.5 cursor-pointer';
   const fieldLabel = 'text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300';
 
   return (
@@ -218,56 +316,162 @@ export const PowerPumpSetupSheet: React.FC<{
           </button>
         </div>
 
-        <div className="space-y-2" role="radiogroup" aria-label="Power pump mode">
-          {options.map((o) => {
-            const selected = modeId === o.id;
-            const total = o.stepsMin.reduce((a, b) => a + b, 0);
-            return (
-              <button
-                key={o.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => setModeId(o.id)}
-                className={`w-full text-left rounded-2xl border-2 px-3 py-2.5 space-y-1.5 cursor-pointer transition-colors ${
-                  selected
-                    ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40'
-                    : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900'
-                }`}
-              >
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-sm font-bold text-stone-900 dark:text-white">{o.label}</span>
-                  <span className="text-xs font-bold font-mono tabular-nums text-stone-700 dark:text-stone-200">
-                    {total} min
-                  </span>
-                </div>
-                <StepBar stepsMin={o.stepsMin} kinds={o.kinds} />
-                <div className="text-xs text-stone-600 dark:text-stone-300">{o.hint}</div>
-              </button>
-            );
-          })}
-        </div>
+        <label className="block">
+          <span className={fieldLabel}>Recipe</span>
+          <select
+            value={plan.modeId}
+            disabled={draft !== null}
+            onChange={(e) => {
+              if (e.target.value === '__new') return openEditor(null);
+              setModeId(e.target.value);
+            }}
+            className={`mt-1 w-full ${inputBase} font-semibold disabled:opacity-60`}
+          >
+            <optgroup label="Built in">
+              {cfg.modes.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label} · {m.steps.reduce((t, st) => t + st[1], 0)} min
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label={`My recipes (${recipes.length} of ${cfg.maxRecipes})`}>
+              {recipes.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} · {r.stepsMin.reduce((t, m) => t + m, 0)} min
+                </option>
+              ))}
+              {freeRecipeId && <option value="__new">New recipe…</option>}
+            </optgroup>
+          </select>
+        </label>
 
-        {modeId === 'custom' && (
-          <label className="block text-xs font-semibold text-stone-600 dark:text-stone-300">
-            Custom steps in minutes (pump, rest, pump, rest…)
-            <input
-              type="text"
-              inputMode="numeric"
-              defaultValue={plan.stepsMin.join(', ')}
-              onBlur={(e) => {
-                const steps = e.target.value
-                  .split(/[^0-9.]+/)
-                  .map((n) => Math.round(parseFloat(n)))
-                  .filter((n) => Number.isFinite(n) && n > 0 && n <= cfg.maxStepMin)
-                  .slice(0, cfg.maxSteps);
-                const next = steps.length > 0 ? steps : [...cfg.defaultStepsMin];
-                e.target.value = next.join(', ');
-                onUpdateSchedule({ powerPumpStepsMin: next });
-              }}
-              className="mt-1 w-full px-3 h-11 text-sm font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-            />
-          </label>
+        {draft === null ? (
+          <div className="rounded-2xl border border-stone-200 dark:border-stone-700 px-3 py-2.5 space-y-1.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-sm font-bold text-stone-900 dark:text-white">{plan.label}</span>
+              <span className="text-xs font-bold font-mono tabular-nums text-stone-700 dark:text-stone-200">
+                {plan.stepsMin.reduce((t, m) => t + m, 0)} min
+              </span>
+            </div>
+            <StepBar stepsMin={plan.stepsMin} kinds={plan.kinds} />
+            <div className="text-xs text-stone-600 dark:text-stone-300">
+              {selectedMode ? selectedMode.hint : describeSteps(plan.stepsMin, plan.kinds)}
+            </div>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {selectedRecipe && (
+                <button type="button" onClick={() => openEditor(selectedRecipe)} className={smallButton}>
+                  <Pencil className="w-3.5 h-3.5" />
+                  Edit recipe
+                </button>
+              )}
+              {freeRecipeId && (
+                <button type="button" onClick={() => openEditor(null)} className={smallButton}>
+                  <Plus className="w-3.5 h-3.5" />
+                  {selectedMode ? 'Save as my recipe' : 'New recipe'}
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-2xl border-2 border-emerald-600 px-3 py-3 space-y-2.5">
+            <label className="block">
+              <span className={fieldLabel}>Recipe name</span>
+              <input
+                type="text"
+                value={draft.name}
+                maxLength={cfg.maxRecipeNameLength}
+                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                className={`mt-1 w-full ${inputBase}`}
+              />
+            </label>
+            <StepBar stepsMin={draft.stepsMin.map((m) => (Number.isFinite(m) ? m : 0))} kinds={draft.kinds} />
+            <div className="space-y-1.5">
+              <span className={fieldLabel}>Steps</span>
+              {draft.stepsMin.map((min, i) => (
+                <div key={i} className="flex items-center gap-1.5">
+                  <span className="w-5 text-xs font-mono text-stone-500 dark:text-stone-400 tabular-nums">{i + 1}</span>
+                  <select
+                    value={draft.kinds[i]}
+                    onChange={(e) => updateStep(i, { kind: e.target.value as PowerStepKind })}
+                    aria-label={`Step ${i + 1}`}
+                    className={`flex-1 min-w-0 ${inputBase}`}
+                  >
+                    {STEP_KINDS.map((k) => (
+                      <option key={k} value={k}>
+                        {k === 'both' ? 'Pump both' : kindLabel(k)}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={cfg.maxStepMin}
+                    value={Number.isFinite(min) ? min : ''}
+                    onChange={(e) => updateStep(i, { min: parseFloat(e.target.value) })}
+                    aria-label={`Minutes for step ${i + 1}`}
+                    className={`w-16 font-mono ${inputBase}`}
+                  />
+                  <span className="text-xs text-stone-600 dark:text-stone-300">min</span>
+                  <button
+                    type="button"
+                    disabled={draft.stepsMin.length <= 1}
+                    onClick={() =>
+                      setDraft({
+                        ...draft,
+                        stepsMin: draft.stepsMin.filter((_, j) => j !== i),
+                        kinds: draft.kinds.filter((_, j) => j !== i),
+                      })
+                    }
+                    aria-label={`Remove step ${i + 1}`}
+                    className="w-10 h-10 rounded-xl text-stone-500 dark:text-stone-400 flex items-center justify-center cursor-pointer disabled:opacity-40"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+              {draft.stepsMin.length < cfg.maxSteps && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const lastKind = draft.kinds[draft.kinds.length - 1];
+                    setDraft({
+                      ...draft,
+                      stepsMin: [...draft.stepsMin, 10],
+                      kinds: [...draft.kinds, lastKind === 'rest' ? 'both' : 'rest'],
+                    });
+                  }}
+                  className={smallButton}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Add step
+                </button>
+              )}
+            </div>
+            {draftError && <p className="text-xs font-semibold text-rose-700 dark:text-rose-400">{draftError}</p>}
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={saveDraft}
+                className="h-10 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer"
+              >
+                Save recipe
+              </button>
+              <button type="button" onClick={() => setDraft(null)} className={smallButton}>
+                Cancel
+              </button>
+              {recipes.some((r) => r.id === draft.id) && (
+                <button
+                  type="button"
+                  onClick={deleteDraft}
+                  className={`${smallButton} ml-auto ${confirmDelete ? 'border-rose-400 text-rose-700 dark:text-rose-400' : ''}`}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {confirmDelete ? 'Tap again to delete' : 'Delete'}
+                </button>
+              )}
+            </div>
+          </div>
         )}
 
         <label className="flex items-center gap-2.5 min-h-11 text-sm text-stone-800 dark:text-stone-100 cursor-pointer">
@@ -364,13 +568,14 @@ export const PowerPumpSetupSheet: React.FC<{
         <div className="sticky bottom-0 -mx-4 px-4 pt-2 pb-1 bg-white dark:bg-stone-900 border-t border-stone-100 dark:border-stone-800">
           <button
             type="button"
+            disabled={draft !== null}
             onClick={() => {
               onUpdateSchedule({ powerPumpModeId: plan.modeId });
               onStart(plan);
             }}
-            className="w-full h-[3.25rem] rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-base font-bold shadow-xs transition-colors cursor-pointer"
+            className="w-full disabled:opacity-50 h-[3.25rem] rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-base font-bold shadow-xs transition-colors cursor-pointer"
           >
-            Start {plan.stepsMin.reduce((a, b) => a + b, 0)} min power pump
+            {draft !== null ? 'Save or cancel the recipe first' : `Start ${plan.stepsMin.reduce((a, b) => a + b, 0)} min power pump`}
           </button>
         </div>
       </div>

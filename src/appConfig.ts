@@ -526,6 +526,11 @@ export const APP_CONFIG = {
       defaultStepsMin: [20, 10, 10, 10, 10] as number[],
       maxSteps: 9,
       maxStepMin: 60,
+      /** Named recipes the owner can save (Nursing → Power pump); stored in the breastfeeding schedule setting. */
+      maxRecipes: 3,
+      maxRecipeNameLength: 30,
+      /** Name given to the older single custom mode when it is shown as the first recipe. */
+      legacyRecipeName: 'My recipe',
       noteTag: 'Power pump',
       /**
        * Guided modes. These are the patterns lactation consultants commonly hand out, not an
