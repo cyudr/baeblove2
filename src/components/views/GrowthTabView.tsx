@@ -366,6 +366,23 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     [historyRows, isHistoryExpanded, foldedLogLimit]
   );
 
+  // Records grouped by day like Routine (harmonisation H7): the day and age sit in the band above the rows.
+  const historyDayGroups = useMemo(() => {
+    const groups: Array<{ date: string; ageLabel: string | null; rows: HistoryRow[] }> = [];
+    for (const item of visibleHistoryRows) {
+      const date = item.sortKey.slice(0, 10);
+      const last = groups[groups.length - 1];
+      if (last && last.date === date) last.rows.push(item);
+      else
+        groups.push({
+          date,
+          ageLabel: activeProfile?.type === 'baby' ? formatAgeFromBirthDate(activeProfile.dateOfEvent, date) : null,
+          rows: [item],
+        });
+    }
+    return groups;
+  }, [visibleHistoryRows, activeProfile]);
+
   const growthInsights = useMemo(
     () =>
       interpretGrowthTable(
@@ -1342,8 +1359,15 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                       : 'Nothing logged yet. Tap Weight, Vaccine or Visit to add an entry.'}
               </div>
             ) : (
-              <ul className="divide-y divide-stone-100 dark:divide-stone-800 border-t border-stone-100 dark:border-stone-800">
-                {visibleHistoryRows.map((item) => {
+              <div className="border-t border-stone-100 dark:border-stone-800">
+                {historyDayGroups.map((g) => (
+                  <section key={g.date} aria-label={formatDayLabel(g.date)}>
+                    <div className="px-4 py-2 bg-stone-50/80 dark:bg-stone-800/50 flex items-baseline gap-1.5">
+                      <span className="text-xs font-bold text-stone-900 dark:text-white">{formatDayLabel(g.date)}</span>
+                      {g.ageLabel && <span className="text-[0.6875rem] font-semibold text-emerald-800 dark:text-emerald-300">{g.ageLabel}</span>}
+                    </div>
+                    <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+                {g.rows.map((item) => {
                   if (item.kind === 'daily') {
                     const row = item.row;
                     const recordDateStr = getGrowthRecordDate(row);
@@ -1351,17 +1375,15 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                       row.temperature !== null
                         ? classifyTemperature(row.temperature, getAgeDaysOnDate(recordDateStr, activeProfile.dateOfEvent))
                         : null;
-                    const ageLabel = formatAgeFromBirthDate(activeProfile.dateOfEvent, recordDateStr);
                     return (
                       <li key={item.key} className="px-4 py-3 flex items-start gap-3">
                         <KindTile kind="growth" />
                         <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                           <div className="flex flex-wrap items-baseline gap-x-1.5">
-                            <span className="text-[0.8125rem] font-bold text-stone-900 dark:text-white">{formatDayLabel(recordDateStr)}</span>
+                            <span className="text-[0.8125rem] font-semibold text-stone-900 dark:text-white">Weight</span>
                             {row.time && (
                               <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">{row.time.slice(0, 5)}</span>
                             )}
-                            {ageLabel && <span className="text-[0.6875rem] text-emerald-800 dark:text-emerald-300 font-semibold">{ageLabel}</span>}
                           </div>
                           <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
                             <span className="truncate">{row.name || 'Daily log'}</span>
@@ -1425,7 +1447,6 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                     const vaccine = item.record;
                     const date = vaccine.given_date ?? '';
                     const time = '';
-                    const ageLabel = formatAgeFromBirthDate(activeProfile.dateOfEvent, date);
                     const title = `${vaccine.vaccine ?? 'Vaccine'}${vaccine.dose_label ? ` · ${vaccine.dose_label}` : ''}`;
                     const detail = [vaccine.place, vaccine.batch ? `Batch ${vaccine.batch}` : null, vaccine.name]
                       .filter(Boolean)
@@ -1436,11 +1457,9 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                         <KindTile kind={item.kind} />
                         <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                           <div className="flex flex-wrap items-baseline gap-x-1.5">
-                            <span className="text-[0.8125rem] font-bold text-stone-900 dark:text-white">{formatDayLabel(date)}</span>
+                            <span className="text-[0.8125rem] font-semibold text-stone-900 dark:text-white break-words">{title}</span>
                             {time && <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">{time}</span>}
-                            {ageLabel && <span className="text-[0.6875rem] text-emerald-800 dark:text-emerald-300 font-semibold">{ageLabel}</span>}
                           </div>
-                          <div className="text-xs font-semibold text-stone-800 dark:text-stone-100 break-words">{title}</div>
                           {(detail || item.record.remark) && (
                             <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
                               <span className="min-w-0 break-words">{detail}</span>
@@ -1489,12 +1508,6 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                   }
 
                   const m = item.m;
-                  const exactAge = computeExactAgeFromBirth(activeProfile.dateOfEvent, m.date);
-                  const exactDays = exactAge ? exactAge.totalDays : m.ageInDays ?? m.ageInMonths * DAYS_PER_MONTH;
-                  const ageLabel = formatAdaptiveAgeFromDays(exactDays, {
-                    birthDateStr: activeProfile.dateOfEvent,
-                    recordDateStr: m.date,
-                  });
                   const deleteKey = `baby-m-${m.id}`;
                   const extras = [
                     m.lengthCm ? UnitConverter.formatLength(m.lengthCm, unitSystem) : null,
@@ -1505,13 +1518,9 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                       <KindTile kind="visit" />
                       <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                         <div className="flex flex-wrap items-baseline gap-x-1.5">
-                          <span className="text-[0.8125rem] font-bold text-stone-900 dark:text-white">{formatDayLabel(m.date.slice(0, 10))}</span>
-                          <span className="text-[0.6875rem] text-emerald-800 dark:text-emerald-300 font-semibold">{ageLabel}</span>
+                          <span className="text-[0.8125rem] font-semibold text-stone-900 dark:text-white">{m.pediatricianVisit ? 'Visit' : 'Checkup'}</span>
                         </div>
                         <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
-                          <span className="shrink-0 text-[0.625rem] font-bold text-white dark:text-stone-900 bg-stone-900 dark:bg-stone-100 px-1.5 py-0.5 rounded-full">
-                            {m.pediatricianVisit ? 'Visit' : 'Checkup'}
-                          </span>
                           <span className="truncate">{m.loggedBy || ''}</span>
                           {m.notes && <RemarkTooltipCell remark={m.notes} label="Notes" />}
                         </div>
@@ -1562,7 +1571,11 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                     </li>
                   );
                 })}
-              </ul>
+
+                    </ul>
+                  </section>
+                ))}
+              </div>
             )}
 
             {canExpand && (

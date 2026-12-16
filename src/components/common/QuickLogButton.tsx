@@ -144,7 +144,24 @@ interface QuickLogRowProps {
   onNavigate: (tab: string) => void;
 }
 
-/** A row of quick log buttons (Overview). Same forms as the + button. */
+/** Data kind whose solid colour a quick log tile takes (same tiles as Routine, Nursing and Growth). */
+const ROW_KIND: Partial<Record<QuickLogKind, DataKind>> = {
+  feed: 'feed',
+  meal: 'meal',
+  diaper: 'diaper',
+  sleep: 'sleep',
+  'sleep-past': 'sleep',
+  medicine: 'medicine',
+  latch: 'latch',
+  pump: 'pump',
+  weight: 'growth',
+  temperature: 'growth',
+  visit: 'visit',
+  immunisation: 'immunisation',
+  note: 'note',
+};
+
+/** A row of quick log tiles (Overview), styled like each tab's log tiles. Same forms as the + button. */
 export const QuickLogRow: React.FC<QuickLogRowProps> = ({ kinds, onNavigate }) => {
   const { activeProfile } = useApp();
   const sleepRunning = readTimer(activeProfile?.id) !== null;
@@ -158,7 +175,7 @@ export const QuickLogRow: React.FC<QuickLogRowProps> = ({ kinds, onNavigate }) =
             key={item.kind}
             type="button"
             onClick={() => startQuickLog(item.kind, onNavigate)}
-            className={`min-h-[4rem] rounded-2xl flex flex-col items-center justify-center gap-1 px-1 text-xs font-bold cursor-pointer border border-transparent hover:border-stone-300 dark:hover:border-stone-600 ${item.tone}`}
+            className={`h-[4.5rem] min-w-0 rounded-2xl border flex flex-col items-center justify-center gap-1 px-1 text-sm font-bold shadow-xs transition-opacity hover:opacity-90 cursor-pointer ${DATA_KINDS[ROW_KIND[item.kind] ?? 'note'].solid}`}
           >
             <Icon className="w-5 h-5" />
             <span className="text-center leading-tight">{item.label}</span>
