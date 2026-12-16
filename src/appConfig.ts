@@ -363,14 +363,18 @@ export const APP_CONFIG = {
       endedListDays: 60,
       /** "For how many days" choices; the parent can also pick an end date or "until I stop". */
       dayChoices: [3, 5, 7, 10, 14] as number[],
-      /** Quick choices for "minutes before / after a feed" (0 = right before / after). */
-      feedOffsetChoices: [0, 10, 15, 30, 60] as number[],
+      /** "Relative to a feed": the range slider spans this many minutes before and after the feed. */
+      feedRelativeSpanMinutes: 120,
+      feedRelativeStep: 5,
+      /** Window a new relative course starts with (minutes, negative = before the feed). */
+      feedRelativeDefault: [-30, 0] as [number, number],
       feedTimingLabels: {
         none: 'Not tied to feeds',
-        before: 'Right before a feed',
         with: 'With a feed',
-        after: 'Right after a feed',
-      } as Record<'none' | 'before' | 'with' | 'after', string>,
+        relative: 'Relative to a feed',
+        before: 'Before a feed',
+        after: 'After a feed',
+      } as Record<'none' | 'with' | 'relative' | 'before' | 'after', string>,
     },
   },
 

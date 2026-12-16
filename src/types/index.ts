@@ -693,7 +693,12 @@ export interface HealthRecord {
 }
 
 /** When a course's dose is given relative to a feed. 'none' = not tied to feeds. */
-export type MedicineFeedTiming = 'none' | 'before' | 'with' | 'after';
+/**
+ * When a course's dose is given relative to a feed. 'none' = not tied to feeds; 'relative' = a time
+ * window around the feed (feedOffsetMin to feedOffsetMaxMin, minutes; negative = before the feed).
+ * 'before' / 'after' are older courses (unsigned minutes) and still read the same.
+ */
+export type MedicineFeedTiming = 'none' | 'with' | 'relative' | 'before' | 'after';
 
 /**
  * A registered medicine course for one child (row in `entries`, entry_type 'medicine_course').
@@ -715,8 +720,13 @@ export interface MedicineCourse {
   /** Only when needed (no daily count). */
   asNeeded?: boolean;
   feedTiming: MedicineFeedTiming;
-  /** Minutes before ('before') or after ('after') the feed; empty or 0 = right before / right after. */
+  /**
+   * 'relative': window from `feedOffsetMin` to `feedOffsetMaxMin` minutes, negative = before the
+   * feed starts, positive = after it ends (for example -30 to -15 = 30 to 15 minutes before).
+   * Older 'before' / 'after' courses: unsigned minutes before / after.
+   */
   feedOffsetMin?: number | null;
+  feedOffsetMaxMin?: number | null;
   startDate: string; // YYYY-MM-DD
   /** Last day of the course (inclusive); empty = until stopped. */
   endDate?: string | null;

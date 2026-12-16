@@ -5,6 +5,7 @@ import { useApp } from '../../../context/AppContext';
 import type { MedicineCourse, MedicineFeedTiming } from '../../../types';
 import { SliderNumberField } from '../../common/SliderNumberField';
 import { DoseUnitPicker } from '../../common/DoseUnitPicker';
+import { FeedWindowSlider } from '../../common/FeedWindowSlider';
 import { doseSliderFor } from '../../../lib/doseUnits';
 import { deleteWithUndo, useIsPendingDelete } from '../../../lib/undoStore';
 import {
@@ -12,6 +13,8 @@ import {
   daysBetween,
   describeCourseDay,
   describeFeedTiming,
+  describeWindow,
+  feedWindow,
   describeSchedule,
   formatCourseDose,
   isCourseEnded,
@@ -19,7 +22,7 @@ import {
 } from '../../../lib/medicineCourses';
 
 const COURSE = APP_CONFIG.medicine.courses;
-const FEED_TIMINGS: MedicineFeedTiming[] = ['none', 'before', 'with', 'after'];
+const FEED_TIMINGS: MedicineFeedTiming[] = ['none', 'with', 'relative'];
 
 const inputClass =
   'mt-1 w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-rose-500';
@@ -44,8 +47,8 @@ interface CourseForm {
   times: string[];
   interval: string;
   feedTiming: MedicineFeedTiming;
-  /** Minutes before / after the feed, '' = right before / after. */
-  feedOffset: string;
+  /** 'Relative to a feed' window, signed minutes (negative = before the feed). */
+  window: [number, number];
   startDate: string;
   /** '' = until stopped */
   endDate: string;
@@ -67,7 +70,7 @@ function emptyForm(): CourseForm {
     times: [],
     interval: '',
     feedTiming: 'none',
-    feedOffset: '',
+    window: [...COURSE.feedRelativeDefault] as [number, number],
     startDate: toDateStr(new Date()),
     endDate: '',
     remark: '',
@@ -84,8 +87,12 @@ function formFromCourse(c: MedicineCourse): CourseForm {
     useTimes: Boolean(c.times?.length),
     times: c.times ?? [],
     interval: c.intervalHours ? String(c.intervalHours) : '',
-    feedTiming: c.feedTiming ?? 'none',
-    feedOffset: c.feedOffsetMin ? String(c.feedOffsetMin) : '',
+    // Older "before" / "after" courses open as a window relative to the feed.
+    feedTiming: c.feedTiming === 'before' || c.feedTiming === 'after' ? 'relative' : c.feedTiming ?? 'none',
+    window:
+      c.feedTiming === 'relative' || c.feedTiming === 'before' || c.feedTiming === 'after'
+        ? (feedWindow(c) ?? [...COURSE.feedRelativeDefault])
+        : ([...COURSE.feedRelativeDefault] as [number, number]),
     startDate: c.startDate,
     endDate: c.endDate ?? '',
     remark: c.remark ?? '',
@@ -157,10 +164,8 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
       intervalHours: interval,
       asNeeded,
       feedTiming: form.feedTiming,
-      feedOffsetMin:
-        (form.feedTiming === 'before' || form.feedTiming === 'after') && Number(form.feedOffset) > 0
-          ? Math.round(Number(form.feedOffset))
-          : null,
+      feedOffsetMin: form.feedTiming === 'relative' ? form.window[0] : null,
+      feedOffsetMaxMin: form.feedTiming === 'relative' ? form.window[1] : null,
       startDate: form.startDate,
       endDate: form.endDate || null,
       stoppedAt: form.stoppedAt ?? null,
@@ -433,30 +438,19 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
                   </button>
                 ))}
               </div>
-              {(form.feedTiming === 'before' || form.feedTiming === 'after') && (
+              {form.feedTiming === 'relative' && (
                 <div className="mt-2 space-y-1.5">
-                  <div className="flex flex-wrap gap-1.5">
-                    {COURSE.feedOffsetChoices.map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setForm({ ...form, feedOffset: m ? String(m) : '' })}
-                        className={chipClass((Number(form.feedOffset) || 0) === m)}
-                      >
-                        {m === 0 ? (form.feedTiming === 'before' ? 'Right before' : 'Right after') : `${m} minutes`}
-                      </button>
-                    ))}
-                  </div>
-                  <SliderNumberField
-                    label={form.feedTiming === 'before' ? 'Before the feed' : 'After the feed'}
-                    unit="minutes"
-                    value={form.feedOffset}
-                    onChange={(v) => setForm({ ...form, feedOffset: v })}
-                    range={{ min: 0, max: 120, step: 5 }}
-                    labelClassName="text-stone-600 dark:text-stone-300"
-                    accentClassName="accent-rose-700"
-                    emptyIsZero
+                  <div className="text-sm font-bold text-stone-900 dark:text-white">{describeWindow(form.window)}</div>
+                  <FeedWindowSlider
+                    value={form.window}
+                    onChange={(w) => setForm({ ...form, window: w })}
+                    span={COURSE.feedRelativeSpanMinutes}
+                    step={COURSE.feedRelativeStep}
                   />
+                  <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                    Before counts back from the start of the feed, after counts on from its end. A dose logged with
+                    a feed is saved at the middle of this time.
+                  </p>
                 </div>
               )}
               {form.feedTiming !== 'none' && (
