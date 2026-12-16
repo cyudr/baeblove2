@@ -507,6 +507,7 @@ export const BreastfeedingView: React.FC = () => {
       return {
         hasLast: false,
         nextTimeLabel: breastfeedingSchedule.firstSessionTime,
+        nextDayLabel: null as string | null,
         nextDate: firstDt,
         isDue: false,
         countdownLabel: `Every ${breastfeedingSchedule.intervalHours}h`,
@@ -518,6 +519,7 @@ export const BreastfeedingView: React.FC = () => {
       return {
         hasLast: true,
         nextTimeLabel: '—',
+        nextDayLabel: null as string | null,
         nextDate: null as Date | null,
         isDue: false,
         countdownLabel: `Every ${breastfeedingSchedule.intervalHours}h`,
@@ -532,12 +534,12 @@ export const BreastfeedingView: React.FC = () => {
     const tomorrowDt = new Date();
     tomorrowDt.setDate(tomorrowDt.getDate() + 1);
     const tomorrowStr = `${tomorrowDt.getFullYear()}-${String(tomorrowDt.getMonth() + 1).padStart(2, '0')}-${String(tomorrowDt.getDate()).padStart(2, '0')}`;
+    // "Tomorrow" is spelled out (no "Tmr"); it renders smaller than the time so it still fits.
+    const nextDayLabel = nextDateStr === tomorrowStr ? 'Tomorrow' : null;
     const nextTimeLabel =
-      nextDateStr === todayStr
+      nextDateStr === todayStr || nextDayLabel
         ? nextHHMM
-        : nextDateStr === tomorrowStr
-          ? `Tmr ${nextHHMM}`
-          : `${nextDateStr.slice(5)} ${nextHHMM}`;
+        : `${nextDateStr.slice(5)} ${nextHHMM}`;
 
     const diffMs = nextMs - nowMs;
     const isDue = diffMs <= 0;
@@ -548,6 +550,7 @@ export const BreastfeedingView: React.FC = () => {
     return {
       hasLast: true,
       nextTimeLabel,
+      nextDayLabel,
       nextDate: nextDt,
       isDue,
       countdownLabel,
@@ -1635,6 +1638,9 @@ export const BreastfeedingView: React.FC = () => {
                   nextExpressionStatus.isDue ? 'text-amber-700 dark:text-amber-300' : 'text-sky-900 dark:text-sky-200'
                 }`}
               >
+                {nextExpressionStatus.nextDayLabel && (
+                  <span className="text-base font-bold mr-1.5">{nextExpressionStatus.nextDayLabel}</span>
+                )}
                 {nextExpressionStatus.nextTimeLabel}
               </span>
               <span className="text-xs font-mono text-stone-500 dark:text-stone-400">
@@ -1653,7 +1659,7 @@ export const BreastfeedingView: React.FC = () => {
               aria-label={
                 activeExpressionAlarmTime
                   ? `Expression alarm set for ${activeExpressionAlarmTime}, tap to edit or cancel`
-                  : `Add alarm for next expression at ${nextExpressionStatus.nextTimeLabel}`
+                  : `Add alarm for next expression at ${nextExpressionStatus.nextDayLabel ? `${nextExpressionStatus.nextDayLabel} ` : ''}${nextExpressionStatus.nextTimeLabel}`
               }
               className={`h-12 px-3.5 rounded-2xl border text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
                 activeExpressionAlarmTime
