@@ -7,6 +7,7 @@ import { DATA_KINDS } from '../../../lib/dataKinds';
 import { readTimer } from '../../../lib/sleepTimerStore';
 import { readActivityTimer, type TimedActivityKind } from '../../../lib/activityTimerStore';
 import { useRecordEditIntent } from '../../../lib/recordEditIntent';
+import { useQuickLogIntent } from '../../../lib/quickLogIntent';
 import type { ActivityRecord } from '../../../types';
 import { activityKindOf } from '../../../utils/activitySummary';
 import { SleepCard } from './SleepCard';
@@ -75,6 +76,15 @@ export const ActivityCard: React.FC = () => {
     cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 
+  // Quick log Bath / Activity (+ button): show that sub tab; a running timer opens its Done form.
+  const [stopRequest, setStopRequest] = useState<Record<TimedActivityKind, number>>({ bath: 0, activity: 0 });
+  useQuickLogIntent(['bath', 'activity'], (kind) => {
+    const k = kind as TimedActivityKind;
+    setTab(k);
+    setStopRequest((p) => ({ ...p, [k]: p[k] + 1 }));
+    cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
   const hiddenRunning = runningTabs.filter((t) => t !== tab);
 
   return (
@@ -118,10 +128,10 @@ export const ActivityCard: React.FC = () => {
         <SleepCard embedded onActivate={() => setTab('sleep')} pastRequest={pastRequest.sleep} />
       </div>
       <div hidden={tab !== 'bath'}>
-        <TimedActivityPanel kind="bath" editRequest={editRequest} pastRequest={pastRequest.bath} />
+        <TimedActivityPanel kind="bath" editRequest={editRequest} pastRequest={pastRequest.bath} stopRequest={stopRequest.bath} />
       </div>
       <div hidden={tab !== 'activity'}>
-        <TimedActivityPanel kind="activity" editRequest={editRequest} pastRequest={pastRequest.activity} />
+        <TimedActivityPanel kind="activity" editRequest={editRequest} pastRequest={pastRequest.activity} stopRequest={stopRequest.activity} />
       </div>
     </div>
   );
