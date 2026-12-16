@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuickLogIntent } from '../../lib/quickLogIntent';
-import { CDC_MILESTONES, LEGACY_MILESTONES } from '../../data/milestonesData';
+import { milestoneTitle } from '../../utils/milestoneTitle';
 import { ChevronLeft, ChevronRight, Heart, Pencil, Plus, Sparkles, StickyNote, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { doesNoteMatchProfile } from '../../utils/careInterpreter';
@@ -33,8 +33,6 @@ interface StagesAndMilestonesViewProps {
   onOpenLogModal: () => void;
   onOpenProfileModal?: () => void;
 }
-
-const MILESTONE_BY_ID = new Map([...CDC_MILESTONES, ...LEGACY_MILESTONES].map((m) => [m.id, m]));
 
 interface JournalEntry {
   key: string;
@@ -159,14 +157,13 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
       .filter((c) => Boolean(c.dateAchieved))
       .map((c) => {
         const day = c.dateAchieved.slice(0, 10);
-        const item = MILESTONE_BY_ID.get(c.milestoneId);
         return {
           key: `m-${c.milestoneId}`,
           kind: 'milestone' as const,
           sortTime: Date.parse(`${day}T12:00:00`) || 0,
           dateLabel: day,
           who: c.loggedBy || 'Family',
-          text: c.customTitle || item?.title || 'Milestone',
+          text: milestoneTitle(c) || 'Milestone',
           remark: c.notes,
           stageLabel: stageLabelOnDate(day),
         };

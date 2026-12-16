@@ -10,7 +10,8 @@ import {
   LEGACY_MILESTONES,
 } from '../../data/milestonesData';
 import { ACT_EARLY_POINTS, WELL_CHILD_VISITS } from '../../data/stageGuidance';
-import { SG_BOOKLET_SOURCE, SG_VISION_HEARING_QUESTIONS, sgWindowForMonths } from '../../data/sgChildHealthBooklet';
+import { SG_BOOKLET_SOURCE, SG_DEV_ITEM_ID, SG_VISION_HEARING_QUESTIONS, sgWindowForMonths } from '../../data/sgChildHealthBooklet';
+import { MilestoneRecordEditor } from './MilestoneRecordEditor';
 import { SourceLinks } from './StageGuidanceCard';
 import type { ChildProfile, MilestoneCategory, MilestoneItem } from '../../types';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
@@ -53,6 +54,8 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
   const [sgOpen, setSgOpen] = useState(false);
   const [guideItem, setGuideItem] = useState<MilestoneItem | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  /** Last database error from a tick, untick or delete on this page. */
+  const [saveError, setSaveError] = useState<string | null>(null);
   const chipRowRef = useRef<HTMLDivElement | null>(null);
 
   const bracket = AGE_BRACKETS.find((b) => b.months === bracketMonths) ?? AGE_BRACKETS[0];
@@ -80,11 +83,26 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
     setOpenId(null);
   }, [bracket.months]);
 
-  const handleToggle = (id: string) => {
+  const handleToggle = async (id: string) => {
     if (!activeProfile) return;
     if (!completedById.has(id)) confetti({ particleCount: 45, spread: 55, origin: { y: 0.7 } });
-    toggleMilestone(id);
+    setSaveError(null);
+    const result = await toggleMilestone(id);
+    if (result.error) setSaveError(result.error);
   };
+
+  const handleDelete = async (id: string) => {
+    setPendingDeleteId(null);
+    setSaveError(null);
+    const result = await removeCompletedMilestone(id);
+    if (result.error) setSaveError(result.error);
+  };
+
+  const saveErrorLine = saveError ? (
+    <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-400">
+      Not saved to the database: {saveError}
+    </p>
+  ) : null;
 
   const fallbackProfile: ChildProfile = {
     id: 'browse-baby',
@@ -144,6 +162,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
             {doneCount}/{official.length}
           </span>
         </div>
+        {saveErrorLine}
 
         <div className="flex flex-wrap gap-1.5">
           {CATEGORY_CHIPS.map((c) => (
@@ -173,7 +192,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
                 <div className="flex items-center gap-1 min-h-13">
                   <button
                     type="button"
-                    onClick={() => handleToggle(m.id)}
+                    onClick={() => void handleToggle(m.id)}
                     disabled={!activeProfile}
                     aria-pressed={done}
                     aria-label={`${done ? 'Untick' : 'Tick'} ${m.title}`}
@@ -228,6 +247,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
                     >
                       Full guide <ChevronRight className="w-3.5 h-3.5" />
                     </button>
+                    {record && <MilestoneRecordEditor record={record} />}
                   </div>
                 )}
               </div>
@@ -283,28 +303,72 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
         </button>
         {sgOpen && (
           <div className="pb-4 space-y-3">
+            {saveErrorLine}
             {sgAreas.map((area) => (
               <div key={area} className="space-y-1">
                 <h4 className="text-[0.6875rem] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">{area}</h4>
                 <ul className="divide-y divide-stone-100 dark:divide-stone-800">
                   {sgWindow.items
                     .filter((i) => i.area === area)
-                    .map((i) => (
-                      <li key={i.label} className="py-1.5 flex items-start justify-between gap-3">
-                        <span className="min-w-0">
-                          <span className="block text-[0.8125rem] font-semibold text-stone-900 dark:text-white">{i.label}</span>
-                          <span className="block text-xs leading-relaxed text-stone-600 dark:text-stone-300">{i.detail}</span>
-                        </span>
-                        <span className="shrink-0 text-right text-[0.6875rem] font-mono font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
-                          {i.age90} mo
-                        </span>
-                      </li>
-                    ))}
+                    .map((i) => {
+                      const sgId = SG_DEV_ITEM_ID.get(i) ?? `sg-${i.label}`;
+                      const record = completedById.get(sgId);
+                      const isOpen = openId === sgId;
+                      return (
+                        <li key={i.label} className="py-1">
+                          <div className="flex items-start gap-1">
+                            <button
+                              type="button"
+                              onClick={() => void handleToggle(sgId)}
+                              disabled={!activeProfile}
+                              aria-pressed={Boolean(record)}
+                              aria-label={`${record ? 'Untick' : 'Tick'} ${i.label}`}
+                              className="w-11 h-11 -ml-2 shrink-0 flex items-center justify-center cursor-pointer disabled:cursor-default"
+                            >
+                              <span
+                                className={`w-6 h-6 rounded-lg flex items-center justify-center ${
+                                  record ? 'bg-emerald-600 text-white' : 'border-2 border-stone-300 dark:border-stone-600 text-transparent'
+                                }`}
+                              >
+                                <Check className="w-4 h-4 stroke-[3]" />
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => record && setOpenId(isOpen ? null : sgId)}
+                              aria-expanded={record ? isOpen : undefined}
+                              className={`flex-1 min-w-0 min-h-11 py-1.5 flex items-start justify-between gap-3 text-left ${record ? 'cursor-pointer' : 'cursor-default'}`}
+                            >
+                              <span className="min-w-0">
+                                <span className={`block text-[0.8125rem] font-semibold ${record ? 'text-stone-500 dark:text-stone-400' : 'text-stone-900 dark:text-white'}`}>
+                                  {i.label}
+                                </span>
+                                <span className="block text-xs leading-relaxed text-stone-600 dark:text-stone-300">{i.detail}</span>
+                                {record && (
+                                  <span className="block text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                                    Ticked {record.dateAchieved.slice(0, 10)}
+                                    {record.loggedBy ? ` by ${record.loggedBy}` : ''} · tap to change
+                                  </span>
+                                )}
+                              </span>
+                              <span className="shrink-0 text-right text-[0.6875rem] font-mono font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                                {i.age90} mo
+                              </span>
+                            </button>
+                          </div>
+                          {record && isOpen && (
+                            <div className="pl-9 pb-2">
+                              <MilestoneRecordEditor record={record} />
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
                 </ul>
               </div>
             ))}
             <p className="text-[0.6875rem] leading-relaxed text-stone-500 dark:text-stone-400">
-              The number on the right is the age in months by which 90% of Singapore children reach that skill. If your child has not reached a skill by then, talk to your doctor.
+              Tick a skill when your child does it; the date is saved and shows in the Journal. The number on the right is the age in months by which 90% of Singapore children reach that skill. If your child has not reached a skill by then, talk to your doctor.
             </p>
             <SourceLinks links={sgLink} />
           </div>
@@ -317,39 +381,53 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
           <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white pb-1">
             Family milestones ({customMilestones.length})
           </h3>
-          {customMilestones.map((m, i) => (
-            <div
-              key={m.milestoneId}
-              className={`flex items-start justify-between gap-2 py-2 ${i > 0 ? 'border-t border-stone-100 dark:border-stone-800' : ''}`}
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-stone-900 dark:text-white break-words">{m.customTitle}</p>
-                <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">{m.dateAchieved}</p>
-                {m.notes && <p className="text-xs text-stone-600 dark:text-stone-300 mt-0.5 break-words">{m.notes}</p>}
+          {customMilestones.map((m, i) => {
+            const isOpen = openId === m.milestoneId;
+            return (
+              <div key={m.milestoneId} className={i > 0 ? 'border-t border-stone-100 dark:border-stone-800' : ''}>
+                <div className="flex items-start justify-between gap-2 py-2">
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(isOpen ? null : m.milestoneId)}
+                    aria-expanded={isOpen}
+                    className="min-w-0 flex-1 text-left cursor-pointer"
+                  >
+                    <span className="block text-sm font-semibold text-stone-900 dark:text-white break-words">{m.customTitle}</span>
+                    <span className="block text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                      {m.dateAchieved.slice(0, 10)}
+                      {m.loggedBy ? ` · ${m.loggedBy}` : ''} · tap to change
+                    </span>
+                    {m.notes && !isOpen && (
+                      <span className="block text-xs text-stone-600 dark:text-stone-300 mt-0.5 break-words">{m.notes}</span>
+                    )}
+                  </button>
+                  {pendingDeleteId === m.milestoneId ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(m.milestoneId)}
+                      className="h-8 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[0.6875rem] font-bold shrink-0 cursor-pointer"
+                    >
+                      Confirm
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setPendingDeleteId(m.milestoneId)}
+                      aria-label={`Delete ${m.customTitle ?? 'milestone'}`}
+                      className="w-8 h-8 rounded-lg flex items-center justify-center text-stone-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+                {isOpen && (
+                  <div className="pb-3">
+                    <MilestoneRecordEditor record={m} />
+                  </div>
+                )}
               </div>
-              {pendingDeleteId === m.milestoneId ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    removeCompletedMilestone(m.milestoneId);
-                    setPendingDeleteId(null);
-                  }}
-                  className="h-8 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[0.6875rem] font-bold shrink-0 cursor-pointer"
-                >
-                  Confirm
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setPendingDeleteId(m.milestoneId)}
-                  aria-label={`Delete ${m.customTitle ?? 'milestone'}`}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-stone-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </section>
       )}
 

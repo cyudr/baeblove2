@@ -121,10 +121,13 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
   const [openRow, setOpenRow] = useState<number | null>(null);
   const [popupType, setPopupType] = useState<PopupCardType | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  /** Last database error from a milestone tick or "Mark as tried" on this stage. */
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     setOpenRow(null);
     setPendingDeleteId(null);
+    setSaveError(null);
   }, [stop.key]);
 
   // ---- Stage content -------------------------------------------------------
@@ -214,10 +217,12 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
   /** Age (days) the sourced guidance is for: today's age on the current stage, else the stage's start. */
   const guidanceDay = relation === 0 && ageDays !== null ? ageDays : stop.startDay;
 
-  const handleToggle = (id: string) => {
+  const handleToggle = async (id: string) => {
     if (!activeProfile) return;
     if (!doneIds.has(id)) confetti({ particleCount: 45, spread: 55, origin: { y: 0.7 } });
-    toggleMilestone(id);
+    setSaveError(null);
+    const result = await toggleMilestone(id);
+    if (result.error) setSaveError(result.error);
   };
 
   // ---- Recipes ---------------------------------------------------------------
@@ -240,16 +245,18 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
   /** Logs the recipe as a meal now; it can be edited in Routine, Meals. */
   const markRecipeTried = async (recipeId: string, title: string) => {
     setMarkingRecipe(recipeId);
+    setSaveError(null);
     const at = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const key = title.trim().toLowerCase();
-    await meals.add({
+    const result = await meals.add({
       date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,
       time: `${pad(at.getHours())}:${pad(at.getMinutes())}`,
       food: title,
       first_time: !meals.activeRecords.some((m) => (m.food ?? '').trim().toLowerCase() === key),
       recipe_id: recipeId,
     });
+    if (result.error) setSaveError(result.error);
     setMarkingRecipe(null);
   };
   const showRecipes = isFetal || (months >= 5.4 && recipes.length > 0);
@@ -324,6 +331,12 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
           <p className="text-xs text-stone-300">{nextLine}</p>
         </div>
       </section>
+
+      {saveError && (
+        <p role="alert" className="px-1 text-xs font-semibold text-rose-700 dark:text-rose-400">
+          Not saved to the database: {saveError}
+        </p>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
         {/* This week: one card, each topic and checkup once (baby) */}
@@ -427,7 +440,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
                     <button
                       key={m.id}
                       type="button"
-                      onClick={() => handleToggle(m.id)}
+                      onClick={() => void handleToggle(m.id)}
                       disabled={!activeProfile}
                       aria-pressed={done}
                       className="w-full min-h-11 py-1 flex items-center gap-3 text-left cursor-pointer disabled:cursor-default"

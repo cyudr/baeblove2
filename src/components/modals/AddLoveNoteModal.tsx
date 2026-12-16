@@ -25,6 +25,8 @@ export const AddLoveNoteModal: React.FC<AddLoveNoteModalProps> = ({
   const [stageLabel, setStageLabel] = useState(defaultStageLabel);
   const [selectedEmoji, setSelectedEmoji] = useState<string>(APP_CONFIG.ui.loveNotes.defaultEmoji);
   const [content, setContent] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // The modal stays mounted, so pick up the stage it was opened for each time it opens.
   useEffect(() => {
@@ -33,17 +35,24 @@ export const AddLoveNoteModal: React.FC<AddLoveNoteModalProps> = ({
 
   if (!isOpen || !activeProfile) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!content.trim() || !author.trim()) return;
+    if (!content.trim() || !author.trim() || saving) return;
 
-    addLoveNote({
+    setSaving(true);
+    setError(null);
+    const result = await addLoveNote({
       date: getLocalTodayDateStr(),
       stageLabel: stageLabel.trim(),
       author: author.trim(),
       emoji: selectedEmoji,
       content: content.trim(),
     });
+    setSaving(false);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
 
     confetti({
       particleCount: 50,
@@ -135,6 +144,12 @@ export const AddLoveNoteModal: React.FC<AddLoveNoteModalProps> = ({
             ></textarea>
           </div>
 
+          {error && (
+            <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-400">
+              Not saved to the database: {error}
+            </p>
+          )}
+
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-stone-100 dark:border-stone-800">
             <button
               type="button"
@@ -145,10 +160,11 @@ export const AddLoveNoteModal: React.FC<AddLoveNoteModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-semibold text-white bg-amber-800 hover:bg-amber-900 dark:bg-amber-700 dark:hover:bg-amber-600 rounded-xl shadow-xs flex items-center gap-1.5 transition-colors"
+              disabled={saving}
+              className="disabled:opacity-60 px-4 py-2 text-xs font-semibold text-white bg-amber-800 hover:bg-amber-900 dark:bg-amber-700 dark:hover:bg-amber-600 rounded-xl shadow-xs flex items-center gap-1.5 transition-colors"
             >
               <Heart className="w-3.5 h-3.5 fill-white" />
-              <span>Save to Keepsake Capsule</span>
+              <span>{saving ? 'Saving…' : 'Save to Keepsake Capsule'}</span>
             </button>
           </div>
         </form>

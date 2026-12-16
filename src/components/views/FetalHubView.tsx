@@ -71,6 +71,7 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
   const [kickCount, setKickCount] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [kickNotes, setKickNotes] = useState('');
+  const [kickSaveError, setKickSaveError] = useState<string | null>(null);
 
   // Popup modal state for pointer details
   const [popupType, setPopupType] = useState<PopupCardType | null>(null);
@@ -118,14 +119,15 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
         origin: { y: 0.6 },
       });
       // Save session
-      addKickSession({
+      setKickSaveError(null);
+      void addKickSession({
         date: getLocalTodayDateStr(),
         startTime: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
         durationSeconds: elapsedSeconds,
         kicksCount: kickTarget,
         targetReached: true,
         notes: kickNotes || `Target of ${kickTarget} kicks reached successfully.`,
-      });
+      }).then((result) => setKickSaveError(result.error ?? null));
     }
   };
 
@@ -516,6 +518,12 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
               : `${10 - kickCount} kicks remaining to reach target of 10`}
           </span>
         </div>
+
+        {kickSaveError && (
+          <p role="alert" className="mt-3 text-xs font-semibold text-rose-700 dark:text-rose-400">
+            This session was not saved to the database: {kickSaveError}
+          </p>
+        )}
 
         {/* Kick Session History Table */}
         {activeKickSessions.length > 0 && (
