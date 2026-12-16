@@ -1383,6 +1383,74 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       {/* Sleep: timer, today's total, awake for, latest sleeps */}
       <SleepCard />
 
+      {/* Milk intake: today's total against the target, tomorrow's forecast, weight basis and formula controls */}
+      {feeding.milk && (
+        <RoutineSummaryAndChartsGrid
+          part="milk"
+          records={feedCalcRecords}
+          routineInsights={routineInsights}
+          profile={activeProfile}
+          growthRecords={profileGrowthRecords}
+          babyMeasurements={activeBabyMeasurements}
+          feedsPerDay={milkFormulaConfig.feedsPerDay}
+          nextFeedRecommendation={nextFeedRecommendation}
+          feedParts={{ milk: feeding.milk, meal: feeding.meal }}
+          milkSuggestionSlot={
+            activeProfile?.type !== 'fetal' ? (
+              <div className="flex items-start justify-between gap-2 mt-2">
+                <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 min-w-0 flex-1">
+                  <span className="block">
+                    Weight basis
+                    {currentWeightKg !== null &&
+                      (currentWeightInfo.date ? (
+                        <span className="text-stone-400 dark:text-stone-500"> ({formatDateWords(currentWeightInfo.date)})</span>
+                      ) : currentWeightInfo.sourceLabel ? (
+                        <span className="text-stone-400 dark:text-stone-500"> ({currentWeightInfo.sourceLabel})</span>
+                      ) : null)}
+                  </span>
+                  {currentWeightKg !== null ? (
+                    <>
+                      <span className="block mt-0.5">
+                        Measured:{' '}
+                        <strong className="font-mono text-stone-800 dark:text-stone-200">
+                          {UnitConverter.formatKgValue(currentWeightInfo.rawWeightKg ?? currentWeightKg)} kg
+                        </strong>
+                      </span>
+                      {currentWeightInfo.smoothingLabel && (
+                        <span className="block text-[0.625rem] font-mono font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
+                          {currentWeightInfo.smoothingLabel}: {currentWeightKg.toFixed(2)} kg
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span className="block mt-0.5">No current weight logged yet</span>
+                  )}
+                </p>
+                <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsMilkPrepModalOpen(true)}
+                    className="px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Beaker className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                    <span>Info</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsFormulaModalOpen(true)}
+                    className="px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>Formula</span>
+                  </button>
+                </div>
+              </div>
+            ) : undefined
+          }
+        />
+      )}
+
       {/* Meals: solids log, foods tried, allergens and reactions */}
       {feeding.meal && <MealsCard />}
 
@@ -1689,8 +1757,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         </div>
       )}
 
-      {/* Analytics & Interactive Daily / Weekly / Monthly Box Plot Charts
-          (the Milk Intake card here also holds the former Milk Intake Suggestion controls) */}
+      {/* Rhythms: day timeline and Daily / Weekly / Monthly charts (the Milk intake card sits under the sleep timer) */}
       <RoutineSummaryAndChartsGrid
         records={feedCalcRecords}
         routineInsights={routineInsights}
@@ -1716,59 +1783,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         mealsSlot={mealsOffered ? <MealsTrend meals={meals.activeRecords} /> : undefined}
         feedParts={{ milk: feeding.milk, meal: feeding.meal }}
         medicineSlot={activeProfile?.type !== 'fetal' ? <MedicineTrend medicine={health.activeRecords} /> : undefined}
-        milkSuggestionSlot={
-          activeProfile?.type !== 'fetal' ? (
-            <div className="flex items-start justify-between gap-2 mt-2">
-              <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 min-w-0 flex-1">
-                <span className="block">
-                  Weight basis
-                  {currentWeightKg !== null &&
-                    (currentWeightInfo.date ? (
-                      <span className="text-stone-400 dark:text-stone-500"> ({formatDateWords(currentWeightInfo.date)})</span>
-                    ) : currentWeightInfo.sourceLabel ? (
-                      <span className="text-stone-400 dark:text-stone-500"> ({currentWeightInfo.sourceLabel})</span>
-                    ) : null)}
-                </span>
-                {currentWeightKg !== null ? (
-                  <>
-                    <span className="block mt-0.5">
-                      Measured:{' '}
-                      <strong className="font-mono text-stone-800 dark:text-stone-200">
-                        {UnitConverter.formatKgValue(currentWeightInfo.rawWeightKg ?? currentWeightKg)} kg
-                      </strong>
-                    </span>
-                    {currentWeightInfo.smoothingLabel && (
-                      <span className="block text-[0.625rem] font-mono font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
-                        {currentWeightInfo.smoothingLabel}: {currentWeightKg.toFixed(2)} kg
-                      </span>
-                    )}
-                  </>
-                ) : (
-                  <span className="block mt-0.5">No current weight logged yet</span>
-                )}
-              </p>
-              <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsMilkPrepModalOpen(true)}
-                  className="px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Beaker className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                  <span>Info</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIsFormulaModalOpen(true)}
-                  className="px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>Formula</span>
-                </button>
-              </div>
-            </div>
-          ) : undefined
-        }
+        part="rhythms"
       />
 
       {/* Records: milk feeds, meals, diapers, sleep and medicine in one list with the kind toggle */}

@@ -116,7 +116,9 @@ const FeedStrip: React.FC<{
   bucket: DailyRoutineBucket;
   nowMin: number | null;
   nextMin: number | null;
-}> = ({ bucket, nowMin, nextMin }) => {
+  /** Clock time of the projected next feed, labelled under its dashed marker. */
+  nextTime?: string | null;
+}> = ({ bucket, nowMin, nextMin, nextTime }) => {
   const [ref, W] = useElementWidth<HTMLDivElement>(320);
   const feeds = bucket.feedEntries
     .map((f) => ({ ...f, min: parseClockMinutes(f.time) }))
@@ -135,7 +137,10 @@ const FeedStrip: React.FC<{
   const LABEL_ROW_H = 11;
   const labelW = (t: string) => t.length * LABEL_FONT * 0.6;
   const rowEnds: number[] = [];
-  const feedLabels = [...feeds, ...breastfeeds]
+  // The projected next feed gets a label too, in the marker's colour.
+  const projected =
+    nextMin !== null && nextTime ? [{ sortKey: 'next-feed', time: nextTime, min: nextMin, projected: true }] : [];
+  const feedLabels = [...feeds.map((f) => ({ ...f, projected: false })), ...breastfeeds.map((b) => ({ ...b, projected: false })), ...projected]
     .sort((a, b) => a.min - b.min)
     .map((f) => {
       const w = labelW(f.time);
@@ -147,7 +152,7 @@ const FeedStrip: React.FC<{
         rowEnds.push(0);
       }
       rowEnds[row] = cx + w / 2;
-      return { key: f.sortKey, time: f.time, cx, row };
+      return { key: f.sortKey, time: f.time, cx, row, projected: f.projected };
     });
   const labelRows = rowEnds.length;
   const axisY = 70 + labelRows * LABEL_ROW_H;
@@ -198,8 +203,9 @@ const FeedStrip: React.FC<{
           fontSize={LABEL_FONT}
           fontWeight="600"
           textAnchor="middle"
-          className="fill-black dark:fill-white font-mono"
+          className={`font-mono ${l.projected ? 'fill-emerald-600 dark:fill-emerald-400' : 'fill-black dark:fill-white'}`}
         >
+          {l.projected && <title>{`Next feed expected around ${l.time}`}</title>}
           {l.time}
         </text>
       ))}
@@ -453,7 +459,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
             >
               {bucket.feedEntries.length > 0 || bucket.breastfeedEntries.length > 0 || nowMin !== null ? (
                 <>
-                  <FeedStrip bucket={bucket} nowMin={nowMin} nextMin={nextMin} />
+                  <FeedStrip bucket={bucket} nowMin={nowMin} nextMin={nextMin} nextTime={p.nextFeed?.recommendedTime ?? null} />
                   <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-stone-500 dark:text-stone-400">
                     <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500" />Mostly EBM</span>
                     <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-500" />Mostly formula</span>
