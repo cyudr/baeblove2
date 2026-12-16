@@ -336,7 +336,9 @@ export const APP_CONFIG = {
   },
 
   medicine: {
-    doseUnits: ['mL', 'mg', 'drops'] as string[],
+    doseUnits: ['mL', 'µL', 'mg', 'drops', 'tablets'] as string[],
+    /** Unit shown after a dose of exactly 1. */
+    singularUnits: { drops: 'drop', tablets: 'tablet' } as Record<string, string>,
     /** Choices for "wait before the next dose" (hours). The parent picks from the label or doctor. */
     intervalHourChoices: [4, 6, 8, 12, 24] as number[],
     /** A medicine stays in the "next dose" list this long after its last dose. */
@@ -346,8 +348,12 @@ export const APP_CONFIG = {
     doseSlider: {
       mL: { min: 0, max: 10, step: 0.1, buttonStep: 0.5 },
       mg: { min: 0, max: 500, step: 5 },
+      'µL': { min: 0, max: 1000, step: 10 },
       drops: { min: 0, max: 20, step: 1 },
+      tablets: { min: 0, max: 4, step: 0.25 },
     } as Record<string, { min: number; max: number; step: number; buttonStep?: number }>,
+    /** Dose slider for a unit typed under "Others". */
+    doseSliderOther: { min: 0, max: 20, step: 0.5 },
     /** Registered courses (Medicine card → Courses). */
     courses: {
       timesPerDayMax: 12,
@@ -357,6 +363,8 @@ export const APP_CONFIG = {
       endedListDays: 60,
       /** "For how many days" choices; the parent can also pick an end date or "until I stop". */
       dayChoices: [3, 5, 7, 10, 14] as number[],
+      /** Quick choices for "minutes before / after a feed" (0 = right before / after). */
+      feedOffsetChoices: [0, 10, 15, 30, 60] as number[],
       feedTimingLabels: {
         none: 'Not tied to feeds',
         before: 'Right before a feed',

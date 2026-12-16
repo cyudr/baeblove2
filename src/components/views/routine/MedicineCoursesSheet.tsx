@@ -4,11 +4,14 @@ import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import type { MedicineCourse, MedicineFeedTiming } from '../../../types';
 import { SliderNumberField } from '../../common/SliderNumberField';
+import { DoseUnitPicker } from '../../common/DoseUnitPicker';
+import { doseSliderFor } from '../../../lib/doseUnits';
 import { deleteWithUndo, useIsPendingDelete } from '../../../lib/undoStore';
 import {
   addDays,
   daysBetween,
   describeCourseDay,
+  describeFeedTiming,
   describeSchedule,
   formatCourseDose,
   isCourseEnded,
@@ -41,6 +44,8 @@ interface CourseForm {
   times: string[];
   interval: string;
   feedTiming: MedicineFeedTiming;
+  /** Minutes before / after the feed, '' = right before / after. */
+  feedOffset: string;
   startDate: string;
   /** '' = until stopped */
   endDate: string;
@@ -62,6 +67,7 @@ function emptyForm(): CourseForm {
     times: [],
     interval: '',
     feedTiming: 'none',
+    feedOffset: '',
     startDate: toDateStr(new Date()),
     endDate: '',
     remark: '',
@@ -79,6 +85,7 @@ function formFromCourse(c: MedicineCourse): CourseForm {
     times: c.times ?? [],
     interval: c.intervalHours ? String(c.intervalHours) : '',
     feedTiming: c.feedTiming ?? 'none',
+    feedOffset: c.feedOffsetMin ? String(c.feedOffsetMin) : '',
     startDate: c.startDate,
     endDate: c.endDate ?? '',
     remark: c.remark ?? '',
@@ -131,6 +138,7 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
     if (dose !== null && (!Number.isFinite(dose) || dose <= 0)) {
       return setError('The dose must be a number above 0, or leave it empty.');
     }
+    if (dose !== null && !form.unit.trim()) return setError('Type the unit under Others, or pick one.');
     const asNeeded = form.timesPerDay === '';
     const timesPerDay = asNeeded ? 1 : Number(form.timesPerDay);
     const times = !asNeeded && form.useTimes ? form.times.slice(0, timesPerDay).filter(Boolean).sort() : [];
@@ -143,12 +151,16 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
       id: form.id,
       medicine,
       dose,
-      doseUnit: dose !== null ? form.unit : null,
+      doseUnit: dose !== null ? form.unit.trim() || null : null,
       timesPerDay,
       times,
       intervalHours: interval,
       asNeeded,
       feedTiming: form.feedTiming,
+      feedOffsetMin:
+        (form.feedTiming === 'before' || form.feedTiming === 'after') && Number(form.feedOffset) > 0
+          ? Math.round(Number(form.feedOffset))
+          : null,
       startDate: form.startDate,
       endDate: form.endDate || null,
       stoppedAt: form.stoppedAt ?? null,
@@ -177,7 +189,7 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
   };
 
   const endChoice = (days: number) => addDays(form?.startDate || today, days - 1);
-  const slider = APP_CONFIG.medicine.doseSlider[form?.unit ?? 'mL'] ?? APP_CONFIG.medicine.doseSlider.mL;
+  const slider = doseSliderFor(form?.unit ?? 'mL');
 
   const courseRow = (c: MedicineCourse, isEnded: boolean) => (
     <li
@@ -192,7 +204,7 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
           </div>
           <div className="text-[0.6875rem] text-stone-600 dark:text-stone-300">{describeSchedule(c)}</div>
           {c.feedTiming !== 'none' && (
-            <div className="text-[0.6875rem] text-stone-600 dark:text-stone-300">{COURSE.feedTimingLabels[c.feedTiming]}</div>
+            <div className="text-[0.6875rem] text-stone-600 dark:text-stone-300">{describeFeedTiming(c)}</div>
           )}
           <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
             {isEnded
@@ -326,16 +338,7 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
               )}
             </div>
 
-            <div>
-              <div className={`${labelClass} mb-1`}>Unit</div>
-              <div className="flex flex-wrap gap-1.5">
-                {APP_CONFIG.medicine.doseUnits.map((u) => (
-                  <button key={u} type="button" onClick={() => setForm({ ...form, unit: u })} className={chipClass(form.unit === u)}>
-                    {u}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <DoseUnitPicker value={form.unit} onChange={(unit) => setForm({ ...form, unit })} />
             <SliderNumberField
               label="Dose each time"
               unit={form.unit}
@@ -430,6 +433,32 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
                   </button>
                 ))}
               </div>
+              {(form.feedTiming === 'before' || form.feedTiming === 'after') && (
+                <div className="mt-2 space-y-1.5">
+                  <div className="flex flex-wrap gap-1.5">
+                    {COURSE.feedOffsetChoices.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setForm({ ...form, feedOffset: m ? String(m) : '' })}
+                        className={chipClass((Number(form.feedOffset) || 0) === m)}
+                      >
+                        {m === 0 ? (form.feedTiming === 'before' ? 'Right before' : 'Right after') : `${m} minutes`}
+                      </button>
+                    ))}
+                  </div>
+                  <SliderNumberField
+                    label={form.feedTiming === 'before' ? 'Before the feed' : 'After the feed'}
+                    unit="minutes"
+                    value={form.feedOffset}
+                    onChange={(v) => setForm({ ...form, feedOffset: v })}
+                    range={{ min: 0, max: 120, step: 5 }}
+                    labelClassName="text-stone-600 dark:text-stone-300"
+                    accentClassName="accent-rose-700"
+                    emptyIsZero
+                  />
+                </div>
+              )}
               {form.feedTiming !== 'none' && (
                 <p className="mt-1.5 text-[0.6875rem] text-stone-500 dark:text-stone-400">
                   The feed form shows this medicine when a dose is due, so you can log both together.

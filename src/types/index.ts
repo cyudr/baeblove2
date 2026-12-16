@@ -715,6 +715,8 @@ export interface MedicineCourse {
   /** Only when needed (no daily count). */
   asNeeded?: boolean;
   feedTiming: MedicineFeedTiming;
+  /** Minutes before ('before') or after ('after') the feed; empty or 0 = right before / right after. */
+  feedOffsetMin?: number | null;
   startDate: string; // YYYY-MM-DD
   /** Last day of the course (inclusive); empty = until stopped. */
   endDate?: string | null;
