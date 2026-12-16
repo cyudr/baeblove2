@@ -5,9 +5,10 @@ import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
 import { EditAuthModal } from '../../modals/EditAuthModal';
 import type { MealRecord } from '../../../types';
-import { useQuickLogIntent } from '../../../lib/quickLogIntent';
+import { requestQuickLog } from '../../../lib/quickLogIntent';
 import { getProfileAgeDays } from '../../../utils/stageTimeline';
-import { foodKey, hasReaction, summariseMeals } from '../../../utils/mealSummary';
+import { hasReaction, summariseMeals } from '../../../utils/mealSummary';
+import { MealFields, mealDraftToPayload } from './MealFields';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const toDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -110,14 +111,6 @@ export const MealsCard: React.FC = () => {
     });
   };
 
-  /** A food is new when no other saved meal has it. */
-  const isNewFood = (food: string, editingId: number | null) => {
-    const key = foodKey(food);
-    if (!key) return false;
-    return !meals.activeRecords.some((r) => r.id !== editingId && foodKey(r.food) === key);
-  };
-  const formFirstTime = form ? form.firstTime ?? isNewFood(form.food, form.editingId) : false;
-
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form) return;
@@ -135,11 +128,7 @@ export const MealsCard: React.FC = () => {
     const payload: Partial<MealRecord> = {
       date: form.date,
       time: form.time,
-      food,
-      amount: form.amount || null,
-      first_time: formFirstTime,
-      allergen: form.allergen || null,
-      reaction: form.reaction || null,
+      ...mealDraftToPayload(form, meals.activeRecords, form.editingId),
       name: form.caregiver || null,
       remark: form.remark.trim() || null,
     };
@@ -166,10 +155,6 @@ export const MealsCard: React.FC = () => {
     setForm(null);
   };
 
-  useQuickLogIntent(['meal'], () => {
-    cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    openNew();
-  });
 
   // Pregnancy profiles have no meals card.
   if (activeProfile?.type === 'fetal') return null;
@@ -189,7 +174,7 @@ export const MealsCard: React.FC = () => {
         </div>
         <button
           type="button"
-          onClick={openNew}
+          onClick={() => requestQuickLog('meal')}
           disabled={!profileId}
           className="min-h-9 px-3 rounded-full text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 flex items-center gap-1 cursor-pointer disabled:opacity-50"
         >
@@ -350,57 +335,13 @@ export const MealsCard: React.FC = () => {
               </button>
             </div>
 
-            <div>
-              <label className={`${labelClass} block`}>
-                Food
-                <input
-                  type="text"
-                  value={form.food}
-                  onChange={(e) => setForm({ ...form, food: e.target.value })}
-                  placeholder="What was eaten"
-                  className={inputClass}
-                />
-              </label>
-              {summary.tried.length > 0 && (
-                <div className="mt-1.5 flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                  {summary.tried.slice(0, 8).map((t) => (
-                    <button
-                      key={t.key}
-                      type="button"
-                      onClick={() => setForm({ ...form, food: t.food, allergen: t.allergen ?? form.allergen })}
-                      className={`shrink-0 ${chipClass(foodKey(form.food) === t.key)}`}
-                    >
-                      {t.food}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <label className="mt-2 min-h-10 flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-200 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={formFirstTime}
-                  onChange={(e) => setForm({ ...form, firstTime: e.target.checked })}
-                  className="w-5 h-5 accent-emerald-700"
-                />
-                First time trying this food
-              </label>
-            </div>
-
-            <div>
-              <div className={`${labelClass} mb-1`}>Amount</div>
-              <div className="flex flex-wrap gap-1.5">
-                {APP_CONFIG.meals.amounts.map((a) => (
-                  <button
-                    key={a}
-                    type="button"
-                    onClick={() => setForm({ ...form, amount: form.amount === a ? '' : a })}
-                    className={chipClass(form.amount === a)}
-                  >
-                    {a}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <MealFields
+              draft={form}
+              onChange={(draft) => setForm({ ...form, ...draft })}
+              records={meals.activeRecords}
+              tried={summary.tried}
+              editingId={form.editingId}
+            />
 
             <div className="grid grid-cols-2 gap-2">
               <label className={labelClass}>
@@ -421,50 +362,6 @@ export const MealsCard: React.FC = () => {
                   className={inputClass}
                 />
               </label>
-            </div>
-
-            <div>
-              <div className={`${labelClass} mb-1`}>Contains a common allergen (optional)</div>
-              <div className="flex flex-wrap gap-1.5">
-                {APP_CONFIG.meals.allergens.map((a) => (
-                  <button
-                    key={a}
-                    type="button"
-                    onClick={() => setForm({ ...form, allergen: form.allergen === a ? '' : a })}
-                    className={chipClass(form.allergen === a)}
-                  >
-                    {a}
-                  </button>
-                ))}
-              </div>
-              {form.allergen && (
-                <p className="mt-1.5 text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                  Introduce these foods one at a time, so a reaction is easy to spot. A reaction usually starts
-                  within minutes, but can take up to 2 hours. <SourceLink />
-                </p>
-              )}
-            </div>
-
-            <div>
-              <div className={`${labelClass} mb-1`}>Reaction</div>
-              <div className="flex flex-wrap gap-1.5">
-                {APP_CONFIG.meals.reactions.map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => setForm({ ...form, reaction: form.reaction === r ? '' : r })}
-                    className={chipClass(form.reaction === r, r === APP_CONFIG.meals.noReaction ? 'emerald' : 'rose')}
-                  >
-                    {r}
-                  </button>
-                ))}
-              </div>
-              {form.reaction && form.reaction !== APP_CONFIG.meals.noReaction && (
-                <p className="mt-1.5 px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-900 dark:text-rose-100">
-                  Breathing problems or a swollen throat or tongue are a medical emergency: call 995 now. For
-                  any other reaction, stop the food and talk to your doctor. <SourceLink />
-                </p>
-              )}
             </div>
 
             <div>

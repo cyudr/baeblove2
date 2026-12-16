@@ -43,7 +43,12 @@ import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { SleepCard } from './routine/SleepCard';
 import { MealsCard } from './routine/MealsCard';
-import { useQuickLogIntent } from '../../lib/quickLogIntent';
+import { requestQuickLog, useQuickLogIntent } from '../../lib/quickLogIntent';
+import { KindToggle } from '../common/KindToggle';
+import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
+import { MealFields, emptyMealDraft, mealDraftToPayload, type MealDraft } from './routine/MealFields';
+import { summariseMeals } from '../../utils/mealSummary';
+import { getProfileAgeDays } from '../../utils/stageTimeline';
 import { RoutineSummaryAndChartsGrid } from '../charts/RoutineTrendCharts';
 import type { RoutineRecord } from '../../types';
 import {
@@ -81,18 +86,12 @@ import {
 
 const DIAPER_PRESETS = APP_CONFIG.diaper.presets;
 
-type LogSheetMode = 'feed' | 'diaper' | 'both';
+/** Which routine sections the log sheet shows. 'meal' = neither milk nor diaper, a meal only. */
+type LogSheetMode = 'feed' | 'diaper' | 'both' | 'meal';
 type HistoryFilter = 'all' | 'feed' | 'diaper';
 
-const QUICK_LOG_BUTTONS: Array<{ mode: LogSheetMode; label: string; className: string }> = [
-  { mode: 'feed', label: 'Feed', className: 'bg-emerald-700 hover:bg-emerald-800' },
-  { mode: 'diaper', label: 'Diaper', className: 'bg-sky-700 hover:bg-sky-800' },
-  {
-    mode: 'both',
-    label: 'Both',
-    className: 'bg-stone-900 hover:bg-stone-800 dark:bg-stone-700 dark:hover:bg-stone-600',
-  },
-];
+/** Log buttons under the status tiles. All open the same form (Sleep hands over to its timer). */
+const QUICK_LOG_KINDS: DataKind[] = ['milk', 'meal', 'diaper', 'sleep'];
 
 /** Adds `delta` mL to a numeric text field, never below 0 (empty when it reaches 0). */
 function stepMl(value: string, delta: number): string {
@@ -166,6 +165,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     activeBreastfeedingSessions,
     activeMilkStashItems,
     updateMilkStashItem,
+    meals,
   } = useApp();
 
   const [loggerFilter, setLoggerFilter] = useState<string>('all');
@@ -195,6 +195,18 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const [pendingAuthRecord, setPendingAuthRecord] = useState<RoutineRecord | null>(null);
   const [isAskGeminiOpen, setIsAskGeminiOpen] = useState(false);
   const [logSheetMode, setLogSheetMode] = useState<LogSheetMode | null>(null);
+  // Meal part of the shared log form (saved to the `meals` table alongside the routine row).
+  const [mealOn, setMealOn] = useState(false);
+  const [mealDraft, setMealDraft] = useState<MealDraft>(emptyMealDraft);
+  const mealSummary = useMemo(
+    () => summariseMeals(meals.activeRecords, getCurrentDateStr()),
+    [meals.activeRecords]
+  );
+  // Meals are offered from about six months, or as soon as one has been logged.
+  const mealAgeDays = getProfileAgeDays(activeProfile);
+  const mealsOffered =
+    activeProfile?.type !== 'fetal' &&
+    (meals.activeRecords.length > 0 || mealAgeDays === null || mealAgeDays >= APP_CONFIG.meals.startAgeDays);
   const { resetAutoFoldTimer: resetRoutineAutoFold } = useAutoFoldTimer(
     logSheetMode !== null,
     () => setLogSheetMode(null)
@@ -671,10 +683,13 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setRoutineRemark('');
     setRoutineError(null);
     setRetrieveNotice(null);
+    setMealOn(false);
+    setMealDraft(emptyMealDraft());
   };
 
   const handleRetrieveLastRoutine = () => {
     if (!latestRoutineRecord) return;
+    setMealOn(false);
     setEditingRoutineId(null);
     setRoutineDate(getCurrentDateStr());
     setRoutineTime(getCurrentTimeStr());
@@ -792,6 +807,41 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     const loadChanged = loadCount !== 1;
     const hasDiaperContext = Boolean(diaper.trim() || cleanStool || loadChanged);
 
+    const savingMeal = mealOn && editingRoutineId === null;
+    const mealOnly = savingMeal && logSheetMode === 'meal';
+    if (savingMeal && !mealDraft.food.trim()) {
+      setRoutineError('Enter what was eaten, or switch Meal off.');
+      return;
+    }
+    if (savingMeal && (!routineDate || !routineTime)) {
+      setRoutineError('Enter the date and time of the meal.');
+      return;
+    }
+    const saveMeal = async (): Promise<string | null> => {
+      const res = await meals.add({
+        date: routineDate,
+        time: routineTime,
+        ...mealDraftToPayload(mealDraft, meals.activeRecords, null),
+        name: loggedBy.trim() || null,
+        remark: routineRemark.trim() || null,
+      });
+      return res.record ? null : (res.error ?? 'Could not save this meal.');
+    };
+    if (mealOnly) {
+      setIsSavingRoutine(true);
+      try {
+        const problem = await saveMeal();
+        if (problem) setRoutineError(problem);
+        else {
+          resetRoutineForm(true);
+          setLogSheetMode(null);
+        }
+      } finally {
+        setIsSavingRoutine(false);
+      }
+      return;
+    }
+
     if (
       parsedEbm === null &&
       parsedFormula === null &&
@@ -853,6 +903,17 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             usedAt: left <= 0 ? `${routineDate || getCurrentDateStr()}T${routineTime || getCurrentTimeStr()}` : bag.usedAt,
           });
         }
+        if (savingMeal) {
+          const problem = await saveMeal();
+          if (problem) {
+            // The milk or diaper part is saved: keep only the meal open so a retry cannot double it.
+            clearMilkFields();
+            clearDiaperFields();
+            setLogSheetMode('meal');
+            setRoutineError(`Saved, except the meal. ${problem}`);
+            return;
+          }
+        }
         resetRoutineForm(editingRoutineId === null);
         setLogSheetMode(null);
       }
@@ -861,39 +922,69 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     }
   };
 
-  const openLogSheet = (mode: LogSheetMode) => {
+  const clearMilkFields = () => {
+    setEbmMl('');
+    setFormulaMl('');
+    setFeedDurationMin('');
+    setFeedingMethod('');
+    setMethodTouched(false);
+    setStashItemId('');
+  };
+  const clearDiaperFields = () => {
+    setDiaper('');
+    setDiaperLoad(DEFAULT_DIAPER_LOAD);
+    setStool('');
+  };
+
+  const openLogSheet = (mode: LogSheetMode, withMeal = mode === 'meal') => {
     if (editingRoutineId !== null) resetRoutineForm(true);
     else {
       setRoutineDate(getCurrentDateStr());
       setRoutineTime(getCurrentTimeStr());
     }
-    if (mode === 'feed') {
-      setDiaper('');
-      setDiaperLoad(DEFAULT_DIAPER_LOAD);
-      setStool('');
-    } else if (mode === 'diaper') {
-      setEbmMl('');
-      setFormulaMl('');
-      setFeedDurationMin('');
-      setFeedingMethod('');
-      setMethodTouched(false);
-    }
+    if (mode === 'feed' || mode === 'meal') clearDiaperFields();
+    if (mode === 'diaper' || mode === 'meal') clearMilkFields();
+    setMealOn(withMeal);
+    setMealDraft(emptyMealDraft());
     setRetrieveNotice(null);
     setRoutineError(null);
     setLogSheetMode(mode);
   };
 
-  // Quick log from any tab: Feed or Diaper opens this tab's log sheet.
-  useQuickLogIntent(['feed', 'diaper'], (kind) => openLogSheet(kind === 'feed' ? 'feed' : 'diaper'));
+  // The kind toggle at the top of the form: milk, meal and diaper combine; sleep has its own timer.
+  const sheetMilkOn = logSheetMode === 'feed' || logSheetMode === 'both';
+  const sheetDiaperOn = logSheetMode === 'diaper' || logSheetMode === 'both';
+  const sheetKinds: DataKind[] = [
+    ...(sheetMilkOn ? (['milk'] as DataKind[]) : []),
+    ...(mealOn ? (['meal'] as DataKind[]) : []),
+    ...(sheetDiaperOn ? (['diaper'] as DataKind[]) : []),
+  ];
+  const toggleSheetKind = (kind: DataKind) => {
+    if (kind === 'sleep') {
+      setLogSheetMode(null);
+      requestQuickLog('sleep-past');
+      return;
+    }
+    const milk = kind === 'milk' ? !sheetMilkOn : sheetMilkOn;
+    const diaper = kind === 'diaper' ? !sheetDiaperOn : sheetDiaperOn;
+    const meal = kind === 'meal' ? !mealOn : mealOn;
+    if (!milk && !diaper && !meal) return; // one kind always stays on
+    if (!milk && sheetMilkOn) clearMilkFields();
+    if (!diaper && sheetDiaperOn) clearDiaperFields();
+    setMealOn(meal);
+    setRoutineError(null);
+    setLogSheetMode(milk && diaper ? 'both' : milk ? 'feed' : diaper ? 'diaper' : 'meal');
+  };
+
+  // Quick log from any tab: Feed, Diaper or Meal opens this tab's log sheet.
+  useQuickLogIntent(['feed', 'diaper', 'meal'], (kind) =>
+    openLogSheet(kind === 'feed' ? 'feed' : kind === 'diaper' ? 'diaper' : 'meal')
+  );
 
   const sheetTitle =
     editingRoutineId !== null
       ? 'Edit entry'
-      : logSheetMode === 'feed'
-        ? 'Log feed'
-        : logSheetMode === 'diaper'
-          ? 'Log diaper'
-          : 'Log feed + diaper';
+      : `Log ${sheetKinds.map((k) => DATA_KINDS[k].label.toLowerCase()).join(' + ') || 'entry'}`;
 
   const ageLine = activeProfile?.type === 'baby' ? formatProfileAge(activeProfile) : null;
 
@@ -1161,18 +1252,26 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
       {/* Quick log: Feed / Diaper / Both open the log sheet */}
       <div className="space-y-1.5">
-        <div className="grid grid-cols-3 gap-2">
-          {QUICK_LOG_BUTTONS.map((btn) => (
-            <button
-              key={btn.mode}
-              type="button"
-              onClick={() => openLogSheet(btn.mode)}
-              className={`h-[4.5rem] rounded-2xl flex flex-col items-center justify-center gap-1 text-sm font-bold text-white shadow-xs transition-colors cursor-pointer ${btn.className}`}
-            >
-              <Plus className="w-5 h-5" />
-              {btn.label}
-            </button>
-          ))}
+        <div className={`grid gap-2 ${mealsOffered ? 'grid-cols-4' : 'grid-cols-3'}`}>
+          {QUICK_LOG_KINDS.filter((k) => k !== 'meal' || mealsOffered).map((kind) => {
+            const style = DATA_KINDS[kind];
+            const Icon = style.icon;
+            return (
+              <button
+                key={kind}
+                type="button"
+                onClick={() =>
+                  kind === 'sleep'
+                    ? requestQuickLog('sleep')
+                    : openLogSheet(kind === 'milk' ? 'feed' : kind === 'diaper' ? 'diaper' : 'meal')
+                }
+                className={`h-[4.5rem] min-w-0 rounded-2xl border flex flex-col items-center justify-center gap-1 text-sm font-bold shadow-xs transition-opacity hover:opacity-90 cursor-pointer ${style.solid}`}
+              >
+                <Icon className="w-5 h-5" />
+                {style.label}
+              </button>
+            );
+          })}
         </div>
         {latestRoutineRecord && (
           <div className="flex items-center justify-between gap-2 px-1">
@@ -1238,6 +1337,15 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {editingRoutineId === null && (
+              <KindToggle
+                label="What to log"
+                items={QUICK_LOG_KINDS.filter((k) => k !== 'meal' || mealsOffered).map((kind) => ({ kind }))}
+                selected={sheetKinds}
+                onToggle={toggleSheetKind}
+              />
+            )}
 
             {retrieveNotice && (
               <div className="px-3 py-2 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 text-xs text-emerald-900 dark:text-emerald-200">
@@ -1399,6 +1507,20 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     </div>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {mealOn && editingRoutineId === null && (
+              <div className="pt-1 space-y-2">
+                {logSheetMode !== 'meal' && (
+                  <div className={`text-xs font-bold uppercase tracking-wider ${DATA_KINDS.meal.text}`}>Meal</div>
+                )}
+                <MealFields
+                  draft={mealDraft}
+                  onChange={setMealDraft}
+                  records={meals.activeRecords}
+                  tried={mealSummary.tried}
+                />
               </div>
             )}
 

@@ -6,6 +6,7 @@ import type { SmoothedWeightPoint } from '../../utils/growthSmoothing';
 import { FITTED_VALUE_CARD_LABEL } from '../../utils/growthSmoothing';
 import { QuickLogRow, startQuickLog } from '../common/QuickLogButton';
 import { OverviewHubCards } from './OverviewHubCards';
+import { timelineDotScale } from '../../utils/timelineScale';
 
 /**
  * Baby Overview ("Today at a glance").
@@ -139,6 +140,9 @@ const FeedStrip: React.FC<{
   const maxMl = Math.max(1, ...feeds.map((f) => f.totalMl));
   const x = (min: number) => 8 + (min / MINUTES_PER_DAY) * (W - 16);
   const labelTimes = [0, 360, 720, 1080, 1440];
+  // Dots follow the timeline's width and stay clear of their neighbours (feeds, then breastfeeds).
+  const TRACK_H = 6;
+  const dots = timelineDotScale(W - 16, TRACK_H, [...feeds.map((f) => x(f.min)), ...breastfeeds.map((b) => x(b.min))]);
   // Exact-time label under each feed. Labels go into stacked rows so they never overlap.
   const LABEL_FONT = 9;
   const LABEL_ROW_H = 11;
@@ -164,12 +168,12 @@ const FeedStrip: React.FC<{
   return (
     <div ref={ref} className="w-full">
     <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="img" aria-label={`Feeds: ${[...feeds.map((f) => `${f.time} ${f.totalMl} mL`), ...breastfeeds.map((b) => `${b.time} breastfeed ${b.durationMin} min`)].join(', ') || 'none'}`}>
-      <line x1="8" y1="34" x2={W - 8} y2="34" strokeWidth="6" strokeLinecap="round" className="stroke-stone-200 dark:stroke-stone-700" />
+      <line x1="8" y1="34" x2={W - 8} y2="34" strokeWidth={TRACK_H} strokeLinecap="round" className="stroke-stone-200 dark:stroke-stone-700" />
       {nowMin !== null && (
-        <line x1="8" y1="34" x2={x(nowMin)} y2="34" strokeWidth="6" strokeLinecap="round" className="stroke-emerald-100 dark:stroke-emerald-900" />
+        <line x1="8" y1="34" x2={x(nowMin)} y2="34" strokeWidth={TRACK_H} strokeLinecap="round" className="stroke-emerald-100 dark:stroke-emerald-900" />
       )}
-      {feeds.map((f) => {
-        const rad = 5 + 6 * (f.totalMl / maxMl);
+      {feeds.map((f, i) => {
+        const rad = dots.radius(f.totalMl / maxMl, i);
         return (
           <circle
             key={f.sortKey}
@@ -180,18 +184,18 @@ const FeedStrip: React.FC<{
           </circle>
         );
       })}
-      {breastfeeds.map((b) => (
+      {breastfeeds.map((b, i) => (
         <circle
           key={`bf-${b.sortKey}`}
-          cx={x(b.min)} cy="34" r="7"
-          strokeWidth="3"
+          cx={x(b.min)} cy="34" r={Math.max(2, dots.radius(0.6, feeds.length + i) - 1)}
+          strokeWidth="2"
           className="fill-white dark:fill-stone-900 stroke-rose-500"
         >
           <title>{`${b.time} · breastfeed ${b.durationMin} min`}</title>
         </circle>
       ))}
       {nextMin !== null && (
-        <circle cx={x(nextMin)} cy="34" r="9" fill="none" strokeWidth="2" strokeDasharray="3 3" className="stroke-emerald-500" />
+        <circle cx={x(nextMin)} cy="34" r={dots.maxR + 1.5} fill="none" strokeWidth="1.5" strokeDasharray="3 3" className="stroke-emerald-500" />
       )}
       {nowMin !== null && (
         <>
