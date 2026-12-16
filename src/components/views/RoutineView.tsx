@@ -318,6 +318,12 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
   const latestRoutineRecord = profileRoutineRecords[0] ?? null;
 
+  // EBM and formula of the last milk feed: the feed sliders start there.
+  const lastFeedMl = useMemo(() => {
+    const last = profileRoutineRecords.find((r) => (r.emb_mL ?? 0) > 0 || (r.formula_mL ?? 0) > 0);
+    return last ? { ebm: last.emb_mL || null, formula: last.formula_mL || null } : { ebm: null, formula: null };
+  }, [profileRoutineRecords]);
+
   const profileGrowthRecords = useMemo(() => {
     if (!activeProfile) return growthRecords;
     return growthRecords.filter((g) => doesRecordMatchProfile(g, activeProfile));
@@ -1450,7 +1456,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     unit="mL"
                     value={f.value}
                     onChange={f.set}
-                    range={feedAmountRange(routineInsights.recommendedFeedMl)}
+                    range={{ ...feedAmountRange(routineInsights.recommendedFeedMl), centre: lastFeedMl[f.key] }}
                     labelClassName={f.text}
                     accentClassName={f.accent}
                     emptyIsZero
