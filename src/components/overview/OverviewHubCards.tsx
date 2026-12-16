@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Baby, Moon, HeartPulse, Sparkles, BellRing, ChevronRight } from 'lucide-react';
+import { Baby, Moon, HeartPulse, Sparkles, BellRing, ChevronRight, Utensils } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { DailyRoutineBucket } from '../../utils/careInterpreter';
@@ -9,6 +9,7 @@ import { getProfileAgeDays, getStageStops, stopIndexForAge } from '../../utils/s
 import { nextSgTouchpoint } from '../../data/sgChildHealthBooklet';
 import { findNextLiveAlarm } from '../../utils/alarmTrigger';
 import { APP_CONFIG } from '../../appConfig';
+import { summariseMeals } from '../../utils/mealSummary';
 
 /**
  * Overview hub: one small card per area, each opening its tab. Every number comes from logged
@@ -72,7 +73,7 @@ interface OverviewHubCardsProps {
 }
 
 export const OverviewHubCards: React.FC<OverviewHubCardsProps> = ({ bucket, isTodayBucket, onNavigateTab }) => {
-  const { activeProfile, sleep, activeBreastfeedingSessions, activeMilkStashItems, activeAlarms } = useApp();
+  const { activeProfile, sleep, meals, activeBreastfeedingSessions, activeMilkStashItems, activeAlarms } = useApp();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -95,6 +96,15 @@ export const OverviewHubCards: React.FC<OverviewHubCardsProps> = ({ bucket, isTo
   const ageDays = getProfileAgeDays(activeProfile);
   const stops = useMemo(() => getStageStops(false), []);
   const stop = ageDays !== null ? stops[stopIndexForAge(stops, ageDays)] : null;
+
+  // Meals card: from about 6 months, or as soon as a meal was logged.
+  const today = new Date(now);
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const mealSummary = useMemo(() => summariseMeals(meals.activeRecords, todayStr), [meals.activeRecords, todayStr]);
+  const showMeals =
+    activeProfile?.type !== 'fetal' &&
+    !meals.isMissing &&
+    (mealSummary.sorted.length > 0 || (ageDays !== null && ageDays >= APP_CONFIG.meals.startAgeDays));
   const touchpoint = ageDays !== null ? nextSgTouchpoint(ageDays) : null;
   const touchpointInDays =
     touchpoint && ageDays !== null ? Math.round(touchpoint.months * DAYS_PER_MONTH) - ageDays : null;
@@ -103,7 +113,7 @@ export const OverviewHubCards: React.FC<OverviewHubCardsProps> = ({ bucket, isTo
   const nextAlarm = findNextLiveAlarm(activeAlarms);
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+    <div className={`grid grid-cols-2 gap-3 ${showMeals ? 'lg:grid-cols-6' : 'lg:grid-cols-5'}`}>
       <HubCard title="Diapers" icon={Baby} iconClass="text-sky-600 dark:text-sky-400" onClick={() => onNavigateTab('routine')}>
         {bucket.totalDiapers > 0 ? (
           <>
@@ -172,6 +182,23 @@ export const OverviewHubCards: React.FC<OverviewHubCardsProps> = ({ bucket, isTo
         )}
       </HubCard>
 
+      {showMeals && (
+        <HubCard title="Meals" icon={Utensils} iconClass="text-emerald-600 dark:text-emerald-400" onClick={() => onNavigateTab('routine')}>
+          {mealSummary.sorted.length === 0 ? (
+            <Sub>No meals logged yet.</Sub>
+          ) : (
+            <>
+              <Big>
+                {mealSummary.todayCount} {mealSummary.todayCount === 1 ? 'meal' : 'meals'}
+              </Big>
+              <Sub>
+                today · {mealSummary.tried.length} {mealSummary.tried.length === 1 ? 'food' : 'foods'} tried
+              </Sub>
+            </>
+          )}
+        </HubCard>
+      )}
+
       <HubCard title="This week" icon={Sparkles} iconClass="text-amber-600 dark:text-amber-400" onClick={() => onNavigateTab('stages')}>
         {stop ? <Big>{stop.label}</Big> : <Sub>Add a birth date to see the stage.</Sub>}
         {touchpoint && touchpointInDays !== null && (
@@ -188,7 +215,7 @@ export const OverviewHubCards: React.FC<OverviewHubCardsProps> = ({ bucket, isTo
 
       <HubCard
         title="Next reminder"
-        className="col-span-2 lg:col-span-1"
+        className={showMeals ? '' : 'col-span-2 lg:col-span-1'}
         icon={BellRing}
         iconClass="text-emerald-600 dark:text-emerald-400"
         onClick={() => onNavigateTab('reminders')}

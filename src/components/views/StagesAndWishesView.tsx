@@ -101,6 +101,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
 }) => {
   const {
     activeBabyMeasurements,
+    meals,
     activeProfile,
     activeLoveNotes,
     deleteLoveNote,
@@ -228,6 +229,29 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
         if (!range) return false;
         return months >= range[0] - 0.6 && months <= range[1] + 0.6;
       });
+  /** Recipe id -> date it was first logged as a meal ("Mark as tried"). */
+  const recipeTriedOn = new Map<string, string>();
+  for (const m of meals.activeRecords) {
+    if (!m.recipe_id || !m.date) continue;
+    const seen = recipeTriedOn.get(m.recipe_id);
+    if (!seen || m.date < seen) recipeTriedOn.set(m.recipe_id, m.date);
+  }
+  const [markingRecipe, setMarkingRecipe] = useState<string | null>(null);
+  /** Logs the recipe as a meal now; it can be edited in Routine, Meals. */
+  const markRecipeTried = async (recipeId: string, title: string) => {
+    setMarkingRecipe(recipeId);
+    const at = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const key = title.trim().toLowerCase();
+    await meals.add({
+      date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,
+      time: `${pad(at.getHours())}:${pad(at.getMinutes())}`,
+      food: title,
+      first_time: !meals.activeRecords.some((m) => (m.food ?? '').trim().toLowerCase() === key),
+      recipe_id: recipeId,
+    });
+    setMarkingRecipe(null);
+  };
   const showRecipes = isFetal || (months >= 5.4 && recipes.length > 0);
 
   // ---- Wishes written for this stage ----------------------------------------
@@ -444,19 +468,45 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
                 {isFetal ? 'Nourishing recipes for you' : 'First foods for this age'}
               </h3>
               <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none snap-x">
-                {recipes.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => setPopupType(isFetal ? 'fetal-rec-nutrition' : 'baby-rec-nutrition')}
-                    className="snap-start shrink-0 w-52 min-h-24 p-3 rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 text-left flex flex-col gap-1.5 cursor-pointer hover:border-amber-400"
-                  >
-                    <span className="text-[0.8125rem] font-bold leading-snug text-stone-900 dark:text-white">{r.title}</span>
-                    <span className="text-[0.6875rem] text-amber-900 dark:text-amber-300">
-                      {r.stageBracket.replace(/\s*\(.*\)\s*$/, '')} · {r.prepTime}
-                    </span>
-                  </button>
-                ))}
+                {recipes.map((r) => {
+                  const triedOn = isFetal ? undefined : recipeTriedOn.get(r.id);
+                  return (
+                    <div
+                      key={r.id}
+                      className="snap-start shrink-0 w-52 rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 flex flex-col hover:border-amber-400"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setPopupType(isFetal ? 'fetal-rec-nutrition' : 'baby-rec-nutrition')}
+                        className="min-h-20 p-3 pb-2 text-left flex flex-col gap-1.5 flex-1 cursor-pointer"
+                      >
+                        <span className="text-[0.8125rem] font-bold leading-snug text-stone-900 dark:text-white">{r.title}</span>
+                        <span className="text-[0.6875rem] text-amber-900 dark:text-amber-300">
+                          {r.stageBracket.replace(/\s*\(.*\)\s*$/, '')} · {r.prepTime}
+                        </span>
+                      </button>
+                      {!isFetal && relation === 0 && !meals.isMissing && (
+                        <div className="px-3 pb-3">
+                          {triedOn ? (
+                            <span className="min-h-9 flex items-center gap-1 text-[0.6875rem] font-semibold text-emerald-800 dark:text-emerald-300">
+                              <Check className="w-3.5 h-3.5" />
+                              Tried on {new Date(`${triedOn}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={markingRecipe === r.id}
+                              onClick={() => void markRecipeTried(r.id, r.title)}
+                              className="w-full min-h-9 px-2 rounded-xl text-[0.6875rem] font-bold text-emerald-800 dark:text-emerald-200 bg-white dark:bg-stone-900 border border-emerald-200 dark:border-emerald-800 cursor-pointer disabled:opacity-60"
+                            >
+                              {markingRecipe === r.id ? 'Saving…' : 'Mark as tried'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </section>
           ) : (
