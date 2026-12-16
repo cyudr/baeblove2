@@ -323,6 +323,11 @@ export const APP_CONFIG = {
     nightEndHour: 7,
     /** How many recent sleeps the Routine sleep card lists. */
     recentCount: 5,
+    /**
+     * While a sleep runs, its start time can be changed. A time later than now is read as
+     * yesterday (a sleep that crossed midnight), allowed only up to this many hours back.
+     */
+    maxRunningEditHours: 16,
     types: [
       { id: 'nap', label: 'Nap' },
       { id: 'night', label: 'Night' },
