@@ -2138,7 +2138,7 @@ export const BreastfeedingView: React.FC = () => {
                 className={`h-[4.5rem] min-w-0 rounded-2xl border flex flex-col items-center justify-center gap-1 text-sm font-bold shadow-xs transition-opacity hover:opacity-90 cursor-pointer ${style.solid}`}
               >
                 <Icon className="w-5 h-5" />
-                {kind === 'pump' && breastfeedingSchedule.preferredMethod === 'hand' ? 'Expression' : style.label}
+                {style.label}
               </button>
             );
           })}
@@ -2216,7 +2216,7 @@ export const BreastfeedingView: React.FC = () => {
               <KindToggle
                 label="What to log"
                 dense
-                items={[{ kind: 'pump', label: formMethod === 'hand' ? 'Expression' : 'Pump' }, { kind: 'latch' }]}
+                items={[{ kind: 'pump', label: 'Pump' }, { kind: 'latch' }]}
                 selected={[sessionType === 'latch' ? 'latch' : 'pump']}
                 onToggle={(kind) => setSessionType(kind === 'latch' ? 'latch' : 'expression')}
               />
@@ -2279,17 +2279,17 @@ export const BreastfeedingView: React.FC = () => {
             </div>
 
             {sessionType === 'expression' && (
-              <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Expression method">
+              <div className="flex gap-1 p-1 rounded-2xl bg-stone-100 dark:bg-stone-800" role="group" aria-label="Pump method">
                 {APP_CONFIG.breastfeeding.expressionMethods.map((m) => (
                   <button
                     key={m.value}
                     type="button"
                     aria-pressed={formMethod === m.value}
                     onClick={() => setFormMethod(m.value)}
-                    className={`h-10 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                    className={`h-9 flex-1 px-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                       formMethod === m.value
-                        ? 'bg-emerald-700 text-white border-emerald-700'
-                        : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                        ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                        : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
                     }`}
                   >
                     {m.value === 'pump' ? 'Pump' : 'Hand'}
@@ -4018,29 +4018,30 @@ export const BreastfeedingView: React.FC = () => {
         );
       })()}
 
-      {/* Expression Schedule Configuration Modal */}
+      {/* Pump schedule settings */}
       {isScheduleModalOpen && (
         <div
-          className="fixed inset-0 z-50 bae-overlay flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 bae-overlay flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs sm:p-4"
           onClick={() => setIsScheduleModalOpen(false)}
         >
           <div
-            className="bae-panel bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 w-full max-w-lg shadow-2xl overflow-hidden"
+            className="bae-panel bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 w-full sm:max-w-lg shadow-2xl overflow-hidden pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-6 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <h3 className="text-sm font-bold text-stone-900 dark:text-white">
-                  Expression Schedule &amp; Daily Goals
+                <h3 className="text-lg font-bold text-stone-900 dark:text-white">
+                  Pump schedule and daily goals
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsScheduleModalOpen(false)}
-                className="bae-close p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
+                aria-label="Close"
+                className="bae-close w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
@@ -4048,7 +4049,7 @@ export const BreastfeedingView: React.FC = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    Expression Interval (hours)
+                    Pump every (hours)
                   </label>
                   <input
                     type="number"
@@ -4068,7 +4069,7 @@ export const BreastfeedingView: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    First Session Time
+                    First pump of the day
                   </label>
                   <input
                     type="time"
@@ -4084,7 +4085,7 @@ export const BreastfeedingView: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    Daily Sessions Target
+                    Pumps a day
                   </label>
                   <input
                     type="number"
@@ -4104,7 +4105,7 @@ export const BreastfeedingView: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    Daily Output Goal (mL)
+                    Daily goal (mL)
                   </label>
                   <input
                     type="number"
@@ -4243,25 +4244,26 @@ export const BreastfeedingView: React.FC = () => {
 
               <div>
                 <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1.5">
-                  Default Expression Method
+                  Usual method
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="flex gap-1 p-1 rounded-2xl bg-stone-100 dark:bg-stone-800">
                   {APP_CONFIG.breastfeeding.expressionMethods.map((m) => (
                     <button
                       key={m.value}
                       type="button"
+                      aria-pressed={breastfeedingSchedule.preferredMethod === m.value}
                       onClick={() => {
                         updateBreastfeedingSchedule({ preferredMethod: m.value });
                         setExprMethod(m.value);
                         setFormMethod(m.value);
                       }}
-                      className={`py-2 text-xs font-semibold rounded-xl border transition-colors cursor-pointer ${
+                      className={`h-9 flex-1 px-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                         breastfeedingSchedule.preferredMethod === m.value
-                          ? 'bg-emerald-600 text-white border-emerald-600'
-                          : 'bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                          ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
+                          : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
                       }`}
                     >
-                      {m.label}
+                      {m.value === 'pump' ? 'Pump' : 'Hand'}
                     </button>
                   ))}
                 </div>
@@ -4287,7 +4289,7 @@ export const BreastfeedingView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setIsScheduleModalOpen(false)}
-                  className="px-4 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl cursor-pointer"
+                  className="min-h-11 px-5 text-sm font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-2xl cursor-pointer"
                 >
                   Done
                 </button>
@@ -4300,26 +4302,27 @@ export const BreastfeedingView: React.FC = () => {
       {/* Freshness Formula Config & Storage Guide Modal */}
       {isStorageGuideOpen && (
         <div
-          className="fixed inset-0 z-50 bae-overlay flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 bae-overlay flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs sm:p-4"
           onClick={() => setIsStorageGuideOpen(false)}
         >
           <div
-            className="bae-panel bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 w-full max-w-2xl overflow-y-auto shadow-2xl"
+            className="bae-panel bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 w-full sm:max-w-2xl overflow-y-auto shadow-2xl pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-6 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between sticky top-0 bg-white dark:bg-stone-900 z-10">
               <div className="flex items-center gap-2">
                 <Beaker className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-                <h3 className="text-sm font-bold text-stone-900 dark:text-white">
-                  Storage Freshness Formula &amp; Condition Rules
+                <h3 className="text-lg font-bold text-stone-900 dark:text-white">
+                  Milk freshness rules
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsStorageGuideOpen(false)}
-                className="bae-close p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
+                aria-label="Close"
+                className="bae-close w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
@@ -4327,7 +4330,7 @@ export const BreastfeedingView: React.FC = () => {
               {/* Formula Calculation Mode Selector */}
               <div className="space-y-2">
                 <div className="text-[0.6875rem] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-                  Freshness Calculation Formula
+                  How freshness is counted
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {(
@@ -4386,7 +4389,7 @@ export const BreastfeedingView: React.FC = () => {
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-                    Condition Limits &amp; Status Thresholds
+                    Storage limits
                   </span>
                   <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                     Expired &le; 0h · Use Soon &le; Warn · Fresh &gt; Warn
@@ -4555,15 +4558,15 @@ export const BreastfeedingView: React.FC = () => {
                 <button
                   type="button"
                   onClick={resetMilkFreshnessConfig}
-                  className="px-3 py-2 text-xs font-semibold text-stone-600 dark:text-stone-300 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-11 px-2 text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 flex items-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset to CDC / AAP Defaults</span>
+                  <span>Reset to CDC and AAP times</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsStorageGuideOpen(false)}
-                  className="px-4 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl cursor-pointer"
+                  className="min-h-11 px-5 text-sm font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-2xl cursor-pointer"
                 >
                   Done
                 </button>

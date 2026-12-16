@@ -39,7 +39,7 @@ import { TabHeader } from '../common/TabHeader';
 import { MilkPrepReferenceModal } from '../modals/MilkPrepReferenceModal';
 import { StoolSelect } from '../common/StoolSelect';
 import { DiaperLoadControl } from '../common/DiaperLoadControl';
-import { FeedingMethodSelect } from '../common/FeedingMethodSelect';
+import { FeedingMethodChips } from '../common/FeedingMethodSelect';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { SleepCard } from './routine/SleepCard';
 import { MealsCard } from './routine/MealsCard';
@@ -1367,27 +1367,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             {editingRoutineId === null && sheetFeedOn && feeding.milk && feeding.meal && (
               <FeedPartSwitch label="Feed type" value={sheetFeedPart} onChange={chooseFeedPart} />
             )}
-            {editingRoutineId === null && sheetFeedOn && activeProfile?.type === 'baby' && (
-              <details className="group rounded-2xl border border-stone-200 dark:border-stone-700 px-3 py-1">
-                <summary className="min-h-9 flex items-center justify-between gap-2 text-xs font-semibold text-stone-600 dark:text-stone-300 cursor-pointer list-none">
-                  <span>
-                    Feeding stage:{' '}
-                    <strong className="text-stone-900 dark:text-white">
-                      {FEEDING_STAGES.find((st) => st.value === feeding.stage)?.label}
-                    </strong>
-                  </span>
-                  <ChevronDown className="w-4 h-4 shrink-0 transition-transform group-open:rotate-180" />
-                </summary>
-                <div className="pb-2">
-                  <FeedingStagePicker stage={feeding.stage} chosen={feeding.chosen} onChange={(next) => {
-                    feeding.setStage(next);
-                    // Keep the form on a part the new stage offers.
-                    if (next === 'milk' && mealOn) applySheetParts(true, false, sheetDiaperOn);
-                    if (next === 'meals' && sheetMilkOn) applySheetParts(false, true, sheetDiaperOn);
-                  }} />
-                </div>
-              </details>
-            )}
+            {/* The feeding stage is set in Settings, Profile (round 3 review, U21). */}
 
             {retrieveNotice && (
               <div className="px-3 py-2 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 text-xs text-emerald-900 dark:text-emerald-200">
@@ -1539,7 +1519,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   <div className="min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                     Method
                     <div className="mt-1">
-                      <FeedingMethodSelect
+                      <FeedingMethodChips
                         value={feedingMethod}
                         onChange={(val) => {
                           setFeedingMethod(val);
@@ -2048,7 +2028,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 className="px-3 py-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300 bg-white dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset Defaults</span>
+                <span>Reset to default</span>
               </button>
 
               <div className="flex items-center gap-2">
@@ -2059,7 +2039,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   className="px-3.5 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   <Check className="w-3.5 h-3.5" />
-                  <span>{isSavingFormula ? 'Saving...' : 'Save to DB'}</span>
+                  <span>{isSavingFormula ? 'Saving…' : 'Save'}</span>
                 </button>
                 <button
                   type="button"

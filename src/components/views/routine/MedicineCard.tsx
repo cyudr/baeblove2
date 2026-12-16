@@ -469,6 +469,28 @@ export const MedicineCard: React.FC = () => {
               />
             )}
 
+            {/* Same order as every log form: when, what, amount, who, more (round 3 review, U20). */}
+            <div className="grid grid-cols-2 gap-2">
+              <label className={labelClass}>
+                Given on
+                <input
+                  type="date"
+                  value={form.date}
+                  onChange={(e) => setForm({ ...form, date: e.target.value })}
+                  className={inputClass}
+                />
+              </label>
+              <label className={labelClass}>
+                Time
+                <input
+                  type="time"
+                  value={form.time}
+                  onChange={(e) => setForm({ ...form, time: e.target.value })}
+                  className={inputClass}
+                />
+              </label>
+            </div>
+
             <div>
               <label className={`${labelClass} block`}>
                 Medicine
@@ -530,24 +552,6 @@ export const MedicineCard: React.FC = () => {
                   ))}
                 </div>
               </div>
-              <label className={labelClass}>
-                Given on
-                <input
-                  type="date"
-                  value={form.date}
-                  onChange={(e) => setForm({ ...form, date: e.target.value })}
-                  className={inputClass}
-                />
-              </label>
-              <label className={labelClass}>
-                Time
-                <input
-                  type="time"
-                  value={form.time}
-                  onChange={(e) => setForm({ ...form, time: e.target.value })}
-                  className={inputClass}
-                />
-              </label>
             </div>
 
             <div>
@@ -612,7 +616,7 @@ export const MedicineCard: React.FC = () => {
                 disabled={isSaving}
                 className="flex-1 min-h-11 rounded-2xl text-sm font-bold text-white bg-rose-700 hover:bg-rose-800 cursor-pointer disabled:opacity-60"
               >
-                {isSaving ? 'Saving…' : 'Save dose'}
+                {isSaving ? 'Saving…' : 'Save'}
               </button>
             </div>
           </form>

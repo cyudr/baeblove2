@@ -442,7 +442,7 @@ export const APP_CONFIG = {
       { value: 'bottle', label: 'Bottle' },
       { value: 'latch', label: 'Latch' },
       { value: 'cup', label: 'Cup' },
-      { value: 'stringe', label: 'Stringe' },
+      { value: 'stringe', label: 'Syringe' },
     ] as const,
 
     /** Formula tin scoop & weighed exact-volume preparation reference settings. */

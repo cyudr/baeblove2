@@ -371,7 +371,7 @@ export const MealsCard: React.FC = () => {
                 disabled={isSaving}
                 className="flex-1 min-h-11 rounded-2xl text-sm font-bold text-white bg-emerald-700 hover:bg-emerald-800 cursor-pointer disabled:opacity-60"
               >
-                {isSaving ? 'Saving…' : 'Save meal'}
+                {isSaving ? 'Saving…' : 'Save'}
               </button>
             </div>
           </form>
