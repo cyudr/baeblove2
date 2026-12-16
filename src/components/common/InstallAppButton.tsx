@@ -4,7 +4,7 @@ import { useInstallPrompt } from '../../hooks/useInstallPrompt';
 
 /** One-click "Install" pill. Renders nothing when the app is installed or the browser can't install it. */
 export function InstallAppButton({ className = '' }: { className?: string }) {
-  const { mode, install } = useInstallPrompt();
+  const { mode, install, markInstalled } = useInstallPrompt();
   const [showIosHelp, setShowIosHelp] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -59,6 +59,13 @@ export function InstallAppButton({ className = '' }: { className?: string }) {
             <SquarePlus className="w-3.5 h-3.5" />
             <span className="font-semibold">Add to Home Screen</span>
           </p>
+          <button
+            type="button"
+            onClick={markInstalled}
+            className="w-full min-h-10 px-3 rounded-xl text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 cursor-pointer"
+          >
+            I have added it. Hide this button
+          </button>
         </div>
       )}
     </div>

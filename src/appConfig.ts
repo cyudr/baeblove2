@@ -93,6 +93,8 @@ export const APP_CONFIG = {
       /** Session storage keys to keep the current tab across automatic page refreshes. */
       sessionTabKey: 'bae_active_tab_v1',
       sessionSettingsSubTabKey: 'bae_settings_subtab_v1',
+      /** localStorage flag: BaeLove is installed (or the user said so) on this device; hides "Install app". */
+      installedStorageKey: 'bae_app_installed_v1',
     },
 
     /** Local clock schedule for automatic Light / Dark theme switching. */
