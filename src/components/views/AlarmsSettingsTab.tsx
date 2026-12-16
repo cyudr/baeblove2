@@ -1,3 +1,4 @@
+import { PushReminderToggle } from '../common/PushReminderToggle';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlarmClock,
@@ -575,6 +576,8 @@ export const AlarmsSettingsTab: React.FC = () => {
           )}
         </div>
       </section>
+
+      <PushReminderToggle />
 
       {formSuccess && !isAlarmFormExpanded && (
         <div className="px-4 py-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">

@@ -34,6 +34,8 @@ export interface ColumnResult {
 export interface TableResult {
   name: string;
   exists: boolean;
+  /** Server-only table the app's key cannot read, by design. */
+  isPrivate?: boolean;
   error?: string;
   columns: ColumnResult[];
   /** Columns in the database that schema.sql does not list (information only). */
@@ -210,6 +212,12 @@ export async function runSchemaCheck(): Promise<SchemaCheckResult> {
     const { data, error } = await supabase.from(table.name).select('*').limit(SAMPLE_ROWS);
     if (latencyMs === null) latencyMs = Math.round(performance.now() - started);
 
+    if (error && (error.code === '42501' || /permission denied/i.test(error.message ?? ''))) {
+      // A server-only table (for example push_subscriptions): present, and correctly closed to the app.
+      connected = true;
+      tables.push({ name: table.name, exists: true, isPrivate: true, columns: [], extraColumns: [] });
+      continue;
+    }
     if (error && !isMissingTable(error)) {
       // Could be the network, a wrong key, or missing access to this one table.
       if (!connected && /fetch|network|failed/i.test(error.message ?? '')) connectionError = error.message;

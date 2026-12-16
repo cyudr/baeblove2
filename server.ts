@@ -71,6 +71,16 @@ async function createApp() {
       next(err);
     }
   });
+  for (const route of ['push-subscribe', 'push-run'] as const) {
+    app.all(`/api/${route}`, async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const mod = await (route === 'push-subscribe' ? import('./api/push-subscribe.ts') : import('./api/push-run.ts'));
+        await mod.default(req, res);
+      } catch (err) {
+        next(err);
+      }
+    });
+  }
   app.all('/api/gemini', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const handler = await getGeminiHandler();
