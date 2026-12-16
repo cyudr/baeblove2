@@ -149,7 +149,8 @@ export function nextWellChildVisit(ageDays: number): WellChildVisit | null {
   return WELL_CHILD_VISITS.find((v) => v.day >= ageDays - 14) ?? null;
 }
 
-function whenText(daysAway: number): string {
+/** "due about now", "in about 3 weeks", "in about 2 months": one wording on Overview and Stages. */
+export function whenText(daysAway: number): string {
   if (daysAway <= 7) return 'due about now';
   const weeks = Math.round(daysAway / 7);
   if (weeks < 9) return `in about ${weeks} week${weeks === 1 ? '' : 's'}`;

@@ -42,6 +42,7 @@ export const GrowthNowStrip: React.FC<{ kinds: Array<'medicine' | 'immunisation'
     if (active.length > 0) {
       const waiting = active.filter((m) => m.nextMs !== null && m.nextMs > now).sort((a, b) => a.nextMs! - b.nextMs!);
       const allowed = active.filter((m) => m.nextMs !== null && m.nextMs <= now);
+      // Only what is actionable: the Medicine card below already shows the last dose (round 3 review, U16).
       if (waiting.length > 0) {
         const m = waiting[0];
         const sameDay = toYmd(new Date(m.nextMs!)) === toYmd(new Date(now));
@@ -58,15 +59,6 @@ export const GrowthNowStrip: React.FC<{ kinds: Array<'medicine' | 'immunisation'
           label: 'Next dose allowed',
           value: 'Now',
           detail: allowed.map((m) => m.last.medicine).join(', '),
-          targetId: 'routine-medicine',
-        });
-      } else {
-        const m = active[0];
-        out.push({
-          kind: 'medicine',
-          label: 'Last dose',
-          value: clock(m.lastMs),
-          detail: m.last.medicine ?? '',
           targetId: 'routine-medicine',
         });
       }

@@ -650,7 +650,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
 
       {/* Log tiles, same as Routine and Nursing (harmonisation H3): each opens its own form */}
       {isBaby && activeProfile && (
-        <div className="grid grid-cols-3 gap-2">
+        <div data-log-tiles className="grid grid-cols-3 gap-2">
           {(['growth', 'immunisation', 'visit'] as const).map((kind) => {
             const style = DATA_KINDS[kind];
             const Icon = style.icon;

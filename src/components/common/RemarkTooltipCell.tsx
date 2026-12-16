@@ -2,6 +2,10 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MessageSquareText, X } from 'lucide-react';
 
+/** Only one remark is open at a time (round 3 review, U14): opening one closes the others. */
+const OPEN_EVENT = 'bae-remark-open';
+let nextRemarkId = 1;
+
 interface RemarkTooltipCellProps {
   remark: string | null | undefined;
   label?: string;
@@ -19,6 +23,16 @@ export const RemarkTooltipCell: React.FC<RemarkTooltipCellProps> = ({
     placement: 'top' | 'bottom';
   } | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const idRef = useRef(0);
+  if (!idRef.current) idRef.current = nextRemarkId++;
+
+  useEffect(() => {
+    const onOther = (e: Event) => {
+      if ((e as CustomEvent<number>).detail !== idRef.current) setIsOpen(false);
+    };
+    window.addEventListener(OPEN_EVENT, onOther);
+    return () => window.removeEventListener(OPEN_EVENT, onOther);
+  }, []);
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
   const updatePosition = () => {
@@ -90,7 +104,8 @@ export const RemarkTooltipCell: React.FC<RemarkTooltipCellProps> = ({
         type="button"
         onClick={(e) => {
           e.stopPropagation();
-          setIsOpen((prev) => !prev);
+          if (!isOpen) window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: idRef.current }));
+          setIsOpen(!isOpen);
         }}
         aria-expanded={isOpen}
         aria-label={`View ${label.toLowerCase()}`}

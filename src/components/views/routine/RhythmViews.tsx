@@ -133,7 +133,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({ routine, meals, sleep, med
   const faded = (k: LaneKind) => (focus !== null && focus !== k ? 0.25 : 1);
 
   const totals: Record<LaneKind, string> = {
-    milk: data.feeds.length ? `${data.feeds.length} · ${data.totalMl} mL` : '0',
+    milk: data.feeds.length ? `${data.totalMl} mL (${data.feeds.length})` : '0',
     meal: String(data.dayMeals.length),
     diaper: String(data.diapers.length),
     sleep: data.sleepMin > 0 ? formatSleepMinutes(data.sleepMin) : '0',

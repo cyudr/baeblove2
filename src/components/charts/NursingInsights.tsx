@@ -48,7 +48,7 @@ export const NursingInsights: React.FC<{
             <span className="text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
               {week.thisAvgMl}
             </span>
-            <span className="text-xs text-stone-600 dark:text-stone-300">mL expressed a day</span>
+            <span className="text-xs text-stone-600 dark:text-stone-300">mL pumped a day</span>
             {week.changePct !== null && (
               <span
                 className={`inline-flex items-center gap-1 text-xs font-bold tabular-nums ${
@@ -56,7 +56,7 @@ export const NursingInsights: React.FC<{
                 }`}
               >
                 {week.changePct >= 0 ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
-                {week.changePct >= 0 ? 'up' : 'down'} {Math.abs(week.changePct)}%
+                {week.prevAvgMl !== null ? `${week.thisAvgMl - week.prevAvgMl >= 0 ? '+' : '−'}${Math.abs(week.thisAvgMl - week.prevAvgMl)} mL a day` : ''}
               </span>
             )}
           </div>
@@ -86,7 +86,7 @@ export const NursingInsights: React.FC<{
                     : 'text-amber-700 dark:text-amber-400'
                 }`}
               >
-                {courseResult.changePct >= 0 ? 'up' : 'down'} {Math.abs(courseResult.changePct)}%
+                {courseResult.afterAvgMl - courseResult.beforeAvgMl >= 0 ? '+' : '−'}{Math.abs(courseResult.afterAvgMl - courseResult.beforeAvgMl)} mL
               </span>
             )}
           </div>
