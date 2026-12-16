@@ -7,6 +7,7 @@ import {
   GROWTH_STANDARD_META,
   calculatePercentile,
   UnitConverter,
+  getGrowthChartMaxMonths,
 } from '../../data/growthStandards';
 import { BabyMeasurement, ChildProfile, UnitSystem } from '../../types';
 import { useApp } from '../../context/AppContext';
@@ -70,8 +71,8 @@ const METRIC_TITLES: Record<MetricType, string> = {
   headCircumference: 'Head circumference for age',
 };
 
-const DOMAIN_MAX_MONTHS = APP_CONFIG.charts.growthDomainMaxMonths;
-const DOMAIN_MAX_DAYS = DOMAIN_MAX_MONTHS * DAYS_PER_MONTH;
+/** Oldest age the chart may show, in days. Read at use: it follows the active growth standard. */
+const domainMaxDays = () => getGrowthChartMaxMonths(APP_CONFIG.charts.growthDomainMaxMonths) * DAYS_PER_MONTH;
 
 const interpolateWHOPoint = interpolateWHOPointFromCurve;
 
@@ -294,14 +295,14 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       return [0, 12 * DAYS_PER_MONTH];
     }
     if (zoomMode === 'all' && latestDay !== null) {
-      return [0, Math.min(DOMAIN_MAX_DAYS, latestDay + Math.max(14, latestDay * 0.1))];
+      return [0, Math.min(domainMaxDays(), latestDay + Math.max(14, latestDay * 0.1))];
     }
     const recentDays = RECENT_WINDOW_DAYS[zoomMode];
     if (recentDays !== undefined && latestDay !== null) {
       // Window ends a little past the latest reading so the fitted line and projection stay visible
       return [
         Math.max(0, latestDay - recentDays),
-        Math.min(DOMAIN_MAX_DAYS, latestDay + Math.max(3, recentDays * 0.25)),
+        Math.min(domainMaxDays(), latestDay + Math.max(3, recentDays * 0.25)),
       ];
     }
 
@@ -310,7 +311,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
 
     return computeAutoZoomRange(sourceDays, {
       domainMin: 0,
-      domainMax: DOMAIN_MAX_DAYS,
+      domainMax: domainMaxDays(),
       minSpan: APP_CONFIG.charts.growthMinPinchSpanDays,
       emptyRange: [0, 12 * DAYS_PER_MONTH],
       singlePointAnchorAtOrigin: true,
@@ -474,7 +475,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
         Math.max(totalObsSpan * projCfg.forwardSpanMultiplier, projCfg.defaultForwardDays)
       )
     );
-    const endDay = Math.min(xMaxDays, DOMAIN_MAX_DAYS, startDay + maxForwardDays);
+    const endDay = Math.min(xMaxDays, domainMaxDays(), startDay + maxForwardDays);
     if (endDay <= startDay + 0.5) return null;
 
     // Estimate child's individual tracking channel (Empirical Bayes shrinkage toward WHO population mean 0)
@@ -1025,16 +1026,16 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     };
 
     const clampRange = (start: number, span: number): [number, number] => {
-      const clampedSpan = Math.max(MIN_PINCH_SPAN_DAYS, Math.min(DOMAIN_MAX_DAYS, span));
+      const clampedSpan = Math.max(MIN_PINCH_SPAN_DAYS, Math.min(domainMaxDays(), span));
       let nextMin = start;
       let nextMax = nextMin + clampedSpan;
       if (nextMin < 0) {
         nextMin = 0;
-        nextMax = Math.min(DOMAIN_MAX_DAYS, clampedSpan);
+        nextMax = Math.min(domainMaxDays(), clampedSpan);
       }
-      if (nextMax > DOMAIN_MAX_DAYS) {
-        nextMax = DOMAIN_MAX_DAYS;
-        nextMin = Math.max(0, DOMAIN_MAX_DAYS - clampedSpan);
+      if (nextMax > domainMaxDays()) {
+        nextMax = domainMaxDays();
+        nextMin = Math.max(0, domainMaxDays() - clampedSpan);
       }
       return [nextMin, nextMax];
     };
@@ -1079,7 +1080,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
           t1.clientX - t0.clientX,
           t1.clientY - t0.clientY
         );
-        const nextSpan = Math.max(MIN_PINCH_SPAN_DAYS, Math.min(DOMAIN_MAX_DAYS, initSpan * factors.x));
+        const nextSpan = Math.max(MIN_PINCH_SPAN_DAYS, Math.min(domainMaxDays(), initSpan * factors.x));
         const anchorDay = initMin + pinch.initialMidRatio * initSpan;
         const nextRange = clampRange(anchorDay - currentMidRatio * nextSpan, nextSpan);
 
@@ -1117,7 +1118,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
         const zoomFactor = Math.exp(e.deltaY * 0.008);
         const nextSpan = Math.max(
           MIN_PINCH_SPAN_DAYS,
-          Math.min(DOMAIN_MAX_DAYS, curSpan * zoomFactor)
+          Math.min(domainMaxDays(), curSpan * zoomFactor)
         );
         const focusRatio = clientXToPlotRatio(e.clientX);
         const anchorDay = curMin + focusRatio * curSpan;

@@ -15,6 +15,7 @@ import {
   UnitConverter,
   type MetricType,
   type WHODataPoint,
+  getGrowthChartMaxMonths,
 } from '../../data/growthStandards';
 import { useApp } from '../../context/AppContext';
 import { getFigureZoomScale, useChartContainerWidth } from '../../hooks/useChartContainerWidth';
@@ -47,7 +48,8 @@ import type {
   UnitSystem,
 } from '../../types';
 
-const DOMAIN_MAX_DAYS = APP_CONFIG.charts.growthDomainMaxMonths * DAYS_PER_MONTH;
+/** Oldest age the chart may show, in days. Read at use: it follows the active growth standard. */
+const domainMaxDays = () => getGrowthChartMaxMonths(APP_CONFIG.charts.growthDomainMaxMonths) * DAYS_PER_MONTH;
 const MS_PER_DAY = APP_CONFIG.calendar.msPerDay;
 const SECONDARY_CHART_CFG = APP_CONFIG.charts.responsive.growthSecondaryGrid;
 const TEMP_THRESHOLDS = APP_CONFIG.clinical.temperatureC;
@@ -542,7 +544,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
     }
     return computeAutoZoomRange(xs, {
       domainMin: 0,
-      domainMax: DOMAIN_MAX_DAYS,
+      domainMax: domainMaxDays(),
       minSpan: APP_CONFIG.charts.growthMinPinchSpanDays,
       emptyRange: [0, 12 * DAYS_PER_MONTH],
       singlePointAnchorAtOrigin: true,
@@ -717,7 +719,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
     padLeft: pad.left,
     padRight: pad.right,
     domainMin: isFetal ? 8 : 0,
-    domainMax: isFetal ? 42 : DOMAIN_MAX_DAYS,
+    domainMax: isFetal ? 42 : domainMaxDays(),
     minSpan: isFetal ? 2 : 2,
     currentRangeRef: currentXRangeRef,
     isCustomZoomedRef,
@@ -1626,7 +1628,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
     const xs = points.map((p) => p.xVal);
     return computeAutoZoomRange(xs, {
       domainMin: 0,
-      domainMax: DOMAIN_MAX_DAYS,
+      domainMax: domainMaxDays(),
       minSpan: APP_CONFIG.charts.growthMinPinchSpanDays,
       emptyRange: [0, 12 * DAYS_PER_MONTH],
       singlePointAnchorAtOrigin: true,
@@ -1789,7 +1791,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
     padLeft: pad.left,
     padRight: pad.right,
     domainMin: 0,
-    domainMax: DOMAIN_MAX_DAYS,
+    domainMax: domainMaxDays(),
     minSpan: APP_CONFIG.charts.growthMinPinchSpanDays,
     currentRangeRef: currentXRangeRef,
     isCustomZoomedRef,

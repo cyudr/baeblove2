@@ -13,10 +13,10 @@
  * 24 months to 0.01. Head circumference ends at 72 months (the booklet prints no later chart).
  *
  * 75 to 216 months (weight, height, BMI): one row every 3 months from the 4-18 year charts
- * (BMI: 6-18 years). The BMI rows match the booklet's BMI tables (pages 65 and 67) at every
- * whole year for the 3rd, 90th and 97th percentiles. The older-age charts are separate
+ * (BMI: 6-18 years). The BMI rows agree with the booklet's BMI tables (pages 65 and 67) to within
+ * 0.1 at every whole year for the 3rd, 5th, 90th and 97th percentiles. The older-age charts are separate
  * drawings, so at 72 months they sit slightly off the younger charts (median: height up to
- * 0.3 cm, weight up to 0.2 kg, BMI up to 0.4 kg/m2).
+ * 0.4 cm, weight up to 0.2 kg, BMI up to 0.4 kg/m2).
  *
  * p3..p97 are the booklet's printed percentile curves. L, M, S are fitted to the 7 values
  * 3/10/25/50/75/90/97 of each row (Box-Cox, Cole 1990); the fit reproduces the printed curves

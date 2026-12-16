@@ -957,7 +957,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                           </span>
                           <span className="block text-[0.6875rem] text-stone-600 dark:text-stone-400 mt-0.5">{meta.name}</span>
                           <span className="block text-[0.6875rem] text-stone-500 dark:text-stone-500 mt-0.5">
-                            Bands: 3rd–97th and {meta.innerBandLabel} · 0–{meta.maxMonths} months
+                            Bands: 3rd–97th and {meta.innerBandLabel} · {meta.maxMonths > 36 ? `0–${meta.maxMonths / 12} years` : `0–${meta.maxMonths} months`}
                           </span>
                         </button>
                       );
@@ -970,7 +970,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
 
                 <div className="p-4 bg-sky-50/60 dark:bg-sky-950/30 rounded-2xl border border-sky-200/80 dark:border-sky-900/40 space-y-2">
                   <h4 className="text-sm font-bold text-sky-950 dark:text-sky-200">
-                    Singapore growth charts (HPB Child Health Booklet, 0–72 months)
+                    Singapore growth charts (HPB Child Health Booklet, 0–18 years)
                   </h4>
                   <p>
                     The percentile charts printed in Singapore&apos;s Child Health Booklet, from the Anthropometric Study on Pre-School Children in Singapore (2000, National Healthcare Group Polyclinics): weight, height/length, head circumference and BMI for boys and girls, with the 3rd, 10th, 25th, 50th, 75th, 90th and 97th percentiles.

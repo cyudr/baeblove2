@@ -262,7 +262,7 @@ export const GROWTH_STANDARD_META: Record<'who' | 'sg', GrowthStandardMeta> = {
     name: 'Singapore growth charts (HPB Child Health Booklet)',
     innerBand: ['p10', 'p90'],
     innerBandLabel: '10th–90th',
-    maxMonths: 72,
+    maxMonths: 216,
     sourceLabel: 'HPB: Child Health Booklet',
     sourceUrl: 'https://www.healthhub.sg/programmes/parent-hub/child-health-booklet',
   },
@@ -277,6 +277,14 @@ export function setActiveGrowthStandard(id: string | undefined | null): void {
 
 export function getActiveGrowthStandard(): GrowthStandardMeta {
   return GROWTH_STANDARD_META[activeStandard];
+}
+
+/**
+ * Oldest age (months) the growth charts may show: the app's usual limit, or the active
+ * standard's own range when that reaches further (the Singapore charts run to 18 years).
+ */
+export function getGrowthChartMaxMonths(defaultMaxMonths: number): number {
+  return Math.max(defaultMaxMonths, GROWTH_STANDARD_META[activeStandard].maxMonths);
 }
 
 function getSGCurve(metric: WHOMetricType, isGirl: boolean): WHODataPoint[] {
