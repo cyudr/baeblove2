@@ -5,6 +5,8 @@ import { useApp } from '../../../context/AppContext';
 import type { HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../types';
 import { DATA_KINDS, type DataKind } from '../../../lib/dataKinds';
 import { KindToggle } from '../../common/KindToggle';
+import { FeedPartSwitch } from '../../common/FeedPartSwitch';
+import type { FeedPart } from '../../../lib/feedingStage';
 import { RemarkTooltipCell } from '../../common/RemarkTooltipCell';
 import { EditAuthModal } from '../../modals/EditAuthModal';
 import { requestRecordEdit, type RecordEditTarget } from '../../../lib/recordEditIntent';
@@ -25,9 +27,11 @@ import { formatSleepMinutes, sleepSpan } from '../../../utils/sleepSummary';
 import { hasReaction } from '../../../utils/mealSummary';
 import { formatDayLabel, toYmd } from '../../../utils/dayLabel';
 
-/** Kinds the Routine Records toggle can show, in the same order as the log form. */
+/** Kinds counted in the Records card. Milk and meals are shown together under Feed. */
 type RecordKind = 'milk' | 'meal' | 'diaper' | 'sleep' | 'medicine';
-type RecordFilter = 'all' | RecordKind;
+/** The Records toggle, in the same order as the log form. */
+type ToggleKind = 'feed' | 'diaper' | 'sleep' | 'medicine';
+type RecordFilter = 'all' | ToggleKind;
 type RoutineEditTarget = Extract<RecordEditTarget, { kind: 'sleep' | 'meal' | 'medicine' }>;
 
 type RecordItem =
@@ -45,13 +49,14 @@ const formatDose = (r: HealthRecord) =>
 const hhmm = (t: string | null) => (t ?? '').slice(0, 5);
 const pad = (n: number) => String(n).padStart(2, '0');
 
-function matches(item: RecordItem, filter: RecordFilter): boolean {
+function matches(item: RecordItem, filter: RecordFilter, feedPart: FeedPart): boolean {
   if (filter === 'all') return true;
   if (item.kind === 'routine') {
-    if (filter === 'milk') return isFeedRow(item.row);
+    if (filter === 'feed') return feedPart !== 'meal' && isFeedRow(item.row);
     if (filter === 'diaper') return isDiaperRow(item.row);
     return false;
   }
+  if (item.kind === 'meal') return filter === 'feed' && feedPart !== 'milk';
   return item.kind === filter;
 }
 
@@ -64,9 +69,12 @@ interface DayTotals {
   doses: number;
 }
 
-function dayTotalsText(t: DayTotals, filter: RecordFilter): string {
+function dayTotalsText(t: DayTotals, filter: RecordFilter, feedPart: FeedPart): string {
   const parts: string[] = [];
-  const show = (k: RecordKind) => filter === 'all' || filter === k;
+  const show = (k: RecordKind) =>
+    filter === 'all' ||
+    filter === k ||
+    (filter === 'feed' && ((k === 'milk' && feedPart !== 'meal') || (k === 'meal' && feedPart !== 'milk')));
   if (show('milk') && t.feeds > 0) {
     parts.push(t.milkMl > 0 ? `${t.milkMl} mL` : `${t.feeds} ${t.feeds === 1 ? 'feed' : 'feeds'}`);
   }
@@ -84,7 +92,8 @@ interface RoutineRecordsCardProps {
   onLoggerFilterChange: (value: string) => void;
   /** Caregiver names from routine rows; sleep and meal names are added here. */
   routineLoggers: string[];
-  mealsOffered: boolean;
+  /** Feeding stage parts (src/lib/feedingStage.ts): which parts the Feed filter offers. */
+  feedParts: { milk: boolean; meal: boolean };
   onEditRoutine: (row: RoutineRecord) => void;
   onDeleteRoutine: (id: number) => void;
 }
@@ -99,12 +108,16 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
   loggerFilter,
   onLoggerFilterChange,
   routineLoggers,
-  mealsOffered,
+  feedParts,
   onEditRoutine,
   onDeleteRoutine,
 }) => {
   const { activeProfile, sleep, meals, health, isEditUnlocked } = useApp();
   const [filter, setFilter] = useState<RecordFilter>('all');
+  const mealsOffered = feedParts.meal;
+  // Milk / Meals / Both inside Feed, offered while the baby has both; otherwise Feed is the one part.
+  const [chosenFeedPart, setFeedPart] = useState<FeedPart>('both');
+  const feedPart: FeedPart = feedParts.milk && feedParts.meal ? chosenFeedPart : feedParts.meal ? 'meal' : 'milk';
   const [expanded, setExpanded] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [pendingEdit, setPendingEdit] = useState<RoutineEditTarget | null>(null);
@@ -203,7 +216,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     return map;
   }, [items]);
 
-  const shown = items.filter((it) => matches(it, filter));
+  const shown = items.filter((it) => matches(it, filter, feedPart));
   const visible = expanded ? shown : shown.slice(0, foldedLimit);
   const canExpand = shown.length > foldedLimit;
 
@@ -215,11 +228,12 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     else groups.push({ date: it.date, rows: [it] });
   }
 
-  const toggleKinds: RecordKind[] = ['milk', 'meal', 'diaper', 'sleep', 'medicine'];
-  const toggleLabels: Record<RecordKind, string> = { milk: 'Milk', meal: 'Meals', diaper: 'Diapers', sleep: 'Sleep', medicine: 'Medicine' };
+  const toggleKinds: ToggleKind[] = ['feed', 'diaper', 'sleep', 'medicine'];
+  const toggleLabels: Record<ToggleKind, string> = { feed: 'Feeds', diaper: 'Diapers', sleep: 'Sleep', medicine: 'Medicine' };
+  const feedCount = (feedPart !== 'meal' ? counts.milk : 0) + (feedPart !== 'milk' ? counts.meal : 0);
   const toggleItems = toggleKinds
-    .filter((k) => (k !== 'meal' || mealsOffered) && (k !== 'medicine' || medicineOffered))
-    .map((kind) => ({ kind: kind as DataKind, label: toggleLabels[kind], count: counts[kind] }));
+    .filter((k) => k !== 'medicine' || medicineOffered)
+    .map((kind) => ({ kind: kind as DataKind, label: toggleLabels[kind], count: kind === 'feed' ? feedCount : counts[kind] }));
 
   const pick = (next: RecordFilter) => {
     setFilter(next);
@@ -241,17 +255,15 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
   };
 
   const emptyText =
-    filter === 'milk'
-      ? 'No feeds logged yet. Tap Milk to add one.'
+    filter === 'feed'
+      ? `No ${feedPart === 'meal' ? 'meals' : feedPart === 'milk' ? 'milk feeds' : 'feeds'} logged yet. Tap Feed to add one.`
       : filter === 'diaper'
         ? 'No diaper changes logged yet. Tap Diaper to add one.'
         : filter === 'sleep'
           ? 'No sleeps logged yet. Tap Sleep to start the timer or log a past sleep.'
-          : filter === 'meal'
-            ? 'No meals logged yet. Tap Meal to add one.'
             : filter === 'medicine'
               ? 'No medicine doses logged yet. Tap Log a dose on the Medicine card.'
-            : 'Nothing logged yet. Tap Milk, Meal, Diaper or Sleep to add an entry.';
+            : 'Nothing logged yet. Tap Feed, Diaper or Sleep to add an entry.';
 
   const renderValue = (it: RecordItem) => {
     if (it.kind === 'sleep') {
@@ -349,9 +361,20 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
           className="flex-wrap"
           items={toggleItems}
           selected={filter === 'all' ? [] : [filter]}
-          onToggle={(kind) => pick(kind as RecordKind)}
+          onToggle={(kind) => pick(kind as ToggleKind)}
           all={{ selected: filter === 'all', onSelect: () => pick('all'), count: items.length }}
         />
+        {filter === 'feed' && feedParts.milk && feedParts.meal && (
+          <FeedPartSwitch
+            label="Feed records"
+            plural
+            value={chosenFeedPart}
+            onChange={(part) => {
+              setFeedPart(part);
+              setExpanded(false);
+            }}
+          />
+        )}
       </div>
 
       {shown.length === 0 ? (
@@ -360,7 +383,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
         <div className="border-t border-stone-100 dark:border-stone-800">
           {groups.map((g) => {
             const totals = totalsByDay.get(g.date);
-            const totalsText = totals ? dayTotalsText(totals, filter) : '';
+            const totalsText = totals ? dayTotalsText(totals, filter, feedPart) : '';
             const ageLabel =
               activeProfile?.type === 'baby' ? formatAgeFromBirthDate(activeProfile.dateOfEvent, g.date) : null;
             return (

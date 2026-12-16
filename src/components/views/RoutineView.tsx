@@ -52,7 +52,9 @@ import { MealFields, emptyMealDraft, mealDraftToPayload, type MealDraft } from '
 import { summariseMeals } from '../../utils/mealSummary';
 import { DayRhythm, MealsTrend, MedicineTrend, SleepTrend } from './routine/RhythmViews';
 import { readTimer } from '../../lib/sleepTimerStore';
-import { getProfileAgeDays } from '../../utils/stageTimeline';
+import { FEEDING_STAGES, useFeedingStage, type FeedPart } from '../../lib/feedingStage';
+import { FeedingStagePicker } from '../common/FeedingStagePicker';
+import { FeedPartSwitch } from '../common/FeedPartSwitch';
 import { RoutineSummaryAndChartsGrid } from '../charts/RoutineTrendCharts';
 import type { RoutineRecord } from '../../types';
 import {
@@ -65,6 +67,7 @@ import {
 import {
   Plus,
   Check,
+  ChevronDown,
   X,
   Sparkles,
   RotateCcw,
@@ -89,8 +92,8 @@ const DIAPER_PRESETS = APP_CONFIG.diaper.presets;
 /** Which routine sections the log sheet shows. 'meal' = neither milk nor diaper, a meal only. */
 type LogSheetMode = 'feed' | 'diaper' | 'both' | 'meal';
 
-/** Log buttons under the status tiles. All open the same form (Sleep hands over to its timer). */
-const QUICK_LOG_KINDS: DataKind[] = ['milk', 'meal', 'diaper', 'sleep', 'medicine'];
+/** Log buttons under the status tiles. Feed holds milk and meals (Sleep hands over to its timer). */
+const QUICK_LOG_KINDS: DataKind[] = ['feed', 'diaper', 'sleep', 'medicine'];
 
 /** Adds `delta` mL to a numeric text field, never below 0 (empty when it reaches 0). */
 function stepMl(value: string, delta: number): string {
@@ -189,11 +192,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     () => summariseMeals(meals.activeRecords, getCurrentDateStr()),
     [meals.activeRecords]
   );
-  // Meals are offered from about six months, or as soon as one has been logged.
-  const mealAgeDays = getProfileAgeDays(activeProfile);
-  const mealsOffered =
-    activeProfile?.type !== 'fetal' &&
-    (meals.activeRecords.length > 0 || mealAgeDays === null || mealAgeDays >= APP_CONFIG.meals.startAgeDays);
+  // Feeding stage: milk only, milk and meals, or meals only (chosen, or by age when not chosen).
+  const feeding = useFeedingStage();
+  const mealsOffered = feeding.meal;
   const { resetAutoFoldTimer: resetRoutineAutoFold } = useAutoFoldTimer(
     logSheetMode !== null,
     () => setLogSheetMode(null)
@@ -933,24 +934,18 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setLogSheetMode(mode);
   };
 
-  // The kind toggle at the top of the form: milk, meal and diaper combine; sleep has its own timer.
+  // The kind toggle at the top of the form: Feed (milk, meal or both) and Diaper combine;
+  // sleep and medicine have their own forms.
   const sheetMilkOn = logSheetMode === 'feed' || logSheetMode === 'both';
   const sheetDiaperOn = logSheetMode === 'diaper' || logSheetMode === 'both';
+  const sheetFeedOn = sheetMilkOn || mealOn;
   const sheetKinds: DataKind[] = [
     ...(sheetMilkOn ? (['milk'] as DataKind[]) : []),
     ...(mealOn ? (['meal'] as DataKind[]) : []),
     ...(sheetDiaperOn ? (['diaper'] as DataKind[]) : []),
   ];
-  const toggleSheetKind = (kind: DataKind) => {
-    // Sleep and medicine have their own forms: hand over to them.
-    if (kind === 'sleep' || kind === 'medicine') {
-      setLogSheetMode(null);
-      requestQuickLog(ROUTINE_LOG_OPENS[kind]);
-      return;
-    }
-    const milk = kind === 'milk' ? !sheetMilkOn : sheetMilkOn;
-    const diaper = kind === 'diaper' ? !sheetDiaperOn : sheetDiaperOn;
-    const meal = kind === 'meal' ? !mealOn : mealOn;
+  const sheetFeedPart: FeedPart = sheetMilkOn && mealOn ? 'both' : mealOn ? 'meal' : 'milk';
+  const applySheetParts = (milk: boolean, meal: boolean, diaper: boolean) => {
     if (!milk && !diaper && !meal) return; // one kind always stays on
     if (!milk && sheetMilkOn) clearMilkFields();
     if (!diaper && sheetDiaperOn) clearDiaperFields();
@@ -958,16 +953,37 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setRoutineError(null);
     setLogSheetMode(milk && diaper ? 'both' : milk ? 'feed' : diaper ? 'diaper' : 'meal');
   };
+  const toggleSheetKind = (kind: DataKind) => {
+    // Sleep and medicine have their own forms: hand over to them.
+    if (kind === 'sleep' || kind === 'medicine') {
+      setLogSheetMode(null);
+      requestQuickLog(ROUTINE_LOG_OPENS[kind]);
+      return;
+    }
+    if (kind === 'feed') {
+      if (sheetFeedOn) applySheetParts(false, false, sheetDiaperOn);
+      else applySheetParts(feeding.defaultPart === 'milk', feeding.defaultPart === 'meal', sheetDiaperOn);
+      return;
+    }
+    applySheetParts(sheetMilkOn, mealOn, !sheetDiaperOn);
+  };
+  const chooseFeedPart = (part: FeedPart) =>
+    applySheetParts(part !== 'meal', part !== 'milk', sheetDiaperOn);
+  /** Feed opens with the stage's part: milk, or meal once the baby has meals only. */
+  const openFeedSheet = (part: Exclude<FeedPart, 'both'> = feeding.defaultPart) =>
+    openLogSheet(part === 'meal' ? 'meal' : 'feed');
 
   // Quick log from any tab: Feed, Diaper or Meal opens this tab's log sheet.
   useQuickLogIntent(['feed', 'diaper', 'meal'], (kind) =>
-    openLogSheet(kind === 'feed' ? 'feed' : kind === 'diaper' ? 'diaper' : 'meal')
+    kind === 'diaper' ? openLogSheet('diaper') : openFeedSheet(kind === 'meal' && mealsOffered ? 'meal' : undefined)
   );
 
   // Big log buttons: medicine is not offered on pregnancy profiles.
-  const quickLogKinds = QUICK_LOG_KINDS.filter(
-    (k) => (k !== 'meal' || mealsOffered) && (k !== 'medicine' || activeProfile?.type !== 'fetal')
-  );
+  const quickLogKinds = QUICK_LOG_KINDS.filter((k) => k !== 'medicine' || activeProfile?.type !== 'fetal');
+  const sheetToggleKinds: RoutineLogKind[] = [
+    ...(sheetFeedOn ? (['feed'] as RoutineLogKind[]) : []),
+    ...(sheetDiaperOn ? (['diaper'] as RoutineLogKind[]) : []),
+  ];
 
   const sheetTitle =
     editingRoutineId !== null
@@ -1242,7 +1258,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         <div className={`grid gap-2 ${quickLogKinds.length >= 5 ? 'grid-cols-5' : quickLogKinds.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
           {quickLogKinds.map((kind) => {
             const style = DATA_KINDS[kind];
-            const Icon = style.icon;
+            const Icon = kind === 'feed' && !feeding.milk ? DATA_KINDS.meal.icon : style.icon;
             return (
               <button
                 key={kind}
@@ -1250,7 +1266,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 onClick={() =>
                   kind === 'sleep' || kind === 'medicine'
                     ? requestQuickLog(kind)
-                    : openLogSheet(kind === 'milk' ? 'feed' : kind === 'diaper' ? 'diaper' : 'meal')
+                    : kind === 'feed'
+                      ? openFeedSheet()
+                      : openLogSheet('diaper')
                 }
                 className={`h-[4.5rem] min-w-0 rounded-2xl border flex flex-col items-center justify-center gap-1 ${
                   quickLogKinds.length >= 5 ? 'text-xs' : 'text-sm'
@@ -1293,10 +1311,10 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       <SleepCard />
 
       {/* Meals: solids log, foods tried, allergens and reactions */}
-      <MealsCard />
+      {feeding.meal && <MealsCard />}
 
       {/* Medicine: doses, when the next dose is allowed, reminder */}
-      {activeProfile?.type !== 'fetal' && <MedicineCard mealsOffered={mealsOffered} />}
+      {activeProfile?.type !== 'fetal' && <MedicineCard />}
 
       {/* Log sheet (new entry or edit) */}
       {logSheetMode !== null && (
@@ -1331,7 +1349,31 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             </div>
 
             {editingRoutineId === null && (
-              <RoutineLogToggle selected={sheetKinds as RoutineLogKind[]} mealsOffered={mealsOffered} onToggle={toggleSheetKind} />
+              <RoutineLogToggle selected={sheetToggleKinds} onToggle={toggleSheetKind} />
+            )}
+            {editingRoutineId === null && sheetFeedOn && feeding.milk && feeding.meal && (
+              <FeedPartSwitch label="Feed type" value={sheetFeedPart} onChange={chooseFeedPart} />
+            )}
+            {editingRoutineId === null && sheetFeedOn && activeProfile?.type === 'baby' && (
+              <details className="group rounded-2xl border border-stone-200 dark:border-stone-700 px-3 py-1">
+                <summary className="min-h-9 flex items-center justify-between gap-2 text-xs font-semibold text-stone-600 dark:text-stone-300 cursor-pointer list-none">
+                  <span>
+                    Feeding stage:{' '}
+                    <strong className="text-stone-900 dark:text-white">
+                      {FEEDING_STAGES.find((st) => st.value === feeding.stage)?.label}
+                    </strong>
+                  </span>
+                  <ChevronDown className="w-4 h-4 shrink-0 transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="pb-2">
+                  <FeedingStagePicker stage={feeding.stage} chosen={feeding.chosen} onChange={(next) => {
+                    feeding.setStage(next);
+                    // Keep the form on a part the new stage offers.
+                    if (next === 'milk' && mealOn) applySheetParts(true, false, sheetDiaperOn);
+                    if (next === 'meals' && sheetMilkOn) applySheetParts(false, true, sheetDiaperOn);
+                  }} />
+                </div>
+              </details>
             )}
 
             {retrieveNotice && (
@@ -1460,7 +1502,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   {routineInsights.recommendedFeedMl !== null && (
                     <span>
                       {' '}
-                      · rec.{' '}
+                      · recommended{' '}
                       <span className="font-mono text-emerald-700 dark:text-emerald-400">
                         {routineInsights.recommendedFeedMl} mL
                       </span>
@@ -1634,6 +1676,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         }
         sleepSlot={activeProfile?.type !== 'fetal' ? <SleepTrend sleep={sleep.activeRecords} /> : undefined}
         mealsSlot={mealsOffered ? <MealsTrend meals={meals.activeRecords} /> : undefined}
+        feedParts={{ milk: feeding.milk, meal: feeding.meal }}
         medicineSlot={activeProfile?.type !== 'fetal' ? <MedicineTrend medicine={health.activeRecords} /> : undefined}
         milkSuggestionSlot={
           activeProfile?.type !== 'fetal' ? (
@@ -1696,7 +1739,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         loggerFilter={loggerFilter}
         onLoggerFilterChange={setLoggerFilter}
         routineLoggers={availableLoggers}
-        mealsOffered={mealsOffered}
+        feedParts={{ milk: feeding.milk, meal: feeding.meal }}
         onEditRoutine={requestEditRoutine}
         onDeleteRoutine={(id) => void removeRoutineRecord(id)}
       />
