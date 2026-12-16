@@ -28,10 +28,23 @@ export const QUICK_LOG_TAB: Record<QuickLogKind, string> = {
 let pending: QuickLogKind | null = null;
 const listeners = new Set<() => void>();
 
-/** Ask for a form. The caller also switches to QUICK_LOG_TAB[kind]. */
-export function requestQuickLog(kind: QuickLogKind) {
+let repeatRequested = false;
+
+/**
+ * Ask for a form. The caller also switches to QUICK_LOG_TAB[kind]. With `repeat`, the form opens
+ * filled in from the last entry (long press on a log tile, round 3 review P3).
+ */
+export function requestQuickLog(kind: QuickLogKind, opts: { repeat?: boolean } = {}) {
   pending = kind;
+  repeatRequested = Boolean(opts.repeat);
   listeners.forEach((l) => l());
+}
+
+/** True once after a long-press request; the form owner then fills in the last entry. */
+export function takeRepeatRequest(): boolean {
+  const r = repeatRequested;
+  repeatRequested = false;
+  return r;
 }
 
 /**

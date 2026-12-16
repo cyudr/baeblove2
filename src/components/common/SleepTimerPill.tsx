@@ -1,0 +1,49 @@
+import React, { useEffect, useState } from 'react';
+import { Moon } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+import { readTimer } from '../../lib/sleepTimerStore';
+import { useNursingTimerState, isClockRunning } from '../../lib/nursingTimerStore';
+import { formatSleepMinutes } from '../../utils/sleepSummary';
+import { startQuickLog } from './QuickLogButton';
+
+/**
+ * "Asleep" pill on every tab except Routine while a sleep timer runs, like the nursing timer
+ * pill (round 3 review, P7). One tap opens Routine's "Woke up" form.
+ */
+export const SleepTimerPill: React.FC<{ onNavigate: (tab: string) => void }> = ({ onNavigate }) => {
+  const { activeProfile } = useApp();
+  const nursing = useNursingTimerState();
+  const nursingShown =
+    isClockRunning(nursing.latchLeft) || isClockRunning(nursing.latchRight) || isClockRunning(nursing.exprTotal) || nursing.power !== null;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const id = window.setInterval(tick, 15_000);
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('storage', tick);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', tick);
+      window.removeEventListener('storage', tick);
+    };
+  }, []);
+
+  const running = activeProfile ? readTimer(activeProfile.id) : null;
+  if (!running) return null;
+  const minutes = Math.max(0, (now - running.startMs) / 60_000);
+
+  return (
+    <button
+      type="button"
+      onClick={() => startQuickLog('sleep', onNavigate)}
+      aria-label={`Asleep for ${formatSleepMinutes(minutes)}. Tap when baby wakes up`}
+      className={`fixed z-40 left-1/2 -translate-x-1/2 ${
+        nursingShown ? 'bottom-[calc(8rem+env(safe-area-inset-bottom))] md:bottom-20' : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6'
+      } h-11 pl-3 pr-4 rounded-full shadow-lg flex items-center gap-2 text-sm font-bold text-white bg-indigo-700 cursor-pointer`}
+    >
+      <Moon className="w-4 h-4 shrink-0" />
+      <span className="whitespace-nowrap">Asleep {formatSleepMinutes(minutes)}</span>
+      <span className="text-xs font-semibold text-indigo-200 whitespace-nowrap">Woke up</span>
+    </button>
+  );
+};

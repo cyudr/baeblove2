@@ -28,6 +28,8 @@ import { QuickLogButton } from './components/common/QuickLogButton';
 import { AskGeminiModal } from './components/modals/AskGeminiModal';
 import type { GeminiChatFocus } from './utils/geminiContextBuilder';
 import { NursingTimerPill } from './components/common/NursingTimerPill';
+import { SleepTimerPill } from './components/common/SleepTimerPill';
+import { UndoToast } from './components/common/UndoToast';
 import {
   SettingsAndProfilesView,
   type SettingsSubTab,
@@ -357,6 +359,8 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
 
         {activeTab === 'breastfeeding' && <BreastfeedingView />}
         {activeTab !== 'breastfeeding' && <NursingTimerPill onOpen={() => navigateToTab('breastfeeding')} />}
+        {activeTab !== 'routine' && <SleepTimerPill onNavigate={navigateToTab} />}
+        <UndoToast />
 
         {activeTab === 'stages-milestones' && (
           <StagesAndMilestonesView

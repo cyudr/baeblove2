@@ -3,6 +3,7 @@ import { Plus, X, Trash2, AlertTriangle, ChevronDown, ExternalLink } from 'lucid
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
+import { TimeShortcuts } from '../../common/TimeShortcuts';
 import { useRecordEditIntent } from '../../../lib/recordEditIntent';
 import type { MealRecord } from '../../../types';
 import { requestQuickLog } from '../../../lib/quickLogIntent';
@@ -328,6 +329,7 @@ export const MealsCard: React.FC = () => {
                 />
               </label>
             </div>
+            <TimeShortcuts onPick={(d, t) => setForm({ ...form, date: d, time: t })} />
 
             <div>
               <div className={`${labelClass} mb-1`}>Caregiver</div>

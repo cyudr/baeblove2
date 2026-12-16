@@ -5,6 +5,7 @@ import type { LucideIcon } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { QUICK_LOG_TAB, requestQuickLog, type QuickLogKind } from '../../lib/quickLogIntent';
 import { readTimer } from '../../lib/sleepTimerStore';
+import { useLongPress } from '../../hooks/useLongPress';
 
 export interface QuickLogItem {
   kind: QuickLogKind;
@@ -213,20 +214,36 @@ export const QuickLogRow: React.FC<QuickLogRowProps> = ({ kinds, onNavigate }) =
   const items = getQuickLogItems(sleepRunning).filter((i) => kinds.includes(i.kind));
   return (
     <div data-log-tiles className="grid gap-2" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-      {items.map((item) => {
-        const Icon = item.icon;
-        return (
-          <button
-            key={item.kind}
-            type="button"
-            onClick={() => startQuickLog(item.kind, onNavigate)}
-            className={`h-[4.5rem] min-w-0 rounded-2xl border flex flex-col items-center justify-center gap-1 px-1 text-sm font-bold shadow-xs transition-opacity hover:opacity-90 cursor-pointer ${DATA_KINDS[ROW_KIND[item.kind] ?? 'note'].solid}`}
-          >
-            <Icon className="w-5 h-5" />
-            <span className="text-center leading-tight">{item.label}</span>
-          </button>
-        );
-      })}
+      {items.map((item) => (
+        <QuickLogTile key={item.kind} item={item} onNavigate={onNavigate} />
+      ))}
     </div>
+  );
+};
+
+/** Feed and Diaper repeat the last entry on a long press; the other tiles only open their form. */
+const REPEATABLE: QuickLogKind[] = ['feed', 'diaper'];
+
+const QuickLogTile: React.FC<{ item: QuickLogItem; onNavigate: (tab: string) => void }> = ({ item, onNavigate }) => {
+  const Icon = item.icon;
+  const press = useLongPress(
+    REPEATABLE.includes(item.kind)
+      ? () => {
+          requestQuickLog(item.kind, { repeat: true });
+          onNavigate(QUICK_LOG_TAB[item.kind]);
+        }
+      : undefined,
+    () => startQuickLog(item.kind, onNavigate)
+  );
+  return (
+    <button
+      type="button"
+      {...press}
+      title={REPEATABLE.includes(item.kind) ? 'Tap to log. Press and hold to repeat the last entry.' : undefined}
+      className={`h-[4.5rem] min-w-0 select-none rounded-2xl border flex flex-col items-center justify-center gap-1 px-1 text-sm font-bold shadow-xs transition-opacity hover:opacity-90 cursor-pointer ${DATA_KINDS[ROW_KIND[item.kind] ?? 'note'].solid}`}
+    >
+      <Icon className="w-5 h-5" />
+      <span className="text-center leading-tight">{item.label}</span>
+    </button>
   );
 };

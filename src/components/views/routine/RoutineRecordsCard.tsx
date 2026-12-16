@@ -1,3 +1,4 @@
+import { deleteWithUndo, useIsPendingDelete } from '../../../lib/undoStore';
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, Pencil, Sparkles, Trash2 } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
@@ -221,7 +222,8 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     return map;
   }, [items]);
 
-  const shown = items.filter((it) => matches(it, filter, feedPart));
+  const isPendingDelete = useIsPendingDelete();
+  const shown = items.filter((it) => matches(it, filter, feedPart) && !isPendingDelete(`routine-records:${it.key}`));
   const visible = expanded ? shown : shown.slice(0, foldedLimit);
   const canExpand = shown.length > foldedLimit;
 
@@ -252,12 +254,15 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     else setPendingEdit(target);
   };
 
-  const remove = (it: RecordItem) => {
+  // Delete at once with an Undo bar, instead of a second "Confirm" tap (round 3 review, P1).
+  const remove = (it: RecordItem, label: string) => {
     setPendingDelete(null);
-    if (it.kind === 'routine') onDeleteRoutine(it.row.id);
-    else if (it.kind === 'sleep') void sleep.remove(it.row.id);
-    else if (it.kind === 'medicine') void health.remove(it.row.id);
-    else void meals.remove(it.row.id);
+    deleteWithUndo(`routine-records:${it.key}`, label, () => {
+      if (it.kind === 'routine') onDeleteRoutine(it.row.id);
+      else if (it.kind === 'sleep') void sleep.remove(it.row.id);
+      else if (it.kind === 'medicine') void health.remove(it.row.id);
+      else void meals.remove(it.row.id);
+    });
   };
 
   const only = filter.length === 1 ? filter[0] : null;
@@ -413,8 +418,26 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
                     const Icon = d.firstTime ? Sparkles : style.icon;
                     const time = it.kind === 'routine' ? normalizeRoutineTimeHHMM(it.row.time) : hhmm(it.row.time);
                     const editLabel = `Edit ${style.label.toLowerCase()} entry ${formatDayLabel(it.date, today)} ${time}`;
+                    const openEdit = () =>
+                      it.kind === 'routine'
+                        ? onEditRoutine(it.row)
+                        : askEdit(
+                            it.kind === 'sleep'
+                              ? { kind: 'sleep', record: it.row }
+                              : it.kind === 'medicine'
+                                ? { kind: 'medicine', record: it.row }
+                                : { kind: 'meal', record: it.row }
+                          );
                     return (
-                      <li key={it.key} className="px-4 py-2.5 flex items-center gap-3">
+                      <li
+                        key={it.key}
+                        // Tap anywhere on the row to edit it (round 3 review, P8); the buttons keep working.
+                        onClick={(e) => {
+                          if ((e.target as HTMLElement).closest('button, a, input, [role="tooltip"]')) return;
+                          openEdit();
+                        }}
+                        className="px-4 py-2.5 flex items-center gap-3 cursor-pointer hover:bg-stone-50/70 dark:hover:bg-stone-800/40"
+                      >
                         <span className="w-11 shrink-0 font-mono text-[0.8125rem] font-bold tabular-nums text-stone-900 dark:text-white">
                           {time || '–'}
                         </span>
@@ -437,35 +460,17 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
                         <div className="flex items-center shrink-0 -mr-1.5">
                           <button
                             type="button"
-                            onClick={() =>
-                              it.kind === 'routine'
-                                ? onEditRoutine(it.row)
-                                : askEdit(
-                                    it.kind === 'sleep'
-                                      ? { kind: 'sleep', record: it.row }
-                                      : it.kind === 'medicine'
-                                        ? { kind: 'medicine', record: it.row }
-                                        : { kind: 'meal', record: it.row }
-                                  )
-                            }
+                            onClick={openEdit}
                             className="p-2 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                             title="Edit entry"
                             aria-label={editLabel}
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
-                          {pendingDelete === it.key ? (
+                          {(
                             <button
                               type="button"
-                              onClick={() => remove(it)}
-                              className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
-                            >
-                              Confirm
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setPendingDelete(it.key)}
+                              onClick={() => remove(it, `${d.title.toLowerCase()} ${time}`)}
                               className="p-2 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                               title="Delete entry"
                               aria-label={`Delete ${style.label.toLowerCase()} entry ${formatDayLabel(it.date, today)} ${time}`}
