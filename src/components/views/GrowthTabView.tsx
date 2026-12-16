@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useQuickLogIntent } from '../../lib/quickLogIntent';
 import { MedicineCard } from './growth/MedicineCard';
+import { ImmunisationCard } from './growth/ImmunisationCard';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
 import { APP_CONFIG } from '../../appConfig';
 import { formatProfileAge } from '../../utils/stageTimeline';
@@ -1208,6 +1209,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           />
           <MiniTemperatureCard growthRecords={filteredGrowth} isDark={isDark} />
           <MedicineCard />
+          <ImmunisationCard />
         </>
       )}
 

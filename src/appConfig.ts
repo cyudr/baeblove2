@@ -303,6 +303,11 @@ export const APP_CONFIG = {
     recentCount: 5,
   },
 
+  immunisation: {
+    /** Time of day for a "remind me on the day" vaccination reminder. */
+    reminderTime: '09:00',
+  },
+
   meals: {
     /** Solid foods start at about 6 months (WHO); before this the card shows a short note. */
     startAgeDays: 183,
