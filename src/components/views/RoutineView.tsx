@@ -41,6 +41,7 @@ import { DiaperLoadControl } from '../common/DiaperLoadControl';
 import { FeedingMethodSelect } from '../common/FeedingMethodSelect';
 import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
 import { CaregiverChips } from '../common/CaregiverChips';
+import { SleepCard } from './routine/SleepCard';
 import { RoutineSummaryAndChartsGrid } from '../charts/RoutineTrendCharts';
 import type { RoutineRecord } from '../../types';
 import {
@@ -1194,6 +1195,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           </div>
         )}
       </div>
+
+      {/* Sleep: timer, today's total, awake for, latest sleeps */}
+      <SleepCard />
 
       {/* Log sheet (new entry or edit) */}
       {logSheetMode !== null && (

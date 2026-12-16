@@ -1,0 +1,260 @@
+import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
+import { APP_CONFIG } from '../appConfig';
+import { supabase } from './supabase';
+import { getProfileNumericId } from './entriesStorage';
+import type { SleepRecord, HealthRecord, MealRecord, ImmunisationRecord } from '../types';
+
+/**
+ * Generic CRUD + realtime for the newer care tables (sleep, health, meals, immunisations).
+ * Each table follows the same shape as the older ones: `id bigint identity`, `created_at`,
+ * `profile_id bigint`, `name` (caregiver), `remark`, plus its own columns.
+ *
+ * Until the owner runs the SQL that creates a table, every call reports `missing: true`
+ * instead of failing, so the rest of the app keeps working.
+ */
+
+export type ColumnKind = 'text' | 'int' | 'real' | 'date' | 'time' | 'bool';
+
+export interface CareTableRowBase {
+  id: number;
+  created_at: string;
+  profile_id: string | null;
+  name: string | null;
+  remark: string | null;
+}
+
+export interface CareTableSpec {
+  /** Table name in Supabase (from APP_CONFIG.storage.tables). */
+  table: string;
+  /** Own columns (besides id, created_at, profile_id, name, remark) and their kinds. */
+  columns: Record<string, ColumnKind>;
+  /** Columns used to sort newest first, e.g. ['date', 'time']. */
+  sortColumns: string[];
+}
+
+type SupabaseError = { message?: string; details?: string | null; hint?: string | null; code?: string | null };
+
+function isMissingTable(error: SupabaseError | null | undefined): boolean {
+  if (!error) return false;
+  if (error.code === 'PGRST205' || error.code === '42P01') return true;
+  const text = `${error.message ?? ''} ${error.details ?? ''}`.toLowerCase();
+  return text.includes('could not find the table') || text.includes('does not exist');
+}
+
+function describeError(error: SupabaseError | null | undefined, table: string): string {
+  if (!error) return `Unable to save to "${table}".`;
+  if (isMissingTable(error)) {
+    return `The "${table}" table is not in Supabase yet. Run the SQL from the setup message in the Supabase SQL Editor.`;
+  }
+  if (error.code === '42501') {
+    return `Row Level Security blocked access to "${table}". Run the setup SQL again in the Supabase SQL Editor.`;
+  }
+  return [error.message, error.code ? `(${error.code})` : ''].filter(Boolean).join(' ');
+}
+
+function text(v: unknown): string | null {
+  if (v === null || v === undefined) return null;
+  const s = String(v).trim();
+  return s ? s : null;
+}
+
+function toKind(v: unknown, kind: ColumnKind): string | number | boolean | null {
+  if (v === null || v === undefined || v === '') return null;
+  switch (kind) {
+    case 'int': {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.round(n) : null;
+    }
+    case 'real': {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : null;
+    }
+    case 'bool':
+      return typeof v === 'boolean' ? v : String(v).toLowerCase() === 'true';
+    case 'date': {
+      const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+    }
+    case 'time': {
+      const m = String(v).match(/^(\d{1,2}):(\d{2})/);
+      if (!m) return null;
+      const hh = Number(m[1]);
+      const mm = Number(m[2]);
+      if (hh > 23 || mm > 59) return null;
+      return `${String(hh).padStart(2, '0')}:${m[2]}`;
+    }
+    default:
+      return text(v);
+  }
+}
+
+function resolveProfileId(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? Math.round(value) : null;
+  const s = String(value).trim();
+  if (/^\d+$/.test(s)) return Number(s);
+  return getProfileNumericId(s);
+}
+
+export function makeCareTable<T extends CareTableRowBase>(spec: CareTableSpec) {
+  const normalize = (raw: Record<string, unknown>): T => {
+    const row: Record<string, unknown> = {
+      id: Number(raw.id),
+      created_at: String(raw.created_at ?? new Date().toISOString()),
+      profile_id: raw.profile_id !== null && raw.profile_id !== undefined ? String(raw.profile_id) : null,
+      name: text(raw.name),
+      remark: text(raw.remark),
+    };
+    for (const [col, kind] of Object.entries(spec.columns)) row[col] = toKind(raw[col], kind);
+    return row as T;
+  };
+
+  const buildPayload = (input: Partial<T>): Record<string, unknown> => {
+    const payload: Record<string, unknown> = {};
+    if ('profile_id' in input) payload.profile_id = resolveProfileId(input.profile_id);
+    if ('name' in input) payload.name = text(input.name);
+    if ('remark' in input) payload.remark = text(input.remark);
+    for (const [col, kind] of Object.entries(spec.columns)) {
+      if (col in input) payload[col] = toKind((input as Record<string, unknown>)[col], kind);
+    }
+    return payload;
+  };
+
+  const sortRows = (rows: T[]): T[] =>
+    rows.sort((a, b) => {
+      const key = (r: T) =>
+        spec.sortColumns.map((c) => String((r as unknown as Record<string, unknown>)[c] ?? '')).join('T') +
+        r.created_at;
+      return key(b).localeCompare(key(a));
+    });
+
+  async function fetchAll(): Promise<{ rows: T[] | null; missing: boolean }> {
+    if (!supabase) return { rows: null, missing: false };
+    const PAGE = APP_CONFIG.storage.pageSize;
+    const out: Record<string, unknown>[] = [];
+    let from = 0;
+    while (true) {
+      const { data, error } = await supabase
+        .from(spec.table)
+        .select('*')
+        .order('id', { ascending: false })
+        .range(from, from + PAGE - 1);
+      if (error) {
+        if (isMissingTable(error)) return { rows: [], missing: true };
+        console.error(`Failed to fetch "${spec.table}":`, describeError(error, spec.table));
+        return { rows: null, missing: false };
+      }
+      const batch = (data as Record<string, unknown>[]) ?? [];
+      out.push(...batch);
+      if (batch.length < PAGE) break;
+      from += PAGE;
+    }
+    return { rows: sortRows(out.map(normalize)), missing: false };
+  }
+
+  async function insert(input: Partial<T>): Promise<{ record: T | null; error?: string }> {
+    if (!supabase) return { record: null, error: 'Supabase is not configured.' };
+    const { data, error } = await supabase.from(spec.table).insert([buildPayload(input)]).select('*');
+    if (error) return { record: null, error: describeError(error, spec.table) };
+    const row = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : undefined;
+    return row ? { record: normalize(row) } : { record: null, error: `Saved to "${spec.table}", but no row came back.` };
+  }
+
+  async function update(id: number, updates: Partial<T>): Promise<{ record: T | null; error?: string }> {
+    if (!supabase) return { record: null, error: 'Supabase is not configured.' };
+    const { data, error } = await supabase.from(spec.table).update(buildPayload(updates)).eq('id', id).select('*');
+    if (error) return { record: null, error: describeError(error, spec.table) };
+    const row = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : undefined;
+    return { record: row ? normalize(row) : null };
+  }
+
+  async function remove(id: number): Promise<{ error?: string }> {
+    if (!supabase) return { error: 'Supabase is not configured.' };
+    const { error } = await supabase.from(spec.table).delete().eq('id', id);
+    return error ? { error: describeError(error, spec.table) } : {};
+  }
+
+  function subscribe(handlers: { onUpsert: (r: T) => void; onDelete: (id: number) => void }): () => void {
+    if (!supabase) return () => {};
+    const client = supabase;
+    const channel = client
+      .channel(`${spec.table}-realtime`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: spec.table },
+        (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
+          if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+            if (payload.new && 'id' in payload.new) handlers.onUpsert(normalize(payload.new));
+          } else if (payload.eventType === 'DELETE' && payload.old && 'id' in payload.old) {
+            handlers.onDelete(Number(payload.old.id));
+          }
+        }
+      )
+      .subscribe();
+    return () => {
+      void client.removeChannel(channel);
+    };
+  }
+
+  return { spec, fetchAll, insert, update, remove, subscribe, sortRows };
+}
+
+// ---------------------------------------------------------------------------
+// The tables
+// ---------------------------------------------------------------------------
+
+export const sleepTable = makeCareTable<SleepRecord>({
+  table: APP_CONFIG.storage.tables.sleep,
+  columns: {
+    date: 'date',
+    time: 'time',
+    end_date: 'date',
+    end_time: 'time',
+    duration_min: 'int',
+    sleep_type: 'text',
+    place: 'text',
+  },
+  sortColumns: ['date', 'time'],
+});
+
+export const healthTable = makeCareTable<HealthRecord>({
+  table: APP_CONFIG.storage.tables.health,
+  columns: {
+    date: 'date',
+    time: 'time',
+    kind: 'text',
+    medicine: 'text',
+    dose: 'real',
+    dose_unit: 'text',
+    symptom: 'text',
+  },
+  sortColumns: ['date', 'time'],
+});
+
+export const mealsTable = makeCareTable<MealRecord>({
+  table: APP_CONFIG.storage.tables.meals,
+  columns: {
+    date: 'date',
+    time: 'time',
+    food: 'text',
+    amount: 'text',
+    first_time: 'bool',
+    allergen: 'text',
+    reaction: 'text',
+    recipe_id: 'text',
+  },
+  sortColumns: ['date', 'time'],
+});
+
+export const immunisationsTable = makeCareTable<ImmunisationRecord>({
+  table: APP_CONFIG.storage.tables.immunisations,
+  columns: {
+    vaccine: 'text',
+    dose_label: 'text',
+    due_date: 'date',
+    given_date: 'date',
+    place: 'text',
+    batch: 'text',
+  },
+  sortColumns: ['due_date'],
+});

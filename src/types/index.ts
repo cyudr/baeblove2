@@ -637,3 +637,67 @@ export interface BrowserPreferencesCache {
   songPlayer?: SongPlayerSettings;
   alarmPreferences?: AlarmPreferences;
 }
+
+/** Row of `public.sleep` (Routine sleep log). `date`/`time` = when sleep started. */
+export interface SleepRecord {
+  id: number;
+  created_at: string;
+  profile_id: string | null;
+  date: string | null;
+  time: string | null;
+  end_date: string | null;
+  end_time: string | null;
+  duration_min: number | null;
+  sleep_type: string | null; // 'nap' | 'night'
+  place: string | null;
+  name: string | null;
+  remark: string | null;
+}
+
+/** Row of `public.health`: medicine doses and symptoms (temperature stays in `growth`). */
+export interface HealthRecord {
+  id: number;
+  created_at: string;
+  profile_id: string | null;
+  date: string | null;
+  time: string | null;
+  kind: string | null; // 'medicine' | 'symptom'
+  medicine: string | null;
+  dose: number | null;
+  dose_unit: string | null;
+  symptom: string | null;
+  name: string | null;
+  remark: string | null;
+}
+
+/** Row of `public.meals`: solids from about 6 months. */
+export interface MealRecord {
+  id: number;
+  created_at: string;
+  profile_id: string | null;
+  date: string | null;
+  time: string | null;
+  food: string | null;
+  amount: string | null;
+  first_time: boolean | null;
+  allergen: string | null;
+  reaction: string | null;
+  recipe_id: string | null;
+  name: string | null;
+  remark: string | null;
+}
+
+/** Row of `public.immunisations`: Singapore immunisation record. */
+export interface ImmunisationRecord {
+  id: number;
+  created_at: string;
+  profile_id: string | null;
+  vaccine: string | null;
+  dose_label: string | null;
+  due_date: string | null;
+  given_date: string | null;
+  place: string | null;
+  batch: string | null;
+  name: string | null;
+  remark: string | null;
+}

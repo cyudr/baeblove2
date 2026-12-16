@@ -15,6 +15,7 @@
 | Tier | What | Shared across devices? | Code |
 | :--- | :--- | :--- | :--- |
 | **Supabase, relational tables** | `growth`, `routine`, `nursing`, `notes`, `songs`, `alarms`, `"appConfig"` | Yes (Realtime) | `src/lib/careTablesStorage.ts` |
+| **Supabase, newer relational tables (Dec 2026)** | `sleep`, `health`, `meals`, `immunisations` (created by the owner with the setup SQL; the app shows a notice until they exist) | Yes (Realtime) | `src/lib/extraCareTables.ts`, `src/hooks/useCareTable.ts` |
 | **Supabase, `entries` envelope table** | Profiles, checkups, fetal scans, milestones, kick sessions, wishes, milk stash, legacy nursing sessions, app settings, all as JSON in `entries.payload` | Yes (Realtime) | `src/lib/entriesStorage.ts` |
 | **Browser `localStorage` + cookies** | Device preferences, caches of DB settings, local alarm schedule, Apple Shortcut config, site-unlock cookie | No (one browser) | `src/context/AppContext.tsx`, `src/utils/alarmTrigger.ts`, `src/utils/authConfig.ts` |
 | **Browser `sessionStorage`** | Active tab and Settings page across auto-refresh | No (one tab) | `src/App.tsx` |
@@ -121,6 +122,27 @@ Writes fall back to legacy column spellings `volumeMI`, `leftVolumeMI`, `rightVo
 
 All rows also carry `name`, `profile_id`. Columns not used by a row kind are left `null`. The app also reads `minMIPerKg`, `maxMIPerKg`, `waterMI`, `resultantMI`, and lowercase/snake_case spellings of the growth columns. Fallback table names: `milk_formula`, `milk_prep`.
 
+### 2.8 `sleep` — sleeps (Routine → Sleep card: timer, "Log a past sleep", edit)
+
+| Column | Type | Logged datapoint |
+| :--- | :--- | :--- |
+| `date`, `time` | `date`, `time` | When the baby fell asleep. |
+| `end_date`, `end_time` | `date`, `time` | When the baby woke up. |
+| `duration_min` | `integer` | Length in minutes (saved with the row; recomputed from start/end when shown). |
+| `sleep_type` | `varchar` | `nap` / `night` (default from the start hour, `APP_CONFIG.sleep.nightStartHour`/`nightEndHour`). |
+| `place` | `varchar` | `Cot` / `Bed` / `Pram` / `Arms` / `Carrier` / `Car seat` (`APP_CONFIG.sleep.places`). |
+| `name`, `remark`, `profile_id` | | Caregiver, notes, profile. |
+
+### 2.9 `health`, `meals`, `immunisations` — created with `sleep`, used by later updates
+
+| Table | Columns (besides `id`, `created_at`, `profile_id`, `name`, `remark`) | Use |
+| :--- | :--- | :--- |
+| `health` | `date`, `time`, `kind` (`medicine`/`symptom`), `medicine`, `dose` real, `dose_unit`, `symptom` | Medicine doses and symptoms. Temperature stays in `growth`. |
+| `meals` | `date`, `time`, `food`, `amount`, `first_time` boolean, `allergen`, `reaction`, `recipe_id` | Solids and first foods. |
+| `immunisations` | `vaccine`, `dose_label`, `due_date`, `given_date`, `place`, `batch` | Immunisation record (Singapore schedule). |
+
+Each of these tables carries the table comment `baelove:<table>`, so the setup SQL can tell a table it made from an unrelated one with the same name.
+
 ---
 
 ## 3. Supabase `entries` table (JSON envelope)
@@ -165,6 +187,7 @@ Columns: `id bigint` (52-bit hash of the logical key), `profile_id text` (logica
 | `localStorage` | `baelove_scheduled_alarms_v1` | Ringing schedule: `id`, `dbId` (→ `alarms.id`), `category`, `title`, `notes`, `sound`, `repeatRule`, `snoozeMinutes`, `quietModeApplied`, `volumePct`, `timeLabel`, `dateLabel`, `triggerAtMs`, `createdAtMs` | `utils/alarmTrigger.ts` |
 | `localStorage` | `baelove_apple_shortcut_cfg_v1` | `shortcutName`, `isConfigured` (iOS Shortcuts alarm hand-off) | `utils/alarmTrigger.ts` |
 | `localStorage` | `bae_nursing_timer_v1` (`APP_CONFIG.breastfeeding.timerStorageKey`) | Running Nursing live timer: `latchLeft`/`latchRight`/`exprLeft`/`exprRight`/`exprTotal` clocks (`accumMs`, `runningSince`), `latchStartedAt`/`exprStartedAt` (`date`, `time`), `power{startedAtMs, stepsMin[], kinds[], pausedAtMs, modeId}`, `exprWasPower`. This device only. | `src/lib/nursingTimerStore.ts` |
+| `localStorage` | `bae_sleep_timer_v1` (`APP_CONFIG.sleep.timerStorageKey`) | Running sleep timer per profile id: `startMs`, `type` (`nap`/`night`). Cleared when the sleep is saved or cancelled. This device only. | `src/components/views/routine/SleepCard.tsx` |
 | `localStorage` | `bae_nursing_bottle_plan_v1` (`APP_CONFIG.breastfeeding.bottlePlan.storageKey`) | Milk stash "Bottles for tomorrow": `count`, `ml`, `tickedOn` (date), `ticked[]` (bottle indexes prepared; cleared on a new day). This device only. | `src/components/views/nursing/StashPlanner.tsx` |
 | Cookie (30 d) | `bae_site_authenticated` | `1` once the site password was entered | `utils/authConfig.ts` |
 | `sessionStorage` | `bae_active_tab_v1`, `bae_settings_subtab_v1` | Current tab and Settings page | `App.tsx` |
