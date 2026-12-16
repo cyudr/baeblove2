@@ -50,7 +50,7 @@ import { requestQuickLog, useQuickLogIntent } from '../../lib/quickLogIntent';
 import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
 import { MealFields, emptyMealDraft, mealDraftToPayload, type MealDraft } from './routine/MealFields';
 import { summariseMeals } from '../../utils/mealSummary';
-import { DayRhythm, MealsTrend, SleepTrend } from './routine/RhythmViews';
+import { DayRhythm, MealsTrend, MedicineTrend, SleepTrend } from './routine/RhythmViews';
 import { readTimer } from '../../lib/sleepTimerStore';
 import { getProfileAgeDays } from '../../utils/stageTimeline';
 import { RoutineSummaryAndChartsGrid } from '../charts/RoutineTrendCharts';
@@ -89,7 +89,7 @@ const DIAPER_PRESETS = APP_CONFIG.diaper.presets;
 type LogSheetMode = 'feed' | 'diaper' | 'both' | 'meal';
 
 /** Log buttons under the status tiles. All open the same form (Sleep hands over to its timer). */
-const QUICK_LOG_KINDS: DataKind[] = ['milk', 'meal', 'diaper', 'sleep'];
+const QUICK_LOG_KINDS: DataKind[] = ['milk', 'meal', 'diaper', 'sleep', 'medicine'];
 
 /** Adds `delta` mL to a numeric text field, never below 0 (empty when it reaches 0). */
 function stepMl(value: string, delta: number): string {
@@ -963,6 +963,11 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     openLogSheet(kind === 'feed' ? 'feed' : kind === 'diaper' ? 'diaper' : 'meal')
   );
 
+  // Big log buttons: medicine is not offered on pregnancy profiles.
+  const quickLogKinds = QUICK_LOG_KINDS.filter(
+    (k) => (k !== 'meal' || mealsOffered) && (k !== 'medicine' || activeProfile?.type !== 'fetal')
+  );
+
   const sheetTitle =
     editingRoutineId !== null
       ? 'Edit entry'
@@ -1231,10 +1236,10 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       {/* Now: next medicine dose, when one was given recently */}
       {activeProfile?.type !== 'fetal' && <GrowthNowStrip kinds={['medicine']} />}
 
-      {/* Quick log: Feed / Diaper / Both open the log sheet */}
+      {/* Quick log: Milk / Meal / Diaper open the log sheet; Sleep starts the timer; Medicine opens the dose form */}
       <div className="space-y-1.5">
-        <div className={`grid gap-2 ${mealsOffered ? 'grid-cols-4' : 'grid-cols-3'}`}>
-          {QUICK_LOG_KINDS.filter((k) => k !== 'meal' || mealsOffered).map((kind) => {
+        <div className={`grid gap-2 ${quickLogKinds.length >= 5 ? 'grid-cols-5' : quickLogKinds.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+          {quickLogKinds.map((kind) => {
             const style = DATA_KINDS[kind];
             const Icon = style.icon;
             return (
@@ -1242,11 +1247,13 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 key={kind}
                 type="button"
                 onClick={() =>
-                  kind === 'sleep'
-                    ? requestQuickLog('sleep')
+                  kind === 'sleep' || kind === 'medicine'
+                    ? requestQuickLog(kind)
                     : openLogSheet(kind === 'milk' ? 'feed' : kind === 'diaper' ? 'diaper' : 'meal')
                 }
-                className={`h-[4.5rem] min-w-0 rounded-2xl border flex flex-col items-center justify-center gap-1 text-sm font-bold shadow-xs transition-opacity hover:opacity-90 cursor-pointer ${style.solid}`}
+                className={`h-[4.5rem] min-w-0 rounded-2xl border flex flex-col items-center justify-center gap-1 ${
+                  quickLogKinds.length >= 5 ? 'text-xs' : 'text-sm'
+                } font-bold shadow-xs transition-opacity hover:opacity-90 cursor-pointer ${style.solid}`}
               >
                 <Icon className="w-5 h-5" />
                 {style.label}
@@ -1620,11 +1627,13 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               medicine={health.activeRecords}
               runningSleep={readTimer(activeProfile?.id)}
               showMeals={mealsOffered}
+              alwaysShowMedicine
             />
           ) : undefined
         }
         sleepSlot={activeProfile?.type !== 'fetal' ? <SleepTrend sleep={sleep.activeRecords} /> : undefined}
         mealsSlot={mealsOffered ? <MealsTrend meals={meals.activeRecords} /> : undefined}
+        medicineSlot={activeProfile?.type !== 'fetal' ? <MedicineTrend medicine={health.activeRecords} /> : undefined}
         milkSuggestionSlot={
           activeProfile?.type !== 'fetal' ? (
             <div className="flex items-start justify-between gap-2 mt-2">

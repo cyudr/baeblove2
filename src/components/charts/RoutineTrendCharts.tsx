@@ -2997,13 +2997,14 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
   );
 };
 
-type TrendTab = 'day' | 'milk' | 'diapers' | 'sleep' | 'meals' | 'gaps';
+type TrendTab = 'day' | 'milk' | 'diapers' | 'sleep' | 'meals' | 'medicine' | 'gaps';
 const TREND_TABS: Array<{ value: TrendTab; label: string }> = [
   { value: 'day', label: 'Day' },
   { value: 'milk', label: 'Milk' },
   { value: 'diapers', label: 'Diapers' },
   { value: 'sleep', label: 'Sleep' },
   { value: 'meals', label: 'Meals' },
+  { value: 'medicine', label: 'Medicine' },
   { value: 'gaps', label: 'Gaps' },
 ];
 
@@ -3019,11 +3020,12 @@ interface RoutineSummaryAndChartsGridProps {
   milkSuggestionSlot?: React.ReactNode;
   /**
    * Extra Rhythms tabs drawn by the Routine tab (see routine/RhythmViews.tsx): the day timeline
-   * and the sleep and meals charts. A tab is shown only when its slot is given.
+   * and the sleep, meals and medicine charts. A tab is shown only when its slot is given.
    */
   daySlot?: React.ReactNode;
   sleepSlot?: React.ReactNode;
   mealsSlot?: React.ReactNode;
+  medicineSlot?: React.ReactNode;
 }
 
 export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridProps> = ({
@@ -3038,6 +3040,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   daySlot,
   sleepSlot,
   mealsSlot,
+  medicineSlot,
 }) => {
   const focusDate = routineInsights.todayBucket.date;
   const todayStr = formatLocalYMD(new Date());
@@ -3100,11 +3103,22 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   const targetFeedCadenceHours =
     Number.isFinite(feedsPerDay) && feedsPerDay > 0 ? 24 / feedsPerDay : null;
   const [chosenTrendTab, setTrendTab] = useState<TrendTab | null>(null);
-  const trendSlots: Partial<Record<TrendTab, React.ReactNode>> = { day: daySlot, sleep: sleepSlot, meals: mealsSlot };
+  const trendSlots: Partial<Record<TrendTab, React.ReactNode>> = { day: daySlot, sleep: sleepSlot, meals: mealsSlot, medicine: medicineSlot };
   const trendTabs = TREND_TABS.filter((t) => !(t.value in trendSlots) || Boolean(trendSlots[t.value]));
   // Opens on the day timeline when the Routine tab provides it.
+  // Keep the chosen tab fully in view when the tab row scrolls sideways (seven tabs on a phone).
+  const trendTabListRef = useRef<HTMLDivElement | null>(null);
   const trendTab: TrendTab =
     chosenTrendTab && trendTabs.some((t) => t.value === chosenTrendTab) ? chosenTrendTab : daySlot ? 'day' : 'milk';
+  useEffect(() => {
+    const list = trendTabListRef.current;
+    const tab = list?.querySelector<HTMLElement>('[data-active]');
+    if (!list || !tab) return;
+    const left = tab.offsetLeft - list.offsetLeft;
+    if (left < list.scrollLeft) list.scrollTo({ left: Math.max(0, left - 4), behavior: 'smooth' });
+    else if (left + tab.offsetWidth > list.scrollLeft + list.clientWidth)
+      list.scrollTo({ left: left + tab.offsetWidth - list.clientWidth + 4, behavior: 'smooth' });
+  }, [trendTab]);
   const trendControls = useChartControlState();
 
   // Per-day Milk Intake bucket & weight-resolved target calculations for activeMilkDate
@@ -3789,6 +3803,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
         <div
           role="tablist"
           aria-label="Trend metric"
+          ref={trendTabListRef}
           className="flex gap-1 p-1 rounded-2xl bg-stone-100 dark:bg-stone-800 overflow-x-auto scrollbar-none"
         >
           {trendTabs.map((tab) => {
@@ -3799,6 +3814,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                 type="button"
                 role="tab"
                 aria-selected={active}
+                data-active={active || undefined}
                 onClick={() => setTrendTab(tab.value)}
                 className={`h-9 flex-1 min-w-fit px-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                   active
