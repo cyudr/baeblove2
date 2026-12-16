@@ -18,6 +18,8 @@ import {
 } from '../../utils/geminiContextBuilder';
 import { buildGeminiExtraSections } from '../../utils/geminiExtraContext';
 import { APP_CONFIG } from '../../appConfig';
+import { loadLastConversation, newConversationId, saveChatMessage } from '../../lib/aiMessages';
+import { getProfileNumericId } from '../../lib/entriesStorage';
 import { formatAgeFromBirthDate, getLocalTodayDateStr } from '../../utils/ageCalculator';
 
 interface ChatMessage {
@@ -143,6 +145,31 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
   const [inputText, setInputText] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Saved chat (ai_messages table): the last conversation of this profile comes back on opening.
+  const conversationIdRef = useRef<string>(newConversationId());
+  const chatProfileId = activeProfile ? getProfileNumericId(activeProfile.id) : null;
+  // A different child: clear, then that child's own last conversation loads below.
+  useEffect(() => {
+    setMessages([]);
+    conversationIdRef.current = newConversationId();
+  }, [chatProfileId]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    void loadLastConversation(chatProfileId).then((saved) => {
+      if (cancelled || !saved) return;
+      setMessages((prev) => {
+        if (prev.length > 0) return prev; // a chat is already on screen
+        conversationIdRef.current = saved.conversationId;
+        return saved.messages;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, chatProfileId]);
+
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -263,6 +290,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
 
     const nextHistory = [...messages, userMessage];
     setMessages(nextHistory);
+    void saveChatMessage(chatProfileId, conversationIdRef.current, 'user', trimmed);
     setInputText('');
     setError(null);
     setIsSending(true);
@@ -296,6 +324,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
           text: data.text!,
         },
       ]);
+      void saveChatMessage(chatProfileId, conversationIdRef.current, 'model', data.text);
     } catch (err) {
       setError(
         err instanceof Error
@@ -348,6 +377,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
           ...prev,
           { id: `model-${Date.now()}`, role: 'model', text: data.text! },
         ]);
+        void saveChatMessage(chatProfileId, conversationIdRef.current, 'model', data.text);
       } catch (err) {
         setError(
           err instanceof Error
@@ -361,6 +391,8 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
   };
 
   const handleResetChat = () => {
+    // The old conversation stays in the database; new messages start a new one.
+    conversationIdRef.current = newConversationId();
     setMessages([]);
     setError(null);
     setInputText('');

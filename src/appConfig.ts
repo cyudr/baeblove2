@@ -247,6 +247,17 @@ export const APP_CONFIG = {
       health: 'health' as const,
       meals: 'meals' as const,
       immunisations: 'immunisations' as const,
+      /** Shared device state (Dec 2026): running timers, bottle plan, Ask Gemini chat. */
+      activeTimers: 'active_timers' as const,
+      bottlePlans: 'bottle_plans' as const,
+      aiMessages: 'ai_messages' as const,
+    },
+    /** Sharing running timers and the bottle plan between devices (src/lib/sharedState.ts). */
+    sharedState: {
+      /** localStorage key: when each shared item last changed here and whether that was sent. */
+      syncStorageKey: 'bae_shared_sync_v1',
+      /** Wait this long after a change before sending, so quick taps send once. */
+      pushDelayMs: 600 as number,
     },
     /** Fallback table names checked automatically if `appConfig` uses another name in Supabase. */
     milkFormulaTableFallbacks: ['appConfig', 'milk_formula', 'milk_prep'] as const,
@@ -937,6 +948,8 @@ export const APP_CONFIG = {
       maxMilestones: 40,
     },
 
+    /** Most messages of a saved Ask Gemini conversation loaded back when the pop-up opens. */
+    savedChatMaxMessages: 100 as number,
     /** Suggested quick-start questions shown in the Ask Gemini modal. */
     starterPrompts: {
       growth: [

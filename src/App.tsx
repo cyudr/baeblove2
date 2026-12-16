@@ -44,6 +44,7 @@ import { PullToRefresh } from './components/common/PullToRefresh';
 import { useSwipeBack } from './hooks/useSwipeBack';
 import { PasswordGate } from './components/auth/PasswordGate';
 import { SignInGate } from './components/auth/SignInGate';
+import { useSharedStateSync } from './hooks/useSharedStateSync';
 import { isSignInRequired, signOutEverywhereOnThisDevice, useAuthSession } from './lib/authSession';
 import {
   isPasswordProtectionEnabled,
@@ -70,6 +71,7 @@ const GEMINI_FOCUS_BY_TAB: Record<string, GeminiChatFocus> = {
 
 function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOut }: AppContentProps) {
   const { activeProfile, formulaSettings } = useApp();
+  useSharedStateSync(activeProfile);
 
   const VALID_TABS = new Set(['dashboard', 'charts', 'routine', 'breastfeeding', 'stages-milestones', 'settings']);
   const VALID_SETTINGS_SUBTABS = new Set<SettingsSubTab>([

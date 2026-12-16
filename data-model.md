@@ -19,7 +19,7 @@
 | **Supabase, `entries` envelope table** | Profiles, checkups, fetal scans, milestones, kick sessions, wishes, milk stash, legacy nursing sessions, app settings, all as JSON in `entries.payload` | Yes (Realtime) | `src/lib/entriesStorage.ts` |
 | **Browser `localStorage` + cookies** | Device preferences, caches of DB settings, local alarm schedule, Apple Shortcut config, site-unlock cookie | No (one browser) | `src/context/AppContext.tsx`, `src/utils/alarmTrigger.ts`, `src/utils/authConfig.ts` |
 | **Browser `sessionStorage`** | Active tab and Settings page across auto-refresh | No (one tab) | `src/App.tsx` |
-| **Memory only (lost on refresh)** | Running timers (kick counter, sleep timer; the Nursing timer is in `localStorage`), Ask Gemini chat | No | `BreastfeedingView`, `FetalHubView`, `AppContext`, `AskGeminiModal` |
+| **Memory only (lost on refresh)** | Running timers (kick counter, sleep timer; the Nursing timer is in `localStorage`), Ask Gemini chat (now also saved to `ai_messages`) | No | `BreastfeedingView`, `FetalHubView`, `AppContext`, `AskGeminiModal` |
 
 Every relational table has `id bigint identity`, `created_at timestamptz default now()`, `name` (= **caregiver who logged it**, not a person's name), `remark` (free text) and `profile_id bigint` (the numeric `entries.id` of the profile row; see §6.1).
 
@@ -144,6 +144,19 @@ All rows also carry `name`, `profile_id`. Columns not used by a row kind are lef
 | `alarms` (added Dec 2026) | `push_sent_at` | When the server last sent a push for the reminder, so it is not sent twice. Written only by `api/push-run.ts`. |
 | `immunisations` | `vaccine`, `dose_label`, `due_date`, `due_date_to`, `given_date`, `place`, `batch` (plus `name`, `remark`) | Immunisation record (`ImmunisationCard`, Growth tab). The default list is not stored: it comes from `src/data/sgImmunisationSchedule.ts` (HPB Child Health Booklet page 73, National Childhood Immunisation Schedule), with the due date worked out from the birth date. A row is written only when the family records something: `vaccine` + `dose_label` (`D1`-`D3`, `B1`, `B2`) match a schedule dose, `due_date` is the family's own due date (overrides the default) and the optional `due_date_to` is the end of their own due window (added Dec 2026; saves still work without the column, see `optionalColumns`), `given_date` marks it as given. Rows with other vaccine names are the family's own additions. |
 
+### 2.10 `active_timers`, `bottle_plans`, `ai_messages` — shared device state (Dec 2026)
+
+Created by the owner with `device-data-tables.sql` (16 Dec 2026). The app works without them (the data then stays on the device as before).
+
+| Table | Columns | What it holds | Written by |
+| --- | --- | --- | --- |
+| `active_timers` | `profile_id` `bigint`, `timer_type` `varchar` (`sleep` / `nursing`), `started_at` `timestamptz`, `state` `jsonb`, `updated_at` `timestamptz`, `name`, `remark` | A timer that is running right now. Sleep: one row per profile, `state` = `{startMs, type}`. Nursing: one row for the family (`profile_id` empty), `state` = the whole `bae_nursing_timer_v1` object. The row is deleted when the timer is saved or reset. Newest `updated_at` wins. | `src/lib/sharedState.ts`, `src/hooks/useSharedStateSync.ts` |
+| `bottle_plans` | `profile_id` `bigint` (empty: family), `bottle_count` `integer`, `bottle_ml` `real`, `ticked_on` `date`, `ticked` `jsonb`, `updated_at` | Milk stash "Bottles for tomorrow" plan. One row; written only after someone changes the plan. | same |
+| `ai_messages` | `profile_id` `bigint`, `conversation_id` `varchar`, `role` `varchar` (`user` / `model`), `content` `text`, `model`, `name`, `remark` | Ask Gemini chat, one row per message. The last conversation of the profile is shown again when the pop-up opens; "new chat" starts a new `conversation_id` and keeps the old rows. | `src/lib/aiMessages.ts` |
+
+`name`, `remark`, `model` and `active_timers.started_at` for nursing are not written yet. These tables are not part of the zip backup or the import.
+
+
 Each of these tables carries the table comment `baelove:<table>`, so the setup SQL can tell a table it made from an unrelated one with the same name.
 
 ---
@@ -195,16 +208,17 @@ Columns: `id bigint` (52-bit hash of the logical key), `profile_id text` (logica
 | `localStorage` + cookie | `bae_display_zoom_v1` | Legacy copy of `displayZoom` | `AppContext` (fallback read, still written) |
 | `localStorage` | `baelove_scheduled_alarms_v1` | Ringing schedule: `id`, `dbId` (→ `alarms.id`), `category`, `title`, `notes`, `sound`, `repeatRule`, `snoozeMinutes`, `quietModeApplied`, `volumePct`, `timeLabel`, `dateLabel`, `triggerAtMs`, `createdAtMs` | `utils/alarmTrigger.ts` |
 | `localStorage` | `baelove_apple_shortcut_cfg_v1` | `shortcutName`, `isConfigured` (iOS Shortcuts alarm hand-off) | `utils/alarmTrigger.ts` |
-| `localStorage` | `bae_nursing_timer_v1` (`APP_CONFIG.breastfeeding.timerStorageKey`) | Running Nursing live timer: `latchLeft`/`latchRight`/`exprLeft`/`exprRight`/`exprTotal` clocks (`accumMs`, `runningSince`), `latchStartedAt`/`exprStartedAt` (`date`, `time`), `power{startedAtMs, stepsMin[], kinds[], pausedAtMs, modeId}`, `exprWasPower`. This device only. | `src/lib/nursingTimerStore.ts` |
-| `localStorage` | `bae_sleep_timer_v1` (`APP_CONFIG.sleep.timerStorageKey`) | Running sleep timer per profile id: `startMs`, `type` (`nap`/`night`). Cleared when the sleep is saved or cancelled. This device only. | `src/components/views/routine/SleepCard.tsx` |
+| `localStorage` | `bae_nursing_timer_v1` (`APP_CONFIG.breastfeeding.timerStorageKey`) | Running Nursing live timer: `latchLeft`/`latchRight`/`exprLeft`/`exprRight`/`exprTotal` clocks (`accumMs`, `runningSince`), `latchStartedAt`/`exprStartedAt` (`date`, `time`), `power{startedAtMs, stepsMin[], kinds[], pausedAtMs, modeId}`, `exprWasPower`. This device only. Mirrored to `active_timers` (type `nursing`), see 2.10. | `src/lib/nursingTimerStore.ts` |
+| `localStorage` | `bae_sleep_timer_v1` (`APP_CONFIG.sleep.timerStorageKey`) | Running sleep timer per profile id: `startMs`, `type` (`nap`/`night`). Cleared when the sleep is saved or cancelled. This device only. Mirrored to `active_timers` (type `sleep`), see 2.10. | `src/components/views/routine/SleepCard.tsx` |
 | `localStorage` | `bae_app_installed_v1` (`APP_CONFIG.ui.preferencesCache.installedStorageKey`) | `1` once the app detects BaeLove is installed on this device (browser install accepted, or opened as the installed app); removed if the browser offers install again. `manual` when the user tapped "I have installed it" (fallback, any device); kept until site data is cleared. Either value hides the "Install app" button. This device only. | `src/hooks/useInstallPrompt.ts` |
 | `localStorage` | `bae_auth_session_v1` (`APP_CONFIG.auth.sessionStorageKey`) | Email sign-in session written by Supabase Auth (access token, refresh token, the person's email). Only present when `VITE_REQUIRE_SIGN_IN=1` and someone signed in with email; removed on Sign out. The accounts themselves live in Supabase Auth (`auth.users`), managed by the owner in the dashboard, not in any app table. This device only. | `src/lib/authSession.ts`, `src/lib/supabase.ts` |
+| `localStorage` | `bae_shared_sync_v1` (`APP_CONFIG.storage.sharedState.syncStorageKey`) | Per shared item (sleep timer of a profile, nursing timers, bottle plan): when it last changed on this device and whether that change reached the database. Bookkeeping only. This device only. | `src/lib/sharedState.ts` |
 | `localStorage` | `bae_offline_queue_v1` (`APP_CONFIG.storage.offline.queueStorageKey`) | New rows logged while the device is offline, waiting to be sent: table, request, the rows as they will be sent, and the same rows with a temporary negative `id` for display. An item is removed only after the database accepted it; refused items stay with their error. This device only. | `src/lib/offlineQueue.ts` |
 | Cache Storage | `bae-data-v1` (last answers of database reads, used while offline), `bae-shell-v1` (the app's own files, written by `public/sw.js`) | Copies only; the database stays the source of truth. This device only. | `src/lib/offlineQueue.ts`, `public/sw.js` |
-| `localStorage` | `bae_nursing_bottle_plan_v1` (`APP_CONFIG.breastfeeding.bottlePlan.storageKey`) | Milk stash "Bottles for tomorrow": `count`, `ml`, `tickedOn` (date), `ticked[]` (bottle indexes prepared; cleared on a new day). This device only. | `src/components/views/nursing/StashPlanner.tsx` |
+| `localStorage` | `bae_nursing_bottle_plan_v1` (`APP_CONFIG.breastfeeding.bottlePlan.storageKey`) | Milk stash "Bottles for tomorrow": `count`, `ml`, `tickedOn` (date), `ticked[]` (bottle indexes prepared; cleared on a new day). This device only. Mirrored to `bottle_plans`, see 2.10. | `src/components/views/nursing/StashPlanner.tsx` |
 | Cookie (30 d) | `bae_site_authenticated` | `1` once the site password was entered | `utils/authConfig.ts` |
 | `sessionStorage` | `bae_active_tab_v1`, `bae_settings_subtab_v1` | Current tab and Settings page | `App.tsx` |
-| Memory | — | Kick counter `kickCount`/elapsed; song `sleepTimerRemainingSec`; Ask Gemini `messages` | Views / `AppContext` |
+| Memory | — | Kick counter `kickCount`/elapsed; song `sleepTimerRemainingSec`; Ask Gemini `messages` (also saved to `ai_messages`, see 2.10) | Views / `AppContext` |
 
 ---
 
