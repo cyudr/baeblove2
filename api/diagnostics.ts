@@ -111,6 +111,17 @@ function checkEnv(): Item[] {
           : 'Not set. Protected tools open without a password.',
   });
 
+  // Email sign-in
+  const signInOn = ['1', 'true'].includes((process.env.VITE_REQUIRE_SIGN_IN || '').trim().toLowerCase());
+  items.push({
+    id: 'VITE_REQUIRE_SIGN_IN',
+    label: 'VITE_REQUIRE_SIGN_IN',
+    state: signInOn ? 'ok' : 'optional',
+    note: signInOn
+      ? 'Set. The app asks for an email sign-in, with the site password as a second way in.'
+      : 'Email sign-in is off. The app opens the way it did before.',
+  });
+
   // Push reminders
   const pushStarted = has('VITE_VAPID_PUBLIC_KEY') || has('VAPID_PRIVATE_KEY') || has('PUSH_CRON_SECRET');
   const pushNote = 'Not set. Push reminders stay switched off.';
@@ -171,6 +182,13 @@ async function checkServices(): Promise<Item[]> {
     const r = await probe(`${cfg.supabaseUrl}/rest/v1/entries?select=id&limit=1`, publicKey);
     const out = httpNote(r.status, 'The database');
     items.push({ id: 'db-public', label: 'Database, public key', state: out.state, note: withMs(out.note, r.ms) });
+  }
+
+  // Sign-in service (Supabase Auth). Only asks whether it answers; no account is touched.
+  if (cfg.supabaseUrl && publicKey) {
+    const r = await probe(`${cfg.supabaseUrl}/auth/v1/settings`, publicKey);
+    const out = httpNote(r.status, 'The sign-in service');
+    items.push({ id: 'auth', label: 'Sign-in service', state: out.state, note: withMs(out.note, r.ms) });
   }
 
   // Database, storage and push tables with the server key.

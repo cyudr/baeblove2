@@ -228,6 +228,9 @@ function enqueue(p: Parsed, init: RequestInit | undefined): Response | null {
   const rows = body.map((r) => (isUpsert ? { created_at: now, ...r } : { created_at: now, ...r, id: tempId-- }));
   const headers = { ...p.headers };
   delete headers.accept; // replay always asks for the plain array form
+  // A sign-in token expires within the hour and must not sit in device storage: the
+  // replay adds a fresh one (see sendOne).
+  delete headers.authorization;
   const item: QueuedWrite = {
     key: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     table: p.table,
@@ -285,10 +288,20 @@ function editWaiting(p: Parsed, init: RequestInit | undefined, ids: number[]): R
   return respondWithRows(touched, p.headers, 200);
 }
 
+let replayToken: (() => Promise<string | null>) | null = null;
+
+/** Lets the Supabase client say who is signed in when queued logs are sent. */
+export function setReplayTokenProvider(provider: () => Promise<string | null>): void {
+  replayToken = provider;
+}
+
 async function sendOne(item: QueuedWrite, realFetch: typeof fetch): Promise<'sent' | 'offline' | 'refused'> {
   let res: Response;
   try {
-    res = await realFetch(item.url, { method: 'POST', headers: item.headers, body: JSON.stringify(item.body) });
+    const headers = { ...item.headers };
+    const token = (replayToken ? await replayToken() : null) ?? headers.apikey;
+    if (token) headers.authorization = `Bearer ${token}`;
+    res = await realFetch(item.url, { method: 'POST', headers, body: JSON.stringify(item.body) });
   } catch {
     return 'offline';
   }

@@ -43,15 +43,20 @@ import { AlarmModalManager } from './components/common/AlarmModalManager';
 import { PullToRefresh } from './components/common/PullToRefresh';
 import { useSwipeBack } from './hooks/useSwipeBack';
 import { PasswordGate } from './components/auth/PasswordGate';
+import { SignInGate } from './components/auth/SignInGate';
+import { isSignInRequired, signOutEverywhereOnThisDevice, useAuthSession } from './lib/authSession';
 import {
   isPasswordProtectionEnabled,
   isUserAuthenticated,
+  hasSitePasswordCookie,
   logoutUser,
 } from './utils/authConfig';
 
 interface AppContentProps {
   isPasswordProtected: boolean;
   onLockPortal: () => void;
+  signedInEmail: string | null;
+  onSignOut: () => void;
 }
 
 /** Which Ask Gemini topic opens from each tab (the + menu). */
@@ -63,7 +68,7 @@ const GEMINI_FOCUS_BY_TAB: Record<string, GeminiChatFocus> = {
   'stages-milestones': 'stages',
 };
 
-function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
+function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOut }: AppContentProps) {
   const { activeProfile, formulaSettings } = useApp();
 
   const VALID_TABS = new Set(['dashboard', 'charts', 'routine', 'breastfeeding', 'stages-milestones', 'settings']);
@@ -377,6 +382,8 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
             onNavigateTab={navigateToTab}
             isPasswordProtected={isPasswordProtected}
             onLockPortal={onLockPortal}
+            signedInEmail={signedInEmail}
+            onSignOut={onSignOut}
             onOpenLogModal={openNewLogModal}
             onEditBabyMeasurement={openEditBabyMeasurementModal}
             onEditFetalMeasurement={openEditFetalMeasurementModal}
@@ -457,26 +464,45 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
 
 export default function App() {
   const isProtected = isPasswordProtectionEnabled();
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => isUserAuthenticated());
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() =>
+    isSignInRequired ? hasSitePasswordCookie() : isUserAuthenticated()
+  );
 
   const handleAuthenticated = () => {
     setIsAuthenticated(true);
   };
+
+  const session = useAuthSession();
 
   const handleLockPortal = () => {
     logoutUser();
     setIsAuthenticated(false);
   };
 
-  if (isProtected && !isAuthenticated) {
+  if (isSignInRequired) {
+    // Email sign-in is the door; the site password stays as a second way in below it.
+    if (session.status === 'loading' && !isAuthenticated) {
+      return <div className="min-h-screen bg-stone-100 dark:bg-stone-950" aria-busy="true" />;
+    }
+    if (session.status !== 'in' && !isAuthenticated) {
+      return <SignInGate onSitePassword={handleAuthenticated} />;
+    }
+  } else if (isProtected && !isAuthenticated) {
     return <PasswordGate onAuthenticated={handleAuthenticated} />;
   }
 
   return (
     <AppProvider>
       <AppContent
-        isPasswordProtected={isProtected}
+        isPasswordProtected={isSignInRequired ? isAuthenticated : isProtected}
         onLockPortal={handleLockPortal}
+        signedInEmail={isSignInRequired && session.status === 'in' ? session.email : null}
+        onSignOut={() => {
+          // Leaving ends both ways in on this device, so the sign-in screen shows again.
+          logoutUser();
+          setIsAuthenticated(false);
+          void signOutEverywhereOnThisDevice();
+        }}
       />
     </AppProvider>
   );

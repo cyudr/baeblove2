@@ -31,6 +31,8 @@ import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryM
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { exportProfileBackupZip } from '../../utils/profileBackupExport';
 import { BackupImportModal } from '../modals/BackupImportModal';
+import { AccountCard } from './settings/AccountCard';
+import { isSignInRequired } from '../../lib/authSession';
 import { ProfileIcon, ProfileIconPicker } from '../common/ProfileIcon';
 import {
   AlarmClock,
@@ -92,6 +94,9 @@ interface SettingsAndProfilesViewProps {
   onNavigateTab: (tab: string) => void;
   isPasswordProtected?: boolean;
   onLockPortal?: () => void;
+  /** Email of the signed-in person; null when email sign-in is off or the site password was used. */
+  signedInEmail?: string | null;
+  onSignOut?: () => void;
   // HistoryLogsView callbacks
   onOpenLogModal: () => void;
   onEditBabyMeasurement?: (measurement: BabyMeasurement) => void;
@@ -214,6 +219,8 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
   onNavigateTab,
   isPasswordProtected = false,
   onLockPortal,
+  signedInEmail = null,
+  onSignOut,
   onOpenLogModal,
   onEditBabyMeasurement,
   onEditFetalMeasurement,
@@ -1090,14 +1097,22 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
               </button>
             </section>
 
+            {signedInEmail !== null && onSignOut && (
+              <AccountCard email={signedInEmail} onSignOut={onSignOut} cardCls={cardCls} subtleBtn={subtleBtn} darkBtn={darkBtn} />
+            )}
+
             <section className={`${cardCls} px-4 divide-y divide-stone-100 dark:divide-stone-800`}>
               <div className="min-h-16 py-3 flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-stone-900 dark:text-white">Site password</div>
                   <div className="text-xs text-stone-500 dark:text-stone-400">
-                    {isPasswordProtected
-                      ? 'Asks for the password before the app opens. Lock now to ask again on this device.'
-                      : 'Off for this site, so the app opens without a password.'}
+                    {isSignInRequired
+                      ? isPasswordProtected
+                        ? 'This device was opened with the site password. Lock now to show the sign-in screen again.'
+                        : 'A second way in, shown below the email sign-in.'
+                      : isPasswordProtected
+                        ? 'Asks for the password before the app opens. Lock now to ask again on this device.'
+                        : 'Off for this site, so the app opens without a password.'}
                   </div>
                 </div>
                 {isPasswordProtected && onLockPortal ? (
@@ -1107,7 +1122,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                   </button>
                 ) : (
                   <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 shrink-0">
-                    Off
+                    {isSignInRequired ? 'Available' : 'Off'}
                   </span>
                 )}
               </div>

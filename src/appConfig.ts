@@ -210,6 +210,10 @@ export const APP_CONFIG = {
     cookieName: 'bae_site_authenticated',
     /** Number of days the authenticated site session cookie remains valid. */
     sessionDurationDays: 30 as number,
+    /** Browser storage key holding the email sign-in session (Supabase Auth). */
+    sessionStorageKey: 'bae_auth_session_v1',
+    /** Shortest password accepted when a signed-in person changes theirs. */
+    minPasswordLength: 8 as number,
     /** Default expiration in days for general helper cookies (`cookieUtils`). */
     defaultCookieDays: 365 as number,
     /** Fallback confirmation words accepted for profile deletion when no `bae_Key` env var is set. */
