@@ -33,7 +33,8 @@ export function timelineDotScale(trackWidth: number, trackHeight: number, xs: nu
     maxR,
     radius: (share, index) => {
       const wanted = minR + (maxR - minR) * Math.min(1, Math.max(0, share));
-      return Math.max(2, Math.min(wanted, room[index] ?? Infinity));
+      // Marks logged minutes apart may touch, but never shrink below the smallest readable dot.
+      return Math.max(minR, Math.min(wanted, room[index] ?? Infinity));
     },
   };
 }

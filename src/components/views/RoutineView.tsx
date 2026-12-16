@@ -48,6 +48,8 @@ import { KindToggle } from '../common/KindToggle';
 import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
 import { MealFields, emptyMealDraft, mealDraftToPayload, type MealDraft } from './routine/MealFields';
 import { summariseMeals } from '../../utils/mealSummary';
+import { DayRhythm, MealsTrend, SleepTrend } from './routine/RhythmViews';
+import { readTimer } from '../../lib/sleepTimerStore';
 import { getProfileAgeDays } from '../../utils/stageTimeline';
 import { RoutineSummaryAndChartsGrid } from '../charts/RoutineTrendCharts';
 import type { RoutineRecord } from '../../types';
@@ -166,6 +168,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     activeMilkStashItems,
     updateMilkStashItem,
     meals,
+    sleep,
   } = useApp();
 
   const [loggerFilter, setLoggerFilter] = useState<string>('all');
@@ -1632,6 +1635,19 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         babyMeasurements={activeBabyMeasurements}
         feedsPerDay={milkFormulaConfig.feedsPerDay}
         nextFeedRecommendation={nextFeedRecommendation}
+        daySlot={
+          activeProfile?.type !== 'fetal' ? (
+            <DayRhythm
+              routine={feedCalcRecords}
+              meals={meals.activeRecords}
+              sleep={sleep.activeRecords}
+              runningSleep={readTimer(activeProfile?.id)}
+              showMeals={mealsOffered}
+            />
+          ) : undefined
+        }
+        sleepSlot={activeProfile?.type !== 'fetal' ? <SleepTrend sleep={sleep.activeRecords} /> : undefined}
+        mealsSlot={mealsOffered ? <MealsTrend meals={meals.activeRecords} /> : undefined}
         milkSuggestionSlot={
           activeProfile?.type !== 'fetal' ? (
             <div className="flex items-start justify-between gap-2 mt-2">

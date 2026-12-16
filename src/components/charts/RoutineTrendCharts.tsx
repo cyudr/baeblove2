@@ -2997,10 +2997,13 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
   );
 };
 
-type TrendTab = 'milk' | 'diapers' | 'gaps';
+type TrendTab = 'day' | 'milk' | 'diapers' | 'sleep' | 'meals' | 'gaps';
 const TREND_TABS: Array<{ value: TrendTab; label: string }> = [
+  { value: 'day', label: 'Day' },
   { value: 'milk', label: 'Milk' },
   { value: 'diapers', label: 'Diapers' },
+  { value: 'sleep', label: 'Sleep' },
+  { value: 'meals', label: 'Meals' },
   { value: 'gaps', label: 'Gaps' },
 ];
 
@@ -3014,6 +3017,13 @@ interface RoutineSummaryAndChartsGridProps {
   nextFeedRecommendation?: NextFeedRecommendation | null;
   /** Optional controls rendered under the Milk Intake card header (weight basis, prep & formula buttons). */
   milkSuggestionSlot?: React.ReactNode;
+  /**
+   * Extra Rhythms tabs drawn by the Routine tab (see routine/RhythmViews.tsx): the day timeline
+   * and the sleep and meals charts. A tab is shown only when its slot is given.
+   */
+  daySlot?: React.ReactNode;
+  sleepSlot?: React.ReactNode;
+  mealsSlot?: React.ReactNode;
 }
 
 export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridProps> = ({
@@ -3025,6 +3035,9 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   feedsPerDay = DEFAULT_MILK_FORMULA.feedsPerDay,
   nextFeedRecommendation,
   milkSuggestionSlot,
+  daySlot,
+  sleepSlot,
+  mealsSlot,
 }) => {
   const focusDate = routineInsights.todayBucket.date;
   const todayStr = formatLocalYMD(new Date());
@@ -3086,7 +3099,12 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
 
   const targetFeedCadenceHours =
     Number.isFinite(feedsPerDay) && feedsPerDay > 0 ? 24 / feedsPerDay : null;
-  const [trendTab, setTrendTab] = useState<TrendTab>('milk');
+  const [chosenTrendTab, setTrendTab] = useState<TrendTab | null>(null);
+  const trendSlots: Partial<Record<TrendTab, React.ReactNode>> = { day: daySlot, sleep: sleepSlot, meals: mealsSlot };
+  const trendTabs = TREND_TABS.filter((t) => !(t.value in trendSlots) || Boolean(trendSlots[t.value]));
+  // Opens on the day timeline when the Routine tab provides it.
+  const trendTab: TrendTab =
+    chosenTrendTab && trendTabs.some((t) => t.value === chosenTrendTab) ? chosenTrendTab : daySlot ? 'day' : 'milk';
   const trendControls = useChartControlState();
 
   // Per-day Milk Intake bucket & weight-resolved target calculations for activeMilkDate
@@ -3771,9 +3789,9 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
         <div
           role="tablist"
           aria-label="Trend metric"
-          className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-stone-100 dark:bg-stone-800"
+          className="flex gap-1 p-1 rounded-2xl bg-stone-100 dark:bg-stone-800 overflow-x-auto scrollbar-none"
         >
-          {TREND_TABS.map((tab) => {
+          {trendTabs.map((tab) => {
             const active = trendTab === tab.value;
             return (
               <button
@@ -3782,7 +3800,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                 role="tab"
                 aria-selected={active}
                 onClick={() => setTrendTab(tab.value)}
-                className={`h-9 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                className={`h-9 flex-1 min-w-fit px-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                   active
                     ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
                     : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
@@ -3793,7 +3811,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             );
           })}
         </div>
-        <ChartControls {...trendControls} />
+        {trendSlots[trendTab] ?? <ChartControls {...trendControls} />}
 
         {trendTab === 'milk' && (
           <FeedingVolumeTrendChart
