@@ -1,0 +1,103 @@
+import { SG_BOOKLET_SOURCE } from './sgChildHealthBooklet';
+
+/**
+ * Singapore's National Childhood Immunisation Schedule (NCIS), from birth to age 17 years,
+ * effective from 1 November 2020, as printed on page 73 of the Child Health Booklet (HPB).
+ * Only the "recommended ages and doses for all children" cells are listed as doses; the two
+ * rows that depend on a medical condition or run every year are notes.
+ *
+ * This is the default list. The family can override the due date of any dose, record what was
+ * actually given, and add other vaccines; the doctor confirms what is due.
+ */
+export const SG_NCIS_SOURCE = {
+  label: `${SG_BOOKLET_SOURCE.org} ${SG_BOOKLET_SOURCE.title}, page 73: National Childhood Immunisation Schedule (effective 1 November 2020)`,
+  url: SG_BOOKLET_SOURCE.url,
+} as const;
+
+export interface NcisVaccine {
+  /** Short name used in the record (`immunisations.vaccine`). */
+  code: string;
+  name: string;
+}
+
+export const NCIS_VACCINES: NcisVaccine[] = [
+  { code: 'BCG', name: 'Bacillus Calmette-Guérin' },
+  { code: 'HepB', name: 'Hepatitis B' },
+  { code: 'DTaP', name: 'Diphtheria, tetanus and acellular pertussis (paediatric)' },
+  { code: 'Tdap', name: 'Tetanus, reduced diphtheria and acellular pertussis' },
+  { code: 'IPV', name: 'Inactivated poliovirus' },
+  { code: 'Hib', name: 'Haemophilus influenzae type b' },
+  { code: 'PCV', name: 'Pneumococcal conjugate (PCV10 or PCV13)' },
+  { code: 'MMR', name: 'Measles, mumps and rubella' },
+  { code: 'VAR', name: 'Varicella' },
+  { code: 'HPV', name: 'Human papillomavirus (HPV2 or HPV4)' },
+];
+
+export interface NcisAgeSlot {
+  id: string;
+  /** Column heading in the booklet. */
+  label: string;
+  /** Age in months at the start of the column, used for the default due date. */
+  months: number;
+}
+
+export const NCIS_AGE_SLOTS: NcisAgeSlot[] = [
+  { id: 'birth', label: 'Birth', months: 0 },
+  { id: '2m', label: '2 months', months: 2 },
+  { id: '4m', label: '4 months', months: 4 },
+  { id: '6m', label: '6 months', months: 6 },
+  { id: '12m', label: '12 months', months: 12 },
+  { id: '15m', label: '15 months', months: 15 },
+  { id: '18m', label: '18 months', months: 18 },
+  { id: '10y', label: '10 to 11 years', months: 120 },
+  { id: '12y', label: '12 to 13 years', months: 144 },
+  { id: '13y', label: '13 to 14 years', months: 156 },
+];
+
+export interface NcisDose {
+  vaccine: string;
+  /** D1, D2, D3 = dose; B1, B2 = booster, as printed in the booklet. */
+  dose: string;
+  slot: string;
+  /** The booklet marks these doses "(Females)". */
+  femalesOnly?: boolean;
+}
+
+const row = (vaccine: string, cells: Array<[slot: string, dose: string]>, femalesOnly = false): NcisDose[] =>
+  cells.map(([slot, dose]) => ({ vaccine, dose, slot, ...(femalesOnly ? { femalesOnly } : {}) }));
+
+export const NCIS_DOSES: NcisDose[] = [
+  ...row('BCG', [['birth', 'D1']]),
+  ...row('HepB', [['birth', 'D1'], ['2m', 'D2'], ['6m', 'D3']]),
+  ...row('DTaP', [['2m', 'D1'], ['4m', 'D2'], ['6m', 'D3'], ['18m', 'B1']]),
+  ...row('Tdap', [['10y', 'B2']]),
+  ...row('IPV', [['2m', 'D1'], ['4m', 'D2'], ['6m', 'D3'], ['18m', 'B1'], ['10y', 'B2']]),
+  ...row('Hib', [['2m', 'D1'], ['4m', 'D2'], ['6m', 'D3'], ['18m', 'B1']]),
+  ...row('PCV', [['4m', 'D1'], ['6m', 'D2'], ['12m', 'B1']]),
+  ...row('MMR', [['12m', 'D1'], ['15m', 'D2']]),
+  ...row('VAR', [['12m', 'D1'], ['15m', 'D2']]),
+  ...row('HPV', [['12y', 'D1'], ['13y', 'D2']], true),
+];
+
+/** Rows of the schedule that are not single doses for every child. */
+export const NCIS_NOTES: string[] = [
+  'Influenza (INF): annual vaccination or per season for all children age 6 months to under 5 years (6 to 59 months); from 5 to 17 years for children with a specific medical condition or indication.',
+  'Pneumococcal polysaccharide (PPSV23): one or two doses for children and adolescents age 2 to 17 years with a specific medical condition or indication.',
+];
+
+export function doseText(dose: string): string {
+  const m = dose.match(/^([DB])(\d)$/);
+  if (!m) return dose;
+  return `${m[1] === 'D' ? 'Dose' : 'Booster'} ${m[2]}`;
+}
+
+/** yyyy-mm-dd of `birth` plus whole calendar months. */
+export function addMonths(birth: string, months: number): string | null {
+  const m = birth.slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1 + months, 1);
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(Number(m[3]), lastDay));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
