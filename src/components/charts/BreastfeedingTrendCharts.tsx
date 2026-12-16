@@ -717,7 +717,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
               <div className="h-44 flex items-center justify-center text-xs text-stone-400 dark:text-stone-500">
                 {sessions.some((s) => s.sessionType === 'expression')
                   ? 'No expression sessions in the selected range.'
-                  : 'Log expression sessions to view volume trends.'}
+                  : 'No pump sessions yet. Tap Pump to log one.'}
               </div>
             ) : (
               <div className="relative w-full min-w-0">
@@ -958,7 +958,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
               <div className="h-44 flex items-center justify-center text-xs text-stone-400 dark:text-stone-500">
                 {sessions.length > 0
                   ? 'No latching or expression sessions in the selected range.'
-                  : 'Log latching or expression sessions to view duration trends.'}
+                  : 'No sessions yet. Tap Pump or Latch to log one.'}
               </div>
             ) : (
               <div className="relative w-full min-w-0">

@@ -1796,15 +1796,15 @@ export const BreastfeedingView: React.FC = () => {
   const lastSessionSummary = latestSession
     ? latestSession.sessionType === 'expression'
       ? `${latestSession.method === 'hand' ? 'hand' : 'pump'}${
-          latestSession.volumeMl ? ` ${latestSession.volumeMl} mL` : ` ${latestSession.durationMin}m`
+          latestSession.volumeMl ? ` ${latestSession.volumeMl} mL` : ` ${latestSession.durationMin} min`
         }`
-      : `latch ${latestSession.durationMin}m ${formatSideLabel(latestSession.side).toLowerCase()}`
+      : `latch ${latestSession.durationMin} min ${formatSideLabel(latestSession.side).toLowerCase()}`
     : null;
 
   const sheetTitle = editingSessionId
     ? sessionType === 'latch'
       ? 'Edit latch'
-      : 'Edit expression'
+      : 'Edit pump'
     : sessionType === 'latch'
       ? 'Log latch'
       : formMethod === 'hand'
@@ -2109,25 +2109,25 @@ export const BreastfeedingView: React.FC = () => {
         onUpdateSchedule={updateBreastfeedingSchedule}
       />
 
-      {/* Quick log: Log expression / Log latch open the log sheet (kept above the live timer) */}
+      {/* Quick log: Pump / Latch tiles open the log sheet (kept above the live timer) */}
       <div className="space-y-1.5">
         <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => openLogSheet('expression')}
-            className="h-14 rounded-2xl flex items-center justify-center gap-2 text-sm font-bold text-white bg-emerald-700 hover:bg-emerald-800 shadow-xs transition-colors cursor-pointer"
-          >
-            <Plus className="w-5 h-5" />
-            Log {breastfeedingSchedule.preferredMethod === 'hand' ? 'expression' : 'pump'}
-          </button>
-          <button
-            type="button"
-            onClick={() => openLogSheet('latch')}
-            className="h-14 rounded-2xl flex items-center justify-center gap-2 text-sm font-bold text-white bg-violet-700 hover:bg-violet-800 shadow-xs transition-colors cursor-pointer"
-          >
-            <Plus className="w-5 h-5" />
-            Log latch
-          </button>
+          {/* Same log tiles as Routine: kind colour, icon over the name (harmonisation H3) */}
+          {(['pump', 'latch'] as const).map((kind) => {
+            const style = DATA_KINDS[kind];
+            const Icon = style.icon;
+            return (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => openLogSheet(kind === 'pump' ? 'expression' : 'latch')}
+                className={`h-[4.5rem] min-w-0 rounded-2xl border flex flex-col items-center justify-center gap-1 text-sm font-bold shadow-xs transition-opacity hover:opacity-90 cursor-pointer ${style.solid}`}
+              >
+                <Icon className="w-5 h-5" />
+                {kind === 'pump' && breastfeedingSchedule.preferredMethod === 'hand' ? 'Expression' : style.label}
+              </button>
+            );
+          })}
         </div>
         {latestSession && (
           <div className="flex items-center justify-between gap-2 px-1">
@@ -2199,28 +2199,13 @@ export const BreastfeedingView: React.FC = () => {
             </div>
 
             {!editingSessionId && (
-              <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-stone-100 dark:bg-stone-800" role="group" aria-label="Session type">
-                {(
-                  [
-                    { key: 'expression', label: 'Pump / hand' },
-                    { key: 'latch', label: 'Latch' },
-                  ] as const
-                ).map((t) => (
-                  <button
-                    key={t.key}
-                    type="button"
-                    aria-pressed={sessionType === t.key}
-                    onClick={() => setSessionType(t.key)}
-                    className={`h-9 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                      sessionType === t.key
-                        ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                        : 'text-stone-500 dark:text-stone-400'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
+              <KindToggle
+                label="What to log"
+                dense
+                items={[{ kind: 'pump', label: formMethod === 'hand' ? 'Expression' : 'Pump' }, { kind: 'latch' }]}
+                selected={[sessionType === 'latch' ? 'latch' : 'pump']}
+                onToggle={(kind) => setSessionType(kind === 'latch' ? 'latch' : 'expression')}
+              />
             )}
 
             {formNotice && (
@@ -3032,7 +3017,7 @@ export const BreastfeedingView: React.FC = () => {
             })()
           ) : (
             <p className="text-xs text-stone-500 dark:text-stone-400">
-              No milk in the stash. Choose Fridge or Freezer when you log an expression, or tap + to add a batch.
+              No milk in the stash. Choose Fridge or Freezer when you log a pump, or tap + to add a batch.
             </p>
           )}
 
@@ -3813,12 +3798,12 @@ export const BreastfeedingView: React.FC = () => {
             {total === 0 ? (
               <div className="px-6 pb-8 pt-4 text-center text-xs text-stone-500 dark:text-stone-400">
                 {sessionFilter === 'latch'
-                  ? 'No latch sessions logged yet.'
+                  ? 'No latches logged yet. Tap Latch to add one.'
                   : sessionFilter === 'all'
-                    ? 'Nothing logged yet. Use Log pump, Log latch or the live timer above.'
+                    ? 'Nothing logged yet. Tap Pump or Latch, or use the live timer.'
                     : sessionFilter === 'stash'
-                      ? 'No stash batches yet. Add one in Milk stash, or store milk when you log an expression.'
-                      : 'No expression sessions logged yet.'}
+                      ? 'No stash batches yet. Tap + in Milk stash, or choose Fridge or Freezer when you log a pump.'
+                      : 'No pump sessions logged yet. Tap Pump to add one.'}
               </div>
             ) : (
               <ul className="divide-y divide-stone-100 dark:divide-stone-800 border-t border-stone-100 dark:border-stone-800">
