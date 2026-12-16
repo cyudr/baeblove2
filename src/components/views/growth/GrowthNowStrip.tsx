@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
 import { DATA_KINDS, type DataKind } from '../../../lib/dataKinds';
 import { formatSleepMinutes } from '../../../utils/sleepSummary';
-import { getActiveMedicines, getMedicineDoses } from './MedicineCard';
+import { getActiveMedicines, getMedicineDoses } from '../routine/MedicineCard';
 import { buildImmunisationSchedule } from './ImmunisationCard';
 import { toYmd } from '../../../utils/dayLabel';
 
@@ -23,11 +23,11 @@ interface Tile {
 }
 
 /**
- * Growth "Now" strip (data organisation plan step 5): what is due next for medicine and
- * immunisations, at the top of the tab. Each tile scrolls to the card that logs it.
- * Tiles only appear when there is something to show.
+ * "Now" strip (data organisation plan step 5): what is due next, at the top of a tab. Each tile
+ * scrolls to the card that logs it. Routine shows the medicine tile (next dose), Growth the
+ * immunisation tile (next vaccines). Tiles only appear when there is something to show.
  */
-export const GrowthNowStrip: React.FC = () => {
+export const GrowthNowStrip: React.FC<{ kinds: Array<'medicine' | 'immunisation'> }> = ({ kinds }) => {
   const { activeProfile, health, immunisations } = useApp();
   const [now, setNow] = useState(() => Date.now());
 
@@ -38,7 +38,7 @@ export const GrowthNowStrip: React.FC = () => {
 
   const tiles = useMemo<Tile[]>(() => {
     const out: Tile[] = [];
-    const active = getActiveMedicines(getMedicineDoses(health.activeRecords), now);
+    const active = !kinds.includes('medicine') ? [] : getActiveMedicines(getMedicineDoses(health.activeRecords), now);
     if (active.length > 0) {
       const waiting = active.filter((m) => m.nextMs !== null && m.nextMs > now).sort((a, b) => a.nextMs! - b.nextMs!);
       const allowed = active.filter((m) => m.nextMs !== null && m.nextMs <= now);
@@ -50,7 +50,7 @@ export const GrowthNowStrip: React.FC = () => {
           label: 'Next dose allowed',
           value: sameDay ? clock(m.nextMs!) : `${clock(m.nextMs!)} tomorrow`,
           detail: `${m.last.medicine} · in ${formatSleepMinutes((m.nextMs! - now) / 60_000)}`,
-          targetId: 'growth-medicine',
+          targetId: 'routine-medicine',
         });
       } else if (allowed.length > 0) {
         out.push({
@@ -58,7 +58,7 @@ export const GrowthNowStrip: React.FC = () => {
           label: 'Next dose allowed',
           value: 'Now',
           detail: allowed.map((m) => m.last.medicine).join(', '),
-          targetId: 'growth-medicine',
+          targetId: 'routine-medicine',
         });
       } else {
         const m = active[0];
@@ -67,12 +67,12 @@ export const GrowthNowStrip: React.FC = () => {
           label: 'Last dose',
           value: clock(m.lastMs),
           detail: m.last.medicine ?? '',
-          targetId: 'growth-medicine',
+          targetId: 'routine-medicine',
         });
       }
     }
 
-    const birth = activeProfile?.type === 'baby' ? activeProfile.dateOfEvent : null;
+    const birth = kinds.includes('immunisation') && activeProfile?.type === 'baby' ? activeProfile.dateOfEvent : null;
     if (birth) {
       const { groups } = buildImmunisationSchedule(immunisations.activeRecords, activeProfile?.gender, birth);
       const next = groups.find((g) => !g.allGiven);
@@ -90,7 +90,7 @@ export const GrowthNowStrip: React.FC = () => {
       }
     }
     return out;
-  }, [health.activeRecords, immunisations.activeRecords, activeProfile, now]);
+  }, [health.activeRecords, immunisations.activeRecords, activeProfile, now, kinds.join(',')]);
 
   if (tiles.length === 0) return null;
 

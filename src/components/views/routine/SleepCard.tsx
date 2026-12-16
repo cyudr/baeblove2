@@ -7,7 +7,7 @@ import { useRecordEditIntent } from '../../../lib/recordEditIntent';
 import type { SleepRecord } from '../../../types';
 import { readTimers, writeTimer, type RunningSleep, type SleepType } from '../../../lib/sleepTimerStore';
 import { requestQuickLog, useQuickLogIntent } from '../../../lib/quickLogIntent';
-import { KindToggle } from '../../common/KindToggle';
+import { RoutineLogToggle, ROUTINE_LOG_OPENS } from './RoutineLogToggle';
 import { getProfileAgeDays } from '../../../utils/stageTimeline';
 import { formatSleepMinutes, getSleepSpans, parseLocal, summariseSleep } from '../../../utils/sleepSummary';
 
@@ -361,16 +361,13 @@ export const SleepCard: React.FC = () => {
 
             {/* Same toggle as the Routine log form: another kind hands the form over. */}
             {form.editingId === null && !form.fromTimer && (
-              <KindToggle
-                label="What to log"
-                items={(['milk', 'meal', 'diaper', 'sleep'] as const)
-                  .filter((k) => k !== 'meal' || mealsOffered)
-                  .map((kind) => ({ kind }))}
+              <RoutineLogToggle
                 selected={['sleep']}
+                mealsOffered={mealsOffered}
                 onToggle={(kind) => {
                   if (kind === 'sleep') return;
                   setForm(null);
-                  requestQuickLog(kind === 'milk' ? 'feed' : kind === 'meal' ? 'meal' : 'diaper');
+                  requestQuickLog(ROUTINE_LOG_OPENS[kind]);
                 }}
               />
             )}

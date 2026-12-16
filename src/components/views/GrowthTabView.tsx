@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useQuickLogIntent } from '../../lib/quickLogIntent';
 import { GrowthLogToggle } from './growth/GrowthLogToggle';
-import { MedicineCard } from './growth/MedicineCard';
 import { ImmunisationCard } from './growth/ImmunisationCard';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
 import { APP_CONFIG } from '../../appConfig';
@@ -42,7 +41,7 @@ import { GrowthTrendCard } from '../charts/GrowthTrendCard';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { AskGeminiModal } from '../modals/AskGeminiModal';
 import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
-import type { BabyMeasurement, FetalMeasurement, GrowthRecord, HealthRecord, ImmunisationRecord } from '../../types';
+import type { BabyMeasurement, FetalMeasurement, GrowthRecord, ImmunisationRecord } from '../../types';
 import { GrowthNowStrip } from './growth/GrowthNowStrip';
 import { KindToggle } from '../common/KindToggle';
 import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
@@ -69,19 +68,17 @@ import {
 } from 'lucide-react';
 import { CaregiverChips } from '../common/CaregiverChips';
 
-type HistoryFilter = 'all' | 'daily' | 'visits' | 'medicine' | 'immunisation';
+type HistoryFilter = 'all' | 'daily' | 'visits' | 'immunisation';
 
 type HistoryRow =
   | { kind: 'daily'; key: string; sortKey: string; row: GrowthRecord }
   | { kind: 'visit'; key: string; sortKey: string; m: BabyMeasurement }
-  | { kind: 'medicine'; key: string; sortKey: string; record: HealthRecord }
   | { kind: 'immunisation'; key: string; sortKey: string; record: ImmunisationRecord };
 
 /** Records toggle: each filter shown with its data kind's name, icon and colour. */
 const HISTORY_TOGGLE: Array<{ id: Exclude<HistoryFilter, 'all'>; kind: DataKind; label: string }> = [
   { id: 'daily', kind: 'growth', label: 'Measurements' },
   { id: 'visits', kind: 'visit', label: 'Visits' },
-  { id: 'medicine', kind: 'medicine', label: 'Medicine' },
   { id: 'immunisation', kind: 'immunisation', label: 'Immunisations' },
 ];
 
@@ -154,7 +151,6 @@ type PendingAuthEdit =
   | { kind: 'growth'; record: GrowthRecord }
   | { kind: 'baby'; record: BabyMeasurement }
   | { kind: 'fetal'; record: FetalMeasurement }
-  | { kind: 'medicine'; record: HealthRecord }
   | { kind: 'immunisation'; record: ImmunisationRecord };
 
 export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
@@ -180,7 +176,6 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     activeGrowthFormulaConfig,
     isEditUnlocked,
     theme,
-    health,
     immunisations,
   } = useApp();
   const isDark = theme === 'dark';
@@ -326,18 +321,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     [filteredGrowth, isDailyGrowthExpanded, foldedLogLimit]
   );
 
-  // Medicine doses and given vaccines for Records, following the caregiver filter.
-  const historyMedicine = useMemo(
-    () =>
-      health.activeRecords.filter(
-        (r) =>
-          (r.kind ?? 'medicine') === 'medicine' &&
-          r.date &&
-          (r.medicine ?? '').trim() &&
-          (loggerFilter === 'all' || matchesCaregiverFilter(r.name, loggerFilter))
-      ),
-    [health.activeRecords, loggerFilter]
-  );
+  // Given vaccines for Records, following the caregiver filter (medicine doses are in Routine).
   const historyImmunisations = useMemo(
     () =>
       immunisations.activeRecords.filter(
@@ -346,7 +330,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     [immunisations.activeRecords, loggerFilter]
   );
 
-  // Daily growth rows, pediatrician visits, medicine and vaccines in one newest-first list (baby profiles)
+  // Daily growth rows, pediatrician visits and vaccines in one newest-first list (baby profiles)
   const historyRows = useMemo<HistoryRow[]>(() => {
     if (!isBaby) return [];
     const rows: HistoryRow[] = [];
@@ -366,18 +350,13 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
         rows.push({ kind: 'visit', key: `v-${m.id}`, sortKey: `${(m.date ?? '').slice(0, 10)}T00:00`, m });
       }
     }
-    if (historyFilter === 'all' || historyFilter === 'medicine') {
-      for (const record of historyMedicine) {
-        rows.push({ kind: 'medicine', key: `h-${record.id}`, sortKey: `${record.date}T${(record.time ?? '').slice(0, 5) || '00:00'}`, record });
-      }
-    }
     if (historyFilter === 'all' || historyFilter === 'immunisation') {
       for (const record of historyImmunisations) {
         rows.push({ kind: 'immunisation', key: `i-${record.id}`, sortKey: `${record.given_date}T00:00`, record });
       }
     }
     return rows.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
-  }, [isBaby, historyFilter, filteredGrowth, activeBabyMeasurements, historyMedicine, historyImmunisations]);
+  }, [isBaby, historyFilter, filteredGrowth, activeBabyMeasurements, historyImmunisations]);
 
   const visibleHistoryRows = useMemo(
     () => (isHistoryExpanded ? historyRows : historyRows.slice(0, foldedLogLimit)),
@@ -553,10 +532,8 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     setPendingAuthEdit({ kind: 'growth', record: row });
   };
 
-  /** Medicine and vaccine rows open the form of the card that logged them. */
-  const requestEditCareRecord = (
-    target: { kind: 'medicine'; record: HealthRecord } | { kind: 'immunisation'; record: ImmunisationRecord }
-  ) => {
+  /** Vaccine rows open the form of the card that logged them. */
+  const requestEditCareRecord = (target: { kind: 'immunisation'; record: ImmunisationRecord }) => {
     if (isEditUnlocked) {
       requestRecordEdit(target);
       return;
@@ -664,8 +641,8 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
         </div>
       )}
 
-      {/* Now: next medicine dose and next vaccines (baby profiles) */}
-      {isBaby && activeProfile && <GrowthNowStrip />}
+      {/* Now: next vaccines (baby profiles); the next medicine dose is in Routine */}
+      {isBaby && activeProfile && <GrowthNowStrip kinds={['immunisation']} />}
 
       {!isBaby && (
 <>
@@ -1278,7 +1255,6 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
             weightVelocityLookbackDays={growthInsights.weightVelocityLookbackDays}
           />
           <MiniTemperatureCard growthRecords={filteredGrowth} isDark={isDark} />
-          <MedicineCard />
           <ImmunisationCard />
         </>
       )}
@@ -1304,7 +1280,6 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
         const counts: Record<Exclude<HistoryFilter, 'all'>, number> = {
           daily: filteredGrowth.length,
           visits: activeBabyMeasurements.length,
-          medicine: historyMedicine.length,
           immunisation: historyImmunisations.length,
         };
         const total = historyRows.length;
@@ -1346,7 +1321,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 all={{
                   selected: historyFilter === 'all',
                   onSelect: () => pickFilter('all'),
-                  count: counts.daily + counts.visits + counts.medicine + counts.immunisation,
+                  count: counts.daily + counts.visits + counts.immunisation,
                 }}
               />
             </div>
@@ -1357,11 +1332,9 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                   ? `No pediatrician visits logged yet for ${activeProfile.name}.`
                   : historyFilter === 'daily'
                     ? 'No daily growth logs yet. Tap Log to add one.'
-                    : historyFilter === 'medicine'
-                      ? 'No medicine doses logged yet. Tap Log, then Medicine.'
-                      : historyFilter === 'immunisation'
-                        ? 'No vaccines recorded as given yet. Tap Log, then Vaccine.'
-                        : 'Nothing logged yet. Tap Log to add a weigh-in, a visit, a medicine dose or a vaccine.'}
+                    : historyFilter === 'immunisation'
+                      ? 'No vaccines recorded as given yet. Tap Log, then Vaccine.'
+                      : 'Nothing logged yet. Tap Log to add a weigh-in, a visit or a vaccine.'}
               </div>
             ) : (
               <ul className="divide-y divide-stone-100 dark:divide-stone-800 border-t border-stone-100 dark:border-stone-800">
@@ -1443,22 +1416,16 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                     );
                   }
 
-                  if (item.kind === 'medicine' || item.kind === 'immunisation') {
-                    const isDose = item.kind === 'medicine';
-                    const date = isDose ? item.record.date ?? '' : (item as { record: ImmunisationRecord }).record.given_date ?? '';
-                    const time = isDose ? (item.record as HealthRecord).time?.slice(0, 5) ?? '' : '';
+                  if (item.kind === 'immunisation') {
+                    const vaccine = item.record;
+                    const date = vaccine.given_date ?? '';
+                    const time = '';
                     const ageLabel = formatAgeFromBirthDate(activeProfile.dateOfEvent, date);
-                    const dose = isDose ? (item.record as HealthRecord) : null;
-                    const vaccine = isDose ? null : (item.record as ImmunisationRecord);
-                    const title = dose ? dose.medicine ?? 'Medicine' : `${vaccine!.vaccine ?? 'Vaccine'}${vaccine!.dose_label ? ` · ${vaccine!.dose_label}` : ''}`;
-                    const detail = (dose ? [dose.name] : [vaccine!.place, vaccine!.batch ? `Batch ${vaccine!.batch}` : null, vaccine!.name])
+                    const title = `${vaccine.vaccine ?? 'Vaccine'}${vaccine.dose_label ? ` · ${vaccine.dose_label}` : ''}`;
+                    const detail = [vaccine.place, vaccine.batch ? `Batch ${vaccine.batch}` : null, vaccine.name]
                       .filter(Boolean)
                       .join(' · ');
-                    const doseText =
-                      dose && dose.dose !== null && dose.dose !== undefined
-                        ? `${dose.dose} ${dose.dose === 1 && dose.dose_unit === 'drops' ? 'drop' : dose.dose_unit ?? ''}`.trim()
-                        : '';
-                    const what = isDose ? 'medicine dose' : 'vaccine';
+                    const what = 'vaccine';
                     return (
                       <li key={item.key} className="px-4 py-3 flex items-start gap-3">
                         <KindTile kind={item.kind} />
@@ -1477,12 +1444,12 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                           )}
                         </div>
                         <div className="flex flex-col items-end gap-0.5 shrink-0 text-right">
-                          <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">{isDose ? doseText || '—' : 'Given'}</span>
+                          <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">Given</span>
                         </div>
                         <div className="flex items-center shrink-0 -mr-1.5">
                           <button
                             type="button"
-                            onClick={() => requestEditCareRecord(dose ? { kind: 'medicine', record: dose } : { kind: 'immunisation', record: vaccine! })}
+                            onClick={() => requestEditCareRecord({ kind: 'immunisation', record: vaccine })}
                             className="p-2 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                             title={`Edit ${what}`}
                             aria-label={`Edit ${what} ${title} ${formatDayLabel(date)}`}
@@ -1494,8 +1461,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                               type="button"
                               onClick={() => {
                                 setPendingClinicalDeleteKey(null);
-                                if (dose) void health.remove(dose.id);
-                                else void immunisations.remove(vaccine!.id);
+                                void immunisations.remove(vaccine.id);
                               }}
                               className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
                             >
@@ -2112,11 +2078,9 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
             ? 'Confirm Edit Paediatric Checkup'
             : pendingAuthEdit?.kind === 'fetal'
               ? 'Confirm Edit Ultrasound Scan'
-              : pendingAuthEdit?.kind === 'medicine'
-                ? 'Confirm Edit Dose'
-                : pendingAuthEdit?.kind === 'immunisation'
-                  ? 'Confirm Edit Vaccine'
-                  : 'Confirm Edit Growth Entry'
+              : pendingAuthEdit?.kind === 'immunisation'
+                ? 'Confirm Edit Vaccine'
+                : 'Confirm Edit Growth Entry'
         }
         description={
           pendingAuthEdit?.kind === 'growth'
@@ -2125,11 +2089,9 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               ? `Check the box below to edit paediatric checkup on ${pendingAuthEdit.record.date}.`
               : pendingAuthEdit?.kind === 'fetal'
                 ? `Check the box below to edit ultrasound scan on ${pendingAuthEdit.record.date}.`
-                : pendingAuthEdit?.kind === 'medicine'
-                  ? `Check the box below to edit the ${pendingAuthEdit.record.medicine ?? 'medicine'} dose from ${pendingAuthEdit.record.date ?? ''} ${(pendingAuthEdit.record.time ?? '').slice(0, 5)}.`
-                  : pendingAuthEdit?.kind === 'immunisation'
-                    ? `Check the box below to edit ${pendingAuthEdit.record.vaccine ?? 'the vaccine'} given on ${pendingAuthEdit.record.given_date ?? ''}.`
-                    : undefined
+                : pendingAuthEdit?.kind === 'immunisation'
+                  ? `Check the box below to edit ${pendingAuthEdit.record.vaccine ?? 'the vaccine'} given on ${pendingAuthEdit.record.given_date ?? ''}.`
+                  : undefined
         }
         onClose={() => setPendingAuthEdit(null)}
         onAuthenticated={() => {

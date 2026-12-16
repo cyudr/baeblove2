@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { GrowthLogToggle } from './GrowthLogToggle';
 import { Pill, Plus, X, Trash2, Bell, Check } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
 import type { HealthRecord } from '../../../types';
-import { useQuickLogIntent } from '../../../lib/quickLogIntent';
+import { requestQuickLog, useQuickLogIntent } from '../../../lib/quickLogIntent';
+import { RoutineLogToggle, ROUTINE_LOG_OPENS } from './RoutineLogToggle';
 import { useRecordEditIntent } from '../../../lib/recordEditIntent';
 import { unlockAlarmAudio } from '../../../utils/alarmTrigger';
 
@@ -86,23 +86,23 @@ export function getActiveMedicines(doses: Array<{ record: HealthRecord; ms: numb
 }
 
 const inputClass =
-  'mt-1 w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-teal-500';
+  'mt-1 w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-rose-500';
 const labelClass = 'min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300';
 
 function chipClass(active: boolean) {
   return `min-h-9 px-3 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
     active
-      ? 'bg-teal-700 border-teal-700 text-white'
+      ? 'bg-rose-700 border-rose-700 text-white'
       : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
   }`;
 }
 
 /**
- * Growth tab medicine card: log a dose, see when the next dose is allowed (from the waiting
+ * Routine tab medicine card: log a dose, see when the next dose is allowed (from the waiting
  * time the parent enters) and set a reminder for it. Saved to the `health` table (kind 'medicine').
  * BaeLove never suggests a dose or a waiting time.
  */
-export const MedicineCard: React.FC = () => {
+export const MedicineCard: React.FC<{ mealsOffered: boolean }> = ({ mealsOffered }) => {
   const { activeProfile, health, addAlarmRecord, alarmPreferences, alarmRecords } = useApp();
   const profileId = activeProfile?.id ?? '';
 
@@ -292,7 +292,7 @@ export const MedicineCard: React.FC = () => {
     setNotice(`Reminder set for ${formatWhen(m.nextMs, Date.now())}. You can change it in Reminders.`);
   };
 
-  // Growth Records: edit a dose in this card's form (the edit lock was passed there).
+  // Routine Records and Settings History: edit a dose in this card's form (the edit lock was passed there).
   useRecordEditIntent('medicine', (record) => openEdit(record));
 
   useQuickLogIntent(['medicine'], () => {
@@ -303,11 +303,11 @@ export const MedicineCard: React.FC = () => {
   return (
     <div
       ref={cardRef}
-      id="growth-medicine"
+      id="routine-medicine"
       className="scroll-mt-24 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors"
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">
+        <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">
           <Pill className="w-3.5 h-3.5" />
           Medicine
         </div>
@@ -315,7 +315,7 @@ export const MedicineCard: React.FC = () => {
           type="button"
           onClick={() => openNew()}
           disabled={!profileId}
-          className="min-h-9 px-3 rounded-full text-xs font-bold text-white bg-teal-700 hover:bg-teal-800 flex items-center gap-1 cursor-pointer disabled:opacity-50"
+          className="min-h-9 px-3 rounded-full text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 flex items-center gap-1 cursor-pointer disabled:opacity-50"
         >
           <Plus className="w-3.5 h-3.5" />
           Log a dose
@@ -330,7 +330,7 @@ export const MedicineCard: React.FC = () => {
       )}
 
       {notice && (
-        <div className="px-3 py-2 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-900/60 text-xs text-teal-900 dark:text-teal-100 flex items-start gap-2">
+        <div className="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-xs text-emerald-900 dark:text-emerald-100 flex items-start gap-2">
           <span className="min-w-0 flex-1">{notice}</span>
           <button
             type="button"
@@ -407,7 +407,7 @@ export const MedicineCard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openNew(m.last)}
-                    className="min-h-10 px-3 rounded-xl text-xs font-bold text-teal-800 dark:text-teal-200 bg-white dark:bg-stone-900 border border-teal-200 dark:border-teal-800 cursor-pointer"
+                    className="min-h-10 px-3 rounded-xl text-xs font-bold text-rose-800 dark:text-rose-200 bg-white dark:bg-stone-900 border border-rose-200 dark:border-rose-800 cursor-pointer"
                   >
                     Log this again
                   </button>
@@ -460,7 +460,18 @@ export const MedicineCard: React.FC = () => {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            {form.editingId === null && <GrowthLogToggle current="medicine" onLeave={() => setForm(null)} />}
+            {/* Same toggle as the Routine log form: another kind hands the form over. */}
+            {form.editingId === null && (
+              <RoutineLogToggle
+                selected={['medicine']}
+                mealsOffered={mealsOffered}
+                onToggle={(kind) => {
+                  if (kind === 'medicine') return;
+                  setForm(null);
+                  requestQuickLog(ROUTINE_LOG_OPENS[kind]);
+                }}
+              />
+            )}
 
             <div>
               <label className={`${labelClass} block`}>
@@ -603,7 +614,7 @@ export const MedicineCard: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSaving}
-                className="flex-1 min-h-11 rounded-2xl text-sm font-bold text-white bg-teal-700 hover:bg-teal-800 cursor-pointer disabled:opacity-60"
+                className="flex-1 min-h-11 rounded-2xl text-sm font-bold text-white bg-rose-700 hover:bg-rose-800 cursor-pointer disabled:opacity-60"
               >
                 {isSaving ? 'Saving…' : 'Save dose'}
               </button>
