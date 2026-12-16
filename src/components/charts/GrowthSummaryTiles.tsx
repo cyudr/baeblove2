@@ -46,7 +46,7 @@ const ordinal = (n: number): string => {
 const shortDate = (iso: string): string => {
   const d = new Date(`${iso.slice(0, 10)}T00:00:00`);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return d.toLocaleDateString('en-GB', { month: 'long', day: 'numeric' });
 };
 
 const dayOf = (m: BabyMeasurement): number => m.ageInDays ?? m.ageInMonths * DAYS_PER_MONTH;
@@ -95,7 +95,7 @@ export const GrowthSummaryTiles: React.FC<GrowthSummaryTilesProps> = ({
     const weightSubParts: string[] = [];
     if (latestFittedWeightKg !== null) {
       weightSubParts.push(
-        `${FITTED_VALUE_CARD_LABEL}: ${UnitConverter.formatWeight(latestFittedWeightKg, unitSystem)}`
+        `${FITTED_VALUE_CARD_LABEL}: ${UnitConverter.formatFittedWeight(latestFittedWeightKg, unitSystem)}`
       );
     }
     if (weightVelocityGramsPerDay !== null) {
@@ -157,7 +157,7 @@ export const GrowthSummaryTiles: React.FC<GrowthSummaryTilesProps> = ({
               <span className="text-[0.8125rem] font-bold text-stone-700 dark:text-stone-200">{t.label}</span>
               {t.percentile !== null && (
                 <span className="text-[0.6875rem] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 whitespace-nowrap">
-                  {ordinal(t.percentile)} pct
+                  {ordinal(t.percentile)} percentile
                 </span>
               )}
             </span>

@@ -367,7 +367,7 @@ export const SongListSettingsTab: React.FC = () => {
                   </span>
                 )}
               </span>
-              <span className="text-xs font-extrabold text-stone-700 dark:text-stone-200 font-mono tabular-nums">
+              <span className="text-xs font-black text-stone-700 dark:text-stone-200 font-mono tabular-nums">
                 {songPlayerSettings.muted ? 'Muted' : `${songPlayerSettings.volume}%`}
               </span>
             </div>

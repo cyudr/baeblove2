@@ -19,7 +19,7 @@ export function formatDayLabel(date: string, today: string = toYmd(new Date())):
   const d = new Date(`${date}T12:00`);
   if (!Number.isFinite(d.getTime())) return date;
   const sameYear = date.slice(0, 4) === today.slice(0, 4);
-  return d.toLocaleDateString(undefined, {
+  return d.toLocaleDateString('en-GB', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',

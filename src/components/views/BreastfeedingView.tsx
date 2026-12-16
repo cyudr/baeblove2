@@ -84,6 +84,7 @@ import {
   getLocalTodayDateStr as getCurrentDateStr,
   getLocalNowTimeStr as getCurrentTimeStr,
 } from '../../utils/ageCalculator';
+import { formatDateWords } from '../../utils/formatDate';
 
 /** Short chime + vibration for power pump step changes (silent if the browser blocks audio). */
 function playStepChime(soft = false) {
@@ -119,12 +120,12 @@ function playStepChime(soft = false) {
 /** "40s", "12m", "12m 05s": exact when the timer saved seconds, whole minutes otherwise. */
 function formatSessionDuration(min: number | undefined, sec: number | undefined, longUnit = false): string {
   if (sec !== undefined && sec > 0) {
-    if (sec < 60) return `${sec}s`;
+    if (sec < 60) return `${sec} s`;
     const m = Math.floor(sec / 60);
     const s = sec % 60;
-    return s === 0 ? `${m}m` : `${m}m ${String(s).padStart(2, '0')}s`;
+    return s === 0 ? `${m} min` : `${m} min ${String(s).padStart(2, '0')} s`;
   }
-  return longUnit ? `${min ?? 0} min` : `${min ?? 0}m`;
+  return longUnit ? `${min ?? 0} min` : `${min ?? 0} min`;
 }
 
 function parseLocalDateTimeMs(dateStr: string, timeStr: string): number | null {
@@ -148,27 +149,28 @@ function formatTimerClock(totalSeconds: number): string {
 
 function formatElapsedCompact(ms: number): string {
   const totalMin = Math.max(0, Math.round(ms / 60_000));
-  if (totalMin < 60) return `${totalMin}m ago`;
+  if (totalMin < 1) return 'just now';
+  if (totalMin < 60) return `${totalMin} min ago`;
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
-  if (h < 24) return m > 0 ? `${h}h ${m}m ago` : `${h}h ago`;
+  if (h < 24) return m > 0 ? `${h} h ${m} min ago` : `${h} h ago`;
   const days = Math.floor(h / 24);
   const remH = h % 24;
-  return remH > 0 ? `${days}d ${remH}h ago` : `${days}d ago`;
+  return remH > 0 ? `${days} ${days === 1 ? 'day' : 'days'} ${remH} h ago` : `${days} ${days === 1 ? 'day' : 'days'} ago`;
 }
 
 function formatDurationRemaining(ms: number): string {
   const absMin = Math.round(Math.abs(ms) / 60_000);
-  if (absMin < 60) return `${absMin}m`;
+  if (absMin < 60) return `${absMin} min`;
   const totalHours = Math.floor(absMin / 60);
   const remMin = absMin % 60;
   if (totalHours < 48) {
-    return remMin > 0 ? `${totalHours}h ${remMin}m` : `${totalHours}h`;
+    return remMin > 0 ? `${totalHours} h ${remMin} min` : `${totalHours} h`;
   }
   const days = Math.floor(totalHours / 24);
   const remH = totalHours % 24;
   if (days < 60) {
-    return remH > 0 ? `${days}d ${remH}h` : `${days}d`;
+    return remH > 0 ? `${days}d ${remH} h` : `${days}d`;
   }
   const months = Math.floor(days / 30);
   const remD = days % 30;
@@ -216,7 +218,7 @@ function formatComfortLabel(comfort?: BreastComfortLevel): string {
 function formatShortDurationLimit(hours: number): string {
   if (!Number.isFinite(hours) || hours <= 0) return '0h';
   if (hours < 48) {
-    return `${Number.isInteger(hours) ? hours : Number(hours.toFixed(1))}h`;
+    return `${Number.isInteger(hours) ? hours : Number(hours.toFixed(1))} h`;
   }
   const days = hours / 24;
   if (days < 60) {
@@ -734,7 +736,7 @@ export const BreastfeedingView: React.FC = () => {
     const nextTimeLabel =
       nextDateStr === todayStr || nextDayLabel
         ? nextHHMM
-        : `${nextDateStr.slice(5)} ${nextHHMM}`;
+        : `${formatDateWords(nextDateStr)} ${nextHHMM}`;
 
     const diffMs = nextMs - nowMs;
     const isDue = diffMs <= 0;
@@ -797,7 +799,7 @@ export const BreastfeedingView: React.FC = () => {
       timeLabel:
         latestLatch.date === todayStr
           ? latestLatch.time
-          : `${latestLatch.date.slice(5)} ${latestLatch.time}`,
+          : `${formatDateWords(latestLatch.date)} ${latestLatch.time}`,
       durationLabel: formatSessionDuration(latestLatch.durationMin, latestLatch.durationSec),
       sideLabel: formatSideLabel(latestLatch.side),
       nextSide,
@@ -2042,14 +2044,14 @@ export const BreastfeedingView: React.FC = () => {
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700/70 px-3 py-2.5 min-w-0">
             <div className="text-[0.625rem] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-              Last expression
+              Last pump
             </div>
             {latestExpression ? (
               <>
                 <div className="text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                   {latestExpression.date === todayStr
                     ? latestExpression.time
-                    : `${latestExpression.date.slice(5)} ${latestExpression.time}`}
+                    : `${formatDateWords(latestExpression.date)} ${latestExpression.time}`}
                 </div>
                 <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums truncate">
                   {latestExpression.volumeMl ? `${latestExpression.volumeMl} mL` : `${latestExpression.durationMin}m`}{' '}
@@ -2121,7 +2123,7 @@ export const BreastfeedingView: React.FC = () => {
           <button
             type="button"
             onClick={() => openLogSheet('latch')}
-            className="h-14 rounded-2xl flex items-center justify-center gap-2 text-sm font-bold text-white bg-amber-700 hover:bg-amber-800 shadow-xs transition-colors cursor-pointer"
+            className="h-14 rounded-2xl flex items-center justify-center gap-2 text-sm font-bold text-white bg-violet-700 hover:bg-violet-800 shadow-xs transition-colors cursor-pointer"
           >
             <Plus className="w-5 h-5" />
             Log latch
@@ -2311,7 +2313,7 @@ export const BreastfeedingView: React.FC = () => {
                 <div key={f.key} className="min-w-0">
                   <div
                     className={`text-[0.6875rem] font-bold mb-1 ${
-                      sessionType === 'expression' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
+                      sessionType === 'expression' ? 'text-emerald-700 dark:text-emerald-400' : 'text-violet-700 dark:text-violet-400'
                     }`}
                   >
                     {f.label} ({f.unit})
@@ -2390,7 +2392,7 @@ export const BreastfeedingView: React.FC = () => {
                         onClick={() => setFormSide(sd.value)}
                         className={`h-11 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
                           formSide === sd.value
-                            ? 'bg-amber-700 text-white border-amber-700'
+                            ? 'bg-violet-700 text-white border-violet-700'
                             : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
                         }`}
                       >
@@ -2567,9 +2569,9 @@ export const BreastfeedingView: React.FC = () => {
                   onClick={() => toggleLatchSide(side)}
                   className={`h-[5.25rem] rounded-2xl border-2 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
                     isOn
-                      ? 'bg-amber-700 border-amber-700 text-white'
+                      ? 'bg-violet-700 border-violet-700 text-white'
                       : suggested
-                        ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-400 dark:border-amber-600 text-amber-900 dark:text-amber-200'
+                        ? 'bg-violet-50 dark:bg-violet-950/40 border-violet-400 dark:border-violet-600 text-violet-900 dark:text-violet-200'
                         : 'bg-stone-50 dark:bg-stone-800/50 border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-200'
                   }`}
                 >
@@ -2853,25 +2855,25 @@ export const BreastfeedingView: React.FC = () => {
             </span>
           </div>
           <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-            {todayStats.exprCount} expr · {todayStats.latchCount} latch
+            {todayStats.exprCount} {todayStats.exprCount === 1 ? 'expression' : 'expressions'} · {todayStats.latchCount} {todayStats.latchCount === 1 ? 'latch' : 'latches'}
           </div>
           {todayStats.avgMl !== null && (
-            <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">avg {todayStats.avgMl} mL</div>
+            <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">average {todayStats.avgMl} mL</div>
           )}
         </div>
         <div className="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-2.5 min-w-0 space-y-1">
           <div className="text-xs font-bold text-stone-700 dark:text-stone-300">Latch</div>
-          <div className="text-xl font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 leading-none">
-            {todayStats.latchMin}m
+          <div className="text-xl font-bold font-mono tabular-nums text-violet-700 dark:text-violet-400 leading-none">
+            {todayStats.latchMin} min
           </div>
           {todayStats.leftPct !== null ? (
             <>
               <div className="flex h-1.5 rounded-full overflow-hidden bg-stone-200 dark:bg-stone-700">
-                <div className="bg-amber-600" style={{ width: `${todayStats.leftPct}%` }} />
-                <div className="flex-1 bg-amber-300" />
+                <div className="bg-violet-600" style={{ width: `${todayStats.leftPct}%` }} />
+                <div className="flex-1 bg-violet-300" />
               </div>
               <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                L {todayStats.leftPct}% · R {100 - todayStats.leftPct}%
+                Left {todayStats.leftPct}% · Right {100 - todayStats.leftPct}%
               </div>
             </>
           ) : (
@@ -3889,12 +3891,12 @@ export const BreastfeedingView: React.FC = () => {
                         : '—';
                   const split = isLatch
                     ? s.leftDurationSec !== undefined || s.rightDurationSec !== undefined
-                      ? `L ${formatSessionDuration(0, s.leftDurationSec ?? 0).replace(/^0m$/, '0')} · R ${formatSessionDuration(0, s.rightDurationSec ?? 0).replace(/^0m$/, '0')}`
+                      ? `Left ${formatSessionDuration(0, s.leftDurationSec ?? 0).replace(/^0 min$/, '0')} · Right ${formatSessionDuration(0, s.rightDurationSec ?? 0).replace(/^0 min$/, '0')}`
                       : s.leftDurationMin !== undefined || s.rightDurationMin !== undefined
-                        ? `L ${s.leftDurationMin ?? 0} · R ${s.rightDurationMin ?? 0}`
+                        ? `Left ${s.leftDurationMin ?? 0} · Right ${s.rightDurationMin ?? 0}`
                         : formatSideLabel(s.side)
                     : s.leftVolumeMl !== undefined || s.rightVolumeMl !== undefined
-                      ? `L ${s.leftVolumeMl ?? 0} · R ${s.rightVolumeMl ?? 0}`
+                      ? `Left ${s.leftVolumeMl ?? 0} · Right ${s.rightVolumeMl ?? 0}`
                       : s.volumeMl && (s.durationMin > 0 || (s.durationSec ?? 0) > 0)
                         ? durationLabel
                         : '';
@@ -4194,7 +4196,7 @@ export const BreastfeedingView: React.FC = () => {
                       />
                     </label>
                     <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                      Started {breastfeedingSchedule.weaning.startDate.slice(5)} from{' '}
+                      Started {formatDateWords(breastfeedingSchedule.weaning.startDate)} from{' '}
                       {breastfeedingSchedule.weaning.fromSessions} sessions a day. {NURSING_GUIDANCE.weaning.text}{' '}
                       <a
                         href={NURSING_SOURCES.nhsHowToStop.url}

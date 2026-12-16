@@ -6,7 +6,7 @@ import {
 } from '../data/stagesExpectationsData';
 import { AGE_BRACKETS } from '../data/milestonesData';
 import type { ChildProfile } from '../types';
-import { computeExactAgeFromBirth, getLocalTodayDateStr } from './ageCalculator';
+import { computeExactAgeFromBirth, formatAgeWords, getLocalTodayDateStr } from './ageCalculator';
 
 const DAYS_PER_MONTH = 30.4375;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -86,32 +86,37 @@ export function stopIndexForAge(stops: StageStop[], ageDays: number | null): num
   return idx;
 }
 
-/** Short age line for the header: '16w 4d · 3m 24d' (baby) or '28w 3d pregnant' (fetal). */
-/** The shared age line used under every tab title, e.g. '4m 26d · 21w 2d · Day 149'. */
+/** The shared age line under every tab title: 'Day 118 · 3 months 26 days' (baby, year one),
+ * '1 year 3 months' later, or '28 weeks 3 days pregnant' (fetal). Spelled out (H2). */
 export function formatProfileAge(profile: ChildProfile | null | undefined): string | null {
   if (!profile) return null;
   if (profile.type === 'fetal') {
     const days = getProfileAgeDays(profile);
     if (days === null) return null;
-    return `${Math.floor(days / 7)}w ${days % 7}d pregnant`;
+    return `${formatWeeksDays(days)} pregnant`;
   }
   const exact = computeExactAgeFromBirth(profile.dateOfEvent, getLocalTodayDateStr());
   if (!exact) return null;
   const d = Math.max(0, exact.totalDays);
-  const months = exact.calendarYears * 12 + exact.calendarMonths;
-  const weeksPart = `${Math.floor(d / 7)}w ${d % 7}d`;
-  const ym = exact.calendarYears >= 2 ? `${exact.calendarYears}y ${exact.calendarMonths}m` : `${months}m ${exact.calendarDays}d`;
-  // One age line for every tab header: months first, then weeks and the day count in year one.
-  if (d < 365) return `${ym} · ${weeksPart} · Day ${d}`;
-  return ym;
+  const words = formatAgeWords({ ...exact, totalDays: d });
+  if (d < 365) return d < 31 ? `Day ${d}` : `Day ${d} · ${words}`;
+  return words;
 }
 
-/** '3w 2d' for short spans, 'N months' beyond ~14 weeks. */
+/** '3 weeks 2 days', '1 week', '5 days'. */
+function formatWeeksDays(days: number): string {
+  const w = Math.floor(days / 7);
+  const r = days % 7;
+  const wk = w ? `${w} ${w === 1 ? 'week' : 'weeks'}` : '';
+  const dy = r || !w ? `${r} ${r === 1 ? 'day' : 'days'}` : '';
+  return [wk, dy].filter(Boolean).join(' ');
+}
+
+/** '3 weeks 2 days' for short spans, 'N months' beyond ~14 weeks. */
 export function formatSpanDays(days: number): string {
   const d = Math.abs(Math.round(days));
   if (d >= 98) return `${Math.round(d / DAYS_PER_MONTH)} months`;
-  if (d < 7) return `${d}d`;
-  return `${Math.floor(d / 7)}w ${d % 7}d`;
+  return formatWeeksDays(d);
 }
 
 /** Age in months (fractional) at the start of a baby stop. */

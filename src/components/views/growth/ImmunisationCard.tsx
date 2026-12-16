@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { GrowthLogToggle } from './GrowthLogToggle';
-import { Syringe, Plus, X, Trash2, Bell, Check, ChevronDown, ExternalLink } from 'lucide-react';
+import { Plus, X, Trash2, Bell, Check, ChevronDown, ExternalLink } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
@@ -24,7 +24,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const toDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const longDate = (date: string | null) =>
   date
-    ? new Date(`${date}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+    ? new Date(`${date}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
     : '';
 
 /** One date, or a from-to window. */
@@ -394,10 +394,7 @@ export const ImmunisationCard: React.FC = () => {
       className="scroll-mt-24 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors"
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
-          <Syringe className="w-3.5 h-3.5" />
-          Immunisations
-        </div>
+        <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Vaccines</h3>
         <span className="text-xs font-bold font-mono tabular-nums text-stone-700 dark:text-stone-200">
           {givenCount} of {totalCount} recorded
         </span>

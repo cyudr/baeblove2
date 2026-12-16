@@ -11,7 +11,7 @@ import { requestRecordEdit, type RecordEditTarget } from '../../../lib/recordEdi
 import { matchesCaregiverFilter } from '../../../utils/caregiver';
 import { CaregiverFilter } from '../../common/CaregiverFilter';
 import {
-  formatDiaperLoad,
+  formatDiaperLoadText,
   formatFeedingMethodLabel,
   formatStoolWord,
   getDiaperBadgeClass,
@@ -216,7 +216,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
   }
 
   const toggleKinds: RecordKind[] = ['milk', 'meal', 'diaper', 'sleep', 'medicine'];
-  const toggleLabels: Record<RecordKind, string> = { milk: 'Feeds', meal: 'Meals', diaper: 'Diapers', sleep: 'Sleep', medicine: 'Medicine' };
+  const toggleLabels: Record<RecordKind, string> = { milk: 'Milk', meal: 'Meals', diaper: 'Diapers', sleep: 'Sleep', medicine: 'Medicine' };
   const toggleItems = toggleKinds
     .filter((k) => (k !== 'meal' || mealsOffered) && (k !== 'medicine' || medicineOffered))
     .map((kind) => ({ kind: kind as DataKind, label: toggleLabels[kind], count: counts[kind] }));
@@ -279,7 +279,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
         {totalMl > 0 && <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">{totalMl} mL</span>}
         {totalMl > 0 && (
           <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">
-            {[ebm > 0 ? `EBM ${ebm}` : null, formula > 0 ? `F ${formula}` : null].filter(Boolean).join(' · ')}
+            {[ebm > 0 ? `EBM ${ebm}` : null, formula > 0 ? `Formula ${formula}` : null].filter(Boolean).join(' · ')}
           </span>
         )}
         {(row.diaper || row.stool) && (
@@ -287,7 +287,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
             {row.diaper && <span className={`font-semibold ${getDiaperBadgeClass(row.diaper)}`}>{row.diaper}</span>}
             {row['diaper load'] !== null && row['diaper load'] > 1 && (
               <span className={`font-mono font-bold ${getDiaperLoadBadgeClass(row['diaper load'])}`}>
-                {formatDiaperLoad(row['diaper load'])}
+                {formatDiaperLoadText(row['diaper load'])}
               </span>
             )}
             {row.stool && <span className={`font-bold ${getStoolBadgeClass(row.stool)}`}>{formatStoolWord(row.stool)}</span>}
@@ -362,7 +362,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
             const totals = totalsByDay.get(g.date);
             const totalsText = totals ? dayTotalsText(totals, filter) : '';
             const ageLabel =
-              activeProfile?.type === 'baby' ? formatAgeFromBirthDate(activeProfile.dateOfEvent, g.date, true) : null;
+              activeProfile?.type === 'baby' ? formatAgeFromBirthDate(activeProfile.dateOfEvent, g.date) : null;
             return (
               <section key={g.date} aria-label={formatDayLabel(g.date, today)}>
                 <div className="px-4 py-2 bg-stone-50/80 dark:bg-stone-800/50 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">

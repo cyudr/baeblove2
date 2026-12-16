@@ -63,7 +63,7 @@ function dayLabel(at: Date, now: number): string {
   const diffDays = Math.round((new Date(at).setHours(0, 0, 0, 0) - today.getTime()) / 86_400_000);
   if (diffDays <= 0) return '';
   if (diffDays === 1) return 'Tomorrow';
-  return at.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  return at.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
 interface OverviewHubCardsProps {

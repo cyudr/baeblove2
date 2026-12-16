@@ -33,6 +33,7 @@ import {
   type RoutinePeriodBoxPlotBucket,
   type WeeklySpanOption,
 } from '../../utils/careInterpreter';
+import { formatChartDay, formatDateWords } from '../../utils/formatDate';
 
 const DAILY_SPANS = APP_CONFIG.charts.routineSpans.daily;
 const WEEKLY_SPANS = APP_CONFIG.charts.routineSpans.weekly;
@@ -158,8 +159,8 @@ function formatMilkCardDateLabel(ymd: string, todayStr: string): string {
   if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return ymd;
   const dateObj = new Date(y, m - 1, d, 12, 0, 0, 0);
   const currentYear = parseInt(todayStr.slice(0, 4), 10);
-  return dateObj.toLocaleDateString(undefined, {
-    month: 'short',
+  return dateObj.toLocaleDateString('en-GB', {
+    month: 'long',
     day: 'numeric',
     ...(y !== currentYear ? { year: 'numeric' } : {}),
   });
@@ -1226,8 +1227,8 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
     if (vals.length === 0) return null;
     const minVal = Math.min(...vals);
     const maxVal = Math.max(...vals);
-    if (minVal === maxVal) return `Rec: ${maxVal} mL/d`;
-    return `Rec: ${minVal}–${maxVal} mL/d`;
+    if (minVal === maxVal) return `Recommended ${maxVal} mL a day`;
+    return `Recommended ${minVal}–${maxVal} mL a day`;
   }, [granularity, dailyTargets, periodTargets]);
 
   const hoveredDailyIndex = useMemo(() => {
@@ -1280,21 +1281,21 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
     granularity === 'daily'
       ? dailySpan === 'all'
         ? `Daily Volume (${dailySeries.length}d)`
-        : `${dailySpan}-Day Volume Trend`
+        : `${dailySpan}-day volume`
       : granularity === 'weekly'
         ? 'Weekly Volume Distribution'
         : 'Monthly Volume Distribution';
 
   const summaryRight = useMemo(() => {
     if (granularity === 'daily') {
-      return dailyAvgMl !== null ? `Avg ${dailyAvgMl} mL/d` : 'Avg —';
+      return dailyAvgMl !== null ? `Average ${dailyAvgMl} mL a day` : 'Average —';
     }
     const populated = periodBuckets.filter((p) => p.milkStats !== null);
     if (populated.length === 0) return 'No data';
     const avgMed = Math.round(
       populated.reduce((s, p) => s + (p.milkStats?.median ?? 0), 0) / populated.length
     );
-    return `Med ~${avgMed} mL/d`;
+    return `Median about ${avgMed} mL a day`;
   }, [granularity, dailyAvgMl, periodBuckets]);
 
   return (
@@ -1342,7 +1343,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                 <>
                   <span>·</span>
                   <span className="text-emerald-700 dark:text-emerald-400">
-                    Rec. {hoveredDailyTarget.targetMl} mL
+                    Recommended {hoveredDailyTarget.targetMl} mL
                     {hoveredDailyTarget.weightKg !== null
                       ? ` (${UnitConverter.formatKgValue(hoveredDailyTarget.weightKg)} kg)`
                       : ''}
@@ -1381,7 +1382,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                 <>
                   <span>·</span>
                   <span className="text-emerald-700 dark:text-emerald-400">
-                    Rec. {hoveredPeriodTarget.targetMl} mL/d
+                    Recommended {hoveredPeriodTarget.targetMl} mL a day
                     {hoveredPeriodTarget.avgWeightKg !== null
                       ? ` (${UnitConverter.formatKgValue(hoveredPeriodTarget.avgWeightKg)} kg)`
                       : ''}
@@ -1405,7 +1406,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                 <>
                   <span>·</span>
                   <span className="text-emerald-700 dark:text-emerald-400">
-                    Rec. {hoveredPeriodTarget.targetMl} mL/d
+                    Recommended {hoveredPeriodTarget.targetMl} mL a day
                   </span>
                   {hoveredPeriodTarget.minMl !== null && hoveredPeriodTarget.maxMl !== null && (
                     <span className="text-pink-600 dark:text-pink-400">
@@ -1487,7 +1488,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                 bucket.totalMl
               );
 
-              const dayLabel = bucket.date.slice(5);
+              const dayLabel = formatChartDay(bucket.date);
               const dayBadge = getDayIndexLabel(bucket.date, birthDate);
               const dayTarget = dailyTargets[idx];
               const isFocusDay = Boolean(focusDate && bucket.date === focusDate);
@@ -1516,7 +1517,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                 idx % labelStride === 0 || idx === dailySeries.length - 1 || isSelected;
               const showTopValue = colPx >= 26 || isSelected;
               const tooltipRec = dayTarget
-                ? ` · Rec. ${dayTarget.targetMl} mL${
+                ? ` · Recommended ${dayTarget.targetMl} mL${
                     dayTarget.minMl !== null && dayTarget.maxMl !== null
                       ? ` (Min–Max ${dayTarget.minMl}–${dayTarget.maxMl} mL)`
                       : ''
@@ -1718,7 +1719,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
             {legendTargetSummary && (
               <span className="inline-flex items-center gap-1">
                 <span className="w-3.5 border-t-[1.5px] border-dashed border-emerald-600 dark:border-emerald-400" />
-                Rec. (by wt)
+                Recommended (by weight)
               </span>
             )}
             {hasMinMaxBounds && (
@@ -1982,7 +1983,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
                   (bucket.wetDiapers + bucket.mixedDiapers + bucket.dirtyDiapers)
               );
               const otherHeight = Math.round((otherDiapers / dailyAxisMax) * 100);
-              const dayLabel = bucket.date.slice(5);
+              const dayLabel = formatChartDay(bucket.date);
               const dayBadge = getDayIndexLabel(bucket.date, birthDate);
               const isSelected = activeKey === bucket.date;
               const effectiveWet = bucket.wetDiapers + bucket.mixedDiapers;
@@ -2695,7 +2696,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
               {dailySeries.map((bucket, idx) => {
                 const cx = padLeft + idx * colStep + colStep / 2;
                 const isSelected = activeKey === bucket.date;
-                const dayLabel = bucket.date.slice(5);
+                const dayLabel = formatChartDay(bucket.date);
                 const dayBadge = getDayIndexLabel(bucket.date, birthDate);
                 const feedX = cx - dailyOffset;
                 const diaperX = cx + dailyOffset;
@@ -3341,7 +3342,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
           id: `proj-${idx}-${hhmm}`,
           kind: 'projected',
           timeLabel: hhmm,
-          tooltip: `Projected feed #${idx + 1} · ${crossesNextDay ? `${dateYmd.slice(5)} ` : ''}${hhmm} (~${seg.volumeMl} mL)`,
+          tooltip: `Projected feed #${idx + 1} · ${crossesNextDay ? `${formatDateWords(dateYmd)} ` : ''}${hhmm} (~${seg.volumeMl} mL)`,
           anchorPct,
           isDue: idx === 0 && resolvedNextFeed.isDue,
         });
@@ -3524,7 +3525,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-xs font-mono tabular-nums text-stone-500 dark:text-stone-400">
               {targetMl !== null && targetMl > 0 && (
                 <span>
-                  Rec.{' '}
+                  Recommended{' '}
                   <strong className="text-stone-800 dark:text-stone-200">{targetMl} mL</strong>
                 </span>
               )}

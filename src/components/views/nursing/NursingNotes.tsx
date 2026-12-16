@@ -4,6 +4,7 @@ import { APP_CONFIG } from '../../../appConfig';
 import { NURSING_GUIDANCE, type NursingGuidanceSource } from '../../../data/nursingGuidance';
 import { clusterFeedingCount, comfortSummary, toLocalYmd, weaningStatus } from '../../../utils/nursingInsights';
 import type { BreastfeedingScheduleSettings, BreastfeedingSession } from '../../../types';
+import { formatDateWords } from '../../../utils/formatDate';
 
 const Source: React.FC<{ source: NursingGuidanceSource }> = ({ source }) => (
   <a
@@ -73,7 +74,7 @@ export const NursingNotes: React.FC<{
         <Note tone="info" title={wean.finished ? 'Weaning plan complete' : `Weaning: aim for ${wean.targetSessions} session${wean.targetSessions === 1 ? '' : 's'} today`}>
           {!wean.finished && wean.nextDropDate && (
             <p className="tabular-nums">
-              Down from {weaning.fromSessions}. Next step on {wean.nextDropDate.slice(5)}, one fewer every{' '}
+              Down from {weaning.fromSessions}. Next step on {formatDateWords(wean.nextDropDate)}, one fewer every{' '}
               {weaning.stepDays} days.
             </p>
           )}

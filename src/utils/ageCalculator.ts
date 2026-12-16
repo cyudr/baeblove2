@@ -222,6 +222,23 @@ export function getAgeAxisLabel(unit: AgeAxisUnit): string {
  * Formats an age from exact days automatically into days, weeks, months, or years.
  * When `birthDateStr` and `recordDateStr` are provided, uses exact calendar year/month/day breakdown.
  */
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/**
+ * The one spelled-out way to say a baby's age (style harmonisation H2, Dec 2026):
+ * "26 days", "3 months 26 days", "1 year 3 months". No "m", "w" or "d" shortcuts.
+ */
+export function formatAgeWords(exact: { totalDays: number; calendarYears: number; calendarMonths: number; calendarDays: number }): string {
+  const totalMonths = exact.calendarYears * 12 + exact.calendarMonths;
+  if (totalMonths < 1) return plural(Math.max(0, exact.totalDays), 'day');
+  if (exact.calendarYears < 1) {
+    return exact.calendarDays ? `${plural(totalMonths, 'month')} ${plural(exact.calendarDays, 'day')}` : plural(totalMonths, 'month');
+  }
+  return exact.calendarMonths
+    ? `${plural(exact.calendarYears, 'year')} ${plural(exact.calendarMonths, 'month')}`
+    : plural(exact.calendarYears, 'year');
+}
+
 export function formatAdaptiveAgeFromDays(
   totalDays: number,
   options?: {
@@ -260,6 +277,19 @@ export function formatAdaptiveAgeFromDays(
 
   if (safeDays < 0.5) {
     return compact ? '0d' : 'Day 0 (Birth)';
+  }
+
+  // Spelled-out ages for every non-compact label (H2): same words as the tab header.
+  if (!compact) {
+    if (exactCal) return formatAgeWords(exactCal);
+    const roundedDays = Math.round(safeDays);
+    if (safeDays < DAYS_PER_MONTH) return plural(roundedDays, 'day');
+    if (safeDays < DAYS_PER_YEAR * 2) {
+      const mo = formatCompactNumber(safeDays / DAYS_PER_MONTH, 1);
+      return `${mo} ${Number(mo) === 1 ? 'month' : 'months'}`;
+    }
+    const yr = formatCompactNumber(safeDays / DAYS_PER_YEAR, 1);
+    return `${yr} years`;
   }
 
   // Under 4 weeks (1 – 27 days) -> Days

@@ -75,7 +75,7 @@ export const DATA_KINDS: Record<DataKind, DataKindStyle> = {
     chart: '#7c3aed',
   },
   pump: {
-    label: 'Expression',
+    label: 'Pump',
     icon: HeartPulse,
     solid: 'bg-emerald-700 border-emerald-700 text-white',
     text: 'text-emerald-700 dark:text-emerald-300',
@@ -91,7 +91,7 @@ export const DATA_KINDS: Record<DataKind, DataKindStyle> = {
     chart: '#2563eb',
   },
   growth: {
-    label: 'Measurement',
+    label: 'Weight',
     icon: Ruler,
     solid: 'bg-teal-700 border-teal-700 text-white',
     text: 'text-teal-700 dark:text-teal-300',
@@ -107,7 +107,7 @@ export const DATA_KINDS: Record<DataKind, DataKindStyle> = {
     chart: '#e11d48',
   },
   immunisation: {
-    label: 'Immunisation',
+    label: 'Vaccine',
     icon: Syringe,
     solid: 'bg-cyan-700 border-cyan-700 text-white',
     text: 'text-cyan-700 dark:text-cyan-300',

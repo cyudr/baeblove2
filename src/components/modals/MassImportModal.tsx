@@ -3265,7 +3265,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
 
                           <div className="min-w-0">
                             <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                              Daily Weight (kg)
+                              Weight (kg)
                             </label>
                             <input
                               type="number"

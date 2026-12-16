@@ -67,6 +67,7 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import { CaregiverChips } from '../common/CaregiverChips';
+import { formatPercentile } from '../../utils/formatNumber';
 
 type HistoryFilter = 'all' | 'daily' | 'visits' | 'immunisation';
 
@@ -77,9 +78,9 @@ type HistoryRow =
 
 /** Records toggle: each filter shown with its data kind's name, icon and colour. */
 const HISTORY_TOGGLE: Array<{ id: Exclude<HistoryFilter, 'all'>; kind: DataKind; label: string }> = [
-  { id: 'daily', kind: 'growth', label: 'Measurements' },
+  { id: 'daily', kind: 'growth', label: 'Weights' },
   { id: 'visits', kind: 'visit', label: 'Visits' },
-  { id: 'immunisation', kind: 'immunisation', label: 'Immunisations' },
+  { id: 'immunisation', kind: 'immunisation', label: 'Vaccines' },
 ];
 
 /** On baby profiles the weigh-in form is a bottom sheet like the other Growth forms; fetal profiles keep the card. */
@@ -94,7 +95,7 @@ const GrowthSheetFrame: React.FC<{ sheet: boolean; onClose: () => void; children
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Log at home"
+      aria-label="Log weight"
     >
       {children}
     </div>
@@ -115,8 +116,8 @@ const KindTile: React.FC<{ kind: DataKind }> = ({ kind }) => {
 function formatDateTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(undefined, {
-    month: 'short',
+  return d.toLocaleString('en-GB', {
+    month: 'long',
     day: 'numeric',
     year: 'numeric',
     hour: '2-digit',
@@ -721,7 +722,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           <>
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-lg font-bold text-stone-900 dark:text-white">
-                {editingGrowthId !== null ? 'Edit weigh-in' : 'Log at home'}
+                {editingGrowthId !== null ? 'Edit weight' : 'Log weight'}
               </h3>
               <button
                 type="button"
@@ -984,7 +985,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           <button
             type="submit"
             disabled={isSavingGrowth}
-            className="px-5 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+            className="px-5 py-2 text-xs font-bold text-white bg-teal-700 hover:bg-teal-800 rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
           >
             {editingGrowthId !== null ? (
               <Check className="w-3.5 h-3.5" />
@@ -995,8 +996,8 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               {isSavingGrowth
                 ? 'Saving...'
                 : editingGrowthId !== null
-                  ? 'Update Entry'
-                  : 'Save Growth'}
+                  ? 'Save'
+                  : 'Save'}
             </span>
           </button>
         </div>
@@ -1042,7 +1043,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 </span>
                 {growthInsights.weightPercentile !== null && (
                   <span className="hidden sm:inline-flex text-[0.625rem] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100/80 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 shrink-0">
-                    {growthInsights.weightPercentile}th %ile
+                    {formatPercentile(growthInsights.weightPercentile)}
                   </span>
                 )}
               </div>
@@ -1063,7 +1064,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               )}
               {growthInsights.weightPercentile !== null && (
                 <div className="sm:hidden text-[0.625rem] font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
-                  {getActiveGrowthStandard().short} {growthInsights.weightPercentile}th %ile
+                  {getActiveGrowthStandard().short} {formatPercentile(growthInsights.weightPercentile)}
                 </div>
               )}
             </div>
@@ -1098,7 +1099,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 </span>
                 {growthInsights.lengthPercentile !== null && (
                   <span className="hidden sm:inline-flex text-[0.625rem] font-bold px-1.5 py-0.5 rounded-full bg-teal-100/80 dark:bg-teal-950/70 text-teal-800 dark:text-teal-300 shrink-0">
-                    {growthInsights.lengthPercentile}th %ile
+                    {formatPercentile(growthInsights.lengthPercentile)}
                   </span>
                 )}
               </div>
@@ -1118,7 +1119,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               )}
               {growthInsights.lengthPercentile !== null && (
                 <div className="sm:hidden text-[0.625rem] font-bold text-teal-700 dark:text-teal-400 mt-0.5">
-                  {getActiveGrowthStandard().short} {growthInsights.lengthPercentile}th %ile
+                  {getActiveGrowthStandard().short} {formatPercentile(growthInsights.lengthPercentile)}
                 </div>
               )}
             </div>
@@ -1631,7 +1632,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                       <th className="py-3 px-4">Caregiver</th>
                       <th className="py-3 px-4">Age</th>
                       <th className="py-3 px-4">Weight</th>
-                      <th className="py-3 px-4">Weight %ile</th>
+                      <th className="py-3 px-4">Weight percentile</th>
                       <th className="py-3 px-4">Length</th>
                       <th className="py-3 px-4">Head Circ.</th>
                       <th className="py-3 px-4">Notes &amp; Observations</th>
@@ -1675,7 +1676,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             {weightPct ? (
                               <span className="font-bold text-emerald-800 dark:text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-100/70 dark:bg-emerald-950/70 border border-emerald-200/60 dark:border-emerald-800/60">
-                                {weightPct.percentile}th %ile
+                                {formatPercentile(weightPct.percentile)}
                               </span>
                             ) : (
                               '—'

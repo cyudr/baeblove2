@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pill, Plus, X, Trash2, Bell, Check } from 'lucide-react';
+import { Plus, X, Trash2, Bell, Check } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
@@ -24,7 +24,7 @@ function parseLocal(date: string | null, time: string | null): number | null {
 function formatWhen(ms: number, now: number): string {
   const d = new Date(ms);
   const sameDay = toDateStr(d) === toDateStr(new Date(now));
-  const day = sameDay ? 'today' : d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const day = sameDay ? 'today' : d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   return `${toTimeStr(d)} ${day}`;
 }
 
@@ -307,10 +307,7 @@ export const MedicineCard: React.FC<{ mealsOffered: boolean }> = ({ mealsOffered
       className="scroll-mt-24 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors"
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">
-          <Pill className="w-3.5 h-3.5" />
-          Medicine
-        </div>
+        <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Medicine</h3>
         <button
           type="button"
           onClick={() => openNew()}
@@ -386,7 +383,7 @@ export const MedicineCard: React.FC<{ mealsOffered: boolean }> = ({ mealsOffered
                         </div>
                         <div className="text-[0.6875rem] text-amber-800 dark:text-amber-200 font-mono tabular-nums">
                           {toDateStr(new Date(m.nextMs!)) !== toDateStr(new Date(now))
-                            ? `${new Date(m.nextMs!).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}, `
+                            ? `${new Date(m.nextMs!).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, `
                             : ''}
                           in {minsLeft >= 60 ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m` : `${minsLeft}m`}
                         </div>

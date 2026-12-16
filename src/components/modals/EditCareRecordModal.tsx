@@ -279,7 +279,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    Daily Weight (kg)
+                    Weight (kg)
                   </label>
                   <input
                     type="number"

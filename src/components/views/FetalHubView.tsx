@@ -120,7 +120,7 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
       // Save session
       addKickSession({
         date: getLocalTodayDateStr(),
-        startTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        startTime: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
         durationSeconds: elapsedSeconds,
         kicksCount: kickTarget,
         targetReached: true,

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Minus, Plus } from 'lucide-react';
 import {
-  formatDiaperLoad,
+  formatDiaperLoadText,
   getDiaperLoadBadgeClass,
   parseDiaperLoadCount,
 } from '../../utils/careInterpreter';
@@ -13,14 +13,14 @@ interface DiaperLoadControlProps {
 
 export const DiaperLoadControl: React.FC<DiaperLoadControlProps> = ({ value, onChange }) => {
   const count = parseDiaperLoadCount(value, 1);
-  const display = formatDiaperLoad(count);
+  const display = formatDiaperLoadText(count);
 
   const handleIncrement = () => {
-    onChange(formatDiaperLoad(count + 1));
+    onChange(formatDiaperLoadText(count + 1));
   };
 
   const handleDecrement = () => {
-    onChange(formatDiaperLoad(Math.max(1, count - 1)));
+    onChange(formatDiaperLoadText(Math.max(1, count - 1)));
   };
 
   return (

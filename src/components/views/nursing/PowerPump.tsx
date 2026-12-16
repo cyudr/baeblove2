@@ -12,6 +12,7 @@ import {
 } from '../../../lib/nursingTimerStore';
 import { powerCourseStatus, toLocalYmd } from '../../../utils/nursingInsights';
 import type { BreastfeedingScheduleSettings, BreastfeedingSession } from '../../../types';
+import { formatDateWords } from '../../../utils/formatDate';
 
 const cfg = APP_CONFIG.breastfeeding.powerPump;
 
@@ -299,7 +300,7 @@ export const PowerPumpSetupSheet: React.FC<{
             <>
               <p className="text-xs text-stone-700 dark:text-stone-200 tabular-nums">
                 Day {courseStatus.dayNumber} of {courseStatus.days}, {courseStatus.doneDays} done. One power pump a
-                day until {courseStatus.endDate.slice(5)}.
+                day until {formatDateWords(courseStatus.endDate)}.
               </p>
               <button
                 type="button"
