@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, X, Trash2, Bell, Check, ClipboardList } from 'lucide-react';
+import { Plus, X, Trash2, Bell, Check, ClipboardList, ChevronDown } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
@@ -132,6 +132,8 @@ export const MedicineCard: React.FC = () => {
   /** Courses sheet: closed (null), the list ('list'), or straight into a new course ('new'). */
   const [coursesOpen, setCoursesOpen] = useState<null | 'list' | 'new'>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
+  /** The card opens folded; the header shows a short course summary until it is expanded. */
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -169,6 +171,15 @@ export const MedicineCard: React.FC = () => {
   /** One line per medicine given in the last `activeWindowHours`; course medicines show in their course row. */
   const allActive = useMemo(() => getActiveMedicines(doses, now), [doses, now]);
   const active = allActive.filter((m) => !todaysCourses.some((c) => sameMedicine(c.medicine, m.last.medicine)));
+
+  /** Folded summary, a few words: courses running today, and how many doses are due now. */
+  const foldedSummary = useMemo(() => {
+    if (activeMedicineCourses.length === 0) return 'No courses registered';
+    const running = todaysCourses.length;
+    if (running === 0) return 'No course running today';
+    const due = todaysCourses.filter((c) => isCourseDueAt(c, courseStatus(c, health.activeRecords, now), now)).length;
+    return `${running} ${running === 1 ? 'course' : 'courses'} running${due > 0 ? `, ${due} due now` : ''}`;
+  }, [activeMedicineCourses.length, todaysCourses, health.activeRecords, now]);
 
 
   /** Courses running on the dose form's date (chips that fill in the form). */
@@ -354,8 +365,24 @@ export const MedicineCard: React.FC = () => {
       className="scroll-mt-24 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Medicine</h3>
-        <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          aria-controls="routine-medicine-body"
+          className="min-w-0 min-h-10 flex items-center gap-1.5 text-left cursor-pointer"
+        >
+          <span className="min-w-0">
+            <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Medicine</h3>
+            {!expanded && (
+              <span className="block text-[0.6875rem] text-stone-500 dark:text-stone-400 truncate">{foldedSummary}</span>
+            )}
+          </span>
+          <ChevronDown
+            className={`w-4 h-4 shrink-0 text-stone-400 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
+          />
+        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => setCoursesOpen('list')}
@@ -398,6 +425,8 @@ export const MedicineCard: React.FC = () => {
         </div>
       )}
 
+      {expanded && (
+      <div id="routine-medicine-body" className="space-y-3">
       {todaysCourses.length > 0 && (
         <ul className="space-y-2" aria-label="Courses today">
           {todaysCourses.map((c) => {
@@ -571,6 +600,8 @@ export const MedicineCard: React.FC = () => {
             );
           })}
         </ul>
+      )}
+      </div>
       )}
 
       {form && (

@@ -3033,6 +3033,11 @@ interface RoutineSummaryAndChartsGridProps {
   medicineSlot?: React.ReactNode;
   /** Feeding stage parts (src/lib/feedingStage.ts). Without milk the Milk intake card is hidden. */
   feedParts?: { milk: boolean; meal: boolean };
+  /**
+   * Which card to draw: both side by side (default), only the Milk intake card or only Rhythms.
+   * The Routine tab draws the Milk intake card under the sleep timer and Rhythms further down.
+   */
+  part?: 'all' | 'milk' | 'rhythms';
 }
 
 export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridProps> = ({
@@ -3049,6 +3054,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   mealsSlot,
   medicineSlot,
   feedParts,
+  part = 'all',
 }) => {
   const showMilk = feedParts?.milk ?? true;
   const showMeals = Boolean(mealsSlot) && (feedParts?.meal ?? true);
@@ -3478,8 +3484,9 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   );
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+    <div className={part === 'all' ? 'grid grid-cols-1 lg:grid-cols-2 gap-3.5' : undefined}>
       {/* Milk intake summary card (hidden once the baby has meals only) */}
+      {part !== 'rhythms' && (
       <div className={`bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 shadow-xs flex-col justify-between transition-colors ${showMilk ? 'flex' : 'hidden'}`}>
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-stone-700 dark:text-stone-200">
@@ -3855,8 +3862,10 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
         </div>
         )}
       </div>
+      )}
 
       {/* Rhythms: one card, one control row, Milk / Diapers / Gaps tabs */}
+      {part !== 'milk' && (
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 shadow-xs flex flex-col gap-3 transition-colors min-w-0">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Rhythms</h3>
@@ -3949,6 +3958,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
         )}
         </RhythmRangeContext.Provider>
       </div>
+      )}
     </div>
   );
 };
