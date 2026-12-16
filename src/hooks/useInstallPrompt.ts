@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { APP_CONFIG } from '../appConfig';
 
 /** Chrome/Edge/Samsung `beforeinstallprompt` event (not in the TS DOM lib). */
 interface BeforeInstallPromptEvent extends Event {
@@ -9,6 +10,24 @@ interface BeforeInstallPromptEvent extends Event {
 // Captured at module load: the browser can fire this before any component mounts.
 let deferredPrompt: BeforeInstallPromptEvent | null = null;
 let installedThisSession = false;
+const INSTALLED_KEY = APP_CONFIG.ui.preferencesCache.installedStorageKey;
+
+/** Remembered on this device, so the button stays hidden on later visits in the browser too. */
+const readInstalledFlag = () => {
+  try {
+    return window.localStorage.getItem(INSTALLED_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const writeInstalledFlag = (installed: boolean) => {
+  try {
+    if (installed) window.localStorage.setItem(INSTALLED_KEY, '1');
+    else window.localStorage.removeItem(INSTALLED_KEY);
+  } catch {
+    /* private mode: the flag just lasts for this visit */
+  }
+};
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((fn) => fn());
 
@@ -16,11 +35,15 @@ if (typeof window !== 'undefined') {
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e as BeforeInstallPromptEvent;
+    // The browser only offers this when the app is NOT installed (for example after an uninstall).
+    installedThisSession = false;
+    writeInstalledFlag(false);
     notify();
   });
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
     installedThisSession = true;
+    writeInstalledFlag(true);
     notify();
   });
 }
@@ -38,6 +61,9 @@ const isIos = () =>
   (/iphone|ipad|ipod/i.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
+// Opened as the installed app: remember it for browser visits that share this storage.
+if (isStandalone()) writeInstalledFlag(true);
+
 export type InstallMode = 'prompt' | 'ios' | null;
 
 /**
@@ -46,6 +72,8 @@ export type InstallMode = 'prompt' | 'ios' | null;
  * - `ios`: show Add to Home Screen instructions.
  * - `null`: already installed / running as the installed app, or the browser can't install.
  * Chrome doesn't fire `beforeinstallprompt` once the app is installed, so the button hides there too.
+ * iPhone/iPad Safari cannot detect a Home Screen install, so the instructions carry an
+ * "I have added it" button; the answer is remembered in localStorage on this device.
  */
 export function useInstallPrompt() {
   const [, force] = useState(0);
@@ -63,7 +91,7 @@ export function useInstallPrompt() {
   let mode: InstallMode = null;
   if (!isStandalone() && !installedThisSession) {
     if (deferredPrompt) mode = 'prompt';
-    else if (isIos()) mode = 'ios';
+    else if (isIos() && !readInstalledFlag()) mode = 'ios';
   }
 
   const install = async () => {
@@ -73,9 +101,19 @@ export function useInstallPrompt() {
     const { outcome } = await evt.userChoice;
     // A prompt event can only be used once.
     deferredPrompt = null;
-    if (outcome === 'accepted') installedThisSession = true;
+    if (outcome === 'accepted') {
+      installedThisSession = true;
+      writeInstalledFlag(true);
+    }
     notify();
   };
 
-  return { mode, install };
+  /** iPhone/iPad: Safari cannot see the Home Screen, so the user confirms it once. */
+  const markInstalled = () => {
+    installedThisSession = true;
+    writeInstalledFlag(true);
+    notify();
+  };
+
+  return { mode, install, markInstalled };
 }
