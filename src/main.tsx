@@ -7,4 +7,11 @@ import { installPopupScrollLock } from './utils/popupScrollLock';
 installDeviceScale();
 installPopupScrollLock();
 
+// App files for offline use. Production only, so development and previews never serve stale code.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  });
+}
+
 createRoot(document.getElementById('root')!).render(<App />);

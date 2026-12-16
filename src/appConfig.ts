@@ -238,6 +238,17 @@ export const APP_CONFIG = {
     },
     /** Fallback table names checked automatically if `appConfig` uses another name in Supabase. */
     milkFormulaTableFallbacks: ['appConfig', 'milk_formula', 'milk_prep'] as const,
+    /** Offline logging (src/lib/offlineQueue.ts). */
+    offline: {
+      /** localStorage key: new logs made while offline, waiting to be sent. */
+      queueStorageKey: 'bae_offline_queue_v1',
+      /** Cache Storage name: last answers of database reads, used while offline. */
+      readCacheName: 'bae-data-v1',
+      /** Cache Storage name used by the service worker for the app's own files. */
+      shellCacheName: 'bae-shell-v1',
+      maxQueuedWrites: 500,
+      startupFlushDelayMs: 1500,
+    },
     /** Maximum rows fetched per PostgREST paginated range request. */
     pageSize: 1000,
     /** Supabase Realtime client throttle (events per second). */
