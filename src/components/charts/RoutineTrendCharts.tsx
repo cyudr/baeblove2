@@ -2997,13 +2997,14 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
   );
 };
 
-type TrendTab = 'day' | 'milk' | 'diapers' | 'sleep' | 'meals' | 'gaps';
+type TrendTab = 'day' | 'milk' | 'diapers' | 'sleep' | 'meals' | 'medicine' | 'gaps';
 const TREND_TABS: Array<{ value: TrendTab; label: string }> = [
   { value: 'day', label: 'Day' },
   { value: 'milk', label: 'Milk' },
   { value: 'diapers', label: 'Diapers' },
   { value: 'sleep', label: 'Sleep' },
   { value: 'meals', label: 'Meals' },
+  { value: 'medicine', label: 'Medicine' },
   { value: 'gaps', label: 'Gaps' },
 ];
 
@@ -3019,11 +3020,12 @@ interface RoutineSummaryAndChartsGridProps {
   milkSuggestionSlot?: React.ReactNode;
   /**
    * Extra Rhythms tabs drawn by the Routine tab (see routine/RhythmViews.tsx): the day timeline
-   * and the sleep and meals charts. A tab is shown only when its slot is given.
+   * and the sleep, meals and medicine charts. A tab is shown only when its slot is given.
    */
   daySlot?: React.ReactNode;
   sleepSlot?: React.ReactNode;
   mealsSlot?: React.ReactNode;
+  medicineSlot?: React.ReactNode;
 }
 
 export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridProps> = ({
@@ -3038,6 +3040,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   daySlot,
   sleepSlot,
   mealsSlot,
+  medicineSlot,
 }) => {
   const focusDate = routineInsights.todayBucket.date;
   const todayStr = formatLocalYMD(new Date());
@@ -3100,7 +3103,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   const targetFeedCadenceHours =
     Number.isFinite(feedsPerDay) && feedsPerDay > 0 ? 24 / feedsPerDay : null;
   const [chosenTrendTab, setTrendTab] = useState<TrendTab | null>(null);
-  const trendSlots: Partial<Record<TrendTab, React.ReactNode>> = { day: daySlot, sleep: sleepSlot, meals: mealsSlot };
+  const trendSlots: Partial<Record<TrendTab, React.ReactNode>> = { day: daySlot, sleep: sleepSlot, meals: mealsSlot, medicine: medicineSlot };
   const trendTabs = TREND_TABS.filter((t) => !(t.value in trendSlots) || Boolean(trendSlots[t.value]));
   // Opens on the day timeline when the Routine tab provides it.
   const trendTab: TrendTab =

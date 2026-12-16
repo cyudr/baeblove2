@@ -10,7 +10,8 @@ import type { RunningSleep } from '../../../lib/sleepTimerStore';
 
 /**
  * Rhythm views added by the data organisation plan (Dec 2026): the day timeline (feeds, meals,
- * diapers, sleep and medicine doses on one 24 hour strip) and the 7 / 30 day charts for sleep and meals.
+ * diapers, sleep and medicine doses on one 24 hour strip) and the 7 / 30 day charts for sleep,
+ * meals and medicine doses.
  * Shown as tabs of the Routine "Rhythms" card. Plain SVG, sized from the card's width.
  */
 
@@ -53,19 +54,21 @@ interface DayRhythmProps {
   routine: RoutineRecord[];
   meals: MealRecord[];
   sleep: SleepRecord[];
-  /** Rows of the `health` table; the medicine lane appears once a dose has been logged. */
+  /** Rows of the `health` table. */
   medicine: HealthRecord[];
   runningSleep: RunningSleep | null;
   showMeals: boolean;
+  /** Always show the medicine lane (Routine). Otherwise it appears once a dose has been logged. */
+  alwaysShowMedicine?: boolean;
 }
 
-export const DayRhythm: React.FC<DayRhythmProps> = ({ routine, meals, sleep, medicine, runningSleep, showMeals }) => {
+export const DayRhythm: React.FC<DayRhythmProps> = ({ routine, meals, sleep, medicine, runningSleep, showMeals, alwaysShowMedicine = false }) => {
   const today = ymd(new Date());
   const [date, setDate] = useState(today);
   const [focus, setFocus] = useState<LaneKind | null>(null);
   const [ref, W] = useElementWidth<HTMLDivElement>(320);
 
-  const showMedicine = useMemo(() => medicine.some(isMedicineDose), [medicine]);
+  const showMedicine = useMemo(() => alwaysShowMedicine || medicine.some(isMedicineDose), [alwaysShowMedicine, medicine]);
   const lanes: LaneKind[] = [
     'milk',
     ...(showMeals ? (['meal'] as LaneKind[]) : []),
@@ -290,7 +293,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({ routine, meals, sleep, med
 };
 
 // ---------------------------------------------------------------------------
-// 7 / 30 day bars (sleep hours, meals)
+// 7 / 30 day bars (sleep hours, meals, medicine doses)
 // ---------------------------------------------------------------------------
 
 export interface DayValue {
@@ -484,6 +487,70 @@ export const MealsTrend: React.FC<{ meals: MealRecord[] }> = ({ meals }) => {
       <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
         Meals per day. {newFoods} new {newFoods === 1 ? 'food' : 'foods'} tried in these {days} days.
       </p>
+    </div>
+  );
+};
+
+/** Medicine doses per day; the most given medicine is the solid part of each bar. */
+export const MedicineTrend: React.FC<{ medicine: HealthRecord[] }> = ({ medicine }) => {
+  const [days, setDays] = useState(7);
+  const dates = useMemo(() => lastDays(days), [days]);
+  const doses = useMemo(() => medicine.filter((h) => isMedicineDose(h) && h.date), [medicine]);
+  const { values, perMedicine } = useMemo(() => {
+    const inRange = doses.filter((h) => h.date! >= dates[0] && h.date! <= dates[dates.length - 1]);
+    const counts = new Map<string, { name: string; count: number }>();
+    for (const h of inRange) {
+      const name = (h.medicine ?? '').trim();
+      const key = name.toLowerCase();
+      const c = counts.get(key) ?? { name, count: 0 };
+      c.count += 1;
+      counts.set(key, c);
+    }
+    const ranked = Array.from(counts.entries()).sort((a, b) => b[1].count - a[1].count);
+    const topKey = ranked[0]?.[0] ?? null;
+    const vals: DayValue[] = dates.map((date) => {
+      const day = inRange.filter((h) => h.date === date);
+      const top = day.filter((h) => (h.medicine ?? '').trim().toLowerCase() === topKey).length;
+      return { date, parts: [top, day.length - top] };
+    });
+    return { values: vals, perMedicine: ranked.map(([, v]) => v) };
+  }, [doses, dates]);
+  const any = values.some((v) => v.parts[0] + v.parts[1] > 0);
+  return (
+    <div className="flex flex-col gap-3 min-w-0">
+      <div className="flex items-center justify-between gap-2">
+        <RangeToggle days={days} onChange={setDays} />
+        {perMedicine.length > 1 && (
+          <div className="flex gap-3 text-[0.6875rem] text-stone-500 dark:text-stone-400 min-w-0">
+            <span className="flex items-center gap-1.5 min-w-0">
+              <span className="w-2 h-2 rounded-xs shrink-0" style={{ background: DATA_KINDS.medicine.chart }} />
+              <span className="truncate">{perMedicine[0].name}</span>
+            </span>
+            <span className="flex items-center gap-1.5 shrink-0">
+              <span className="w-2 h-2 rounded-xs" style={{ background: DATA_KINDS.medicine.chart, opacity: 0.45 }} />
+              Other
+            </span>
+          </div>
+        )}
+      </div>
+      {any ? (
+        <DailyBars
+          values={values}
+          colours={[
+            { fill: DATA_KINDS.medicine.chart, opacity: 1 },
+            { fill: DATA_KINDS.medicine.chart, opacity: 0.45 },
+          ]}
+          format={(n) => String(Math.round(n * 10) / 10)}
+          ariaLabel={`Medicine doses per day, last ${days} days`}
+        />
+      ) : (
+        <p className="text-xs text-stone-500 dark:text-stone-400">No medicine doses logged in the last {days} days.</p>
+      )}
+      {perMedicine.length > 0 && (
+        <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+          {perMedicine.map((m) => `${m.name} ${m.count} ${m.count === 1 ? 'dose' : 'doses'}`).join(' · ')} in the last {days} days.
+        </p>
+      )}
     </div>
   );
 };
