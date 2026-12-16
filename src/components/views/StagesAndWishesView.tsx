@@ -27,7 +27,6 @@ import {
 import {
   AGE_BRACKETS,
   CATEGORY_METADATA,
-  CDC_ACTIVITY_TIPS,
   CDC_MILESTONES,
   CDC_MILESTONE_PAGE_URLS,
 } from '../../data/milestonesData';
@@ -195,7 +194,10 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
     ...bracketItems.filter((m) => !doneIds.has(m.id)),
     ...bracketItems.filter((m) => doneIds.has(m.id)),
   ].slice(0, 4);
-  const activityTips = bracketMonths !== null ? (CDC_ACTIVITY_TIPS[bracketMonths] ?? []).slice(0, 2) : [];
+  /** Hero lines: one CDC checklist item from each area for the nearest checklist age. */
+  const heroMilestones = (['social', 'language', 'cognitive', 'movement'] as const)
+    .map((cat) => bracketItems.find((m) => m.category === cat))
+    .filter((m): m is (typeof bracketItems)[number] => Boolean(m));
   const milestonePageUrl = bracketMonths !== null ? CDC_MILESTONE_PAGE_URLS[bracketMonths] : undefined;
   /** Age (days) the sourced guidance is for: today's age on the current stage, else the stage's start. */
   const guidanceDay = relation === 0 && ageDays !== null ? ageDays : stop.startDay;
@@ -249,8 +251,30 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
           )}
         </div>
         <h3 className="text-2xl font-black leading-tight tracking-tight">{title}</h3>
-        <p className="text-sm text-stone-300">{leap}</p>
-        <p className="text-sm leading-relaxed text-stone-200">{wonder}</p>
+        {isFetal ? (
+          <>
+            <p className="text-sm text-stone-300">{leap}</p>
+            <p className="text-sm leading-relaxed text-stone-200">{wonder}</p>
+          </>
+        ) : (
+          bracket &&
+          heroMilestones.length > 0 && (
+            <div className="space-y-1">
+              <p className="text-xs font-bold text-stone-300">By {bracket.label.toLowerCase()}, most babies (CDC checklist):</p>
+              <ul className="space-y-0.5">
+                {heroMilestones.map((m) => (
+                  <li key={m.id} className="flex items-start gap-2 text-sm leading-relaxed text-stone-100">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 mt-2 shrink-0" aria-hidden="true" />
+                    <span>{m.title}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-[0.6875rem] text-stone-400">
+                Every child develops at their own pace. Stage names are a general guide.
+              </p>
+            </div>
+          )
+        )}
         <button
           type="button"
           onClick={() => setPopupType(isFetal ? 'fetal-stage' : 'baby-stage')}
@@ -267,7 +291,17 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
-        {/* What helps right now */}
+        {/* This week: one card, each topic and checkup once (baby) */}
+        {!isFetal && (
+          <StageGuidanceCard
+            variant="week"
+            ageDays={guidanceDay}
+            heading={relation === 0 ? 'This week' : `At ${stop.label}`}
+          />
+        )}
+
+        {/* What helps right now (pregnancy) */}
+        {isFetal && (
         <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 px-4 pt-3 pb-1 shadow-xs">
           <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white pb-1">
             {relation === 0 ? 'What helps right now' : `What helps at ${stop.label}`}
@@ -318,25 +352,9 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
             );
           })}
         </section>
+        )}
 
         <div className="space-y-3">
-          {/* Checkup, sleep, feeding and safety from AAP/CDC/WHO (baby only) */}
-          {!isFetal && (
-            <StageGuidanceCard
-              ageDays={guidanceDay}
-              heading={relation === 0 ? 'Checkups, sleep & safety' : `Checkups, sleep & safety at ${stop.label}`}
-            />
-          )}
-
-          {/* Same topics from Singapore's Child Health Booklet (HPB) */}
-          {!isFetal && (
-            <StageGuidanceCard
-              variant="sg"
-              ageDays={guidanceDay}
-              heading={relation === 0 ? 'Singapore Child Health Booklet' : `Singapore Child Health Booklet at ${stop.label}`}
-            />
-          )}
-
           {/* Milestones to watch */}
           {bracket && bracketItems.length > 0 && (
             <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-2.5">
@@ -399,19 +417,6 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
                   );
                 })}
               </div>
-              {activityTips.length > 0 && (
-                <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 p-3 space-y-1.5">
-                  <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">Activities to try</p>
-                  <ul className="space-y-1">
-                    {activityTips.map((tip) => (
-                      <li key={tip} className="flex items-start gap-2 text-[0.8125rem] leading-relaxed text-stone-700 dark:text-stone-200">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" aria-hidden="true" />
-                        <span>{tip}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
               {milestonePageUrl && (
                 <SourceLinks links={[{ label: `CDC: ${bracket.label} milestones`, url: milestonePageUrl }]} />
               )}

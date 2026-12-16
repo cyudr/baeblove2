@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuickLogIntent } from '../../lib/quickLogIntent';
+import { CDC_MILESTONES, LEGACY_MILESTONES } from '../../data/milestonesData';
 import { ChevronLeft, ChevronRight, Heart, Pencil, Plus, Sparkles, StickyNote, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { doesNoteMatchProfile } from '../../utils/careInterpreter';
@@ -31,9 +32,11 @@ interface StagesAndMilestonesViewProps {
   onOpenProfileModal?: () => void;
 }
 
+const MILESTONE_BY_ID = new Map([...CDC_MILESTONES, ...LEGACY_MILESTONES].map((m) => [m.id, m]));
+
 interface JournalEntry {
   key: string;
-  kind: 'wish' | 'note';
+  kind: 'wish' | 'note' | 'milestone';
   sortTime: number;
   dateLabel: string;
   who: string;
@@ -72,6 +75,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
     activeLoveNotes,
     deleteLoveNote,
     noteRecords,
+    activeCompletedMilestones,
     addNoteRecord,
     editNoteRecord,
     removeNoteRecord,
@@ -147,11 +151,28 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
       stageLabel: stageLabelOnDate(localDateStr(n.created_at)),
       note: n,
     }));
-    return [...wishes, ...notes].sort((a, b) => b.sortTime - a.sortTime);
+    // Ticked milestones, on the date they were achieved.
+    const milestones: JournalEntry[] = activeCompletedMilestones
+      .filter((c) => Boolean(c.dateAchieved))
+      .map((c) => {
+        const day = c.dateAchieved.slice(0, 10);
+        const item = MILESTONE_BY_ID.get(c.milestoneId);
+        return {
+          key: `m-${c.milestoneId}`,
+          kind: 'milestone' as const,
+          sortTime: Date.parse(`${day}T12:00:00`) || 0,
+          dateLabel: day,
+          who: c.loggedBy || 'Family',
+          text: c.customTitle || item?.title || 'Milestone',
+          remark: c.notes,
+          stageLabel: stageLabelOnDate(day),
+        };
+      });
+    return [...wishes, ...notes, ...milestones].sort((a, b) => b.sortTime - a.sortTime);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeLoveNotes, profileNotes, activeProfile?.id, activeProfile?.dateOfEvent, stops]);
+  }, [activeLoveNotes, profileNotes, activeCompletedMilestones, activeProfile?.id, activeProfile?.dateOfEvent, stops]);
 
-  const [journalFilter, setJournalFilter] = useState<'all' | 'wish' | 'note'>('all');
+  const [journalFilter, setJournalFilter] = useState<'all' | 'wish' | 'note' | 'milestone'>('all');
   const journalGroups = useMemo(() => {
     const groups: Array<{ label: string; entries: JournalEntry[] }> = [];
     journal
@@ -436,6 +457,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
                 ['all', `All (${journal.length})`],
                 ['wish', 'Wishes'],
                 ['note', 'Notes'],
+                ['milestone', 'Milestones'],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -464,6 +486,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
                 <h3 className="px-1 text-[0.8125rem] font-bold text-stone-700 dark:text-stone-300">{groupTitle(g.label)}</h3>
                 {g.entries.map((e) => {
                   const isWish = e.kind === 'wish';
+                  const isMilestone = e.kind === 'milestone';
                   return (
                     <div
                       key={e.key}
@@ -474,15 +497,25 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
                           className={`text-[0.6875rem] font-bold px-2 py-0.5 rounded-full shrink-0 ${
                             isWish
                               ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
-                              : 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
+                              : isMilestone
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                : 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
                           }`}
                         >
-                          {isWish ? 'Wish' : 'Note'}
+                          {isWish ? 'Wish' : isMilestone ? 'Milestone' : 'Note'}
                         </span>
                         <span className="flex-1 min-w-0 truncate text-xs text-stone-500 dark:text-stone-400">
                           {e.who} · {e.dateLabel}
                         </span>
-                        {pendingDeleteKey === e.key ? (
+                        {isMilestone ? (
+                          <button
+                            type="button"
+                            onClick={() => setSubTab('milestones')}
+                            className="h-9 px-2 text-[0.6875rem] font-bold text-emerald-700 dark:text-emerald-400 cursor-pointer shrink-0"
+                          >
+                            Checklist
+                          </button>
+                        ) : pendingDeleteKey === e.key ? (
                           <span className="flex items-center gap-1 shrink-0">
                             <button
                               type="button"
@@ -531,7 +564,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
                         {isWish ? `“${e.text}”` : e.text || '—'}
                       </p>
                       {e.remark && (
-                        <p className="text-xs text-stone-500 dark:text-stone-400 break-words">Remark: {e.remark}</p>
+                        <p className="text-xs text-stone-500 dark:text-stone-400 break-words">{isMilestone ? '' : 'Remark: '}{e.remark}</p>
                       )}
                     </div>
                   );

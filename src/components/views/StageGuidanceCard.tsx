@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Activity, CalendarCheck, ChevronDown, ExternalLink, Moon, ShieldCheck, Smile, Utensils, type LucideIcon } from 'lucide-react';
+import { Activity, Blocks, CalendarCheck, ChevronDown, ExternalLink, Moon, ShieldCheck, Smile, Utensils, type LucideIcon } from 'lucide-react';
 import {
   GUIDANCE_SOURCES,
   getSingaporeGuidance,
   getStageGuidance,
+  getThisWeekGuidance,
   type GuidanceSourceId,
   type GuidanceTopicId,
 } from '../../data/stageGuidance';
@@ -12,6 +13,7 @@ const TOPIC_ICONS: Record<GuidanceTopicId, LucideIcon> = {
   checkup: CalendarCheck,
   sleep: Moon,
   feeding: Utensils,
+  play: Blocks,
   safety: ShieldCheck,
   'sg-checkup': CalendarCheck,
   'sg-habits': Activity,
@@ -23,6 +25,7 @@ const TOPIC_TONES: Record<GuidanceTopicId, string> = {
   checkup: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
   sleep: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300',
   feeding: 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
+  play: 'bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300',
   safety: 'bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
   'sg-checkup': 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
   'sg-habits': 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300',
@@ -67,19 +70,29 @@ interface StageGuidanceCardProps {
   /** Heading shown above the rows. */
   heading: string;
   /** 'sg' shows the Singapore Child Health Booklet (HPB) guidance instead of AAP/CDC/WHO. */
-  variant?: 'intl' | 'sg';
+  /** 'week' is the merged card: Singapore and AAP/CDC/WHO guidance together, each checkup once. */
+  variant?: 'intl' | 'sg' | 'week';
 }
 
 /** Checkup, sleep, feeding and safety guidance from AAP, CDC and WHO, with sources. */
 export const StageGuidanceCard: React.FC<StageGuidanceCardProps> = ({ ageDays, heading, variant = 'intl' }) => {
   const [openId, setOpenId] = useState<GuidanceTopicId | null>(null);
-  const topics = variant === 'sg' ? getSingaporeGuidance(ageDays) : getStageGuidance(ageDays);
+  const topics =
+    variant === 'week'
+      ? getThisWeekGuidance(ageDays)
+      : variant === 'sg'
+        ? getSingaporeGuidance(ageDays)
+        : getStageGuidance(ageDays);
 
   return (
     <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 px-4 pt-3 pb-1 shadow-xs">
       <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">{heading}</h3>
       <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 pb-1">
-        {variant === 'sg' ? 'From the Health Promotion Board (HPB), Singapore' : 'From AAP, CDC and WHO guidance'}
+        {variant === 'week'
+          ? "From Singapore's Health Promotion Board, AAP, CDC and WHO. Tap a row for details and sources."
+          : variant === 'sg'
+            ? 'From the Health Promotion Board (HPB), Singapore'
+            : 'From AAP, CDC and WHO guidance'}
       </p>
       {topics.map((t, i) => {
         const isOpen = openId === t.id;
@@ -111,7 +124,7 @@ export const StageGuidanceCard: React.FC<StageGuidanceCardProps> = ({ ageDays, h
                     </li>
                   ))}
                 </ul>
-                <SourceLinks ids={t.sources} />
+                <SourceLinks ids={[...new Set(t.sources)]} links={t.links} />
               </div>
             )}
           </div>

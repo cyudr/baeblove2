@@ -621,7 +621,7 @@ export const BABY_WEEK_STAGES: BabyWeekStage[] = [
     themeColor: 'from-rose-100 to-amber-100',
     symbolEmoji: '🧸',
     developmentLeap: 'Two-handed grasp & consonant bubbling',
-    biologicalWonder: 'Depth perception reaches adult acuity; baby can judge distance and grab moving objects with precision.',
+    biologicalWonder: 'Many babies now study their own hands and reach for toys. Vision keeps maturing through the early years.',
     whatToExpect: {
       sleepAndSoothe: 'Naps settle into 3 predictable daily blocks (morning, noon, late afternoon).',
       feedingNotes: 'Shows deep fascination watching adults chew food at the dinner table.',

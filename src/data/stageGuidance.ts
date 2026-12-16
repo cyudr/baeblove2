@@ -16,6 +16,7 @@ import {
   sgSafetyFor,
   sgTeethFor,
 } from './sgChildHealthBooklet';
+import { AGE_BRACKETS, CDC_ACTIVITY_TIPS, CDC_MILESTONE_PAGE_URLS } from './milestonesData';
 
 export type GuidanceSourceId =
   | 'aap-wellchild'
@@ -94,7 +95,16 @@ export const GUIDANCE_SOURCES: Record<GuidanceSourceId, GuidanceSource> = {
   },
 };
 
-export type GuidanceTopicId = 'checkup' | 'sleep' | 'feeding' | 'safety' | 'sg-checkup' | 'sg-habits' | 'sg-safety' | 'sg-teeth';
+export type GuidanceTopicId =
+  | 'checkup'
+  | 'sleep'
+  | 'feeding'
+  | 'play'
+  | 'safety'
+  | 'sg-checkup'
+  | 'sg-habits'
+  | 'sg-safety'
+  | 'sg-teeth';
 
 export interface GuidanceTopic {
   id: GuidanceTopicId;
@@ -102,6 +112,8 @@ export interface GuidanceTopic {
   title: string;
   points: string[];
   sources: GuidanceSourceId[];
+  /** Extra source links that are not in GUIDANCE_SOURCES (for example a CDC milestone page). */
+  links?: Array<{ label: string; url: string }>;
 }
 
 const DAYS_PER_MONTH = 30.4375;
@@ -360,6 +372,71 @@ export function getSingaporeGuidance(ageDays: number): GuidanceTopic[] {
   const teeth = sgTeethFor(m);
   topics.push({ id: 'sg-teeth', tag: 'Teeth', title: teeth.title, points: teeth.points, sources: ['hpb-booklet'] });
 
+  return topics;
+}
+
+/**
+ * One merged list for the Stages "This week" card: Feeding, Sleep, Play, Safety, Healthy habits,
+ * Teeth and one Checkup row. Each checkup is listed once: the Singapore touchpoint leads, and the
+ * AAP visit is a note under it.
+ */
+export function getThisWeekGuidance(ageDays: number): GuidanceTopic[] {
+  const day = Math.max(0, ageDays);
+  const m = day / DAYS_PER_MONTH;
+  const sg = getSingaporeGuidance(day);
+  const sgTopic = (id: GuidanceTopicId) => sg.find((t) => t.id === id);
+
+  const topics: GuidanceTopic[] = [feedingTopic(day), sleepTopic(day)];
+
+  // Play: the CDC's activity tips for the nearest milestone checklist age.
+  const bracket = AGE_BRACKETS.reduce((best, b) => (Math.abs(b.months - m) < Math.abs(best.months - m) ? b : best), AGE_BRACKETS[0]);
+  const tips = CDC_ACTIVITY_TIPS[bracket.months] ?? [];
+  if (tips.length > 0) {
+    const url = CDC_MILESTONE_PAGE_URLS[bracket.months];
+    topics.push({
+      id: 'play',
+      tag: 'Play',
+      title: `Things to do together (${bracket.label.toLowerCase()} checklist)`,
+      points: tips,
+      sources: [],
+      links: url ? [{ label: `CDC: ${bracket.label} milestones`, url }] : [],
+    });
+  }
+
+  // Safety: AAP car seat, tummy time and screens, then Singapore's home safety checklist.
+  const safety = safetyTopic(day);
+  const sgSafety = sgTopic('sg-safety');
+  topics.push({
+    ...safety,
+    tag: 'Safety and screens',
+    points: [...safety.points, ...(sgSafety ? sgSafety.points : [])],
+    sources: [...safety.sources, ...(sgSafety ? sgSafety.sources : [])],
+  });
+
+  const habits = sgTopic('sg-habits');
+  if (habits) topics.push(habits);
+  const teeth = sgTopic('sg-teeth');
+  if (teeth) topics.push(teeth);
+
+  // Checkup, once: Singapore first, the AAP visit as a note.
+  const sgCheckup = sgTopic('sg-checkup');
+  const visit = nextWellChildVisit(day);
+  const aapNote = visit
+    ? `For comparison, the American Academy of Pediatrics schedule has a ${visit.label.toLowerCase()} ${whenText(visit.day - day)}${
+        visit.screenings.length > 0 ? `, with ${visit.screenings.join(' and ').toLowerCase()}` : ''
+      }.`
+    : 'For comparison, the American Academy of Pediatrics recommends a checkup every year from age 3.';
+  if (sgCheckup) {
+    topics.push({
+      ...sgCheckup,
+      id: 'checkup',
+      tag: sgCheckup.id === 'sg-checkup' && nextSgTouchpoint(day) ? 'Next checkup (Singapore)' : sgCheckup.tag,
+      points: [...sgCheckup.points, aapNote],
+      sources: ['hpb-booklet', 'aap-wellchild'],
+    });
+  } else {
+    topics.push(checkupTopic(day));
+  }
   return topics;
 }
 
