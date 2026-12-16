@@ -1,7 +1,7 @@
 import { supabase, isSupabaseConfigured, fetchRestOpenApi } from './supabase';
 
 /**
- * Database check (Settings → Data and History): compares the live Supabase database with
+ * Database check (History tools → Site diagnostics): compares the live Supabase database with
  * `supabase/schema.sql`, the single description of what the app expects. Read-only: it only
  * runs SELECTs (at most one row per table) and never writes.
  */

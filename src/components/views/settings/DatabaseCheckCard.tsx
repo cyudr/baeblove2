@@ -1,16 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Database, CheckCircle2, AlertTriangle, XCircle, ChevronDown, Copy, RefreshCw, Lock, X } from 'lucide-react';
-import { getConfiguredPasswords, validatePassword } from '../../../utils/authConfig';
+import { Database, CheckCircle2, AlertTriangle, XCircle, ChevronDown, Copy, RefreshCw } from 'lucide-react';
 import { runSchemaCheck, type SchemaCheckResult, type TableResult } from '../../../lib/schemaCheck';
 
 const issueCount = (t: TableResult) =>
   !t.exists || t.error ? 1 : t.columns.filter((c) => c.status === 'missing' || c.status === 'type-mismatch').length;
 
 /**
- * Settings → Data and History: checks the Supabase connection and compares every table,
+ * Site diagnostics, database part: checks the Supabase connection and compares every table,
  * column and data type with supabase/schema.sql. Read-only; any fix is SQL the owner runs.
+ * `runSignal` starts a run each time it changes (used by "Run all checks").
  */
-export const DatabaseCheckCard: React.FC = () => {
+export const DatabaseCheckCard: React.FC<{ runSignal?: number }> = ({ runSignal = 0 }) => {
   const [result, setResult] = useState<SchemaCheckResult | null>(null);
   const [running, setRunning] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -30,6 +30,11 @@ export const DatabaseCheckCard: React.FC = () => {
     }
     setRunning(false);
   };
+
+  useEffect(() => {
+    if (runSignal > 0) void run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runSignal]);
 
   const copySql = async () => {
     if (!result?.fixSql) return;
@@ -243,96 +248,5 @@ export const DatabaseCheckCard: React.FC = () => {
         </div>
       )}
     </section>
-  );
-};
-
-/**
- * History tools → Database check. Opens behind the site password (the same `bae_Key`
- * password that unlocks the site); when no password is configured there is nothing to ask for.
- */
-export const DatabaseCheckModal: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isOpen, onClose }) => {
-  const needsPassword = getConfiguredPasswords().length > 0;
-  const [unlocked, setUnlocked] = useState(false);
-  const [attempt, setAttempt] = useState('');
-  const [wrong, setWrong] = useState(false);
-
-  // Ask again every time the tool is opened.
-  useEffect(() => {
-    if (isOpen) {
-      setUnlocked(false);
-      setAttempt('');
-      setWrong(false);
-    }
-  }, [isOpen]);
-
-  if (!isOpen) return null;
-  const open = unlocked || !needsPassword;
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (validatePassword(attempt)) {
-      setUnlocked(true);
-      setAttempt('');
-    } else setWrong(true);
-  };
-
-  return (
-    <div
-      className="fixed inset-0 z-50 bae-overlay bg-stone-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Database check"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="bae-panel relative w-full max-w-md bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 space-y-3"
-      >
-        <div className="flex justify-end -mb-2">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="bae-close w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        {open ? (
-          <DatabaseCheckCard />
-        ) : (
-          <form onSubmit={submit} className="space-y-3">
-            <div className="flex items-center gap-2.5">
-              <span className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-                <Lock className="w-4 h-4" />
-              </span>
-              <div className="min-w-0">
-                <h3 className="text-sm font-bold text-stone-900 dark:text-white">Database check</h3>
-                <p className="text-xs text-stone-500 dark:text-stone-400">Enter the site password to open this tool.</p>
-              </div>
-            </div>
-            <input
-              type="password"
-              value={attempt}
-              autoComplete="current-password"
-              aria-label="Site password"
-              placeholder="Site password"
-              onChange={(e) => {
-                setAttempt(e.target.value);
-                setWrong(false);
-              }}
-              className="w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-sky-500"
-            />
-            {wrong && <p className="text-xs text-rose-700 dark:text-rose-300">That password is not correct.</p>}
-            <button
-              type="submit"
-              className="w-full min-h-11 rounded-2xl text-sm font-bold text-white bg-stone-900 dark:bg-stone-100 dark:text-stone-900 cursor-pointer"
-            >
-              Open
-            </button>
-          </form>
-        )}
-      </div>
-    </div>
   );
 };
