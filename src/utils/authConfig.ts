@@ -78,6 +78,12 @@ export function validatePassword(attempt: string): boolean {
 /**
  * Checks if the user is currently authenticated via browser cookies.
  */
+/** True when this device was opened with the site password (cookie present), whatever the gate setting. */
+export function hasSitePasswordCookie(): boolean {
+  const cookieAuth = getCookie(AUTH_COOKIE_NAME);
+  return cookieAuth === '1' || cookieAuth === 'true';
+}
+
 export function isUserAuthenticated(): boolean {
   if (!isPasswordProtectionEnabled()) {
     return true; // Password protection is disabled

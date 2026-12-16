@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { APP_CONFIG } from '../appConfig';
-import { createOfflineFetch } from './offlineQueue';
+import { createOfflineFetch, setReplayTokenProvider } from './offlineQueue';
 
 export const ENTRIES_TABLE = APP_CONFIG.storage.tables.entries;
 export const GROWTH_TABLE = APP_CONFIG.storage.tables.growth;
@@ -70,6 +70,13 @@ export const supabase: SupabaseClient | null = hasValidConfig
   ? createClient(supabaseUrl, supabaseKey, {
       // Keeps new logs on the device while offline and sends them later (see offlineQueue.ts).
       global: { fetch: createOfflineFetch((input, init) => fetch(input, init)) },
+      // Email sign-in session (see authSession.ts). Kept on the device and refreshed quietly.
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: false,
+        storageKey: APP_CONFIG.auth.sessionStorageKey,
+      },
       realtime: {
         params: {
           eventsPerSecond: APP_CONFIG.storage.realtimeEventsPerSecond,
@@ -77,6 +84,20 @@ export const supabase: SupabaseClient | null = hasValidConfig
       },
     })
   : null;
+
+/** The signed-in person's access token, or null when nobody is signed in. */
+async function currentAccessToken(): Promise<string | null> {
+  if (!supabase) return null;
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data.session?.access_token ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Logs saved offline are sent later with whoever is signed in at that moment.
+setReplayTokenProvider(currentAccessToken);
 
 /**
  * PostgREST's OpenAPI description of the database (tables, columns and their Postgres types).
@@ -86,8 +107,9 @@ export const supabase: SupabaseClient | null = hasValidConfig
 export async function fetchRestOpenApi(): Promise<Record<string, unknown> | null> {
   if (!hasValidConfig) return null;
   try {
+    const token = (await currentAccessToken()) ?? supabaseKey;
     const res = await fetch(`${supabaseUrl}/rest/v1/`, {
-      headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}`, Accept: 'application/openapi+json' },
+      headers: { apikey: supabaseKey, Authorization: `Bearer ${token}`, Accept: 'application/openapi+json' },
     });
     if (!res.ok) return null;
     const body = (await res.json()) as Record<string, unknown>;
