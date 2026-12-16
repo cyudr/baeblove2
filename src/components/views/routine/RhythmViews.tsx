@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useHorizontalSwipe } from '../../../hooks/useHorizontalSwipe';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../types';
 import { DATA_KINDS, type DataKind } from '../../../lib/dataKinds';
@@ -68,6 +69,11 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({ routine, meals, sleep, med
   const [date, setDate] = useState(today);
   const [focus, setFocus] = useState<LaneKind | null>(null);
   const [ref, W] = useElementWidth<HTMLDivElement>(320);
+  // Swipe sideways to change day (round 3 review, P5): left = next day, right = previous day.
+  const swipe = useHorizontalSwipe(
+    () => setDate((d) => (d >= today ? d : shiftYmd(d, 1))),
+    () => setDate((d) => shiftYmd(d, -1))
+  );
 
   const showMedicine = useMemo(() => alwaysShowMedicine || medicine.some(isMedicineDose), [alwaysShowMedicine, medicine]);
   const lanes: LaneKind[] = [
@@ -142,7 +148,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({ routine, meals, sleep, med
   const empty = data.feeds.length + data.diapers.length + data.dayMeals.length + data.sleeps.length + data.doses.length === 0;
 
   return (
-    <div className="flex flex-col gap-3 min-w-0">
+    <div className="flex flex-col gap-3 min-w-0" data-no-swipe-back {...swipe}>
       <div className="flex items-center justify-between gap-2">
         <button type="button" onClick={() => setDate(shiftYmd(date, -1))} aria-label="Previous day" className={tinyBtn}>
           <ChevronLeft className="w-4 h-4" />

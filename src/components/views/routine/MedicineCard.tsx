@@ -3,6 +3,7 @@ import { Plus, X, Trash2, Bell, Check } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
+import { TimeShortcuts } from '../../common/TimeShortcuts';
 import type { HealthRecord } from '../../../types';
 import { requestQuickLog, useQuickLogIntent } from '../../../lib/quickLogIntent';
 import { RoutineLogToggle, ROUTINE_LOG_OPENS } from './RoutineLogToggle';
@@ -490,6 +491,7 @@ export const MedicineCard: React.FC = () => {
                 />
               </label>
             </div>
+            <TimeShortcuts onPick={(d, t) => setForm({ ...form, date: d, time: t })} />
 
             <div>
               <label className={`${labelClass} block`}>

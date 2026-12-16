@@ -27,7 +27,11 @@ interface Tile {
  * scrolls to the card that logs it. Routine shows the medicine tile (next dose), Growth the
  * immunisation tile (next vaccines). Tiles only appear when there is something to show.
  */
-export const GrowthNowStrip: React.FC<{ kinds: Array<'medicine' | 'immunisation'> }> = ({ kinds }) => {
+export const GrowthNowStrip: React.FC<{
+  kinds: Array<'medicine' | 'immunisation'>;
+  /** On Overview ("Coming up", round 3 review P6): opens the tab that holds the card. */
+  onNavigate?: (tab: string) => void;
+}> = ({ kinds, onNavigate }) => {
   const { activeProfile, health, immunisations } = useApp();
   const [now, setNow] = useState(() => Date.now());
 
@@ -95,7 +99,18 @@ export const GrowthNowStrip: React.FC<{ kinds: Array<'medicine' | 'immunisation'
           <button
             key={t.kind}
             type="button"
-            onClick={() => document.getElementById(t.targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            onClick={() => {
+              const el = document.getElementById(t.targetId);
+              if (el || !onNavigate) {
+                el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                return;
+              }
+              onNavigate(t.kind === 'medicine' ? 'routine' : 'charts');
+              window.setTimeout(
+                () => document.getElementById(t.targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+                400
+              );
+            }}
             className={`text-left rounded-2xl border px-3 py-2.5 min-w-0 flex flex-col gap-0.5 cursor-pointer transition-colors ${
               t.attention
                 ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/60'

@@ -231,6 +231,8 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     if (isBaby && editingGrowthId === null) {
       setGrowthDate(getCurrentDateStr());
       setGrowthTime(getCurrentTimeStr());
+      // Start with the caregiver of the last entry (round 3 review, P2).
+      if (!loggedBy.trim() && latestGrowthRecord?.name) setLoggedBy(latestGrowthRecord.name);
     }
     setIsLogCardExpanded(true);
     window.requestAnimationFrame(() => {

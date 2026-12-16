@@ -5,6 +5,7 @@ import type { DailyRoutineBucket, NextFeedRecommendation } from '../../utils/car
 import type { SmoothedWeightPoint } from '../../utils/growthSmoothing';
 import { FITTED_VALUE_CARD_LABEL } from '../../utils/growthSmoothing';
 import { QuickLogRow, startQuickLog } from '../common/QuickLogButton';
+import { GrowthNowStrip } from '../views/growth/GrowthNowStrip';
 import { OverviewHubCards } from './OverviewHubCards';
 import { OverviewToday } from './OverviewToday';
 import { timelineDotScale } from '../../utils/timelineScale';
@@ -384,6 +385,8 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
 
       {/* QUICK LOG: the same forms as the + button */}
       <QuickLogRow kinds={['feed', 'diaper', 'sleep', 'latch']} onNavigate={p.onNavigateTab} />
+      {/* Coming up: next dose allowed and next vaccines (round 3 review, P6) */}
+      <GrowthNowStrip kinds={['medicine', 'immunisation']} onNavigate={p.onNavigateTab} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         {/* FEEDING: intake so far, last feed, today's feed strip */}

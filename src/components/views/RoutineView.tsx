@@ -40,6 +40,7 @@ import { MilkPrepReferenceModal } from '../modals/MilkPrepReferenceModal';
 import { StoolSelect } from '../common/StoolSelect';
 import { DiaperLoadControl } from '../common/DiaperLoadControl';
 import { FeedingMethodChips } from '../common/FeedingMethodSelect';
+import { TimeShortcuts } from '../common/TimeShortcuts';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { SleepCard } from './routine/SleepCard';
 import { MealsCard } from './routine/MealsCard';
@@ -47,7 +48,7 @@ import { MedicineCard } from './routine/MedicineCard';
 import { RoutineLogToggle, ROUTINE_LOG_OPENS, type RoutineLogKind } from './routine/RoutineLogToggle';
 import { GrowthNowStrip } from './growth/GrowthNowStrip';
 import { RoutineRecordsCard } from './routine/RoutineRecordsCard';
-import { requestQuickLog, useQuickLogIntent } from '../../lib/quickLogIntent';
+import { requestQuickLog, takeRepeatRequest, useQuickLogIntent } from '../../lib/quickLogIntent';
 import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
 import { MealFields, emptyMealDraft, mealDraftToPayload, type MealDraft } from './routine/MealFields';
 import { summariseMeals } from '../../utils/mealSummary';
@@ -674,7 +675,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setMealDraft(emptyMealDraft());
   };
 
-  const handleRetrieveLastRoutine = () => {
+  const handleRetrieveLastRoutine = (source: RoutineRecord | null = latestRoutineRecord) => {
+    const latestRoutineRecord = source;
     if (!latestRoutineRecord) return;
     setMealOn(false);
     setEditingRoutineId(null);
@@ -936,6 +938,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setMealDraft(emptyMealDraft());
     setRetrieveNotice(null);
     setRoutineError(null);
+    // Start with the caregiver of the last entry (round 3 review, P2).
+    if (!loggedBy.trim() && latestRoutineRecord?.name) setLoggedBy(latestRoutineRecord.name);
     setLogSheetMode(mode);
   };
 
@@ -979,9 +983,39 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     openLogSheet(part === 'meal' ? 'meal' : 'feed');
 
   // Quick log from any tab: Feed, Diaper or Meal opens this tab's log sheet.
-  useQuickLogIntent(['feed', 'diaper', 'meal'], (kind) =>
-    kind === 'diaper' ? openLogSheet('diaper') : openFeedSheet(kind === 'meal' && mealsOffered ? 'meal' : undefined)
-  );
+  useQuickLogIntent(['feed', 'diaper', 'meal'], (kind) => {
+    // Long press on a Feed or Diaper tile: the form opens filled in from the last entry (P3).
+    if (takeRepeatRequest() && (kind === 'feed' || kind === 'diaper')) {
+      // Records may still be loading when the tab opens: fill in once they arrive.
+      setRepeatKind(kind);
+      return;
+    }
+    if (kind === 'diaper') openLogSheet('diaper');
+    else openFeedSheet(kind === 'meal' && mealsOffered ? 'meal' : undefined);
+  });
+
+  const [repeatKind, setRepeatKind] = useState<'feed' | 'diaper' | null>(null);
+  useEffect(() => {
+    if (!repeatKind) return;
+    const last =
+      repeatKind === 'feed'
+        ? profileRoutineRecords.find(
+            (r) => r.emb_mL !== null || r.formula_mL !== null || r.feed_duration_min !== null
+          )
+        : profileRoutineRecords.find((r) => Boolean(r.diaper));
+    if (!last) {
+      if (profileRoutineRecords.length === 0) return; // wait for records to load
+      setRepeatKind(null);
+      openLogSheet(repeatKind);
+      return;
+    }
+    setRepeatKind(null);
+    openLogSheet(repeatKind);
+    handleRetrieveLastRoutine(last);
+    if (repeatKind === 'feed') clearDiaperFields();
+    else clearMilkFields();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [repeatKind, profileRoutineRecords]);
 
   // Big log buttons: medicine is not offered on pregnancy profiles.
   const quickLogKinds = QUICK_LOG_KINDS.filter((k) => k !== 'medicine' || activeProfile?.type !== 'fetal');
@@ -1395,6 +1429,12 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 />
               </label>
             </div>
+            <TimeShortcuts
+              onPick={(d, t) => {
+                setRoutineDate(d);
+                setRoutineTime(t);
+              }}
+            />
 
             <div>
               <div className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">Caregiver</div>

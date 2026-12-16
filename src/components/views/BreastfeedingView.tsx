@@ -87,6 +87,8 @@ import {
   getLocalNowTimeStr as getCurrentTimeStr,
   formatAgeFromBirthDate,
 } from '../../utils/ageCalculator';
+import { deleteWithUndo, useIsPendingDelete } from '../../lib/undoStore';
+import { TimeShortcuts } from '../common/TimeShortcuts';
 import { formatDateWords } from '../../utils/formatDate';
 
 /** Short chime + vibration for power pump step changes (silent if the browser blocks audio). */
@@ -1921,6 +1923,7 @@ export const BreastfeedingView: React.FC = () => {
 
   // Sessions and stash events in one newest-first list. "All" leaves out a batch stored from a
   // logged expression, since the expression row already shows it.
+  const isPendingDelete = useIsPendingDelete();
   const nursingRecords = useMemo<NursingRecord[]>(() => {
     const rows: NursingRecord[] = historySessions.map((s) => ({
       key: `s-${s.id}`,
@@ -1937,8 +1940,10 @@ export const BreastfeedingView: React.FC = () => {
         rows.push({ key: e.key, date: e.date, sortKey: `${e.date}T${e.time || '00:00'}`, type: 'stash', e });
       }
     }
-    return rows.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
-  }, [historySessions, stashEvents, sessionFilter]);
+    return rows
+      .filter((r) => r.type !== 'session' || !isPendingDelete(`nursing:${r.s.id}`))
+      .sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+  }, [historySessions, stashEvents, sessionFilter, isPendingDelete]);
 
 
 
@@ -2248,6 +2253,12 @@ export const BreastfeedingView: React.FC = () => {
                 />
               </label>
             </div>
+            <TimeShortcuts
+              onPick={(d, t) => {
+                setFormDate(d);
+                setFormTime(t);
+              }}
+            />
 
             <div>
               <div className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">Caregiver</div>
@@ -3943,7 +3954,13 @@ export const BreastfeedingView: React.FC = () => {
                   return (
                     <React.Fragment key={s.id}>
                     {dayHeader}
-                    <li className="px-4 py-2.5 flex items-center gap-3">
+                    <li
+                      onClick={(ev) => {
+                        if ((ev.target as HTMLElement).closest('button, a, input, [role="tooltip"]')) return;
+                        runWithEditAuth(() => loadSessionIntoForm(s));
+                      }}
+                      className="px-4 py-2.5 flex items-center gap-3 cursor-pointer hover:bg-stone-50/70 dark:hover:bg-stone-800/40"
+                    >
                       <span className="w-11 shrink-0 font-mono text-[0.8125rem] font-bold tabular-nums text-stone-900 dark:text-white">
                         {s.time ? s.time.slice(0, 5) : '–'}
                       </span>
@@ -3971,21 +3988,14 @@ export const BreastfeedingView: React.FC = () => {
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
-                        {confirmDeleteSessionId === s.id ? (
+                        {(
                           <button
                             type="button"
-                            onClick={() => {
-                              setConfirmDeleteSessionId(null);
-                              void deleteBreastfeedingSession(s.id);
-                            }}
-                            className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
-                          >
-                            Confirm
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteSessionId(s.id)}
+                            onClick={() =>
+                              deleteWithUndo(`nursing:${s.id}`, `${typeLabel.toLowerCase()} ${s.time ? s.time.slice(0, 5) : ''}`.trim(), () =>
+                                void deleteBreastfeedingSession(s.id)
+                              )
+                            }
                             className="p-2 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                             title="Delete session"
                             aria-label={`Delete ${typeLabel.toLowerCase()} session ${s.date} ${s.time || ''}`}
