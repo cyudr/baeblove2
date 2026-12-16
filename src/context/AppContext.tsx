@@ -215,24 +215,30 @@ interface AppContextType {
 
   completedMilestones: CompletedMilestone[];
   activeCompletedMilestones: CompletedMilestone[];
-  toggleMilestone: (milestoneId: string, notes?: string, photoUrl?: string, loggedBy?: string) => void;
+  /** Ticks or unticks a milestone; resolves with an error (and undoes the tick) when the database refused it. */
+  toggleMilestone: (milestoneId: string, notes?: string, photoUrl?: string, loggedBy?: string) => Promise<{ error?: string }>;
   addCustomMilestone: (milestone: {
     title: string;
     category: CompletedMilestone['customCategory'];
     dateAchieved: string;
     notes?: string;
     loggedBy?: string;
-  }) => void;
-  removeCompletedMilestone: (milestoneId: string) => void;
+  }) => Promise<{ error?: string }>;
+  /** Changes the date, caregiver or note of a ticked milestone. */
+  updateCompletedMilestone: (
+    milestoneId: string,
+    updates: Partial<Pick<CompletedMilestone, 'dateAchieved' | 'notes' | 'loggedBy'>>
+  ) => Promise<{ error?: string }>;
+  removeCompletedMilestone: (milestoneId: string) => Promise<{ error?: string }>;
 
   kickSessions: KickSession[];
   activeKickSessions: KickSession[];
-  addKickSession: (session: Omit<KickSession, 'id' | 'profileId'>) => void;
+  addKickSession: (session: Omit<KickSession, 'id' | 'profileId'>) => Promise<{ error?: string }>;
   deleteKickSession: (id: string) => void;
 
   loveNotes: LoveNote[];
   activeLoveNotes: LoveNote[];
-  addLoveNote: (note: Omit<LoveNote, 'id' | 'profileId'>) => void;
+  addLoveNote: (note: Omit<LoveNote, 'id' | 'profileId'>) => Promise<{ error?: string }>;
   deleteLoveNote: (id: string) => void;
 
   breastfeedingSessions: BreastfeedingSession[];
@@ -2461,47 +2467,64 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void deleteEntryById(makeFetalMeasurementEntryId(id));
   };
 
-  const toggleMilestone = (
+  const sameMilestone = (m: CompletedMilestone, profileId: string, milestoneId: string) =>
+    m.profileId === profileId && m.milestoneId === milestoneId;
+
+  /** Shows the change at once, saves it, and puts the old state back if the database refused it. */
+  const saveMilestone = async (next: CompletedMilestone, previous?: CompletedMilestone): Promise<{ error?: string }> => {
+    setCompletedMilestones((prev) => upsertMilestone(prev, next));
+    const result = await upsertEntry(
+      toMilestoneRow(next, getProfileNameById(next.profileId) ?? activeProfile?.name)
+    );
+    if (result.error) {
+      setCompletedMilestones((prev) =>
+        previous
+          ? upsertMilestone(prev, previous)
+          : prev.filter((m) => !sameMilestone(m, next.profileId, next.milestoneId))
+      );
+      return result;
+    }
+    return {};
+  };
+
+  const removeMilestone = async (profileId: string, milestoneId: string): Promise<{ error?: string }> => {
+    const existing = completedMilestones.find((m) => sameMilestone(m, profileId, milestoneId));
+    setCompletedMilestones((prev) => prev.filter((m) => !sameMilestone(m, profileId, milestoneId)));
+    const result = await deleteEntryById(makeMilestoneEntryId(profileId, milestoneId));
+    if (result.error) {
+      if (existing) setCompletedMilestones((prev) => upsertMilestone(prev, existing));
+      return result;
+    }
+    return {};
+  };
+
+  const toggleMilestone = async (
     milestoneId: string,
     notes?: string,
     photoUrl?: string,
     loggedBy?: string
-  ) => {
-    const exists = completedMilestones.find(
-      (m) => m.profileId === activeProfileId && m.milestoneId === milestoneId
-    );
-    if (exists) {
-      setCompletedMilestones((prev) =>
-        prev.filter((m) => !(m.profileId === activeProfileId && m.milestoneId === milestoneId))
-      );
-      void deleteEntryById(makeMilestoneEntryId(activeProfileId, milestoneId));
-    } else {
-      const todayStr = getLocalTodayDateStr();
-      const newMilestone: CompletedMilestone = {
-        milestoneId,
-        profileId: activeProfileId,
-        dateAchieved: todayStr,
-        notes,
-        photoUrl,
-        loggedBy: loggedBy?.trim() || undefined,
-      };
-      setCompletedMilestones((prev) => upsertMilestone(prev, newMilestone));
-      void upsertEntry(
-        toMilestoneRow(newMilestone, getProfileNameById(activeProfileId) ?? activeProfile?.name)
-      );
-    }
+  ): Promise<{ error?: string }> => {
+    const exists = completedMilestones.find((m) => sameMilestone(m, activeProfileId, milestoneId));
+    if (exists) return removeMilestone(activeProfileId, milestoneId);
+    return saveMilestone({
+      milestoneId,
+      profileId: activeProfileId,
+      dateAchieved: getLocalTodayDateStr(),
+      notes,
+      photoUrl,
+      loggedBy: loggedBy?.trim() || undefined,
+    });
   };
 
-  const addCustomMilestone = (milestone: {
+  const addCustomMilestone = async (milestone: {
     title: string;
     category: CompletedMilestone['customCategory'];
     dateAchieved: string;
     notes?: string;
     loggedBy?: string;
-  }) => {
-    const customId = `custom-${Date.now()}`;
-    const newMilestone: CompletedMilestone = {
-      milestoneId: customId,
+  }): Promise<{ error?: string }> =>
+    saveMilestone({
+      milestoneId: `custom-${Date.now()}`,
       profileId: activeProfileId,
       dateAchieved: milestone.dateAchieved,
       isCustom: true,
@@ -2509,30 +2532,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       customCategory: milestone.category,
       notes: milestone.notes,
       loggedBy: milestone.loggedBy?.trim() || undefined,
-    };
-    setCompletedMilestones((prev) => upsertMilestone(prev, newMilestone));
-    void upsertEntry(
-      toMilestoneRow(newMilestone, getProfileNameById(activeProfileId) ?? activeProfile?.name)
-    );
+    });
+
+  const updateCompletedMilestone = async (
+    milestoneId: string,
+    updates: Partial<Pick<CompletedMilestone, 'dateAchieved' | 'notes' | 'loggedBy'>>
+  ): Promise<{ error?: string }> => {
+    const existing = completedMilestones.find((m) => sameMilestone(m, activeProfileId, milestoneId));
+    if (!existing) return { error: 'This milestone is no longer ticked.' };
+    const next: CompletedMilestone = { ...existing, ...updates };
+    if (!next.dateAchieved) next.dateAchieved = existing.dateAchieved;
+    next.notes = next.notes?.trim() || undefined;
+    next.loggedBy = next.loggedBy?.trim() || undefined;
+    return saveMilestone(next, existing);
   };
 
-  const removeCompletedMilestone = (milestoneId: string) => {
-    setCompletedMilestones((prev) =>
-      prev.filter((m) => !(m.profileId === activeProfileId && m.milestoneId === milestoneId))
-    );
-    void deleteEntryById(makeMilestoneEntryId(activeProfileId, milestoneId));
-  };
+  const removeCompletedMilestone = (milestoneId: string) => removeMilestone(activeProfileId, milestoneId);
 
-  const addKickSession = (session: Omit<KickSession, 'id' | 'profileId'>) => {
+  const addKickSession = async (session: Omit<KickSession, 'id' | 'profileId'>): Promise<{ error?: string }> => {
     const newSession: KickSession = {
       ...session,
       id: `kick-${Date.now()}`,
       profileId: activeProfileId,
     };
     setKickSessions((prev) => upsertById(prev, newSession, true));
-    void upsertEntry(
+    const result = await upsertEntry(
       toKickSessionRow(newSession, getProfileNameById(activeProfileId) ?? activeProfile?.name)
     );
+    if (result.error) {
+      setKickSessions((prev) => prev.filter((k) => k.id !== newSession.id));
+      return result;
+    }
+    return {};
   };
 
   const deleteKickSession = (id: string) => {
@@ -2540,16 +2571,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void deleteEntryById(makeKickSessionEntryId(id));
   };
 
-  const addLoveNote = (note: Omit<LoveNote, 'id' | 'profileId'>) => {
+  const addLoveNote = async (note: Omit<LoveNote, 'id' | 'profileId'>): Promise<{ error?: string }> => {
     const newNote: LoveNote = {
       ...note,
       id: `note-${Date.now()}`,
       profileId: activeProfileId,
     };
     setLoveNotes((prev) => upsertById(prev, newNote, true));
-    void upsertEntry(
+    const result = await upsertEntry(
       toLoveNoteRow(newNote, getProfileNameById(activeProfileId) ?? activeProfile?.name)
     );
+    if (result.error) {
+      setLoveNotes((prev) => prev.filter((n) => n.id !== newNote.id));
+      return result;
+    }
+    return {};
   };
 
   const deleteLoveNote = (id: string) => {
@@ -3787,6 +3823,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeCompletedMilestones,
         toggleMilestone,
         addCustomMilestone,
+        updateCompletedMilestone,
         removeCompletedMilestone,
         kickSessions,
         activeKickSessions,

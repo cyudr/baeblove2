@@ -259,6 +259,17 @@ const ITEMS = {
 
 const I = ITEMS;
 
+/**
+ * Id a tick on a booklet item is saved under (`sg-<key>`, a completed_milestone row like the
+ * CDC ticks). The same skill sits in several screening windows, so one tick shows in each.
+ */
+export const SG_DEV_ITEM_ID = new Map<SgDevItem, string>(
+  Object.entries(ITEMS).map(([key, value]) => [value as SgDevItem, `sg-${key}`])
+);
+export const SG_DEV_ITEM_BY_ID = new Map<string, SgDevItem>(
+  Object.entries(ITEMS).map(([key, value]) => [`sg-${key}`, value as SgDevItem])
+);
+
 export const SG_SCREENING_WINDOWS: SgScreeningWindow[] = [
   {
     id: '4-8w',

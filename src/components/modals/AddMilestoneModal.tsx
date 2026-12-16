@@ -23,20 +23,29 @@ export const AddMilestoneModal: React.FC<AddMilestoneModalProps> = ({
   const [dateAchieved, setDateAchieved] = useState(getLocalTodayDateStr());
   const [loggedBy, setLoggedBy] = useState('');
   const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || saving) return;
 
-    addCustomMilestone({
+    setSaving(true);
+    setError(null);
+    const result = await addCustomMilestone({
       title: title.trim(),
       category,
       dateAchieved,
       notes: notes.trim() || undefined,
       loggedBy: loggedBy.trim() || undefined,
     });
+    setSaving(false);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
 
     confetti({
       particleCount: 50,
@@ -132,6 +141,12 @@ export const AddMilestoneModal: React.FC<AddMilestoneModalProps> = ({
             ></textarea>
           </div>
 
+          {error && (
+            <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-400">
+              Not saved to the database: {error}
+            </p>
+          )}
+
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-stone-100 dark:border-stone-800">
             <button
               type="button"
@@ -142,9 +157,10 @@ export const AddMilestoneModal: React.FC<AddMilestoneModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl shadow-xs transition-colors"
+              disabled={saving}
+              className="disabled:opacity-60 px-4 py-2 text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl shadow-xs transition-colors"
             >
-              Celebrate & Save
+              {saving ? 'Saving…' : 'Celebrate & Save'}
             </button>
           </div>
         </form>

@@ -8,7 +8,7 @@ import type {
   MilkStashItem,
   SleepRecord,
 } from '../types';
-import { CDC_MILESTONES, LEGACY_MILESTONES } from '../data/milestonesData';
+import { milestoneTitle } from './milestoneTitle';
 import { nextSgTouchpoint } from '../data/sgChildHealthBooklet';
 import { getProfileAgeDays, getStageStops, stopIndexForAge } from './stageTimeline';
 import { getSleepSpans } from './sleepSummary';
@@ -133,10 +133,9 @@ export function buildGeminiExtraSections(input: GeminiExtraInput): string[] {
   if (milestones.length === 0) {
     lines.push('No milestones ticked.');
   } else {
-    const titles = new Map([...CDC_MILESTONES, ...LEGACY_MILESTONES].map((m) => [m.id, m.title] as const));
     const sorted = [...milestones].sort((a, b) => (b.dateAchieved ?? '').localeCompare(a.dateAchieved ?? ''));
     for (const m of sorted.slice(0, limits.maxMilestones)) {
-      lines.push(`- ${m.dateAchieved}: ${m.customTitle || titles.get(m.milestoneId) || m.milestoneId}`);
+      lines.push(`- ${m.dateAchieved}: ${milestoneTitle(m) || m.milestoneId}`);
     }
   }
 
