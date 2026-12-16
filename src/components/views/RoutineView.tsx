@@ -42,6 +42,7 @@ import { DiaperLoadControl } from '../common/DiaperLoadControl';
 import { FeedingMethodChips } from '../common/FeedingMethodSelect';
 import { TimeShortcuts } from '../common/TimeShortcuts';
 import { CaregiverChips } from '../common/CaregiverChips';
+import { SliderNumberField, feedAmountRange } from '../common/SliderNumberField';
 import { SleepCard } from './routine/SleepCard';
 import { MealsCard } from './routine/MealsCard';
 import { MedicineCard } from './routine/MedicineCard';
@@ -80,7 +81,6 @@ import {
   Clock,
   AlarmClock,
   Beaker,
-  Minus,
 } from 'lucide-react';
 import {
   getLocalTodayDateStr as getCurrentDateStr,
@@ -99,11 +99,6 @@ type LogSheetMode = 'feed' | 'diaper' | 'both' | 'meal';
 const QUICK_LOG_KINDS: DataKind[] = ['feed', 'diaper', 'sleep', 'medicine'];
 
 /** Adds `delta` mL to a numeric text field, never below 0 (empty when it reaches 0). */
-function stepMl(value: string, delta: number): string {
-  const current = parseInt(value, 10);
-  const next = Math.max(0, (Number.isFinite(current) ? current : 0) + delta);
-  return next > 0 ? String(next) : '';
-}
 
 
 /** One-line summary of a routine row, e.g. "40 EBM + 60 formula = 100 mL". */
@@ -1443,47 +1438,24 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
             {(logSheetMode === 'feed' || logSheetMode === 'both') && (
               <div className="space-y-2.5">
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      { key: 'ebm', label: 'EBM', value: ebmMl, set: setEbmMl, color: 'text-emerald-700 dark:text-emerald-400' },
-                      { key: 'formula', label: 'Formula', value: formulaMl, set: setFormulaMl, color: 'text-amber-700 dark:text-amber-400' },
-                    ] as const
-                  ).map((f) => (
-                    <div key={f.key} className="min-w-0">
-                      <div className={`text-[0.6875rem] font-bold mb-1 ${f.color}`}>{f.label} (mL)</div>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => f.set(stepMl(f.value, -APP_CONFIG.feeding.quickStepMl))}
-                          aria-label={`Less ${f.label}`}
-                          className="w-10 h-11 shrink-0 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
-                        >
-                          <Minus className="w-4 h-4" />
-                        </button>
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min="0"
-                          step="1"
-                          value={f.value}
-                          onChange={(e) => f.set(e.target.value)}
-                          placeholder="0"
-                          aria-label={`${f.label} mL`}
-                          className="flex-1 min-w-0 w-full h-11 px-1 text-center text-lg font-bold font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => f.set(stepMl(f.value, APP_CONFIG.feeding.quickStepMl))}
-                          aria-label={`More ${f.label}`}
-                          className="w-10 h-11 shrink-0 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
-                        >
-                          <Plus className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                {(
+                  [
+                    { key: 'ebm', label: 'EBM', value: ebmMl, set: setEbmMl, text: 'text-emerald-700 dark:text-emerald-400', accent: 'accent-emerald-600' },
+                    { key: 'formula', label: 'Formula', value: formulaMl, set: setFormulaMl, text: 'text-amber-700 dark:text-amber-400', accent: 'accent-amber-600' },
+                  ] as const
+                ).map((f) => (
+                  <SliderNumberField
+                    key={f.key}
+                    label={f.label}
+                    unit="mL"
+                    value={f.value}
+                    onChange={f.set}
+                    range={feedAmountRange(routineInsights.recommendedFeedMl)}
+                    labelClassName={f.text}
+                    accentClassName={f.accent}
+                    emptyIsZero
+                  />
+                ))}
                 {editingRoutineId === null && feedableStash.length > 0 && (
                   <div>
                     <div className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">

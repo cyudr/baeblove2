@@ -381,10 +381,22 @@ export const APP_CONFIG = {
      */
     sessionMergeGapMin: 30,
 
-    /** Step (mL) of the −/+ buttons for EBM and Formula in the Routine log sheet. */
     /** How many ready stash bags (thawed, fridge, room) the Routine feed form offers. */
     stashChoicesInFeedForm: 4,
+    /** Step (mL) of the −/+ buttons for EBM and Formula in the Routine log sheet. */
     quickStepMl: 10,
+
+    /**
+     * EBM and Formula sliders in the feed form. The slider runs from 0 to the larger of
+     * defaultMaxMl and recommendedFactor × the recommended feed (capped at upperMaxMl), and
+     * grows to fit a larger typed amount. Typing with the keyboard accepts any amount.
+     */
+    amountSlider: {
+      stepMl: 5,
+      defaultMaxMl: 200,
+      recommendedFactor: 1.5,
+      upperMaxMl: 400,
+    },
 
     /** Next-feed timing recommendation & rhythm-blending model parameters. */
     nextFeedPrediction: {
@@ -810,6 +822,29 @@ export const APP_CONFIG = {
   // ==========================================================================
   // 8. CHARTS, ZOOM & TREND SPANS
   // ==========================================================================
+  /**
+   * Sliders in the Growth weight log form (keyboard entry stays: tap the number). With an
+   * earlier record the slider is centred on it, ± halfRange; without one it spans min to max.
+   */
+  growthLogSliders: {
+    /** Daily weigh-in on the Growth tab (home scale, 5 g steps). */
+    daily: {
+      weightKg: { min: 1.5, max: 20, step: 0.005, halfRange: 0.5 },
+    },
+    metric: {
+      weightKg: { min: 1.5, max: 20, step: 0.01, halfRange: 1 },
+      lengthCm: { min: 40, max: 110, step: 0.1, halfRange: 5 },
+      headCm: { min: 28, max: 55, step: 0.1, halfRange: 3 },
+    },
+    imperial: {
+      weightLb: { min: 3, max: 44, step: 1, halfRange: 3 },
+      weightOz: { min: 0, max: 15.9, step: 0.1 },
+      lengthIn: { min: 16, max: 44, step: 0.1, halfRange: 2 },
+      headIn: { min: 11, max: 22, step: 0.1, halfRange: 1.2 },
+    },
+    temperatureC: { min: 35, max: 41, step: 0.1 },
+  },
+
   charts: {
     /** Maximum baby growth chart age domain in months (0–36 months WHO curve). */
     growthDomainMaxMonths: 36,

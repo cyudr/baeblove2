@@ -68,6 +68,7 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import { CaregiverChips } from '../common/CaregiverChips';
+import { SliderNumberField } from '../common/SliderNumberField';
 import { formatPercentile } from '../../utils/formatNumber';
 
 /** Kinds in the Growth Records toggle; several can be picked at once. */
@@ -280,6 +281,18 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   }, [growthRecords, activeProfile]);
 
   const latestGrowthRecord = profileGrowthRecords[0] ?? null;
+
+  // Latest daily weight and length, to centre the log sliders.
+  const lastDaily = useMemo(() => {
+    const pick = (f: (g: GrowthRecord) => number | null) => {
+      for (const g of profileGrowthRecords) {
+        const v = f(g);
+        if (typeof v === 'number' && Number.isFinite(v) && v > 0) return v;
+      }
+      return null;
+    };
+    return { weight: pick((g) => g.daily_weight), length: pick((g) => g.daily_length) };
+  }, [profileGrowthRecords]);
 
   const availableLoggers = useMemo(() => {
     const set = new Set<string>();
@@ -903,42 +916,32 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
             <CaregiverChips value={loggedBy} onChange={setLoggedBy} />
           </div>
 
-          <div className="min-w-0">
-            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-              Weight (kg)
-            </label>
-            <input
-              type="number"
-              step="0.001"
-              min="0"
+          {/* Sliders centred on the last record; tap the number to type (Dec 2026). */}
+          <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-2">
+            <SliderNumberField
+              label="Weight"
+              unit="kg"
               value={dailyWeight}
-              onChange={(e) => setDailyWeight(e.target.value)}
-              placeholder="e.g. 6.455"
-              className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-amber-500"
+              onChange={setDailyWeight}
+              range={{ ...APP_CONFIG.growthLogSliders.daily.weightKg, centre: lastDaily.weight }}
+              accentClassName="accent-amber-600"
             />
           </div>
 
-          <div className="min-w-0">
-            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-              Length (cm)
-            </label>
-            <input
-              type="number"
-              step="0.1"
-              min="0"
+          <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-2">
+            <SliderNumberField
+              label="Length"
+              unit="cm"
               value={dailyLength}
-              onChange={(e) => setDailyLength(e.target.value)}
-              placeholder="e.g. 62.5"
-              className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-amber-500"
+              onChange={setDailyLength}
+              range={{ ...APP_CONFIG.growthLogSliders.metric.lengthCm, centre: lastDaily.length }}
+              accentClassName="accent-amber-600"
             />
           </div>
 
-          <div className="min-w-0">
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
-                Temperature (°C)
-              </label>
-              {liveTempPreview && (
+          <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-2">
+            {liveTempPreview && (
+              <div className="flex justify-end mb-1">
                 <span
                   className={`text-[0.625rem] font-bold px-1.5 py-0.2 rounded-full border ${tempBadgeClasses(
                     liveTempPreview.severity
@@ -946,17 +949,15 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 >
                   {liveTempPreview.label}
                 </span>
-              )}
-            </div>
-            <input
-              type="number"
-              step="0.1"
-              min="30"
-              max="45"
+              </div>
+            )}
+            <SliderNumberField
+              label="Temperature"
+              unit="°C"
               value={temperature}
-              onChange={(e) => setTemperature(e.target.value)}
-              placeholder="e.g. 36.8"
-              className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-amber-500"
+              onChange={setTemperature}
+              range={APP_CONFIG.growthLogSliders.temperatureC}
+              accentClassName="accent-amber-600"
             />
           </div>
         </div>
