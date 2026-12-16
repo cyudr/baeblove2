@@ -121,11 +121,14 @@ interface AggregatedBreastfeedingBucket {
 interface BreastfeedingTrendChartsProps {
   sessions: BreastfeedingSession[];
   schedule: BreastfeedingScheduleSettings;
+  /** Stash view (milk stored and used), shown as a third tab of the Rhythms card. */
+  stashSlot?: React.ReactNode;
 }
 
 export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> = ({
   sessions,
   schedule,
+  stashSlot,
 }) => {
   const bfChartCfg = APP_CONFIG.charts.responsive.breastfeeding;
   const bfSpanDefaults = APP_CONFIG.breastfeeding.defaultChartSpans;
@@ -139,7 +142,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
   const [focusedDate, setFocusedDate] = useState<string>(todayStr);
 
   // Which metric the single Rhythms card shows
-  const [metric, setMetric] = useState<'volume' | 'duration'>('volume');
+  const [metric, setMetric] = useState<'volume' | 'duration' | 'stash'>('volume');
 
   // Shared chart controls
   const [volGranularity, setVolGranularity] = useState<RoutineChartGranularity>('daily');
@@ -650,12 +653,13 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
       <div
         role="group"
         aria-label="Trend metric"
-        className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-stone-100 dark:bg-stone-800"
+        className={`grid ${stashSlot ? 'grid-cols-3' : 'grid-cols-2'} gap-1 p-1 rounded-2xl bg-stone-100 dark:bg-stone-800`}
       >
         {(
           [
             { key: 'volume', label: 'Volume' },
             { key: 'duration', label: 'Duration' },
+            ...(stashSlot ? [{ key: 'stash', label: 'Stash' } as const] : []),
           ] as const
         ).map((m) => (
           <button
@@ -673,6 +677,8 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
           </button>
         ))}
       </div>
+      {metric === 'stash' && stashSlot}
+      <div className={metric === 'stash' ? 'hidden' : 'space-y-3'}>
       {renderSpanControls(
         volGranularity,
         setVolGranularity,
@@ -1155,6 +1161,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
               </div>
             )}
           </div>
+      </div>
     </div>
   );
 };
