@@ -19,6 +19,7 @@ import type {
   MilkFreshnessConfig,
   MealRecord,
   MilkStashItem,
+  MedicineCourse,
   NoteRecord,
   NursingRecord,
   RoutineRecord,
@@ -48,6 +49,7 @@ export interface ProfileBackupDataset {
   loveNotes: LoveNote[];
   breastfeedingSessions: BreastfeedingSession[];
   milkStashItems: MilkStashItem[];
+  medicineCourses?: MedicineCourse[];
   breastfeedingSchedule: BreastfeedingScheduleSettings;
   milkFreshnessConfig: MilkFreshnessConfig;
   formulaSettings: FormulaSettings;
@@ -601,6 +603,54 @@ export async function exportProfileBackupZip(
         movementHistoryJson: item.movementHistory?.length
           ? JSON.stringify(item.movementHistory)
           : null,
+      }))
+    );
+  }
+
+  // 9b. medicine_courses (from public.entries)
+  const scopedCourses = (dataset.medicineCourses ?? [])
+    .filter((c) => c.profileId === profile.id)
+    .sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''));
+  if (scopedCourses.length > 0) {
+    addTableSpreadsheet(
+      'medicine_courses.xlsx',
+      'public.entries (medicine_course)',
+      'medicine_courses',
+      [
+        'id',
+        'profileId',
+        'medicine',
+        'dose',
+        'doseUnit',
+        'timesPerDay',
+        'times',
+        'intervalHours',
+        'asNeeded',
+        'feedTiming',
+        'startDate',
+        'endDate',
+        'stoppedAt',
+        'loggedBy',
+        'remark',
+        'createdAt',
+      ],
+      scopedCourses.map((c) => ({
+        id: c.id,
+        profileId: c.profileId,
+        medicine: c.medicine,
+        dose: c.dose ?? null,
+        doseUnit: c.doseUnit ?? null,
+        timesPerDay: c.timesPerDay,
+        times: c.times?.length ? c.times.join(' ') : null,
+        intervalHours: c.intervalHours ?? null,
+        asNeeded: c.asNeeded ?? false,
+        feedTiming: c.feedTiming,
+        startDate: c.startDate,
+        endDate: c.endDate ?? null,
+        stoppedAt: c.stoppedAt ?? null,
+        loggedBy: c.loggedBy ?? null,
+        remark: c.remark ?? null,
+        createdAt: c.createdAt ?? null,
       }))
     );
   }

@@ -34,6 +34,7 @@ import {
   MilkStorageLocation,
   BreastComfortLevel,
   MilkStashItem,
+  MedicineCourse,
   BreastfeedingScheduleSettings,
   MilkFreshnessConfig,
   DisplayZoomSettings,
@@ -127,6 +128,7 @@ import {
   toLoveNoteRow,
   toBreastfeedingSessionRow,
   toMilkStashItemRow,
+  toMedicineCourseRow,
   toSettingRow,
   makeBabyMeasurementEntryId,
   makeFetalMeasurementEntryId,
@@ -135,6 +137,7 @@ import {
   makeLoveNoteEntryId,
   makeBreastfeedingSessionEntryId,
   makeMilkStashItemEntryId,
+  makeMedicineCourseEntryId,
 } from '../lib/entriesStorage';
 
 export function getSystemOrTimeTheme(): ThemeMode {
@@ -262,6 +265,15 @@ interface AppContextType {
     updates: Partial<MilkStashItem>
   ) => Promise<{ error?: string }>;
   deleteMilkStashItem: (id: string) => Promise<{ error?: string }>;
+
+  /** Registered medicine courses, all profiles (entries rows, entry_type 'medicine_course'). */
+  medicineCourses: MedicineCourse[];
+  /** Courses of the active profile, newest start first. */
+  activeMedicineCourses: MedicineCourse[];
+  saveMedicineCourse: (
+    course: Omit<MedicineCourse, 'id' | 'profileId'> & { id?: string }
+  ) => Promise<{ course?: MedicineCourse; error?: string }>;
+  deleteMedicineCourse: (id: string) => Promise<{ error?: string }>;
 
   /** Caregiver chips on every log form; edited in Settings, Family. */
   caregivers: string[];
@@ -439,6 +451,7 @@ function buildEntryRows(data: {
   loveNotes: LoveNote[];
   breastfeedingSessions: BreastfeedingSession[];
   milkStashItems: MilkStashItem[];
+  medicineCourses: MedicineCourse[];
   unitSystem: UnitSystem;
   formulaSettings: FormulaSettings;
   breastfeedingSchedule: BreastfeedingScheduleSettings;
@@ -465,6 +478,7 @@ function buildEntryRows(data: {
     ...data.milkStashItems.map((item) =>
       toMilkStashItemRow(item, profileNameById.get(item.profileId))
     ),
+    ...data.medicineCourses.map((c) => toMedicineCourseRow(c, profileNameById.get(c.profileId))),
     toSettingRow('units', data.unitSystem),
     toSettingRow('formula_settings', data.formulaSettings),
     toSettingRow('breastfeeding_schedule', data.breastfeedingSchedule),
@@ -789,6 +803,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [loveNotes, setLoveNotes] = useState<LoveNote[]>([]);
   const [breastfeedingSessions, setBreastfeedingSessions] = useState<BreastfeedingSession[]>([]);
   const [milkStashItems, setMilkStashItems] = useState<MilkStashItem[]>([]);
+  const [medicineCourses, setMedicineCourses] = useState<MedicineCourse[]>([]);
   const [growthRecords, setGrowthRecords] = useState<GrowthRecord[]>([]);
   const [routineRecords, setRoutineRecords] = useState<RoutineRecord[]>([]);
   const [noteRecords, setNoteRecords] = useState<NoteRecord[]>([]);
@@ -1183,6 +1198,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         break;
       }
+      case 'medicine_course': {
+        const course = row.payload as MedicineCourse;
+        if (course?.id) {
+          setMedicineCourses((prev) => upsertById(prev, course, true));
+        }
+        break;
+      }
       case 'setting': {
         const setting = row.payload as SettingPayload | undefined;
         if (!setting) break;
@@ -1283,6 +1305,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setMilkStashItems((prev) => prev.filter((item) => item.id !== parsed.itemId));
         break;
       }
+      case 'medicine_course': {
+        setMedicineCourses((prev) => prev.filter((c) => c.id !== parsed.itemId));
+        break;
+      }
       case 'setting':
         break;
     }
@@ -1306,6 +1332,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const loadedLoveNotes: LoveNote[] = [];
         const loadedBreastfeedingSessions: BreastfeedingSession[] = [];
         const loadedMilkStashItems: MilkStashItem[] = [];
+        const loadedMedicineCourses: MedicineCourse[] = [];
         let loadedUnits: UnitSystem | null = null;
         let loadedFormulaSettings: FormulaSettings | null = null;
         let loadedBreastfeedingSchedule: BreastfeedingScheduleSettings | null = null;
@@ -1337,6 +1364,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               break;
             case 'milk_stash_item':
               if (row.payload) loadedMilkStashItems.push(row.payload as MilkStashItem);
+              break;
+            case 'medicine_course':
+              if (row.payload) loadedMedicineCourses.push(row.payload as MedicineCourse);
               break;
             case 'setting': {
               const setting = row.payload as SettingPayload | undefined;
@@ -1401,6 +1431,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setLoveNotes(loadedLoveNotes.reverse());
         setBreastfeedingSessions(loadedBreastfeedingSessions.reverse());
         setMilkStashItems(loadedMilkStashItems.reverse());
+        setMedicineCourses(loadedMedicineCourses.reverse());
         if (loadedUnits && !hasLocalUnitPrefRef.current) setUnitSystemState(loadedUnits);
         if (loadedFormulaSettings) setFormulaSettings(loadedFormulaSettings);
         if (loadedBreastfeedingSchedule) setBreastfeedingSchedule(loadedBreastfeedingSchedule);
@@ -2056,6 +2087,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return aKey.localeCompare(bKey); // FIFO: oldest first
     });
 
+  const activeMedicineCourses = medicineCourses
+    .filter((c) => c.profileId === resolvedProfileId)
+    .sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''));
+
   const setUnitSystem = (system: UnitSystem) => {
     hasLocalUnitPrefRef.current = true;
     setUnitSystemState(system);
@@ -2239,6 +2274,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setLoveNotes((prev) => prev.filter((n) => n.profileId !== id));
     setBreastfeedingSessions((prev) => prev.filter((s) => s.profileId !== id));
     setMilkStashItems((prev) => prev.filter((item) => item.profileId !== id));
+    setMedicineCourses((prev) => prev.filter((c) => c.profileId !== id));
 
     void deleteEntriesByProfileId(id).then(() => {
       if (activeProfileId === id) {
@@ -2706,6 +2742,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return deleteEntryById(makeMilkStashItemEntryId(id));
   };
 
+  /** Adds a course, or replaces the one with the same id. */
+  const saveMedicineCourse = async (
+    course: Omit<MedicineCourse, 'id' | 'profileId'> & { id?: string }
+  ): Promise<{ course?: MedicineCourse; error?: string }> => {
+    const existing = course.id ? medicineCourses.find((c) => c.id === course.id) : undefined;
+    const targetProfileId = existing?.profileId || resolvedProfileId || activeProfileId;
+    if (!targetProfileId) return { error: 'Select or create a profile first.' };
+    const next: MedicineCourse = {
+      ...course,
+      id: existing?.id ?? `course-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      profileId: targetProfileId,
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
+    };
+    const result = await upsertEntry(
+      toMedicineCourseRow(next, getProfileNameById(targetProfileId) ?? activeProfile?.name)
+    );
+    if (result.error) return { error: result.error };
+    setMedicineCourses((prev) => upsertById(prev, next, true));
+    return { course: next };
+  };
+
+  const deleteMedicineCourse = async (id: string): Promise<{ error?: string }> => {
+    const result = await deleteEntryById(makeMedicineCourseEntryId(id));
+    if (!result.error) setMedicineCourses((prev) => prev.filter((c) => c.id !== id));
+    return result;
+  };
+
   const updateCaregivers = (names: string[]) => {
     const next = normalizeCaregiverList(names);
     if (!next) return;
@@ -2795,6 +2858,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const loadedLoveNotes: LoveNote[] = [];
         const loadedBreastfeedingSessions: BreastfeedingSession[] = [];
         const loadedMilkStashItems: MilkStashItem[] = [];
+        const loadedMedicineCourses: MedicineCourse[] = [];
         let loadedUnits: UnitSystem | null = null;
         let loadedFormulaSettings: FormulaSettings | null = null;
         let loadedBreastfeedingSchedule: BreastfeedingScheduleSettings | null = null;
@@ -2826,6 +2890,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               break;
             case 'milk_stash_item':
               if (row.payload) loadedMilkStashItems.push(row.payload as MilkStashItem);
+              break;
+            case 'medicine_course':
+              if (row.payload) loadedMedicineCourses.push(row.payload as MedicineCourse);
               break;
             case 'setting': {
               const setting = row.payload as SettingPayload | undefined;
@@ -2870,6 +2937,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setLoveNotes(loadedLoveNotes.reverse());
         setBreastfeedingSessions(loadedBreastfeedingSessions.reverse());
         setMilkStashItems(loadedMilkStashItems.reverse());
+        setMedicineCourses(loadedMedicineCourses.reverse());
 
         if (loadedUnits && !hasLocalUnitPrefRef.current) setUnitSystemState(loadedUnits);
         if (loadedFormulaSettings) setFormulaSettings(loadedFormulaSettings);
@@ -3694,6 +3762,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       milkFormulaRecords,
       songPlayerSettings,
       milkStashItems,
+      medicineCourses,
       breastfeedingSchedule,
       milkFreshnessConfig,
       growthRecords,
@@ -3725,6 +3794,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ? data.breastfeedingSessions
         : breastfeedingSessions;
       const nextStash = Array.isArray(data.milkStashItems) ? data.milkStashItems : milkStashItems;
+      const nextCourses = Array.isArray(data.medicineCourses) ? data.medicineCourses : medicineCourses;
       const nextSchedule: BreastfeedingScheduleSettings =
         data.breastfeedingSchedule && typeof data.breastfeedingSchedule === 'object'
           ? { ...APP_CONFIG.breastfeeding.defaultSchedule, ...data.breastfeedingSchedule }
@@ -3747,6 +3817,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setLoveNotes(nextNotes);
       setBreastfeedingSessions(nextBfSessions);
       setMilkStashItems(nextStash);
+      setMedicineCourses(nextCourses);
       setBreastfeedingSchedule(nextSchedule);
       setMilkFreshnessConfig(nextFreshnessConfig);
       setUnitSystemState(nextUnits);
@@ -3761,6 +3832,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loveNotes: nextNotes,
         breastfeedingSessions: nextBfSessions,
         milkStashItems: nextStash,
+        medicineCourses: nextCourses,
         unitSystem: nextUnits,
         formulaSettings,
         breastfeedingSchedule: nextSchedule,
@@ -3843,6 +3915,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addMilkStashItem,
         updateMilkStashItem,
         deleteMilkStashItem,
+        medicineCourses,
+        activeMedicineCourses,
+        saveMedicineCourse,
+        deleteMedicineCourse,
         caregivers,
         updateCaregivers,
         breastfeedingSchedule,

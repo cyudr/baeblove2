@@ -692,6 +692,39 @@ export interface HealthRecord {
   remark: string | null;
 }
 
+/** When a course's dose is given relative to a feed. 'none' = not tied to feeds. */
+export type MedicineFeedTiming = 'none' | 'before' | 'with' | 'after';
+
+/**
+ * A registered medicine course for one child (row in `entries`, entry_type 'medicine_course').
+ * Everything is what the parent enters from the label or the doctor; BaeLove suggests nothing.
+ * Doses given are still logged as `health` rows (kind 'medicine') with the same medicine name.
+ */
+export interface MedicineCourse {
+  id: string;
+  profileId: string;
+  medicine: string;
+  dose?: number | null;
+  doseUnit?: string | null;
+  /** Doses per day (1-12). Ignored when `asNeeded`. */
+  timesPerDay: number;
+  /** Planned clock times (HH:MM), optional. */
+  times?: string[];
+  /** Hours to wait between doses, optional; copied to each logged dose. */
+  intervalHours?: number | null;
+  /** Only when needed (no daily count). */
+  asNeeded?: boolean;
+  feedTiming: MedicineFeedTiming;
+  startDate: string; // YYYY-MM-DD
+  /** Last day of the course (inclusive); empty = until stopped. */
+  endDate?: string | null;
+  /** Set when the parent stops the course early. */
+  stoppedAt?: string | null;
+  remark?: string | null;
+  loggedBy?: string | null;
+  createdAt?: string;
+}
+
 /** Row of `public.meals`: solids from about 6 months. */
 export interface MealRecord {
   id: number;

@@ -1,0 +1,127 @@
+import { APP_CONFIG } from '../appConfig';
+import type { HealthRecord, MedicineCourse } from '../types';
+
+/**
+ * Medicine courses: what is due today, worked out only from what the parent entered
+ * (doses per day, planned times, waiting time). BaeLove never suggests a dose or a schedule.
+ */
+
+const HOUR = 3_600_000;
+const pad = (n: number) => String(n).padStart(2, '0');
+export const toDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const toTimeStr = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+function parseLocal(date: string | null | undefined, time: string | null | undefined): number | null {
+  if (!date) return null;
+  const ms = new Date(`${date}T${(time ?? '00:00').slice(0, 5) || '00:00'}`).getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
+export const sameMedicine = (a: string | null | undefined, b: string | null | undefined) =>
+  (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+
+export function addDays(date: string, days: number): string {
+  const d = new Date(`${date}T12:00`);
+  d.setDate(d.getDate() + days);
+  return toDateStr(d);
+}
+
+/** Whole days from `a` to `b` (dates as YYYY-MM-DD). */
+export function daysBetween(a: string, b: string): number {
+  return Math.round((new Date(`${b}T12:00`).getTime() - new Date(`${a}T12:00`).getTime()) / (24 * HOUR));
+}
+
+/** The course runs on `date` (started, not past its end day, not stopped). */
+export function isCourseOnDay(c: MedicineCourse, date: string): boolean {
+  if (!c.startDate || date < c.startDate) return false;
+  if (c.endDate && date > c.endDate) return false;
+  if (c.stoppedAt && date >= c.stoppedAt.slice(0, 10)) return false;
+  return true;
+}
+
+/** The course has finished or was stopped before `date`. */
+export function isCourseEnded(c: MedicineCourse, date: string): boolean {
+  if (c.stoppedAt && date >= c.stoppedAt.slice(0, 10)) return true;
+  return Boolean(c.endDate && date > c.endDate);
+}
+
+export function formatCourseDose(c: Pick<MedicineCourse, 'dose' | 'doseUnit'>): string {
+  if (c.dose === null || c.dose === undefined) return '';
+  const unit = c.dose === 1 && c.doseUnit === 'drops' ? 'drop' : c.doseUnit ?? '';
+  return `${c.dose} ${unit}`.trim();
+}
+
+/** "2 times a day at 08:00 and 20:00", "Only when needed", "Every 6 hours" style line. */
+export function describeSchedule(c: MedicineCourse): string {
+  let text = c.asNeeded ? 'Only when needed' : c.timesPerDay === 1 ? 'Once a day' : `${c.timesPerDay} times a day`;
+  const times = (c.times ?? []).filter(Boolean);
+  if (!c.asNeeded && times.length) text += ` at ${times.join(', ')}`;
+  if (c.intervalHours) text += `, at least ${c.intervalHours} hours apart`;
+  return text;
+}
+
+/** "Day 3 of 7", "Day 3", or "Starts Monday 18 December". */
+export function describeCourseDay(c: MedicineCourse, today: string): string {
+  if (today < c.startDate) {
+    return `Starts ${new Date(`${c.startDate}T12:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}`;
+  }
+  const day = daysBetween(c.startDate, today) + 1;
+  if (c.endDate) return `Day ${day} of ${daysBetween(c.startDate, c.endDate) + 1}`;
+  return `Day ${day}`;
+}
+
+export interface CourseDayStatus {
+  /** Doses of this medicine logged on the day. */
+  given: number;
+  /** Doses planned for the day; null for "only when needed". */
+  planned: number | null;
+  remaining: number | null;
+  /** Planned time of the next dose today (HH:MM), when times were entered. */
+  nextPlanned: string | null;
+  /** Earliest time the next dose is allowed (last dose + waiting time). */
+  nextAllowedMs: number | null;
+  lastMs: number | null;
+}
+
+/** Status of a course on the day of `atMs`, counting the doses logged that day up to `atMs`. */
+export function courseStatus(c: MedicineCourse, doses: HealthRecord[], atMs: number): CourseDayStatus {
+  const day = toDateStr(new Date(atMs));
+  const mine = doses
+    .filter((r) => (r.kind ?? 'medicine') === 'medicine' && sameMedicine(r.medicine, c.medicine))
+    .map((r) => ({ r, ms: parseLocal(r.date, r.time) }))
+    .filter((d): d is { r: HealthRecord; ms: number } => d.ms !== null && d.ms <= atMs + 5 * 60_000)
+    .sort((a, b) => b.ms - a.ms);
+  const given = mine.filter((d) => d.r.date === day).length;
+  const planned = c.asNeeded ? null : Math.max(1, c.timesPerDay || 1);
+  const remaining = planned === null ? null : Math.max(0, planned - given);
+  const times = (c.times ?? []).filter(Boolean).sort();
+  const nextPlanned = remaining ? times[given] ?? null : null;
+  const lastMs = mine[0]?.ms ?? null;
+  const nextAllowedMs = lastMs !== null && c.intervalHours ? lastMs + c.intervalHours * HOUR : null;
+  return { given, planned, remaining, nextPlanned, nextAllowedMs, lastMs };
+}
+
+/**
+ * A dose of this course is due at `atMs`: doses are left today, the waiting time has passed,
+ * and the next planned time (if any) is no more than `dueAheadMinutes` away.
+ */
+export function isCourseDueAt(c: MedicineCourse, s: CourseDayStatus, atMs: number): boolean {
+  if (c.asNeeded || !s.remaining) return false;
+  if (s.nextAllowedMs !== null && s.nextAllowedMs > atMs + 5 * 60_000) return false;
+  if (s.nextPlanned) {
+    const plannedMs = parseLocal(toDateStr(new Date(atMs)), s.nextPlanned);
+    if (plannedMs !== null && plannedMs > atMs + APP_CONFIG.medicine.courses.dueAheadMinutes * 60_000) return false;
+  }
+  return true;
+}
+
+/** Fields a dose logged from this course starts with. */
+export function doseFromCourse(c: MedicineCourse) {
+  return {
+    medicine: c.medicine,
+    dose: c.dose !== null && c.dose !== undefined ? String(c.dose) : '',
+    unit: c.doseUnit ?? APP_CONFIG.medicine.doseUnits[0],
+    interval: c.intervalHours ? String(c.intervalHours) : '',
+    remark: c.remark ?? '',
+  };
+}

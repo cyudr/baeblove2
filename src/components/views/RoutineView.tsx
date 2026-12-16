@@ -56,6 +56,7 @@ import { summariseMeals } from '../../utils/mealSummary';
 import { DayRhythm, MealsTrend, MedicineTrend, SleepTrend } from './routine/RhythmViews';
 import { readTimer } from '../../lib/sleepTimerStore';
 import { FEEDING_STAGES, useFeedingStage, type FeedPart } from '../../lib/feedingStage';
+import { FeedCourseDoses, useFeedCourseDoses } from './routine/FeedCourseDoses';
 import { FeedingStagePicker } from '../common/FeedingStagePicker';
 import { FeedPartSwitch } from '../common/FeedPartSwitch';
 import { RoutineSummaryAndChartsGrid } from '../charts/RoutineTrendCharts';
@@ -674,6 +675,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setRetrieveNotice(null);
     setMealOn(false);
     setMealDraft(emptyMealDraft());
+    feedCourses.reset();
   };
 
   const handleRetrieveLastRoutine = (source: RoutineRecord | null = latestRoutineRecord) => {
@@ -824,6 +826,11 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         const problem = await saveMeal();
         if (problem) setRoutineError(problem);
         else {
+          const medProblem = await feedCourses.saveChecked({ caregiver: loggedBy, durationMin: null });
+          if (medProblem) {
+            setRoutineError(`The meal was saved. ${medProblem}`);
+            return;
+          }
           resetRoutineForm(true);
           setLogSheetMode(null);
         }
@@ -905,6 +912,17 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             return;
           }
         }
+        if (editingRoutineId === null) {
+          const medProblem = await feedCourses.saveChecked({ caregiver: loggedBy, durationMin: parsedDuration });
+          if (medProblem) {
+            // The feed is saved: clear it so a retry cannot double it, and keep the message open.
+            clearMilkFields();
+            clearDiaperFields();
+            setMealOn(false);
+            setRoutineError(`The feed was saved. ${medProblem}`);
+            return;
+          }
+        }
         resetRoutineForm(editingRoutineId === null);
         setLogSheetMode(null);
       }
@@ -937,6 +955,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     if (mode === 'diaper' || mode === 'meal') clearMilkFields();
     setMealOn(withMeal);
     setMealDraft(emptyMealDraft());
+    feedCourses.reset();
     setRetrieveNotice(null);
     setRoutineError(null);
     // Start with the caregiver of the last entry (round 3 review, P2).
@@ -949,6 +968,12 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const sheetMilkOn = logSheetMode === 'feed' || logSheetMode === 'both';
   const sheetDiaperOn = logSheetMode === 'diaper' || logSheetMode === 'both';
   const sheetFeedOn = sheetMilkOn || mealOn;
+  // Medicine courses tied to feeds: the doses due with this feed (new feeds only).
+  const feedCourses = useFeedCourseDoses(
+    routineDate,
+    routineTime,
+    logSheetMode !== null && editingRoutineId === null && sheetFeedOn
+  );
   const sheetKinds: DataKind[] = [
     ...(sheetMilkOn ? (['milk'] as DataKind[]) : []),
     ...(mealOn ? (['meal'] as DataKind[]) : []),
@@ -1607,6 +1632,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 )}
               </div>
             )}
+
+            <FeedCourseDoses items={feedCourses.items} onToggle={feedCourses.toggle} />
 
             <input
               type="text"

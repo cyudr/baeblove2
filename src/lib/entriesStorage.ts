@@ -14,6 +14,7 @@ import type {
   UnitSystem,
   BreastfeedingSession,
   MilkStashItem,
+  MedicineCourse,
   BreastfeedingScheduleSettings,
   MilkFreshnessConfig,
   SongPlayerSettings,
@@ -29,6 +30,7 @@ export type EntryType =
   | 'love_note'
   | 'breastfeeding_session'
   | 'milk_stash_item'
+  | 'medicine_course'
   | 'setting';
 
 export type SettingKey =
@@ -239,7 +241,8 @@ function hydratePayloadWithColumns(
     entryType === 'completed_milestone' ||
     entryType === 'kick_session' ||
     entryType === 'breastfeeding_session' ||
-    entryType === 'milk_stash_item'
+    entryType === 'milk_stash_item' ||
+    entryType === 'medicine_course'
   ) {
     if ((!obj.loggedBy || typeof obj.loggedBy !== 'string' || !obj.loggedBy.trim()) && loggedBy) {
       obj.loggedBy = loggedBy;
@@ -423,6 +426,10 @@ export function makeMilkStashItemEntryId(id: string): string {
   return `milk_stash_item:${id}`;
 }
 
+export function makeMedicineCourseEntryId(id: string): string {
+  return `medicine_course:${id}`;
+}
+
 export function makeSettingEntryId(key: SettingKey): string {
   return `setting:${key}`;
 }
@@ -544,6 +551,18 @@ export function toMilkStashItemRow(
   };
 }
 
+export function toMedicineCourseRow(course: MedicineCourse, profileName?: string | null): EntryRow {
+  return {
+    id: makeMedicineCourseEntryId(course.id),
+    entry_type: 'medicine_course',
+    profile_id: course.profileId,
+    profile_name: normalizeOptionalText(profileName),
+    logged_by: normalizeOptionalText(course.loggedBy),
+    remark: normalizeOptionalText(course.remark),
+    payload: course,
+  };
+}
+
 export function toSettingRow(
   key: SettingKey,
   value:
@@ -600,6 +619,7 @@ export function parseEntryId(rowId: string): ParsedEntryId | null {
     prefix === 'love_note' ||
     prefix === 'breastfeeding_session' ||
     prefix === 'milk_stash_item' ||
+    prefix === 'medicine_course' ||
     prefix === 'setting'
   ) {
     return {

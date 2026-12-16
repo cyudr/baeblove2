@@ -61,6 +61,7 @@ export const BackupImportModal: React.FC<BackupImportModalProps> = ({ isOpen, on
     kickSessions,
     loveNotes,
     milkStashItems,
+    medicineCourses,
     sleep,
     health,
     meals,
@@ -150,6 +151,9 @@ export const BackupImportModal: React.FC<BackupImportModalProps> = ({ isOpen, on
         case 'milk_stash':
           out = byProfileId(milkStashItems) as unknown as Record<string, unknown>[];
           break;
+        case 'medicine_courses':
+          out = byProfileId(medicineCourses) as unknown as Record<string, unknown>[];
+          break;
         default:
           out = [];
       }
@@ -171,6 +175,7 @@ export const BackupImportModal: React.FC<BackupImportModalProps> = ({ isOpen, on
     kickSessions,
     loveNotes,
     milkStashItems,
+    medicineCourses,
     sleep.records,
     health.records,
     meals.records,
