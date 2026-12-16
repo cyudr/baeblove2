@@ -415,8 +415,8 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
                         <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                           <span className="text-[0.8125rem] font-semibold text-stone-900 dark:text-white truncate">{d.title}</span>
                           {(d.detail || it.row.remark) && (
-                            <span className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
-                              <span className="min-w-0 break-words">{d.detail}</span>
+                            <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
+                              {d.detail && <span className="min-w-0">{d.detail}</span>}
                               {it.row.remark && <RemarkTooltipCell remark={it.row.remark} />}
                             </span>
                           )}

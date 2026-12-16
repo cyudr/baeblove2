@@ -44,6 +44,8 @@ import { averageDailyEbmIntake, intervalHoursAfter, toLocalYmd, weaningStatus } 
 import { NursingNotes } from './nursing/NursingNotes';
 import { StashTrend } from './nursing/StashTrend';
 import { KindToggle } from '../common/KindToggle';
+import { TabHeader, TAB_TOOL_BUTTON } from '../common/TabHeader';
+import { AskGeminiModal } from '../modals/AskGeminiModal';
 import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
 import { formatDayLabel } from '../../utils/dayLabel';
 import { NURSING_GUIDANCE, NURSING_SOURCES, SG_HEALTHHUB_FRESHNESS_RULES } from '../../data/nursingGuidance';
@@ -1813,6 +1815,7 @@ export const BreastfeedingView: React.FC = () => {
 
   // Compact stash: next batch to use (FIFO by earliest expiry) and the full-panel toggle
   const [isStashPanelOpen, setIsStashPanelOpen] = useState<boolean>(false);
+  const [isAskGeminiOpen, setIsAskGeminiOpen] = useState(false);
   const nextStashEntry = activeStashEntries[0] ?? null;
 
   // Baby's logged feeds for the active profile (stash planner and insights).
@@ -1937,36 +1940,43 @@ export const BreastfeedingView: React.FC = () => {
 
   return (
     <div className="space-y-3">
-      {/* Header: title, age line, Schedule + Freshness settings */}
-      <div className="flex items-center gap-2.5 px-1 pt-1">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-2xl font-bold text-stone-900 dark:text-white">Nursing</h2>
-          {activeProfile && (
-            <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+      {/* Header: title, age line, Schedule + Freshness, Ask Gemini */}
+      <TabHeader
+        title="Nursing"
+        subtitle={
+          activeProfile && (
+            <>
               {activeProfile.name}
               {ageLine && <span className="font-mono"> · {ageLine}</span>}
-            </p>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={() => setIsScheduleModalOpen(true)}
-          title="Expression schedule and daily goals"
-          className="h-11 px-3 rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
-        >
-          <SlidersHorizontal className="w-4 h-4" />
-          Schedule
-        </button>
-        <button
-          type="button"
-          onClick={() => setIsStorageGuideOpen(true)}
-          title="Milk freshness rules"
-          className="h-11 px-3 rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-sky-700 dark:text-sky-400 flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
-        >
-          <Beaker className="w-4 h-4" />
-          Freshness
-        </button>
-      </div>
+            </>
+          )
+        }
+        tools={
+          <>
+            <button
+              type="button"
+              onClick={() => setIsScheduleModalOpen(true)}
+              title="Expression schedule and daily goals"
+              aria-label="Schedule"
+              className={TAB_TOOL_BUTTON}
+            >
+              <SlidersHorizontal className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+              <span>Schedule</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsStorageGuideOpen(true)}
+              title="Milk freshness rules"
+              aria-label="Freshness"
+              className={TAB_TOOL_BUTTON}
+            >
+              <Beaker className="w-4 h-4 text-sky-700 dark:text-sky-400" />
+              <span>Freshness</span>
+            </button>
+          </>
+        }
+        onAskGemini={() => setIsAskGeminiOpen(true)}
+      />
 
       {/* Status: Next expression, Last expression, Last latch */}
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors">
@@ -4541,6 +4551,8 @@ export const BreastfeedingView: React.FC = () => {
           if (action) action();
         }}
       />
+
+      <AskGeminiModal isOpen={isAskGeminiOpen} onClose={() => setIsAskGeminiOpen(false)} focus="nursing" />
     </div>
   );
 };

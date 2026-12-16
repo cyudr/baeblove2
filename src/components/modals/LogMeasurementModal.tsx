@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { DATA_KINDS } from '../../lib/dataKinds';
 import { GrowthLogToggle } from '../views/growth/GrowthLogToggle';
 import { useApp } from '../../context/AppContext';
 import { APP_CONFIG } from '../../appConfig';
@@ -462,13 +463,13 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
             <h3 className="text-lg font-bold text-stone-900 dark:text-white">
               {isEditing
                 ? activeProfile.type === 'baby'
-                  ? 'Edit Paediatric Measurement'
-                  : 'Edit Ultrasound Record'
+                  ? 'Edit visit'
+                  : 'Edit ultrasound'
                 : activeProfile.type === 'baby'
                   ? isUpcomingVisitMode
-                    ? 'Schedule Upcoming Paediatric Checkup'
-                    : 'Log Paediatric Checkup'
-                  : 'Log Ultrasound & Biometrics'}
+                    ? 'Plan a visit'
+                    : 'Log visit'
+                  : 'Log ultrasound'}
             </h3>
             <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
               {isUpcomingVisitMode ? (
@@ -1076,28 +1077,14 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
             </div>
           )}
 
-          {/* Action buttons */}
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-stone-100 dark:border-stone-800">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSaving}
-              className="px-4 py-2 text-xs font-medium text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="px-4 py-2 text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
-            >
-              {isSaving
-                ? 'Saving...'
-                : isUpcomingVisitMode
-                  ? 'Schedule Alarm'
-                  : 'Save Record'}
-            </button>
-          </div>
+          {/* One Save, like the other log sheets (close with the x) */}
+          <button
+            type="submit"
+            disabled={isSaving}
+            className={`w-full h-12 rounded-2xl text-base font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 ${DATA_KINDS.visit.solid}`}
+          >
+            {isSaving ? 'Saving…' : isUpcomingVisitMode ? 'Save and set reminder' : 'Save'}
+          </button>
         </form>
       </div>
     </div>
