@@ -16,14 +16,31 @@ interface KindToggleProps {
   /** Name for screen readers, for example "What to log". */
   label: string;
   className?: string;
+  /** Adds an "All" chip in front, for record lists. */
+  all?: { selected: boolean; onSelect: () => void; count?: number };
 }
 
 /**
  * The kind toggle used at the top of log forms, chart cards and record cards: the same names,
  * order, icons and colours wherever a tab switches between kinds of data.
  */
-export const KindToggle: React.FC<KindToggleProps> = ({ items, selected, onToggle, label, className = '' }) => (
+export const KindToggle: React.FC<KindToggleProps> = ({ items, selected, onToggle, label, className = '', all }) => (
   <div role="group" aria-label={label} className={`flex gap-1.5 overflow-x-auto scrollbar-none ${className}`}>
+    {all && (
+      <button
+        type="button"
+        aria-pressed={all.selected}
+        onClick={all.onSelect}
+        className={`shrink-0 min-h-10 px-3 rounded-full text-xs font-bold border flex items-center gap-1.5 transition-colors cursor-pointer ${
+          all.selected
+            ? 'bg-stone-800 border-stone-800 text-white dark:bg-stone-100 dark:border-stone-100 dark:text-stone-900'
+            : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
+        }`}
+      >
+        <span>All</span>
+        {all.count !== undefined && <span className="font-mono opacity-80">{all.count}</span>}
+      </button>
+    )}
     {items.map((item) => {
       const style = DATA_KINDS[item.kind];
       const Icon = style.icon;

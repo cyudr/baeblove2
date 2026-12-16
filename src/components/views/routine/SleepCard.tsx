@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Moon, Sun, Play, Square, Plus, Lock, X, Trash2 } from 'lucide-react';
+import { Moon, Play, Square, Plus, X, Trash2 } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
-import { EditAuthModal } from '../../modals/EditAuthModal';
+import { useRecordEditIntent } from '../../../lib/recordEditIntent';
 import type { SleepRecord } from '../../../types';
 import { readTimers, writeTimer, type RunningSleep, type SleepType } from '../../../lib/sleepTimerStore';
 import { requestQuickLog, useQuickLogIntent } from '../../../lib/quickLogIntent';
@@ -62,7 +62,7 @@ function chipClass(active: boolean) {
 
 /**
  * Routine sleep card: a sleep timer that survives refresh and a locked phone, today's total,
- * how long the baby has been awake, and the latest sleeps. Saved to the `sleep` table.
+ * how long the baby has been awake. Past sleeps are listed in the Routine Records card. Saved to the `sleep` table.
  */
 export const SleepCard: React.FC = () => {
   const { activeProfile, sleep, meals } = useApp();
@@ -80,7 +80,6 @@ export const SleepCard: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [pendingEdit, setPendingEdit] = useState<SleepRecord | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
   // Reload the timer when the profile changes or another tab changes it.
@@ -234,6 +233,9 @@ export const SleepCard: React.FC = () => {
     setForm(null);
   };
 
+  // Records card: edit a sleep in this card's form (the edit lock was already passed there).
+  useRecordEditIntent('sleep', (record) => openEdit(record));
+
   // Quick log "Sleep": start the timer, or open "Woke up" when it is already running.
   useQuickLogIntent(['sleep', 'sleep-past'], (kind) => {
     cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -328,39 +330,6 @@ export const SleepCard: React.FC = () => {
         <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
           Today so far: <span className="font-mono tabular-nums">{formatSleepMinutes(today.totalMin)}</span>
         </div>
-      )}
-
-      {recent.length > 0 && (
-        <ul className="divide-y divide-stone-100 dark:divide-stone-800 border-t border-stone-100 dark:border-stone-800">
-          {recent.map(({ record, span }) => (
-            <li key={record.id}>
-              <button
-                type="button"
-                onClick={() => setPendingEdit(record)}
-                className="w-full min-h-11 py-2 flex items-center gap-2 text-left cursor-pointer"
-                title="Edit this sleep"
-              >
-                {record.sleep_type === 'night' ? (
-                  <Moon className="w-4 h-4 text-indigo-600 dark:text-indigo-300 shrink-0" />
-                ) : (
-                  <Sun className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" />
-                )}
-                <span className="min-w-0 flex-1 text-xs text-stone-700 dark:text-stone-200">
-                  <span className="font-mono tabular-nums">
-                    {new Date(span.start).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}{' '}
-                    {toTimeStr(new Date(span.start))} to {toTimeStr(new Date(span.end))}
-                  </span>
-                  {record.place ? ` · ${record.place}` : ''}
-                  {record.name ? ` · ${record.name}` : ''}
-                </span>
-                <span className="text-xs font-bold font-mono tabular-nums text-stone-900 dark:text-white">
-                  {formatSleepMinutes((span.end - span.start) / MINUTE)}
-                </span>
-                <Lock className="w-3 h-3 text-stone-400 shrink-0" />
-              </button>
-            </li>
-          ))}
-        </ul>
       )}
 
       {form && (
@@ -532,23 +501,6 @@ export const SleepCard: React.FC = () => {
         </div>
       )}
 
-      <EditAuthModal
-        isOpen={Boolean(pendingEdit)}
-        title="Confirm Edit Sleep"
-        description={
-          pendingEdit
-            ? `Check the box below to edit the sleep from ${pendingEdit.date ?? ''} ${(pendingEdit.time ?? '').slice(0, 5)}.`
-            : undefined
-        }
-        onClose={() => setPendingEdit(null)}
-        onAuthenticated={() => {
-          if (pendingEdit) {
-            const target = pendingEdit;
-            setPendingEdit(null);
-            openEdit(target);
-          }
-        }}
-      />
     </div>
   );
 };
