@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { parseSongUrl, type ParsedSongSource } from '../../utils/songUrlParser';
+import { APP_CONFIG } from '../../appConfig';
 import { ExternalLink, Music2, X } from 'lucide-react';
 
 interface YTPlayerInstance {
@@ -17,6 +18,8 @@ interface YTPlayerInstance {
   mute: () => void;
   unMute: () => void;
   getPlayerState: () => number;
+  getCurrentTime: () => number;
+  getDuration: () => number;
   destroy: () => void;
 }
 
@@ -178,6 +181,18 @@ function getYouTubeErrorMessage(code: number): string {
   }
 }
 
+/** Seconds left in the current YouTube track, or null when the player can't tell yet. */
+function getYtSecondsLeft(player: YTPlayerInstance): number | null {
+  try {
+    const duration = player.getDuration();
+    const current = player.getCurrentTime();
+    if (!Number.isFinite(duration) || !Number.isFinite(current) || duration <= 0) return null;
+    return duration - current;
+  } catch {
+    return null;
+  }
+}
+
 export const GlobalSongPlayer: React.FC = () => {
   const {
     currentSong,
@@ -329,6 +344,9 @@ export const GlobalSongPlayer: React.FC = () => {
           try {
             const st = player.getPlayerState();
             if (st === 1 || st === 3) return;
+            // While the app is in the background (phone locked or another app open) keep the
+            // "playing" intent; the visibility handler resumes the song when the app is back.
+            if (typeof document !== 'undefined' && document.hidden) return;
             // Safari/iPadOS held unmuted autoplay: reset button to Play (never stuck on Pause!)
             // and arm silent next-tap unlock while keeping the YouTube player warm & ready.
             safariPendingUnlockRef.current = isSafari;
@@ -379,6 +397,9 @@ export const GlobalSongPlayer: React.FC = () => {
       const cfg = settingsRef.current;
       if (cfg.loopMode === 'one') {
         restartYouTubeFromStart(player, parsedSourceRef.current);
+        // Keep the app state on "playing": a stray PAUSED event at the end of the track may have
+        // flipped it, which would make the play/pause effect pause the restarted song again.
+        setIsSongPlaying(true);
       } else if (cfg.loopMode === 'all' || cfg.autoNext) {
         playNextRef.current(true);
       } else {
@@ -541,6 +562,16 @@ export const GlobalSongPlayer: React.FC = () => {
                 // Allow a brief 2000ms startup/loop-restart cue grace window, then reflect real PAUSED state
                 if (Date.now() - lastPlayRequestAtRef.current < 2000) {
                   return;
+                }
+                // Some browsers (mobile Safari, the installed Home Screen app) report PAUSED right
+                // as a track finishes, before or instead of ENDED. Treat that as the end of the
+                // track so Loop One / Loop All / Auto Next carry on instead of stopping.
+                if (isPlayingRef.current) {
+                  const left = getYtSecondsLeft(ev.target);
+                  if (left !== null && left <= APP_CONFIG.songs.endOfTrackPauseSec) {
+                    handleYouTubeTrackEnded(ev.target);
+                    return;
+                  }
                 }
                 clearRetryTimers();
                 safariPendingUnlockRef.current = false;
@@ -873,6 +904,59 @@ export const GlobalSongPlayer: React.FC = () => {
     }, 900);
     return () => window.clearInterval(pollId);
   }, [isYouTube, isSongPlaying, handleYouTubeTrackEnded]);
+
+  // Loop One: jump back to the start just before the track ends, so YouTube never reaches ENDED.
+  // A restart from ENDED needs a new play request, which phones refuse while the app is in the
+  // background; a seek on a song that is still playing carries on without one.
+  useEffect(() => {
+    if (!isYouTube || !isSongPlaying) return;
+    if (songPlayerSettings.loopMode !== 'one' || !parsedSource?.videoId) return;
+    const leadSec = APP_CONFIG.songs.loopRestartLeadSec;
+    const pollId = window.setInterval(() => {
+      if (!mountedRef.current || !isPlayingRef.current) return;
+      const player = ytPlayerRef.current;
+      if (!player || !ytReadyRef.current) return;
+      try {
+        if (player.getPlayerState() !== 1) return;
+        const duration = player.getDuration();
+        const left = getYtSecondsLeft(player);
+        if (left === null || duration <= leadSec * 4 || left > leadSec) return;
+        lastPlayRequestAtRef.current = Date.now();
+        lastEndHandledAtRef.current = Date.now();
+        player.seekTo(0, true);
+      } catch {
+        // Ignore transient API errors
+      }
+    }, 400);
+    return () => window.clearInterval(pollId);
+  }, [isYouTube, isSongPlaying, songPlayerSettings.loopMode, parsedSource?.videoId]);
+
+  // When the app comes back to the front (phone unlocked, back from another app), resume a song
+  // that should still be playing but was stopped by the phone while in the background.
+  useEffect(() => {
+    if (!isYouTube) return;
+    const onVisible = () => {
+      if (document.hidden || !mountedRef.current || !isPlayingRef.current) return;
+      const player = ytPlayerRef.current;
+      if (!player || !ytReadyRef.current) return;
+      try {
+        const st = player.getPlayerState();
+        if (st === 1 || st === 3) return;
+        if (st === 0) {
+          handleYouTubeTrackEnded(player);
+          return;
+        }
+        lastPlayRequestAtRef.current = Date.now();
+        applyYtSettings(player);
+        player.playVideo();
+        scheduleBackgroundPlayRecovery(player, parsedSourceRef.current);
+      } catch {
+        // Ignore transient API errors
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [isYouTube, handleYouTubeTrackEnded, applyYtSettings, scheduleBackgroundPlayRecovery]);
 
   // Cleanup YouTube player on unmount
   useEffect(() => {

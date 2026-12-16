@@ -1003,7 +1003,14 @@ export const APP_CONFIG = {
       { value: 'one' as SongLoopMode, label: 'Loop One' },
       { value: 'all' as SongLoopMode, label: 'Loop All' },
     ] as const,
-    /** Default playback settings (cached in browser & synced in entries). */
+    /**
+     * Loop One on YouTube: seconds before the end at which the song jumps back to the start, so it
+     * never fully stops (phones refuse to restart a stopped song while the app is in the background).
+     */
+    loopRestartLeadSec: 1.2,
+    /** A YouTube PAUSED report this close to the end (seconds) counts as the song finishing. */
+    endOfTrackPauseSec: 2,
+    /** Default playback settings (cached in browser & synced in entries). Loop One loops the selected song. */
     defaultPlayerSettings: {
       loopMode: 'one',
       playbackRate: 1,
