@@ -118,26 +118,70 @@ export function isCourseDueAt(c: MedicineCourse, s: CourseDayStatus, atMs: numbe
 
 const minutesText = (n: number) => (n === 1 ? '1 minute' : `${n} minutes`);
 
-/** "30 minutes before a feed", "Right after this feed", "With a feed" … (`which` = 'a' or 'this'). */
-export function describeFeedTiming(c: Pick<MedicineCourse, 'feedTiming' | 'feedOffsetMin'>, which: 'a' | 'this' = 'a'): string {
-  const off = c.feedOffsetMin && c.feedOffsetMin > 0 ? c.feedOffsetMin : 0;
+type FeedTimingFields = Pick<MedicineCourse, 'feedTiming' | 'feedOffsetMin' | 'feedOffsetMaxMin'>;
+
+/**
+ * The window around the feed as signed minutes [from, to], earliest first (negative = before the
+ * feed starts, positive = after it ends). Null when not tied to feeds.
+ */
+export function feedWindow(c: FeedTimingFields): [number, number] | null {
+  const a = Number(c.feedOffsetMin) || 0;
+  const b = c.feedOffsetMaxMin === null || c.feedOffsetMaxMin === undefined ? a : Number(c.feedOffsetMaxMin) || 0;
   switch (c.feedTiming) {
-    case 'before':
-      return off ? `${minutesText(off)} before ${which} feed` : `Right before ${which} feed`;
-    case 'after':
-      return off ? `${minutesText(off)} after ${which} feed` : `Right after ${which} feed`;
     case 'with':
-      return `With ${which} feed`;
+      return [0, 0];
+    case 'relative':
+      return [Math.min(a, b), Math.max(a, b)];
+    case 'before':
+      return [-Math.max(a, b), -Math.min(a, b)];
+    case 'after':
+      return [Math.min(a, b), Math.max(a, b)];
     default:
-      return 'Not tied to feeds';
+      return null;
   }
 }
 
-/** When a course dose goes with a feed at `feedMs`: before = minus the minutes, after = end of feed (when its length is known) plus the minutes. */
+/** "30 to 15 minutes before", "From 15 minutes before to 15 minutes after", "Up to 30 minutes after" … */
+export function describeWindow(w: [number, number], which: 'a' | 'this' = 'a'): string {
+  const [lo, hi] = w;
+  const feed = `${which} feed`;
+  if (lo === 0 && hi === 0) return `With ${feed}`;
+  if (hi <= 0) {
+    const far = -lo;
+    const near = -hi;
+    if (far === near) return `${minutesText(far)} before ${feed}`;
+    if (near === 0) return `Up to ${minutesText(far)} before ${feed}`;
+    return `${far} to ${minutesText(near)} before ${feed}`;
+  }
+  if (lo >= 0) {
+    if (lo === hi) return `${minutesText(hi)} after ${feed}`;
+    if (lo === 0) return `Up to ${minutesText(hi)} after ${feed}`;
+    return `${lo} to ${minutesText(hi)} after ${feed}`;
+  }
+  return `From ${minutesText(-lo)} before to ${minutesText(hi)} after ${feed}`;
+}
+
+/** The course's timing with feeds as text (`which` = 'a' or 'this'). */
+export function describeFeedTiming(c: FeedTimingFields, which: 'a' | 'this' = 'a'): string {
+  const w = feedWindow(c);
+  if (!w) return 'Not tied to feeds';
+  // Older courses saved without minutes.
+  if ((c.feedTiming === 'before' || c.feedTiming === 'after') && w[0] === 0 && w[1] === 0) {
+    return `${c.feedTiming === 'before' ? 'Before' : 'After'} ${which} feed`;
+  }
+  return describeWindow(w, which);
+}
+
+/**
+ * When a course dose goes with a feed at `feedMs`: the middle of the window, counted back from
+ * the feed start, or on from the feed end when the feed's length is known.
+ */
 export function doseTimeForFeed(c: MedicineCourse, feedMs: number, durationMin: number | null): number {
-  const off = (c.feedOffsetMin && c.feedOffsetMin > 0 ? c.feedOffsetMin : 0) * 60_000;
-  if (c.feedTiming === 'before') return feedMs - off;
-  if (c.feedTiming === 'after') return feedMs + (durationMin ? durationMin * 60_000 : 0) + off;
+  const w = feedWindow(c);
+  if (!w) return feedMs;
+  const mid = Math.round((w[0] + w[1]) / 2);
+  if (mid < 0) return feedMs + mid * 60_000;
+  if (mid > 0) return feedMs + ((durationMin ?? 0) + mid) * 60_000;
   return feedMs;
 }
 

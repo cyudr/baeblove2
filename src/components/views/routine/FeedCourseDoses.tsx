@@ -5,6 +5,7 @@ import type { MedicineCourse } from '../../../types';
 import {
   courseStatus,
   describeFeedTiming,
+  feedWindow,
   doseTimeForFeed,
   formatCourseDose,
   isCourseDueAt,
@@ -105,8 +106,8 @@ export const FeedCourseDoses: React.FC<{ items: FeedCourseItem[]; onToggle: (id:
   if (items.length === 0) return null;
   // Groups in time order: furthest before the feed first, then with it, then after.
   const rank = (c: MedicineCourse) => {
-    const off = c.feedOffsetMin && c.feedOffsetMin > 0 ? c.feedOffsetMin : 0;
-    return c.feedTiming === 'before' ? -1000 - off : c.feedTiming === 'with' ? 0 : 1000 + off;
+    const w = feedWindow(c) ?? [0, 0];
+    return w[0] + w[1];
   };
   const groups: Array<{ label: string; items: FeedCourseItem[] }> = [];
   for (const it of [...items].sort((a, b) => rank(a.course) - rank(b.course))) {
