@@ -969,9 +969,12 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                           : 'text-sky-900 dark:text-sky-200'
                       }`}
                     >
-                      {nextFeedRecommendation.isTomorrow
-                        ? `Tmr ${nextFeedRecommendation.recommendedTime}`
-                        : nextFeedRecommendation.isToday
+                      {nextFeedRecommendation.isTomorrow ? (
+                        <>
+                          <span className="text-base font-bold mr-1.5">Tomorrow</span>
+                          {nextFeedRecommendation.recommendedTime}
+                        </>
+                      ) : nextFeedRecommendation.isToday
                           ? nextFeedRecommendation.recommendedTime
                           : `${nextFeedRecommendation.recommendedDate.slice(5)} ${nextFeedRecommendation.recommendedTime}`}
                     </span>
