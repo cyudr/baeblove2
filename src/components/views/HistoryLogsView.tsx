@@ -43,11 +43,13 @@ import {
   CheckCircle2,
   X,
   Wand2,
+  Database,
   ChevronDown,
   MoreHorizontal,
 } from 'lucide-react';
 import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
 import { EditAuthModal } from '../modals/EditAuthModal';
+import { DatabaseCheckModal } from './settings/DatabaseCheckCard';
 import { EditCareRecordModal } from '../modals/EditCareRecordModal';
 import { MassImportModal, type MassImportTable } from '../modals/MassImportModal';
 import { OptimizeHistoryModal, type OptimizeScope } from '../modals/OptimizeHistoryModal';
@@ -169,6 +171,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
   const [isClinicalHistoryExpanded, setIsClinicalHistoryExpanded] = useState(false);
   const [isAttachedFetalExpanded, setIsAttachedFetalExpanded] = useState(false);
   const [isToolsOpen, setIsToolsOpen] = useState(false);
+  const [isDatabaseCheckOpen, setIsDatabaseCheckOpen] = useState(false);
   const [timelineDays, setTimelineDays] = useState<number>(APP_CONFIG.ui.historyTimelineDaysStep);
   /** Day cards are folded by default; this holds the dates the user unfolded. */
   const [openTimelineDays, setOpenTimelineDays] = useState<Set<string>>(() => new Set());
@@ -1733,6 +1736,13 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
           activeSubTab === 'growth' ? 'growth' : activeSubTab === 'routine' ? 'routine' : 'both'
         ),
     },
+    {
+      key: 'database',
+      label: 'Database check',
+      hint: 'Connection, tables, columns and data types. Needs the site password',
+      icon: Database,
+      onClick: () => setIsDatabaseCheckOpen(true),
+    },
     ...(activeProfile && onOpenEditProfileModal
       ? [
           {
@@ -1825,6 +1835,8 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
           </button>
         </div>
       </div>
+
+      <DatabaseCheckModal isOpen={isDatabaseCheckOpen} onClose={() => setIsDatabaseCheckOpen(false)} />
 
       {/* Tools sheet */}
       {isToolsOpen && (
