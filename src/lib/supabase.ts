@@ -74,3 +74,22 @@ export const supabase: SupabaseClient | null = hasValidConfig
       },
     })
   : null;
+
+/**
+ * PostgREST's OpenAPI description of the database (tables, columns and their Postgres types).
+ * Read-only. Returns null when Supabase is not configured or the project does not serve it
+ * to this key; the database check then falls back to probing each table.
+ */
+export async function fetchRestOpenApi(): Promise<Record<string, unknown> | null> {
+  if (!hasValidConfig) return null;
+  try {
+    const res = await fetch(`${supabaseUrl}/rest/v1/`, {
+      headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}`, Accept: 'application/openapi+json' },
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as Record<string, unknown>;
+    return body && typeof body === 'object' && body.definitions ? body : null;
+  } catch {
+    return null;
+  }
+}
