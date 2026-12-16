@@ -167,6 +167,9 @@ const FeedStrip: React.FC<{
   const feeds = bucket.feedEntries
     .map((f) => ({ ...f, min: parseClockMinutes(f.time) }))
     .filter((f): f is typeof f & { min: number } => f.min !== null);
+  const breastfeeds = bucket.breastfeedEntries
+    .map((b) => ({ ...b, min: parseClockMinutes(b.time) }))
+    .filter((b): b is typeof b & { min: number } => b.min !== null);
   const maxMl = Math.max(1, ...feeds.map((f) => f.totalMl));
   const x = (min: number) => 8 + (min / MINUTES_PER_DAY) * (W - 16);
   const labelTimes = [0, 360, 720, 1080, 1440];
@@ -175,7 +178,7 @@ const FeedStrip: React.FC<{
   const LABEL_ROW_H = 11;
   const labelW = (t: string) => t.length * LABEL_FONT * 0.6;
   const rowEnds: number[] = [];
-  const feedLabels = [...feeds]
+  const feedLabels = [...feeds, ...breastfeeds]
     .sort((a, b) => a.min - b.min)
     .map((f) => {
       const w = labelW(f.time);
@@ -194,7 +197,7 @@ const FeedStrip: React.FC<{
   const H = axisY + 4;
   return (
     <div ref={ref} className="w-full">
-    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="img" aria-label={`Feeds: ${feeds.map((f) => `${f.time} ${f.totalMl} mL`).join(', ') || 'none'}`}>
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="img" aria-label={`Feeds: ${[...feeds.map((f) => `${f.time} ${f.totalMl} mL`), ...breastfeeds.map((b) => `${b.time} breastfeed ${b.durationMin} min`)].join(', ') || 'none'}`}>
       <line x1="8" y1="34" x2={W - 8} y2="34" strokeWidth="6" strokeLinecap="round" className="stroke-stone-200 dark:stroke-stone-700" />
       {nowMin !== null && (
         <line x1="8" y1="34" x2={x(nowMin)} y2="34" strokeWidth="6" strokeLinecap="round" className="stroke-emerald-100 dark:stroke-emerald-900" />
@@ -211,6 +214,16 @@ const FeedStrip: React.FC<{
           </circle>
         );
       })}
+      {breastfeeds.map((b) => (
+        <circle
+          key={`bf-${b.sortKey}`}
+          cx={x(b.min)} cy="34" r="7"
+          strokeWidth="3"
+          className="fill-white dark:fill-stone-900 stroke-rose-500"
+        >
+          <title>{`${b.time} · breastfeed ${b.durationMin} min`}</title>
+        </circle>
+      ))}
       {nextMin !== null && (
         <circle cx={x(nextMin)} cy="34" r="9" fill="none" strokeWidth="2" strokeDasharray="3 3" className="stroke-emerald-500" />
       )}
@@ -424,7 +437,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
               aria-label="Milk intake details"
               className="text-left cursor-pointer rounded-2xl -m-1 p-1 hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors"
             >
-              {bucket.totalMl > 0 || hasTarget ? (
+              {bucket.totalMl > 0 || hasTarget || bucket.breastfeedCount > 0 ? (
                 <div className="flex items-center gap-4">
                   <div className="relative w-36 h-36 shrink-0">
                     <MilkRing ebmMl={bucket.ebmMl} formulaMl={bucket.formulaMl} scaleMl={ringScale} />
@@ -453,6 +466,15 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                       Formula
                       <strong className="ml-auto font-mono tabular-nums text-stone-900 dark:text-white">{bucket.formulaMl} mL</strong>
                     </div>
+                    {bucket.breastfeedCount > 0 && (
+                      <div className="flex items-center gap-2">
+                        <span className="w-2.5 h-2.5 rounded-full border-2 border-rose-500 shrink-0" />
+                        Breastfeeds
+                        <strong className="ml-auto font-mono tabular-nums text-stone-900 dark:text-white">
+                          {bucket.breastfeedCount} · {bucket.breastfeedMin} min
+                        </strong>
+                      </div>
+                    )}
                     <div className="h-px bg-stone-200 dark:bg-stone-700" />
                     {hasTarget && p.targetMinMl !== null && p.targetMaxMl !== null ? (
                       <div>
@@ -481,12 +503,15 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
               aria-label="Open Routine tab"
               className="text-left cursor-pointer rounded-2xl -m-1 p-1 flex flex-col gap-2.5 hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors"
             >
-              {bucket.feedEntries.length > 0 || nowMin !== null ? (
+              {bucket.feedEntries.length > 0 || bucket.breastfeedEntries.length > 0 || nowMin !== null ? (
                 <>
                   <FeedStrip bucket={bucket} nowMin={nowMin} nextMin={nextMin} />
                   <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-stone-500 dark:text-stone-400">
                     <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500" />Mostly EBM</span>
                     <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-500" />Mostly formula</span>
+                    {bucket.breastfeedEntries.length > 0 && (
+                      <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full border-2 border-rose-500" />Breastfeed</span>
+                    )}
                     {nextMin !== null && (
                       <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full border border-dashed border-emerald-500" />Next (expected)</span>
                     )}

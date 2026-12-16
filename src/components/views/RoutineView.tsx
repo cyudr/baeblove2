@@ -21,6 +21,7 @@ import {
   formatStoolWord,
   isStoolWarning,
   interpretRoutineTable,
+  withNursingLatchFeeds,
   MIN_MILK_TARGET_AGE_DAYS,
   normalizeDiaperLoad,
   normalizeFeedingMethod,
@@ -159,6 +160,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     activeGrowthFormulaConfig,
     activeAlarms,
     isEditUnlocked,
+    activeBreastfeedingSessions,
+    activeMilkStashItems,
+    updateMilkStashItem,
   } = useApp();
 
   const [loggerFilter, setLoggerFilter] = useState<string>('all');
@@ -169,6 +173,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const [routineDate, setRoutineDate] = useState<string>(getCurrentDateStr);
   const [routineTime, setRoutineTime] = useState<string>(getCurrentTimeStr);
   const [ebmMl, setEbmMl] = useState<string>('');
+  /** Stash bag an EBM bottle is taken from ('' = not from the stash). New feeds only. */
+  const [stashItemId, setStashItemId] = useState<string>('');
   const [formulaMl, setFormulaMl] = useState<string>('');
   const [feedDurationMin, setFeedDurationMin] = useState<string>('');
   const [feedingMethod, setFeedingMethod] = useState<string>('');
@@ -471,21 +477,37 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     }
   };
 
+  // Latch sessions from Nursing count as breastfeeds in every Routine calculation (never listed).
+  const feedCalcRecords = useMemo(
+    () =>
+      withNursingLatchFeeds(
+        filteredRoutine,
+        activeBreastfeedingSessions.filter(
+          (s) => loggerFilter === 'all' || matchesCaregiverFilter(s.loggedBy ?? null, loggerFilter)
+        )
+      ),
+    [filteredRoutine, activeBreastfeedingSessions, loggerFilter]
+  );
+  const allFeedCalcRecords = useMemo(
+    () => withNursingLatchFeeds(profileRoutineRecords, activeBreastfeedingSessions),
+    [profileRoutineRecords, activeBreastfeedingSessions]
+  );
+
   const routineInsights = useMemo(
     () =>
       interpretRoutineTable(
-        filteredRoutine,
+        feedCalcRecords,
         currentWeightKg,
         milkFormulaConfig,
         activeProfile?.type === 'baby' ? activeProfile.dateOfEvent : null
       ),
-    [filteredRoutine, currentWeightKg, milkFormulaConfig, activeProfile]
+    [feedCalcRecords, currentWeightKg, milkFormulaConfig, activeProfile]
   );
 
   const nextFeedRecommendation = useMemo(
     () =>
       computeNextFeedRecommendation(
-        profileRoutineRecords,
+        allFeedCalcRecords,
         routineInsights.recommendedFeedMl,
         milkFormulaConfig.feedsPerDay,
         new Date(nowTick),
@@ -494,7 +516,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         }
       ),
     [
-      profileRoutineRecords,
+      allFeedCalcRecords,
       routineInsights.recommendedFeedMl,
       routineInsights.estimatedTargetMl,
       milkFormulaConfig.feedsPerDay,
@@ -631,6 +653,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
   const resetRoutineForm = (preserveLogger = false) => {
     setEditingRoutineId(null);
+    setStashItemId('');
     if (!preserveLogger) setLoggedBy('');
     setRoutineDate(getCurrentDateStr());
     setRoutineTime(getCurrentTimeStr());
@@ -727,6 +750,26 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setPendingAuthRecord(row);
   };
 
+  // Bags ready to feed: thawing first, then fridge and room, oldest first. Frozen bags are left out.
+  const feedableStash = useMemo(
+    () =>
+      activeMilkStashItems
+        .filter(
+          (it) =>
+            (it.status === 'available' || it.status === 'thawing') &&
+            it.remainingVolumeMl > 0 &&
+            (it.status === 'thawing' || it.location === 'fridge' || it.location === 'room')
+        )
+        .sort((a, b) => {
+          if ((a.status === 'thawing') !== (b.status === 'thawing')) return a.status === 'thawing' ? -1 : 1;
+          return `${a.expressedDate}T${a.expressedTime}`.localeCompare(`${b.expressedDate}T${b.expressedTime}`);
+        })
+        .slice(0, APP_CONFIG.feeding.stashChoicesInFeedForm),
+    [activeMilkStashItems]
+  );
+  const stashPlaceLabel = (it: (typeof activeMilkStashItems)[number]) =>
+    it.status === 'thawing' ? 'Thawed' : it.location === 'room' ? 'Room' : 'Fridge';
+
   const handleSaveRoutine = async (e: React.FormEvent) => {
     e.preventDefault();
     setRoutineError(null);
@@ -774,7 +817,14 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         'diaper load': hasDiaperContext ? loadCount : null,
         stool: cleanStool,
         name: loggedBy.trim() || null,
-        remark: routineRemark.trim() || null,
+        remark:
+          routineRemark.trim() ||
+          (editingRoutineId === null && stashItemId && (parsedEbm ?? 0) > 0
+            ? (() => {
+                const bag = activeMilkStashItems.find((it) => it.id === stashItemId);
+                return bag ? `From ${stashPlaceLabel(bag).toLowerCase()} stash (${bag.containerLabel || bag.expressedDate})` : null;
+              })()
+            : null),
         feed_duration_min: parsedDuration,
         feeding_method: cleanMethod,
       };
@@ -787,6 +837,19 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       if (res.error) {
         setRoutineError(res.error);
       } else {
+        // Take the bottle out of the chosen stash bag (new feeds only).
+        const bag =
+          editingRoutineId === null && stashItemId && (parsedEbm ?? 0) > 0
+            ? activeMilkStashItems.find((it) => it.id === stashItemId)
+            : undefined;
+        if (bag) {
+          const left = Math.max(0, bag.remainingVolumeMl - (parsedEbm ?? 0));
+          await updateMilkStashItem(bag.id, {
+            remainingVolumeMl: left,
+            status: left <= 0 ? 'used' : bag.status,
+            usedAt: left <= 0 ? `${routineDate || getCurrentDateStr()}T${routineTime || getCurrentTimeStr()}` : bag.usedAt,
+          });
+        }
         resetRoutineForm(editingRoutineId === null);
         setLogSheetMode(null);
       }
@@ -1239,6 +1302,49 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     </div>
                   ))}
                 </div>
+                {editingRoutineId === null && feedableStash.length > 0 && (
+                  <div>
+                    <div className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                      EBM from the stash
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setStashItemId('')}
+                        aria-pressed={stashItemId === ''}
+                        className={`min-h-[2.25rem] px-3 rounded-full border text-xs font-semibold cursor-pointer ${
+                          stashItemId === ''
+                            ? 'bg-stone-900 text-white border-stone-900 dark:bg-white dark:text-stone-900 dark:border-white'
+                            : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700'
+                        }`}
+                      >
+                        Not from stash
+                      </button>
+                      {feedableStash.map((it) => {
+                        const on = stashItemId === it.id;
+                        return (
+                          <button
+                            key={it.id}
+                            type="button"
+                            onClick={() => {
+                              setStashItemId(it.id);
+                              if (!ebmMl.trim() || ebmMl.trim() === '0') setEbmMl(String(it.remainingVolumeMl));
+                            }}
+                            aria-pressed={on}
+                            className={`min-h-[2.25rem] px-3 rounded-full border text-xs font-semibold cursor-pointer tabular-nums ${
+                              on
+                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700'
+                            }`}
+                          >
+                            {stashPlaceLabel(it)} {it.remainingVolumeMl} mL ·{' '}
+                            <span className="font-mono">{it.expressedDate.slice(5)} {it.expressedTime}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
                 <div className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">
                   Total{' '}
                   <strong className="font-mono text-stone-900 dark:text-white">
@@ -1385,7 +1491,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       {/* Analytics & Interactive Daily / Weekly / Monthly Box Plot Charts
           (the Milk Intake card here also holds the former Milk Intake Suggestion controls) */}
       <RoutineSummaryAndChartsGrid
-        records={filteredRoutine}
+        records={feedCalcRecords}
         routineInsights={routineInsights}
         profile={activeProfile}
         growthRecords={profileGrowthRecords}
