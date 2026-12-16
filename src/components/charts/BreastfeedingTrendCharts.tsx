@@ -716,7 +716,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
             {volBuckets.length === 0 ? (
               <div className="h-44 flex items-center justify-center text-xs text-stone-400 dark:text-stone-500">
                 {sessions.some((s) => s.sessionType === 'expression')
-                  ? 'No expression sessions in the selected range.'
+                  ? 'No pumps in the selected range.'
                   : 'No pump sessions yet. Tap Pump to log one.'}
               </div>
             ) : (
@@ -770,7 +770,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                       viewBox={`0 0 ${volSvgW} ${svgH}`}
                       className="block select-none"
                       role="img"
-                      aria-label="Expression volume trend chart"
+                      aria-label="Pumped volume trend chart"
                     >
                       {/* Horizontal gridlines synced with pinned Y-axis */}
                       {volScale.ticks.map((val) => {
@@ -957,7 +957,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
             {durBuckets.length === 0 ? (
               <div className="h-44 flex items-center justify-center text-xs text-stone-400 dark:text-stone-500">
                 {sessions.length > 0
-                  ? 'No latching or expression sessions in the selected range.'
+                  ? 'No latches or pumps in the selected range.'
                   : 'No sessions yet. Tap Pump or Latch to log one.'}
               </div>
             ) : (
@@ -1011,7 +1011,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                       viewBox={`0 0 ${durSvgW} ${svgH}`}
                       className="block select-none"
                       role="img"
-                      aria-label="Latching and expression duration trend chart"
+                      aria-label="Latch and pump duration trend chart"
                     >
                       {durScale.ticks.map((val) => {
                         const y = padT + plotH - (val / durMax) * plotH;

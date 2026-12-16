@@ -16,6 +16,8 @@ import {
   SG_NCIS_SOURCE,
   addMonths,
   doseText,
+  combinationCovers,
+  parseDoseLabel,
   type NcisAgeSlot,
   type NcisDose,
 } from '../../../data/sgImmunisationSchedule';
@@ -102,11 +104,25 @@ export function buildImmunisationSchedule(
 ): { groups: Group[]; others: ImmunisationRecord[]; givenCount: number; totalCount: number } {
   const used = new Set<number>();
   const items: ScheduleItem[] = [];
+  // Combined vaccines ("6-in-1, 2nd dose") fill every row they cover in the age column of
+  // their first vaccine's dose (round 3 review, U1).
+  const comboFor = new Map<NcisDose, ImmunisationRecord>();
+  for (const r of records) {
+    const covers = combinationCovers(r.vaccine);
+    const code = covers ? parseDoseLabel(r.dose_label) : null;
+    if (!covers || !code) continue;
+    const anchor = NCIS_DOSES.find((d) => d.vaccine === covers[0] && d.dose === code);
+    if (!anchor) continue;
+    for (const d of NCIS_DOSES) {
+      if (d.slot === anchor.slot && covers.includes(d.vaccine) && !comboFor.has(d)) comboFor.set(d, r);
+    }
+  }
   for (const dose of NCIS_DOSES) {
     if (dose.femalesOnly && gender === 'boy') continue;
     const slot = NCIS_AGE_SLOTS.find((s) => s.id === dose.slot);
     if (!slot) continue;
-    const record = records.find((r) => same(r.vaccine, dose.vaccine) && same(r.dose_label, dose.dose)) ?? null;
+    const record =
+      records.find((r) => same(r.vaccine, dose.vaccine) && same(r.dose_label, dose.dose)) ?? comboFor.get(dose) ?? null;
     if (record) used.add(record.id);
     const own = record?.due_date ?? null;
     items.push({
@@ -510,6 +526,7 @@ export const ImmunisationCard: React.FC = () => {
                           </span>
                           <span className="block text-[0.6875rem] text-stone-500 dark:text-stone-400">
                             {vaccineName(i.dose.vaccine)}
+                            {i.record && !same(i.record.vaccine, i.dose.vaccine) ? ` · given as ${i.record.vaccine}` : ''}
                           </span>
                         </span>
                         <span className="text-[0.6875rem] text-right text-stone-600 dark:text-stone-300 shrink-0">

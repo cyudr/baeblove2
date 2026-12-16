@@ -110,7 +110,7 @@ export const GrowthSummaryTiles: React.FC<GrowthSummaryTilesProps> = ({
         id: 'weight',
         label: 'Weight',
         value: w ? UnitConverter.formatWeight(w.v, unitSystem) : null,
-        percentile: w ? pct(latestFittedWeightKg ?? w.v, w.m, 'weight') : null,
+        percentile: w ? pct(w.v, w.m, 'weight') : null,
         sub: w ? weightSubParts.join(' · ') : 'No entries yet',
       },
       {

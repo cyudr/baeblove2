@@ -503,7 +503,7 @@ type NursingRecord =
 
 const NURSING_RECORD_TOGGLE: Array<{ id: SessionFilterMode; kind: DataKind; label: string }> = [
   { id: 'latch', kind: 'latch', label: 'Latch' },
-  { id: 'expression', kind: 'pump', label: 'Expression' },
+  { id: 'expression', kind: 'pump', label: 'Pump' },
   { id: 'stash', kind: 'stash', label: 'Stash' },
 ];
 
@@ -775,10 +775,10 @@ export const BreastfeedingView: React.FC = () => {
   const handleAddNextExpressionAlarm = () => {
     if (!nextExpressionStatus.nextDate) return;
     const babyLabel = activeProfile?.name ? ` — ${activeProfile.name}` : '';
-    const methodLabel = breastfeedingSchedule.preferredMethod === 'hand' ? 'Hand Expression' : 'Pump';
+    const methodLabel = breastfeedingSchedule.preferredMethod === 'hand' ? 'Hand expression' : 'Pump';
     openAlarmPrompt({
       category: 'expression',
-      title: `Next Expression${babyLabel}`,
+      title: `Next pump${babyLabel}`,
       targetDate: nextExpressionStatus.nextDate,
       notes: `${methodLabel} schedule (every ${breastfeedingSchedule.intervalHours}h)`,
     });
@@ -1013,7 +1013,7 @@ export const BreastfeedingView: React.FC = () => {
     setFormAddToStash((latest.storageLocation || 'fridge') !== 'fed-fresh');
     setFormComfort(latest.comfortLevel || 'comfortable');
     setFormNotes(latest.notes || '');
-    setFormNotice('Loaded values from your latest session with the current date & time.');
+    setFormNotice('Filled in from your last session, with the time set to now.');
   };
 
   const handleSaveSessionForm = async (e: React.FormEvent) => {
@@ -1033,7 +1033,7 @@ export const BreastfeedingView: React.FC = () => {
       return;
     }
     if (sessionType === 'expression' && durationMin <= 0 && (!volumeMl || volumeMl <= 0)) {
-      setFormError('Enter expression duration (min) or expressed volume (mL).');
+      setFormError('Enter how long you pumped (min) or how much (mL).');
       return;
     }
 
@@ -1155,7 +1155,7 @@ export const BreastfeedingView: React.FC = () => {
         setIsLogFormExpanded(false);
         setFormNotice(
           sessionType === 'expression' && formAddToStash && formStorage !== 'fed-fresh' && (volumeMl ?? 0) > 0
-            ? `Expression logged & ${volumeMl} mL added to ${formatStorageLocationLabel(formStorage)} inventory.`
+            ? `Pump saved and ${volumeMl} mL added to the ${formatStorageLocationLabel(formStorage).toLowerCase()} stash.`
             : 'Session logged.'
         );
       }
@@ -1356,8 +1356,8 @@ export const BreastfeedingView: React.FC = () => {
         resetExprTimer();
         setTimerNotice(
           parsedMl > 0 && exprQuickStorage !== 'fed-fresh'
-            ? `Saved ${totalMin}m ${exprMethod} expression (${parsedMl} mL) & added to ${formatStorageLocationLabel(exprQuickStorage)}.`
-            : `Saved ${totalMin}m ${exprMethod} expression${parsedMl > 0 ? ` (${parsedMl} mL)` : ''}.`
+            ? `Saved a ${totalMin} min ${exprMethod === 'hand' ? 'hand expression' : 'pump'} (${parsedMl} mL) and added it to the ${formatStorageLocationLabel(exprQuickStorage).toLowerCase()} stash.`
+            : `Saved a ${totalMin} min ${exprMethod === 'hand' ? 'hand expression' : 'pump'}${parsedMl > 0 ? ` (${parsedMl} mL)` : ''}.`
         );
       }
     } finally {
@@ -1959,7 +1959,7 @@ export const BreastfeedingView: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsScheduleModalOpen(true)}
-              title="Expression schedule and daily goals"
+              title="Pump schedule and daily goals"
               aria-label="Schedule"
               className={TAB_TOOL_BUTTON}
             >
@@ -2039,8 +2039,8 @@ export const BreastfeedingView: React.FC = () => {
               onClick={handleAddNextExpressionAlarm}
               aria-label={
                 activeExpressionAlarmTime
-                  ? `Expression alarm set for ${activeExpressionAlarmTime}, tap to edit or cancel`
-                  : `Add alarm for next expression at ${nextExpressionStatus.nextDayLabel ? `${nextExpressionStatus.nextDayLabel} ` : ''}${nextExpressionStatus.nextTimeLabel}`
+                  ? `Pump alarm set for ${activeExpressionAlarmTime}, tap to edit or cancel`
+                  : `Add alarm for next pump at ${nextExpressionStatus.nextDayLabel ? `${nextExpressionStatus.nextDayLabel} ` : ''}${nextExpressionStatus.nextTimeLabel}`
               }
               className={`h-12 px-3.5 rounded-2xl border text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
                 activeExpressionAlarmTime
@@ -2888,10 +2888,11 @@ export const BreastfeedingView: React.FC = () => {
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-bold text-stone-900 dark:text-white whitespace-nowrap">Milk stash</h3>
             <span className="text-[0.8125rem] font-bold font-mono tabular-nums text-stone-900 dark:text-white whitespace-nowrap">
-              {stashTotals.totalMl} mL
+              {stashTotals.totalContainers === 0 ? 'Empty' : `${stashTotals.totalMl} mL`}
             </span>
             <span className="flex-1 min-w-0 text-xs text-stone-500 dark:text-stone-400 truncate">
-              ({stashTotals.totalContainers})
+              {stashTotals.totalContainers > 0 &&
+                `${stashTotals.totalContainers} ${stashTotals.totalContainers === 1 ? 'batch' : 'batches'}`}
               {stashTotals.expiredCount > 0 && (
                 <span className="text-rose-700 dark:text-rose-400 font-semibold"> · {stashTotals.expiredCount} expired</span>
               )}
@@ -3367,7 +3368,7 @@ export const BreastfeedingView: React.FC = () => {
           <div className="p-8 text-center text-xs text-stone-500 dark:text-stone-400">
             {stashFilter === 'history'
               ? 'No used or discarded batches yet.'
-              : 'No milk stash batches in this view. Log an expression session or click Add Stash Batch above.'}
+              : 'No milk in the stash. Pumps saved with a volume appear here, or add milk with the + button above.'}
           </div>
         ) : (
           <div className="overflow-x-auto">

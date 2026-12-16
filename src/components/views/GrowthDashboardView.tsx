@@ -470,19 +470,15 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
       ? calculatePercentile(resolvedWeightKg, resolvedWeightAgeMonths, 'weight', activeProfile.gender)
       : null;
 
-  // Same rule as the Growth tab's weight tile: the fitted weight (when smoothing is on),
-  // placed at the age of the latest weigh-in, so both tabs show one percentile.
-  const overviewFittedWeightKg =
-    activeGrowthFormulaConfig.growthSmooth !== 'none'
-      ? (smoothedWeightTimeline.latest?.smoothedWeightKg ?? null)
-      : null;
+  // Same rule as the Growth tab's weight tile, chart and insight: the percentile of the weight
+  // shown beside it (the latest weigh-in), at the age of that weigh-in (round 3 review, U4).
   const overviewWeightPercentile =
     isBaby && resolvedWeightKg !== undefined
       ? calculatePercentile(
-          latestWeightM ? (overviewFittedWeightKg ?? resolvedWeightKg) : resolvedWeightKg,
+          resolvedWeightKg,
           latestWeightM
             ? (latestWeightM.ageInDays ?? latestWeightM.ageInMonths * DAYS_PER_MONTH) / DAYS_PER_MONTH
-            : 0,
+            : resolvedWeightAgeMonths,
           'weight',
           activeProfile.gender
         ).percentile
