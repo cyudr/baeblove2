@@ -282,17 +282,28 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
 
   const latestGrowthRecord = profileGrowthRecords[0] ?? null;
 
-  // Latest daily weight and length, to centre the log sliders.
+  // Latest weight, length and temperature (daily weigh-ins and checkups, newest first by date):
+  // the log sliders wait there ("last ..., tap to use").
   const lastDaily = useMemo(() => {
-    const pick = (f: (g: GrowthRecord) => number | null) => {
-      for (const g of profileGrowthRecords) {
-        const v = f(g);
+    type Row = { at: string; weight?: number | null; length?: number | null; temp?: number | null };
+    const rows: Row[] = [
+      ...profileGrowthRecords.map((g) => ({
+        at: `${g.date ?? g.created_at?.slice(0, 10) ?? ''} ${g.time ?? ''}`,
+        weight: g.daily_weight,
+        length: g.daily_length,
+        temp: g.temperature,
+      })),
+      ...activeBabyMeasurements.map((m) => ({ at: `${m.date} `, weight: m.weightKg, length: m.lengthCm })),
+    ].sort((x, y) => y.at.localeCompare(x.at));
+    const pick = (f: (r: Row) => number | null | undefined) => {
+      for (const r of rows) {
+        const v = f(r);
         if (typeof v === 'number' && Number.isFinite(v) && v > 0) return v;
       }
       return null;
     };
-    return { weight: pick((g) => g.daily_weight), length: pick((g) => g.daily_length) };
-  }, [profileGrowthRecords]);
+    return { weight: pick((r) => r.weight), length: pick((r) => r.length), temp: pick((r) => r.temp) };
+  }, [profileGrowthRecords, activeBabyMeasurements]);
 
   const availableLoggers = useMemo(() => {
     const set = new Set<string>();
@@ -956,7 +967,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               unit="°C"
               value={temperature}
               onChange={setTemperature}
-              range={APP_CONFIG.growthLogSliders.temperatureC}
+              range={{ ...APP_CONFIG.growthLogSliders.temperatureC, centre: lastDaily.temp }}
               accentClassName="accent-amber-600"
             />
           </div>
