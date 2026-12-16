@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { OfflineBanner } from './components/common/OfflineBanner';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { APP_CONFIG } from './appConfig';
@@ -387,6 +388,7 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
 
       {/* Quick log: the same + button on every tab */}
       <QuickLogButton onNavigate={navigateToTab} onAskGemini={() => setIsAskGeminiOpen(true)} />
+      <OfflineBanner />
       <AskGeminiModal
         isOpen={isAskGeminiOpen}
         onClose={() => setIsAskGeminiOpen(false)}

@@ -46,6 +46,7 @@ import {
   ImmunisationRecord,
 } from '../types';
 import { useCareTable, type CareTableState } from '../hooks/useCareTable';
+import { OFFLINE_SYNCED_EVENT } from '../lib/offlineQueue';
 import { sleepTable, healthTable, mealsTable, immunisationsTable } from '../lib/extraCareTables';
 import { APP_CONFIG, type MilkFormulaConfig, type ScoopPrepRow } from '../appConfig';
 import { getJSONCookie, setJSONCookie } from '../utils/cookieUtils';
@@ -816,6 +817,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     []
   );
   const refreshAllDataRef = useRef<(() => Promise<void>) | null>(null);
+  // Logs made offline were just sent: reload so temporary rows become the saved ones.
+  useEffect(() => {
+    const reload = () => void refreshAllDataRef.current?.();
+    window.addEventListener(OFFLINE_SYNCED_EVENT, reload);
+    return () => window.removeEventListener(OFFLINE_SYNCED_EVENT, reload);
+  }, []);
   const [songPlayRequestTick, setSongPlayRequestTick] = useState<number>(0);
   const [songPlayerStatus, setSongPlayerStatus] = useState<string | null>(null);
   const [sleepTimerRemainingSec, setSleepTimerRemainingSec] = useState<number | null>(null);

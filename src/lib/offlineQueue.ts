@@ -1,0 +1,388 @@
+import { APP_CONFIG } from '../appConfig';
+
+/**
+ * Offline logging.
+ *
+ * A `fetch` wrapper for the Supabase client. It works below every table helper, so all
+ * logging forms get the same behaviour without knowing about it:
+ *
+ * - While the device is offline, a new row (insert or upsert) is kept on this device in a
+ *   queue and the form gets back the row with a temporary negative id, so it shows up at once.
+ * - Reads are remembered (Cache Storage). Offline, the last remembered answer is used, with
+ *   the waiting rows added, so the app still opens with its data.
+ * - Back online, the queue is sent in order, then the app reloads its data.
+ *
+ * Data safety: a write is only queued when the browser reports it is offline, so the request
+ * certainly did not reach the database and sending it later cannot create a duplicate. A
+ * queued write is removed only after the database accepted it; one the database refuses stays
+ * in the queue with its error until the user retries or removes it. Edits and deletes of rows
+ * that already exist in the database are not queued; they fail offline as before.
+ */
+
+const cfg = APP_CONFIG.storage.offline;
+const REST_PATH = '/rest/v1/';
+export const OFFLINE_SYNCED_EVENT = 'bae:offline-synced';
+
+export interface QueuedWrite {
+  key: string;
+  table: string;
+  url: string;
+  headers: Record<string, string>;
+  /** Rows exactly as they will be sent (no temporary ids). */
+  body: Array<Record<string, unknown>>;
+  /** The same rows as shown in the app while waiting (temporary id, created_at). */
+  rows: Array<Record<string, unknown>>;
+  isUpsert: boolean;
+  queuedAt: string;
+  error?: string;
+}
+
+export interface OfflineState {
+  online: boolean;
+  pending: number;
+  failed: QueuedWrite[];
+  syncing: boolean;
+}
+
+const isOnline = () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false);
+
+let queue: QueuedWrite[] = loadQueue();
+let syncing = false;
+let snapshot: OfflineState = buildState();
+const listeners = new Set<() => void>();
+
+function loadQueue(): QueuedWrite[] {
+  try {
+    const raw = window.localStorage.getItem(cfg.queueStorageKey);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveQueue(): boolean {
+  try {
+    window.localStorage.setItem(cfg.queueStorageKey, JSON.stringify(queue));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function buildState(): OfflineState {
+  return {
+    online: isOnline(),
+    pending: queue.filter((q) => !q.error).length,
+    failed: queue.filter((q) => q.error),
+    syncing,
+  };
+}
+
+function emit() {
+  snapshot = buildState();
+  listeners.forEach((fn) => fn());
+}
+
+export function subscribeOffline(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export function getOfflineState(): OfflineState {
+  return snapshot;
+}
+
+function nextTempId(): number {
+  let min = 0;
+  for (const q of queue) for (const r of q.rows) if (typeof r.id === 'number' && r.id < min) min = r.id;
+  return min - 1;
+}
+
+const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
+  new Response(body === null ? null : JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', ...extra },
+  });
+
+function headersToObject(h: HeadersInit | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!h) return out;
+  new Headers(h).forEach((value, key) => {
+    out[key] = value;
+  });
+  return out;
+}
+
+interface Parsed {
+  url: URL;
+  table: string;
+  method: string;
+  headers: Record<string, string>;
+}
+
+function parse(input: RequestInfo | URL, init?: RequestInit): Parsed | null {
+  if (typeof input !== 'string' && !(input instanceof URL)) return null;
+  let url: URL;
+  try {
+    url = new URL(String(input));
+  } catch {
+    return null;
+  }
+  const at = url.pathname.indexOf(REST_PATH);
+  if (at < 0) return null;
+  const table = decodeURIComponent(url.pathname.slice(at + REST_PATH.length));
+  if (!table || table.includes('/')) return null;
+  return { url, table, method: (init?.method ?? 'GET').toUpperCase(), headers: headersToObject(init?.headers) };
+}
+
+/** The temporary ids a PATCH or DELETE addresses (`id=eq.-3` or `id=in.(-3,-4)`), if any. */
+function tempIdsOf(url: URL): number[] {
+  const filter = url.searchParams.get('id');
+  if (!filter) return [];
+  const eq = filter.match(/^eq\.(-\d+)$/);
+  if (eq) return [Number(eq[1])];
+  const many = filter.match(/^in\.\(([^)]*)\)$/);
+  if (!many) return [];
+  const ids = many[1].split(',').map((s) => Number(s.trim()));
+  return ids.length > 0 && ids.every((n) => Number.isInteger(n) && n < 0) ? ids : [];
+}
+
+const wantsRows = (headers: Record<string, string>) => /return=representation/i.test(headers.prefer ?? '');
+const wantsObject = (headers: Record<string, string>) => /vnd\.pgrst\.object/i.test(headers.accept ?? '');
+
+function respondWithRows(rows: Array<Record<string, unknown>>, headers: Record<string, string>, status: number): Response {
+  if (!wantsRows(headers)) return new Response(null, { status: status === 200 ? 204 : status });
+  return json(wantsObject(headers) ? (rows[0] ?? null) : rows, status);
+}
+
+/** A plain list read of a whole table (no row filters), first page. */
+function isPlainList(p: Parsed): boolean {
+  for (const key of p.url.searchParams.keys()) {
+    if (!['select', 'order', 'limit', 'offset'].includes(key)) return false;
+  }
+  if (Number(p.url.searchParams.get('offset') ?? 0) > 0) return false;
+  const range = p.headers.range ?? '';
+  return !range || /^0-/.test(range);
+}
+
+function waitingRows(table: string): Array<Record<string, unknown>> {
+  return queue.filter((q) => q.table === table && !q.isUpsert).flatMap((q) => q.rows);
+}
+
+async function withWaitingRows(res: Response, p: Parsed): Promise<Response> {
+  const extra = isPlainList(p) && !wantsObject(p.headers) ? waitingRows(p.table) : [];
+  if (extra.length === 0 || !res.ok) return res;
+  try {
+    const data = await res.clone().json();
+    if (!Array.isArray(data)) return res;
+    const headers = new Headers(res.headers);
+    headers.delete('content-length');
+    return new Response(JSON.stringify([...extra, ...data]), { status: res.status, headers });
+  } catch {
+    return res;
+  }
+}
+
+const cacheKey = (p: Parsed) => `${p.url.toString()}${p.url.search ? '&' : '?'}__range=${encodeURIComponent(p.headers.range ?? '')}`;
+
+/** Keeps a copy of a successful read. `copy` must be cloned before the caller reads the body. */
+async function remember(p: Parsed, copy: Response): Promise<void> {
+  if (typeof caches === 'undefined') return;
+  try {
+    const text = await copy.text();
+    const headers: Record<string, string> = { 'Content-Type': copy.headers.get('content-type') ?? 'application/json' };
+    const range = copy.headers.get('content-range');
+    if (range) headers['Content-Range'] = range;
+    const cache = await caches.open(cfg.readCacheName);
+    // Stored as a plain 200: Cache Storage refuses partial (206) answers, which paged reads use.
+    await cache.put(cacheKey(p), new Response(text, { status: 200, headers }));
+  } catch {
+    /* storage full or blocked: reads just won't be available offline */
+  }
+}
+
+async function recall(p: Parsed): Promise<Response | null> {
+  if (typeof caches === 'undefined') return null;
+  try {
+    const cache = await caches.open(cfg.readCacheName);
+    return (await cache.match(cacheKey(p))) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function enqueue(p: Parsed, init: RequestInit | undefined): Response | null {
+  let parsedBody: unknown;
+  try {
+    parsedBody = JSON.parse(String(init?.body ?? ''));
+  } catch {
+    return null;
+  }
+  const body = (Array.isArray(parsedBody) ? parsedBody : [parsedBody]) as Array<Record<string, unknown>>;
+  if (body.length === 0 || body.some((r) => !r || typeof r !== 'object')) return null;
+  if (queue.length >= cfg.maxQueuedWrites) return null;
+  const isUpsert = /resolution=/i.test(p.headers.prefer ?? '');
+  const now = new Date().toISOString();
+  let tempId = nextTempId();
+  const rows = body.map((r) => (isUpsert ? { created_at: now, ...r } : { created_at: now, ...r, id: tempId-- }));
+  const headers = { ...p.headers };
+  delete headers.accept; // replay always asks for the plain array form
+  const item: QueuedWrite = {
+    key: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    table: p.table,
+    url: p.url.toString(),
+    headers,
+    body,
+    rows,
+    isUpsert,
+    queuedAt: now,
+  };
+  queue.push(item);
+  if (!saveQueue()) {
+    // Could not keep it on the device: do not pretend it was saved.
+    queue = queue.filter((q) => q !== item);
+    return null;
+  }
+  emit();
+  return respondWithRows(rows, p.headers, 201);
+}
+
+/** PATCH or DELETE that addresses rows still waiting in the queue: apply it to the queue itself. */
+function editWaiting(p: Parsed, init: RequestInit | undefined, ids: number[]): Response | null {
+  const touched: Array<Record<string, unknown>> = [];
+  let patch: Record<string, unknown> = {};
+  if (p.method === 'PATCH') {
+    try {
+      patch = JSON.parse(String(init?.body ?? '{}'));
+    } catch {
+      return null;
+    }
+  }
+  let found = false;
+  for (const q of queue) {
+    if (q.table !== p.table || q.isUpsert) continue;
+    for (let i = q.rows.length - 1; i >= 0; i--) {
+      if (!ids.includes(q.rows[i].id as number)) continue;
+      found = true;
+      if (p.method === 'DELETE') {
+        touched.push(q.rows[i]);
+        q.rows.splice(i, 1);
+        q.body.splice(i, 1);
+      } else {
+        q.rows[i] = { ...q.rows[i], ...patch, id: q.rows[i].id };
+        q.body[i] = { ...q.body[i], ...patch };
+        delete q.body[i].id;
+        delete q.error;
+        touched.push(q.rows[i]);
+      }
+    }
+  }
+  if (!found) return null;
+  queue = queue.filter((q) => q.rows.length > 0);
+  saveQueue();
+  emit();
+  return respondWithRows(touched, p.headers, 200);
+}
+
+async function sendOne(item: QueuedWrite, realFetch: typeof fetch): Promise<'sent' | 'offline' | 'refused'> {
+  let res: Response;
+  try {
+    res = await realFetch(item.url, { method: 'POST', headers: item.headers, body: JSON.stringify(item.body) });
+  } catch {
+    return 'offline';
+  }
+  if (res.ok) return 'sent';
+  let detail = `HTTP ${res.status}`;
+  try {
+    const body = await res.json();
+    if (body?.message) detail = String(body.message);
+  } catch {
+    /* keep the status */
+  }
+  item.error = detail;
+  return 'refused';
+}
+
+let realFetchRef: typeof fetch | null = null;
+
+/** Sends everything that is waiting. Safe to call at any time; does nothing while offline. */
+export async function flushOfflineQueue(retryFailed = false): Promise<void> {
+  const realFetch = realFetchRef;
+  if (!realFetch || syncing || !isOnline()) return;
+  if (retryFailed) queue.forEach((q) => delete q.error);
+  if (!queue.some((q) => !q.error)) {
+    emit();
+    return;
+  }
+  syncing = true;
+  emit();
+  let sent = 0;
+  for (const item of [...queue]) {
+    if (item.error) continue;
+    const outcome = await sendOne(item, realFetch);
+    if (outcome === 'offline') break;
+    if (outcome === 'sent') {
+      queue = queue.filter((q) => q.key !== item.key);
+      sent += 1;
+    }
+    saveQueue();
+  }
+  syncing = false;
+  emit();
+  if (sent > 0) window.dispatchEvent(new CustomEvent(OFFLINE_SYNCED_EVENT));
+}
+
+/** Removes one write the database refused. Only called after the user confirms. */
+export function discardQueuedWrite(key: string): void {
+  queue = queue.filter((q) => q.key !== key);
+  saveQueue();
+  emit();
+}
+
+export function createOfflineFetch(realFetch: typeof fetch): typeof fetch {
+  realFetchRef = realFetch;
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', () => {
+      emit();
+      void flushOfflineQueue();
+    });
+    window.addEventListener('offline', emit);
+    if (queue.length > 0) window.setTimeout(() => void flushOfflineQueue(), cfg.startupFlushDelayMs);
+  }
+
+  return async (input, init) => {
+    const p = parse(input, init);
+    if (!p) return realFetch(input, init);
+
+    if (p.method === 'PATCH' || p.method === 'DELETE') {
+      const ids = tempIdsOf(p.url);
+      if (ids.length > 0) {
+        const handled = editWaiting(p, init, ids);
+        if (handled) return handled;
+      }
+      return realFetch(input, init);
+    }
+
+    if (p.method === 'POST') {
+      if (!isOnline()) {
+        const queued = enqueue(p, init);
+        if (queued) return queued;
+      }
+      return realFetch(input, init);
+    }
+
+    if (p.method !== 'GET') return realFetch(input, init);
+
+    try {
+      const res = await realFetch(input, init);
+      if (res.ok) void remember(p, res.clone());
+      return withWaitingRows(res, p);
+    } catch (err) {
+      if (isOnline()) throw err;
+      const cached = await recall(p);
+      if (!cached) throw err;
+      return withWaitingRows(cached, p);
+    }
+  };
+}

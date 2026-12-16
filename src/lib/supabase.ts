@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { APP_CONFIG } from '../appConfig';
+import { createOfflineFetch } from './offlineQueue';
 
 export const ENTRIES_TABLE = APP_CONFIG.storage.tables.entries;
 export const GROWTH_TABLE = APP_CONFIG.storage.tables.growth;
@@ -67,6 +68,8 @@ export const isSupabaseConfigured = hasValidConfig;
 
 export const supabase: SupabaseClient | null = hasValidConfig
   ? createClient(supabaseUrl, supabaseKey, {
+      // Keeps new logs on the device while offline and sends them later (see offlineQueue.ts).
+      global: { fetch: createOfflineFetch((input, init) => fetch(input, init)) },
       realtime: {
         params: {
           eventsPerSecond: APP_CONFIG.storage.realtimeEventsPerSecond,

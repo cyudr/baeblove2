@@ -3,6 +3,7 @@ import type { ChildProfile } from '../types';
 import type { CareTableRowBase, makeCareTable } from '../lib/extraCareTables';
 import { getProfileNumericId } from '../lib/entriesStorage';
 import { doesRecordMatchProfile } from '../utils/careInterpreter';
+import { OFFLINE_SYNCED_EVENT } from '../lib/offlineQueue';
 
 type CareTableApi<T extends CareTableRowBase> = ReturnType<typeof makeCareTable<T>>;
 
@@ -28,11 +29,15 @@ export function useCareTable<T extends CareTableRowBase>(
 
   useEffect(() => {
     let mounted = true;
-    void api.fetchAll().then(({ rows, missing }) => {
-      if (!mounted) return;
-      setIsMissing(missing);
-      if (rows !== null) setRecords(rows);
-    });
+    const load = () =>
+      void api.fetchAll().then(({ rows, missing }) => {
+        if (!mounted) return;
+        setIsMissing(missing);
+        if (rows !== null) setRecords(rows);
+      });
+    load();
+    // Logs made offline were just sent: reload so temporary rows become the saved ones.
+    window.addEventListener(OFFLINE_SYNCED_EVENT, load);
     const unsubscribe = api.subscribe({
       onUpsert: (row) =>
         setRecords((prev) => api.sortRows([row, ...prev.filter((r) => r.id !== row.id)])),
@@ -40,6 +45,7 @@ export function useCareTable<T extends CareTableRowBase>(
     });
     return () => {
       mounted = false;
+      window.removeEventListener(OFFLINE_SYNCED_EVENT, load);
       unsubscribe();
     };
   }, [api]);
