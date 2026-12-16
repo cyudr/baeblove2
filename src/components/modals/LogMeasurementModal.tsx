@@ -16,6 +16,8 @@ import {
   Volume2,
 } from 'lucide-react';
 import { CaregiverChips } from '../common/CaregiverChips';
+import { SliderNumberField } from '../common/SliderNumberField';
+import { doesRecordMatchProfile } from '../../utils/careInterpreter';
 import {
   computeExactAgeFromBirth,
   getLocalTodayDateStr,
@@ -37,6 +39,7 @@ import type {
   AlarmSoundPreset,
   BabyMeasurement,
   FetalMeasurement,
+  GrowthRecord,
 } from '../../types';
 
 interface LogMeasurementModalProps {
@@ -47,6 +50,33 @@ interface LogMeasurementModalProps {
   editingFetalMeasurement?: FetalMeasurement | null;
   /** Lets the Growth log toggle switch to another form, which may live in the Growth tab. */
   onNavigateTab?: (tab: string) => void;
+}
+
+const GS = APP_CONFIG.growthLogSliders;
+
+const toInches = (cm: number | null): number | null => (cm === null ? null : Math.round((cm / 2.54) * 10) / 10);
+
+/**
+ * Latest recorded value of each measurement (checkups and daily weigh-ins), for centring the
+ * sliders.
+ */
+function latestMeasured(
+  list: BabyMeasurement[],
+  daily: GrowthRecord[]
+): { weightKg: number | null; lengthCm: number | null; headCm: number | null } {
+  type Row = { date: string; weightKg?: number | null; lengthCm?: number | null; headCm?: number | null };
+  const rows: Row[] = [
+    ...list.map((m) => ({ date: m.date, weightKg: m.weightKg, lengthCm: m.lengthCm, headCm: m.headCircumferenceCm })),
+    ...daily.map((g) => ({ date: `${g.date ?? ''} ${g.time ?? ''}`, weightKg: g.daily_weight, lengthCm: g.daily_length })),
+  ].sort((a, b) => b.date.localeCompare(a.date));
+  const pick = (f: (r: Row) => number | null | undefined) => {
+    for (const r of rows) {
+      const v = f(r);
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) return v;
+    }
+    return null;
+  };
+  return { weightKg: pick((r) => r.weightKg), lengthCm: pick((r) => r.lengthCm), headCm: pick((r) => r.headCm) };
 }
 
 export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
@@ -68,7 +98,17 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
     updateFetalMeasurement,
     addGrowthRecord,
     addAlarmRecord,
+    activeBabyMeasurements,
+    growthRecords,
   } = useApp();
+  const lastMeasured = React.useMemo(
+    () =>
+      latestMeasured(
+        activeBabyMeasurements,
+        activeProfile ? growthRecords.filter((g) => doesRecordMatchProfile(g, activeProfile)) : []
+      ),
+    [activeBabyMeasurements, growthRecords, activeProfile]
+  );
 
   const todayStr = getLocalTodayDateStr();
   const [visitMode, setVisitMode] = useState<'current' | 'upcoming'>('current');
@@ -741,64 +781,49 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                 </strong>
               </p>
 
-              {/* Row 3: Weight & Length / Height */}
+              {/* Row 3: Weight & Length / Height (sliders centred on the last record; tap the number to type) */}
               <div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="min-w-0">
-                    <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                      Weight ({unitSystem === 'metric' ? 'kg' : 'lb & oz'})
-                    </label>
-                    {unitSystem === 'metric' ? (
-                      <input
-                        type="number"
-                        step="0.001"
-                        placeholder="e.g. 7.255"
-                        value={weightInput}
-                        onChange={(e) => setWeightInput(e.target.value)}
-                        className="w-full min-w-0 px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
-                      />
-                    ) : (
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <div className="relative min-w-0">
-                          <input
-                            type="number"
-                            step="1"
-                            placeholder="lbs"
-                            value={weightInput}
-                            onChange={(e) => setWeightInput(e.target.value)}
-                            className="w-full min-w-0 px-2.5 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
-                          />
-                          <span className="absolute right-2 top-2.5 text-[0.6875rem] text-stone-400">lbs</span>
-                        </div>
-                        <div className="relative min-w-0">
-                          <input
-                            type="number"
-                            step="0.1"
-                            max="15.9"
-                            placeholder="oz"
-                            value={weightOzInput}
-                            onChange={(e) => setWeightOzInput(e.target.value)}
-                            className="w-full min-w-0 px-2.5 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
-                          />
-                          <span className="absolute right-2 top-2.5 text-[0.6875rem] text-stone-400">oz</span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="min-w-0">
-                    <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                      Length ({unitSystem === 'metric' ? 'cm' : 'inches'})
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      placeholder={unitSystem === 'metric' ? 'e.g. 65.5' : 'e.g. 25.8'}
-                      value={lengthInput}
-                      onChange={(e) => setLengthInput(e.target.value)}
-                      className="w-full min-w-0 px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
+                <div className="space-y-3">
+                  {unitSystem === 'metric' ? (
+                    <SliderNumberField
+                      label="Weight"
+                      unit="kg"
+                      value={weightInput}
+                      onChange={setWeightInput}
+                      range={{ ...GS.metric.weightKg, centre: lastMeasured.weightKg }}
                     />
-                  </div>
+                  ) : (
+                    <>
+                      <SliderNumberField
+                        label="Weight"
+                        unit="lb"
+                        value={weightInput}
+                        onChange={setWeightInput}
+                        range={{
+                          ...GS.imperial.weightLb,
+                          centre: lastMeasured.weightKg !== null ? Math.floor(lastMeasured.weightKg * 2.20462) : null,
+                        }}
+                      />
+                      <SliderNumberField
+                        label="and"
+                        unit="oz"
+                        value={weightOzInput}
+                        onChange={setWeightOzInput}
+                        range={GS.imperial.weightOz}
+                      />
+                    </>
+                  )}
+                  <SliderNumberField
+                    label="Length"
+                    unit={unitSystem === 'metric' ? 'cm' : 'inches'}
+                    value={lengthInput}
+                    onChange={setLengthInput}
+                    range={
+                      unitSystem === 'metric'
+                        ? { ...GS.metric.lengthCm, centre: lastMeasured.lengthCm }
+                        : { ...GS.imperial.lengthIn, centre: toInches(lastMeasured.lengthCm) }
+                    }
+                  />
                 </div>
 
                 {/* Instant Percentile Badge */}
@@ -814,35 +839,25 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
               </div>
 
               {/* Row 4: Head Circumference & Body Temperature */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="min-w-0">
-                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Head circumference ({unitSystem === 'metric' ? 'cm' : 'inches'})
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    placeholder={unitSystem === 'metric' ? 'e.g. 42.0' : 'e.g. 16.5'}
-                    value={hcInput}
-                    onChange={(e) => setHcInput(e.target.value)}
-                    className="w-full min-w-0 px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Temperature (°C, optional)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="30"
-                    max="45"
-                    placeholder="e.g. 36.8"
-                    value={temperatureInput}
-                    onChange={(e) => setTemperatureInput(e.target.value)}
-                    className="w-full min-w-0 px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
-                  />
-                </div>
+              <div className="space-y-3">
+                <SliderNumberField
+                  label="Head circumference"
+                  unit={unitSystem === 'metric' ? 'cm' : 'inches'}
+                  value={hcInput}
+                  onChange={setHcInput}
+                  range={
+                    unitSystem === 'metric'
+                      ? { ...GS.metric.headCm, centre: lastMeasured.headCm }
+                      : { ...GS.imperial.headIn, centre: toInches(lastMeasured.headCm) }
+                  }
+                />
+                <SliderNumberField
+                  label="Temperature, optional"
+                  unit="°C"
+                  value={temperatureInput}
+                  onChange={setTemperatureInput}
+                  range={GS.temperatureC}
+                />
               </div>
 
               {/* Checkup flag */}

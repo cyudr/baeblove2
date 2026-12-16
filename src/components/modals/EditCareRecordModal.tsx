@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { SliderNumberField, feedAmountRange } from '../common/SliderNumberField';
 import { Droplets, Scale, X } from 'lucide-react';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { APP_CONFIG } from '../../appConfig';
@@ -355,37 +356,30 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    EBM (mL)
-                  </label>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min="0"
-                    step="1"
-                    value={ebmMl}
-                    onChange={(e) => setEbmMl(e.target.value)}
-                    placeholder="e.g. 90"
-                    className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    Formula (mL)
-                  </label>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min="0"
-                    step="1"
-                    value={formulaMl}
-                    onChange={(e) => setFormulaMl(e.target.value)}
-                    placeholder="e.g. 60"
-                    className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                  />
-                </div>
+              <div className="space-y-2.5">
+                <SliderNumberField
+                  label="EBM"
+                  unit="mL"
+                  value={ebmMl}
+                  onChange={setEbmMl}
+                  range={feedAmountRange()}
+                  labelClassName="text-emerald-700 dark:text-emerald-400"
+                  accentClassName="accent-emerald-600"
+                  emptyIsZero
+                />
+                <SliderNumberField
+                  label="Formula"
+                  unit="mL"
+                  value={formulaMl}
+                  onChange={setFormulaMl}
+                  range={feedAmountRange()}
+                  labelClassName="text-amber-700 dark:text-amber-400"
+                  accentClassName="accent-amber-600"
+                  emptyIsZero
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Feed Duration (min)
