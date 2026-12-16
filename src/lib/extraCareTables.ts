@@ -280,9 +280,11 @@ export const immunisationsTable = makeCareTable<ImmunisationRecord>({
     vaccine: 'text',
     dose_label: 'text',
     due_date: 'date',
+    due_date_to: 'date',
     given_date: 'date',
     place: 'text',
     batch: 'text',
   },
+  optionalColumns: ['due_date_to'],
   sortColumns: ['due_date'],
 });

@@ -39,6 +39,8 @@ export interface NcisAgeSlot {
   label: string;
   /** Age in months at the start of the column, used for the default due date. */
   months: number;
+  /** End of the column's age range in months, when the booklet prints a range. */
+  toMonths?: number;
 }
 
 export const NCIS_AGE_SLOTS: NcisAgeSlot[] = [
@@ -49,9 +51,9 @@ export const NCIS_AGE_SLOTS: NcisAgeSlot[] = [
   { id: '12m', label: '12 months', months: 12 },
   { id: '15m', label: '15 months', months: 15 },
   { id: '18m', label: '18 months', months: 18 },
-  { id: '10y', label: '10 to 11 years', months: 120 },
-  { id: '12y', label: '12 to 13 years', months: 144 },
-  { id: '13y', label: '13 to 14 years', months: 156 },
+  { id: '10y', label: '10 to 11 years', months: 120, toMonths: 132 },
+  { id: '12y', label: '12 to 13 years', months: 144, toMonths: 156 },
+  { id: '13y', label: '13 to 14 years', months: 156, toMonths: 168 },
 ];
 
 export interface NcisDose {
