@@ -54,6 +54,10 @@ import { EditCareRecordModal } from '../modals/EditCareRecordModal';
 import { MassImportModal, type MassImportTable } from '../modals/MassImportModal';
 import { OptimizeHistoryModal, type OptimizeScope } from '../modals/OptimizeHistoryModal';
 import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
+import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
+import { RECORD_EDIT_TAB, requestRecordEdit, type RecordEditTarget } from '../../lib/recordEditIntent';
+import { formatSleepMinutes, sleepSpan } from '../../utils/sleepSummary';
+import { formatDayLabel } from '../../utils/dayLabel';
 import type {
   BabyMeasurement,
   FetalMeasurement,
@@ -61,13 +65,26 @@ import type {
   RoutineRecord,
 } from '../../types';
 
-type HistorySubTab = 'all' | 'routine' | 'growth' | 'clinical' | 'fetal-history';
+type HistorySubTab = 'all' | 'routine' | 'growth' | 'clinical' | 'fetal-history' | RecordKindChip;
+
+/** Kinds kept in their own tables (sleep, meals, medicine, vaccines, nursing): shown in the timeline. */
+type RecordKindChip = 'sleep' | 'meal' | 'medicine' | 'immunisation' | 'nursing';
+const RECORD_KIND_CHIPS: Array<{ id: RecordKindChip; label: string; kind: DataKind }> = [
+  { id: 'sleep', label: 'Sleep', kind: 'sleep' },
+  { id: 'meal', label: 'Meals', kind: 'meal' },
+  { id: 'nursing', label: 'Nursing', kind: 'latch' },
+  { id: 'medicine', label: 'Medicine', kind: 'medicine' },
+  { id: 'immunisation', label: 'Immunisations', kind: 'immunisation' },
+];
+const isRecordKindChip = (tab: string): tab is RecordKindChip =>
+  RECORD_KIND_CHIPS.some((c) => c.id === tab);
 
 type PendingEditAction =
   | { kind: 'routine'; record: RoutineRecord }
   | { kind: 'growth'; record: GrowthRecord }
   | { kind: 'baby'; record: BabyMeasurement }
-  | { kind: 'fetal'; record: FetalMeasurement };
+  | { kind: 'fetal'; record: FetalMeasurement }
+  | { kind: 'record'; target: RecordEditTarget };
 
 type DuplicateEntryType = 'routine' | 'growth' | 'baby' | 'fetal';
 
@@ -153,6 +170,11 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     deleteFetalMeasurement,
     unitSystem,
     isEditUnlocked,
+    sleep,
+    meals,
+    health,
+    immunisations,
+    activeBreastfeedingSessions,
   } = useApp();
 
   const [activeSubTab, setActiveSubTab] = useState<HistorySubTab>('all');
@@ -196,6 +218,10 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
       onEditBabyMeasurement?.(action.record);
     } else if (action.kind === 'fetal') {
       onEditFetalMeasurement?.(action.record);
+    } else if (action.kind === 'record') {
+      // The form lives in the tab that logs this kind: switch there, then open it.
+      onNavigateTab?.(RECORD_EDIT_TAB[action.target.kind]);
+      requestRecordEdit(action.target);
     }
   };
 
@@ -1442,7 +1468,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     key: string;
     date: string;
     time: string;
-    kind: 'routine' | 'growth' | 'baby' | 'fetal';
+    kind: 'routine' | 'growth' | 'baby' | 'fetal' | RecordKindChip;
     title: string;
     sub: string;
     who: string;
@@ -1529,9 +1555,90 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
         });
       }
     }
+    if (activeProfile && isBaby) {
+      const byWho = (name: string | null | undefined) =>
+        loggerFilter === 'all' || matchesCaregiverFilter(name ?? null, loggerFilter);
+      for (const r of sleep.activeRecords) {
+        if (!r.date || !byWho(r.name)) continue;
+        const span = sleepSpan(r);
+        out.push({
+          key: `sleep-${r.id}`,
+          date: r.date,
+          time: (r.time ?? '').slice(0, 5),
+          kind: 'sleep',
+          title: `${r.sleep_type === 'night' ? 'Night sleep' : 'Nap'}${span ? ` · ${formatSleepMinutes((span.end - span.start) / 60_000)}` : ''}`,
+          sub: [r.end_time ? `Until ${r.end_time.slice(0, 5)}` : '', r.place ?? '', r.remark?.trim() ?? ''].filter(Boolean).join(' · '),
+          who: r.name?.trim() ?? '',
+          editAction: { kind: 'record', target: { kind: 'sleep', record: r } },
+        });
+      }
+      for (const r of meals.activeRecords) {
+        if (!r.date || !byWho(r.name)) continue;
+        out.push({
+          key: `meal-${r.id}`,
+          date: r.date,
+          time: (r.time ?? '').slice(0, 5),
+          kind: 'meal',
+          title: r.food || 'Meal',
+          sub: [r.amount ?? '', r.first_time ? 'First time' : '', r.reaction && r.reaction !== APP_CONFIG.meals.noReaction ? `Reaction: ${r.reaction}` : '', r.remark?.trim() ?? '']
+            .filter(Boolean)
+            .join(' · '),
+          who: r.name?.trim() ?? '',
+          editAction: { kind: 'record', target: { kind: 'meal', record: r } },
+        });
+      }
+      for (const r of health.activeRecords) {
+        if (!r.date || (r.kind ?? 'medicine') !== 'medicine' || !(r.medicine ?? '').trim() || !byWho(r.name)) continue;
+        out.push({
+          key: `medicine-${r.id}`,
+          date: r.date,
+          time: (r.time ?? '').slice(0, 5),
+          kind: 'medicine',
+          title: `${r.medicine}${r.dose !== null && r.dose !== undefined ? ` · ${r.dose} ${r.dose_unit ?? ''}`.trimEnd() : ''}`,
+          sub: [r.interval_hours ? `Wait ${r.interval_hours} hours` : '', r.remark?.trim() ?? ''].filter(Boolean).join(' · '),
+          who: r.name?.trim() ?? '',
+          editAction: { kind: 'record', target: { kind: 'medicine', record: r } },
+        });
+      }
+      for (const r of immunisations.activeRecords) {
+        if (!r.given_date || !byWho(r.name)) continue;
+        out.push({
+          key: `immunisation-${r.id}`,
+          date: r.given_date,
+          time: '',
+          kind: 'immunisation',
+          title: `${r.vaccine ?? 'Vaccine'}${r.dose_label ? ` · ${r.dose_label}` : ''}`,
+          sub: [r.place ?? '', r.batch ? `Batch ${r.batch}` : '', r.remark?.trim() ?? ''].filter(Boolean).join(' · '),
+          who: r.name?.trim() ?? '',
+          editAction: { kind: 'record', target: { kind: 'immunisation', record: r } },
+        });
+      }
+      for (const s of activeBreastfeedingSessions) {
+        if (!byWho(s.loggedBy)) continue;
+        const latch = s.sessionType === 'latch';
+        out.push({
+          key: `nursing-${s.id}`,
+          date: s.date,
+          time: (s.time || '').slice(0, 5),
+          kind: 'nursing',
+          title: latch
+            ? `Latch · ${s.durationMin} min`
+            : `${s.method === 'hand' ? 'Hand expression' : 'Pump'}${s.volumeMl ? ` · ${s.volumeMl} mL` : ''}`,
+          sub: s.notes?.trim() ?? '',
+          who: s.loggedBy?.trim() ?? '',
+          editAction: { kind: 'record', target: { kind: 'nursing', record: s } },
+        });
+      }
+    }
     out.sort((a, b) => `${b.date}T${b.time || '00:00'}`.localeCompare(`${a.date}T${a.time || '00:00'}`));
     return out;
   }, [
+    sleep.activeRecords,
+    meals.activeRecords,
+    health.activeRecords,
+    immunisations.activeRecords,
+    activeBreastfeedingSessions,
+    loggerFilter,
     displayedRoutine,
     displayedGrowth,
     displayedBabyMeasurements,
@@ -1543,25 +1650,23 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
 
   const timelineDayGroups = useMemo(() => {
     const groups: Array<{ date: string; entries: TimelineEntry[] }> = [];
+    const kindFilter = isRecordKindChip(activeSubTab) ? activeSubTab : null;
     for (const entry of timelineEntries) {
+      if (kindFilter && entry.kind !== kindFilter) continue;
       const last = groups[groups.length - 1];
       if (last && last.date === entry.date) last.entries.push(entry);
       else groups.push({ date: entry.date, entries: [entry] });
     }
     return groups;
-  }, [timelineEntries]);
+  }, [timelineEntries, activeSubTab]);
 
   const formatTimelineDay = (date: string): string => {
     if (!date) return 'No date';
     const today = getLocalTodayDateStr();
-    const d = new Date(`${date}T00:00:00`);
-    if (Number.isNaN(d.getTime())) return date;
-    const yesterday = new Date(`${today}T00:00:00`);
-    yesterday.setDate(yesterday.getDate() - 1);
-    const label = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-    if (date === today) return `Today · ${label}`;
-    if (d.getTime() === yesterday.getTime()) return `Yesterday · ${label}`;
-    return label;
+    const label = formatDayLabel(date, today);
+    if (label !== 'Today' && label !== 'Yesterday') return label;
+    const full = new Date(`${date}T12:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    return `${label} · ${full}`;
   };
 
   const TIMELINE_KIND_STYLE: Record<TimelineEntry['kind'], { icon: React.ComponentType<{ className?: string }>; cls: string }> = {
@@ -1569,6 +1674,11 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     growth: { icon: Scale, cls: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300' },
     baby: { icon: Baby, cls: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300' },
     fetal: { icon: HeartPulse, cls: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300' },
+    sleep: { icon: DATA_KINDS.sleep.icon, cls: `${DATA_KINDS.sleep.soft} ${DATA_KINDS.sleep.text}` },
+    meal: { icon: DATA_KINDS.meal.icon, cls: `${DATA_KINDS.meal.soft} ${DATA_KINDS.meal.text}` },
+    medicine: { icon: DATA_KINDS.medicine.icon, cls: `${DATA_KINDS.medicine.soft} ${DATA_KINDS.medicine.text}` },
+    immunisation: { icon: DATA_KINDS.immunisation.icon, cls: `${DATA_KINDS.immunisation.soft} ${DATA_KINDS.immunisation.text}` },
+    nursing: { icon: DATA_KINDS.latch.icon, cls: `${DATA_KINDS.latch.soft} ${DATA_KINDS.latch.text}` },
   };
 
   const renderTimeline = () => {
@@ -1576,9 +1686,11 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
       return (
         <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-8 text-center space-y-3">
           <p className="text-sm text-stone-500 dark:text-stone-400">
-            {loggerFilter === 'all'
-              ? 'Nothing logged yet. Feeds, diapers and growth you log show up here, newest first.'
-              : `Nothing logged by ${loggerFilter}.`}
+            {isRecordKindChip(activeSubTab)
+              ? `No ${RECORD_KIND_CHIPS.find((c) => c.id === activeSubTab)!.label.toLowerCase()} records${loggerFilter === 'all' ? '' : ` by ${loggerFilter}`} yet.`
+              : loggerFilter === 'all'
+                ? 'Nothing logged yet. Everything you log shows up here, newest first.'
+                : `Nothing logged by ${loggerFilter}.`}
           </p>
           <button
             type="button"
@@ -1683,13 +1795,20 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
       count:
         filteredRoutine.length +
         filteredGrowth.length +
-        (activeProfile ? (isBaby ? filteredBabyMeasurements.length : filteredFetalMeasurements.length) : 0),
+        (activeProfile ? (isBaby ? filteredBabyMeasurements.length : filteredFetalMeasurements.length) : 0) +
+        timelineEntries.filter((e) => isRecordKindChip(e.kind)).length,
     },
     { id: 'routine', label: 'Feeds & diapers', count: filteredRoutine.length },
     { id: 'growth', label: 'Growth', count: filteredGrowth.length },
     ...(activeProfile
       ? [{ id: 'clinical' as HistorySubTab, label: isBaby ? 'Checkups' : 'Scans', count: clinicalCount }]
       : []),
+    // Kinds with their own tables, listed once something of that kind is logged (or the chip is open).
+    ...RECORD_KIND_CHIPS.map((c) => ({
+      id: c.id as HistorySubTab,
+      label: c.label,
+      count: timelineEntries.filter((e) => e.kind === c.id).length,
+    })).filter((c) => c.count > 0 || activeSubTab === c.id),
     ...(hasAttachedFetal
       ? [{ id: 'fetal-history' as HistorySubTab, label: 'In-womb', count: attachedFetalScans.length }]
       : []),
@@ -2039,7 +2158,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
       )}
 
       {/* Rendered Tables */}
-      {activeSubTab === 'all' && renderTimeline()}
+      {(activeSubTab === 'all' || isRecordKindChip(activeSubTab)) && renderTimeline()}
 
       {activeSubTab === 'routine' && renderRoutineTable()}
       {activeSubTab === 'growth' && renderGrowthTable()}
@@ -2068,7 +2187,9 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                 ? `Check the box below to edit paediatric checkup (${pendingEditAction.record.date}).`
                 : pendingEditAction?.kind === 'fetal'
                   ? `Check the box below to edit ultrasound scan (${pendingEditAction.record.date}).`
-                  : undefined
+                  : pendingEditAction?.kind === 'record'
+                    ? 'Check the box below to edit this entry. Its form opens in the tab that logs it.'
+                    : undefined
         }
         onClose={() => setPendingEditAction(null)}
         onAuthenticated={() => {
