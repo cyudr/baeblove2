@@ -137,7 +137,7 @@ All rows also carry `name`, `profile_id`. Columns not used by a row kind are lef
 
 | Table | Columns (besides `id`, `created_at`, `profile_id`, `name`, `remark`) | Use |
 | :--- | :--- | :--- |
-| `health` | `date`, `time`, `kind` (`medicine`/`symptom`), `medicine`, `dose` real, `dose_unit`, `symptom` | Medicine doses and symptoms. Temperature stays in `growth`. |
+| `health` | `date`, `time`, `kind` (`medicine`/`symptom`), `medicine`, `dose` real, `dose_unit`, `symptom`, `interval_hours` real (added later with `add column if not exists`; hours to wait before the next dose, entered by the parent) | Medicine doses (Growth tab Medicine card, `src/components/views/growth/MedicineCard.tsx`) and symptoms. Temperature stays in `growth`. The app saves without `interval_hours` and shows a notice when the column is not there yet. |
 | `meals` | `date`, `time`, `food`, `amount`, `first_time` boolean, `allergen`, `reaction`, `recipe_id` | Solids and first foods. |
 | `immunisations` | `vaccine`, `dose_label`, `due_date`, `given_date`, `place`, `batch` | Immunisation record (Singapore schedule). |
 

@@ -666,6 +666,8 @@ export interface HealthRecord {
   dose: number | null;
   dose_unit: string | null;
   symptom: string | null;
+  /** Medicine rows: hours to wait before the next dose, as entered by the parent. */
+  interval_hours: number | null;
   name: string | null;
   remark: string | null;
 }

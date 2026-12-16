@@ -322,9 +322,12 @@ export interface TempClassification {
   label: string;
   guidance: string;
   fahrenheit: number;
+  /** True when the reading needs urgent medical help for the baby's age. */
+  urgent?: boolean;
 }
 
-export function classifyTemperature(tempC: number): TempClassification {
+/** `ageDays` (age on the day of the reading) makes the fever advice depend on age. */
+export function classifyTemperature(tempC: number, ageDays?: number | null): TempClassification {
   const f = Math.round(((tempC * 9) / 5 + 32) * 10) / 10;
   const { lowMaxExclusive, normalMaxInclusive, feverMinInclusive } = APP_CONFIG.clinical.temperatureC;
 
@@ -349,6 +352,32 @@ export function classifyTemperature(tempC: number): TempClassification {
       severity: 'elevated',
       label: 'Mildly Elevated',
       guidance: `Borderline elevation (${(normalMaxInclusive + 0.1).toFixed(1)}–${(feverMinInclusive - 0.1).toFixed(1)}°C). Re-check in 30–60 minutes and keep baby comfortably hydrated.`,
+      fahrenheit: f,
+    };
+  }
+  if (ageDays !== undefined && ageDays !== null && ageDays >= 0) {
+    const rule = APP_CONFIG.clinical.temperatureC.urgentByAge.find((r) => ageDays < r.underDays);
+    if (rule && tempC >= rule.minC) {
+      return {
+        severity: 'fever',
+        label: 'Fever: get help now',
+        guidance: `${rule.minC.toFixed(0)}°C or higher in a baby ${rule.ageText} needs urgent medical help. Call your doctor now or go to a children's emergency department.`,
+        fahrenheit: f,
+        urgent: true,
+      };
+    }
+    if (rule) {
+      return {
+        severity: 'fever',
+        label: 'Fever',
+        guidance: `Fever. For a baby ${rule.ageText}, ${rule.minC.toFixed(0)}°C or higher needs urgent medical help. Re-check soon, and call your doctor if your baby seems unwell or you are worried.`,
+        fahrenheit: f,
+      };
+    }
+    return {
+      severity: 'fever',
+      label: 'Fever',
+      guidance: 'Fever. Offer plenty of fluids and watch how your child is acting. Call your doctor if your child seems unwell or you are worried.',
       fahrenheit: f,
     };
   }

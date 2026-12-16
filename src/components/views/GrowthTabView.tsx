@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useQuickLogIntent } from '../../lib/quickLogIntent';
+import { MedicineCard } from './growth/MedicineCard';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
 import { APP_CONFIG } from '../../appConfig';
 import { formatProfileAge } from '../../utils/stageTimeline';
@@ -8,6 +9,7 @@ import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
 import { calculatePercentile, UnitConverter, getActiveGrowthStandard } from '../../data/growthStandards';
 import {
   classifyTemperature,
+  getAgeDaysOnDate,
   doesRecordMatchProfile,
   getGrowthRecordDate,
   interpretGrowthTable,
@@ -346,8 +348,8 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   const liveTempPreview = useMemo(() => {
     const parsed = parseFloat(temperature);
     if (!temperature || Number.isNaN(parsed) || parsed < 30 || parsed > 45) return null;
-    return classifyTemperature(parsed);
-  }, [temperature]);
+    return classifyTemperature(parsed, getAgeDaysOnDate(growthDate, activeProfile?.dateOfEvent));
+  }, [temperature, growthDate, activeProfile?.dateOfEvent]);
 
   // Detect potentially duplicated or conflicting growth entry strictly when BOTH Date and Time match
   const dateCollision = useMemo<{
@@ -869,6 +871,26 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           </div>
         </div>
 
+        {liveTempPreview && liveTempPreview.severity === 'fever' && isBaby && (
+          <div
+            className={`px-3 py-2.5 rounded-xl border text-xs leading-relaxed ${
+              liveTempPreview.urgent
+                ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-900/70 text-rose-900 dark:text-rose-200 font-semibold'
+                : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/70 text-amber-900 dark:text-amber-200'
+            }`}
+          >
+            {liveTempPreview.guidance}{' '}
+            <a
+              href={APP_CONFIG.clinical.temperatureC.urgentSourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 font-normal"
+            >
+              {APP_CONFIG.clinical.temperatureC.urgentSourceLabel}
+            </a>
+          </div>
+        )}
+
         {dateCollision && (
           <div
             className={`px-3 py-2.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
@@ -1185,6 +1207,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
             weightVelocityLookbackDays={growthInsights.weightVelocityLookbackDays}
           />
           <MiniTemperatureCard growthRecords={filteredGrowth} isDark={isDark} />
+          <MedicineCard />
         </>
       )}
 
@@ -1275,7 +1298,10 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                   if (item.kind === 'daily') {
                     const row = item.row;
                     const recordDateStr = getGrowthRecordDate(row);
-                    const tempInfo = row.temperature !== null ? classifyTemperature(row.temperature) : null;
+                    const tempInfo =
+                      row.temperature !== null
+                        ? classifyTemperature(row.temperature, getAgeDaysOnDate(recordDateStr, activeProfile.dateOfEvent))
+                        : null;
                     const ageLabel = formatAgeFromBirthDate(activeProfile.dateOfEvent, recordDateStr);
                     return (
                       <li key={item.key} className="px-4 py-3 flex items-start gap-3">

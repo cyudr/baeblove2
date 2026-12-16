@@ -294,6 +294,8 @@ create table if not exists public.health (
 );
 comment on table public.health is 'baelove:health';
 create index if not exists health_profile_id_idx on public.health (profile_id);
+-- Medicine: hours to wait before the next dose, as entered by the parent (additive, nullable).
+alter table public.health add column if not exists interval_hours real;
 
 -- S4. Immunisation record (Singapore schedule)
 create table if not exists public.immunisations (

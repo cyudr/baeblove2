@@ -67,6 +67,7 @@ import {
   buildDailyRoutineIntervalSummary,
   buildDailyWeightResolver,
   classifyTemperature,
+  getAgeDaysOnDate,
   computeLastDiaperSummary,
   computeNextFeedRecommendation,
   doesRecordMatchProfile,
@@ -256,7 +257,10 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     return {
       tempC: latest.temperature,
       date: getGrowthRecordDate(latest),
-      classification: classifyTemperature(latest.temperature),
+      classification: classifyTemperature(
+        latest.temperature,
+        getAgeDaysOnDate(getGrowthRecordDate(latest), activeProfile?.dateOfEvent)
+      ),
     };
   }, [isBaby, profileGrowthRecords]);
 

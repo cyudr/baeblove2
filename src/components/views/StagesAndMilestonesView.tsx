@@ -412,6 +412,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
           relation={relation}
           ageDays={ageDays}
           onOpenLoveNoteModal={onOpenLoveNoteModal}
+          onOpenLogModal={onOpenLogModal}
           onSeeAllMilestones={(months) => {
             setBracketMonths(months);
             setSubTab('milestones');
