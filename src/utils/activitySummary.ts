@@ -1,0 +1,33 @@
+import type { ActivityRecord } from '../types';
+import { parseLocal } from './sleepSummary';
+
+const MINUTE = 60_000;
+
+/** Start and end of a bath or activity, from its dates and times (or start plus duration). */
+export function activitySpan(r: ActivityRecord): { start: number; end: number } | null {
+  const start = parseLocal(r.date, r.time);
+  if (start === null) return null;
+  let end = r.end_time ? parseLocal(r.end_date ?? r.date, r.end_time) : null;
+  if ((end === null || end <= start) && r.duration_min) end = start + r.duration_min * MINUTE;
+  if (end === null || end <= start) return null;
+  return { start, end };
+}
+
+/** Length in minutes: the saved duration, else worked out from start and end. */
+export function activityMinutes(r: ActivityRecord): number | null {
+  if (r.duration_min !== null && r.duration_min !== undefined && r.duration_min > 0) return r.duration_min;
+  const span = activitySpan(r);
+  return span ? (span.end - span.start) / MINUTE : null;
+}
+
+/** 'bath' or 'activity' (rows without a kind are read as activities). */
+export function activityKindOf(r: ActivityRecord): 'bath' | 'activity' {
+  return (r.kind ?? '').toLowerCase() === 'bath' ? 'bath' : 'activity';
+}
+
+/** Title shown in lists: the activity's own name, else "Bath" / "Activity". */
+export function activityTitle(r: ActivityRecord): string {
+  const name = (r.activity ?? '').trim();
+  if (name) return name;
+  return activityKindOf(r) === 'bath' ? 'Bath' : 'Activity';
+}

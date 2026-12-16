@@ -58,6 +58,7 @@ export interface ImportWriteContext {
   profiles: ChildProfile[];
   /** Adders of the newer care tables from AppContext (they keep the screen in step). */
   addSleep: AddFn;
+  addActivities: AddFn;
   addHealth: AddFn;
   addMeals: AddFn;
   addImmunisations: AddFn;
@@ -200,6 +201,7 @@ export async function writeImport(
         case 'songs':
         case 'alarms':
         case 'sleep':
+        case 'activities':
         case 'health':
         case 'meals':
         case 'immunisations': {
@@ -231,6 +233,8 @@ export async function writeImport(
               const add =
                 table === 'sleep'
                   ? ctx.addSleep
+                  : table === 'activities'
+                    ? ctx.addActivities
                   : table === 'health'
                     ? ctx.addHealth
                     : table === 'meals'

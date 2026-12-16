@@ -674,6 +674,22 @@ export interface SleepRecord {
   remark: string | null;
 }
 
+/** Row of `public.activities` (Routine Activity card): a bath or an activity such as tummy time. */
+export interface ActivityRecord {
+  id: number;
+  created_at: string;
+  profile_id: string | null;
+  date: string | null; // start date
+  time: string | null; // start time
+  end_date: string | null;
+  end_time: string | null;
+  duration_min: number | null;
+  kind: string | null; // 'bath' | 'activity'
+  activity: string | null; // Tummy time, Reading, Sponge bath ...
+  name: string | null;
+  remark: string | null;
+}
+
 /** Row of `public.health`: medicine doses and symptoms (temperature stays in `growth`). */
 export interface HealthRecord {
   id: number;

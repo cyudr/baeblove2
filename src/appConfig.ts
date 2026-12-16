@@ -247,6 +247,8 @@ export const APP_CONFIG = {
       health: 'health' as const,
       meals: 'meals' as const,
       immunisations: 'immunisations' as const,
+      /** Bath and activities (Routine Activity card), one table with a `kind` column. */
+      activities: 'activities' as const,
       /** Shared device state (Dec 2026): running timers, bottle plan, Ask Gemini chat. */
       activeTimers: 'active_timers' as const,
       bottlePlans: 'bottle_plans' as const,
@@ -333,6 +335,25 @@ export const APP_CONFIG = {
       { id: 'night', label: 'Night' },
     ] as Array<{ id: 'nap' | 'night'; label: string }>,
     places: ['Cot', 'Bed', 'Pram', 'Arms', 'Carrier', 'Car seat'] as string[],
+  },
+
+  /**
+   * Routine Activity card: Sleep, Bath and Activity sub tabs. Bath and activities are saved to the
+   * `activities` table (kind 'bath' or 'activity'); their running timers are shared like sleep.
+   */
+  activities: {
+    /** Running bath / activity timers, per profile, on this device (mirrored to active_timers). */
+    timerStorageKey: 'bae_activity_timer_v1',
+    /** Last sub tab opened on the Activity card. */
+    tabStorageKey: 'bae_activity_card_tab_v1',
+    /** A running timer's start can be moved back by at most this many hours. */
+    maxRunningEditHours: 12,
+    /** Default length of a past session in the "Log a past ..." form (minutes). */
+    defaultPastMinutes: { bath: 15, activity: 20 } as Record<'bath' | 'activity', number>,
+    /** Pick list for the Activity sub tab; "Other" lets the parent type their own. */
+    activityKinds: ['Tummy time', 'Tummy exercise', 'Play', 'Reading', 'Singing', 'Outdoor walk', 'Massage', 'Swimming'] as string[],
+    /** Pick list for the Bath sub tab. */
+    bathKinds: ['Bath', 'Sponge bath', 'Hair wash', 'Shower'] as string[],
   },
 
   medicine: {

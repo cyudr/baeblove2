@@ -134,6 +134,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
     activeGrowthFormulaConfig,
     activeMilkFormulaConfig,
     sleep,
+    activities,
     meals,
     health,
     activeBreastfeedingSessions,
@@ -202,6 +203,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
       buildGeminiExtraSections({
         activeProfile,
         sleepRecords: sleep.activeRecords,
+        activityRecords: activities.activeRecords,
         mealRecords: meals.activeRecords,
         healthRecords: health.activeRecords,
         nursingSessions: activeBreastfeedingSessions,
@@ -211,6 +213,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
     [
       activeProfile,
       sleep.activeRecords,
+      activities.activeRecords,
       meals.activeRecords,
       health.activeRecords,
       activeBreastfeedingSessions,

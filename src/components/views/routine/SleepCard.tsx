@@ -76,7 +76,16 @@ function chipClass(active: boolean) {
  * Routine sleep card: a sleep timer that survives refresh and a locked phone, today's total,
  * how long the baby has been awake. Past sleeps are listed in the Routine Records card. Saved to the `sleep` table.
  */
-export const SleepCard: React.FC = () => {
+interface SleepCardProps {
+  /** Shown inside the Activity card's Sleep sub tab: no card frame or title of its own. */
+  embedded?: boolean;
+  /** Called when a quick log or a Records edit needs this panel (the Activity card shows the Sleep sub tab). */
+  onActivate?: () => void;
+  /** Bumped by the Activity card's "Log a past sleep" button. */
+  pastRequest?: number;
+}
+
+export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActivate, pastRequest = 0 }) => {
   const { activeProfile, sleep } = useApp();
   const profileId = activeProfile?.id ?? '';
 
@@ -269,11 +278,24 @@ export const SleepCard: React.FC = () => {
     setForm(null);
   };
 
+  // The Activity card's header button: same as this card's own "Log a past sleep".
+  const handledPast = useRef(pastRequest);
+  useEffect(() => {
+    if (pastRequest === handledPast.current) return;
+    handledPast.current = pastRequest;
+    openPast();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pastRequest]);
+
   // Records card: edit a sleep in this card's form (the edit lock was already passed there).
-  useRecordEditIntent('sleep', (record) => openEdit(record));
+  useRecordEditIntent('sleep', (record) => {
+    onActivate?.();
+    openEdit(record);
+  });
 
   // Quick log "Sleep": start the timer, or open "Woke up" when it is already running.
   useQuickLogIntent(['sleep', 'sleep-past'], (kind) => {
+    onActivate?.();
     cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     if (running) openWokeUp();
     else if (kind === 'sleep-past') openPast();
@@ -281,8 +303,16 @@ export const SleepCard: React.FC = () => {
   });
 
   return (
-    <div ref={cardRef} className="scroll-mt-24 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors">
-      <div className="flex items-center justify-between gap-2">
+    <div
+      ref={cardRef}
+      className={
+        embedded
+          ? 'scroll-mt-24 space-y-3'
+          : 'scroll-mt-24 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors'
+      }
+    >
+      {/* Inside the Activity card, "Log a past sleep" sits in that card's header. */}
+      <div className={embedded ? 'hidden' : 'flex items-center justify-between gap-2'}>
         <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Sleep</h3>
         <button
           type="button"
