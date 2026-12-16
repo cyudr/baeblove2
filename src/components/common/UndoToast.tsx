@@ -13,7 +13,7 @@ export const UndoToast: React.FC = () => {
       className="fixed z-50 left-1/2 -translate-x-1/2 bottom-[calc(8.5rem+env(safe-area-inset-bottom))] md:bottom-24 w-[min(22rem,calc(100vw-2rem))] rounded-2xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 shadow-xl pl-4 pr-1.5 py-1.5 flex items-center gap-2"
     >
       <span className="flex-1 min-w-0 text-sm truncate">
-        Deleted {last.label}
+        {last.verb ?? 'Deleted'} {last.label}
         {list.length > 1 ? ` (+${list.length - 1} more)` : ''}
       </span>
       <button
