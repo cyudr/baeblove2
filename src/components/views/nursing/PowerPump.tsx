@@ -327,7 +327,7 @@ export const PowerPumpSetupSheet: React.FC<{
             }}
             className={`mt-1 w-full ${inputBase} font-semibold disabled:opacity-60`}
           >
-            <optgroup label="Built in">
+            <optgroup label="Built in (always kept)">
               {cfg.modes.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.label} · {m.steps.reduce((t, st) => t + st[1], 0)} min
@@ -348,7 +348,14 @@ export const PowerPumpSetupSheet: React.FC<{
         {draft === null ? (
           <div className="rounded-2xl border border-stone-200 dark:border-stone-700 px-3 py-2.5 space-y-1.5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-sm font-bold text-stone-900 dark:text-white">{plan.label}</span>
+              <span className="text-sm font-bold text-stone-900 dark:text-white">
+                {plan.label}
+                {selectedMode && (
+                  <span className="ml-2 align-middle px-1.5 py-0.5 rounded-md bg-stone-100 dark:bg-stone-800 text-[0.6875rem] font-bold text-stone-600 dark:text-stone-300">
+                    Built in
+                  </span>
+                )}
+              </span>
               <span className="text-xs font-bold font-mono tabular-nums text-stone-700 dark:text-stone-200">
                 {plan.stepsMin.reduce((t, m) => t + m, 0)} min
               </span>
@@ -357,6 +364,12 @@ export const PowerPumpSetupSheet: React.FC<{
             <div className="text-xs text-stone-600 dark:text-stone-300">
               {selectedMode ? selectedMode.hint : describeSteps(plan.stepsMin, plan.kinds)}
             </div>
+            {selectedMode && (
+              <p className="text-xs text-stone-500 dark:text-stone-400">
+                Built-in recipes cannot be changed or deleted, so they are always there to fall back on. Save a copy
+                to make your own version.
+              </p>
+            )}
             <div className="flex flex-wrap gap-1.5 pt-1">
               {selectedRecipe && (
                 <button type="button" onClick={() => openEditor(selectedRecipe)} className={smallButton}>
@@ -367,7 +380,7 @@ export const PowerPumpSetupSheet: React.FC<{
               {freeRecipeId && (
                 <button type="button" onClick={() => openEditor(null)} className={smallButton}>
                   <Plus className="w-3.5 h-3.5" />
-                  {selectedMode ? 'Save as my recipe' : 'New recipe'}
+                  {selectedMode ? 'Save a copy as my recipe' : 'New recipe'}
                 </button>
               )}
             </div>
@@ -449,6 +462,11 @@ export const PowerPumpSetupSheet: React.FC<{
               )}
             </div>
             {draftError && <p className="text-xs font-semibold text-rose-700 dark:text-rose-400">{draftError}</p>}
+            {confirmDelete && (
+              <p className="text-xs text-stone-600 dark:text-stone-300">
+                This deletes {draft.name.trim() || 'this recipe'} on every device. The built-in recipes stay.
+              </p>
+            )}
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
