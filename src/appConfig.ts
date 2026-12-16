@@ -481,6 +481,13 @@ export const APP_CONFIG = {
     /** Nursing quick-log sheet stepper sizes (mL per tap for volumes, minutes per tap for latch sides). */
     quickStepMl: 10,
     quickStepMin: 1,
+    /** Comfort note: show the "see a doctor" guidance when discomfort repeats within the window. */
+    comfortWatch: { lookbackDays: 3, flagCloggedCount: 2, flagAnyCount: 3 },
+    /** Cluster feeding note: this many latches within the window. */
+    clusterFeeding: { windowHours: 2, minLatches: 3 },
+    /** Night interval and weaning defaults for Nursing → Schedule. */
+    nightInterval: { defaultHours: 5, defaultStart: '23:00', defaultEnd: '06:00' },
+    weaning: { defaultStepDays: 5, minStepDays: 2, maxStepDays: 30, holdDays: 3 },
     /** Windows used by the Nursing insights card and the stash planner. */
     insights: {
       /** Days of Routine feeds used for the average daily expressed-milk intake. */

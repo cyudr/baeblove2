@@ -148,8 +148,8 @@ Columns: `id bigint` (52-bit hash of the logical key), `profile_id text` (logica
 | `units` | `metric` / `imperial` | Display & units change, reset | `localStorage` preferences |
 | `formula_settings` | `FormulaSettings`: `fetalEfwFormula`, `gestationalMethod`, `customGestationalDays`, `growthStandard` (`who`/`sg`; type also allows `cdc`), `customFormula{…}` | Reports & backup → formulas | — |
 | `active_profile` | profile id | Profile switch / create | — |
-| `breastfeeding_schedule` | `intervalHours`, `dailySessionsTarget`, `dailyVolumeTargetMl`, `preferredMethod`, `firstSessionTime`, `powerPumpStepsMin[]` (custom mode minutes, pump/rest in turn), `powerPumpModeId`, `powerPumpSoftChime`, `powerPumpCourse{startDate, days, reminderTime}` | Nursing → schedule | — |
-| `breastfeeding_freshness` | `calculationMode`, `rules{room, fridge, freezer, deep-freezer, thawedInFridge, thawedAtRoom → maxHours, warnHours}` | Nursing → freshness rules | — |
+| `breastfeeding_schedule` | `intervalHours`, `dailySessionsTarget`, `dailyVolumeTargetMl`, `preferredMethod`, `firstSessionTime`, `powerPumpStepsMin[]` (custom mode minutes, pump/rest in turn), `powerPumpModeId`, `powerPumpSoftChime`, `powerPumpCourse{startDate, days, reminderTime}`, `nightIntervalHours`, `nightStart`, `nightEnd`, `weaning{startDate, stepDays, fromSessions}` | Nursing → schedule | — |
+| `breastfeeding_freshness` | `calculationMode`, `rules{room, fridge, freezer, deep-freezer, thawedInFridge, thawedAtRoom → maxHours, warnHours}`, `roomIsWarm` | Nursing → freshness rules | — |
 | `song_player_settings` | `loopMode`, `playbackRate`, `volume`, `muted`, `shuffle`, `autoNext`, `sleepTimerMin`, `selectedSongId` | Song player controls | `localStorage` preferences |
 | `alarm_preferences` | `AlarmPreferences` (same fields as `"appConfig"` `alarm_settings`) | Reminders → preferences | `"appConfig"` row **and** `localStorage` |
 | `theme` | `light` / `dark` | Only by backup restore (`replaceAllEntries`) | **Never read back** (theme is device-only) |
