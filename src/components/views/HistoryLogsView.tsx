@@ -1796,21 +1796,21 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
 
       {/* Tools sheet */}
       {isToolsOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-label="History tools">
+        <div className="fixed inset-0 z-50 bae-overlay flex items-end sm:items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-label="History tools">
           <button
             type="button"
             aria-label="Close history tools"
             onClick={() => setIsToolsOpen(false)}
             className="absolute inset-0 bg-stone-950/45 cursor-default"
           />
-          <div className="relative w-full max-w-md bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 space-y-1">
+          <div className="bae-panel relative w-full max-w-md bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 space-y-1">
             <div className="flex items-center justify-between pb-1">
               <h3 className="text-base font-bold text-stone-900 dark:text-white">History tools</h3>
               <button
                 type="button"
                 onClick={() => setIsToolsOpen(false)}
                 aria-label="Close"
-                className="w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
+                className="bae-close w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1884,7 +1884,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                   setShowDuplicatesOnly(false);
                 }}
                 aria-label="Close duplicate detector"
-                className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                className="bae-close p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

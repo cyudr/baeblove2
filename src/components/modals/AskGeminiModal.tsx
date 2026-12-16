@@ -339,12 +339,12 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs"
+      className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-3 sm:p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white dark:bg-stone-900 rounded-3xl max-w-2xl w-full h-[min(86vh,680px)] flex flex-col shadow-2xl border border-stone-200 dark:border-stone-800 overflow-hidden transition-colors">
+      <div className="bae-panel bg-white dark:bg-stone-900 rounded-3xl max-w-2xl w-full h-[min(86vh,680px)] flex flex-col shadow-2xl border border-stone-200 dark:border-stone-800 overflow-hidden transition-colors">
         {/* Header */}
         <div className="px-5 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between gap-3 bg-linear-to-r from-emerald-50/80 via-teal-50/50 to-indigo-50/60 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-indigo-950/30">
           <div className="flex items-center gap-3 min-w-0">
@@ -385,7 +385,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close Ask Gemini chat"
-              className="p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-xl hover:bg-white/80 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+              className="bae-close p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-xl hover:bg-white/80 dark:hover:bg-stone-800 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>

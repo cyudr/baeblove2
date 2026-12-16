@@ -43,7 +43,7 @@ export function InstallAppButton({ className = '' }: { className?: string }) {
               type="button"
               onClick={() => setShowIosHelp(false)}
               aria-label="Close"
-              className="p-0.5 rounded-md text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 cursor-pointer"
+              className="bae-close -my-2 -mr-2 p-0.5 rounded-md text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>

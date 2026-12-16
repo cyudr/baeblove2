@@ -131,7 +131,7 @@ export const RemarkTooltipCell: React.FC<RemarkTooltipCellProps> = ({
                 type="button"
                 onClick={() => setIsOpen(false)}
                 aria-label="Close remark tooltip"
-                className="p-0.5 rounded-md text-stone-400 hover:text-white hover:bg-stone-700 transition-colors cursor-pointer"
+                className="bae-close -my-2 -mr-1 p-0.5 rounded-md text-stone-400 hover:text-white hover:bg-stone-700 transition-colors cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
