@@ -174,7 +174,12 @@ Columns: `id bigint` (52-bit hash of the logical key), `profile_id text` (logica
 | `breastfeeding_freshness` | `calculationMode`, `rules{room, fridge, freezer, deep-freezer, thawedInFridge, thawedAtRoom → maxHours, warnHours}`, `roomIsWarm` | Nursing → freshness rules | — |
 | `song_player_settings` | `loopMode`, `playbackRate`, `volume`, `muted`, `shuffle`, `autoNext`, `sleepTimerMin`, `selectedSongId` | Song player controls | `localStorage` preferences |
 | `alarm_preferences` | `AlarmPreferences` (same fields as `"appConfig"` `alarm_settings`) | Reminders → preferences | `"appConfig"` row **and** `localStorage` |
-| `theme` | `light` / `dark` | Only by backup restore (`replaceAllEntries`) | **Never read back** (theme is device-only) |
+| `theme` | `light` / `dark` | Only by the old backup restore (`importDataJSON` → `replaceAllEntries`), which no screen calls since the import review replaced it | **Never read back** (theme is device-only) |
+
+### 3.2 Backup files and import (no new storage)
+
+- **Exports:** the full backup JSON (`exportDataJSON`, keys `growthRecords`, `routineRecords`, `nursingRecords`, `breastfeedingSessions`, `noteRecords`, `songRecords`, `alarmRecords`, `sleepRecords`, `healthRecords`, `mealRecords`, `immunisationRecords`, `babyMeasurements`, `fetalMeasurements`, `completedMilestones`, `kickSessions`, `loveNotes`, `milkStashItems`, `profiles`, plus settings) and the per-child zip (`utils/profileBackupExport.ts`: one `<table>.xlsx` per table with the DB column names, now including `sleep`, `health`, `meals`, `immunisations`; `profile.xlsx`; `settings_snapshot.xlsx`).
+- **Import** (`utils/backupImport.ts` reads and matches, `lib/backupImportWriter.ts` writes; Settings → Reports → Backup → Import): reads those files or user-made `.xlsx`/`.csv` with the same column names, maps rows to a child, drops rows already saved, flags rows that share a saved row's date/time (or name) but differ, and after the user confirms **only inserts** new rows with new ids. Saved rows are never updated or deleted, settings are not imported, and milestones (one row per milestone) never overwrite.
 
 ---
 

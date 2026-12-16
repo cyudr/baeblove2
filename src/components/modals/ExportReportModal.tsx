@@ -7,6 +7,7 @@ import {
   formatAdaptiveAgeFromDays,
 } from '../../utils/ageCalculator';
 import { X, Printer, Download, Upload, Check, Copy } from 'lucide-react';
+import { BackupImportModal } from './BackupImportModal';
 
 interface ExportReportModalProps {
   isOpen: boolean;
@@ -27,12 +28,11 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
     activeCompletedMilestones,
     unitSystem,
     exportDataJSON,
-    importDataJSON,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<'report' | 'backup'>(initialTab);
   const [copied, setCopied] = useState(false);
-  const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [isImportOpen, setIsImportOpen] = useState(false);
 
   if (!isOpen || !activeProfile) return null;
 
@@ -58,25 +58,8 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const content = event.target?.result as string;
-      const success = importDataJSON(content);
-      if (success) {
-        setImportStatus('Data restored successfully!');
-        setTimeout(() => setImportStatus(null), 3000);
-      } else {
-        setImportStatus('Failed to import file. Please check format.');
-      }
-    };
-    reader.readAsText(file);
-  };
-
   return (
+    <>
     <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs">
       <div className="bae-panel bg-white dark:bg-stone-900 rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-stone-200 dark:border-stone-800 relative transition-colors">
         {/* Header */}
@@ -271,32 +254,26 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
               </button>
             </div>
 
-            {/* Restore area */}
+            {/* Import area: reviews rows before adding; never overwrites saved data */}
             <div className="pt-4 border-t border-stone-100 dark:border-stone-800">
               <label className="block text-xs font-semibold text-stone-900 dark:text-white mb-1">
-                Restore from Backup JSON File
+                Import from a backup or spreadsheet
               </label>
-              <label className="border-2 border-dashed border-stone-200 dark:border-stone-700 hover:border-stone-400 dark:hover:border-stone-500 rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer transition-colors bg-stone-50/30 dark:bg-stone-800/30">
+              <button
+                type="button"
+                onClick={() => setIsImportOpen(true)}
+                className="w-full border-2 border-dashed border-stone-200 dark:border-stone-700 hover:border-stone-400 dark:hover:border-stone-500 rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer transition-colors bg-stone-50/30 dark:bg-stone-800/30"
+              >
                 <Upload className="w-5 h-5 text-stone-400 mb-1" />
-                <span className="text-xs font-medium text-stone-700 dark:text-stone-300">Click to choose JSON file</span>
-                <span className="text-[0.6875rem] text-stone-400">Supports BaeLove backups</span>
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  onChange={handleFileUpload}
-                  className="hidden"
-                />
-              </label>
-
-              {importStatus && (
-                <div className="mt-2 text-xs font-medium text-emerald-800 dark:text-emerald-400 text-center">
-                  {importStatus}
-                </div>
-              )}
+                <span className="text-xs font-medium text-stone-700 dark:text-stone-300">Choose .zip, .json, .xlsx or .csv</span>
+                <span className="text-[0.6875rem] text-stone-400">New rows are shown for review before anything is added</span>
+              </button>
             </div>
           </div>
         )}
       </div>
     </div>
+    <BackupImportModal isOpen={isImportOpen} onClose={() => setIsImportOpen(false)} />
+    </>
   );
 };

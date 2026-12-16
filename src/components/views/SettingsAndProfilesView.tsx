@@ -29,6 +29,7 @@ import { GraduateFetalModal } from '../modals/GraduateFetalModal';
 import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { exportProfileBackupZip } from '../../utils/profileBackupExport';
+import { BackupImportModal } from '../modals/BackupImportModal';
 import { ProfileIcon, ProfileIconPicker } from '../common/ProfileIcon';
 import {
   AlarmClock,
@@ -269,7 +270,10 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     activeBabyMeasurements,
     activeCompletedMilestones,
     exportDataJSON,
-    importDataJSON,
+    sleep,
+    health,
+    meals,
+    immunisations,
   } = useApp();
 
   const [openProfileId, setOpenProfileId] = useState<string | null>(activeProfileId ?? null);
@@ -294,7 +298,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
   const [backupStatus, setBackupStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [, setNowTick] = useState(0);
-  const restoreInputRef = useRef<HTMLInputElement>(null);
+  const [isImportOpen, setIsImportOpen] = useState(false);
 
   const isRefreshing = isEntriesLoading || isCareTablesLoading;
   const wasRefreshingRef = useRef(isRefreshing);
@@ -345,6 +349,10 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
         songPlayerSettings,
         alarmPreferences,
         unitSystem,
+        sleepRecords: sleep.records,
+        healthRecords: health.records,
+        mealRecords: meals.records,
+        immunisationRecords: immunisations.records,
       });
       setExportedProfileId(profile.id);
       setExportFeedback({
@@ -386,22 +394,6 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     a.click();
     URL.revokeObjectURL(url);
     setBackupStatus({ ok: true, text: 'Backup downloaded.' });
-  };
-
-  const handleRestoreFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const ok = importDataJSON(String(event.target?.result ?? ''));
-      setBackupStatus(
-        ok
-          ? { ok: true, text: 'Backup restored.' }
-          : { ok: false, text: 'That file could not be read as a BaeLove backup.' }
-      );
-    };
-    reader.readAsText(file);
   };
 
   const isAllPreferencesDefault =
@@ -1013,8 +1005,9 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
               <div>
                 <h2 className="text-base font-bold text-stone-900 dark:text-white">Backup</h2>
                 <p className="text-xs text-stone-500 dark:text-stone-400">
-                  Everything for all profiles as one JSON file. Restore reads that file back in. Spreadsheet export per
-                  child is under Family.
+                  Everything for all profiles as one JSON file. Spreadsheet export per child is under Family. Import
+                  reads either one, or your own spreadsheet, and shows new, duplicate and conflicting rows before
+                  adding anything.
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -1022,18 +1015,10 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                   <Download className="w-4 h-4" />
                   <span>Download</span>
                 </button>
-                <button type="button" onClick={() => restoreInputRef.current?.click()} className={subtleBtn}>
+                <button type="button" onClick={() => setIsImportOpen(true)} className={subtleBtn}>
                   <Upload className="w-4 h-4" />
-                  <span>Restore…</span>
+                  <span>Import…</span>
                 </button>
-                <input
-                  ref={restoreInputRef}
-                  type="file"
-                  accept=".json,application/json"
-                  onChange={handleRestoreFile}
-                  className="hidden"
-                  aria-label="Choose a backup file to restore"
-                />
               </div>
               {backupStatus && (
                 <p
@@ -1385,6 +1370,8 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
           babyProfile={babyProfileForHistory}
         />
       )}
+
+      <BackupImportModal isOpen={isImportOpen} onClose={() => setIsImportOpen(false)} />
     </>
   );
 };
