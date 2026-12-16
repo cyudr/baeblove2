@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react';
  * One form per thing, wherever the button was tapped.
  */
 /** 'sleep' starts or stops the timer; 'sleep-past' opens the form for a sleep that already ended. */
-export type QuickLogKind = 'feed' | 'diaper' | 'sleep' | 'sleep-past' | 'latch' | 'pump' | 'weight' | 'temperature' | 'medicine' | 'meal' | 'note';
+export type QuickLogKind = 'feed' | 'diaper' | 'sleep' | 'sleep-past' | 'latch' | 'pump' | 'weight' | 'temperature' | 'medicine' | 'immunisation' | 'meal' | 'note';
 
 /** Tab id (as App's navigateToTab understands it) that owns each kind. */
 export const QUICK_LOG_TAB: Record<QuickLogKind, string> = {
@@ -19,6 +19,7 @@ export const QUICK_LOG_TAB: Record<QuickLogKind, string> = {
   weight: 'charts',
   temperature: 'charts',
   medicine: 'charts',
+  immunisation: 'charts',
   meal: 'routine',
   note: 'journal',
 };

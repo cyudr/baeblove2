@@ -5,6 +5,8 @@ import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
 import type { ImmunisationRecord } from '../../../types';
 import { unlockAlarmAudio } from '../../../utils/alarmTrigger';
+import { useQuickLogIntent } from '../../../lib/quickLogIntent';
+import { useRecordEditIntent } from '../../../lib/recordEditIntent';
 import {
   NCIS_AGE_SLOTS,
   NCIS_DOSES,
@@ -30,7 +32,7 @@ const dateSpan = (from: string | null, to: string | null) =>
 
 const same = (a: string | null | undefined, b: string) => (a ?? '').trim().toLowerCase() === b.toLowerCase();
 
-interface ScheduleItem {
+export interface ScheduleItem {
   dose: NcisDose;
   slot: NcisAgeSlot;
   record: ImmunisationRecord | null;
@@ -42,7 +44,7 @@ interface ScheduleItem {
   givenDate: string | null;
 }
 
-interface Group {
+export interface Group {
   slot: NcisAgeSlot;
   items: ScheduleItem[];
   /** Earliest due date among doses not given yet. */
@@ -89,6 +91,62 @@ const Source: React.FC = () => (
 );
 
 /**
+ * The schedule with the family's records applied: doses grouped by age, the next due date of
+ * each group, and records outside the schedule. Used by the card and the Growth Now strip.
+ */
+export function buildImmunisationSchedule(
+  records: ImmunisationRecord[],
+  gender: string | undefined,
+  birth: string | null
+): { groups: Group[]; others: ImmunisationRecord[]; givenCount: number; totalCount: number } {
+  const used = new Set<number>();
+  const items: ScheduleItem[] = [];
+  for (const dose of NCIS_DOSES) {
+    if (dose.femalesOnly && gender === 'boy') continue;
+    const slot = NCIS_AGE_SLOTS.find((s) => s.id === dose.slot);
+    if (!slot) continue;
+    const record = records.find((r) => same(r.vaccine, dose.vaccine) && same(r.dose_label, dose.dose)) ?? null;
+    if (record) used.add(record.id);
+    const own = record?.due_date ?? null;
+    items.push({
+      dose,
+      slot,
+      record,
+      dueDate: own ?? (birth ? addMonths(birth, slot.months) : null),
+      dueDateTo: own
+        ? (record?.due_date_to ?? null)
+        : birth && slot.toMonths
+          ? addMonths(birth, slot.toMonths)
+          : null,
+      dueIsOwn: Boolean(own),
+      givenDate: record?.given_date ?? null,
+    });
+  }
+  const groupList: Group[] = NCIS_AGE_SLOTS.map((slot) => {
+    const own = items.filter((i) => i.slot.id === slot.id);
+    const open = own.filter((i) => !i.givenDate);
+    const first = open
+      .filter((i) => i.dueDate)
+      .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))[0];
+    return {
+      slot,
+      items: own,
+      nextDue: first?.dueDate ?? null,
+      nextDueTo: first?.dueDateTo ?? null,
+      allGiven: own.length > 0 && open.length === 0,
+    };
+  }).filter((g) => g.items.length > 0);
+  return {
+    groups: groupList,
+    others: records
+      .filter((r) => !used.has(r.id))
+      .sort((a, b) => (b.given_date ?? b.due_date ?? '').localeCompare(a.given_date ?? a.due_date ?? '')),
+    givenCount: items.filter((i) => i.givenDate).length,
+    totalCount: items.length,
+  };
+}
+
+/**
  * Growth tab immunisation record. The default list is Singapore's National Childhood
  * Immunisation Schedule from the Child Health Booklet; each dose can get its own due date,
  * be marked as given (date, clinic, batch), and other vaccines can be added. Only what the
@@ -111,54 +169,10 @@ export const ImmunisationCard: React.FC = () => {
 
   const todayStr = toDateStr(new Date());
 
-  const { groups, others, givenCount, totalCount } = useMemo(() => {
-    const records = immunisations.activeRecords;
-    const used = new Set<number>();
-    const items: ScheduleItem[] = [];
-    for (const dose of NCIS_DOSES) {
-      if (dose.femalesOnly && activeProfile?.gender === 'boy') continue;
-      const slot = NCIS_AGE_SLOTS.find((s) => s.id === dose.slot);
-      if (!slot) continue;
-      const record = records.find((r) => same(r.vaccine, dose.vaccine) && same(r.dose_label, dose.dose)) ?? null;
-      if (record) used.add(record.id);
-      const own = record?.due_date ?? null;
-      items.push({
-        dose,
-        slot,
-        record,
-        dueDate: own ?? (birth ? addMonths(birth, slot.months) : null),
-        dueDateTo: own
-          ? (record?.due_date_to ?? null)
-          : birth && slot.toMonths
-            ? addMonths(birth, slot.toMonths)
-            : null,
-        dueIsOwn: Boolean(own),
-        givenDate: record?.given_date ?? null,
-      });
-    }
-    const groupList: Group[] = NCIS_AGE_SLOTS.map((slot) => {
-      const own = items.filter((i) => i.slot.id === slot.id);
-      const open = own.filter((i) => !i.givenDate);
-      const first = open
-        .filter((i) => i.dueDate)
-        .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))[0];
-      return {
-        slot,
-        items: own,
-        nextDue: first?.dueDate ?? null,
-        nextDueTo: first?.dueDateTo ?? null,
-        allGiven: own.length > 0 && open.length === 0,
-      };
-    }).filter((g) => g.items.length > 0);
-    return {
-      groups: groupList,
-      others: records
-        .filter((r) => !used.has(r.id))
-        .sort((a, b) => (b.given_date ?? b.due_date ?? '').localeCompare(a.given_date ?? a.due_date ?? '')),
-      givenCount: items.filter((i) => i.givenDate).length,
-      totalCount: items.length,
-    };
-  }, [immunisations.activeRecords, activeProfile?.gender, birth]);
+  const { groups, others, givenCount, totalCount } = useMemo(
+    () => buildImmunisationSchedule(immunisations.activeRecords, activeProfile?.gender, birth),
+    [immunisations.activeRecords, activeProfile?.gender, birth]
+  );
 
   /** First age group that still has a dose without a given date. */
   const nextGroup = groups.find((g) => !g.allGiven) ?? null;
@@ -351,6 +365,20 @@ export const ImmunisationCard: React.FC = () => {
 
   const vaccineName = (code: string) => NCIS_VACCINES.find((v) => v.code === code)?.name ?? code;
 
+  // Log menu "Immunisation": the next group's doses, or another vaccine once the schedule is done.
+  useQuickLogIntent(['immunisation'], () => {
+    cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (nextGroup) openSheet({ kind: 'group', group: nextGroup });
+    else openSheet({ kind: 'other', record: null });
+  });
+
+  // Growth Records: edit a recorded dose in this card's sheet (the edit lock was passed there).
+  useRecordEditIntent('immunisation', (record) => {
+    const item = groups.flatMap((g) => g.items).find((i) => i.record?.id === record.id);
+    if (item) openSheet({ kind: 'dose', item });
+    else openSheet({ kind: 'other', record });
+  });
+
   const statusOf = (g: Group): { text: string; tone: string } => {
     if (g.allGiven) return { text: 'Given', tone: 'text-emerald-700 dark:text-emerald-300' };
     if (!g.nextDue) return { text: 'Not recorded', tone: 'text-stone-500 dark:text-stone-400' };
@@ -361,6 +389,7 @@ export const ImmunisationCard: React.FC = () => {
   return (
     <div
       ref={cardRef}
+      id="growth-immunisations"
       className="scroll-mt-24 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors"
     >
       <div className="flex items-center justify-between gap-2">

@@ -4,7 +4,7 @@
  * Class names are written out in full so Tailwind keeps them.
  */
 import type { LucideIcon } from 'lucide-react';
-import { Baby, Droplets, HeartPulse, Milk, Moon, NotebookPen, Pill, Ruler, Syringe, Utensils } from 'lucide-react';
+import { Baby, Droplets, HeartPulse, Milk, Moon, NotebookPen, Pill, Ruler, Stethoscope, Syringe, Utensils } from 'lucide-react';
 
 export type DataKind =
   | 'milk'
@@ -16,6 +16,7 @@ export type DataKind =
   | 'growth'
   | 'medicine'
   | 'immunisation'
+  | 'visit'
   | 'note';
 
 export interface DataKindStyle {
@@ -103,6 +104,14 @@ export const DATA_KINDS: Record<DataKind, DataKindStyle> = {
     text: 'text-cyan-700 dark:text-cyan-300',
     soft: 'bg-cyan-50 dark:bg-cyan-950/40',
     chart: '#0e7490',
+  },
+  visit: {
+    label: 'Visit',
+    icon: Stethoscope,
+    solid: 'bg-stone-800 border-stone-800 text-white dark:bg-stone-100 dark:border-stone-100 dark:text-stone-900',
+    text: 'text-stone-800 dark:text-stone-100',
+    soft: 'bg-stone-100 dark:bg-stone-800',
+    chart: '#44403c',
   },
   note: {
     label: 'Note',
