@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuickLogIntent } from '../../lib/quickLogIntent';
 import { useRecordEditIntent } from '../../lib/recordEditIntent';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
+import { CaregiverFilter } from '../common/CaregiverFilter';
 import {
   AlarmClock,
   ArrowRightLeft,
@@ -9,7 +10,6 @@ import {
   Check,
   ChevronDown,
   Clock,
-  Filter,
   Lock,
   Minus,
   Moon,
@@ -1731,7 +1731,6 @@ export const BreastfeedingView: React.FC = () => {
     for (const s of activeBreastfeedingSessions) {
       const n = (s.loggedBy || '').trim();
       if (n && !seen.includes(n)) seen.push(n);
-      if (seen.length >= 4) break;
     }
     if (seen.length === 0 && defaultLoggedBy) seen.push(defaultLoggedBy);
     return seen;
@@ -3784,27 +3783,15 @@ export const BreastfeedingView: React.FC = () => {
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Records</h3>
                 {availableLoggers.length > 1 && (
-                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs">
-                    <Filter className="w-3.5 h-3.5 text-stone-400" />
-                    <select
-                      aria-label="Filter sessions by caregiver"
-                      value={historyLoggerFilter}
-                      onChange={(e) => {
-                        setHistoryLoggerFilter(e.target.value);
-                        setIsSessionTableExpanded(false);
-                      }}
-                      className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer max-w-[9rem]"
-                    >
-                      <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
-                        All caregivers
-                      </option>
-                      {availableLoggers.map((n) => (
-                        <option key={n} value={n} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
-                          {n}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <CaregiverFilter
+                    loggers={availableLoggers}
+                    value={historyLoggerFilter}
+                    onChange={(v) => {
+                      setHistoryLoggerFilter(v);
+                      setIsSessionTableExpanded(false);
+                    }}
+                    label="Filter sessions by caregiver"
+                  />
                 )}
               </div>
               <KindToggle

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { matchesCaregiverFilter } from '../../utils/caregiver';
+import { caregiverFilterLabel, matchesCaregiverFilter } from '../../utils/caregiver';
+import { CaregiverFilter } from '../common/CaregiverFilter';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import { calculatePercentile, UnitConverter } from '../../data/growthStandards';
@@ -1690,10 +1691,10 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
         <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-8 text-center space-y-3">
           <p className="text-sm text-stone-500 dark:text-stone-400">
             {isRecordKindChip(activeSubTab)
-              ? `No ${RECORD_KIND_CHIPS.find((c) => c.id === activeSubTab)!.label.toLowerCase()} records${loggerFilter === 'all' ? '' : ` by ${loggerFilter}`} yet.`
+              ? `No ${RECORD_KIND_CHIPS.find((c) => c.id === activeSubTab)!.label.toLowerCase()} records${loggerFilter === 'all' ? '' : ` by ${caregiverFilterLabel(loggerFilter)}`} yet.`
               : loggerFilter === 'all'
                 ? 'Nothing logged yet. Everything you log shows up here, newest first.'
-                : `Nothing logged by ${loggerFilter}.`}
+                : `Nothing logged by ${caregiverFilterLabel(loggerFilter)}.`}
           </p>
           <button
             type="button"
@@ -1920,30 +1921,14 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          <div
-            className="flex items-center gap-1 p-1 bg-stone-200/70 dark:bg-stone-800 rounded-xl overflow-x-auto min-w-0"
-            role="group"
-            aria-label="Filter history by caregiver"
-          >
-            {['all', ...availableLoggers].map((name) => {
-              const on = loggerFilter === name;
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  onClick={() => setLoggerFilter(name)}
-                  aria-pressed={on}
-                  className={`h-8 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
-                    on
-                      ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-xs'
-                      : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-                  }`}
-                >
-                  {name === 'all' ? 'Everyone' : name}
-                </button>
-              );
-            })}
-          </div>
+          <CaregiverFilter
+            variant="segmented"
+            allLabel="Everyone"
+            loggers={availableLoggers}
+            value={loggerFilter}
+            onChange={setLoggerFilter}
+            label="Filter history by caregiver"
+          />
           <button
             type="button"
             onClick={() => setIsToolsOpen(true)}

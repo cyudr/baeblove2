@@ -3,6 +3,7 @@ import { useQuickLogIntent } from '../../lib/quickLogIntent';
 import { GrowthLogToggle } from './growth/GrowthLogToggle';
 import { ImmunisationCard } from './growth/ImmunisationCard';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
+import { CaregiverFilter } from '../common/CaregiverFilter';
 import { APP_CONFIG } from '../../appConfig';
 import { formatProfileAge } from '../../utils/stageTimeline';
 import { useApp } from '../../context/AppContext';
@@ -57,7 +58,6 @@ import {
   Check,
   X,
   Sparkles,
-  Filter,
   RotateCcw,
   Lock,
   ChevronDown,
@@ -1294,22 +1294,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Records</h3>
                 {availableLoggers.length > 1 && (
-                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs">
-                    <Filter className="w-3.5 h-3.5 text-stone-400" />
-                    <select
-                      aria-label="Filter records by caregiver"
-                      value={loggerFilter}
-                      onChange={(e) => setLoggerFilter(e.target.value)}
-                      className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer max-w-[9rem]"
-                    >
-                      <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">All caregivers</option>
-                      {availableLoggers.map((n) => (
-                        <option key={n} value={n} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
-                          {n}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <CaregiverFilter loggers={availableLoggers} value={loggerFilter} onChange={setLoggerFilter} label="Filter records by caregiver" />
                 )}
               </div>
               <KindToggle
@@ -1894,22 +1879,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs transition-colors">
-              <Filter className="w-3.5 h-3.5 text-stone-400" />
-              <select
-                aria-label="Filter growth records by caregiver"
-                value={loggerFilter}
-                onChange={(e) => setLoggerFilter(e.target.value)}
-                className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer"
-              >
-                <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">All Caregivers</option>
-                {availableLoggers.map((n) => (
-                  <option key={n} value={n} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <CaregiverFilter loggers={availableLoggers} value={loggerFilter} onChange={setLoggerFilter} label="Filter growth records by caregiver" />
             {filteredGrowth.length > foldedLogLimit && (
               <button
                 type="button"
