@@ -3542,7 +3542,16 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                 </button>
               </div>
 
-              {!isViewingDefaultMilkDay && (
+              {isViewingDefaultMilkDay ? (
+                <button
+                  type="button"
+                  onClick={() => setSelectedMilkDate(forecastDate)}
+                  className="px-2.5 h-10 rounded-lg text-xs font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/50 transition-colors cursor-pointer touch-manipulation"
+                  title="Show the forecast for tomorrow"
+                >
+                  Tomorrow
+                </button>
+              ) : (
                 <button
                   type="button"
                   onClick={() => setSelectedMilkDate(null)}
