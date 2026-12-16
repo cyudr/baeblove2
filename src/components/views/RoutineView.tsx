@@ -1137,7 +1137,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       {/* Log sheet (new entry or edit) */}
       {logSheetMode !== null && (
         <div
-          className="fixed inset-0 z-50 bg-stone-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center"
+          className="fixed inset-0 z-50 bae-overlay bg-stone-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center"
           onClick={() => setLogSheetMode(null)}
           role="dialog"
           aria-modal="true"
@@ -1149,7 +1149,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             onInput={resetRoutineAutoFold}
             onFocusCapture={resetRoutineAutoFold}
             onPointerDownCapture={resetRoutineAutoFold}
-            className="w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3.5"
+            className="bae-panel w-full sm:max-w-lg overflow-y-auto bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3.5"
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-lg font-bold text-stone-900 dark:text-white">{sheetTitle}</h3>
@@ -1160,7 +1160,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   if (editingRoutineId !== null) resetRoutineForm(true);
                 }}
                 aria-label="Close"
-                className="w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
+                className="bae-close w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1628,14 +1628,14 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       {/* Floating Milk Intake Formula & Configuration Window */}
       {isFormulaModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-stone-950/50 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bae-overlay bg-stone-950/50 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setIsFormulaModalOpen(false)}
           role="dialog"
           aria-modal="true"
           aria-labelledby="milk-formula-modal-title"
         >
           <div
-            className="w-full max-w-xl bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+            className="bae-panel w-full max-w-xl bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -1659,7 +1659,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsFormulaModalOpen(false)}
-                className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                className="bae-close p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                 aria-label="Close milk intake formula window"
               >
                 <X className="w-4 h-4" />

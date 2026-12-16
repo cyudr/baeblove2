@@ -76,8 +76,8 @@ export const DeleteProfileModal: React.FC<DeleteProfileModalProps> = ({
       nameConfirmation.trim().toUpperCase() === 'DELETE');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white dark:bg-stone-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-200 dark:border-rose-900/60 relative transition-all">
+    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs animate-in fade-in duration-150">
+      <div className="bae-panel bg-white dark:bg-stone-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-200 dark:border-rose-900/60 relative transition-all">
         {/* Header */}
         <div className="flex items-center justify-between pb-3.5 border-b border-rose-100 dark:border-rose-950/60">
           <div className="flex items-center gap-2.5">
@@ -95,7 +95,7 @@ export const DeleteProfileModal: React.FC<DeleteProfileModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+            className="bae-close p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>

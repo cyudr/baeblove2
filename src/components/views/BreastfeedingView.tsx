@@ -2054,7 +2054,7 @@ export const BreastfeedingView: React.FC = () => {
               type="button"
               onClick={() => setFormNotice(null)}
               aria-label="Dismiss"
-              className="text-emerald-700 dark:text-emerald-300 cursor-pointer"
+              className="bae-close -my-3 -mr-3 text-emerald-700 dark:text-emerald-300 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -2065,7 +2065,7 @@ export const BreastfeedingView: React.FC = () => {
       {/* Log sheet (new session or edit) */}
       {isLogFormExpanded && (
         <div
-          className="fixed inset-0 z-50 bg-stone-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center"
+          className="fixed inset-0 z-50 bae-overlay bg-stone-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center"
           onClick={closeLogSheet}
           role="dialog"
           aria-modal="true"
@@ -2077,7 +2077,7 @@ export const BreastfeedingView: React.FC = () => {
             onInput={resetNursingAutoFold}
             onFocusCapture={resetNursingAutoFold}
             onPointerDownCapture={resetNursingAutoFold}
-            className="w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3.5"
+            className="bae-panel w-full sm:max-w-lg overflow-y-auto bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3.5"
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-lg font-bold text-stone-900 dark:text-white">{sheetTitle}</h3>
@@ -2085,7 +2085,7 @@ export const BreastfeedingView: React.FC = () => {
                 type="button"
                 onClick={closeLogSheet}
                 aria-label="Close"
-                className="w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
+                className="bae-close w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2645,7 +2645,7 @@ export const BreastfeedingView: React.FC = () => {
               type="button"
               onClick={() => setTimerNotice(null)}
               aria-label="Dismiss"
-              className="text-emerald-700 dark:text-emerald-300 cursor-pointer"
+              className="bae-close -my-3 -mr-3 text-emerald-700 dark:text-emerald-300 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -2968,7 +2968,8 @@ export const BreastfeedingView: React.FC = () => {
                     setIsStashFormOpen(false);
                     resetStashForm();
                   }}
-                  className="text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
+                  aria-label="Close stash form"
+                  className="bae-close -my-2 -mr-2 rounded-full text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -3868,11 +3869,11 @@ export const BreastfeedingView: React.FC = () => {
       {/* Expression Schedule Configuration Modal */}
       {isScheduleModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 bae-overlay flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
           onClick={() => setIsScheduleModalOpen(false)}
         >
           <div
-            className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 w-full max-w-lg shadow-2xl overflow-hidden"
+            className="bae-panel bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 w-full max-w-lg shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-6 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between">
@@ -3885,7 +3886,7 @@ export const BreastfeedingView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsScheduleModalOpen(false)}
-                className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
+                className="bae-close p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -4147,11 +4148,11 @@ export const BreastfeedingView: React.FC = () => {
       {/* Freshness Formula Config & Storage Guide Modal */}
       {isStorageGuideOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 bae-overlay flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
           onClick={() => setIsStorageGuideOpen(false)}
         >
           <div
-            className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl"
+            className="bae-panel bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 w-full max-w-2xl overflow-y-auto shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-6 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between sticky top-0 bg-white dark:bg-stone-900 z-10">
@@ -4164,7 +4165,7 @@ export const BreastfeedingView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsStorageGuideOpen(false)}
-                className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
+                className="bae-close p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

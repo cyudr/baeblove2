@@ -538,7 +538,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
       {/* Note sheet */}
       {noteSheetOpen && (
         <div
-          className="fixed inset-0 z-50 bg-stone-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center"
+          className="fixed inset-0 z-50 bae-overlay bg-stone-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center"
           onClick={() => setNoteSheetOpen(false)}
           role="dialog"
           aria-modal="true"
@@ -547,7 +547,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
           <form
             onSubmit={handleSaveNote}
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3"
+            className="bae-panel w-full sm:max-w-lg overflow-y-auto bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-lg font-bold text-stone-900 dark:text-white">
@@ -557,7 +557,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
                 type="button"
                 onClick={() => setNoteSheetOpen(false)}
                 aria-label="Close"
-                className="w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
+                className="bae-close w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>

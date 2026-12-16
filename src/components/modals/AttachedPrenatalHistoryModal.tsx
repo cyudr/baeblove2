@@ -50,8 +50,8 @@ export const AttachedPrenatalHistoryModal: React.FC<AttachedPrenatalHistoryModal
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
-      <div className="bg-white dark:bg-stone-900 rounded-3xl max-w-2xl w-full p-5 sm:p-7 shadow-2xl border border-stone-200 dark:border-stone-800 relative my-6 transition-colors max-h-[90vh] flex flex-col">
+    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-3 sm:p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs animate-in fade-in duration-150">
+      <div className="bae-panel bg-white dark:bg-stone-900 rounded-3xl max-w-2xl w-full p-5 sm:p-7 shadow-2xl border border-stone-200 dark:border-stone-800 relative transition-colors flex flex-col">
         {/* Header */}
         <div className="flex items-start justify-between pb-4 border-b border-stone-100 dark:border-stone-800 shrink-0">
           <div className="flex items-center gap-3">
@@ -74,7 +74,7 @@ export const AttachedPrenatalHistoryModal: React.FC<AttachedPrenatalHistoryModal
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors shrink-0"
+            className="bae-close p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
           </button>

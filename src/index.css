@@ -52,3 +52,48 @@ body {
 html {
   font-size: calc(100% * var(--bae-device-scale, 1));
 }
+
+/* Pop-ups (modals and bottom sheets).
+   .bae-overlay goes on the full-screen `fixed inset-0` backdrop, .bae-panel on the
+   white card inside it, .bae-close on the card's "x" button.
+   - The card always fits the visible screen (dynamic viewport, safe areas), so its
+     header and "x" can never sit off-screen or under the status bar / notch.
+   - The card scrolls, not the backdrop, and scrolling stops at its ends instead of
+     moving the page behind it.
+   - The page behind cannot scroll while a pop-up is open.
+   Plain (unlayered) CSS, so it wins over Tailwind's pt-*, max-h-*, my-* and overflow-* utilities. */
+.bae-overlay {
+  padding-top: max(2.5rem, calc(env(safe-area-inset-top) + 1.5rem));
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.bae-panel {
+  max-height: 100%;
+  margin-top: 0;
+  margin-bottom: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Comfortable tap target (about 44 px) for the close "x". */
+.bae-close {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  touch-action: manipulation;
+}
+
+html:has(.bae-overlay),
+html:has(.bae-overlay) body {
+  overflow: hidden;
+}
+
+/* Keep the scrollbar's space on desktop so the page doesn't jump sideways. */
+html:has(.bae-overlay) {
+  scrollbar-gutter: stable;
+}

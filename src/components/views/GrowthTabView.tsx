@@ -766,7 +766,8 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
             <button
               type="button"
               onClick={() => setRetrieveNotice(null)}
-              className="text-amber-700 dark:text-amber-300 hover:opacity-80 cursor-pointer"
+              aria-label="Dismiss"
+              className="bae-close -my-3 -mr-3 text-amber-700 dark:text-amber-300 hover:opacity-80 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>

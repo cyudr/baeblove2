@@ -1015,7 +1015,7 @@ export const GlobalSongPlayer: React.FC = () => {
                 onClick={() => setShowSongEmbedPreview(false)}
                 title="Minimize player (keeps playing in background)"
                 aria-label="Minimize song player"
-                className="p-1 rounded-lg text-stone-500 hover:text-stone-900 dark:hover:text-white hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                className="bae-close -my-2 p-1 rounded-lg text-stone-500 hover:text-stone-900 dark:hover:text-white hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>

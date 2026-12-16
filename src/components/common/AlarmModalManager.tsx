@@ -548,11 +548,11 @@ export const AlarmModalManager: React.FC = () => {
       {/* Set Alarm Confirmation Modal */}
       {pendingRequest && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/55 backdrop-blur-xs"
+          className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-950/55 backdrop-blur-xs"
           onClick={() => setPendingRequest(null)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+            className="bae-panel w-full max-w-sm rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-2xl overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
@@ -569,7 +569,7 @@ export const AlarmModalManager: React.FC = () => {
                 type="button"
                 onClick={() => setPendingRequest(null)}
                 aria-label="Close alarm dialog"
-                className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                className="bae-close p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

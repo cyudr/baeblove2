@@ -1908,7 +1908,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-stone-950/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-50 bae-overlay bg-stone-950/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5"
       onClick={() => {
         if (!isAnalyzing && !isImporting) onClose();
       }}
@@ -1917,7 +1917,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
       aria-labelledby="mass-import-modal-title"
     >
       <div
-        className="w-full max-w-6xl bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
+        className="bae-panel w-full max-w-6xl bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Persistent off-screen file inputs paired natively with htmlFor labels (never display:none, never nested inside labels) */}
@@ -1984,7 +1984,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
             type="button"
             onClick={onClose}
             disabled={isAnalyzing || isImporting}
-            className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer disabled:opacity-40"
+            className="bae-close p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer disabled:opacity-40"
             aria-label="Close mass import window"
           >
             <X className="w-4 h-4" />

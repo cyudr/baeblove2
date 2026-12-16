@@ -702,7 +702,7 @@ export const SongListSettingsTab: React.FC = () => {
                             setVolumeEditorSongId(null);
                           }}
                           aria-label="Close volume adjuster"
-                          className="p-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors cursor-pointer"
+                          className="bae-close -my-2 p-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors cursor-pointer"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -727,7 +727,7 @@ export const SongListSettingsTab: React.FC = () => {
       </button>
 
       {isAddSongExpanded && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-label={editingSongId !== null ? 'Edit song' : 'Add a song'}>
+        <div className="fixed inset-0 z-50 bae-overlay flex items-end sm:items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-label={editingSongId !== null ? 'Edit song' : 'Add a song'}>
           <button
             type="button"
             aria-label="Close"
@@ -741,7 +741,7 @@ export const SongListSettingsTab: React.FC = () => {
             onInput={resetAddSongAutoFold}
             onFocusCapture={resetAddSongAutoFold}
             onPointerDownCapture={resetAddSongAutoFold}
-            className="relative w-full max-w-lg max-h-[92vh] overflow-y-auto bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 sm:p-5"
+            className="bae-panel relative w-full max-w-lg overflow-y-auto bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 sm:p-5"
           >
             <div className="flex items-start justify-between gap-2 pb-3">
               <div>
@@ -759,7 +759,7 @@ export const SongListSettingsTab: React.FC = () => {
                   resetForm();
                 }}
                 aria-label="Close"
-                className="w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center shrink-0 cursor-pointer"
+                className="bae-close w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
