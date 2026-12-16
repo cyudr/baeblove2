@@ -414,6 +414,19 @@ export const APP_CONFIG = {
       maxProjectedSlices: 24,
     },
 
+    /**
+     * Next-day forecast on the Milk intake card (tap the next-day arrow past today).
+     * Built only from logged feeds: the average of the most recent days with milk logged.
+     */
+    milkForecast: {
+      /** Days before today searched for logged milk (today is left out, it is not finished). */
+      lookbackDays: 7,
+      /** How many of the most recent days with milk logged are averaged. */
+      daysAveraged: 3,
+      /** Fewer days with milk logged than this shows "not enough data" instead of a forecast. */
+      minDaysWithMilk: 2,
+    },
+
     /** Interval trend chart bounds (Feeding & Diaper interval box plots). */
     intervalSummary: {
       /** Maximum inter-feed interval included in interval summaries (18 hours). */
