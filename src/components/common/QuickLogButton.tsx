@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, X, Milk, Baby, Moon, Sun, HeartPulse, Droplet, Scale, Thermometer, StickyNote } from 'lucide-react';
+import { Plus, X, Milk, Baby, Moon, Sun, HeartPulse, Droplet, Scale, Thermometer, Pill, StickyNote } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { QUICK_LOG_TAB, requestQuickLog, type QuickLogKind } from '../../lib/quickLogIntent';
@@ -19,6 +19,7 @@ const TONES = {
   indigo: 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-200',
   rose: 'bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200',
   amber: 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200',
+  teal: 'bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-200',
   stone: 'bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-200',
 };
 
@@ -37,6 +38,7 @@ export function getQuickLogItems(sleepRunning: boolean): QuickLogItem[] {
     { kind: 'pump', label: 'Pump', icon: Droplet, tone: TONES.rose },
     { kind: 'weight', label: 'Weight', icon: Scale, tone: TONES.amber },
     { kind: 'temperature', label: 'Temperature', icon: Thermometer, tone: TONES.amber },
+    { kind: 'medicine', label: 'Medicine', icon: Pill, tone: TONES.teal },
     { kind: 'note', label: 'Note', icon: StickyNote, tone: TONES.stone },
   ];
 }
@@ -104,7 +106,7 @@ export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate }) =>
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               {getQuickLogItems(sleepRunning).map((item) => {
                 const Icon = item.icon;
                 return (

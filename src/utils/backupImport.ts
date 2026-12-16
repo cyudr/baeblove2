@@ -258,6 +258,7 @@ export const IMPORT_TABLES: ImportTableDef[] = [
       dose: 'num',
       dose_unit: 'text',
       symptom: 'text',
+      interval_hours: 'num',
       remark: 'text',
       name: 'text',
     },

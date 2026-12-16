@@ -52,6 +52,8 @@ interface StagesAndWishesViewProps {
   ageDays: number | null;
   onOpenLoveNoteModal: (stageLabel: string) => void;
   onSeeAllMilestones: (bracketMonths: number) => void;
+  /** Opens the measurement / doctor visit form (used by the checkup row). */
+  onOpenLogModal?: () => void;
 }
 
 interface FocusRow {
@@ -95,8 +97,10 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
   ageDays,
   onOpenLoveNoteModal,
   onSeeAllMilestones,
+  onOpenLogModal,
 }) => {
   const {
+    activeBabyMeasurements,
     activeProfile,
     activeLoveNotes,
     deleteLoveNote,
@@ -106,6 +110,13 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
   } = useApp();
 
   const isFetal = stop.kind === 'fetal';
+  /** Date of the latest logged doctor visit (yyyy-mm-dd), for the checkup row. */
+  const lastVisitDate =
+    activeBabyMeasurements
+      .filter((m) => m.pediatricianVisit && m.date)
+      .map((m) => m.date.slice(0, 10))
+      .sort()
+      .pop() ?? null;
   const [openRow, setOpenRow] = useState<number | null>(null);
   const [popupType, setPopupType] = useState<PopupCardType | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
@@ -297,6 +308,9 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
             variant="week"
             ageDays={guidanceDay}
             heading={relation === 0 ? 'This week' : `At ${stop.label}`}
+            checkupLog={
+              relation === 0 && onOpenLogModal ? { lastVisitDate: lastVisitDate, onLog: onOpenLogModal } : undefined
+            }
           />
         )}
 

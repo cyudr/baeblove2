@@ -291,6 +291,15 @@ export const APP_CONFIG = {
     places: ['Cot', 'Bed', 'Pram', 'Arms', 'Carrier', 'Car seat'] as string[],
   },
 
+  medicine: {
+    doseUnits: ['mL', 'mg', 'drops'] as string[],
+    /** Choices for "wait before the next dose" (hours). The parent picks from the label or doctor. */
+    intervalHourChoices: [4, 6, 8, 12, 24] as number[],
+    /** A medicine stays in the "next dose" list this long after its last dose. */
+    activeWindowHours: 48,
+    recentCount: 5,
+  },
+
   feeding: {
     /** Default weight-based daily milk intake formula parameters. */
     defaultMilkFormula: {
@@ -656,6 +665,16 @@ export const APP_CONFIG = {
       normalMaxInclusive: 37.4,
       /** At or above this value -> Fever (>= 38.0°C / 100.4°F); between normal & fever -> Mildly Elevated. */
       feverMinInclusive: 38.0,
+      /**
+       * When a fever needs urgent medical help, by age (NHS, "Is your baby or toddler seriously ill?"):
+       * under 3 months at 38°C or more; 3 to 6 months at 39°C or more.
+       */
+      urgentByAge: [
+        { underDays: 91, minC: 38.0, ageText: 'under 3 months' },
+        { underDays: 183, minC: 39.0, ageText: '3 to 6 months old' },
+      ],
+      urgentSourceLabel: 'NHS: Is your baby or toddler seriously ill?',
+      urgentSourceUrl: 'https://www.nhs.uk/conditions/baby/health/is-your-baby-or-toddler-seriously-ill',
     },
 
     /** Default biometric & gestational formula settings (`AppContext` & `formulaSources`). */

@@ -72,10 +72,12 @@ interface StageGuidanceCardProps {
   /** 'sg' shows the Singapore Child Health Booklet (HPB) guidance instead of AAP/CDC/WHO. */
   /** 'week' is the merged card: Singapore and AAP/CDC/WHO guidance together, each checkup once. */
   variant?: 'intl' | 'sg' | 'week';
+  /** Checkup row: the last logged doctor visit and a button that opens the visit form. */
+  checkupLog?: { lastVisitDate: string | null; onLog: () => void };
 }
 
 /** Checkup, sleep, feeding and safety guidance from AAP, CDC and WHO, with sources. */
-export const StageGuidanceCard: React.FC<StageGuidanceCardProps> = ({ ageDays, heading, variant = 'intl' }) => {
+export const StageGuidanceCard: React.FC<StageGuidanceCardProps> = ({ ageDays, heading, variant = 'intl', checkupLog }) => {
   const [openId, setOpenId] = useState<GuidanceTopicId | null>(null);
   const topics =
     variant === 'week'
@@ -116,6 +118,24 @@ export const StageGuidanceCard: React.FC<StageGuidanceCardProps> = ({ ageDays, h
             </button>
             {isOpen && (
               <div className="pl-12 pb-3 space-y-2">
+                {t.id === 'checkup' && checkupLog && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={checkupLog.onLog}
+                      className="min-h-10 px-3 rounded-xl text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <CalendarCheck className="w-3.5 h-3.5" />
+                      Log this visit
+                    </button>
+                    <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                      {checkupLog.lastVisitDate
+                        ? `Last visit logged on ${new Date(`${checkupLog.lastVisitDate}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}. `
+                        : 'No doctor visit logged yet. '}
+                      One entry saves the visit with weight, length and head size.
+                    </span>
+                  </div>
+                )}
                 <ul className="space-y-1.5">
                   {t.points.map((p) => (
                     <li key={p} className="flex items-start gap-2 text-[0.8125rem] leading-relaxed text-stone-700 dark:text-stone-200">

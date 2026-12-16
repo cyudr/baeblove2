@@ -30,6 +30,11 @@ export interface CareTableSpec {
   columns: Record<string, ColumnKind>;
   /** Columns used to sort newest first, e.g. ['date', 'time']. */
   sortColumns: string[];
+  /**
+   * Columns added after the table was first created. If Supabase does not have one yet
+   * (the owner has not run that SQL), the save is retried without them instead of failing.
+   */
+  optionalColumns?: string[];
 }
 
 type SupabaseError = { message?: string; details?: string | null; hint?: string | null; code?: string | null };
@@ -39,6 +44,11 @@ function isMissingTable(error: SupabaseError | null | undefined): boolean {
   if (error.code === 'PGRST205' || error.code === '42P01') return true;
   const text = `${error.message ?? ''} ${error.details ?? ''}`.toLowerCase();
   return text.includes('could not find the table') || text.includes('does not exist');
+}
+
+/** PostgREST: a column in the request is not in the table (yet). */
+function isMissingColumn(error: SupabaseError | null | undefined): boolean {
+  return Boolean(error) && (error?.code === 'PGRST204' || error?.code === '42703');
 }
 
 function describeError(error: SupabaseError | null | undefined, table: string): string {
@@ -120,6 +130,12 @@ export function makeCareTable<T extends CareTableRowBase>(spec: CareTableSpec) {
     return payload;
   };
 
+  const withoutOptional = (payload: Record<string, unknown>): Record<string, unknown> => {
+    const out = { ...payload };
+    for (const col of spec.optionalColumns ?? []) delete out[col];
+    return out;
+  };
+
   const sortRows = (rows: T[]): T[] =>
     rows.sort((a, b) => {
       const key = (r: T) =>
@@ -154,7 +170,10 @@ export function makeCareTable<T extends CareTableRowBase>(spec: CareTableSpec) {
 
   async function insert(input: Partial<T>): Promise<{ record: T | null; error?: string }> {
     if (!supabase) return { record: null, error: 'Supabase is not configured.' };
-    const { data, error } = await supabase.from(spec.table).insert([buildPayload(input)]).select('*');
+    let { data, error } = await supabase.from(spec.table).insert([buildPayload(input)]).select('*');
+    if (error && isMissingColumn(error) && spec.optionalColumns?.length) {
+      ({ data, error } = await supabase.from(spec.table).insert([withoutOptional(buildPayload(input))]).select('*'));
+    }
     if (error) return { record: null, error: describeError(error, spec.table) };
     const row = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : undefined;
     return row ? { record: normalize(row) } : { record: null, error: `Saved to "${spec.table}", but no row came back.` };
@@ -162,7 +181,14 @@ export function makeCareTable<T extends CareTableRowBase>(spec: CareTableSpec) {
 
   async function update(id: number, updates: Partial<T>): Promise<{ record: T | null; error?: string }> {
     if (!supabase) return { record: null, error: 'Supabase is not configured.' };
-    const { data, error } = await supabase.from(spec.table).update(buildPayload(updates)).eq('id', id).select('*');
+    let { data, error } = await supabase.from(spec.table).update(buildPayload(updates)).eq('id', id).select('*');
+    if (error && isMissingColumn(error) && spec.optionalColumns?.length) {
+      ({ data, error } = await supabase
+        .from(spec.table)
+        .update(withoutOptional(buildPayload(updates)))
+        .eq('id', id)
+        .select('*'));
+    }
     if (error) return { record: null, error: describeError(error, spec.table) };
     const row = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : undefined;
     return { record: row ? normalize(row) : null };
@@ -227,7 +253,9 @@ export const healthTable = makeCareTable<HealthRecord>({
     dose: 'real',
     dose_unit: 'text',
     symptom: 'text',
+    interval_hours: 'real',
   },
+  optionalColumns: ['interval_hours'],
   sortColumns: ['date', 'time'],
 });
 

@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
  * the app switches to the tab that owns it, and that tab opens its own form.
  * One form per thing, wherever the button was tapped.
  */
-export type QuickLogKind = 'feed' | 'diaper' | 'sleep' | 'latch' | 'pump' | 'weight' | 'temperature' | 'note';
+export type QuickLogKind = 'feed' | 'diaper' | 'sleep' | 'latch' | 'pump' | 'weight' | 'temperature' | 'medicine' | 'note';
 
 /** Tab id (as App's navigateToTab understands it) that owns each kind. */
 export const QUICK_LOG_TAB: Record<QuickLogKind, string> = {
@@ -16,6 +16,7 @@ export const QUICK_LOG_TAB: Record<QuickLogKind, string> = {
   pump: 'breastfeeding',
   weight: 'charts',
   temperature: 'charts',
+  medicine: 'charts',
   note: 'journal',
 };
 
