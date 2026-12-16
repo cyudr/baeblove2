@@ -7,8 +7,11 @@ import { TimeShortcuts } from '../../common/TimeShortcuts';
 import type { HealthRecord, MedicineCourse } from '../../../types';
 import { SliderNumberField } from '../../common/SliderNumberField';
 import { MedicineCoursesSheet } from './MedicineCoursesSheet';
+import { DoseUnitPicker } from '../../common/DoseUnitPicker';
+import { doseSliderFor, formatDoseUnit } from '../../../lib/doseUnits';
 import {
   courseStatus,
+  describeFeedTiming,
   describeCourseDay,
   describeSchedule,
   doseFromCourse,
@@ -43,7 +46,7 @@ function formatWhen(ms: number, now: number): string {
 
 function formatDose(r: HealthRecord): string {
   if (r.dose === null || r.dose === undefined) return '';
-  const unit = r.dose === 1 && r.dose_unit === 'drops' ? 'drop' : r.dose_unit ?? '';
+  const unit = formatDoseUnit(r.dose, r.dose_unit);
   return `${r.dose} ${unit}`.trim();
 }
 
@@ -234,6 +237,10 @@ export const MedicineCard: React.FC = () => {
       setError('The dose must be a number above 0, or leave it empty.');
       return;
     }
+    if (dose !== null && !form.unit.trim()) {
+      setError('Type the unit under Others, or pick one.');
+      return;
+    }
     const interval = form.interval.trim() === '' ? null : Number(form.interval);
     if (interval !== null && (!Number.isFinite(interval) || interval <= 0 || interval > 168)) {
       setError('The waiting time must be between 0 and 168 hours, or leave it empty.');
@@ -256,7 +263,7 @@ export const MedicineCard: React.FC = () => {
       kind: 'medicine',
       medicine,
       dose,
-      dose_unit: dose !== null ? form.unit : null,
+      dose_unit: dose !== null ? form.unit.trim() || null : null,
       interval_hours: interval,
       name: form.caregiver || null,
       remark: form.remark.trim() || null,
@@ -416,7 +423,7 @@ export const MedicineCard: React.FC = () => {
                     </div>
                     <div className="text-[0.6875rem] text-stone-600 dark:text-stone-300">
                       {describeSchedule(c)}
-                      {c.feedTiming !== 'none' ? `, ${APP_CONFIG.medicine.courses.feedTimingLabels[c.feedTiming].toLowerCase()}` : ''}
+                      {c.feedTiming !== 'none' ? `, ${describeFeedTiming(c).toLowerCase()}` : ''}
                     </div>
                     <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">{describeCourseDay(c, today)}</div>
                   </div>
@@ -683,22 +690,13 @@ export const MedicineCard: React.FC = () => {
               )}
             </div>
 
-            <div>
-              <div className={`${labelClass} mb-1`}>Unit</div>
-              <div className="flex flex-wrap gap-1.5">
-                {APP_CONFIG.medicine.doseUnits.map((u) => (
-                  <button key={u} type="button" onClick={() => setForm({ ...form, unit: u })} className={chipClass(form.unit === u)}>
-                    {u}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <DoseUnitPicker value={form.unit} onChange={(unit) => setForm({ ...form, unit })} />
             <SliderNumberField
               label="Dose given"
               unit={form.unit}
               value={form.dose}
               onChange={(v) => setForm({ ...form, dose: v })}
-              range={APP_CONFIG.medicine.doseSlider[form.unit] ?? APP_CONFIG.medicine.doseSlider.mL}
+              range={doseSliderFor(form.unit)}
               labelClassName="text-stone-600 dark:text-stone-300"
               accentClassName="accent-rose-700"
             />

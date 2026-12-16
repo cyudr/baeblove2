@@ -4,6 +4,8 @@ import { useApp } from '../../../context/AppContext';
 import type { MedicineCourse } from '../../../types';
 import {
   courseStatus,
+  describeFeedTiming,
+  doseTimeForFeed,
   formatCourseDose,
   isCourseDueAt,
   isCourseOnDay,
@@ -35,10 +37,12 @@ export function useFeedCourseDoses(date: string, time: string, enabled: boolean)
 
   const items = useMemo<FeedCourseItem[]>(() => {
     if (!enabled || !date) return [];
-    const at = feedMs(date, time);
+    const feedAt = feedMs(date, time);
     return activeMedicineCourses
       .filter((c) => c.feedTiming !== 'none' && isCourseOnDay(c, date))
       .map((course) => {
+        // Status at the dose's own time (for example 30 minutes before the feed).
+        const at = doseTimeForFeed(course, feedAt, null);
         const status = courseStatus(course, health.activeRecords, at);
         const due = isCourseDueAt(course, status, at);
         return { course, status, due, checked: overrides[course.id] ?? due, at };
@@ -59,10 +63,7 @@ export function useFeedCourseDoses(date: string, time: string, enabled: boolean)
     for (const it of items) {
       if (!it.checked) continue;
       const c = it.course;
-      let at = feedMs(date, time);
-      // "Right after a feed": the dose time is the end of the feed when its length is known.
-      if (c.feedTiming === 'after' && opts.durationMin) at += opts.durationMin * 60_000;
-      const when = new Date(at);
+      const when = new Date(doseTimeForFeed(c, feedMs(date, time), opts.durationMin));
       const pad = (n: number) => String(n).padStart(2, '0');
       const res = await health.add({
         date: `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}`,
@@ -96,30 +97,34 @@ function statusText(it: FeedCourseItem): string {
   return parts.join(', ');
 }
 
-/** Feed form section: the medicines to give right before, with or right after this feed. */
+/** Feed form section: the medicines to give before, with or after this feed (as set on each course). */
 export const FeedCourseDoses: React.FC<{ items: FeedCourseItem[]; onToggle: (id: string) => void }> = ({
   items,
   onToggle,
 }) => {
   if (items.length === 0) return null;
-  const order: Array<MedicineCourse['feedTiming']> = ['before', 'with', 'after'];
-  const heading: Record<string, string> = {
-    before: 'Right before this feed',
-    with: 'With this feed',
-    after: 'Right after this feed',
+  // Groups in time order: furthest before the feed first, then with it, then after.
+  const rank = (c: MedicineCourse) => {
+    const off = c.feedOffsetMin && c.feedOffsetMin > 0 ? c.feedOffsetMin : 0;
+    return c.feedTiming === 'before' ? -1000 - off : c.feedTiming === 'with' ? 0 : 1000 + off;
   };
+  const groups: Array<{ label: string; items: FeedCourseItem[] }> = [];
+  for (const it of [...items].sort((a, b) => rank(a.course) - rank(b.course))) {
+    const label = describeFeedTiming(it.course, 'this');
+    const g = groups.find((x) => x.label === label);
+    if (g) g.items.push(it);
+    else groups.push({ label, items: [it] });
+  }
   return (
     <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/20 p-3 space-y-2">
       <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-800 dark:text-rose-200">
         <Pill className="w-3.5 h-3.5" />
         Medicine
       </div>
-      {order.map((timing) => {
-        const group = items.filter((it) => it.course.feedTiming === timing);
-        if (!group.length) return null;
+      {groups.map(({ label, items: group }) => {
         return (
-          <div key={timing} className="space-y-1.5">
-            <div className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">{heading[timing]}</div>
+          <div key={label} className="space-y-1.5">
+            <div className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">{label}</div>
             {group.map((it) => (
               <label
                 key={it.course.id}

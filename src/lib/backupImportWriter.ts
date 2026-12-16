@@ -433,6 +433,7 @@ function buildEntryRow(
         intervalHours: num(v.intervalHours),
         asNeeded: v.asNeeded === true,
         feedTiming: ['none', 'before', 'with', 'after'].includes(timing ?? '') ? timing : 'none',
+        feedOffsetMin: num(v.feedOffsetMin),
         startDate: str(v.startDate)!,
         endDate: str(v.endDate),
         stoppedAt: str(v.stoppedAt),

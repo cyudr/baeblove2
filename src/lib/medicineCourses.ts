@@ -1,5 +1,6 @@
 import { APP_CONFIG } from '../appConfig';
 import type { HealthRecord, MedicineCourse } from '../types';
+import { formatDoseUnit } from './doseUnits';
 
 /**
  * Medicine courses: what is due today, worked out only from what the parent entered
@@ -47,7 +48,7 @@ export function isCourseEnded(c: MedicineCourse, date: string): boolean {
 
 export function formatCourseDose(c: Pick<MedicineCourse, 'dose' | 'doseUnit'>): string {
   if (c.dose === null || c.dose === undefined) return '';
-  const unit = c.dose === 1 && c.doseUnit === 'drops' ? 'drop' : c.doseUnit ?? '';
+  const unit = formatDoseUnit(c.dose, c.doseUnit);
   return `${c.dose} ${unit}`.trim();
 }
 
@@ -113,6 +114,31 @@ export function isCourseDueAt(c: MedicineCourse, s: CourseDayStatus, atMs: numbe
     if (plannedMs !== null && plannedMs > atMs + APP_CONFIG.medicine.courses.dueAheadMinutes * 60_000) return false;
   }
   return true;
+}
+
+const minutesText = (n: number) => (n === 1 ? '1 minute' : `${n} minutes`);
+
+/** "30 minutes before a feed", "Right after this feed", "With a feed" … (`which` = 'a' or 'this'). */
+export function describeFeedTiming(c: Pick<MedicineCourse, 'feedTiming' | 'feedOffsetMin'>, which: 'a' | 'this' = 'a'): string {
+  const off = c.feedOffsetMin && c.feedOffsetMin > 0 ? c.feedOffsetMin : 0;
+  switch (c.feedTiming) {
+    case 'before':
+      return off ? `${minutesText(off)} before ${which} feed` : `Right before ${which} feed`;
+    case 'after':
+      return off ? `${minutesText(off)} after ${which} feed` : `Right after ${which} feed`;
+    case 'with':
+      return `With ${which} feed`;
+    default:
+      return 'Not tied to feeds';
+  }
+}
+
+/** When a course dose goes with a feed at `feedMs`: before = minus the minutes, after = end of feed (when its length is known) plus the minutes. */
+export function doseTimeForFeed(c: MedicineCourse, feedMs: number, durationMin: number | null): number {
+  const off = (c.feedOffsetMin && c.feedOffsetMin > 0 ? c.feedOffsetMin : 0) * 60_000;
+  if (c.feedTiming === 'before') return feedMs - off;
+  if (c.feedTiming === 'after') return feedMs + (durationMin ? durationMin * 60_000 : 0) + off;
+  return feedMs;
 }
 
 /** Fields a dose logged from this course starts with. */

@@ -5,6 +5,7 @@ import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import type { HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../types';
 import { DATA_KINDS, type DataKind } from '../../../lib/dataKinds';
+import { formatDoseUnit } from '../../../lib/doseUnits';
 import { KindToggle } from '../../common/KindToggle';
 import { FeedPartSwitch } from '../../common/FeedPartSwitch';
 import type { FeedPart } from '../../../lib/feedingStage';
@@ -47,7 +48,7 @@ const isFeedRow = (r: RoutineRecord) =>
 const isDiaperRow = (r: RoutineRecord) => Boolean(r.diaper || r.stool);
 const isMedicineDose = (r: HealthRecord) => (r.kind ?? 'medicine') === 'medicine' && Boolean((r.medicine ?? '').trim());
 const formatDose = (r: HealthRecord) =>
-  r.dose === null || r.dose === undefined ? '' : `${r.dose} ${r.dose === 1 && r.dose_unit === 'drops' ? 'drop' : r.dose_unit ?? ''}`.trim();
+  r.dose === null || r.dose === undefined ? '' : `${r.dose} ${formatDoseUnit(r.dose, r.dose_unit)}`.trim();
 const hhmm = (t: string | null) => (t ?? '').slice(0, 5);
 const pad = (n: number) => String(n).padStart(2, '0');
 
