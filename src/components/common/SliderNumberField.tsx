@@ -71,6 +71,7 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
   const [anchor, setAnchor] = useState<number | null>(range.centre ?? null);
   useEffect(() => setAnchor(range.centre ?? null), [range.centre]);
   let [lo, hi] = windowAround(range, anchor);
+  if (anchor !== null && anchor > hi) hi = Math.ceil(anchor / range.step) * range.step;
   if (current !== null && (current < lo || current > hi)) {
     if (range.halfRange !== undefined) [lo, hi] = windowAround(range, current);
     else {
@@ -89,7 +90,9 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
     const r = Math.max(0, round(n));
     onChange(emptyIsZero && r === 0 ? '' : String(r));
   };
-  const sliderValue = current ?? (emptyIsZero ? 0 : anchor ?? (lo + hi) / 2);
+  // Empty field: the thumb waits at the last logged value (anchor); the first touch sets it.
+  const waiting = current === null && (anchor !== null || !emptyIsZero);
+  const sliderValue = current ?? anchor ?? (emptyIsZero ? 0 : (lo + hi) / 2);
   const buttonStep = range.buttonStep ?? range.step;
   const fmt = (n: number) => n.toFixed(decimals);
 
@@ -128,7 +131,7 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
             className="h-11 min-w-[7rem] px-3 flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-white cursor-pointer"
           >
             <span className="text-lg font-bold font-mono tabular-nums">
-              {current !== null ? value : emptyIsZero ? '0' : '–'}
+              {current !== null ? value : waiting ? '–' : '0'}
             </span>
             <span className="text-xs text-stone-500 dark:text-stone-400">{unit}</span>
             <Keyboard className="w-4 h-4 ml-1 text-stone-400" aria-hidden />
@@ -138,7 +141,7 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
       <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() => emit((current ?? sliderValue) - (current === null && !emptyIsZero ? 0 : buttonStep))}
+          onClick={() => emit(waiting ? sliderValue : (current ?? 0) - buttonStep)}
           aria-label={`Less ${label}`}
           className="w-11 h-11 shrink-0 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
         >
@@ -151,13 +154,16 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
           step={range.step}
           value={sliderValue}
           onChange={(e) => emit(Number(e.target.value))}
+          onPointerUp={(e) => {
+            if (waiting) emit(Number(e.currentTarget.value));
+          }}
           aria-label={label}
           aria-valuetext={current !== null ? `${value} ${unit}` : 'not entered'}
-          className={`flex-1 min-w-0 h-11 cursor-pointer ${accentClassName} ${current === null && !emptyIsZero ? 'opacity-60' : ''}`}
+          className={`flex-1 min-w-0 h-11 cursor-pointer ${accentClassName} ${waiting ? 'opacity-60' : ''}`}
         />
         <button
           type="button"
-          onClick={() => emit((current ?? sliderValue) + (current === null && !emptyIsZero ? 0 : buttonStep))}
+          onClick={() => emit(waiting ? sliderValue : (current ?? 0) + buttonStep)}
           aria-label={`More ${label}`}
           className="w-11 h-11 shrink-0 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
         >
@@ -166,6 +172,11 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
       </div>
       <div className="flex justify-between px-[3.25rem] text-[0.625rem] font-mono text-stone-400 tabular-nums">
         <span>{fmt(lo)}</span>
+        {waiting && anchor !== null && (
+          <span>
+            last {fmt(anchor)} {unit}, tap to use
+          </span>
+        )}
         <span>{fmt(hi)}</span>
       </div>
     </div>
