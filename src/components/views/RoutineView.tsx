@@ -39,10 +39,10 @@ import { MilkPrepReferenceModal } from '../modals/MilkPrepReferenceModal';
 import { StoolSelect } from '../common/StoolSelect';
 import { DiaperLoadControl } from '../common/DiaperLoadControl';
 import { FeedingMethodSelect } from '../common/FeedingMethodSelect';
-import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { SleepCard } from './routine/SleepCard';
 import { MealsCard } from './routine/MealsCard';
+import { RoutineRecordsCard } from './routine/RoutineRecordsCard';
 import { requestQuickLog, useQuickLogIntent } from '../../lib/quickLogIntent';
 import { KindToggle } from '../common/KindToggle';
 import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
@@ -62,8 +62,6 @@ import {
 } from '../../utils/alarmTrigger';
 import {
   Plus,
-  Pencil,
-  Trash2,
   Check,
   X,
   Sparkles,
@@ -76,21 +74,17 @@ import {
   AlarmClock,
   Beaker,
   Minus,
-  Filter,
-  ChevronDown,
 } from 'lucide-react';
 import {
   getLocalTodayDateStr as getCurrentDateStr,
   getLocalNowTimeStr as getCurrentTimeStr,
   computeExactAgeFromBirth,
-  formatAgeFromBirthDate,
 } from '../../utils/ageCalculator';
 
 const DIAPER_PRESETS = APP_CONFIG.diaper.presets;
 
 /** Which routine sections the log sheet shows. 'meal' = neither milk nor diaper, a meal only. */
 type LogSheetMode = 'feed' | 'diaper' | 'both' | 'meal';
-type HistoryFilter = 'all' | 'feed' | 'diaper';
 
 /** Log buttons under the status tiles. All open the same form (Sleep hands over to its timer). */
 const QUICK_LOG_KINDS: DataKind[] = ['milk', 'meal', 'diaper', 'sleep'];
@@ -102,13 +96,6 @@ function stepMl(value: string, delta: number): string {
   return next > 0 ? String(next) : '';
 }
 
-function isFeedRow(row: RoutineRecord): boolean {
-  return (
-    (row.emb_mL ?? 0) > 0 ||
-    (row.formula_mL ?? 0) > 0 ||
-    (row.feed_duration_min ?? 0) > 0
-  );
-}
 
 /** One-line summary of a routine row, e.g. "40 EBM + 60 formula = 100 mL". */
 function describeRoutineRow(row: RoutineRecord): string {
@@ -132,13 +119,7 @@ function describeRoutineRow(row: RoutineRecord): string {
   return text || 'Entry';
 }
 
-function isDiaperRow(row: RoutineRecord): boolean {
-  return Boolean(row.diaper || row.stool);
-}
 
-function routineSortKey(row: RoutineRecord): string {
-  return `${getRoutineRecordDate(row)}T${normalizeRoutineTimeHHMM(row.time) || '00:00'}`;
-}
 
 interface RoutineViewProps {
   initialEditRecord?: RoutineRecord | null;
@@ -194,7 +175,6 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const [isSavingRoutine, setIsSavingRoutine] = useState(false);
 
   // Two-step inline delete confirmation & bae_Key edit auth
-  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const [pendingAuthRecord, setPendingAuthRecord] = useState<RoutineRecord | null>(null);
   const [isAskGeminiOpen, setIsAskGeminiOpen] = useState(false);
   const [logSheetMode, setLogSheetMode] = useState<LogSheetMode | null>(null);
@@ -214,9 +194,6 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     logSheetMode !== null,
     () => setLogSheetMode(null)
   );
-  const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all');
-  const [isHistoryExpanded, setIsHistoryExpanded] = useState(false);
-  const foldedLogLimit = APP_CONFIG.ui.foldedLogPreviewCount;
 
   // Editable Milk Intake Formula state (x–y mL/kg/day, feeds/day, z% target in range)
   const [isFormulaModalOpen, setIsFormulaModalOpen] = useState(false);
@@ -265,8 +242,6 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
   useEffect(() => {
     setLoggerFilter('all');
-    setHistoryFilter('all');
-    setIsHistoryExpanded(false);
   }, [activeProfile?.id]);
 
   useEffect(() => {
@@ -1008,10 +983,6 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
   const lastEntrySummary = latestRoutineRecord ? describeRoutineRow(latestRoutineRecord) : '';
 
-  const historyRows = filteredRoutine
-    .filter((r) => (historyFilter === 'all' ? true : historyFilter === 'feed' ? isFeedRow(r) : isDiaperRow(r)))
-    .sort((a, b) => routineSortKey(b).localeCompare(routineSortKey(a)) || b.id - a.id);
-  const visibleHistoryRows = isHistoryExpanded ? historyRows : historyRows.slice(0, foldedLogLimit);
 
   const statusTitle =
                   [
@@ -1703,186 +1674,16 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         }
       />
 
-      {/* History: one row per logged entry, same layout as the Growth tab's History */}
-      {(() => {
-        const total = historyRows.length;
-        const canExpand = total > foldedLogLimit;
-        const filters: Array<{ id: HistoryFilter; label: string; count: number }> = [
-          { id: 'all', label: 'All', count: filteredRoutine.length },
-          { id: 'feed', label: 'Feeds', count: filteredRoutine.filter(isFeedRow).length },
-          { id: 'diaper', label: 'Diapers', count: filteredRoutine.filter(isDiaperRow).length },
-        ];
-        return (
-          <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-            <div className="px-4 pt-4 pb-3 flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">History</h3>
-                {availableLoggers.length > 1 && (
-                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs">
-                    <Filter className="w-3.5 h-3.5 text-stone-400" />
-                    <select
-                      aria-label="Filter routine entries by caregiver"
-                      value={loggerFilter}
-                      onChange={(e) => setLoggerFilter(e.target.value)}
-                      className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer max-w-[9rem]"
-                    >
-                      <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">All caregivers</option>
-                      {availableLoggers.map((n) => (
-                        <option key={n} value={n} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
-                          {n}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-              <div role="group" aria-label="Filter history" className="grid grid-cols-3 gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl">
-                {filters.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    aria-pressed={historyFilter === f.id}
-                    onClick={() => {
-                      setHistoryFilter(f.id);
-                      setIsHistoryExpanded(false);
-                    }}
-                    className={`py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
-                      historyFilter === f.id
-                        ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                        : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {f.label} <span className="font-mono font-semibold opacity-70">{f.count}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {total === 0 ? (
-              <div className="px-6 pb-8 pt-4 text-center text-xs text-stone-500 dark:text-stone-400">
-                {historyFilter === 'feed'
-                  ? 'No feeds logged yet. Tap Feed to add one.'
-                  : historyFilter === 'diaper'
-                    ? 'No diaper changes logged yet. Tap Diaper to add one.'
-                    : 'Nothing logged yet. Tap Feed, Diaper or Both to add an entry.'}
-              </div>
-            ) : (
-              <ul className="divide-y divide-stone-100 dark:divide-stone-800 border-t border-stone-100 dark:border-stone-800">
-                {visibleHistoryRows.map((row) => {
-                  const recordDateStr = getRoutineRecordDate(row);
-                  const ebm = row.emb_mL ?? 0;
-                  const formula = row.formula_mL ?? 0;
-                  const totalMl = ebm + formula;
-                  const feed = isFeedRow(row);
-                  const methodLabel = formatFeedingMethodLabel(row.feeding_method);
-                  const ageLabel =
-                    activeProfile?.type === 'baby'
-                      ? formatAgeFromBirthDate(activeProfile.dateOfEvent, recordDateStr, true)
-                      : null;
-                  const subParts = [
-                    row.name || (feed ? 'Feed' : 'Diaper'),
-                    feed && methodLabel ? methodLabel : null,
-                    row.feed_duration_min !== null && row.feed_duration_min > 0 ? `${row.feed_duration_min} min` : null,
-                  ].filter(Boolean);
-                  return (
-                    <li key={row.id} className="px-4 py-3 flex items-start gap-3">
-                      <span
-                        className={`mt-1.5 w-2.5 h-2.5 rounded-sm shrink-0 ${
-                          feed ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-sky-500 dark:bg-sky-400'
-                        }`}
-                        aria-hidden="true"
-                      />
-                      <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-                        <div className="flex flex-wrap items-baseline gap-x-1.5">
-                          <span className="font-mono text-[0.8125rem] font-bold text-stone-900 dark:text-white">{recordDateStr}</span>
-                          {row.time && (
-                            <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">{row.time.slice(0, 5)}</span>
-                          )}
-                          {ageLabel && <span className="text-[0.6875rem] text-emerald-800 dark:text-emerald-300 font-semibold">{ageLabel}</span>}
-                        </div>
-                        <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
-                          <span className="truncate">{subParts.join(' · ')}</span>
-                          {row.remark && <RemarkTooltipCell remark={row.remark} />}
-                        </div>
-                      </div>
-                      <div className="flex flex-col items-end gap-0.5 shrink-0 text-right">
-                        <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">
-                          {totalMl > 0 ? `${totalMl} mL` : row.diaper ? '' : '—'}
-                        </span>
-                        {totalMl > 0 && (
-                          <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                            {[ebm > 0 ? `EBM ${ebm}` : null, formula > 0 ? `F ${formula}` : null].filter(Boolean).join(' · ')}
-                          </span>
-                        )}
-                        {(row.diaper || row.stool) && (
-                          <span className="inline-flex items-center gap-1 text-[0.6875rem]">
-                            {row.diaper && (
-                              <span className={`font-semibold ${getDiaperBadgeClass(row.diaper)}`}>{row.diaper}</span>
-                            )}
-                            {row['diaper load'] !== null && row['diaper load'] > 1 && (
-                              <span className={`font-mono font-bold ${getDiaperLoadBadgeClass(row['diaper load'])}`}>
-                                {formatDiaperLoad(row['diaper load'])}
-                              </span>
-                            )}
-                            {row.stool && (
-                              <span className={`font-bold ${getStoolBadgeClass(row.stool)}`}>{formatStoolWord(row.stool)}</span>
-                            )}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center shrink-0 -mr-1.5">
-                        <button
-                          type="button"
-                          onClick={() => requestEditRoutine(row)}
-                          className="p-2 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                          title="Edit routine entry"
-                          aria-label={`Edit routine entry ${recordDateStr} ${row.time ? row.time.slice(0, 5) : ''}`}
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        {pendingDeleteId === row.id ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPendingDeleteId(null);
-                              void removeRoutineRecord(row.id);
-                            }}
-                            className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
-                          >
-                            Confirm
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setPendingDeleteId(row.id)}
-                            className="p-2 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                            title="Delete routine entry"
-                            aria-label={`Delete routine entry ${recordDateStr} ${row.time ? row.time.slice(0, 5) : ''}`}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-
-            {canExpand && (
-              <button
-                type="button"
-                onClick={() => setIsHistoryExpanded((prev) => !prev)}
-                aria-expanded={isHistoryExpanded}
-                className="w-full px-5 py-3 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <span>{isHistoryExpanded ? `Show latest ${foldedLogLimit}` : `Show all ${total}`}</span>
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isHistoryExpanded ? 'rotate-180' : ''}`} />
-              </button>
-            )}
-          </div>
-        );
-      })()}
+      {/* Records: milk feeds, meals, diapers and sleep in one list with the kind toggle */}
+      <RoutineRecordsCard
+        routineRows={filteredRoutine}
+        loggerFilter={loggerFilter}
+        onLoggerFilterChange={setLoggerFilter}
+        routineLoggers={availableLoggers}
+        mealsOffered={mealsOffered}
+        onEditRoutine={requestEditRoutine}
+        onDeleteRoutine={(id) => void removeRoutineRecord(id)}
+      />
 
       {/* Floating Milk Intake Formula & Configuration Window */}
       {isFormulaModalOpen && (

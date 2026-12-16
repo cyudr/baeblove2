@@ -1,13 +1,13 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Utensils, Plus, Lock, X, Trash2, Sparkles, AlertTriangle, ChevronDown, ExternalLink } from 'lucide-react';
+import { Utensils, Plus, X, Trash2, AlertTriangle, ChevronDown, ExternalLink } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
-import { EditAuthModal } from '../../modals/EditAuthModal';
+import { useRecordEditIntent } from '../../../lib/recordEditIntent';
 import type { MealRecord } from '../../../types';
 import { requestQuickLog } from '../../../lib/quickLogIntent';
 import { getProfileAgeDays } from '../../../utils/stageTimeline';
-import { hasReaction, summariseMeals } from '../../../utils/mealSummary';
+import { summariseMeals } from '../../../utils/mealSummary';
 import { MealFields, mealDraftToPayload } from './MealFields';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -66,13 +66,11 @@ export const MealsCard: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [pendingEdit, setPendingEdit] = useState<MealRecord | null>(null);
   const [showTried, setShowTried] = useState(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
   const todayStr = toDateStr(new Date());
   const summary = useMemo(() => summariseMeals(meals.activeRecords, todayStr), [meals.activeRecords, todayStr]);
-  const recent = summary.sorted.slice(0, APP_CONFIG.meals.recentCount);
 
   const openForm = (next: MealForm) => {
     setError(null);
@@ -155,6 +153,9 @@ export const MealsCard: React.FC = () => {
     setForm(null);
   };
 
+
+  // Records card: edit a meal in this card's form (the edit lock was already passed there).
+  useRecordEditIntent('meal', (record) => openEdit(record));
 
   // Pregnancy profiles have no meals card.
   if (activeProfile?.type === 'fetal') return null;
@@ -275,39 +276,6 @@ export const MealsCard: React.FC = () => {
         </div>
       )}
 
-      {recent.length > 0 && (
-        <ul className="divide-y divide-stone-100 dark:divide-stone-800 border-t border-stone-100 dark:border-stone-800">
-          {recent.map((record) => (
-            <li key={record.id}>
-              <button
-                type="button"
-                onClick={() => setPendingEdit(record)}
-                className="w-full min-h-11 py-2 flex items-center gap-2 text-left cursor-pointer"
-                title="Edit this meal"
-              >
-                {record.first_time ? (
-                  <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" />
-                ) : (
-                  <Utensils className="w-4 h-4 text-emerald-600 dark:text-emerald-300 shrink-0" />
-                )}
-                <span className="min-w-0 flex-1 text-xs text-stone-700 dark:text-stone-200">
-                  <span className="font-mono tabular-nums">
-                    {shortDate(record.date)} {(record.time ?? '').slice(0, 5)}
-                  </span>
-                  {` · ${record.food ?? ''}`}
-                  {record.first_time ? ' · first time' : ''}
-                  {hasReaction(record) ? ` · ${record.reaction}` : ''}
-                </span>
-                <span className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 shrink-0">
-                  {record.amount ?? ''}
-                </span>
-                <Lock className="w-3 h-3 text-stone-400 shrink-0" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
       {form && (
         <div
           className="fixed inset-0 z-50 bae-overlay bg-stone-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center"
@@ -413,23 +381,6 @@ export const MealsCard: React.FC = () => {
         </div>
       )}
 
-      <EditAuthModal
-        isOpen={Boolean(pendingEdit)}
-        title="Confirm Edit Meal"
-        description={
-          pendingEdit
-            ? `Check the box below to edit the meal from ${pendingEdit.date ?? ''} ${(pendingEdit.time ?? '').slice(0, 5)}.`
-            : undefined
-        }
-        onClose={() => setPendingEdit(null)}
-        onAuthenticated={() => {
-          if (pendingEdit) {
-            const target = pendingEdit;
-            setPendingEdit(null);
-            openEdit(target);
-          }
-        }}
-      />
     </div>
   );
 };

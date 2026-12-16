@@ -1,0 +1,453 @@
+import React, { useMemo, useState } from 'react';
+import { ChevronDown, Filter, Pencil, Sparkles, Trash2 } from 'lucide-react';
+import { APP_CONFIG } from '../../../appConfig';
+import { useApp } from '../../../context/AppContext';
+import type { MealRecord, RoutineRecord, SleepRecord } from '../../../types';
+import { DATA_KINDS, type DataKind } from '../../../lib/dataKinds';
+import { KindToggle } from '../../common/KindToggle';
+import { RemarkTooltipCell } from '../../common/RemarkTooltipCell';
+import { EditAuthModal } from '../../modals/EditAuthModal';
+import { requestRecordEdit, type RecordEditTarget } from '../../../lib/recordEditIntent';
+import { matchesCaregiverFilter } from '../../../utils/caregiver';
+import {
+  formatDiaperLoad,
+  formatFeedingMethodLabel,
+  formatStoolWord,
+  getDiaperBadgeClass,
+  getDiaperLoadBadgeClass,
+  getRoutineRecordDate,
+  getStoolBadgeClass,
+  normalizeRoutineTimeHHMM,
+} from '../../../utils/careInterpreter';
+import { formatAgeFromBirthDate } from '../../../utils/ageCalculator';
+import { formatSleepMinutes, sleepSpan } from '../../../utils/sleepSummary';
+import { hasReaction } from '../../../utils/mealSummary';
+import { formatDayLabel, toYmd } from '../../../utils/dayLabel';
+
+/** Kinds the Routine Records toggle can show, in the same order as the log form. */
+type RecordKind = 'milk' | 'meal' | 'diaper' | 'sleep';
+type RecordFilter = 'all' | RecordKind;
+
+type RecordItem =
+  | { key: string; date: string; sortKey: string; kind: 'routine'; row: RoutineRecord }
+  | { key: string; date: string; sortKey: string; kind: 'sleep'; row: SleepRecord; minutes: number | null; end: string | null }
+  | { key: string; date: string; sortKey: string; kind: 'meal'; row: MealRecord };
+
+const isFeedRow = (r: RoutineRecord) =>
+  (r.emb_mL ?? 0) > 0 || (r.formula_mL ?? 0) > 0 || (r.feed_duration_min ?? 0) > 0;
+const isDiaperRow = (r: RoutineRecord) => Boolean(r.diaper || r.stool);
+const hhmm = (t: string | null) => (t ?? '').slice(0, 5);
+const pad = (n: number) => String(n).padStart(2, '0');
+
+function matches(item: RecordItem, filter: RecordFilter): boolean {
+  if (filter === 'all') return true;
+  if (item.kind === 'routine') {
+    if (filter === 'milk') return isFeedRow(item.row);
+    if (filter === 'diaper') return isDiaperRow(item.row);
+    return false;
+  }
+  return item.kind === filter;
+}
+
+interface DayTotals {
+  milkMl: number;
+  feeds: number;
+  diapers: number;
+  sleepMin: number;
+  meals: number;
+}
+
+function dayTotalsText(t: DayTotals, filter: RecordFilter): string {
+  const parts: string[] = [];
+  const show = (k: RecordKind) => filter === 'all' || filter === k;
+  if (show('milk') && t.feeds > 0) {
+    parts.push(t.milkMl > 0 ? `${t.milkMl} mL` : `${t.feeds} ${t.feeds === 1 ? 'feed' : 'feeds'}`);
+  }
+  if (show('diaper') && t.diapers > 0) parts.push(`${t.diapers} ${t.diapers === 1 ? 'diaper' : 'diapers'}`);
+  if (show('sleep') && t.sleepMin > 0) parts.push(`${formatSleepMinutes(t.sleepMin)} sleep`);
+  if (show('meal') && t.meals > 0) parts.push(`${t.meals} ${t.meals === 1 ? 'meal' : 'meals'}`);
+  return parts.join(' · ');
+}
+
+interface RoutineRecordsCardProps {
+  /** Routine rows of the active profile, already filtered by caregiver. */
+  routineRows: RoutineRecord[];
+  loggerFilter: string;
+  onLoggerFilterChange: (value: string) => void;
+  /** Caregiver names from routine rows; sleep and meal names are added here. */
+  routineLoggers: string[];
+  mealsOffered: boolean;
+  onEditRoutine: (row: RoutineRecord) => void;
+  onDeleteRoutine: (id: number) => void;
+}
+
+/**
+ * Routine Records (data organisation plan step 4): one list for milk feeds, meals, diapers and
+ * sleep, grouped by day, with the same kind toggle as the log form. Tapping edit opens the form
+ * that logged the record, behind the usual edit lock.
+ */
+export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
+  routineRows,
+  loggerFilter,
+  onLoggerFilterChange,
+  routineLoggers,
+  mealsOffered,
+  onEditRoutine,
+  onDeleteRoutine,
+}) => {
+  const { activeProfile, sleep, meals, isEditUnlocked } = useApp();
+  const [filter, setFilter] = useState<RecordFilter>('all');
+  const [expanded, setExpanded] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [pendingEdit, setPendingEdit] = useState<RecordEditTarget | null>(null);
+  const foldedLimit = APP_CONFIG.ui.foldedLogPreviewCount;
+  const today = toYmd(new Date());
+
+  const loggers = useMemo(() => {
+    const set = new Set(routineLoggers);
+    for (const r of sleep.activeRecords) if (r.name?.trim()) set.add(r.name.trim());
+    for (const r of meals.activeRecords) if (r.name?.trim()) set.add(r.name.trim());
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [routineLoggers, sleep.activeRecords, meals.activeRecords]);
+
+  const items = useMemo<RecordItem[]>(() => {
+    const byCaregiver = (name: string | null) => loggerFilter === 'all' || matchesCaregiverFilter(name, loggerFilter);
+    const list: RecordItem[] = [];
+    for (const row of routineRows) {
+      const date = getRoutineRecordDate(row);
+      if (!date) continue;
+      list.push({
+        key: `r${row.id}`,
+        kind: 'routine',
+        row,
+        date,
+        sortKey: `${date}T${normalizeRoutineTimeHHMM(row.time) || '00:00'}#${String(row.id).padStart(10, '0')}`,
+      });
+    }
+    for (const row of sleep.activeRecords) {
+      if (!row.date || !byCaregiver(row.name)) continue;
+      const span = sleepSpan(row);
+      list.push({
+        key: `s${row.id}`,
+        kind: 'sleep',
+        row,
+        date: row.date,
+        sortKey: `${row.date}T${hhmm(row.time) || '00:00'}#${String(row.id).padStart(10, '0')}`,
+        minutes: span ? (span.end - span.start) / 60_000 : row.duration_min,
+        end: span ? `${pad(new Date(span.end).getHours())}:${pad(new Date(span.end).getMinutes())}` : hhmm(row.end_time) || null,
+      });
+    }
+    if (mealsOffered) {
+      for (const row of meals.activeRecords) {
+        if (!row.date || !byCaregiver(row.name)) continue;
+        list.push({
+          key: `m${row.id}`,
+          kind: 'meal',
+          row,
+          date: row.date,
+          sortKey: `${row.date}T${hhmm(row.time) || '00:00'}#${String(row.id).padStart(10, '0')}`,
+        });
+      }
+    }
+    return list.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+  }, [routineRows, sleep.activeRecords, meals.activeRecords, mealsOffered, loggerFilter]);
+
+  const counts = useMemo(() => {
+    const c = { milk: 0, meal: 0, diaper: 0, sleep: 0 } as Record<RecordKind, number>;
+    for (const it of items) {
+      if (it.kind === 'routine') {
+        if (isFeedRow(it.row)) c.milk += 1;
+        if (isDiaperRow(it.row)) c.diaper += 1;
+      } else c[it.kind] += 1;
+    }
+    return c;
+  }, [items]);
+
+  const totalsByDay = useMemo(() => {
+    const map = new Map<string, DayTotals>();
+    for (const it of items) {
+      const t = map.get(it.date) ?? { milkMl: 0, feeds: 0, diapers: 0, sleepMin: 0, meals: 0 };
+      if (it.kind === 'routine') {
+        if (isFeedRow(it.row)) {
+          t.feeds += 1;
+          t.milkMl += (it.row.emb_mL ?? 0) + (it.row.formula_mL ?? 0);
+        }
+        if (isDiaperRow(it.row)) t.diapers += 1;
+      } else if (it.kind === 'sleep') t.sleepMin += it.minutes ?? 0;
+      else t.meals += 1;
+      map.set(it.date, t);
+    }
+    return map;
+  }, [items]);
+
+  const shown = items.filter((it) => matches(it, filter));
+  const visible = expanded ? shown : shown.slice(0, foldedLimit);
+  const canExpand = shown.length > foldedLimit;
+
+  // Group the visible rows by day, newest day first.
+  const groups: Array<{ date: string; rows: RecordItem[] }> = [];
+  for (const it of visible) {
+    const last = groups[groups.length - 1];
+    if (last && last.date === it.date) last.rows.push(it);
+    else groups.push({ date: it.date, rows: [it] });
+  }
+
+  const toggleKinds: RecordKind[] = ['milk', 'meal', 'diaper', 'sleep'];
+  const toggleItems = toggleKinds
+    .filter((k) => k !== 'meal' || mealsOffered)
+    .map((kind) => ({ kind: kind as DataKind, label: kind === 'milk' ? 'Feeds' : kind === 'meal' ? 'Meals' : kind === 'diaper' ? 'Diapers' : 'Sleep', count: counts[kind] }));
+
+  const pick = (next: RecordFilter) => {
+    setFilter(next);
+    setExpanded(false);
+    setPendingDelete(null);
+  };
+
+  const askEdit = (target: RecordEditTarget) => {
+    if (isEditUnlocked) requestRecordEdit(target);
+    else setPendingEdit(target);
+  };
+
+  const remove = (it: RecordItem) => {
+    setPendingDelete(null);
+    if (it.kind === 'routine') onDeleteRoutine(it.row.id);
+    else if (it.kind === 'sleep') void sleep.remove(it.row.id);
+    else void meals.remove(it.row.id);
+  };
+
+  const emptyText =
+    filter === 'milk'
+      ? 'No feeds logged yet. Tap Milk to add one.'
+      : filter === 'diaper'
+        ? 'No diaper changes logged yet. Tap Diaper to add one.'
+        : filter === 'sleep'
+          ? 'No sleeps logged yet. Tap Sleep to start the timer or log a past sleep.'
+          : filter === 'meal'
+            ? 'No meals logged yet. Tap Meal to add one.'
+            : 'Nothing logged yet. Tap Milk, Meal, Diaper or Sleep to add an entry.';
+
+  const renderValue = (it: RecordItem) => {
+    if (it.kind === 'sleep') {
+      return (
+        <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">
+          {it.minutes !== null && it.minutes > 0 ? formatSleepMinutes(it.minutes) : '–'}
+        </span>
+      );
+    }
+    if (it.kind === 'meal') {
+      return it.row.amount ? (
+        <span className="text-xs font-semibold text-stone-700 dark:text-stone-200">{it.row.amount}</span>
+      ) : null;
+    }
+    const row = it.row;
+    const ebm = row.emb_mL ?? 0;
+    const formula = row.formula_mL ?? 0;
+    const totalMl = ebm + formula;
+    return (
+      <>
+        {totalMl > 0 && <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">{totalMl} mL</span>}
+        {totalMl > 0 && (
+          <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">
+            {[ebm > 0 ? `EBM ${ebm}` : null, formula > 0 ? `F ${formula}` : null].filter(Boolean).join(' · ')}
+          </span>
+        )}
+        {(row.diaper || row.stool) && (
+          <span className="inline-flex items-center gap-1 text-[0.6875rem]">
+            {row.diaper && <span className={`font-semibold ${getDiaperBadgeClass(row.diaper)}`}>{row.diaper}</span>}
+            {row['diaper load'] !== null && row['diaper load'] > 1 && (
+              <span className={`font-mono font-bold ${getDiaperLoadBadgeClass(row['diaper load'])}`}>
+                {formatDiaperLoad(row['diaper load'])}
+              </span>
+            )}
+            {row.stool && <span className={`font-bold ${getStoolBadgeClass(row.stool)}`}>{formatStoolWord(row.stool)}</span>}
+          </span>
+        )}
+      </>
+    );
+  };
+
+  const describe = (it: RecordItem): { kind: DataKind; title: string; detail: string; firstTime?: boolean } => {
+    if (it.kind === 'sleep') {
+      return {
+        kind: 'sleep',
+        title: it.row.sleep_type === 'night' ? 'Night sleep' : 'Nap',
+        detail: [it.end ? `Until ${it.end}` : null, it.row.place, it.row.name].filter(Boolean).join(' · '),
+      };
+    }
+    if (it.kind === 'meal') {
+      return {
+        kind: 'meal',
+        title: it.row.food || 'Meal',
+        detail: [it.row.first_time ? 'First time' : null, hasReaction(it.row) ? `Reaction: ${it.row.reaction}` : null, it.row.name]
+          .filter(Boolean)
+          .join(' · '),
+        firstTime: Boolean(it.row.first_time),
+      };
+    }
+    const row = it.row;
+    const feed = isFeedRow(row);
+    const method = formatFeedingMethodLabel(row.feeding_method);
+    return {
+      kind: feed ? 'milk' : 'diaper',
+      title: feed ? method || 'Feed' : 'Diaper',
+      detail: [row.feed_duration_min !== null && row.feed_duration_min > 0 ? `${row.feed_duration_min} min` : null, row.name]
+        .filter(Boolean)
+        .join(' · '),
+    };
+  };
+
+  return (
+    <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+      <div className="px-4 pt-4 pb-3 flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Records</h3>
+          {loggers.length > 1 && (
+            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs">
+              <Filter className="w-3.5 h-3.5 text-stone-400" />
+              <select
+                aria-label="Filter records by caregiver"
+                value={loggerFilter}
+                onChange={(e) => onLoggerFilterChange(e.target.value)}
+                className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer max-w-[9rem]"
+              >
+                <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">All caregivers</option>
+                {loggers.map((n) => (
+                  <option key={n} value={n} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+        <KindToggle
+          label="Show records of"
+          className="flex-wrap"
+          items={toggleItems}
+          selected={filter === 'all' ? [] : [filter]}
+          onToggle={(kind) => pick(kind as RecordKind)}
+          all={{ selected: filter === 'all', onSelect: () => pick('all'), count: items.length }}
+        />
+      </div>
+
+      {shown.length === 0 ? (
+        <div className="px-6 pb-8 pt-4 text-center text-xs text-stone-500 dark:text-stone-400">{emptyText}</div>
+      ) : (
+        <div className="border-t border-stone-100 dark:border-stone-800">
+          {groups.map((g) => {
+            const totals = totalsByDay.get(g.date);
+            const totalsText = totals ? dayTotalsText(totals, filter) : '';
+            const ageLabel =
+              activeProfile?.type === 'baby' ? formatAgeFromBirthDate(activeProfile.dateOfEvent, g.date, true) : null;
+            return (
+              <section key={g.date} aria-label={formatDayLabel(g.date, today)}>
+                <div className="px-4 py-2 bg-stone-50/80 dark:bg-stone-800/50 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                  <div className="flex items-baseline gap-1.5 min-w-0">
+                    <span className="text-xs font-bold text-stone-900 dark:text-white">{formatDayLabel(g.date, today)}</span>
+                    {ageLabel && <span className="text-[0.6875rem] font-semibold text-emerald-800 dark:text-emerald-300">{ageLabel}</span>}
+                  </div>
+                  {totalsText && (
+                    <span className="text-[0.6875rem] font-mono text-stone-600 dark:text-stone-300">{totalsText}</span>
+                  )}
+                </div>
+                <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+                  {g.rows.map((it) => {
+                    const d = describe(it);
+                    const style = DATA_KINDS[d.kind];
+                    const Icon = d.firstTime ? Sparkles : style.icon;
+                    const time = it.kind === 'routine' ? normalizeRoutineTimeHHMM(it.row.time) : hhmm(it.row.time);
+                    const editLabel = `Edit ${style.label.toLowerCase()} entry ${formatDayLabel(it.date, today)} ${time}`;
+                    return (
+                      <li key={it.key} className="px-4 py-2.5 flex items-center gap-3">
+                        <span className="w-11 shrink-0 font-mono text-[0.8125rem] font-bold tabular-nums text-stone-900 dark:text-white">
+                          {time || '–'}
+                        </span>
+                        <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${style.soft}`} aria-hidden="true">
+                          <Icon className={`w-4 h-4 ${style.text}`} />
+                        </span>
+                        <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                          <span className="text-[0.8125rem] font-semibold text-stone-900 dark:text-white truncate">{d.title}</span>
+                          {(d.detail || it.row.remark) && (
+                            <span className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
+                              <span className="min-w-0 break-words">{d.detail}</span>
+                              {it.row.remark && <RemarkTooltipCell remark={it.row.remark} />}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-col items-end gap-0.5 shrink-0 text-right">{renderValue(it)}</div>
+                        <div className="flex items-center shrink-0 -mr-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              it.kind === 'routine'
+                                ? onEditRoutine(it.row)
+                                : askEdit(it.kind === 'sleep' ? { kind: 'sleep', record: it.row } : { kind: 'meal', record: it.row })
+                            }
+                            className="p-2 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                            title="Edit entry"
+                            aria-label={editLabel}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          {pendingDelete === it.key ? (
+                            <button
+                              type="button"
+                              onClick={() => remove(it)}
+                              className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
+                            >
+                              Confirm
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setPendingDelete(it.key)}
+                              className="p-2 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                              title="Delete entry"
+                              aria-label={`Delete ${style.label.toLowerCase()} entry ${formatDayLabel(it.date, today)} ${time}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {canExpand && (
+        <button
+          type="button"
+          onClick={() => setExpanded((prev) => !prev)}
+          aria-expanded={expanded}
+          className="w-full px-5 py-3 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+        >
+          <span>{expanded ? `Show latest ${foldedLimit}` : `Show all ${shown.length}`}</span>
+          <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
+        </button>
+      )}
+
+      <EditAuthModal
+        isOpen={Boolean(pendingEdit)}
+        title={pendingEdit?.kind === 'sleep' ? 'Confirm Edit Sleep' : 'Confirm Edit Meal'}
+        description={
+          pendingEdit
+            ? `Check the box below to edit the ${pendingEdit.kind} from ${pendingEdit.record.date ?? ''} ${hhmm(pendingEdit.record.time)}.`
+            : undefined
+        }
+        onClose={() => setPendingEdit(null)}
+        onAuthenticated={() => {
+          if (pendingEdit) {
+            const target = pendingEdit;
+            setPendingEdit(null);
+            requestRecordEdit(target);
+          }
+        }}
+      />
+    </div>
+  );
+};
