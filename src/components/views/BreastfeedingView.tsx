@@ -113,6 +113,22 @@ function formatSessionDuration(min: number | undefined, sec: number | undefined,
   return longUnit ? `${min ?? 0} min` : `${min ?? 0}m`;
 }
 
+/** History day header: Today, Yesterday, or "Mon 14 Dec" (with the year when it is not this year). */
+function formatHistoryDayLabel(ymd: string): string {
+  const [y, m, d] = ymd.split('-').map((n) => parseInt(n, 10));
+  const date = new Date(y, (m || 1) - 1, d || 1);
+  if (Number.isNaN(date.getTime())) return ymd;
+  const today = new Date();
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const diffDays = Math.round((startOfToday - date.getTime()) / 86_400_000);
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Yesterday';
+  const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date.getDay()];
+  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][date.getMonth()];
+  const base = `${weekday} ${date.getDate()} ${month}`;
+  return date.getFullYear() === today.getFullYear() ? base : `${base} ${date.getFullYear()}`;
+}
+
 function parseLocalDateTimeMs(dateStr: string, timeStr: string): number | null {
   const [y, m, d] = dateStr.split('-').map((n) => parseInt(n, 10));
   if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return null;
@@ -729,6 +745,20 @@ export const BreastfeedingView: React.FC = () => {
     };
   }, [latestLatch, nowMs]);
 
+  // Status card leads with latch when latches outnumber expressions recently (mostly-latching mums).
+  const latchLedHero = useMemo(() => {
+    const cutoffMs = Date.now() - APP_CONFIG.breastfeeding.heroLookbackDays * 86_400_000;
+    let latch = 0;
+    let expr = 0;
+    for (const s of activeBreastfeedingSessions) {
+      const ms = parseLocalDateTimeMs(s.date, s.time);
+      if (ms === null || ms < cutoffMs) continue;
+      if (s.sessionType === 'latch') latch += 1;
+      else expr += 1;
+    }
+    return latch > expr;
+  }, [activeBreastfeedingSessions]);
+
   // =========================================================================
   // Foldable Log / Edit Breastfeeding Session Form State
   // =========================================================================
@@ -776,6 +806,9 @@ export const BreastfeedingView: React.FC = () => {
   const [formAlsoLogRoutine, setFormAlsoLogRoutine] = useState<boolean>(false);
   const [formComfort, setFormComfort] = useState<BreastComfortLevel>('comfortable');
   const [formNotes, setFormNotes] = useState<string>('');
+  // Comfort and Remark fold under "More" unless they already hold something.
+  const [isSheetMoreOpen, setIsSheetMoreOpen] = useState<boolean>(false);
+  const showSheetMore = isSheetMoreOpen || formComfort !== 'comfortable' || formNotes.trim() !== '';
   const [formError, setFormError] = useState<string | null>(null);
   const [formNotice, setFormNotice] = useState<string | null>(null);
   const [isSavingForm, setIsSavingForm] = useState<boolean>(false);
@@ -798,6 +831,7 @@ export const BreastfeedingView: React.FC = () => {
     setFormAlsoLogRoutine(false);
     setFormComfort('comfortable');
     setFormNotes('');
+    setIsSheetMoreOpen(false);
     setFormError(null);
   };
 
@@ -1779,25 +1813,44 @@ export const BreastfeedingView: React.FC = () => {
         <button
           type="button"
           onClick={() => setIsScheduleModalOpen(true)}
-          aria-label="Expression schedule"
-          title="Expression schedule"
-          className="w-11 h-11 rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 cursor-pointer"
+          title="Expression schedule and daily goals"
+          className="h-11 px-3 rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
         >
-          <SlidersHorizontal className="w-[1.125rem] h-[1.125rem]" />
+          <SlidersHorizontal className="w-4 h-4" />
+          Schedule
         </button>
         <button
           type="button"
           onClick={() => setIsStorageGuideOpen(true)}
-          aria-label="Milk freshness settings"
-          title="Milk freshness settings"
-          className="w-11 h-11 rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-sky-700 dark:text-sky-400 flex items-center justify-center shrink-0 cursor-pointer"
+          title="Milk freshness rules"
+          className="h-11 px-3 rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-sky-700 dark:text-sky-400 flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
         >
-          <Beaker className="w-[1.125rem] h-[1.125rem]" />
+          <Beaker className="w-4 h-4" />
+          Freshness
         </button>
       </div>
 
       {/* Status: Next expression, Last expression, Last latch */}
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors">
+        {latchLedHero && lastLatchInfo ? (
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              Since last latch
+            </div>
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-[1.625rem] leading-tight font-black font-mono tabular-nums text-amber-800 dark:text-amber-200">
+                {(lastLatchInfo.elapsedLabel ?? '—').replace(/ ago$/, '')}
+              </span>
+              <span className="text-xs font-mono text-stone-500 dark:text-stone-400">at {lastLatchInfo.timeLabel}</span>
+            </div>
+            <div className="text-xs text-stone-600 dark:text-stone-300 tabular-nums">
+              {lastLatchInfo.durationLabel} {lastLatchInfo.sideLabel.toLowerCase()} · start next on{' '}
+              <strong className="text-stone-900 dark:text-white">{lastLatchInfo.nextSide}</strong> ·{' '}
+              {todayStats.latchCount} latch{todayStats.latchCount === 1 ? '' : 'es'} today
+            </div>
+          </div>
+        ) : (
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <div
@@ -1848,6 +1901,7 @@ export const BreastfeedingView: React.FC = () => {
             </button>
           )}
         </div>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700/70 px-3 py-2.5 min-w-0">
             <div className="text-[0.625rem] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
@@ -1870,6 +1924,23 @@ export const BreastfeedingView: React.FC = () => {
               <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">None yet</div>
             )}
           </div>
+          {latchLedHero && lastLatchInfo ? (
+            <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700/70 px-3 py-2.5 min-w-0">
+              <div className="text-[0.625rem] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                Next {breastfeedingSchedule.preferredMethod === 'hand' ? 'expression' : 'pump'}
+              </div>
+              <div
+                className={`text-lg font-bold font-mono tabular-nums ${
+                  nextExpressionStatus.isDue ? 'text-amber-700 dark:text-amber-400' : 'text-sky-800 dark:text-sky-300'
+                }`}
+              >
+                {nextExpressionStatus.nextTimeLabel}
+              </div>
+              <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums truncate">
+                {nextExpressionStatus.countdownLabel}
+              </div>
+            </div>
+          ) : (
           <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700/70 px-3 py-2.5 min-w-0">
             <div className="text-[0.625rem] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
               Last latch
@@ -1888,6 +1959,7 @@ export const BreastfeedingView: React.FC = () => {
               <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">None yet</div>
             )}
           </div>
+          )}
         </div>
       </div>
 
@@ -2241,6 +2313,19 @@ export const BreastfeedingView: React.FC = () => {
               </div>
             )}
 
+            {!showSheetMore && (
+              <button
+                type="button"
+                onClick={() => setIsSheetMoreOpen(true)}
+                aria-expanded={false}
+                className="w-full min-h-11 px-3 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-bold text-stone-700 dark:text-stone-200 flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <span>More: comfort and remark</span>
+                <ChevronDown className="w-4 h-4" />
+              </button>
+            )}
+
+            {showSheetMore && (
             <div>
               <div className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">Comfort</div>
               <div className="flex flex-wrap gap-1.5" role="group" aria-label="Breast comfort">
@@ -2261,7 +2346,9 @@ export const BreastfeedingView: React.FC = () => {
                 ))}
               </div>
             </div>
+            )}
 
+            {showSheetMore && (
             <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
               Remark
               <input
@@ -2272,16 +2359,19 @@ export const BreastfeedingView: React.FC = () => {
                 className="mt-1 w-full px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
               />
             </label>
+            )}
 
-            {formError && <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{formError}</p>}
-
-            <button
-              type="submit"
-              disabled={isSavingForm}
-              className="w-full h-[3.25rem] rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-base font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-60"
-            >
-              {isSavingForm ? 'Saving…' : editingSessionId ? 'Update' : 'Save'}
-            </button>
+            {/* Save stays in reach at the bottom of the sheet while the form scrolls */}
+            <div className="sticky bottom-0 -mx-4 px-4 pt-2 pb-1 bg-white dark:bg-stone-900 border-t border-stone-100 dark:border-stone-800 space-y-2">
+              {formError && <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{formError}</p>}
+              <button
+                type="submit"
+                disabled={isSavingForm}
+                className="w-full h-[3.25rem] rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-base font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {isSavingForm ? 'Saving…' : editingSessionId ? 'Update' : 'Save'}
+              </button>
+            </div>
           </form>
         </div>
       )}
@@ -3540,7 +3630,10 @@ export const BreastfeedingView: React.FC = () => {
             { id: 'hand', label: 'Hand' },
             { id: 'latch', label: 'Latch' },
           ] as const
-        ).map((f) => ({ ...f, count: countFor(f.id) }));
+        )
+          .map((f) => ({ ...f, count: countFor(f.id) }))
+          // A kind that was never logged (usually Hand) is left out, unless it is the active filter.
+          .filter((f) => f.id === 'all' || f.count > 0 || sessionFilter === f.id);
         const total = historySessions.length;
         const canExpand = total > foldedLogLimit;
         return (
@@ -3572,7 +3665,12 @@ export const BreastfeedingView: React.FC = () => {
                   </div>
                 )}
               </div>
-              <div role="group" aria-label="Filter history" className="grid grid-cols-4 gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl">
+              <div
+                role="group"
+                aria-label="Filter history"
+                className="grid gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl"
+                style={{ gridTemplateColumns: `repeat(${filters.length}, minmax(0, 1fr))` }}
+              >
                 {filters.map((f) => (
                   <button
                     key={f.id}
@@ -3604,7 +3702,8 @@ export const BreastfeedingView: React.FC = () => {
               </div>
             ) : (
               <ul className="divide-y divide-stone-100 dark:divide-stone-800 border-t border-stone-100 dark:border-stone-800">
-                {(isSessionTableExpanded ? historySessions : historySessions.slice(0, foldedLogLimit)).map((s) => {
+                {(isSessionTableExpanded ? historySessions : historySessions.slice(0, foldedLogLimit)).map((s, idx, shown) => {
+                  const startsDay = idx === 0 || shown[idx - 1].date !== s.date;
                   const isLatch = s.sessionType === 'latch';
                   const isHand = !isLatch && s.method === 'hand';
                   const marker = isLatch ? 'bg-amber-500' : isHand ? 'bg-sky-500' : 'bg-emerald-500';
@@ -3642,14 +3741,19 @@ export const BreastfeedingView: React.FC = () => {
                     s.comfortLevel && s.comfortLevel !== 'comfortable' ? formatComfortLabel(s.comfortLevel) : null,
                   ].filter(Boolean);
                   return (
-                    <li key={s.id} className="px-4 py-3 flex items-start gap-3">
+                    <React.Fragment key={s.id}>
+                    {startsDay && (
+                      <li className="px-4 pt-3 pb-1.5 bg-stone-50 dark:bg-stone-800/40 text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">
+                        {formatHistoryDayLabel(s.date)}
+                      </li>
+                    )}
+                    <li className="px-4 py-3 flex items-start gap-3">
                       <span className={`mt-1.5 w-2.5 h-2.5 rounded-sm shrink-0 ${marker}`} aria-hidden="true" />
                       <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                         <div className="flex flex-wrap items-baseline gap-x-1.5">
-                          <span className="font-mono text-[0.8125rem] font-bold text-stone-900 dark:text-white">{s.date}</span>
-                          {s.time && (
-                            <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">{s.time.slice(0, 5)}</span>
-                          )}
+                          <span className="font-mono text-[0.8125rem] font-bold text-stone-900 dark:text-white">
+                            {s.time ? s.time.slice(0, 5) : '—'}
+                          </span>
                           <span className={`text-[0.6875rem] font-semibold ${typeClass}`}>{typeLabel}</span>
                         </div>
                         <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
@@ -3697,6 +3801,7 @@ export const BreastfeedingView: React.FC = () => {
                         )}
                       </div>
                     </li>
+                    </React.Fragment>
                   );
                 })}
               </ul>
