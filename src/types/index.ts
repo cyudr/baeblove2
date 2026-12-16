@@ -697,6 +697,8 @@ export interface ImmunisationRecord {
   vaccine: string | null;
   dose_label: string | null;
   due_date: string | null;
+  /** Optional end of the family's own due window (`due_date` is its start). */
+  due_date_to?: string | null;
   given_date: string | null;
   place: string | null;
   batch: string | null;

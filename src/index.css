@@ -77,6 +77,30 @@ html {
   -webkit-overflow-scrolling: touch;
 }
 
+/* Pop-ups always fit the width of the screen: nothing inside may be wider than the card,
+   so the browser never has to zoom out or scroll sideways to show it. */
+.bae-panel {
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-wrap: break-word;
+}
+
+.bae-panel :where(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.bae-panel :where(.grid > *) {
+  min-width: 0;
+}
+
+/* Phones and tablets: iPhone/iPad browsers zoom the whole screen in when a field with
+   text smaller than 16 px gets focus, and do not zoom back out. Keeping every text field
+   at 16 px or more on touch devices stops that zoom (data-input is set by deviceScale.ts). */
+html[data-input='touch'] :where(input, select, textarea):not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']) {
+  font-size: max(16px, 1rem);
+}
+
 /* Comfortable tap target (about 44 px) for the close "x". */
 .bae-close {
   min-width: 2.75rem;

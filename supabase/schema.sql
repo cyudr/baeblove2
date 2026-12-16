@@ -313,6 +313,8 @@ create table if not exists public.immunisations (
 );
 comment on table public.immunisations is 'baelove:immunisations';
 create index if not exists immunisations_profile_id_idx on public.immunisations (profile_id);
+-- Optional end of the family's own due window (due_date is its start). Additive, nullable.
+alter table public.immunisations add column if not exists due_date_to date;
 
 -- ============================================================================
 -- Universal Grants, Default Privileges, Realtime & RLS for ALL Current & Future Tables

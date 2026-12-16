@@ -24,6 +24,10 @@ const longDate = (date: string | null) =>
     ? new Date(`${date}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
     : '';
 
+/** One date, or a from-to window. */
+const dateSpan = (from: string | null, to: string | null) =>
+  from && to && to > from ? `${longDate(from)} to ${longDate(to)}` : longDate(from);
+
 const same = (a: string | null | undefined, b: string) => (a ?? '').trim().toLowerCase() === b.toLowerCase();
 
 interface ScheduleItem {
@@ -32,6 +36,8 @@ interface ScheduleItem {
   record: ImmunisationRecord | null;
   /** The family's own due date when set, otherwise the booklet age applied to the birth date. */
   dueDate: string | null;
+  /** End of the due window: the family's own, or the booklet's age range. */
+  dueDateTo: string | null;
   dueIsOwn: boolean;
   givenDate: string | null;
 }
@@ -41,6 +47,7 @@ interface Group {
   items: ScheduleItem[];
   /** Earliest due date among doses not given yet. */
   nextDue: string | null;
+  nextDueTo: string | null;
   allGiven: boolean;
 }
 
@@ -54,6 +61,7 @@ interface SheetForm {
   doseLabel: string;
   givenDate: string;
   ownDueDate: string;
+  ownDueDateTo: string;
   place: string;
   batch: string;
   caregiver: string;
@@ -98,6 +106,7 @@ export const ImmunisationCard: React.FC = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [reminder, setReminder] = useState<{ group: Group; date: string; time: string } | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
   const todayStr = toDateStr(new Date());
@@ -118,6 +127,11 @@ export const ImmunisationCard: React.FC = () => {
         slot,
         record,
         dueDate: own ?? (birth ? addMonths(birth, slot.months) : null),
+        dueDateTo: own
+          ? (record?.due_date_to ?? null)
+          : birth && slot.toMonths
+            ? addMonths(birth, slot.toMonths)
+            : null,
         dueIsOwn: Boolean(own),
         givenDate: record?.given_date ?? null,
       });
@@ -125,8 +139,16 @@ export const ImmunisationCard: React.FC = () => {
     const groupList: Group[] = NCIS_AGE_SLOTS.map((slot) => {
       const own = items.filter((i) => i.slot.id === slot.id);
       const open = own.filter((i) => !i.givenDate);
-      const dues = open.map((i) => i.dueDate).filter((d): d is string => Boolean(d)).sort();
-      return { slot, items: own, nextDue: dues[0] ?? null, allGiven: own.length > 0 && open.length === 0 };
+      const first = open
+        .filter((i) => i.dueDate)
+        .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))[0];
+      return {
+        slot,
+        items: own,
+        nextDue: first?.dueDate ?? null,
+        nextDueTo: first?.dueDateTo ?? null,
+        allGiven: own.length > 0 && open.length === 0,
+      };
     }).filter((g) => g.items.length > 0);
     return {
       groups: groupList,
@@ -155,7 +177,7 @@ export const ImmunisationCard: React.FC = () => {
     setConfirmDelete(false);
     setSheet(next);
     if (next.kind === 'group') {
-      setForm({ vaccine: '', doseLabel: '', givenDate: todayStr, ownDueDate: '', place: lastPlace, batch: '', caregiver: lastCaregiver, remark: '' });
+      setForm({ vaccine: '', doseLabel: '', givenDate: todayStr, ownDueDate: '', ownDueDateTo: '', place: lastPlace, batch: '', caregiver: lastCaregiver, remark: '' });
     } else if (next.kind === 'dose') {
       const r = next.item.record;
       setForm({
@@ -163,6 +185,7 @@ export const ImmunisationCard: React.FC = () => {
         doseLabel: next.item.dose.dose,
         givenDate: r?.given_date ?? '',
         ownDueDate: r?.due_date ?? '',
+        ownDueDateTo: r?.due_date_to ?? '',
         place: r?.place ?? (r ? '' : lastPlace),
         batch: r?.batch ?? '',
         caregiver: r?.name ?? lastCaregiver,
@@ -175,6 +198,7 @@ export const ImmunisationCard: React.FC = () => {
         doseLabel: r?.dose_label ?? '',
         givenDate: r?.given_date ?? '',
         ownDueDate: r?.due_date ?? '',
+        ownDueDateTo: r?.due_date_to ?? '',
         place: r?.place ?? (r ? '' : lastPlace),
         batch: r?.batch ?? '',
         caregiver: r?.name ?? lastCaregiver,
@@ -196,6 +220,10 @@ export const ImmunisationCard: React.FC = () => {
     if (!sheet || !form) return;
     if (form.givenDate && form.givenDate > todayStr) {
       setError('The given date is in the future. Use "Own due date" for a planned date.');
+      return;
+    }
+    if (form.ownDueDate && form.ownDueDateTo && form.ownDueDateTo < form.ownDueDate) {
+      setError('The end of the due window is before its start.');
       return;
     }
     setError(null);
@@ -241,6 +269,7 @@ export const ImmunisationCard: React.FC = () => {
         vaccine,
         dose_label: form.doseLabel.trim() || null,
         due_date: form.ownDueDate || null,
+        due_date_to: form.ownDueDate && form.ownDueDateTo ? form.ownDueDateTo : null,
         given_date: form.givenDate || null,
         batch: form.batch.trim() || null,
         ...shared,
@@ -275,15 +304,31 @@ export const ImmunisationCard: React.FC = () => {
     closeSheet();
   };
 
-  const remind = async (group: Group) => {
-    if (!profileId || !group.nextDue || group.nextDue <= todayStr) return;
+  const openReminder = (group: Group) => {
+    if (!group.nextDue) return;
+    setError(null);
+    setReminder({ group, date: group.nextDue > todayStr ? group.nextDue : todayStr, time: APP_CONFIG.immunisation.reminderTime });
+  };
+
+  const saveReminder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profileId || !reminder) return;
+    if (!reminder.date || !reminder.time) {
+      setError('Choose a date and a time.');
+      return;
+    }
+    if (reminder.date < todayStr) {
+      setError('Choose today or a later date.');
+      return;
+    }
     unlockAlarmAudio();
-    const open = group.items.filter((i) => !i.givenDate);
+    setIsSaving(true);
+    const open = reminder.group.items.filter((i) => !i.givenDate);
     const res = await addAlarmRecord({
       profile_id: profileId,
-      alarm_date: group.nextDue,
-      alarm_time: APP_CONFIG.immunisation.reminderTime,
-      alarm_label: `Vaccination due: ${group.slot.label}`,
+      alarm_date: reminder.date,
+      alarm_time: reminder.time,
+      alarm_label: `Vaccination due: ${reminder.group.slot.label}`,
       alarm_sound: alarmPreferences.defaultSound,
       alarmVolume: alarmPreferences.defaultVolumePct,
       status: 'active',
@@ -293,11 +338,13 @@ export const ImmunisationCard: React.FC = () => {
       name: lastCaregiver || APP_CONFIG.alarms.defaultLoggedBy,
       remark: open.map((i) => `${i.dose.vaccine} ${i.dose.dose}`).join(', '),
     });
-    setNotice(
-      res.error
-        ? `Could not set the reminder: ${res.error}`
-        : `Reminder set for ${longDate(group.nextDue)} at ${APP_CONFIG.immunisation.reminderTime}. You can change it in Reminders.`
-    );
+    setIsSaving(false);
+    if (res.error) {
+      setError(`Could not set the reminder: ${res.error}`);
+      return;
+    }
+    setNotice(`Reminder set for ${longDate(reminder.date)} at ${reminder.time}. You can change it in Reminders.`);
+    setReminder(null);
   };
 
   if (!activeProfile || activeProfile.type === 'fetal') return null;
@@ -308,7 +355,7 @@ export const ImmunisationCard: React.FC = () => {
     if (g.allGiven) return { text: 'Given', tone: 'text-emerald-700 dark:text-emerald-300' };
     if (!g.nextDue) return { text: 'Not recorded', tone: 'text-stone-500 dark:text-stone-400' };
     if (g.nextDue <= todayStr) return { text: 'Not recorded yet', tone: 'text-amber-700 dark:text-amber-300' };
-    return { text: `About ${longDate(g.nextDue)}`, tone: 'text-stone-600 dark:text-stone-300' };
+    return { text: `About ${dateSpan(g.nextDue, g.nextDueTo)}`, tone: 'text-stone-600 dark:text-stone-300' };
   };
 
   return (
@@ -373,14 +420,14 @@ export const ImmunisationCard: React.FC = () => {
               <Check className="w-3.5 h-3.5" />
               Mark these as given
             </button>
-            {nextGroup.nextDue && nextGroup.nextDue > todayStr && (
+            {nextGroup.nextDue && (
               <button
                 type="button"
-                onClick={() => void remind(nextGroup)}
+                onClick={() => openReminder(nextGroup)}
                 className="min-h-10 px-3 rounded-xl text-xs font-bold text-stone-800 dark:text-stone-100 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 flex items-center gap-1 cursor-pointer"
               >
                 <Bell className="w-3.5 h-3.5" />
-                Remind me on the day
+                Set a reminder
               </button>
             )}
           </div>
@@ -445,7 +492,7 @@ export const ImmunisationCard: React.FC = () => {
                             </>
                           ) : i.dueIsOwn ? (
                             <>
-                              Your date <span className="font-mono tabular-nums">{longDate(i.dueDate)}</span>
+                              Your date <span className="font-mono tabular-nums">{dateSpan(i.dueDate, i.dueDateTo)}</span>
                             </>
                           ) : (
                             'Tap to record'
@@ -500,7 +547,7 @@ export const ImmunisationCard: React.FC = () => {
                         {r.dose_label ? ` · ${r.dose_label}` : ''}
                       </span>
                       <span className="text-[0.6875rem] text-stone-600 dark:text-stone-300 shrink-0">
-                        {r.given_date ? `Given ${longDate(r.given_date)}` : `Due ${longDate(r.due_date)}`}
+                        {r.given_date ? `Given ${longDate(r.given_date)}` : `Due ${dateSpan(r.due_date, r.due_date_to ?? null)}`}
                       </span>
                     </button>
                   </li>
@@ -583,33 +630,46 @@ export const ImmunisationCard: React.FC = () => {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2">
-              <label className={labelClass}>
-                Given on
-                <input
-                  type="date"
-                  value={form.givenDate}
-                  max={todayStr}
-                  onChange={(e) => setForm({ ...form, givenDate: e.target.value })}
-                  className={inputClass}
-                />
-              </label>
-              {sheet.kind !== 'group' && (
-                <label className={labelClass}>
-                  Own due date (optional)
-                  <input
-                    type="date"
-                    value={form.ownDueDate}
-                    onChange={(e) => setForm({ ...form, ownDueDate: e.target.value })}
-                    className={inputClass}
-                  />
-                </label>
-              )}
-            </div>
-            {sheet.kind === 'dose' && (
-              <p className="-mt-2 text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                Leave "Own due date" empty to follow the booklet age. Set it when your doctor gives a different date.
-              </p>
+            <label className={`${labelClass} block`}>
+              Given on
+              <input
+                type="date"
+                value={form.givenDate}
+                max={todayStr}
+                onChange={(e) => setForm({ ...form, givenDate: e.target.value })}
+                className={inputClass}
+              />
+            </label>
+            {sheet.kind !== 'group' && (
+              <div>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className={labelClass}>
+                    Own due date (optional)
+                    <input
+                      type="date"
+                      value={form.ownDueDate}
+                      onChange={(e) => setForm({ ...form, ownDueDate: e.target.value })}
+                      className={inputClass}
+                    />
+                  </label>
+                  <label className={labelClass}>
+                    Up to (optional)
+                    <input
+                      type="date"
+                      value={form.ownDueDateTo}
+                      min={form.ownDueDate || undefined}
+                      disabled={!form.ownDueDate}
+                      onChange={(e) => setForm({ ...form, ownDueDateTo: e.target.value })}
+                      className={`${inputClass} disabled:opacity-50`}
+                    />
+                  </label>
+                </div>
+                <p className="mt-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                  {sheet.kind === 'dose'
+                    ? 'Leave these empty to follow the booklet age. Set one date, or a from and up to date when your doctor gives a window.'
+                    : 'One date, or a from and up to date when your doctor gives a window.'}
+                </p>
+              </div>
             )}
 
             <div className="grid grid-cols-2 gap-2">
@@ -682,6 +742,83 @@ export const ImmunisationCard: React.FC = () => {
               </button>
             </div>
             {sheet.kind !== 'other' && <Source />}
+          </form>
+        </div>
+      )}
+
+      {reminder && (
+        <div
+          className="fixed inset-0 z-50 bae-overlay bg-stone-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center"
+          onClick={() => setReminder(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Vaccination reminder"
+        >
+          <form
+            onSubmit={saveReminder}
+            onClick={(e) => e.stopPropagation()}
+            className="bae-panel w-full sm:max-w-lg bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3.5"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-lg font-bold text-stone-900 dark:text-white">
+                  Reminder: {reminder.group.slot.label}
+                </h3>
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  {reminder.group.items
+                    .filter((i) => !i.givenDate)
+                    .map((i) => `${i.dose.vaccine} ${i.dose.dose}`)
+                    .join(', ')}
+                  {reminder.group.nextDue
+                    ? `. Due about ${dateSpan(reminder.group.nextDue, reminder.group.nextDueTo)}.`
+                    : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReminder(null)}
+                aria-label="Close"
+                className="bae-close w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className={labelClass}>
+                Remind me on
+                <input
+                  type="date"
+                  value={reminder.date}
+                  min={todayStr}
+                  onChange={(e) => setReminder({ ...reminder, date: e.target.value })}
+                  className={inputClass}
+                />
+              </label>
+              <label className={labelClass}>
+                At
+                <input
+                  type="time"
+                  value={reminder.time}
+                  onChange={(e) => setReminder({ ...reminder, time: e.target.value })}
+                  className={inputClass}
+                />
+              </label>
+            </div>
+            <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+              Change the date to your appointment day, or to a few days earlier.
+            </p>
+            {error && (
+              <div className="px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-800 dark:text-rose-200">
+                {error}
+              </div>
+            )}
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="w-full min-h-11 rounded-2xl text-sm font-bold text-white bg-sky-700 hover:bg-sky-800 cursor-pointer disabled:opacity-60"
+            >
+              {isSaving ? 'Saving…' : 'Set reminder'}
+            </button>
           </form>
         </div>
       )}
