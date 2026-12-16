@@ -596,7 +596,28 @@ export const APP_CONFIG = {
       { code: 'G', label: 'G - Greenish' },
       { code: 'GY', label: 'GY - Greenish Yellow' },
       { code: 'Y', label: 'Y - Yellow' },
+      { code: 'BR', label: 'BR - Brown' },
+      { code: 'P', label: 'P - Pale, white or clay' },
+      { code: 'R', label: 'R - Red' },
+      { code: 'BL', label: 'BL - Black (after the first days)' },
     ] as const,
+    /** Plain words shown instead of the stool code in lists. */
+    stoolTypeWords: {
+      M: 'Meconium',
+      G: 'Green',
+      GY: 'Green-yellow',
+      Y: 'Yellow',
+      BR: 'Brown',
+      P: 'Pale',
+      R: 'Red',
+      BL: 'Black',
+    } as Record<string, string>,
+    /**
+     * Stool codes that should prompt a call to the doctor. Pale stool can be an early sign of
+     * biliary atresia (Newborn Screening Ontario); red or black can mean blood.
+     */
+    stoolWarningCodes: ['P', 'R', 'BL'] as string[],
+    stoolWarningText: 'Pale, white, red or black stool: talk to your doctor soon.' as string,
   },
 
   // ==========================================================================

@@ -75,6 +75,7 @@ import {
   mergeProfileGrowthMeasurements,
 } from '../../utils/careInterpreter';
 import {
+  DAYS_PER_MONTH,
   computeExactAgeFromBirth,
   formatAdaptiveAgeFromDays,
   getLocalTodayDateStr,
@@ -463,6 +464,24 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
       ? calculatePercentile(resolvedWeightKg, resolvedWeightAgeMonths, 'weight', activeProfile.gender)
       : null;
 
+  // Same rule as the Growth tab's weight tile: the fitted weight (when smoothing is on),
+  // placed at the age of the latest weigh-in, so both tabs show one percentile.
+  const overviewFittedWeightKg =
+    activeGrowthFormulaConfig.growthSmooth !== 'none'
+      ? (smoothedWeightTimeline.latest?.smoothedWeightKg ?? null)
+      : null;
+  const overviewWeightPercentile =
+    isBaby && resolvedWeightKg !== undefined
+      ? calculatePercentile(
+          latestWeightM ? (overviewFittedWeightKg ?? resolvedWeightKg) : resolvedWeightKg,
+          latestWeightM
+            ? (latestWeightM.ageInDays ?? latestWeightM.ageInMonths * DAYS_PER_MONTH) / DAYS_PER_MONTH
+            : 0,
+          'weight',
+          activeProfile.gender
+        ).percentile
+      : null;
+
   const lengthPct =
     isBaby && resolvedLengthCm !== undefined
       ? calculatePercentile(resolvedLengthCm, resolvedLengthAgeMonths, 'length', activeProfile.gender)
@@ -789,7 +808,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                 ? (smoothedWeightTimeline.latest?.smoothedWeightKg ?? null)
                 : null
             }
-            weightPercentile={weightPct?.percentile ?? null}
+            weightPercentile={overviewWeightPercentile}
             weightVelocityGPerDay={weightVelocityInfo?.gPerDay ?? null}
             weightPoints={smoothedWeightTimeline.points}
             showFittedLine={activeGrowthFormulaConfig.growthSmooth !== 'none'}
