@@ -196,6 +196,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   // Feeding stage: milk only, milk and meals, or meals only (chosen, or by age when not chosen).
   const feeding = useFeedingStage();
   const mealsOffered = feeding.meal;
+  const mealsOnlyStage = !feeding.milk;
+  const lastMealRecord = mealsOnlyStage ? mealSummary.sorted[0] ?? null : null;
   const { resetAutoFoldTimer: resetRoutineAutoFold } = useAutoFoldTimer(
     logSheetMode !== null,
     () => setLogSheetMode(null)
@@ -1090,13 +1092,16 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         onAskGemini={() => setIsAskGeminiOpen(true)}
       />
 
-      {/* Status: Next feed, Last feed, Last diaper */}
-      {(nextFeedRecommendation || routineInsights.recommendedFeedMl !== null || lastDiaperSummary) && (
+      {/* Status: Next feed, Last feed, Last diaper. On Meals only there is no milk estimate:
+          the Last feed tile shows the last meal instead. */}
+      {((!mealsOnlyStage && (nextFeedRecommendation || routineInsights.recommendedFeedMl !== null)) ||
+        lastDiaperSummary ||
+        lastMealRecord) && (
         <div
           className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors"
           title={statusTitle}
         >
-          {(nextFeedRecommendation || routineInsights.recommendedFeedMl !== null) && (
+          {!mealsOnlyStage && (nextFeedRecommendation || routineInsights.recommendedFeedMl !== null) && (
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 <div
@@ -1173,13 +1178,28 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             </div>
           )}
 
-          {(nextFeedRecommendation || lastDiaperSummary) && (
+          {(nextFeedRecommendation || lastDiaperSummary || mealsOnlyStage) && (
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700/70 px-3 py-2.5 min-w-0">
                 <div className="text-[0.625rem] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                  Last feed
+                  {mealsOnlyStage ? 'Last meal' : 'Last feed'}
                 </div>
-                {nextFeedRecommendation ? (
+                {mealsOnlyStage ? (
+                  lastMealRecord ? (
+                    <>
+                      <div className="text-lg font-bold font-mono tabular-nums text-orange-700 dark:text-orange-400">
+                        {lastMealRecord.date === getCurrentDateStr()
+                          ? (lastMealRecord.time ?? '').slice(0, 5)
+                          : `${lastMealRecord.date ? formatDateWords(lastMealRecord.date) : ''} ${(lastMealRecord.time ?? '').slice(0, 5)}`.trim()}
+                      </div>
+                      <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 break-words">
+                        {[lastMealRecord.food, lastMealRecord.amount?.toLowerCase()].filter(Boolean).join(' · ')}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">None yet</div>
+                  )
+                ) : nextFeedRecommendation ? (
                   <>
                     <div className="text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                       {nextFeedRecommendation.lastFeedIsToday
