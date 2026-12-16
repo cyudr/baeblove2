@@ -5,6 +5,13 @@ import { getProfileNumericId } from '../lib/entriesStorage';
 import { announceStorageChange, registerSharedSlot } from '../lib/sharedState';
 import { adoptRemoteTimer, readTimer, sleepSlotId, type RunningSleep } from '../lib/sleepTimerStore';
 import {
+  activitySlotId,
+  adoptRemoteActivityTimer,
+  readActivityTimer,
+  type RunningActivity,
+  type TimedActivityKind,
+} from '../lib/activityTimerStore';
+import {
   NURSING_SLOT_ID,
   adoptRemoteNursingState,
   getNursingTimerState,
@@ -40,7 +47,7 @@ function readBottlePlan(): StoredBottlePlan | null {
 }
 
 /**
- * Mirrors the running sleep timer (of the open profile), the nursing timers and the milk stash
+ * Mirrors the running sleep, bath and activity timers (of the open profile), the nursing timers and the milk stash
  * bottle plan to the database, so a second phone or another caregiver sees the same state.
  * Mounted once, near the top of the app.
  */
@@ -66,6 +73,29 @@ export function useSharedStateSync(activeProfile: ChildProfile | undefined): voi
       },
       pushUntracked: true,
     });
+  }, [profileId]);
+
+  // Bath and activity timers of the open profile (Routine Activity card).
+  useEffect(() => {
+    if (!profileId) return;
+    const kinds: TimedActivityKind[] = ['bath', 'activity'];
+    const stops = kinds.map((kind) =>
+      registerSharedSlot<RunningActivity>({
+        id: activitySlotId(profileId, kind),
+        table: tables.activeTimers,
+        profileId: getProfileNumericId(profileId),
+        timerType: kind,
+        read: () => readActivityTimer(profileId, kind),
+        write: (value) => adoptRemoteActivityTimer(profileId, kind, value),
+        toRow: (value) => ({ started_at: new Date(value.startMs).toISOString(), state: value }),
+        fromRow: (row) => {
+          const s = row.state as Partial<RunningActivity> | null;
+          return s && typeof s.startMs === 'number' ? { startMs: s.startMs, activity: String(s.activity ?? '') } : null;
+        },
+        pushUntracked: true,
+      })
+    );
+    return () => stops.forEach((stop) => stop());
   }, [profileId]);
 
   // Nursing timers and the bottle plan belong to the family, not to one profile.

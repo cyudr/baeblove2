@@ -7,17 +7,21 @@ import type {
   MealRecord,
   MilkStashItem,
   SleepRecord,
+  ActivityRecord,
 } from '../types';
 import { milestoneTitle } from './milestoneTitle';
 import { nextSgTouchpoint } from '../data/sgChildHealthBooklet';
 import { getProfileAgeDays, getStageStops, stopIndexForAge } from './stageTimeline';
 import { getSleepSpans } from './sleepSummary';
+import { activityKindOf, activityMinutes, activityTitle } from './activitySummary';
 import { summariseMeals, hasReaction } from './mealSummary';
 import { getLocalTodayDateStr } from './ageCalculator';
 
 export interface GeminiExtraInput {
   activeProfile: ChildProfile | undefined;
   sleepRecords: SleepRecord[];
+  /** Bath and activities (optional, so older callers still build). */
+  activityRecords?: ActivityRecord[];
   mealRecords: MealRecord[];
   healthRecords: HealthRecord[];
   nursingSessions: BreastfeedingSession[];
@@ -31,7 +35,7 @@ export interface GeminiExtraInput {
  * logged say so in one line.
  */
 export function buildGeminiExtraSections(input: GeminiExtraInput): string[] {
-  const { activeProfile, sleepRecords, mealRecords, healthRecords, nursingSessions, stashItems, milestones } = input;
+  const { activeProfile, sleepRecords, activityRecords = [], mealRecords, healthRecords, nursingSessions, stashItems, milestones } = input;
   const limits = APP_CONFIG.ai.contextLimits;
   const today = getLocalTodayDateStr();
   const lines: string[] = [];
@@ -70,6 +74,25 @@ export function buildGeminiExtraSections(input: GeminiExtraInput): string[] {
     lines.push('Sleep per start date (newest first):');
     for (const [day, v] of [...byDay.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, limits.maxSleepDays)) {
       lines.push(`- ${day}: total=${Math.round(v.min)}min, naps=${v.naps}`);
+    }
+  }
+
+  // Bath and activities (Routine Activity card)
+  lines.push('', `=== BATH AND ACTIVITIES (${activityRecords.length} logged) ===`);
+  if (activityRecords.length === 0) {
+    lines.push('No bath or activity logged.');
+  } else {
+    const byDay = new Map<string, Map<string, number>>();
+    for (const r of activityRecords) {
+      const day = r.date ?? '';
+      const label = activityKindOf(r) === 'bath' ? 'bath' : activityTitle(r);
+      const cur = byDay.get(day) ?? new Map<string, number>();
+      cur.set(label, (cur.get(label) ?? 0) + (activityMinutes(r) ?? 0));
+      byDay.set(day, cur);
+    }
+    lines.push('Minutes per day and activity (newest first):');
+    for (const [day, m] of [...byDay.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, limits.maxSleepDays)) {
+      lines.push(`- ${day}: ${[...m.entries()].map(([k, v]) => `${k}=${Math.round(v)}min`).join(', ')}`);
     }
   }
 

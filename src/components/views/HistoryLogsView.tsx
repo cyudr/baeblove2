@@ -58,6 +58,7 @@ import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
 import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
 import { RECORD_EDIT_TAB, requestRecordEdit, type RecordEditTarget } from '../../lib/recordEditIntent';
 import { formatSleepMinutes, sleepSpan } from '../../utils/sleepSummary';
+import { activityKindOf, activityMinutes, activitySpan, activityTitle } from '../../utils/activitySummary';
 import { formatDayLabel } from '../../utils/dayLabel';
 import type {
   BabyMeasurement,
@@ -69,10 +70,12 @@ import { formatPercentile } from '../../utils/formatNumber';
 
 type HistorySubTab = 'all' | 'routine' | 'growth' | 'clinical' | 'fetal-history' | RecordKindChip;
 
-/** Kinds kept in their own tables (sleep, meals, medicine, vaccines, nursing): shown in the timeline. */
-type RecordKindChip = 'sleep' | 'meal' | 'medicine' | 'immunisation' | 'nursing';
+/** Kinds kept in their own tables (sleep, bath and activities, meals, medicine, vaccines, nursing): shown in the timeline. */
+type RecordKindChip = 'sleep' | 'bath' | 'activity' | 'meal' | 'medicine' | 'immunisation' | 'nursing';
 const RECORD_KIND_CHIPS: Array<{ id: RecordKindChip; label: string; kind: DataKind }> = [
   { id: 'sleep', label: 'Sleep', kind: 'sleep' },
+  { id: 'bath', label: 'Baths', kind: 'bath' },
+  { id: 'activity', label: 'Activities', kind: 'activity' },
   { id: 'meal', label: 'Meals', kind: 'meal' },
   { id: 'nursing', label: 'Nursing', kind: 'latch' },
   { id: 'medicine', label: 'Medicine', kind: 'medicine' },
@@ -173,6 +176,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     unitSystem,
     isEditUnlocked,
     sleep,
+    activities,
     meals,
     health,
     immunisations,
@@ -1578,6 +1582,24 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
           editAction: { kind: 'record', target: { kind: 'sleep', record: r } },
         });
       }
+      for (const r of activities.activeRecords) {
+        if (!r.date || !byWho(r.name)) continue;
+        const minutes = activityMinutes(r);
+        const span = activitySpan(r);
+        const endText = span
+          ? `${String(new Date(span.end).getHours()).padStart(2, '0')}:${String(new Date(span.end).getMinutes()).padStart(2, '0')}`
+          : '';
+        out.push({
+          key: `activity-${r.id}`,
+          date: r.date,
+          time: (r.time ?? '').slice(0, 5),
+          kind: activityKindOf(r),
+          title: `${activityTitle(r)}${minutes ? ` · ${formatSleepMinutes(minutes)}` : ''}`,
+          sub: [endText ? `Until ${endText}` : '', r.remark?.trim() ?? ''].filter(Boolean).join(' · '),
+          who: r.name?.trim() ?? '',
+          editAction: { kind: 'record', target: { kind: 'activity', record: r } },
+        });
+      }
       for (const r of meals.activeRecords) {
         if (!r.date || !byWho(r.name)) continue;
         out.push({
@@ -1641,6 +1663,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     return out;
   }, [
     sleep.activeRecords,
+    activities.activeRecords,
     meals.activeRecords,
     health.activeRecords,
     immunisations.activeRecords,
@@ -1682,6 +1705,8 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     baby: { icon: Baby, cls: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300' },
     fetal: { icon: HeartPulse, cls: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300' },
     sleep: { icon: DATA_KINDS.sleep.icon, cls: `${DATA_KINDS.sleep.soft} ${DATA_KINDS.sleep.text}` },
+    bath: { icon: DATA_KINDS.bath.icon, cls: `${DATA_KINDS.bath.soft} ${DATA_KINDS.bath.text}` },
+    activity: { icon: DATA_KINDS.activity.icon, cls: `${DATA_KINDS.activity.soft} ${DATA_KINDS.activity.text}` },
     meal: { icon: DATA_KINDS.meal.icon, cls: `${DATA_KINDS.meal.soft} ${DATA_KINDS.meal.text}` },
     medicine: { icon: DATA_KINDS.medicine.icon, cls: `${DATA_KINDS.medicine.soft} ${DATA_KINDS.medicine.text}` },
     immunisation: { icon: DATA_KINDS.immunisation.icon, cls: `${DATA_KINDS.immunisation.soft} ${DATA_KINDS.immunisation.text}` },

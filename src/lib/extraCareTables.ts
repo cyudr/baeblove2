@@ -2,10 +2,10 @@ import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { APP_CONFIG } from '../appConfig';
 import { supabase } from './supabase';
 import { getProfileNumericId } from './entriesStorage';
-import type { SleepRecord, HealthRecord, MealRecord, ImmunisationRecord } from '../types';
+import type { SleepRecord, HealthRecord, MealRecord, ImmunisationRecord, ActivityRecord } from '../types';
 
 /**
- * Generic CRUD + realtime for the newer care tables (sleep, health, meals, immunisations).
+ * Generic CRUD + realtime for the newer care tables (sleep, activities, health, meals, immunisations).
  * Each table follows the same shape as the older ones: `id bigint identity`, `created_at`,
  * `profile_id bigint`, `name` (caregiver), `remark`, plus its own columns.
  *
@@ -239,6 +239,21 @@ export const sleepTable = makeCareTable<SleepRecord>({
     duration_min: 'int',
     sleep_type: 'text',
     place: 'text',
+  },
+  sortColumns: ['date', 'time'],
+});
+
+/** Bath and activities (Routine Activity card); `kind` is 'bath' or 'activity'. */
+export const activitiesTable = makeCareTable<ActivityRecord>({
+  table: APP_CONFIG.storage.tables.activities,
+  columns: {
+    date: 'date',
+    time: 'time',
+    end_date: 'date',
+    end_time: 'time',
+    duration_min: 'int',
+    kind: 'text',
+    activity: 'text',
   },
   sortColumns: ['date', 'time'],
 });

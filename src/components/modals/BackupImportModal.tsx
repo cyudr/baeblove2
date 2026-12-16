@@ -63,6 +63,7 @@ export const BackupImportModal: React.FC<BackupImportModalProps> = ({ isOpen, on
     milkStashItems,
     medicineCourses,
     sleep,
+    activities,
     health,
     meals,
     immunisations,
@@ -124,6 +125,9 @@ export const BackupImportModal: React.FC<BackupImportModalProps> = ({ isOpen, on
         case 'sleep':
           out = mine(sleep.records) as unknown as Record<string, unknown>[];
           break;
+        case 'activities':
+          out = mine(activities.records) as unknown as Record<string, unknown>[];
+          break;
         case 'health':
           out = mine(health.records) as unknown as Record<string, unknown>[];
           break;
@@ -177,6 +181,7 @@ export const BackupImportModal: React.FC<BackupImportModalProps> = ({ isOpen, on
     milkStashItems,
     medicineCourses,
     sleep.records,
+    activities.records,
     health.records,
     meals.records,
     immunisations.records,
@@ -272,6 +277,7 @@ export const BackupImportModal: React.FC<BackupImportModalProps> = ({ isOpen, on
     const res = await writeImport(selected, newProfilesToCreate, {
       profiles,
       addSleep: (input) => sleep.add(input),
+      addActivities: (input) => activities.add(input),
       addHealth: (input) => health.add(input),
       addMeals: (input) => meals.add(input),
       addImmunisations: (input) => immunisations.add(input),

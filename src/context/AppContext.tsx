@@ -42,13 +42,14 @@ import {
   BrowserPreferencesCache,
   GrowthFormulaConfig,
   SleepRecord,
+  ActivityRecord,
   HealthRecord,
   MealRecord,
   ImmunisationRecord,
 } from '../types';
 import { useCareTable, type CareTableState } from '../hooks/useCareTable';
 import { OFFLINE_SYNCED_EVENT } from '../lib/offlineQueue';
-import { sleepTable, healthTable, mealsTable, immunisationsTable } from '../lib/extraCareTables';
+import { sleepTable, activitiesTable, healthTable, mealsTable, immunisationsTable } from '../lib/extraCareTables';
 import { APP_CONFIG, type MilkFormulaConfig, type ScoopPrepRow } from '../appConfig';
 import { getJSONCookie, setJSONCookie } from '../utils/cookieUtils';
 import { DEFAULT_FORMULA_SETTINGS } from '../data/formulaSources';
@@ -299,6 +300,8 @@ interface AppContextType {
   activeAlarms: AlarmRecord[];
   /** Newer care tables; each reports isMissing until the owner runs the setup SQL. */
   sleep: CareTableState<SleepRecord>;
+  /** Bath and activities (Routine Activity card). */
+  activities: CareTableState<ActivityRecord>;
   health: CareTableState<HealthRecord>;
   meals: CareTableState<MealRecord>;
   immunisations: CareTableState<ImmunisationRecord>;
@@ -1649,6 +1652,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId) || profiles[0];
   const sleep = useCareTable(sleepTable, activeProfile);
+  const activities = useCareTable(activitiesTable, activeProfile);
   const health = useCareTable(healthTable, activeProfile);
   const meals = useCareTable(mealsTable, activeProfile);
   const immunisations = useCareTable(immunisationsTable, activeProfile);
@@ -3771,6 +3775,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // Reminders are included so a backup holds everything; import leaves alarms untouched.
       alarmRecords,
       sleepRecords: sleep.records,
+      activityRecords: activities.records,
       healthRecords: health.records,
       mealRecords: meals.records,
       immunisationRecords: immunisations.records,
@@ -3935,6 +3940,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         alarmRecords,
         activeAlarms,
         sleep,
+        activities,
         health,
         meals,
         immunisations,

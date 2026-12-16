@@ -24,6 +24,7 @@ export type ImportTableKey =
   | 'songs'
   | 'alarms'
   | 'sleep'
+  | 'activities'
   | 'health'
   | 'meals'
   | 'immunisations'
@@ -246,6 +247,37 @@ export const IMPORT_TABLES: ImportTableDef[] = [
     allowAddOnConflict: true,
     names: ['sleep'],
     jsonKeys: ['sleepRecords'],
+  },
+  {
+    key: 'activities',
+    label: 'Bath and activities',
+    storage: 'db',
+    fields: {
+      date: 'date',
+      time: 'time',
+      end_date: 'date',
+      end_time: 'time',
+      duration_min: 'int',
+      kind: 'text',
+      activity: 'text',
+      remark: 'text',
+      name: 'text',
+    },
+    aliases: {
+      time: ['start', 'starttime'],
+      end_time: ['end', 'endtime'],
+      duration_min: ['duration', 'durationmin', 'minutes'],
+      activity: ['what', 'activitytype'],
+      name: CAREGIVER_ALIASES,
+      remark: ['notes', 'note'],
+    },
+    signature: ['activity', 'kind', 'enddate', 'endtime', 'durationmin'],
+    identity: ['date', 'time', 'kind'],
+    needsOneOf: ['activity', 'kind'],
+    needsAll: ['date'],
+    allowAddOnConflict: true,
+    names: ['activities', 'activity', 'bath'],
+    jsonKeys: ['activityRecords'],
   },
   {
     key: 'health',

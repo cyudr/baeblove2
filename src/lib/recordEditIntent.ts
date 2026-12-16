@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { BreastfeedingSession, HealthRecord, ImmunisationRecord, MealRecord, SleepRecord } from '../types';
+import type { ActivityRecord, BreastfeedingSession, HealthRecord, ImmunisationRecord, MealRecord, SleepRecord } from '../types';
 
 /**
  * Lets a Records list (or Settings History) open the form that owns a record (data organisation
@@ -9,6 +9,7 @@ import type { BreastfeedingSession, HealthRecord, ImmunisationRecord, MealRecord
  */
 export type RecordEditTarget =
   | { kind: 'sleep'; record: SleepRecord }
+  | { kind: 'activity'; record: ActivityRecord }
   | { kind: 'meal'; record: MealRecord }
   | { kind: 'medicine'; record: HealthRecord }
   | { kind: 'immunisation'; record: ImmunisationRecord }
@@ -19,6 +20,7 @@ type AnyRecord = RecordEditTarget['record'];
 /** Tab id (as App's navigateToTab understands it) that owns each kind's edit form. */
 export const RECORD_EDIT_TAB: Record<RecordEditTarget['kind'], string> = {
   sleep: 'routine',
+  activity: 'routine',
   meal: 'routine',
   medicine: 'routine',
   immunisation: 'charts',
@@ -38,6 +40,7 @@ export function requestRecordEdit(target: RecordEditTarget) {
 }
 
 export function useRecordEditIntent(kind: 'sleep', handler: (record: SleepRecord) => void): void;
+export function useRecordEditIntent(kind: 'activity', handler: (record: ActivityRecord) => void): void;
 export function useRecordEditIntent(kind: 'meal', handler: (record: MealRecord) => void): void;
 export function useRecordEditIntent(kind: 'medicine', handler: (record: HealthRecord) => void): void;
 export function useRecordEditIntent(kind: 'immunisation', handler: (record: ImmunisationRecord) => void): void;

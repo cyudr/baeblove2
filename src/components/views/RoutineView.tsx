@@ -43,7 +43,7 @@ import { FeedingMethodChips } from '../common/FeedingMethodSelect';
 import { TimeShortcuts } from '../common/TimeShortcuts';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { SliderNumberField, feedAmountRange } from '../common/SliderNumberField';
-import { SleepCard } from './routine/SleepCard';
+import { ActivityCard } from './routine/ActivityCard';
 import { MealsCard } from './routine/MealsCard';
 import { MedicineCard } from './routine/MedicineCard';
 import { RoutineLogToggle, ROUTINE_LOG_OPENS, type RoutineLogKind } from './routine/RoutineLogToggle';
@@ -1380,8 +1380,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         )}
       </div>
 
-      {/* Sleep: timer, today's total, awake for, latest sleeps */}
-      <SleepCard />
+      {/* Activity: Sleep, Bath and Activity sub tabs, each with a timer and a log */}
+      <ActivityCard />
 
       {/* Milk intake: today's total against the target, tomorrow's forecast, weight basis and formula controls */}
       {feeding.milk && (

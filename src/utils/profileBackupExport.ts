@@ -24,6 +24,7 @@ import type {
   NursingRecord,
   RoutineRecord,
   SleepRecord,
+  ActivityRecord,
   SongPlayerSettings,
   SongRecord,
   UnitSystem,
@@ -57,6 +58,7 @@ export interface ProfileBackupDataset {
   alarmPreferences: AlarmPreferences;
   unitSystem: UnitSystem;
   sleepRecords?: SleepRecord[];
+  activityRecords?: ActivityRecord[];
   healthRecords?: HealthRecord[];
   mealRecords?: MealRecord[];
   immunisationRecords?: ImmunisationRecord[];
@@ -837,12 +839,17 @@ export async function exportProfileBackupZip(
     );
   }
 
-  // 13b. Newer care tables (sleep, health, meals, immunisations), same columns as in Supabase
+  // 13b. Newer care tables (sleep, activities, health, meals, immunisations), same columns as in Supabase
   const careTableSheets: Array<{ table: string; rows: unknown[] | undefined; columns: string[] }> = [
     {
       table: 'sleep',
       rows: dataset.sleepRecords,
       columns: ['date', 'time', 'end_date', 'end_time', 'duration_min', 'sleep_type', 'place'],
+    },
+    {
+      table: 'activities',
+      rows: dataset.activityRecords,
+      columns: ['date', 'time', 'end_date', 'end_time', 'duration_min', 'kind', 'activity'],
     },
     {
       table: 'health',

@@ -3,7 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { ChevronDown, Pencil, Sparkles, Trash2 } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
-import type { HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../types';
+import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../types';
 import { DATA_KINDS, type DataKind } from '../../../lib/dataKinds';
 import { formatDoseUnit } from '../../../lib/doseUnits';
 import { KindToggle } from '../../common/KindToggle';
@@ -27,19 +27,22 @@ import {
 import { formatAgeFromBirthDate } from '../../../utils/ageCalculator';
 import { formatSleepMinutes, sleepSpan } from '../../../utils/sleepSummary';
 import { hasReaction } from '../../../utils/mealSummary';
+import { activityKindOf, activityMinutes, activitySpan, activityTitle } from '../../../utils/activitySummary';
 import { formatDayLabel, toYmd } from '../../../utils/dayLabel';
 
 /** Kinds counted in the Records card. Milk and meals are shown together under Feed. */
-type RecordKind = 'milk' | 'meal' | 'diaper' | 'sleep' | 'medicine';
+type RecordKind = 'milk' | 'meal' | 'diaper' | 'sleep' | 'bath' | 'activity' | 'medicine';
 /** The Records toggle, in the same order as the log form. */
-type ToggleKind = 'feed' | 'diaper' | 'sleep' | 'medicine';
+type ToggleKind = 'feed' | 'diaper' | 'sleep' | 'bath' | 'activity' | 'medicine';
 /** The kinds picked in the Records toggle (several allowed); empty shows all. */
 type RecordFilter = ToggleKind[];
-type RoutineEditTarget = Extract<RecordEditTarget, { kind: 'sleep' | 'meal' | 'medicine' }>;
+type RoutineEditTarget = Extract<RecordEditTarget, { kind: 'sleep' | 'activity' | 'meal' | 'medicine' }>;
 
 type RecordItem =
   | { key: string; date: string; sortKey: string; kind: 'routine'; row: RoutineRecord }
   | { key: string; date: string; sortKey: string; kind: 'sleep'; row: SleepRecord; minutes: number | null; end: string | null }
+  | { key: string; date: string; sortKey: string; kind: 'bath'; row: ActivityRecord; minutes: number | null; end: string | null }
+  | { key: string; date: string; sortKey: string; kind: 'activity'; row: ActivityRecord; minutes: number | null; end: string | null }
   | { key: string; date: string; sortKey: string; kind: 'meal'; row: MealRecord }
   | { key: string; date: string; sortKey: string; kind: 'medicine'; row: HealthRecord };
 
@@ -71,6 +74,8 @@ interface DayTotals {
   feeds: number;
   diapers: number;
   sleepMin: number;
+  baths: number;
+  activityMin: number;
   meals: number;
   doses: number;
 }
@@ -87,6 +92,8 @@ function dayTotalsText(t: DayTotals, filter: RecordFilter, feedPart: FeedPart): 
   }
   if (show('diaper') && t.diapers > 0) parts.push(`${t.diapers} ${t.diapers === 1 ? 'diaper' : 'diapers'}`);
   if (show('sleep') && t.sleepMin > 0) parts.push(`${formatSleepMinutes(t.sleepMin)} sleep`);
+  if (show('bath') && t.baths > 0) parts.push(`${t.baths} ${t.baths === 1 ? 'bath' : 'baths'}`);
+  if (show('activity') && t.activityMin > 0) parts.push(`${formatSleepMinutes(t.activityMin)} activity`);
   if (show('meal') && t.meals > 0) parts.push(`${t.meals} ${t.meals === 1 ? 'meal' : 'meals'}`);
   if (show('medicine') && t.doses > 0) parts.push(`${t.doses} ${t.doses === 1 ? 'dose' : 'doses'}`);
   return parts.join(' · ');
@@ -119,7 +126,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
   onEditRoutine,
   onDeleteRoutine,
 }) => {
-  const { activeProfile, sleep, meals, health, isEditUnlocked } = useApp();
+  const { activeProfile, sleep, activities, meals, health, isEditUnlocked } = useApp();
   const [filter, setFilter] = useState<RecordFilter>([]);
   const mealsOffered = feedParts.meal;
   // Milk / Meals / Both inside Feed, offered while the baby has both; otherwise Feed is the one part.
@@ -134,10 +141,11 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
   const loggers = useMemo(() => {
     const set = new Set(routineLoggers);
     for (const r of sleep.activeRecords) if (r.name?.trim()) set.add(r.name.trim());
+    for (const r of activities.activeRecords) if (r.name?.trim()) set.add(r.name.trim());
     for (const r of meals.activeRecords) if (r.name?.trim()) set.add(r.name.trim());
     for (const r of health.activeRecords) if (isMedicineDose(r) && r.name?.trim()) set.add(r.name.trim());
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [routineLoggers, sleep.activeRecords, meals.activeRecords, health.activeRecords]);
+  }, [routineLoggers, sleep.activeRecords, activities.activeRecords, meals.activeRecords, health.activeRecords]);
 
   /** The Medicine filter appears once a dose has been logged, like the Rhythms lane. */
   const medicineOffered = useMemo(() => health.activeRecords.some(isMedicineDose), [health.activeRecords]);
@@ -169,6 +177,19 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
         end: span ? `${pad(new Date(span.end).getHours())}:${pad(new Date(span.end).getMinutes())}` : hhmm(row.end_time) || null,
       });
     }
+    for (const row of activities.activeRecords) {
+      if (!row.date || !byCaregiver(row.name)) continue;
+      const span = activitySpan(row);
+      const base = {
+        key: `a${row.id}`,
+        row,
+        date: row.date,
+        sortKey: `${row.date}T${hhmm(row.time) || '00:00'}#${String(row.id).padStart(10, '0')}`,
+        minutes: activityMinutes(row),
+        end: span ? `${pad(new Date(span.end).getHours())}:${pad(new Date(span.end).getMinutes())}` : hhmm(row.end_time) || null,
+      };
+      list.push(activityKindOf(row) === 'bath' ? { ...base, kind: 'bath' } : { ...base, kind: 'activity' });
+    }
     if (mealsOffered) {
       for (const row of meals.activeRecords) {
         if (!row.date || !byCaregiver(row.name)) continue;
@@ -192,10 +213,10 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
       });
     }
     return list.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
-  }, [routineRows, sleep.activeRecords, meals.activeRecords, health.activeRecords, mealsOffered, loggerFilter]);
+  }, [routineRows, sleep.activeRecords, activities.activeRecords, meals.activeRecords, health.activeRecords, mealsOffered, loggerFilter]);
 
   const counts = useMemo(() => {
-    const c = { milk: 0, meal: 0, diaper: 0, sleep: 0, medicine: 0 } as Record<RecordKind, number>;
+    const c = { milk: 0, meal: 0, diaper: 0, sleep: 0, bath: 0, activity: 0, medicine: 0 } as Record<RecordKind, number>;
     for (const it of items) {
       if (it.kind === 'routine') {
         if (isFeedRow(it.row)) c.milk += 1;
@@ -208,7 +229,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
   const totalsByDay = useMemo(() => {
     const map = new Map<string, DayTotals>();
     for (const it of items) {
-      const t = map.get(it.date) ?? { milkMl: 0, feeds: 0, diapers: 0, sleepMin: 0, meals: 0, doses: 0 };
+      const t = map.get(it.date) ?? { milkMl: 0, feeds: 0, diapers: 0, sleepMin: 0, baths: 0, activityMin: 0, meals: 0, doses: 0 };
       if (it.kind === 'routine') {
         if (isFeedRow(it.row)) {
           t.feeds += 1;
@@ -216,6 +237,8 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
         }
         if (isDiaperRow(it.row)) t.diapers += 1;
       } else if (it.kind === 'sleep') t.sleepMin += it.minutes ?? 0;
+      else if (it.kind === 'bath') t.baths += 1;
+      else if (it.kind === 'activity') t.activityMin += it.minutes ?? 0;
       else if (it.kind === 'medicine') t.doses += 1;
       else t.meals += 1;
       map.set(it.date, t);
@@ -236,11 +259,19 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     else groups.push({ date: it.date, rows: [it] });
   }
 
-  const toggleKinds: ToggleKind[] = ['feed', 'diaper', 'sleep', 'medicine'];
-  const toggleLabels: Record<ToggleKind, string> = { feed: 'Feeds', diaper: 'Diapers', sleep: 'Sleep', medicine: 'Medicine' };
+  const toggleKinds: ToggleKind[] = ['feed', 'diaper', 'sleep', 'bath', 'activity', 'medicine'];
+  const toggleLabels: Record<ToggleKind, string> = {
+    feed: 'Feeds',
+    diaper: 'Diapers',
+    sleep: 'Sleep',
+    bath: 'Baths',
+    activity: 'Activities',
+    medicine: 'Medicine',
+  };
   const feedCount = (feedPart !== 'meal' ? counts.milk : 0) + (feedPart !== 'milk' ? counts.meal : 0);
   const toggleItems = toggleKinds
-    .filter((k) => k !== 'medicine' || medicineOffered)
+    // Medicine, Baths and Activities appear once one has been logged.
+    .filter((k) => (k === 'medicine' ? medicineOffered : k === 'bath' || k === 'activity' ? counts[k] > 0 : true))
     .map((kind) => ({ kind: kind as DataKind, label: toggleLabels[kind], count: kind === 'feed' ? feedCount : counts[kind] }));
 
   const pick = (next: RecordFilter) => {
@@ -261,6 +292,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     deleteWithUndo(`routine-records:${it.key}`, label, () => {
       if (it.kind === 'routine') onDeleteRoutine(it.row.id);
       else if (it.kind === 'sleep') void sleep.remove(it.row.id);
+      else if (it.kind === 'bath' || it.kind === 'activity') void activities.remove(it.row.id);
       else if (it.kind === 'medicine') void health.remove(it.row.id);
       else void meals.remove(it.row.id);
     });
@@ -276,6 +308,10 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
         ? 'No diaper changes logged yet. Tap Diaper to add one.'
         : only === 'sleep'
           ? 'No sleeps logged yet. Tap Sleep to start the timer or log a past sleep.'
+          : only === 'bath'
+            ? 'No baths logged yet. Use the Bath tab on the Activity card.'
+          : only === 'activity'
+            ? 'No activities logged yet. Use the Activity tab on the Activity card.'
             : only === 'medicine'
               ? 'No medicine doses logged yet. Tap Log a dose on the Medicine card.'
             : 'Nothing logged yet. Tap Feed, Diaper or Sleep to add an entry.';
@@ -283,7 +319,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
   /** The main amount, shown on the title line (round 3 review, U15). */
   const renderAmount = (it: RecordItem) => {
     const cls = 'font-mono text-sm font-bold text-stone-900 dark:text-white whitespace-nowrap';
-    if (it.kind === 'sleep') {
+    if (it.kind === 'sleep' || it.kind === 'bath' || it.kind === 'activity') {
       return <span className={cls}>{it.minutes !== null && it.minutes > 0 ? formatSleepMinutes(it.minutes) : '–'}</span>;
     }
     if (it.kind === 'medicine') {
@@ -327,6 +363,13 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
         kind: 'sleep',
         title: it.row.sleep_type === 'night' ? 'Night sleep' : 'Nap',
         detail: [it.end ? `Until ${it.end}` : null, it.row.place, it.row.name].filter(Boolean).join(' · '),
+      };
+    }
+    if (it.kind === 'bath' || it.kind === 'activity') {
+      return {
+        kind: it.kind,
+        title: activityTitle(it.row),
+        detail: [it.end ? `Until ${it.end}` : null, it.row.name].filter(Boolean).join(' · '),
       };
     }
     if (it.kind === 'medicine') {
@@ -425,6 +468,8 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
                         : askEdit(
                             it.kind === 'sleep'
                               ? { kind: 'sleep', record: it.row }
+                              : it.kind === 'bath' || it.kind === 'activity'
+                                ? { kind: 'activity', record: it.row }
                               : it.kind === 'medicine'
                                 ? { kind: 'medicine', record: it.row }
                                 : { kind: 'meal', record: it.row }
@@ -504,11 +549,15 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
 
       <EditAuthModal
         isOpen={Boolean(pendingEdit)}
-        title={pendingEdit?.kind === 'sleep' ? 'Confirm Edit Sleep' : pendingEdit?.kind === 'medicine' ? 'Confirm Edit Dose' : 'Confirm Edit Meal'}
+        title={pendingEdit?.kind === 'sleep' ? 'Confirm Edit Sleep' : pendingEdit?.kind === 'activity' ? 'Confirm Edit Activity' : pendingEdit?.kind === 'medicine' ? 'Confirm Edit Dose' : 'Confirm Edit Meal'}
         description={
           pendingEdit
             ? `Check the box below to edit the ${
-                pendingEdit.kind === 'medicine' ? `${pendingEdit.record.medicine ?? 'medicine'} dose` : pendingEdit.kind
+                pendingEdit.kind === 'medicine'
+                  ? `${pendingEdit.record.medicine ?? 'medicine'} dose`
+                  : pendingEdit.kind === 'activity'
+                    ? activityTitle(pendingEdit.record).toLowerCase()
+                    : pendingEdit.kind
               } from ${pendingEdit.record.date ?? ''} ${hhmm(pendingEdit.record.time)}.`
             : undefined
         }

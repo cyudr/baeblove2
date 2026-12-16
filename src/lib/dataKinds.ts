@@ -4,7 +4,7 @@
  * Class names are written out in full so Tailwind keeps them.
  */
 import type { LucideIcon } from 'lucide-react';
-import { Baby, Droplets, HeartPulse, Milk, Moon, NotebookPen, Pill, Refrigerator, Ruler, Stethoscope, Syringe, Utensils } from 'lucide-react';
+import { Bath, Baby, Blocks, Droplets, HeartPulse, Milk, Moon, NotebookPen, Pill, Refrigerator, Ruler, Stethoscope, Syringe, Utensils } from 'lucide-react';
 
 export type DataKind =
   | 'feed'
@@ -12,6 +12,8 @@ export type DataKind =
   | 'meal'
   | 'diaper'
   | 'sleep'
+  | 'bath'
+  | 'activity'
   | 'latch'
   | 'pump'
   | 'stash'
@@ -75,6 +77,23 @@ export const DATA_KINDS: Record<DataKind, DataKindStyle> = {
     text: 'text-indigo-700 dark:text-indigo-300',
     soft: 'bg-indigo-50 dark:bg-indigo-950/40',
     chart: '#4f46e5',
+  },
+  bath: {
+    label: 'Bath',
+    icon: Bath,
+    solid: 'bg-pink-700 border-pink-700 text-white',
+    text: 'text-pink-700 dark:text-pink-300',
+    soft: 'bg-pink-50 dark:bg-pink-950/40',
+    chart: '#db2777',
+  },
+  /** Tummy time, play, reading and so on (Routine Activity card). */
+  activity: {
+    label: 'Activity',
+    icon: Blocks,
+    solid: 'bg-lime-700 border-lime-700 text-white',
+    text: 'text-lime-700 dark:text-lime-300',
+    soft: 'bg-lime-50 dark:bg-lime-950/40',
+    chart: '#65a30d',
   },
   latch: {
     label: 'Latch',

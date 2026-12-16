@@ -1,0 +1,60 @@
+import { APP_CONFIG } from '../appConfig';
+import { announceStorageChange, sharedSlotChanged } from './sharedState';
+
+/**
+ * Running bath and activity timers per profile (Routine Activity card), kept in localStorage so they
+ * survive refresh and a locked phone, and mirrored to `active_timers` (timer_type 'bath' or
+ * 'activity') so other devices see them, the same way as the sleep timer (sleepTimerStore.ts).
+ */
+export type TimedActivityKind = 'bath' | 'activity';
+
+export interface RunningActivity {
+  startMs: number;
+  /** What it is, for example "Tummy time" (empty until picked). */
+  activity: string;
+}
+
+type Stored = Record<string, Partial<Record<TimedActivityKind, RunningActivity>>>;
+
+function readAll(): Stored {
+  try {
+    const raw = window.localStorage.getItem(APP_CONFIG.activities.timerStorageKey);
+    const parsed = raw ? (JSON.parse(raw) as Stored) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function readActivityTimer(profileId: string | undefined, kind: TimedActivityKind): RunningActivity | null {
+  if (!profileId) return null;
+  const value = readAll()[profileId]?.[kind];
+  return value && typeof value.startMs === 'number' ? { startMs: value.startMs, activity: String(value.activity ?? '') } : null;
+}
+
+export const activitySlotId = (profileId: string, kind: TimedActivityKind) => `${kind}:${profileId}`;
+
+function store(profileId: string, kind: TimedActivityKind, value: RunningActivity | null) {
+  const all = readAll();
+  const mine = { ...(all[profileId] ?? {}) };
+  if (value) mine[kind] = value;
+  else delete mine[kind];
+  if (Object.keys(mine).length > 0) all[profileId] = mine;
+  else delete all[profileId];
+  try {
+    window.localStorage.setItem(APP_CONFIG.activities.timerStorageKey, JSON.stringify(all));
+  } catch {
+    // Storage full or blocked: the timer still runs until the page reloads.
+  }
+}
+
+export function writeActivityTimer(profileId: string, kind: TimedActivityKind, value: RunningActivity | null) {
+  store(profileId, kind, value);
+  sharedSlotChanged(activitySlotId(profileId, kind));
+}
+
+/** Takes over the timer another device started, changed or stopped. */
+export function adoptRemoteActivityTimer(profileId: string, kind: TimedActivityKind, value: RunningActivity | null) {
+  store(profileId, kind, value);
+  announceStorageChange(APP_CONFIG.activities.timerStorageKey);
+}
