@@ -302,21 +302,72 @@ export interface DayValue {
   parts: number[];
 }
 
+/** Day ranges for the 7 / 14 / 30 day bars, styled like the Milk / Diapers / Gaps span pills. */
+const RANGE_DAYS = [7, 14, 30];
+
 export const RangeToggle: React.FC<{ days: number; onChange: (d: number) => void }> = ({ days, onChange }) => (
-  <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-stone-100 dark:bg-stone-800 w-40" role="group" aria-label="Range">
-    {[7, 30].map((d) => (
+  <div
+    role="group"
+    aria-label="Time window"
+    className="inline-flex items-center p-0.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200/70 dark:border-stone-700/70"
+  >
+    {RANGE_DAYS.map((d) => (
       <button
         key={d}
         type="button"
         aria-pressed={days === d}
         onClick={() => onChange(d)}
-        className={`h-8 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
-          days === d ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs' : 'text-stone-500 dark:text-stone-400'
+        className={`px-1.5 py-1 text-[0.625rem] font-mono font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+          days === d
+            ? 'bg-white dark:bg-stone-900 text-emerald-700 dark:text-emerald-400 shadow-2xs'
+            : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
         }`}
       >
-        {d} days
+        {d}D
       </button>
     ))}
+  </div>
+);
+
+export interface LegendItem {
+  label: string;
+  colour: string;
+  opacity?: number;
+}
+
+/**
+ * Same frame as the Milk, Diapers and Gaps tabs of the Rhythms card: range pills on top, a
+ * "7-Day ..." title with a summary, the chart, then the legend under a thin line.
+ */
+export const TrendLayout: React.FC<{
+  days: number;
+  onDaysChange: (d: number) => void;
+  title: string;
+  summary?: string;
+  legend: LegendItem[];
+  note?: string;
+  children: React.ReactNode;
+}> = ({ days, onDaysChange, title, summary, legend, note, children }) => (
+  <div className="flex flex-col gap-3 min-w-0">
+    <div className="flex flex-wrap items-center gap-1.5">
+      <RangeToggle days={days} onChange={onDaysChange} />
+    </div>
+    <div className="space-y-2">
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="text-xs font-bold text-stone-700 dark:text-stone-200">{`${days}-Day ${title}`}</span>
+        {summary && <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 truncate">· {summary}</span>}
+      </div>
+      {children}
+      <div className="pt-2 border-t border-stone-100 dark:border-stone-800 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[0.625rem] text-stone-500 dark:text-stone-400">
+        {legend.map((l) => (
+          <span key={l.label} className="inline-flex items-center gap-1 min-w-0">
+            <span className="w-2 h-2 rounded-xs shrink-0" style={{ background: l.colour, opacity: l.opacity ?? 1 }} />
+            <span className="truncate">{l.label}</span>
+          </span>
+        ))}
+      </div>
+      {note && <p className="text-[0.625rem] text-stone-500 dark:text-stone-400">{note}</p>}
+    </div>
   </div>
 );
 
@@ -390,6 +441,12 @@ export const lastDays = (n: number): string[] => {
   return Array.from({ length: n }, (_, i) => shiftYmd(today, i - (n - 1)));
 };
 
+const avgOfLogged = (values: DayValue[]): number | null => {
+  const totals = values.map((v) => v.parts.reduce((a, b) => a + b, 0)).filter((t) => t > 0);
+  return totals.length ? totals.reduce((a, b) => a + b, 0) / totals.length : null;
+};
+const oneDecimal = (n: number) => String(Math.round(n * 10) / 10);
+
 export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
   const [days, setDays] = useState(7);
   const values = useMemo<DayValue[]>(() => {
@@ -409,21 +466,19 @@ export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
     });
   }, [sleep, days]);
   const any = values.some((v) => v.parts[0] + v.parts[1] > 0);
+  const avg = avgOfLogged(values);
   return (
-    <div className="flex flex-col gap-3 min-w-0">
-      <div className="flex items-center justify-between gap-2">
-        <RangeToggle days={days} onChange={setDays} />
-        <div className="flex gap-3 text-[0.6875rem] text-stone-500 dark:text-stone-400">
-          <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-xs" style={{ background: DATA_KINDS.sleep.chart }} />
-            Night
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-xs" style={{ background: DATA_KINDS.sleep.chart, opacity: 0.45 }} />
-            Nap
-          </span>
-        </div>
-      </div>
+    <TrendLayout
+      days={days}
+      onDaysChange={setDays}
+      title="Sleep"
+      summary={`Avg ${avg !== null ? `${oneDecimal(avg)} h` : '—'}`}
+      legend={[
+        { label: 'Night', colour: DATA_KINDS.sleep.chart },
+        { label: 'Nap', colour: DATA_KINDS.sleep.chart, opacity: 0.45 },
+      ]}
+      note="Hours asleep per calendar day. A night sleep is split at midnight."
+    >
       {any ? (
         <DailyBars
           values={values}
@@ -431,14 +486,13 @@ export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
             { fill: DATA_KINDS.sleep.chart, opacity: 1 },
             { fill: DATA_KINDS.sleep.chart, opacity: 0.45 },
           ]}
-          format={(h) => `${Math.round(h * 10) / 10} h`}
+          format={(h) => `${oneDecimal(h)} h`}
           ariaLabel={`Sleep hours per day, last ${days} days`}
         />
       ) : (
         <p className="text-xs text-stone-500 dark:text-stone-400">No sleep logged in the last {days} days.</p>
       )}
-      <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">Hours asleep per calendar day. A night sleep is split at midnight.</p>
-    </div>
+    </TrendLayout>
   );
 };
 
@@ -456,21 +510,19 @@ export const MealsTrend: React.FC<{ meals: MealRecord[] }> = ({ meals }) => {
   );
   const newFoods = values.reduce((a, v) => a + v.parts[1], 0);
   const any = values.some((v) => v.parts[0] + v.parts[1] > 0);
+  const avg = avgOfLogged(values);
   return (
-    <div className="flex flex-col gap-3 min-w-0">
-      <div className="flex items-center justify-between gap-2">
-        <RangeToggle days={days} onChange={setDays} />
-        <div className="flex gap-3 text-[0.6875rem] text-stone-500 dark:text-stone-400">
-          <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-xs" style={{ background: DATA_KINDS.meal.chart, opacity: 0.45 }} />
-            Meal
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-xs" style={{ background: DATA_KINDS.meal.chart }} />
-            New food
-          </span>
-        </div>
-      </div>
+    <TrendLayout
+      days={days}
+      onDaysChange={setDays}
+      title="Meals"
+      summary={`Avg ${avg !== null ? oneDecimal(avg) : '—'} a day`}
+      legend={[
+        { label: 'Meal', colour: DATA_KINDS.meal.chart, opacity: 0.45 },
+        { label: 'New food', colour: DATA_KINDS.meal.chart },
+      ]}
+      note={`Meals per day. ${newFoods} new ${newFoods === 1 ? 'food' : 'foods'} tried in these ${days} days.`}
+    >
       {any ? (
         <DailyBars
           values={values}
@@ -478,16 +530,13 @@ export const MealsTrend: React.FC<{ meals: MealRecord[] }> = ({ meals }) => {
             { fill: DATA_KINDS.meal.chart, opacity: 0.45 },
             { fill: DATA_KINDS.meal.chart, opacity: 1 },
           ]}
-          format={(n) => String(Math.round(n * 10) / 10)}
+          format={oneDecimal}
           ariaLabel={`Meals per day, last ${days} days`}
         />
       ) : (
         <p className="text-xs text-stone-500 dark:text-stone-400">No meals logged in the last {days} days.</p>
       )}
-      <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-        Meals per day. {newFoods} new {newFoods === 1 ? 'food' : 'foods'} tried in these {days} days.
-      </p>
-    </div>
+    </TrendLayout>
   );
 };
 
@@ -516,23 +565,27 @@ export const MedicineTrend: React.FC<{ medicine: HealthRecord[] }> = ({ medicine
     return { values: vals, perMedicine: ranked.map(([, v]) => v) };
   }, [doses, dates]);
   const any = values.some((v) => v.parts[0] + v.parts[1] > 0);
+  const total = perMedicine.reduce((a, m) => a + m.count, 0);
   return (
-    <div className="flex flex-col gap-3 min-w-0">
-      <div className="flex items-center justify-between gap-2">
-        <RangeToggle days={days} onChange={setDays} />
-        {perMedicine.length > 1 && (
-          <div className="flex gap-3 text-[0.6875rem] text-stone-500 dark:text-stone-400 min-w-0">
-            <span className="flex items-center gap-1.5 min-w-0">
-              <span className="w-2 h-2 rounded-xs shrink-0" style={{ background: DATA_KINDS.medicine.chart }} />
-              <span className="truncate">{perMedicine[0].name}</span>
-            </span>
-            <span className="flex items-center gap-1.5 shrink-0">
-              <span className="w-2 h-2 rounded-xs" style={{ background: DATA_KINDS.medicine.chart, opacity: 0.45 }} />
-              Other
-            </span>
-          </div>
-        )}
-      </div>
+    <TrendLayout
+      days={days}
+      onDaysChange={setDays}
+      title="Medicine"
+      summary={`${total} ${total === 1 ? 'dose' : 'doses'}`}
+      legend={
+        perMedicine.length > 1
+          ? [
+              { label: perMedicine[0].name, colour: DATA_KINDS.medicine.chart },
+              { label: 'Other medicines', colour: DATA_KINDS.medicine.chart, opacity: 0.45 },
+            ]
+          : [{ label: perMedicine[0]?.name || 'Dose', colour: DATA_KINDS.medicine.chart }]
+      }
+      note={
+        perMedicine.length > 0
+          ? `Doses per day: ${perMedicine.map((m) => `${m.name} ${m.count}`).join(', ')}.`
+          : 'Doses per day.'
+      }
+    >
       {any ? (
         <DailyBars
           values={values}
@@ -540,17 +593,12 @@ export const MedicineTrend: React.FC<{ medicine: HealthRecord[] }> = ({ medicine
             { fill: DATA_KINDS.medicine.chart, opacity: 1 },
             { fill: DATA_KINDS.medicine.chart, opacity: 0.45 },
           ]}
-          format={(n) => String(Math.round(n * 10) / 10)}
+          format={oneDecimal}
           ariaLabel={`Medicine doses per day, last ${days} days`}
         />
       ) : (
         <p className="text-xs text-stone-500 dark:text-stone-400">No medicine doses logged in the last {days} days.</p>
       )}
-      {perMedicine.length > 0 && (
-        <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-          {perMedicine.map((m) => `${m.name} ${m.count} ${m.count === 1 ? 'dose' : 'doses'}`).join(' · ')} in the last {days} days.
-        </p>
-      )}
-    </div>
+    </TrendLayout>
   );
 };
