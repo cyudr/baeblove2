@@ -3497,9 +3497,9 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                   disabled={!canStepMilkPrev}
                   aria-label="Previous day"
                   title="Previous day"
-                  className="p-1 rounded-md text-stone-600 dark:text-stone-300 hover:bg-white dark:hover:bg-stone-700 hover:text-stone-900 dark:hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+                  className="w-10 h-10 flex items-center justify-center rounded-md text-stone-600 dark:text-stone-300 hover:bg-white dark:hover:bg-stone-700 hover:text-stone-900 dark:hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer touch-manipulation"
                 >
-                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <ChevronLeft className="w-5 h-5" />
                 </button>
 
                 <label
@@ -3514,7 +3514,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                       }
                     }
                   }}
-                  className="relative inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[0.6875rem] font-mono tabular-nums font-semibold text-stone-700 dark:text-stone-200 hover:bg-white dark:hover:bg-stone-700 transition-colors cursor-pointer select-none"
+                  className="relative inline-flex items-center gap-1 px-2 h-10 rounded-md text-xs font-mono tabular-nums font-semibold text-stone-700 dark:text-stone-200 hover:bg-white dark:hover:bg-stone-700 transition-colors cursor-pointer select-none"
                 >
                   <Calendar className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>{activeMilkDateLabel}</span>
@@ -3536,9 +3536,9 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                   disabled={!canStepMilkNext}
                   aria-label="Next day"
                   title="Next day"
-                  className="p-1 rounded-md text-stone-600 dark:text-stone-300 hover:bg-white dark:hover:bg-stone-700 hover:text-stone-900 dark:hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+                  className="w-10 h-10 flex items-center justify-center rounded-md text-stone-600 dark:text-stone-300 hover:bg-white dark:hover:bg-stone-700 hover:text-stone-900 dark:hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer touch-manipulation"
                 >
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <ChevronRight className="w-5 h-5" />
                 </button>
               </div>
 
@@ -3546,7 +3546,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                 <button
                   type="button"
                   onClick={() => setSelectedMilkDate(null)}
-                  className="px-1.5 py-1 rounded-lg text-[0.625rem] font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer"
+                  className="px-2.5 h-10 rounded-lg text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer"
                   title={`Return to ${routineInsights.activeDateLabel}`}
                 >
                   {routineInsights.isToday ? 'Today' : 'Latest'}
