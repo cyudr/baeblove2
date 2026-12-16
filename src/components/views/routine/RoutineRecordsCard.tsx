@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronDown, Filter, Pencil, Sparkles, Trash2 } from 'lucide-react';
+import { ChevronDown, Pencil, Sparkles, Trash2 } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import type { HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../types';
@@ -9,6 +9,7 @@ import { RemarkTooltipCell } from '../../common/RemarkTooltipCell';
 import { EditAuthModal } from '../../modals/EditAuthModal';
 import { requestRecordEdit, type RecordEditTarget } from '../../../lib/recordEditIntent';
 import { matchesCaregiverFilter } from '../../../utils/caregiver';
+import { CaregiverFilter } from '../../common/CaregiverFilter';
 import {
   formatDiaperLoad,
   formatFeedingMethodLabel,
@@ -340,22 +341,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Records</h3>
           {loggers.length > 1 && (
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs">
-              <Filter className="w-3.5 h-3.5 text-stone-400" />
-              <select
-                aria-label="Filter records by caregiver"
-                value={loggerFilter}
-                onChange={(e) => onLoggerFilterChange(e.target.value)}
-                className="bg-transparent text-stone-700 dark:text-stone-200 font-semibold focus:outline-hidden cursor-pointer max-w-[9rem]"
-              >
-                <option value="all" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">All caregivers</option>
-                {loggers.map((n) => (
-                  <option key={n} value={n} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100">
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <CaregiverFilter loggers={loggers} value={loggerFilter} onChange={onLoggerFilterChange} label="Filter records by caregiver" />
           )}
         </div>
         <KindToggle
