@@ -148,7 +148,7 @@ Columns: `id bigint` (52-bit hash of the logical key), `profile_id text` (logica
 | `units` | `metric` / `imperial` | Display & units change, reset | `localStorage` preferences |
 | `formula_settings` | `FormulaSettings`: `fetalEfwFormula`, `gestationalMethod`, `customGestationalDays`, `growthStandard` (`who`/`sg`; type also allows `cdc`), `customFormula{…}` | Reports & backup → formulas | — |
 | `active_profile` | profile id | Profile switch / create | — |
-| `breastfeeding_schedule` | `intervalHours`, `dailySessionsTarget`, `dailyVolumeTargetMl`, `preferredMethod`, `firstSessionTime`, `powerPumpStepsMin[]` (minutes, pump/rest in turn) | Nursing → schedule | — |
+| `breastfeeding_schedule` | `intervalHours`, `dailySessionsTarget`, `dailyVolumeTargetMl`, `preferredMethod`, `firstSessionTime`, `powerPumpStepsMin[]` (custom mode minutes, pump/rest in turn), `powerPumpModeId`, `powerPumpSoftChime`, `powerPumpCourse{startDate, days, reminderTime}` | Nursing → schedule | — |
 | `breastfeeding_freshness` | `calculationMode`, `rules{room, fridge, freezer, deep-freezer, thawedInFridge, thawedAtRoom → maxHours, warnHours}` | Nursing → freshness rules | — |
 | `song_player_settings` | `loopMode`, `playbackRate`, `volume`, `muted`, `shuffle`, `autoNext`, `sleepTimerMin`, `selectedSongId` | Song player controls | `localStorage` preferences |
 | `alarm_preferences` | `AlarmPreferences` (same fields as `"appConfig"` `alarm_settings`) | Reminders → preferences | `"appConfig"` row **and** `localStorage` |
@@ -164,7 +164,7 @@ Columns: `id bigint` (52-bit hash of the logical key), `profile_id text` (logica
 | `localStorage` + cookie | `bae_display_zoom_v1` | Legacy copy of `displayZoom` | `AppContext` (fallback read, still written) |
 | `localStorage` | `baelove_scheduled_alarms_v1` | Ringing schedule: `id`, `dbId` (→ `alarms.id`), `category`, `title`, `notes`, `sound`, `repeatRule`, `snoozeMinutes`, `quietModeApplied`, `volumePct`, `timeLabel`, `dateLabel`, `triggerAtMs`, `createdAtMs` | `utils/alarmTrigger.ts` |
 | `localStorage` | `baelove_apple_shortcut_cfg_v1` | `shortcutName`, `isConfigured` (iOS Shortcuts alarm hand-off) | `utils/alarmTrigger.ts` |
-| `localStorage` | `bae_nursing_timer_v1` (`APP_CONFIG.breastfeeding.timerStorageKey`) | Running Nursing live timer: `latchLeft`/`latchRight`/`exprLeft`/`exprRight`/`exprTotal` clocks (`accumMs`, `runningSince`), `latchStartedAt`/`exprStartedAt` (`date`, `time`), `power{startedAtMs, stepsMin[]}`, `exprWasPower`. This device only. | `src/lib/nursingTimerStore.ts` |
+| `localStorage` | `bae_nursing_timer_v1` (`APP_CONFIG.breastfeeding.timerStorageKey`) | Running Nursing live timer: `latchLeft`/`latchRight`/`exprLeft`/`exprRight`/`exprTotal` clocks (`accumMs`, `runningSince`), `latchStartedAt`/`exprStartedAt` (`date`, `time`), `power{startedAtMs, stepsMin[], kinds[], pausedAtMs, modeId}`, `exprWasPower`. This device only. | `src/lib/nursingTimerStore.ts` |
 | `localStorage` | `bae_nursing_bottle_plan_v1` (`APP_CONFIG.breastfeeding.bottlePlan.storageKey`) | Milk stash "Bottles for tomorrow": `count`, `ml`, `tickedOn` (date), `ticked[]` (bottle indexes prepared; cleared on a new day). This device only. | `src/components/views/nursing/StashPlanner.tsx` |
 | Cookie (30 d) | `bae_site_authenticated` | `1` once the site password was entered | `utils/authConfig.ts` |
 | `sessionStorage` | `bae_active_tab_v1`, `bae_settings_subtab_v1` | Current tab and Settings page | `App.tsx` |

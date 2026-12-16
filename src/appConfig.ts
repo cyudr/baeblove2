@@ -419,10 +419,53 @@ export const APP_CONFIG = {
      * steps in Nursing → Schedule; sessions are tagged with `noteTag` in the remark.
      */
     powerPump: {
+      /** Steps for the Custom mode until the owner edits them (pump, rest, pump, ... in minutes). */
       defaultStepsMin: [20, 10, 10, 10, 10] as number[],
       maxSteps: 9,
       maxStepMin: 60,
       noteTag: 'Power pump',
+      /**
+       * Guided modes. These are the patterns lactation consultants commonly hand out, not an
+       * official standard. Each step is [what, minutes]; "both" pumps both sides.
+       */
+      modes: [
+        {
+          id: 'classic',
+          label: 'Classic hour',
+          hint: 'Pump 20, rest 10, pump 10, rest 10, pump 10',
+          steps: [['both', 20], ['rest', 10], ['both', 10], ['rest', 10], ['both', 10]],
+        },
+        {
+          id: 'even',
+          label: 'Even hour',
+          hint: 'Pump 10, rest 10, three times. Gentler.',
+          steps: [['both', 10], ['rest', 10], ['both', 10], ['rest', 10], ['both', 10], ['rest', 10]],
+        },
+        {
+          id: 'short',
+          label: 'Short',
+          hint: 'Pump 10, rest 5, pump 5, rest 5, pump 5. For busy days.',
+          steps: [['both', 10], ['rest', 5], ['both', 5], ['rest', 5], ['both', 5]],
+        },
+        {
+          id: 'single',
+          label: 'Single pump',
+          hint: 'Left 10, right 10, three times. One side rests while the other pumps.',
+          steps: [['left', 10], ['right', 10], ['left', 10], ['right', 10], ['left', 10], ['right', 10]],
+        },
+      ] as Array<{ id: string; label: string; hint: string; steps: Array<['both' | 'left' | 'right' | 'rest', number]> }>,
+      defaultModeId: 'classic',
+      /** Shown on rest steps, one per rest in turn. */
+      restTips: [
+        'Drink some water.',
+        'Massage gently towards the nipple.',
+        'Drop your shoulders and breathe slowly.',
+        'Look at a photo or video of your baby.',
+      ],
+      /** Minutes added by the "+1 min" button. */
+      extendStepMin: 1,
+      /** Course: one power pump a day for this many days. */
+      course: { defaultDays: 5, minDays: 3, maxDays: 14, defaultReminderTime: '20:00', compareDays: 7 },
     },
     clockRefreshIdleMs: 30_000,
     /** Expression schedule slot generation clamps. */

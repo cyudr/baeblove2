@@ -32,54 +32,88 @@ export interface NursingTimerState {
   exprWasPower: boolean;
 }
 
+export type PowerStepKind = 'both' | 'left' | 'right' | 'rest';
+
 export interface PowerPumpRun {
   startedAtMs: number;
-  /** Minutes per step, alternating pump, rest, pump, ... */
+  /** Minutes per step (may be fractional after "Skip step"). */
   stepsMin: number[];
+  /** What happens in each step. Missing (older runs): pump both, rest, pump both, ... */
+  kinds?: PowerStepKind[];
+  /** Set while the run is paused; the clock stands still at this moment. */
+  pausedAtMs?: number | null;
+  /** Mode id from APP_CONFIG.breastfeeding.powerPump.modes, or "custom". */
+  modeId?: string;
 }
 
 export interface PowerPumpProgress {
   done: boolean;
+  paused: boolean;
   stepIndex: number;
+  kind: PowerStepKind;
   isPump: boolean;
-  /** 1-based pump round and number of pump rounds. */
+  /** Next step, or null on the last one. */
+  nextKind: PowerStepKind | null;
+  nextStepMin: number | null;
+  /** 1-based pump round (on a rest: the round that comes next) and number of pump rounds. */
   pumpRound: number;
   pumpRounds: number;
   stepRemainingMs: number;
   totalRemainingMs: number;
+  /** Time with at least one side pumping, and per side. */
   pumpedMs: number;
+  leftMs: number;
+  rightMs: number;
   totalMs: number;
   elapsedMs: number;
 }
 
+export const powerStepKinds = (run: PowerPumpRun): PowerStepKind[] =>
+  run.stepsMin.map((_, i) => run.kinds?.[i] ?? (i % 2 === 0 ? 'both' : 'rest'));
+
 export function powerPumpProgress(run: PowerPumpRun, nowMs: number = Date.now()): PowerPumpProgress {
+  const kinds = powerStepKinds(run);
   const stepsMs = run.stepsMin.map((m) => Math.max(0, m) * 60_000);
   const totalMs = stepsMs.reduce((a, b) => a + b, 0);
-  const elapsedMs = Math.min(totalMs, Math.max(0, nowMs - run.startedAtMs));
-  const pumpRounds = Math.ceil(stepsMs.length / 2);
+  const clockNow = run.pausedAtMs ?? nowMs;
+  const elapsedMs = Math.min(totalMs, Math.max(0, clockNow - run.startedAtMs));
+  const pumpRounds = kinds.filter((k) => k !== 'rest').length;
   let pumpedMs = 0;
+  let leftMs = 0;
+  let rightMs = 0;
   let cursor = 0;
-  let stepIndex = stepsMs.length - 1;
+  let stepIndex = -1;
   let stepRemainingMs = 0;
   for (let i = 0; i < stepsMs.length; i += 1) {
     const inStep = Math.min(stepsMs[i], Math.max(0, elapsedMs - cursor));
-    if (i % 2 === 0) pumpedMs += inStep;
-    if (elapsedMs < cursor + stepsMs[i] && stepIndex === stepsMs.length - 1 && stepRemainingMs === 0) {
+    if (kinds[i] !== 'rest') pumpedMs += inStep;
+    if (kinds[i] === 'both' || kinds[i] === 'left') leftMs += inStep;
+    if (kinds[i] === 'both' || kinds[i] === 'right') rightMs += inStep;
+    if (stepIndex === -1 && elapsedMs < cursor + stepsMs[i]) {
       stepIndex = i;
       stepRemainingMs = cursor + stepsMs[i] - elapsedMs;
     }
     cursor += stepsMs[i];
   }
-  const done = elapsedMs >= totalMs;
+  const done = stepIndex === -1;
+  if (done) stepIndex = Math.max(0, stepsMs.length - 1);
+  const kind = kinds[stepIndex] ?? 'both';
+  const pumpsThrough = kinds.slice(0, stepIndex + 1).filter((k) => k !== 'rest').length;
   return {
     done,
+    paused: !done && run.pausedAtMs != null,
     stepIndex,
-    isPump: stepIndex % 2 === 0,
-    pumpRound: Math.floor(stepIndex / 2) + 1,
+    kind,
+    isPump: kind !== 'rest',
+    nextKind: stepIndex + 1 < kinds.length ? kinds[stepIndex + 1] : null,
+    nextStepMin: stepIndex + 1 < kinds.length ? run.stepsMin[stepIndex + 1] : null,
+    pumpRound: kind === 'rest' ? pumpsThrough + 1 : Math.max(1, pumpsThrough),
     pumpRounds,
     stepRemainingMs: done ? 0 : stepRemainingMs,
     totalRemainingMs: totalMs - elapsedMs,
     pumpedMs,
+    leftMs,
+    rightMs,
     totalMs,
     elapsedMs,
   };
@@ -120,8 +154,20 @@ function readPower(raw: unknown): PowerPumpRun | null {
   if (!raw || typeof raw !== 'object') return null;
   const p = raw as Partial<PowerPumpRun>;
   if (typeof p.startedAtMs !== 'number' || !Array.isArray(p.stepsMin)) return null;
-  const stepsMin = p.stepsMin.map(Number).filter((n) => Number.isFinite(n) && n > 0);
-  return stepsMin.length > 0 ? { startedAtMs: p.startedAtMs, stepsMin } : null;
+  const stepsMin = p.stepsMin.map(Number).filter((n) => Number.isFinite(n) && n >= 0);
+  if (stepsMin.length === 0) return null;
+  const validKinds: PowerStepKind[] = ['both', 'left', 'right', 'rest'];
+  const kinds =
+    Array.isArray(p.kinds) && p.kinds.length === stepsMin.length && p.kinds.every((k) => validKinds.includes(k))
+      ? p.kinds
+      : undefined;
+  return {
+    startedAtMs: p.startedAtMs,
+    stepsMin,
+    kinds,
+    pausedAtMs: typeof p.pausedAtMs === 'number' ? p.pausedAtMs : null,
+    modeId: typeof p.modeId === 'string' ? p.modeId : undefined,
+  };
 }
 
 function load(): NursingTimerState {
@@ -262,12 +308,22 @@ export function setExprBoth(on: boolean, startedAt: TimerStart) {
 /** Seconds on the pump clocks, including the pumping part of a running power pump. */
 export function exprClockSec(s: NursingTimerState, which: 'left' | 'right' | 'total', nowMs: number = Date.now()) {
   const clock = which === 'left' ? s.exprLeft : which === 'right' ? s.exprRight : s.exprTotal;
-  const powerMs = s.power ? powerPumpProgress(s.power, nowMs).pumpedMs : 0;
+  const progress = s.power ? powerPumpProgress(s.power, nowMs) : null;
+  const powerMs = progress
+    ? which === 'left'
+      ? progress.leftMs
+      : which === 'right'
+        ? progress.rightMs
+        : progress.pumpedMs
+    : 0;
   return Math.floor((clockMs(clock, nowMs) + powerMs) / 1000);
 }
 
 /** Power pump: both sides pump and rest by the clock. Normal clocks are paused while it runs. */
-export function startPowerPump(stepsMin: number[], startedAt: TimerStart) {
+export function startPowerPump(
+  steps: { stepsMin: number[]; kinds?: PowerStepKind[]; modeId?: string },
+  startedAt: TimerStart
+) {
   const now = Date.now();
   commit({
     ...state,
@@ -275,7 +331,7 @@ export function startPowerPump(stepsMin: number[], startedAt: TimerStart) {
     exprRight: pause(state.exprRight, now),
     exprTotal: pause(state.exprTotal, now),
     exprStartedAt: state.exprStartedAt ?? startedAt,
-    power: { startedAtMs: now, stepsMin },
+    power: { startedAtMs: now, stepsMin: [...steps.stepsMin], kinds: steps.kinds, modeId: steps.modeId, pausedAtMs: null },
     exprWasPower: true,
   });
 }
@@ -283,16 +339,50 @@ export function startPowerPump(stepsMin: number[], startedAt: TimerStart) {
 /** Stop the power pump (early or when finished) and keep the pumped time on the normal clocks. */
 export function endPowerPump(): NursingTimerState {
   if (!state.power) return state;
-  const pumpedMs = powerPumpProgress(state.power, Date.now()).pumpedMs;
-  const add = (c: TimerClock): TimerClock => ({ accumMs: c.accumMs + pumpedMs, runningSince: null });
+  const progress = powerPumpProgress(state.power, Date.now());
+  const add = (c: TimerClock, ms: number): TimerClock => ({ accumMs: c.accumMs + ms, runningSince: null });
   commit({
     ...state,
-    exprLeft: add(state.exprLeft),
-    exprRight: add(state.exprRight),
-    exprTotal: add(state.exprTotal),
+    exprLeft: add(state.exprLeft, progress.leftMs),
+    exprRight: add(state.exprRight, progress.rightMs),
+    exprTotal: add(state.exprTotal, progress.pumpedMs),
     power: null,
   });
   return state;
+}
+
+/** Pause or resume a running power pump; the steps wait while it is paused. */
+export function setPowerPumpPaused(paused: boolean) {
+  const run = state.power;
+  if (!run) return;
+  const now = Date.now();
+  if (paused && run.pausedAtMs == null) {
+    commit({ ...state, power: { ...run, pausedAtMs: now } });
+  } else if (!paused && run.pausedAtMs != null) {
+    commit({ ...state, power: { ...run, startedAtMs: run.startedAtMs + (now - run.pausedAtMs), pausedAtMs: null } });
+  }
+}
+
+/** End the current step now and move to the next one (only the time actually spent is counted). */
+export function skipPowerPumpStep() {
+  const run = state.power;
+  if (!run) return;
+  const progress = powerPumpProgress(run, Date.now());
+  if (progress.done) return;
+  const stepsMin = [...run.stepsMin];
+  stepsMin[progress.stepIndex] = Math.max(0, stepsMin[progress.stepIndex] - progress.stepRemainingMs / 60_000);
+  commit({ ...state, power: { ...run, stepsMin } });
+}
+
+/** Add minutes to the current step. */
+export function extendPowerPumpStep(minutes: number) {
+  const run = state.power;
+  if (!run) return;
+  const progress = powerPumpProgress(run, Date.now());
+  if (progress.done) return;
+  const stepsMin = [...run.stepsMin];
+  stepsMin[progress.stepIndex] += minutes;
+  commit({ ...state, power: { ...run, stepsMin } });
 }
 
 export function pauseExprTimer(): NursingTimerState {

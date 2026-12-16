@@ -598,6 +598,12 @@ export interface BreastfeedingScheduleSettings {
   firstSessionTime: string; // HH:MM
   /** Power pump steps in minutes, alternating pump, rest, pump, ... */
   powerPumpStepsMin?: number[];
+  /** Last chosen power pump mode (id from APP_CONFIG.breastfeeding.powerPump.modes, or "custom"). */
+  powerPumpModeId?: string;
+  /** Softer chime and no vibration at power pump step changes (night). */
+  powerPumpSoftChime?: boolean;
+  /** Power pump course: one session a day for `days` days from `startDate` (YYYY-MM-DD). */
+  powerPumpCourse?: { startDate: string; days: number; reminderTime?: string } | null;
 }
 
 export type ThemePreference = 'auto' | ThemeMode;
