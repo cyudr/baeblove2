@@ -43,13 +43,13 @@ import {
   CheckCircle2,
   X,
   Wand2,
-  Database,
+  Activity,
   ChevronDown,
   MoreHorizontal,
 } from 'lucide-react';
 import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
 import { EditAuthModal } from '../modals/EditAuthModal';
-import { DatabaseCheckModal } from './settings/DatabaseCheckCard';
+import { SiteDiagnosticsModal } from './settings/SiteDiagnosticsModal';
 import { EditCareRecordModal } from '../modals/EditCareRecordModal';
 import { MassImportModal, type MassImportTable } from '../modals/MassImportModal';
 import { OptimizeHistoryModal, type OptimizeScope } from '../modals/OptimizeHistoryModal';
@@ -1738,9 +1738,9 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     },
     {
       key: 'database',
-      label: 'Database check',
-      hint: 'Connection, tables, columns and data types. Needs the site password',
-      icon: Database,
+      label: 'Site diagnostics',
+      hint: 'Site services, settings keys and database. Needs the site password',
+      icon: Activity,
       onClick: () => setIsDatabaseCheckOpen(true),
     },
     ...(activeProfile && onOpenEditProfileModal
@@ -1836,7 +1836,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
         </div>
       </div>
 
-      <DatabaseCheckModal isOpen={isDatabaseCheckOpen} onClose={() => setIsDatabaseCheckOpen(false)} />
+      <SiteDiagnosticsModal isOpen={isDatabaseCheckOpen} onClose={() => setIsDatabaseCheckOpen(false)} />
 
       {/* Tools sheet */}
       {isToolsOpen && (
