@@ -1,3 +1,4 @@
+import { CaregiversEditor } from '../common/CaregiversEditor';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { APP_CONFIG } from '../../appConfig';
@@ -778,6 +779,8 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                 </button>
               </div>
             )}
+
+            <CaregiversEditor />
 
             {profiles.map((p) => {
               const isActive = p.id === activeProfileId;

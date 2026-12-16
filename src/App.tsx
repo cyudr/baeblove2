@@ -24,6 +24,8 @@ import { GrowthTabView } from './components/views/GrowthTabView';
 import { RoutineView } from './components/views/RoutineView';
 import { BreastfeedingView } from './components/views/BreastfeedingView';
 import { QuickLogButton } from './components/common/QuickLogButton';
+import { AskGeminiModal } from './components/modals/AskGeminiModal';
+import type { GeminiChatFocus } from './utils/geminiContextBuilder';
 import { NursingTimerPill } from './components/common/NursingTimerPill';
 import {
   SettingsAndProfilesView,
@@ -51,6 +53,15 @@ interface AppContentProps {
   onLockPortal: () => void;
 }
 
+/** Which Ask Gemini topic opens from each tab (the + menu). */
+const GEMINI_FOCUS_BY_TAB: Record<string, GeminiChatFocus> = {
+  dashboard: 'overview',
+  charts: 'growth',
+  routine: 'routine',
+  breastfeeding: 'nursing',
+  'stages-milestones': 'stages',
+};
+
 function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
   const { activeProfile, formulaSettings } = useApp();
 
@@ -66,6 +77,7 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
     'preferences',
   ]);
 
+  const [isAskGeminiOpen, setIsAskGeminiOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<string>(() => {
     try {
       const saved = window.sessionStorage.getItem(APP_CONFIG.ui.preferencesCache.sessionTabKey);
@@ -374,7 +386,12 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
       </main>
 
       {/* Quick log: the same + button on every tab */}
-      <QuickLogButton onNavigate={navigateToTab} />
+      <QuickLogButton onNavigate={navigateToTab} onAskGemini={() => setIsAskGeminiOpen(true)} />
+      <AskGeminiModal
+        isOpen={isAskGeminiOpen}
+        onClose={() => setIsAskGeminiOpen(false)}
+        focus={GEMINI_FOCUS_BY_TAB[activeTab] ?? 'overview'}
+      />
 
       {/* Mobile Bottom Tab Bar */}
       <MobileTabBar activeTab={activeTab} setActiveTab={navigateToTab} />

@@ -156,8 +156,11 @@ export const APP_CONFIG = {
     foldedLogPreviewCount: 5,
     /** Days shown per page in the Settings → History day-grouped timeline ("Show older days" adds this many). */
     historyTimelineDaysStep: 7,
-    /** One-tap caregiver choices on every log form except Nursing; more than one can be picked. */
+    /** Default one-tap caregiver choices until the family edits the list in Settings, Family (entries row setting:caregivers). */
     caregiverPresets: ['Mum', 'Dad'] as string[],
+    /** Limits for the editable caregiver list. */
+    caregiverMaxCount: 8,
+    caregiverMaxLength: 24,
     /** Joins presets picked together into one caregiver name, e.g. "Mum & Dad". */
     caregiverJoiner: ' & ' as string,
 
@@ -897,6 +900,11 @@ export const APP_CONFIG = {
       maxClinicalMeasurements: 25,
       maxRoutineRows: 60,
       maxNotes: 10,
+      maxSleepDays: 14,
+      maxMealRows: 30,
+      maxMedicineRows: 15,
+      maxNursingRows: 30,
+      maxMilestones: 40,
     },
 
     /** Suggested quick-start questions shown in the Ask Gemini modal. */
@@ -912,6 +920,24 @@ export const APP_CONFIG = {
         'Review recent diaper output and stool color patterns.',
         'How do feeding volumes and durations trend over recent days?',
         'Is feeding intake aligning well with recent weight gain?',
+      ],
+      overview: [
+        "Summarize today so far: feeds, diapers, sleep and anything unusual.",
+        'What changed this week compared with last week?',
+        'What should I keep an eye on over the next few days?',
+        'What is coming up next: checkup, stage or reminders?',
+      ],
+      nursing: [
+        'Summarize recent latch and pumping sessions.',
+        'How does pumped volume compare with what the baby drinks?',
+        'Is the milk stash keeping up with daily use?',
+        'Are there patterns between left and right sides?',
+      ],
+      stages: [
+        'What does the current stage mean for daily care?',
+        'Which milestones are ticked, and what usually comes next?',
+        'What should I prepare for the next checkup?',
+        'Summarize the foods tried so far and any reactions.',
       ],
     },
   },

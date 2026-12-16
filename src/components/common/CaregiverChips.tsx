@@ -1,6 +1,7 @@
 import React from 'react';
 import { APP_CONFIG } from '../../appConfig';
 import { splitCaregivers } from '../../utils/caregiver';
+import { useApp } from '../../context/AppContext';
 
 interface CaregiverChipsProps {
   value: string;
@@ -10,7 +11,7 @@ interface CaregiverChipsProps {
 }
 
 /**
- * One-tap caregiver picker: only the default presets (Mum, Dad) as chips,
+ * One-tap caregiver picker: the family's caregiver list (Settings, Family) as chips,
  * and a text box for any other name. Several chips can be on at once; the
  * saved name then joins them, e.g. "Mum & Dad".
  */
@@ -20,9 +21,10 @@ export const CaregiverChips: React.FC<CaregiverChipsProps> = ({
   placeholder = 'Other…',
   disabled = false,
 }) => {
+  const { caregivers } = useApp();
   const names: string[] = [];
   const seen = new Set<string>();
-  for (const raw of [...APP_CONFIG.ui.caregiverPresets]) {
+  for (const raw of caregivers) {
     const name = raw.trim();
     const key = name.toLowerCase();
     if (!name || seen.has(key)) continue;

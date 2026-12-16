@@ -31,7 +31,16 @@ import {
 import { calculateGestationalAge } from '../data/fetalStandards';
 import { calculatePercentile, getActiveGrowthStandard } from '../data/growthStandards';
 
-export type GeminiChatFocus = 'growth' | 'routine';
+export type GeminiChatFocus = 'growth' | 'routine' | 'overview' | 'nursing' | 'stages';
+
+/** Section name told to the model, and shown in the chat title. */
+export const GEMINI_FOCUS_LABELS: Record<GeminiChatFocus, { section: string; title: string }> = {
+  growth: { section: 'Growth Tracking & WHO Curves', title: 'Growth Insights' },
+  routine: { section: 'Routine Data Logging (Feeding, Diapers, Sleep & Meals)', title: 'Routine Insights' },
+  overview: { section: 'Overview (the whole day at a glance)', title: 'Overview' },
+  nursing: { section: 'Nursing (Latch, Expression & Milk Stash)', title: 'Nursing Insights' },
+  stages: { section: 'Stages, Milestones & Journal', title: 'Stages Insights' },
+};
 
 export interface GeminiContextInput {
   focus: GeminiChatFocus;
@@ -44,6 +53,8 @@ export interface GeminiContextInput {
   fetalMeasurements: FetalMeasurement[];
   growthFormulaConfig?: GrowthFormulaConfig;
   milkFormulaConfig?: MilkFormulaConfig;
+  /** Ready-made lines for the other areas (sleep, meals, medicine, nursing, milestones, stage). */
+  extraSections?: string[];
 }
 
 export function buildGeminiSystemInstruction(input: GeminiContextInput): string {
@@ -58,6 +69,7 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
     fetalMeasurements,
     growthFormulaConfig = DEFAULT_GROWTH_FORMULA_CONFIG,
     milkFormulaConfig,
+    extraSections = [],
   } = input;
 
   const today = getLocalTodayDateStr();
@@ -67,7 +79,7 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
     'You are a knowledgeable, warm pediatric and maternal care data assistant embedded inside BaeLove (a baby & fetal growth and daily routine tracker).'
   );
   lines.push(
-    `The user opened this chat from the ${focus === 'growth' ? 'Growth Tracking & WHO Curves' : 'Routine Data Logging (Feeding & Diapers)'} section.`
+    `The user opened this chat from the ${GEMINI_FOCUS_LABELS[focus].section} section. Data from every section is loaded below, so questions can cross sections.`
   );
   lines.push(
     'Answer concisely, clearly, and directly using the exact loaded data below. Cite specific dates, numbers, trends, and percentiles from the loaded records when helpful. Always distinguish between observed data trends and general pediatric guidance, and remind parents to consult their pediatrician for medical decisions or urgent symptoms (such as fever in a young infant, dehydration, or sudden weight loss). Keep formatting clean with short paragraphs or bullet points.'
@@ -268,6 +280,8 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
       if (body) lines.push(`- ${dateStr}: ${body}`);
     }
   }
+
+  lines.push(...extraSections);
 
   return lines.join('\n');
 }
