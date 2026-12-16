@@ -36,6 +36,7 @@ import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
 import { BreastfeedingTrendCharts } from '../charts/BreastfeedingTrendCharts';
 import { NursingInsights } from '../charts/NursingInsights';
 import { StashPlanner } from './nursing/StashPlanner';
+import { PowerPumpCourseLine, PowerPumpRunBanner, PowerPumpSetupSheet } from './nursing/PowerPump';
 import { averageDailyEbmIntake } from '../../utils/nursingInsights';
 import { doesRecordMatchProfile } from '../../utils/careInterpreter';
 import {
@@ -76,9 +77,9 @@ import {
 } from '../../utils/ageCalculator';
 
 /** Short chime + vibration for power pump step changes (silent if the browser blocks audio). */
-function playStepChime() {
+function playStepChime(soft = false) {
   try {
-    navigator.vibrate?.([200, 100, 200]);
+    if (!soft) navigator.vibrate?.([200, 100, 200]);
   } catch {
     // Vibration not supported.
   }
@@ -94,7 +95,7 @@ function playStepChime() {
       osc.type = 'sine';
       osc.frequency.value = i === 0 ? 660 : 880;
       gain.gain.setValueAtTime(0.0001, ctx.currentTime + offset);
-      gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(soft ? 0.05 : 0.25, ctx.currentTime + offset + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + offset + 0.22);
       osc.connect(gain).connect(ctx.destination);
       osc.start(ctx.currentTime + offset);
@@ -536,17 +537,17 @@ export const BreastfeedingView: React.FC = () => {
   // exprSec is the wall-clock session length while either side runs.
   const powerRun = timerState.power;
   const powerProgress = powerRun ? powerPumpProgress(powerRun, nowMs) : null;
-  const powerPumping = powerProgress !== null && !powerProgress.done && powerProgress.isPump;
-  const exprLeftOn = isClockRunning(timerState.exprLeft) || powerPumping;
-  const exprRightOn = isClockRunning(timerState.exprRight) || powerPumping;
+  const powerPumping =
+    powerProgress !== null && !powerProgress.done && !powerProgress.paused && powerProgress.isPump;
+  const exprLeftOn =
+    isClockRunning(timerState.exprLeft) || (powerPumping && powerProgress?.kind !== 'right');
+  const exprRightOn =
+    isClockRunning(timerState.exprRight) || (powerPumping && powerProgress?.kind !== 'left');
+  const [isPowerSheetOpen, setIsPowerSheetOpen] = useState<boolean>(false);
   const exprLeftSec = exprClockSec(timerState, 'left', nowMs);
   const exprRightSec = exprClockSec(timerState, 'right', nowMs);
   const exprSec = exprClockSec(timerState, 'total', nowMs);
   const exprRunning = exprLeftOn || exprRightOn || powerRun !== null;
-  const powerStepsMin =
-    breastfeedingSchedule.powerPumpStepsMin && breastfeedingSchedule.powerPumpStepsMin.length > 0
-      ? breastfeedingSchedule.powerPumpStepsMin
-      : APP_CONFIG.breastfeeding.powerPump.defaultStepsMin;
   const [isDimMode, setIsDimMode] = useState<boolean>(false);
   const [exprMethod, setExprMethod] = useState<ExpressionMethod>(breastfeedingSchedule.preferredMethod);
   const [exprQuickMl, setExprQuickMl] = useState<string>('');
@@ -605,21 +606,24 @@ export const BreastfeedingView: React.FC = () => {
   // Power pump: chime when a step changes, and close the run when the last step ends.
   const powerStepKey = powerProgress ? (powerProgress.done ? 'done' : String(powerProgress.stepIndex)) : null;
   const lastPowerStepKeyRef = useRef<string | null>(powerStepKey);
+  const finishPowerPumpRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     const prev = lastPowerStepKeyRef.current;
     lastPowerStepKeyRef.current = powerStepKey;
+    const soft = breastfeedingSchedule.powerPumpSoftChime === true;
     if (powerStepKey === 'done') {
       // Also runs on mount, when the last step ended while another tab was open.
-      endPowerPump();
       setTimerMode('expression');
-      setTimerNotice('Power pump finished. Tap Finish & save to log it.');
-      if (prev !== null && prev !== 'done') playStepChime();
+      if (prev !== null && prev !== 'done') playStepChime(soft);
+      // Straight to the log sheet so the volume is entered and saved in one step.
+      finishPowerPumpRef.current();
       return;
     }
     if (powerStepKey === null || prev === powerStepKey) return;
     if (prev !== null) {
-      playStepChime();
+      playStepChime(soft);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [powerStepKey]);
 
   useEffect(() => {
@@ -1194,6 +1198,8 @@ export const BreastfeedingView: React.FC = () => {
       setIsSavingTimer(false);
     }
   };
+
+  finishPowerPumpRef.current = () => void saveExprTimerSession(true);
 
   const toggleExprSide = (side: 'left' | 'right') => {
     setTimerNotice(null);
@@ -2482,9 +2488,11 @@ export const BreastfeedingView: React.FC = () => {
                   <span className="text-2xl font-black font-mono tabular-nums">{formatTimerClock(sec)}</span>
                   <span className="text-[0.6875rem] font-semibold opacity-90">
                     {powerRun !== null
-                      ? powerPumping
+                      ? isOn
                         ? 'Pumping'
-                        : 'Resting'
+                        : powerProgress?.paused
+                          ? 'Paused'
+                          : 'Resting'
                       : isOn
                         ? 'Tap to pause'
                         : sec > 0
@@ -2499,68 +2507,14 @@ export const BreastfeedingView: React.FC = () => {
 
         {timerMode === 'expression' &&
           (powerRun !== null && powerProgress ? (
-            <div
-              className={`rounded-2xl border px-3 py-2.5 space-y-2 ${
-                powerProgress.isPump
-                  ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40'
-                  : 'border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/40'
-              }`}
-              role="status"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-[0.6875rem] font-bold uppercase tracking-wide text-stone-600 dark:text-stone-300">
-                    Power pump
-                  </div>
-                  <div className="text-sm font-bold text-stone-900 dark:text-white">
-                    {powerProgress.isPump
-                      ? `Pump ${powerProgress.pumpRound} of ${powerProgress.pumpRounds}`
-                      : `Rest before pump ${powerProgress.pumpRound + 1}`}
-                    <span className="font-mono tabular-nums">
-                      {' '}
-                      · {formatTimerClock(Math.ceil(powerProgress.stepRemainingMs / 1000))} left
-                    </span>
-                  </div>
-                  <div className="text-[0.6875rem] text-stone-600 dark:text-stone-300 tabular-nums">
-                    {formatTimerClock(Math.ceil(powerProgress.totalRemainingMs / 1000))} to the end
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    endPowerPump();
-                    setTimerNotice('Power pump stopped. The pumped time is kept.');
-                  }}
-                  className="h-10 px-3.5 rounded-xl border border-stone-300 dark:border-stone-600 bg-white dark:bg-stone-900 text-xs font-bold text-stone-800 dark:text-stone-100 cursor-pointer shrink-0"
-                >
-                  Stop
-                </button>
-              </div>
-              <div className="flex gap-1" aria-hidden="true">
-                {powerRun.stepsMin.map((min, i) => {
-                  const state =
-                    i < powerProgress.stepIndex ? 'done' : i === powerProgress.stepIndex ? 'now' : 'next';
-                  const isPumpStep = i % 2 === 0;
-                  return (
-                    <div
-                      key={i}
-                      style={{ flexGrow: min }}
-                      className={`h-1.5 rounded-full basis-0 ${
-                        state === 'next'
-                          ? 'bg-stone-300 dark:bg-stone-700'
-                          : isPumpStep
-                            ? state === 'now'
-                              ? 'bg-emerald-600 animate-pulse'
-                              : 'bg-emerald-600'
-                            : state === 'now'
-                              ? 'bg-sky-500 animate-pulse'
-                              : 'bg-sky-500'
-                      }`}
-                    />
-                  );
-                })}
-              </div>
-            </div>
+            <PowerPumpRunBanner
+              run={powerRun}
+              progress={powerProgress}
+              onStop={() => {
+                endPowerPump();
+                setTimerNotice('Power pump stopped. The pumped time is kept.');
+              }}
+            />
           ) : (
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -2580,21 +2534,50 @@ export const BreastfeedingView: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  if (exprSec === 0) setExprMethod(breastfeedingSchedule.preferredMethod);
-                  setTimerNotice(null);
-                  startPowerPump(powerStepsMin, { date: getCurrentDateStr(), time: getCurrentTimeStr() });
-                }}
-                title={`Power pump: ${powerStepsMin.join(' / ')} min, pump and rest in turn`}
+                onClick={() => setIsPowerSheetOpen(true)}
+                title="Guided power pump: choose a mode"
                 className="h-10 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-stone-800 dark:text-stone-100 flex items-center justify-center gap-1.5 cursor-pointer min-w-0"
               >
                 <Timer className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">
-                  Power pump <span className="font-mono tabular-nums font-semibold">{powerStepsMin.reduce((a, b) => a + b, 0)}m</span>
+                  Power pump
                 </span>
               </button>
             </div>
           ))}
+
+        {timerMode === 'expression' && (
+          <PowerPumpCourseLine schedule={breastfeedingSchedule} sessions={activeBreastfeedingSessions} />
+        )}
+
+        {isPowerSheetOpen && (
+          <PowerPumpSetupSheet
+            schedule={breastfeedingSchedule}
+            sessions={activeBreastfeedingSessions}
+            onUpdateSchedule={updateBreastfeedingSchedule}
+            onClose={() => setIsPowerSheetOpen(false)}
+            onSetReminder={(timeHHMM) => {
+              const [hh = 20, mm = 0] = timeHHMM.split(':').map((n) => parseInt(n, 10));
+              const target = new Date();
+              target.setHours(hh, mm, 0, 0);
+              if (target.getTime() <= Date.now()) target.setDate(target.getDate() + 1);
+              setIsPowerSheetOpen(false);
+              openAlarmPrompt({
+                category: 'custom',
+                title: `Power pump${activeProfile?.name ? ` — ${activeProfile.name}` : ''}`,
+                targetDate: target,
+                repeatRule: 'daily',
+                notes: 'Power pump course',
+              });
+            }}
+            onStart={(plan) => {
+              if (exprSec === 0) setExprMethod(breastfeedingSchedule.preferredMethod);
+              setTimerNotice(null);
+              setIsPowerSheetOpen(false);
+              startPowerPump(plan, { date: getCurrentDateStr(), time: getCurrentTimeStr() });
+            }}
+          />
+        )}
 
         <div className="flex items-center gap-2">
           <span className="flex-1 text-xs text-stone-600 dark:text-stone-300">
@@ -3638,7 +3621,11 @@ export const BreastfeedingView: React.FC = () => {
         schedule={breastfeedingSchedule}
       />
 
-      <NursingInsights sessions={activeBreastfeedingSessions} routine={profileRoutineRecords} />
+      <NursingInsights
+        sessions={activeBreastfeedingSessions}
+        routine={profileRoutineRecords}
+        schedule={breastfeedingSchedule}
+      />
 
       {/* History: one list like the Growth tab, newest first, folded to the latest few */}
       {(() => {
@@ -3914,32 +3901,6 @@ export const BreastfeedingView: React.FC = () => {
                     }
                     className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
                   />
-                </div>
-                <div>
-                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    Power pump steps (min)
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    defaultValue={powerStepsMin.join(', ')}
-                    onBlur={(e) => {
-                      const { maxSteps, maxStepMin, defaultStepsMin } = APP_CONFIG.breastfeeding.powerPump;
-                      const steps = e.target.value
-                        .split(/[^0-9.]+/)
-                        .map((n) => Math.round(parseFloat(n)))
-                        .filter((n) => Number.isFinite(n) && n > 0 && n <= maxStepMin)
-                        .slice(0, maxSteps);
-                      const next = steps.length > 0 ? steps : [...defaultStepsMin];
-                      e.target.value = next.join(', ');
-                      updateBreastfeedingSchedule({ powerPumpStepsMin: next });
-                    }}
-                    aria-describedby="power-pump-steps-help"
-                    className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
-                  />
-                  <p id="power-pump-steps-help" className="mt-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                    Pump, rest, pump, rest… in turn.
-                  </p>
                 </div>
                 <div>
                   <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">

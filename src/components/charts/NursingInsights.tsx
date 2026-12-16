@@ -4,11 +4,12 @@ import { APP_CONFIG } from '../../appConfig';
 import {
   compareWeeks,
   outputByTimeOfDay,
+  powerCourseResult,
   powerPumpDays,
   sideOutputSplit,
   supplyVsIntakeToday,
 } from '../../utils/nursingInsights';
-import type { BreastfeedingSession, RoutineRecord } from '../../types';
+import type { BreastfeedingScheduleSettings, BreastfeedingSession, RoutineRecord } from '../../types';
 
 const hourLabel = (h: number) => `${String(h % 24).padStart(2, '0')}`;
 
@@ -19,14 +20,17 @@ const hourLabel = (h: number) => `${String(h % 24).padStart(2, '0')}`;
 export const NursingInsights: React.FC<{
   sessions: BreastfeedingSession[];
   routine: RoutineRecord[];
-}> = ({ sessions, routine }) => {
+  schedule: BreastfeedingScheduleSettings;
+}> = ({ sessions, routine, schedule }) => {
+  const course = schedule.powerPumpCourse ?? null;
+  const courseResult = useMemo(() => (course ? powerCourseResult(course, sessions) : null), [course, sessions]);
   const week = useMemo(() => compareWeeks(sessions), [sessions]);
   const supply = useMemo(() => supplyVsIntakeToday(sessions, routine), [sessions, routine]);
   const sides = useMemo(() => sideOutputSplit(sessions), [sessions]);
   const hours = useMemo(() => outputByTimeOfDay(sessions), [sessions]);
   const lastPowerDay = useMemo(() => powerPumpDays(sessions).slice(-1)[0] ?? null, [sessions]);
 
-  if (!week && !supply && !sides && !hours) return null;
+  if (!week && !supply && !sides && !hours && !courseResult) return null;
 
   const best = hours?.find((b) => b.isBest) ?? null;
   const maxAvg = hours ? Math.max(1, ...hours.map((b) => b.avgMl)) : 1;
@@ -59,6 +63,36 @@ export const NursingInsights: React.FC<{
             Last 7 full days
             {week.prevAvgMl !== null ? `, against ${week.prevAvgMl} mL a day the week before` : ''}.
             {lastPowerDay ? ` Last power pump: ${lastPowerDay.slice(5)}.` : ''}
+          </p>
+        </div>
+      )}
+
+      {course && courseResult && (
+        <div className="space-y-1">
+          <div className={label}>Power pump course</div>
+          <div className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
+            <span className="text-sm font-mono font-bold text-stone-600 dark:text-stone-300">
+              {courseResult.beforeAvgMl}
+            </span>
+            <span className="text-xs text-stone-500 dark:text-stone-400">to</span>
+            <span className="text-2xl font-black font-mono text-stone-900 dark:text-white">{courseResult.afterAvgMl}</span>
+            <span className="text-xs text-stone-600 dark:text-stone-300">mL a day</span>
+            {courseResult.changePct !== null && (
+              <span
+                className={`text-xs font-bold ${
+                  courseResult.changePct >= 0
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-amber-700 dark:text-amber-400'
+                }`}
+              >
+                {courseResult.changePct >= 0 ? 'up' : 'down'} {Math.abs(courseResult.changePct)}%
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">
+            Average daily output in the {APP_CONFIG.breastfeeding.powerPump.course.compareDays} days before the{' '}
+            {course.days}-day course that started {course.startDate.slice(5)}, against the {courseResult.afterDays} full
+            day{courseResult.afterDays === 1 ? '' : 's'} since it ended.
           </p>
         </div>
       )}

@@ -169,3 +169,85 @@ export function powerPumpDays(sessions: BreastfeedingSession[]): string[] {
   }
   return [...days].sort();
 }
+
+export interface PowerCourse {
+  startDate: string;
+  days: number;
+  reminderTime?: string;
+}
+
+function addDaysYmd(ymd: string, delta: number): string {
+  const [y, m, d] = ymd.split('-').map((n) => parseInt(n, 10));
+  return toLocalYmd(new Date(y, (m || 1) - 1, (d || 1) + delta));
+}
+
+export interface PowerCourseStatus {
+  /** Calendar day of the course today (1-based, capped at `days`). */
+  dayNumber: number;
+  days: number;
+  doneDays: number;
+  doneToday: boolean;
+  finished: boolean;
+  endDate: string;
+}
+
+/** Where a power pump course stands: one power pump a day counts as that day done. */
+export function powerCourseStatus(
+  course: PowerCourse,
+  sessions: BreastfeedingSession[],
+  now: Date = new Date()
+): PowerCourseStatus {
+  const today = toLocalYmd(now);
+  const endDate = addDaysYmd(course.startDate, course.days - 1);
+  const done = powerPumpDays(sessions).filter((d) => d >= course.startDate && d <= endDate);
+  let dayNumber = 1;
+  for (let i = 0; i < course.days; i += 1) {
+    if (addDaysYmd(course.startDate, i) <= today) dayNumber = i + 1;
+  }
+  return {
+    dayNumber,
+    days: course.days,
+    doneDays: done.length,
+    doneToday: done.includes(today),
+    finished: today > endDate || done.length >= course.days,
+    endDate,
+  };
+}
+
+export interface PowerCourseResult {
+  beforeAvgMl: number;
+  afterAvgMl: number;
+  afterDays: number;
+  changePct: number | null;
+}
+
+/** Average daily output in the days before a course against the complete days after it. */
+export function powerCourseResult(
+  course: PowerCourse,
+  sessions: BreastfeedingSession[],
+  now: Date = new Date()
+): PowerCourseResult | null {
+  const span = APP_CONFIG.breastfeeding.powerPump.course.compareDays;
+  const today = toLocalYmd(now);
+  const endDate = addDaysYmd(course.startDate, course.days - 1);
+  const byDay = expressedByDay(sessions);
+  let before = 0;
+  for (let i = 1; i <= span; i += 1) before += byDay.get(addDaysYmd(course.startDate, -i)) ?? 0;
+  let after = 0;
+  let afterDays = 0;
+  for (let i = 1; i <= span; i += 1) {
+    const day = addDaysYmd(endDate, i);
+    if (day >= today) break;
+    after += byDay.get(day) ?? 0;
+    afterDays += 1;
+  }
+  if (afterDays === 0 || before <= 0) return null;
+  const beforeAvgMl = Math.round(before / span);
+  const afterAvgMl = Math.round(after / afterDays);
+  return {
+    beforeAvgMl,
+    afterAvgMl,
+    afterDays,
+    changePct: beforeAvgMl > 0 ? Math.round(((afterAvgMl - beforeAvgMl) / beforeAvgMl) * 100) : null,
+  };
+}
