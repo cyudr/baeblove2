@@ -103,7 +103,7 @@ function chipClass(active: boolean) {
  * BaeLove never suggests a dose or a waiting time.
  */
 export const MedicineCard: React.FC = () => {
-  const { activeProfile, health, addAlarmRecord, alarmPreferences } = useApp();
+  const { activeProfile, health, addAlarmRecord, alarmPreferences, alarmRecords } = useApp();
   const profileId = activeProfile?.id ?? '';
 
   const [now, setNow] = useState(() => Date.now());
@@ -248,6 +248,21 @@ export const MedicineCard: React.FC = () => {
       return;
     }
     setForm(null);
+  };
+
+  /** A reminder saved in the database for this dose's next allowed time, so "Reminder set" survives a refresh and shows on every phone. */
+  const hasSavedReminder = (m: ActiveMedicine): boolean => {
+    if (m.nextMs === null) return false;
+    const at = new Date(m.nextMs);
+    const label = `${m.last.medicine}: next dose allowed`;
+    return alarmRecords.some(
+      (a) =>
+        a.category === 'medication' &&
+        a.alarm_label === label &&
+        a.alarm_date === toDateStr(at) &&
+        (a.alarm_time ?? '').slice(0, 5) === toTimeStr(at) &&
+        a.status === 'active'
+    );
   };
 
   const remind = async (m: ActiveMedicine) => {
@@ -397,7 +412,7 @@ export const MedicineCard: React.FC = () => {
                     Log this again
                   </button>
                   {waiting &&
-                    (remindedFor.includes(m.last.id) ? (
+                    (remindedFor.includes(m.last.id) || hasSavedReminder(m) ? (
                       <span className="min-h-10 px-3 flex items-center gap-1 text-xs font-semibold text-stone-600 dark:text-stone-300">
                         <Bell className="w-3.5 h-3.5" />
                         Reminder set
