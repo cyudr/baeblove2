@@ -13,17 +13,22 @@ let installedThisSession = false;
 const INSTALLED_KEY = APP_CONFIG.ui.preferencesCache.installedStorageKey;
 
 /** Remembered on this device, so the button stays hidden on later visits in the browser too. */
-const readInstalledFlag = () => {
+const AUTO = '1';
+/** The user said "I have installed it": kept even if the browser offers install again. */
+const MANUAL = 'manual';
+const readFlag = () => {
   try {
-    return window.localStorage.getItem(INSTALLED_KEY) === '1';
+    return window.localStorage.getItem(INSTALLED_KEY);
   } catch {
-    return false;
+    return null;
   }
 };
-const writeInstalledFlag = (installed: boolean) => {
+const readInstalledFlag = () => readFlag() !== null;
+const writeInstalledFlag = (installed: boolean, manual = false) => {
   try {
-    if (installed) window.localStorage.setItem(INSTALLED_KEY, '1');
-    else window.localStorage.removeItem(INSTALLED_KEY);
+    if (installed) {
+      if (manual || readFlag() !== MANUAL) window.localStorage.setItem(INSTALLED_KEY, manual ? MANUAL : AUTO);
+    } else if (readFlag() !== MANUAL) window.localStorage.removeItem(INSTALLED_KEY);
   } catch {
     /* private mode: the flag just lasts for this visit */
   }
@@ -72,8 +77,9 @@ export type InstallMode = 'prompt' | 'ios' | null;
  * - `ios`: show Add to Home Screen instructions.
  * - `null`: already installed / running as the installed app, or the browser can't install.
  * Chrome doesn't fire `beforeinstallprompt` once the app is installed, so the button hides there too.
- * iPhone/iPad Safari cannot detect a Home Screen install, so the instructions carry an
- * "I have added it" button; the answer is remembered in localStorage on this device.
+ * Detection is automatic where the browser allows it. As a fallback, both modes carry an
+ * "I have installed it" button (iPhone/iPad Safari cannot detect a Home Screen install at all);
+ * that answer is remembered in localStorage on this device and is not undone by the browser.
  */
 export function useInstallPrompt() {
   const [, force] = useState(0);
@@ -90,7 +96,8 @@ export function useInstallPrompt() {
 
   let mode: InstallMode = null;
   if (!isStandalone() && !installedThisSession) {
-    if (deferredPrompt) mode = 'prompt';
+    if (readFlag() === MANUAL) mode = null;
+    else if (deferredPrompt) mode = 'prompt';
     else if (isIos() && !readInstalledFlag()) mode = 'ios';
   }
 
@@ -108,10 +115,10 @@ export function useInstallPrompt() {
     notify();
   };
 
-  /** iPhone/iPad: Safari cannot see the Home Screen, so the user confirms it once. */
+  /** Fallback when detection misses an install (always on iPhone/iPad: Safari cannot see the Home Screen). */
   const markInstalled = () => {
     installedThisSession = true;
-    writeInstalledFlag(true);
+    writeInstalledFlag(true, true);
     notify();
   };
 
