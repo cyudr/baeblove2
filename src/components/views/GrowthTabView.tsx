@@ -41,6 +41,7 @@ import { GrowthSummaryTiles, GrowthTileMetric } from '../charts/GrowthSummaryTil
 import { GrowthTrendCard } from '../charts/GrowthTrendCard';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { AskGeminiModal } from '../modals/AskGeminiModal';
+import { TabHeader } from '../common/TabHeader';
 import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
 import type { BabyMeasurement, FetalMeasurement, GrowthRecord, ImmunisationRecord } from '../../types';
 import { GrowthNowStrip } from './growth/GrowthNowStrip';
@@ -609,10 +610,10 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     <div className="space-y-3">
       {/* Compact header; the log tiles under it open the weight, vaccine and visit forms */}
       {isBaby && activeProfile && (
-        <div className="flex items-center gap-2.5 px-1 pt-1">
-          <div className="min-w-0">
-            <h2 className="text-2xl font-bold text-stone-900 dark:text-white">Growth</h2>
-            <p className="text-[0.8125rem] text-stone-500 dark:text-stone-400 break-words">
+        <TabHeader
+          title="Growth"
+          subtitle={
+            <>
               {activeProfile.name}
               {(() => {
                 const age = formatProfileAge(activeProfile);
@@ -620,18 +621,10 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               })()}
               {` · ${getActiveGrowthStandard().short} `}
               {activeProfile.gender === 'boy' ? 'boys' : 'girls'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsAskGeminiOpen(true)}
-            aria-label="Ask Gemini about growth"
-            title="Ask Gemini"
-            className="ml-auto w-11 h-11 rounded-full border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-emerald-700 dark:text-emerald-300 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-          >
-            <Sparkles className="w-4.5 h-4.5" />
-          </button>
-        </div>
+            </>
+          }
+          onAskGemini={() => setIsAskGeminiOpen(true)}
+        />
       )}
 
       {/* Now: next vaccines (baby profiles); the next medicine dose is in Routine */}

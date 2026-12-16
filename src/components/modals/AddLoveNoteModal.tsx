@@ -63,7 +63,7 @@ export const AddLoveNoteModal: React.FC<AddLoveNoteModalProps> = ({
             <span className="text-xl">💌</span>
             <div>
               <h3 className="text-base font-bold text-stone-900 dark:text-white">
-                A Love Letter & Wish for {activeProfile.name}
+                A wish for {activeProfile.name}
               </h3>
               <p className="text-xs text-stone-500 dark:text-stone-400">
                 A keepsake memory for your child to read when they grow up.

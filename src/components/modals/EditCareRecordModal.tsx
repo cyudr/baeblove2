@@ -225,8 +225,8 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
             <div>
               <h3 className="text-base font-bold text-stone-900 dark:text-white">
                 {isGrowth
-                  ? `Edit Growth Record #${growthRecord?.id}`
-                  : `Edit Routine Record #${routineRecord?.id}`}
+                  ? 'Edit weight'
+                  : 'Edit entry'}
               </h3>
               <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                 Changes save directly to Supabase
@@ -479,23 +479,13 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-stone-100 dark:border-stone-800">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSaving}
-              className="px-4 py-2 text-xs font-semibold text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white rounded-xl transition-colors cursor-pointer disabled:opacity-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="px-4 py-2 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white dark:text-stone-900 rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-            >
-              {isSaving ? 'Saving...' : 'Save Changes'}
-            </button>
-          </div>
+          <button
+            type="submit"
+            disabled={isSaving}
+            className="w-full h-12 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-base font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+          >
+            {isSaving ? 'Saving…' : 'Save'}
+          </button>
         </form>
       </div>
     </div>

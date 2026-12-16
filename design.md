@@ -202,9 +202,30 @@ Canonical recipes (light / dark). Copy these instead of inventing variants.
 | **Metric tile** | Card with label (section-label style), value (key-metric style) + unit (`text.muted`), optional fitted badge (amber) and trend/velocity line. Whole tile is a button that opens a detail popup. |
 | **Foldable log card** | Card whose header toggles expand; collapsed shows the last 5 rows (`ui.foldedLogPreviewCount`); rows show date/time, values, caregiver, remark tooltip (`RemarkTooltipCell`), edit/delete. |
 | **Mobile tab bar** | `md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-t`, height `h-16`, each item `min-h-[2.75rem]`, safe-area bottom padding. |
-| **Caregiver chips** | `CaregiverChips`: one-tap preset chips (`ui.caregiverPresets`, e.g. Mum, Dad; several can be on, saved as "Mum & Dad") plus a text box for any other name. Used on every log form except Nursing. |
+| **Caregiver chips** | `CaregiverChips`: one-tap preset chips (`ui.caregiverPresets`, e.g. Mum, Dad; several can be on, saved as "Mum & Dad") plus a text box for any other name. Used on every log form; Nursing offers Mum only. |
 
 Shared building blocks live in `src/components/common/` (`CaregiverChips`, `FeedingMethodSelect`, `StoolSelect`, `DiaperLoadControl`, `RemarkTooltipCell`, `ProfileIcon`, `InstallAppButton`, `PullToRefresh`). Reuse them instead of re-implementing selects.
+
+
+### 5.1 Cross-tab style rules (harmonisation, Dec 2026)
+
+Agreed with the owner in the Dec 2026 harmonisation review (codes H1–H16). New screens follow these.
+
+| Area | Rule |
+| :--- | :--- |
+| **Tab header** (H1) | `TabHeader`: title `text-2xl font-black tracking-tight`, name and age line under it, neutral tool buttons (`TAB_TOOL_BUTTON`, icon in the kind colour, text in stone), Ask Gemini as the round button on the right. |
+| **Log tiles** (H3) | One row of tiles under the status card: `h-[4.5rem] rounded-2xl`, the kind's `DATA_KINDS[kind].solid` colour, icon over the name. Routine: Feed, Diaper, Sleep, Medicine. Nursing: Pump, Latch. Growth: Weight, Vaccine, Visit. Repeat last / Edit last sit under the tiles. |
+| **Log forms** (H5, H6) | Bottom sheet with `bae-overlay` / `bae-panel` / `bae-close`. Title "Log <kind>" in sentence case; the shared kind toggle (`KindToggle` / `RoutineLogToggle`) at the top; Date and Time first, then Caregiver, then values; one full-width Save (`h-12 rounded-2xl`, kind colour); no Cancel (the close x does that). Confirmation dialogs keep Cancel. |
+| **Feed** (owner, Dec 2026) | Milk and meals are one Feed kind with a Milk / Meal / Both switch (`FeedPartSwitch`). The child's feeding stage (Milk only, Milk and meals, Meals only; `src/lib/feedingStage.ts`) decides which parts the Feed tile, form, Records and Rhythms offer. |
+| **Caregivers** (H14) | `CaregiverChips` on every log form; Nursing offers Mum only (never Dad). Record filters use `CaregiverFilter` (Mum, Dad, Mum & Dad, then Others). |
+| **Colours** (H4) | One colour per kind from `DATA_KINDS` (`src/lib/dataKinds.ts`): milk and pump green, latch violet, formula amber, meal orange, diaper blue, sleep indigo, medicine rose, weight teal, vaccine cyan, visit and note neutral. Left and right breast are two greens. |
+| **Names** (H16) | One name per kind everywhere: Feed, Milk, Meal, Diaper, Sleep, Medicine, Pump, Latch, Stash, Weight, Vaccine, Visit, Note. |
+| **Card titles** (H10) | Sentence case, `text-[0.9375rem] font-bold`, no icon. Section labels inside cards: `text-xs font-bold uppercase tracking-wider`. No `font-extrabold` (H15). |
+| **Records and Rhythms** (H7, H11) | One Records card and one Rhythms card per tab, each with the kind toggle; records grouped by day with the day's totals. More than four Rhythms tabs wrap into rows of three (no sideways scrolling). |
+| **Ages** (H2) | Words: "Day 118 · 3 months 26 days", "1 year 3 months", "16 weeks 3 days pregnant" (`formatProfileAge`, `formatAgeWords`). Chart axes may use short ticks (1m, 2m). |
+| **Dates and times** (H8) | British English: "16 December" (year only when not this year), chart days "16/12", 24-hour clock (`src/utils/formatDate.ts`). |
+| **Numbers** (H9) | "47th percentile" (`formatPercentile`); fitted weights two decimals; durations "3 h 5 min"; diaper load "×2"; no shortcuts (avg, rec., L/R, tmr): write the words. |
+| **Empty states** (H12) | "No <things> logged yet. Tap <tile> to add one." naming the tile that exists on that tab. |
 
 ---
 

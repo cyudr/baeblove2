@@ -54,7 +54,7 @@ export const AddMilestoneModal: React.FC<AddMilestoneModalProps> = ({
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-amber-500" />
             <h3 className="text-base font-bold text-stone-900 dark:text-white">
-              Record Custom Milestone
+              Add a milestone
             </h3>
           </div>
           <button

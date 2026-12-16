@@ -306,6 +306,18 @@ export interface DayValue {
 /** Day ranges for the 7 / 14 / 30 day bars, styled like the Milk / Diapers / Gaps span pills. */
 const RANGE_DAYS = [7, 14, 30];
 
+/**
+ * One time window for every Rhythms tab (owner, Dec 2026: tabs should look and behave the same).
+ * The Rhythms card provides it; outside the card each chart keeps its own 7D / 14D / 30D pills.
+ */
+export const RhythmRangeContext = React.createContext<{ days: number; setDays: (d: number) => void } | null>(null);
+
+export function useRhythmDays(): [number, (d: number) => void, boolean] {
+  const shared = React.useContext(RhythmRangeContext);
+  const [own, setOwn] = useState(7);
+  return shared ? [shared.days, shared.setDays, true] : [own, setOwn, false];
+}
+
 export const RangeToggle: React.FC<{ days: number; onChange: (d: number) => void }> = ({ days, onChange }) => (
   <div
     role="group"
@@ -343,16 +355,20 @@ export interface LegendItem {
 export const TrendLayout: React.FC<{
   days: number;
   onDaysChange: (d: number) => void;
+  /** True when the Rhythms card shows the shared time window above the tabs' content. */
+  sharedRange?: boolean;
   title: string;
   summary?: string;
   legend: LegendItem[];
   note?: string;
   children: React.ReactNode;
-}> = ({ days, onDaysChange, title, summary, legend, note, children }) => (
+}> = ({ days, onDaysChange, sharedRange, title, summary, legend, note, children }) => (
   <div className="flex flex-col gap-3 min-w-0">
-    <div className="flex flex-wrap items-center gap-1.5">
-      <RangeToggle days={days} onChange={onDaysChange} />
-    </div>
+    {!sharedRange && (
+      <div className="flex flex-wrap items-center gap-1.5">
+        <RangeToggle days={days} onChange={onDaysChange} />
+      </div>
+    )}
     <div className="space-y-2">
       <div className="flex items-center gap-2 min-w-0">
         <span className="text-xs font-bold text-stone-700 dark:text-stone-200">{`${days}-day ${title.toLowerCase()}`}</span>
@@ -449,7 +465,7 @@ const avgOfLogged = (values: DayValue[]): number | null => {
 const oneDecimal = (n: number) => String(Math.round(n * 10) / 10);
 
 export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
-  const [days, setDays] = useState(7);
+  const [days, setDays, sharedRange] = useRhythmDays();
   const values = useMemo<DayValue[]>(() => {
     const spans = getSleepSpans(sleep);
     return lastDays(days).map((date) => {
@@ -472,6 +488,7 @@ export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
     <TrendLayout
       days={days}
       onDaysChange={setDays}
+      sharedRange={sharedRange}
       title="Sleep"
       summary={`Average ${avg !== null ? `${oneDecimal(avg)} h` : '—'}`}
       legend={[
@@ -498,7 +515,7 @@ export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
 };
 
 export const MealsTrend: React.FC<{ meals: MealRecord[] }> = ({ meals }) => {
-  const [days, setDays] = useState(7);
+  const [days, setDays, sharedRange] = useRhythmDays();
   const dates = useMemo(() => lastDays(days), [days]);
   const values = useMemo<DayValue[]>(
     () =>
@@ -516,6 +533,7 @@ export const MealsTrend: React.FC<{ meals: MealRecord[] }> = ({ meals }) => {
     <TrendLayout
       days={days}
       onDaysChange={setDays}
+      sharedRange={sharedRange}
       title="Meals"
       summary={`Average ${avg !== null ? oneDecimal(avg) : '—'} a day`}
       legend={[
@@ -543,7 +561,7 @@ export const MealsTrend: React.FC<{ meals: MealRecord[] }> = ({ meals }) => {
 
 /** Medicine doses per day; the most given medicine is the solid part of each bar. */
 export const MedicineTrend: React.FC<{ medicine: HealthRecord[] }> = ({ medicine }) => {
-  const [days, setDays] = useState(7);
+  const [days, setDays, sharedRange] = useRhythmDays();
   const dates = useMemo(() => lastDays(days), [days]);
   const doses = useMemo(() => medicine.filter((h) => isMedicineDose(h) && h.date), [medicine]);
   const { values, perMedicine } = useMemo(() => {
@@ -571,6 +589,7 @@ export const MedicineTrend: React.FC<{ medicine: HealthRecord[] }> = ({ medicine
     <TrendLayout
       days={days}
       onDaysChange={setDays}
+      sharedRange={sharedRange}
       title="Medicine"
       summary={`${total} ${total === 1 ? 'dose' : 'doses'}`}
       legend={

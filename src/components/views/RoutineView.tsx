@@ -35,6 +35,7 @@ import {
 } from '../../utils/growthSmoothing';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { AskGeminiModal } from '../modals/AskGeminiModal';
+import { TabHeader } from '../common/TabHeader';
 import { MilkPrepReferenceModal } from '../modals/MilkPrepReferenceModal';
 import { StoolSelect } from '../common/StoolSelect';
 import { DiaperLoadControl } from '../common/DiaperLoadControl';
@@ -1075,29 +1076,19 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* Header: title + Ask Gemini, age line */}
-      <div className="flex items-center gap-2.5 px-1 pt-1">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-2xl font-bold text-stone-900 dark:text-white">Routine</h2>
-            <button
-              type="button"
-              onClick={() => setIsAskGeminiOpen(true)}
-              aria-label="Ask Gemini"
-              className="px-3 h-8 rounded-full border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-xs font-bold text-emerald-900 dark:text-emerald-200 transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>Ask Gemini</span>
-            </button>
-          </div>
-          {activeProfile && (
-            <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+      {/* Header: title, age line, Ask Gemini */}
+      <TabHeader
+        title="Routine"
+        subtitle={
+          activeProfile && (
+            <>
               {activeProfile.name}
               {ageLine && <span className="font-mono"> · {ageLine}</span>}
-            </p>
-          )}
-        </div>
-      </div>
+            </>
+          )
+        }
+        onAskGemini={() => setIsAskGeminiOpen(true)}
+      />
 
       {/* Status: Next feed, Last feed, Last diaper */}
       {(nextFeedRecommendation || routineInsights.recommendedFeedMl !== null || lastDiaperSummary) && (
