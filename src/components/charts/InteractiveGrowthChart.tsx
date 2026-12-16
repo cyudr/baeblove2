@@ -78,6 +78,9 @@ const domainMaxDays = () => getGrowthChartMaxMonths(APP_CONFIG.charts.growthDoma
 
 const interpolateWHOPoint = interpolateWHOPointFromCurve;
 
+/** Browser key: set once the chart's pinch-to-zoom hint has been shown. */
+const GESTURE_HINT_KEY = 'bae_growth_chart_hint_seen_v1';
+
 // Cole (1995) / Argyle (2003) log-age weight Z-score autocorrelation kernel for infants & toddlers:
 // r(t1, t2) = [(t1 + t0) / (t2 + t0)]^k, where t1 <= t2 in months, t0 = 1.0 mo, k = 0.42.
 // Matches Cole TJ, Arch Dis Child 1995;73(1):8-16 empirical infant weight correlations.
@@ -153,6 +156,21 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
   const metric = controlledMetric ?? internalMetric;
   const [showVisits, setShowVisits] = useState<boolean>(true);
   const [showSettings, setShowSettings] = useState<boolean>(false);
+  // "Pinch to zoom" is shown on the first visit only (round 3 review, U19).
+  const [showGestureHint] = useState<boolean>(() => {
+    try {
+      return !window.localStorage.getItem(GESTURE_HINT_KEY);
+    } catch {
+      return true;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(GESTURE_HINT_KEY, '1');
+    } catch {
+      /* private mode: the hint simply shows again */
+    }
+  }, []);
   const [zoomMode, setZoomMode] = useState<GrowthZoomMode>('auto');
   const [customXRange, setCustomXRange] = useState<[number, number] | null>(null);
   // Vertical pinch zoom: Y range in display units (kg/lb or cm/in); null = auto-fit
@@ -1260,7 +1278,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               onClick={() => setShowSettings((prev) => !prev)}
               aria-expanded={showSettings}
               aria-label="Chart settings"
-              title="Chart settings: age unit, growth standard"
+              title="Chart settings: age unit, growth standard, lines shown"
               className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
                 showSettings
                   ? 'bg-stone-100 dark:bg-stone-800 border-stone-300 dark:border-stone-600 text-stone-900 dark:text-white'
@@ -1338,7 +1356,44 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                   className="px-3 py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-stone-100 dark:hover:bg-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <BookOpen className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                  <span>Formula Math</span>
+                  <span>Formulas and sources</span>
+                </button>
+              )}
+            </div>
+<div role="group" aria-label="Chart layers" className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">Show</span>
+              <button
+                type="button"
+                onClick={() => setShowBands((prev) => !prev)}
+                aria-pressed={showBands}
+                title={`Show or hide the ${standard.short} ${standard.innerBandLabel} and 3rd–97th percentile bands`}
+                className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showBands ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'}`}
+              >
+                <Sliders className="w-3.5 h-3.5" />
+                <span>{standard.short} bands</span>
+              </button>
+              {metric === 'weight' && weightProjection && (
+                <button
+                  type="button"
+                  onClick={() => setShowProjection((prev) => !prev)}
+                  aria-pressed={showProjection}
+                  title={`Fitted line (${weightProjection.smoothingFullLabel}) and Cole (1995) conditional WHO LMS projection with ±1 SE zone, ~${weightProjection.slopeGramsPerDay >= 0 ? '+' : ''}${weightProjection.slopeGramsPerDay} g/day expected`}
+                  className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showProjection ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'}`}
+                >
+                  <TrendingUp className="w-3.5 h-3.5" />
+                  <span>Fitted &amp; projection</span>
+                </button>
+              )}
+              {allMetricMeasurements.some((m) => m.pediatricianVisit) && (
+                <button
+                  type="button"
+                  onClick={() => setShowVisits((prev) => !prev)}
+                  aria-pressed={showVisits}
+                  title="Show or hide pediatrician-visit measurements (never used for the fitted line or projection)"
+                  className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showVisits ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'}`}
+                >
+                  <Stethoscope className="w-3.5 h-3.5" />
+                  <span>Visits</span>
                 </button>
               )}
             </div>
@@ -2040,42 +2095,6 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
 
       {/* Layer toggles & compact key */}
       <div className="mt-3 pt-3 border-t border-stone-100 dark:border-stone-800 flex flex-col gap-2.5">
-        <div role="group" aria-label="Chart layers" className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setShowBands((prev) => !prev)}
-            aria-pressed={showBands}
-            title={`Show or hide the ${standard.short} ${standard.innerBandLabel} and 3rd–97th percentile bands`}
-            className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showBands ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'}`}
-          >
-            <Sliders className="w-3.5 h-3.5" />
-            <span>{standard.short} bands</span>
-          </button>
-          {metric === 'weight' && weightProjection && (
-            <button
-              type="button"
-              onClick={() => setShowProjection((prev) => !prev)}
-              aria-pressed={showProjection}
-              title={`Fitted line (${weightProjection.smoothingFullLabel}) and Cole (1995) conditional WHO LMS projection with ±1 SE zone, ~${weightProjection.slopeGramsPerDay >= 0 ? '+' : ''}${weightProjection.slopeGramsPerDay} g/day expected`}
-              className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showProjection ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'}`}
-            >
-              <TrendingUp className="w-3.5 h-3.5" />
-              <span>Fitted &amp; projection</span>
-            </button>
-          )}
-          {allMetricMeasurements.some((m) => m.pediatricianVisit) && (
-            <button
-              type="button"
-              onClick={() => setShowVisits((prev) => !prev)}
-              aria-pressed={showVisits}
-              title="Show or hide pediatrician-visit measurements (never used for the fitted line or projection)"
-              className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showVisits ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'}`}
-            >
-              <Stethoscope className="w-3.5 h-3.5" />
-              <span>Visits</span>
-            </button>
-          )}
-        </div>
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">
           <span className="flex items-center gap-1">
             <span className="text-teal-700 dark:text-teal-400 font-bold leading-none" aria-hidden="true">×</span>
@@ -2103,10 +2122,12 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               Projection ±1 SE
             </span>
           )}
-          <span className="flex items-center gap-1 text-stone-400 dark:text-stone-500">
-            <Info className="w-3 h-3" />
-            Pinch to zoom · tap to inspect
-          </span>
+          {showGestureHint && (
+            <span className="flex items-center gap-1 text-stone-400 dark:text-stone-500">
+              <Info className="w-3 h-3" />
+              Pinch to zoom · tap to inspect
+            </span>
+          )}
         </div>
       </div>
     </div>

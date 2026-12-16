@@ -11,9 +11,9 @@ interface TabHeaderProps {
   geminiLabel?: string;
 }
 
-/** Neutral tool button for tab headers (Schedule, Freshness): icon in the kind colour, text in stone. */
+/** Neutral tool button for tab headers (Schedule, Freshness): icon in the kind colour, text in stone. On phones show the icon only (label in aria-label/title) so the name and age stay on one line. */
 export const TAB_TOOL_BUTTON =
-  'h-11 px-3 rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800 flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer';
+  'h-11 min-w-11 px-3 rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800 flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer';
 
 /**
  * One header for the logging tabs (harmonisation H1): black title, name and age under it,

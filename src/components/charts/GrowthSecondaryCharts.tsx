@@ -2820,12 +2820,10 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
           <>
             <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
               <div className="flex items-center gap-1.5 min-w-0 truncate">
-                <span className="font-bold text-stone-900 dark:text-white shrink-0">Latest:</span>
-                <span className="font-mono tabular-nums font-bold text-stone-900 dark:text-white shrink-0">
-                  {latest.tempC.toFixed(1)}°C
-                </span>
-                <span className="text-[0.625rem] font-mono text-stone-400 dark:text-stone-500 shrink-0">
-                  ({latest.fahrenheit.toFixed(1)}°F)
+                {/* The card title already shows the latest °C (round 3 review, U16). */}
+                <span className="font-bold text-stone-900 dark:text-white shrink-0">Latest reading</span>
+                <span className="text-[0.625rem] font-mono text-stone-500 dark:text-stone-400 shrink-0">
+                  {latest.fahrenheit.toFixed(1)}°F
                 </span>
               </div>
               <span className="hidden sm:inline text-[0.625rem] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">

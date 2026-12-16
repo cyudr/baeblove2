@@ -274,47 +274,44 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
               ? 'No medicine doses logged yet. Tap Log a dose on the Medicine card.'
             : 'Nothing logged yet. Tap Feed, Diaper or Sleep to add an entry.';
 
-  const renderValue = (it: RecordItem) => {
+  /** The main amount, shown on the title line (round 3 review, U15). */
+  const renderAmount = (it: RecordItem) => {
+    const cls = 'font-mono text-sm font-bold text-stone-900 dark:text-white whitespace-nowrap';
     if (it.kind === 'sleep') {
-      return (
-        <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">
-          {it.minutes !== null && it.minutes > 0 ? formatSleepMinutes(it.minutes) : '–'}
-        </span>
-      );
+      return <span className={cls}>{it.minutes !== null && it.minutes > 0 ? formatSleepMinutes(it.minutes) : '–'}</span>;
     }
     if (it.kind === 'medicine') {
       const dose = formatDose(it.row);
-      return dose ? <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">{dose}</span> : null;
+      return dose ? <span className={cls}>{dose}</span> : null;
     }
     if (it.kind === 'meal') {
       return it.row.amount ? (
-        <span className="text-xs font-semibold text-stone-700 dark:text-stone-200">{it.row.amount}</span>
+        <span className="text-xs font-semibold text-stone-700 dark:text-stone-200 whitespace-nowrap">{it.row.amount}</span>
       ) : null;
     }
+    const totalMl = (it.row.emb_mL ?? 0) + (it.row.formula_mL ?? 0);
+    return totalMl > 0 ? <span className={cls}>{totalMl} mL</span> : null;
+  };
+
+  /** Milk split and diaper tags, on a full-width line under the detail. */
+  const renderExtras = (it: RecordItem) => {
+    if (it.kind !== 'routine') return null;
     const row = it.row;
     const ebm = row.emb_mL ?? 0;
     const formula = row.formula_mL ?? 0;
-    const totalMl = ebm + formula;
+    const milk = ebm > 0 && formula > 0 ? `EBM ${ebm} + formula ${formula}` : ebm > 0 ? 'EBM' : formula > 0 ? 'Formula' : '';
+    if (!milk && !row.diaper && !row.stool) return null;
     return (
-      <>
-        {totalMl > 0 && <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">{totalMl} mL</span>}
-        {totalMl > 0 && (
-          <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">
-            {[ebm > 0 ? `EBM ${ebm}` : null, formula > 0 ? `Formula ${formula}` : null].filter(Boolean).join(' · ')}
+      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[0.6875rem]">
+        {milk && <span className="font-mono text-stone-500 dark:text-stone-400">{milk}</span>}
+        {row.diaper && <span className={`font-semibold ${getDiaperBadgeClass(row.diaper)}`}>{row.diaper}</span>}
+        {row['diaper load'] !== null && row['diaper load'] > 1 && (
+          <span className={`font-mono font-bold ${getDiaperLoadBadgeClass(row['diaper load'])}`}>
+            {formatDiaperLoadText(row['diaper load'])}
           </span>
         )}
-        {(row.diaper || row.stool) && (
-          <span className="inline-flex items-center gap-1 text-[0.6875rem]">
-            {row.diaper && <span className={`font-semibold ${getDiaperBadgeClass(row.diaper)}`}>{row.diaper}</span>}
-            {row['diaper load'] !== null && row['diaper load'] > 1 && (
-              <span className={`font-mono font-bold ${getDiaperLoadBadgeClass(row['diaper load'])}`}>
-                {formatDiaperLoadText(row['diaper load'])}
-              </span>
-            )}
-            {row.stool && <span className={`font-bold ${getStoolBadgeClass(row.stool)}`}>{formatStoolWord(row.stool)}</span>}
-          </span>
-        )}
-      </>
+        {row.stool && <span className={`font-bold ${getStoolBadgeClass(row.stool)}`}>{formatStoolWord(row.stool)}</span>}
+      </span>
     );
   };
 
@@ -425,15 +422,18 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
                           <Icon className={`w-4 h-4 ${style.text}`} />
                         </span>
                         <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-                          <span className="text-[0.8125rem] font-semibold text-stone-900 dark:text-white truncate">{d.title}</span>
+                          <span className="flex items-baseline justify-between gap-2 min-w-0">
+                            <span className="text-[0.8125rem] font-semibold text-stone-900 dark:text-white truncate">{d.title}</span>
+                            {renderAmount(it)}
+                          </span>
                           {(d.detail || it.row.remark) && (
                             <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
                               {d.detail && <span className="min-w-0">{d.detail}</span>}
                               {it.row.remark && <RemarkTooltipCell remark={it.row.remark} />}
                             </span>
                           )}
+                          {renderExtras(it)}
                         </div>
-                        <div className="flex flex-col items-end gap-0.5 shrink-0 text-right">{renderValue(it)}</div>
                         <div className="flex items-center shrink-0 -mr-1.5">
                           <button
                             type="button"

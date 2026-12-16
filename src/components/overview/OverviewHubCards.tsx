@@ -1,3 +1,4 @@
+import { whenText } from '../../data/stageGuidance';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useFeedingStage } from '../../lib/feedingStage';
 import { Baby, Moon, HeartPulse, Sparkles, BellRing, ChevronRight, Utensils } from 'lucide-react';
@@ -117,9 +118,12 @@ export const OverviewHubCards: React.FC<OverviewHubCardsProps> = ({ bucket, isTo
         {bucket.totalDiapers > 0 ? (
           <>
             <Big>
-              {bucket.wetDiapers + bucket.mixedDiapers} wet · {bucket.dirtyDiapers + bucket.mixedDiapers} dirty
+              {bucket.totalDiapers} {bucket.totalDiapers === 1 ? 'change' : 'changes'}
             </Big>
-            <Sub>{isTodayBucket ? 'Today' : 'That day'}: {bucket.totalDiapers} {bucket.totalDiapers === 1 ? 'change' : 'changes'}</Sub>
+            <Sub>
+              {bucket.wetDiapers + bucket.mixedDiapers} wet · {bucket.dirtyDiapers + bucket.mixedDiapers} dirty{' '}
+              {isTodayBucket ? 'today' : 'that day'}
+            </Sub>
           </>
         ) : (
           <Sub>No diapers logged {isTodayBucket ? 'today' : 'that day'}.</Sub>
@@ -203,11 +207,7 @@ export const OverviewHubCards: React.FC<OverviewHubCardsProps> = ({ bucket, isTo
         {touchpoint && touchpointInDays !== null && (
           <Sub>
             {touchpoint.label}{' '}
-            {touchpointInDays <= 0
-              ? 'is due now'
-              : touchpointInDays < 14
-                ? `in ${touchpointInDays} ${touchpointInDays === 1 ? 'day' : 'days'}`
-                : `in about ${Math.round(touchpointInDays / 7)} weeks`}
+            {whenText(touchpointInDays)}
           </Sub>
         )}
       </HubCard>

@@ -85,6 +85,7 @@ import {
   computeExactAgeFromBirth,
   getLocalTodayDateStr as getCurrentDateStr,
   getLocalNowTimeStr as getCurrentTimeStr,
+  formatAgeFromBirthDate,
 } from '../../utils/ageCalculator';
 import { formatDateWords } from '../../utils/formatDate';
 
@@ -1964,7 +1965,7 @@ export const BreastfeedingView: React.FC = () => {
               className={TAB_TOOL_BUTTON}
             >
               <SlidersHorizontal className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-              <span>Schedule</span>
+              <span className="hidden sm:inline">Schedule</span>
             </button>
             <button
               type="button"
@@ -1974,7 +1975,7 @@ export const BreastfeedingView: React.FC = () => {
               className={TAB_TOOL_BUTTON}
             >
               <Beaker className="w-4 h-4 text-sky-700 dark:text-sky-400" />
-              <span>Freshness</span>
+              <span className="hidden sm:inline">Freshness</span>
             </button>
           </>
         }
@@ -2124,7 +2125,7 @@ export const BreastfeedingView: React.FC = () => {
 
       {/* Quick log: Pump / Latch tiles open the log sheet (kept above the live timer) */}
       <div className="space-y-1.5">
-        <div className="grid grid-cols-2 gap-2">
+        <div data-log-tiles className="grid grid-cols-2 gap-2">
           {/* Same log tiles as Routine: kind colour, icon over the name (harmonisation H3) */}
           {(['pump', 'latch'] as const).map((kind) => {
             const style = DATA_KINDS[kind];
@@ -3829,34 +3830,61 @@ export const BreastfeedingView: React.FC = () => {
               <ul className="divide-y divide-stone-100 dark:divide-stone-800 border-t border-stone-100 dark:border-stone-800">
                 {(isSessionTableExpanded ? nursingRecords : nursingRecords.slice(0, foldedLogLimit)).map((rec, idx, shown) => {
                   const startsDay = idx === 0 || shown[idx - 1].date !== rec.date;
-                  const dayHeader = startsDay && (
-                    <li className="px-4 pt-3 pb-1.5 bg-stone-50 dark:bg-stone-800/40 text-xs font-bold text-stone-700 dark:text-stone-200">
-                      {formatDayLabel(rec.date)}
-                    </li>
-                  );
+                  // Same day heading as Routine and Growth records: day, age, totals (round 3 review, U15).
+                  const dayHeader = startsDay && (() => {
+                    const daySessions = nursingRecords.filter((r) => r.date === rec.date && r.type !== 'stash');
+                    let pumpMl = 0;
+                    let pumps = 0;
+                    let latches = 0;
+                    for (const r of daySessions) {
+                      if (r.type === 'stash') continue;
+                      if (r.s.sessionType === 'latch') latches += 1;
+                      else {
+                        pumps += 1;
+                        pumpMl += r.s.volumeMl ?? 0;
+                      }
+                    }
+                    const totals = [
+                      pumps ? `${pumpMl} mL pumped (${pumps})` : null,
+                      latches ? `${latches} ${latches === 1 ? 'latch' : 'latches'}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ');
+                    const age =
+                      activeProfile?.type === 'baby' ? formatAgeFromBirthDate(activeProfile.dateOfEvent, rec.date) : null;
+                    return (
+                      <li className="px-4 py-2 bg-stone-50/80 dark:bg-stone-800/50 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                        <span className="flex items-baseline gap-1.5 min-w-0">
+                          <span className="text-xs font-bold text-stone-900 dark:text-white">{formatDayLabel(rec.date)}</span>
+                          {age && <span className="text-[0.6875rem] font-semibold text-emerald-800 dark:text-emerald-300">{age}</span>}
+                        </span>
+                        {totals && <span className="text-[0.6875rem] font-mono text-stone-600 dark:text-stone-300">{totals}</span>}
+                      </li>
+                    );
+                  })();
                   if (rec.type === 'stash') {
                     const e = rec.e;
                     return (
                       <React.Fragment key={rec.key}>
                         {dayHeader}
-                        <li className="px-4 py-3 flex items-start gap-3">
+                        <li className="px-4 py-2.5 flex items-center gap-3">
+                          <span className="w-11 shrink-0 font-mono text-[0.8125rem] font-bold tabular-nums text-stone-900 dark:text-white">
+                            {e.time || '–'}
+                          </span>
                           <RecordKindTile kind="stash" />
                           <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-                            <div className="flex flex-wrap items-baseline gap-x-1.5">
-                              <span className="font-mono text-[0.8125rem] font-bold text-stone-900 dark:text-white">{e.time || '—'}</span>
-                              <span className={`text-[0.6875rem] font-semibold ${e.kind === 'discarded' ? 'text-rose-700 dark:text-rose-300' : DATA_KINDS.stash.text}`}>
+                            <span className="flex items-baseline justify-between gap-2 min-w-0">
+                              <span className={`text-[0.8125rem] font-semibold truncate ${e.kind === 'discarded' ? 'text-rose-700 dark:text-rose-300' : 'text-stone-900 dark:text-white'}`}>
                                 {e.title}
                               </span>
-                            </div>
+                              <span className="font-mono text-sm font-bold text-stone-900 dark:text-white whitespace-nowrap">
+                                {e.kind === 'stored' ? `${e.item.initialVolumeMl} mL` : e.item.status === 'available' || e.item.status === 'thawing' ? `${e.item.remainingVolumeMl} mL left` : ''}
+                              </span>
+                            </span>
                             <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
                               <span className="min-w-0 break-words">{[e.loggedBy || null, e.detail].filter(Boolean).join(' · ')}</span>
                               {e.kind === 'stored' && e.item.notes && <RemarkTooltipCell remark={e.item.notes} label="Notes" />}
                             </div>
-                          </div>
-                          <div className="flex flex-col items-end gap-0.5 shrink-0 text-right">
-                            <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">
-                              {e.kind === 'stored' ? `${e.item.initialVolumeMl} mL` : e.item.status === 'available' || e.item.status === 'thawing' ? `${e.item.remainingVolumeMl} mL left` : ''}
-                            </span>
                           </div>
                           <div className="flex items-center shrink-0 -mr-1.5">
                             <button
@@ -3885,7 +3913,6 @@ export const BreastfeedingView: React.FC = () => {
                   const isLatch = s.sessionType === 'latch';
                   const isHand = !isLatch && s.method === 'hand';
                   const typeLabel = isLatch ? 'Latch' : isHand ? 'Hand' : 'Pump';
-                  const typeClass = isLatch ? DATA_KINDS.latch.text : DATA_KINDS.pump.text;
                   const durationLabel = formatSessionDuration(s.durationMin, s.durationSec, true);
                   const mainValue = isLatch
                     ? durationLabel
@@ -3916,24 +3943,22 @@ export const BreastfeedingView: React.FC = () => {
                   return (
                     <React.Fragment key={s.id}>
                     {dayHeader}
-                    <li className="px-4 py-3 flex items-start gap-3">
+                    <li className="px-4 py-2.5 flex items-center gap-3">
+                      <span className="w-11 shrink-0 font-mono text-[0.8125rem] font-bold tabular-nums text-stone-900 dark:text-white">
+                        {s.time ? s.time.slice(0, 5) : '–'}
+                      </span>
                       <RecordKindTile kind={isLatch ? 'latch' : 'pump'} />
                       <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-                        <div className="flex flex-wrap items-baseline gap-x-1.5">
-                          <span className="font-mono text-[0.8125rem] font-bold text-stone-900 dark:text-white">
-                            {s.time ? s.time.slice(0, 5) : '—'}
-                          </span>
-                          <span className={`text-[0.6875rem] font-semibold ${typeClass}`}>{typeLabel}</span>
-                        </div>
+                        <span className="flex items-baseline justify-between gap-2 min-w-0">
+                          <span className="text-[0.8125rem] font-semibold text-stone-900 dark:text-white truncate">{typeLabel}</span>
+                          <span className="font-mono text-sm font-bold text-stone-900 dark:text-white whitespace-nowrap">{mainValue}</span>
+                        </span>
                         <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
                           <span className="truncate">
                             {[s.loggedBy || null, ...detail].filter(Boolean).join(' · ') || 'Session'}
                           </span>
                           {s.notes && <RemarkTooltipCell remark={s.notes} label="Notes" />}
                         </div>
-                      </div>
-                      <div className="flex flex-col items-end gap-0.5 shrink-0 text-right">
-                        <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">{mainValue}</span>
                         {split && <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">{split}</span>}
                       </div>
                       <div className="flex items-center shrink-0 -mr-1.5">

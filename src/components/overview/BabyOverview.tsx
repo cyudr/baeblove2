@@ -286,6 +286,15 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
       .filter(Boolean)
       .sort()
       .pop() ?? null;
+  // What the last feed was, shown under its time (round 3 review, U7).
+  const lastFeedDetail = (() => {
+    const bottle = [...bucket.feedEntries].filter((f) => f.time).sort((x, y) => x.time.localeCompare(y.time)).pop();
+    const latch = [...bucket.breastfeedEntries].filter((f) => f.time).sort((x, y) => x.time.localeCompare(y.time)).pop();
+    if (latch && (!bottle || latch.time > bottle.time)) return `Breastfeed, ${latch.durationMin} min`;
+    if (!bottle) return '';
+    const kind = bottle.ebmMl > 0 && bottle.formulaMl > 0 ? 'Bottle' : bottle.formulaMl > 0 ? 'Formula' : 'EBM';
+    return `${kind}, ${bottle.totalMl} mL`;
+  })();
 
   const sparkPoints = (() => {
     if (p.weightPoints.length === 0) return [];
@@ -338,38 +347,28 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           </div>
         </div>
 
-        <div className="flex items-stretch gap-2">
-          <button
-            type="button"
-            onClick={p.onOpenNextFeed}
-            className="flex-1 min-w-0 rounded-2xl bg-white/10 hover:bg-white/15 transition-colors p-3.5 flex items-center gap-3 text-left cursor-pointer"
-          >
-            <Timer className="w-5 h-5 text-emerald-300 shrink-0" aria-hidden="true" />
-            {p.nextFeed && nextFeedStatus ? (
-              <div className="min-w-0">
-                <div className="text-xs text-emerald-200">Next feed</div>
-                <div className="text-base font-bold">
-                  {nextFeedStatus}{' '}
-                  <span className="text-xs font-medium font-mono tabular-nums text-emerald-200">
-                    ~{p.nextFeed.recommendedTime}
-                    {p.nextFeed.recommendedMl ? ` · ${p.nextFeed.recommendedMl} mL` : ''}
-                  </span>
-                </div>
+        {/* One tap logs the feed (round 3 review, U6); the Feed tile below does the same. */}
+        <button
+          type="button"
+          onClick={() => startQuickLog('feed', p.onNavigateTab)}
+          className="w-full min-w-0 rounded-2xl bg-white/10 hover:bg-white/15 transition-colors p-3.5 flex items-center gap-3 text-left cursor-pointer"
+          aria-label={p.nextFeed && nextFeedStatus ? `Next feed ${nextFeedStatus}. Log a feed` : 'Log a feed'}
+        >
+          <Timer className="w-5 h-5 text-emerald-300 shrink-0" aria-hidden="true" />
+          {p.nextFeed && nextFeedStatus ? (
+            <div className="min-w-0">
+              <div className="text-xs text-emerald-200">Next feed · tap to log it</div>
+              <div className="text-base font-bold">{nextFeedStatus.charAt(0).toUpperCase() + nextFeedStatus.slice(1)}</div>
+              <div className="text-xs font-medium font-mono tabular-nums text-emerald-200">
+                around {p.nextFeed.recommendedTime}
+                {p.nextFeed.recommendedMl ? ` · ${p.nextFeed.recommendedMl} mL` : ''}
               </div>
-            ) : (
-              <div className="text-sm text-emerald-100">Log a feed to see when the next one is due</div>
-            )}
-            <ChevronRight className="w-4 h-4 ml-auto text-emerald-300 shrink-0" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => startQuickLog('feed', p.onNavigateTab)}
-            className="shrink-0 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-emerald-950 px-3.5 flex flex-col items-center justify-center gap-0.5 text-xs font-bold cursor-pointer"
-          >
-            <Plus className="w-5 h-5" aria-hidden="true" />
-            Log it now
-          </button>
-        </div>
+            </div>
+          ) : (
+            <div className="text-sm text-emerald-100">Log a feed to see when the next one is due</div>
+          )}
+          <Plus className="w-5 h-5 ml-auto text-emerald-300 shrink-0" aria-hidden="true" />
+        </button>
 
         {p.onOpenHistory && (
           <button
@@ -418,7 +417,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
               </div>
               <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                 {hasTarget
-                  ? `of ${p.targetMl} mL${p.targetProgressPct !== null ? ` · ${p.targetProgressPct}%` : ''}`
+                  ? `of ${p.targetMl} mL${gapMl !== null && gapMl > 0 ? ` · ${gapMl} to go` : ' · target reached'}`
                   : `Target from Day ${p.targetStartsDay}`}
               </div>
             </div>
@@ -428,15 +427,15 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                 {lastFeedTime ?? '–'}
               </div>
               <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                {gapMl !== null && gapMl > 0 ? `${gapMl} mL to go` : hasTarget ? 'Target reached' : ''}
+                {lastFeedDetail}
               </div>
             </div>
             <div className="min-w-0">
               <div className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">
-                {bucket.breastfeedCount > 0 ? 'Breastfeeds' : 'EBM · Formula'}
+                {bucket.breastfeedCount > 0 ? 'Breastfeeds' : 'EBM + formula'}
               </div>
               <div className="text-xl font-black font-mono tabular-nums text-stone-900 dark:text-white leading-tight">
-                {bucket.breastfeedCount > 0 ? bucket.breastfeedCount : `${bucket.ebmMl}·${bucket.formulaMl}`}
+                {bucket.breastfeedCount > 0 ? bucket.breastfeedCount : `${bucket.ebmMl} + ${bucket.formulaMl}`}
               </div>
               <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                 {bucket.breastfeedCount > 0 ? `${bucket.breastfeedMin} min, not in mL` : 'mL'}

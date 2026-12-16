@@ -693,9 +693,6 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
           <div className={metric === 'volume' ? 'min-w-0 flex flex-col gap-3' : 'hidden'}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-3 text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                <span className="font-bold text-stone-800 dark:text-stone-200 text-xs">
-                  Pumped volume (mL)
-                </span>
                 <span className="inline-flex items-center gap-1">
                   <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block" />
                   Pump

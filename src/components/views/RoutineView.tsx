@@ -1268,7 +1268,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
       {/* Quick log: Milk / Meal / Diaper open the log sheet; Sleep starts the timer; Medicine opens the dose form */}
       <div className="space-y-1.5">
-        <div className={`grid gap-2 ${quickLogKinds.length >= 5 ? 'grid-cols-5' : quickLogKinds.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+        <div data-log-tiles className={`grid gap-2 ${quickLogKinds.length >= 5 ? 'grid-cols-5' : quickLogKinds.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
           {quickLogKinds.map((kind) => {
             const style = DATA_KINDS[kind];
             const Icon = kind === 'feed' && !feeding.milk ? DATA_KINDS.meal.icon : style.icon;

@@ -246,7 +246,7 @@ export const SleepCard: React.FC = () => {
         <button
           type="button"
           onClick={openPast}
-          className="min-h-9 px-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300 flex items-center gap-1 cursor-pointer"
+          className="min-h-9 px-3 rounded-full text-xs font-bold text-white bg-indigo-700 hover:bg-indigo-800 flex items-center gap-1 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           Log a past sleep
