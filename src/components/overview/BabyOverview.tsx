@@ -10,7 +10,7 @@ import { OverviewHubCards } from './OverviewHubCards';
 import { OverviewToday } from './OverviewToday';
 import { timelineDotScale } from '../../utils/timelineScale';
 import { useElementWidth } from '../../hooks/useElementWidth';
-import { formatDateWords } from '../../utils/formatDate';
+import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
 
 /**
  * Baby Overview ("Today at a glance").
@@ -506,7 +506,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                 </div>
                 <div className="text-xs text-stone-500 dark:text-stone-400">
                   {p.weightIsFromBirth ? 'Birth weight' : 'Weighed'}
-                  {p.weightDate ? ` ${formatDateWords(p.weightDate)}` : ''}
+                  {p.weightDate ? ` ${formatRecentDate(p.weightDate).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())}` : ''}
                   {p.fittedWeightKg !== null && !p.weightIsFromBirth && (
                     <>
                       {' · '}
@@ -541,7 +541,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                 {UnitConverter.formatLength(p.lengthCm, p.unitSystem)}
               </span>
               {p.lengthPercentile !== null && <span>{ordinal(p.lengthPercentile)} percentile</span>}
-              <span className="ml-auto font-mono tabular-nums">{p.lengthIsFromBirth ? 'Birth' : formatDateWords(p.lengthDate)}</span>
+              <span className="ml-auto font-mono tabular-nums">{p.lengthIsFromBirth ? 'Birth' : formatRecentDate(p.lengthDate)}</span>
             </button>
           )}
         </section>

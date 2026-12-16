@@ -36,3 +36,19 @@ export function formatChartDay(ymd: string | null | undefined): string {
 export function formatClock(d: Date): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+const localYmd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/**
+ * For lines that report when something last happened (last feed, last diaper, last weigh-in):
+ * "Today", "Yesterday", otherwise the date as formatDateWords writes it. Uses the device's local
+ * calendar date, so "Yesterday" starts right after local midnight.
+ */
+export function formatRecentDate(ymd: string | null | undefined, now: Date = new Date()): string {
+  if (!ymd) return '';
+  const day = ymd.slice(0, 10);
+  if (day === localYmd(now)) return 'Today';
+  const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12);
+  if (day === localYmd(y)) return 'Yesterday';
+  return formatDateWords(day);
+}

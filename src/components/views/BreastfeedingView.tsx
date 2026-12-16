@@ -91,7 +91,7 @@ import {
 } from '../../utils/ageCalculator';
 import { deleteWithUndo, useIsPendingDelete } from '../../lib/undoStore';
 import { TimeShortcuts } from '../common/TimeShortcuts';
-import { formatDateWords } from '../../utils/formatDate';
+import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
 
 /** Short chime + vibration for power pump step changes (silent if the browser blocks audio). */
 function playStepChime(soft = false) {
@@ -807,7 +807,7 @@ export const BreastfeedingView: React.FC = () => {
       timeLabel:
         latestLatch.date === todayStr
           ? latestLatch.time
-          : `${formatDateWords(latestLatch.date)} ${latestLatch.time}`,
+          : `${formatRecentDate(latestLatch.date)} ${latestLatch.time}`,
       durationLabel: formatSessionDuration(latestLatch.durationMin, latestLatch.durationSec),
       sideLabel: formatSideLabel(latestLatch.side),
       nextSide,
@@ -2100,7 +2100,7 @@ export const BreastfeedingView: React.FC = () => {
                 <div className="text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                   {latestExpression.date === todayStr
                     ? latestExpression.time
-                    : `${formatDateWords(latestExpression.date)} ${latestExpression.time}`}
+                    : `${formatRecentDate(latestExpression.date)} ${latestExpression.time}`}
                 </div>
                 <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums truncate">
                   {latestExpression.volumeMl ? `${latestExpression.volumeMl} mL` : `${latestExpression.durationMin}m`}{' '}

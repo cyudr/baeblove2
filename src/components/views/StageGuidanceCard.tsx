@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Activity, Blocks, CalendarCheck, ChevronDown, ExternalLink, Moon, ShieldCheck, Smile, Utensils, type LucideIcon } from 'lucide-react';
+import { formatRecentDate } from '../../utils/formatDate';
 import {
   GUIDANCE_SOURCES,
   getSingaporeGuidance,
@@ -130,7 +131,12 @@ export const StageGuidanceCard: React.FC<StageGuidanceCardProps> = ({ ageDays, h
                     </button>
                     <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                       {checkupLog.lastVisitDate
-                        ? `Last visit logged on ${new Date(`${checkupLog.lastVisitDate}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. `
+                        ? (() => {
+                            const day = formatRecentDate(checkupLog.lastVisitDate);
+                            return day === 'Today' || day === 'Yesterday'
+                              ? `Last visit logged ${day.toLowerCase()}. `
+                              : `Last visit logged on ${new Date(`${checkupLog.lastVisitDate}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. `;
+                          })()
                         : 'No doctor visit logged yet. '}
                       One entry saves the visit with weight, length and head size.
                     </span>
