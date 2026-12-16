@@ -519,7 +519,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     setGrowthRemark(latestGrowthRecord.remark ?? '');
     setGrowthError(null);
     setRetrieveNotice(
-      `Loaded values from last entry (${getGrowthRecordDate(latestGrowthRecord)}) as a new log.`
+      `Filled in from the last entry (${formatDayLabel(getGrowthRecordDate(latestGrowthRecord) ?? '')}). Check the date, then save.`
     );
   };
 

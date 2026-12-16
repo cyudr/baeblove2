@@ -87,6 +87,7 @@ import {
   computeExactAgeFromBirth,
 } from '../../utils/ageCalculator';
 import { formatDateWords } from '../../utils/formatDate';
+import { formatDayLabel } from '../../utils/dayLabel';
 
 const DIAPER_PRESETS = APP_CONFIG.diaper.presets;
 
@@ -708,13 +709,14 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setStool(normalizeStoolValue(latestRoutineRecord.stool));
     setRoutineRemark(latestRoutineRecord.remark ?? '');
     setRoutineError(null);
+    const lastDate = getRoutineRecordDate(latestRoutineRecord);
     const whenLabel = [
-      getRoutineRecordDate(latestRoutineRecord),
+      lastDate ? formatDayLabel(lastDate) : '',
       latestRoutineRecord.time ? latestRoutineRecord.time.slice(0, 5) : '',
     ]
       .filter(Boolean)
       .join(' ');
-    setRetrieveNotice(`Loaded values from last entry (${whenLabel}) as a new log.`);
+    setRetrieveNotice(`Filled in from the last entry (${whenLabel}). Check the time, then save.`);
   };
 
   const applyEditRoutine = (row: RoutineRecord) => {

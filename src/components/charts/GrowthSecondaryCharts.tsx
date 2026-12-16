@@ -964,12 +964,6 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
               {hoveredPoint.percentile !== null && hoveredPoint.zScore !== null ? (
                 <>
                   <span className="shrink-0">{formatPercentile(hoveredPoint.percentile)}</span>
-                  <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">
-                    |
-                  </span>
-                  <span className="shrink-0">
-                    Z-score: {hoveredPoint.zScore > 0 ? `+${hoveredPoint.zScore}` : hoveredPoint.zScore}
-                  </span>
                 </>
               ) : (
                 <span className="truncate font-sans text-stone-500 dark:text-stone-400">
@@ -1073,12 +1067,6 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
               <span className="truncate">Date: {formatDateWords(latest.date)}</span>
               {latest.zScore !== null && (
                 <>
-                  <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">
-                    |
-                  </span>
-                  <span className="shrink-0">
-                    Z-score: {latest.zScore > 0 ? `+${latest.zScore}` : latest.zScore}
-                  </span>
                 </>
               )}
             </div>
@@ -1973,12 +1961,6 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
               <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">
                 |
               </span>
-              <span className="shrink-0">
-                Z: {hoveredPoint.zScore > 0 ? `+${hoveredPoint.zScore}` : hoveredPoint.zScore}
-              </span>
-              <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">
-                |
-              </span>
               <span className="truncate">
                 {UnitConverter.formatKgValue(hoveredPoint.weightKg)} kg · {hoveredPoint.lengthCm.toFixed(1)} cm
               </span>
@@ -2061,12 +2043,6 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
 
             <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
               <span className="truncate">Date: {formatDateWords(latest.date)}</span>
-              <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">
-                |
-              </span>
-              <span className="shrink-0">
-                Z-score: {latest.zScore > 0 ? `+${latest.zScore}` : latest.zScore}
-              </span>
             </div>
           </>
         ) : (

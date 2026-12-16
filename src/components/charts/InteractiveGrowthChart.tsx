@@ -1456,9 +1456,6 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                     <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
                       {weightProjection.smoothingBadgeLabel}: {metric === 'weight' ? UnitConverter.formatFittedWeight(hoveredMovingAvg.val, unitSystem) : displayValue(hoveredMovingAvg.val)} ({hoveredMovingAvg.percentile}%)
                     </span>
-                    <span className="text-[0.625rem] font-mono tabular-nums text-amber-800/80 dark:text-amber-300/80 shrink-0 whitespace-nowrap">
-                      Z: {hoveredMovingAvg.zScore > 0 ? `+${hoveredMovingAvg.zScore}` : hoveredMovingAvg.zScore}
-                    </span>
                   </>
                 ) : (
                   <span className="text-[0.625rem] text-stone-500 dark:text-stone-400 truncate">
@@ -1468,14 +1465,10 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               </div>
             )}
 
-            {/* Row 4: Percentile & Z-score */}
+            {/* Row 4: Percentile */}
             <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
               <span className="shrink-0">
                 {formatPercentile(hoveredPoint.percentile)}
-              </span>
-              <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">|</span>
-              <span className="shrink-0">
-                Z-score: {hoveredPoint.zScore > 0 ? `+${hoveredPoint.zScore}` : hoveredPoint.zScore}
               </span>
             </div>
           </>
@@ -1540,9 +1533,6 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                     <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
                       {weightProjection.smoothingBadgeLabel}: {metric === 'weight' ? UnitConverter.formatFittedWeight(scrubberState.movingAverage.val, unitSystem) : displayValue(scrubberState.movingAverage.val)} ({scrubberState.movingAverage.percentile}%)
                     </span>
-                    <span className="text-[0.625rem] font-mono tabular-nums text-amber-800/80 dark:text-amber-300/80 shrink-0 whitespace-nowrap">
-                      Z: {scrubberState.movingAverage.zScore > 0 ? `+${scrubberState.movingAverage.zScore}` : scrubberState.movingAverage.zScore}
-                    </span>
                   </>
                 ) : scrubberState.projected ? (
                   <>
@@ -1606,20 +1596,13 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                 </span>
                 <span className="text-[0.625rem] font-mono tabular-nums text-amber-800/80 dark:text-amber-300/80 shrink-0 whitespace-nowrap">
                   {formatPercentile(latestFittedMeta.percentile)}
-                  {latestFittedMeta.zScore !== undefined
-                    ? ` · Z: ${latestFittedMeta.zScore > 0 ? `+${latestFittedMeta.zScore}` : latestFittedMeta.zScore}`
-                    : ''}
                 </span>
               </div>
             )}
 
-            {/* Row 4: Date & Z-score */}
+            {/* Row 4: Date */}
             <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
               <span className="truncate">Date: {formatDateWords(latest.date)}</span>
-              <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">|</span>
-              <span className="shrink-0">
-                Z-score: {latest.zScore > 0 ? `+${latest.zScore}` : latest.zScore}
-              </span>
             </div>
           </>
         ) : (

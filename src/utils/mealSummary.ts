@@ -4,9 +4,14 @@ import type { MealRecord } from '../types';
 /** Case- and space-insensitive key for a food name. */
 export const foodKey = (food: string | null | undefined) => (food ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 
+/** Words that mean "no reaction" (compared ignoring case and spaces). */
+const NO_REACTION_WORDS = new Set([APP_CONFIG.meals.noReaction, 'none', 'no', 'nil', 'no reaction', '-'].map(foodKey));
+
 /** True when a reaction other than "None" was recorded. */
-export const hasReaction = (r: MealRecord) =>
-  Boolean(r.reaction && r.reaction.trim() && r.reaction !== APP_CONFIG.meals.noReaction);
+export const hasReaction = (r: MealRecord) => {
+  const key = foodKey(r.reaction);
+  return Boolean(key) && !NO_REACTION_WORDS.has(key);
+};
 
 const stamp = (r: MealRecord) => `${r.date ?? ''}T${(r.time ?? '').slice(0, 5)}`;
 

@@ -87,6 +87,43 @@ export const NCIS_NOTES: string[] = [
   'Pneumococcal polysaccharide (PPSV23): one or two doses for children and adolescents age 2 to 17 years with a specific medical condition or indication.',
 ];
 
+/**
+ * Combined vaccines given in Singapore clinics, and the schedule rows each one covers. A record
+ * of "6-in-1, 2nd dose" fills DTaP, IPV, Hib and the Hepatitis B dose of the same age column.
+ * Matched by name, ignoring case, spaces and dashes.
+ */
+export const NCIS_COMBINATIONS: Array<{ names: string[]; covers: string[] }> = [
+  { names: ['6in1', 'sixin1', 'hexavalent', 'infanrixhexa', 'hexaxim', 'vaxelis'], covers: ['DTaP', 'IPV', 'Hib', 'HepB'] },
+  { names: ['5in1', 'fivein1', 'pentavalent', 'pentaxim', 'infanrixipvhib'], covers: ['DTaP', 'IPV', 'Hib'] },
+  { names: ['4in1', 'fourin1', 'dtapipv', 'infanrixipv', 'tetraxim'], covers: ['DTaP', 'IPV'] },
+  { names: ['mmrv', 'prioritetra', 'priorixtetra', 'proquad'], covers: ['MMR', 'VAR'] },
+];
+
+const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** The schedule rows a combined vaccine name covers, or null when the name is not a combination. */
+export function combinationCovers(vaccine: string | null | undefined): string[] | null {
+  const key = squash(vaccine ?? '');
+  if (!key) return null;
+  const hit = NCIS_COMBINATIONS.find((c) => c.names.some((n) => key === n || key.startsWith(n)));
+  return hit ? hit.covers : null;
+}
+
+/**
+ * Reads a free-text dose label ("2nd dose", "Dose 2", "D2", "second", "Booster 1", "B1") as the
+ * booklet's code (D2, B1). Null when no number is found.
+ */
+export function parseDoseLabel(label: string | null | undefined): string | null {
+  const t = (label ?? '').trim().toLowerCase();
+  if (!t) return null;
+  const words: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5 };
+  const digit = t.match(/(\d)/)?.[1];
+  const word = Object.keys(words).find((w) => t.includes(w));
+  const n = digit ? Number(digit) : word ? words[word] : null;
+  if (!n) return null;
+  return `${/^b|booster/.test(t) ? 'B' : 'D'}${n}`;
+}
+
 export function doseText(dose: string): string {
   const m = dose.match(/^([DB])(\d)$/);
   if (!m) return dose;
