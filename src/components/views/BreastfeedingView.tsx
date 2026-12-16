@@ -37,7 +37,9 @@ import { BreastfeedingTrendCharts } from '../charts/BreastfeedingTrendCharts';
 import { NursingInsights } from '../charts/NursingInsights';
 import { StashPlanner } from './nursing/StashPlanner';
 import { PowerPumpCourseLine, PowerPumpRunBanner, PowerPumpSetupSheet } from './nursing/PowerPump';
-import { averageDailyEbmIntake } from '../../utils/nursingInsights';
+import { averageDailyEbmIntake, intervalHoursAfter, toLocalYmd, weaningStatus } from '../../utils/nursingInsights';
+import { NursingNotes } from './nursing/NursingNotes';
+import { NURSING_GUIDANCE, NURSING_SOURCES, SG_HEALTHHUB_FRESHNESS_RULES } from '../../data/nursingGuidance';
 import { doesRecordMatchProfile } from '../../utils/careInterpreter';
 import {
   useNursingTimerState,
@@ -643,8 +645,19 @@ export const BreastfeedingView: React.FC = () => {
     [activeBreastfeedingSessions]
   );
 
+  // Gap to the next expression: the night interval applies after one that starts in the night window.
+  const effectiveIntervalHours = intervalHoursAfter(
+    breastfeedingSchedule.intervalHours,
+    breastfeedingSchedule,
+    latestExpression?.time ?? getCurrentTimeStr()
+  );
+  // Weaning lowers the sessions target step by step.
+  const effectiveSessionsTarget = breastfeedingSchedule.weaning
+    ? weaningStatus(breastfeedingSchedule.weaning).targetSessions
+    : breastfeedingSchedule.dailySessionsTarget;
+
   const nextExpressionStatus = useMemo(() => {
-    const intervalMs = Math.max(0.5, breastfeedingSchedule.intervalHours) * 3_600_000;
+    const intervalMs = Math.max(0.5, effectiveIntervalHours) * 3_600_000;
     if (!latestExpression) {
       const todayStr = getCurrentDateStr();
       const firstDt = parseLocalDateTime(todayStr, breastfeedingSchedule.firstSessionTime);
@@ -1895,8 +1908,9 @@ export const BreastfeedingView: React.FC = () => {
               </span>
             </div>
             <div className="text-xs text-stone-600 dark:text-stone-300 tabular-nums">
-              every {breastfeedingSchedule.intervalHours}h · {todayStats.exprCount} of{' '}
-              {breastfeedingSchedule.dailySessionsTarget} today
+              every {effectiveIntervalHours}h
+              {effectiveIntervalHours !== breastfeedingSchedule.intervalHours ? ' (night)' : ''} ·{' '}
+              {todayStats.exprCount} of {effectiveSessionsTarget} today
             </div>
           </div>
           {nextExpressionStatus.nextDate && (
@@ -1980,6 +1994,13 @@ export const BreastfeedingView: React.FC = () => {
           )}
         </div>
       </div>
+
+      <NursingNotes
+        sessions={activeBreastfeedingSessions}
+        schedule={breastfeedingSchedule}
+        nowMs={nowMs}
+        onUpdateSchedule={updateBreastfeedingSchedule}
+      />
 
       {/* Quick log: Log expression / Log latch open the log sheet (kept above the live timer) */}
       <div className="space-y-1.5">
@@ -2723,7 +2744,7 @@ export const BreastfeedingView: React.FC = () => {
             {todayStats.exprCount}
             <span className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">
               {' '}
-              / {breastfeedingSchedule.dailySessionsTarget}
+              / {effectiveSessionsTarget}
             </span>
           </div>
           <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
@@ -2905,6 +2926,12 @@ export const BreastfeedingView: React.FC = () => {
           ) : (
             <p className="text-xs text-stone-500 dark:text-stone-400">
               No milk in the stash. Choose Fridge or Freezer when you log an expression, or tap + to add a batch.
+            </p>
+          )}
+
+          {milkFreshnessConfig.roomIsWarm && stashTotals.byLoc.room.ml > 0 && (
+            <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
+              {stashTotals.byLoc.room.ml} mL is at room temperature. {NURSING_GUIDANCE.warmRoom.text}
             </p>
           )}
 
@@ -3944,6 +3971,123 @@ export const BreastfeedingView: React.FC = () => {
                 </div>
               </div>
 
+              <div className="space-y-2">
+                <label className="flex items-center gap-2.5 min-h-11 text-xs font-semibold text-stone-800 dark:text-stone-100 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={(breastfeedingSchedule.nightIntervalHours ?? 0) > 0}
+                    onChange={(e) => {
+                      const d = APP_CONFIG.breastfeeding.nightInterval;
+                      updateBreastfeedingSchedule(
+                        e.target.checked
+                          ? {
+                              nightIntervalHours: d.defaultHours,
+                              nightStart: breastfeedingSchedule.nightStart ?? d.defaultStart,
+                              nightEnd: breastfeedingSchedule.nightEnd ?? d.defaultEnd,
+                            }
+                          : { nightIntervalHours: 0 }
+                      );
+                    }}
+                    className="w-4 h-4 rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  Longer gap at night
+                </label>
+                {(breastfeedingSchedule.nightIntervalHours ?? 0) > 0 && (
+                  <div className="grid grid-cols-3 gap-2">
+                    <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
+                      Night gap (h)
+                      <input
+                        type="number"
+                        min={APP_CONFIG.breastfeeding.intervalHoursBounds.min}
+                        max={12}
+                        step={APP_CONFIG.breastfeeding.intervalHoursBounds.step}
+                        value={breastfeedingSchedule.nightIntervalHours}
+                        onChange={(e) => {
+                          const val = parseFloat(e.target.value);
+                          if (Number.isFinite(val) && val >= APP_CONFIG.breastfeeding.intervalHoursBounds.min && val <= 12) {
+                            updateBreastfeedingSchedule({ nightIntervalHours: val });
+                          }
+                        }}
+                        className="mt-1 w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
+                      />
+                    </label>
+                    {(
+                      [
+                        { key: 'nightStart', label: 'Night from' },
+                        { key: 'nightEnd', label: 'Night to' },
+                      ] as const
+                    ).map((f) => (
+                      <label key={f.key} className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
+                        {f.label}
+                        <input
+                          type="time"
+                          value={breastfeedingSchedule[f.key] ?? APP_CONFIG.breastfeeding.nightInterval[f.key === 'nightStart' ? 'defaultStart' : 'defaultEnd']}
+                          onChange={(e) => {
+                            if (e.target.value) updateBreastfeedingSchedule({ [f.key]: e.target.value });
+                          }}
+                          className="mt-1 w-full px-2 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <label className="flex items-center gap-2.5 min-h-11 text-xs font-semibold text-stone-800 dark:text-stone-100 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={!!breastfeedingSchedule.weaning}
+                    onChange={(e) =>
+                      updateBreastfeedingSchedule({
+                        weaning: e.target.checked
+                          ? {
+                              startDate: toLocalYmd(new Date()),
+                              stepDays: APP_CONFIG.breastfeeding.weaning.defaultStepDays,
+                              fromSessions: breastfeedingSchedule.dailySessionsTarget,
+                            }
+                          : null,
+                      })
+                    }
+                    className="w-4 h-4 rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  Weaning plan: drop one session at a time
+                </label>
+                {breastfeedingSchedule.weaning && (
+                  <>
+                    <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
+                      Days between each step
+                      <input
+                        type="number"
+                        min={APP_CONFIG.breastfeeding.weaning.minStepDays}
+                        max={APP_CONFIG.breastfeeding.weaning.maxStepDays}
+                        value={breastfeedingSchedule.weaning.stepDays}
+                        onChange={(e) => {
+                          const val = parseInt(e.target.value, 10);
+                          const { minStepDays, maxStepDays } = APP_CONFIG.breastfeeding.weaning;
+                          if (breastfeedingSchedule.weaning && Number.isFinite(val) && val >= minStepDays && val <= maxStepDays) {
+                            updateBreastfeedingSchedule({ weaning: { ...breastfeedingSchedule.weaning, stepDays: val } });
+                          }
+                        }}
+                        className="mt-1 w-24 px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
+                      />
+                    </label>
+                    <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                      Started {breastfeedingSchedule.weaning.startDate.slice(5)} from{' '}
+                      {breastfeedingSchedule.weaning.fromSessions} sessions a day. {NURSING_GUIDANCE.weaning.text}{' '}
+                      <a
+                        href={NURSING_SOURCES.nhsHowToStop.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline underline-offset-2"
+                      >
+                        Source: {NURSING_SOURCES.nhsHowToStop.label}
+                      </a>
+                    </p>
+                  </>
+                )}
+              </div>
+
               <div>
                 <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1.5">
                   Default Expression Method
@@ -4221,7 +4365,40 @@ export const BreastfeedingView: React.FC = () => {
                 </p>
               </div>
 
+              <div className="space-y-1.5 pt-2 border-t border-stone-100 dark:border-stone-800">
+                <label className="flex items-center gap-2.5 min-h-11 text-xs font-semibold text-stone-800 dark:text-stone-100 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={milkFreshnessConfig.roomIsWarm === true}
+                    onChange={(e) => updateMilkFreshnessConfig({ roomIsWarm: e.target.checked })}
+                    className="w-4 h-4 rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  Room is warmer than 25°C (no air-con)
+                </label>
+                {milkFreshnessConfig.roomIsWarm && (
+                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-300">
+                    {NURSING_GUIDANCE.warmRoom.text} Milk logged at room temperature shows a reminder.{' '}
+                    <a
+                      href={NURSING_SOURCES.healthHubStorage.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline underline-offset-2"
+                    >
+                      Source: {NURSING_SOURCES.healthHubStorage.label}
+                    </a>
+                  </p>
+                )}
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-100 dark:border-stone-800">
+                <button
+                  type="button"
+                  onClick={() => updateMilkFreshnessConfig({ rules: SG_HEALTHHUB_FRESHNESS_RULES })}
+                  title="Room 4 h, fridge 48 h, thawed in fridge 24 h, freezer 3 to 6 months, deep freezer 6 to 12 months"
+                  className="px-3 py-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl cursor-pointer"
+                >
+                  Use Singapore HealthHub times
+                </button>
                 <button
                   type="button"
                   onClick={resetMilkFreshnessConfig}

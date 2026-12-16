@@ -588,6 +588,8 @@ export interface MilkFreshnessConfig {
    */
   calculationMode: MilkFreshnessCalculationMode;
   rules: Record<MilkStorageConditionKey, MilkStorageConditionRule>;
+  /** Room is warmer than 25°C (no air-con): the room-temperature guide does not apply. */
+  roomIsWarm?: boolean;
 }
 
 export interface BreastfeedingScheduleSettings {
@@ -598,6 +600,12 @@ export interface BreastfeedingScheduleSettings {
   firstSessionTime: string; // HH:MM
   /** Power pump steps in minutes, alternating pump, rest, pump, ... */
   powerPumpStepsMin?: number[];
+  /** Longer gap after expressions that start in the night window (e.g. 5h between 23:00 and 06:00). */
+  nightIntervalHours?: number;
+  nightStart?: string; // HH:MM
+  nightEnd?: string; // HH:MM
+  /** Weaning: one session fewer from `startDate`, then one fewer every `stepDays`. */
+  weaning?: { startDate: string; stepDays: number; fromSessions: number } | null;
   /** Last chosen power pump mode (id from APP_CONFIG.breastfeeding.powerPump.modes, or "custom"). */
   powerPumpModeId?: string;
   /** Softer chime and no vibration at power pump step changes (night). */

@@ -251,3 +251,107 @@ export function powerCourseResult(
     changePct: beforeAvgMl > 0 ? Math.round(((afterAvgMl - beforeAvgMl) / beforeAvgMl) * 100) : null,
   };
 }
+
+/** True when HH:MM falls in the night window (which may cross midnight). */
+export function isInNightWindow(timeHHMM: string, nightStart: string, nightEnd: string): boolean {
+  const toMin = (t: string) => {
+    const [h = 0, m = 0] = t.split(':').map((n) => parseInt(n, 10));
+    return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+  };
+  const t = toMin(timeHHMM);
+  const s = toMin(nightStart);
+  const e = toMin(nightEnd);
+  if (s === e) return false;
+  return s < e ? t >= s && t < e : t >= s || t < e;
+}
+
+export interface NightInterval {
+  nightIntervalHours?: number;
+  nightStart?: string;
+  nightEnd?: string;
+}
+
+/** Hours until the next expression after one that started at `timeHHMM` (night interval when set). */
+export function intervalHoursAfter(dayIntervalHours: number, night: NightInterval, timeHHMM: string): number {
+  if (
+    night.nightIntervalHours &&
+    night.nightIntervalHours > 0 &&
+    night.nightStart &&
+    night.nightEnd &&
+    isInNightWindow(timeHHMM, night.nightStart, night.nightEnd)
+  ) {
+    return night.nightIntervalHours;
+  }
+  return dayIntervalHours;
+}
+
+export interface WeaningPlan {
+  startDate: string;
+  stepDays: number;
+  fromSessions: number;
+}
+
+export interface WeaningStatus {
+  targetSessions: number;
+  nextDropDate: string | null;
+  finished: boolean;
+}
+
+/** Sessions to aim for today: one fewer from the start date, then one fewer every `stepDays`. */
+export function weaningStatus(plan: WeaningPlan, now: Date = new Date()): WeaningStatus {
+  const today = toLocalYmd(now);
+  const step = Math.max(1, Math.round(plan.stepDays));
+  let drops = 0;
+  if (today >= plan.startDate) {
+    drops = 1;
+    while (addDaysYmd(plan.startDate, drops * step) <= today) drops += 1;
+  }
+  const targetSessions = Math.max(0, plan.fromSessions - drops);
+  const finished = targetSessions === 0;
+  return {
+    targetSessions,
+    nextDropDate: finished ? null : addDaysYmd(plan.startDate, drops * step),
+    finished,
+  };
+}
+
+export interface ComfortSummary {
+  days: number;
+  tender: number;
+  engorged: number;
+  clogged: number;
+  /** True when discomfort repeats enough to show the "see a doctor" note. */
+  flag: boolean;
+}
+
+export function comfortSummary(sessions: BreastfeedingSession[], now: Date = new Date()): ComfortSummary | null {
+  const { lookbackDays, flagCloggedCount, flagAnyCount } = APP_CONFIG.breastfeeding.comfortWatch;
+  const days = new Set(dayWindow(lookbackDays, 0, now));
+  let tender = 0;
+  let engorged = 0;
+  let clogged = 0;
+  for (const s of sessions) {
+    if (!days.has(s.date)) continue;
+    if (s.comfortLevel === 'tender') tender += 1;
+    else if (s.comfortLevel === 'engorged') engorged += 1;
+    else if (s.comfortLevel === 'clogged') clogged += 1;
+  }
+  const any = tender + engorged + clogged;
+  if (any === 0) return null;
+  return { days: lookbackDays, tender, engorged, clogged, flag: clogged >= flagCloggedCount || any >= flagAnyCount };
+}
+
+/** Number of latch sessions in the recent window, when it reaches the cluster-feeding count. */
+export function clusterFeedingCount(sessions: BreastfeedingSession[], nowMs: number = Date.now()): number | null {
+  const { windowHours, minLatches } = APP_CONFIG.breastfeeding.clusterFeeding;
+  const cutoff = nowMs - windowHours * 3_600_000;
+  let count = 0;
+  for (const s of sessions) {
+    if (s.sessionType !== 'latch') continue;
+    const [y, m, d] = s.date.split('-').map((n) => parseInt(n, 10));
+    const [hh = 0, mm = 0] = (s.time || '00:00').split(':').map((n) => parseInt(n, 10));
+    const ms = new Date(y, (m || 1) - 1, d || 1, hh, mm).getTime();
+    if (ms >= cutoff && ms <= nowMs) count += 1;
+  }
+  return count >= minLatches ? count : null;
+}

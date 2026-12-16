@@ -485,6 +485,7 @@ function mergeMilkFreshnessConfig(
       thawedInFridge: { ...def.rules.thawedInFridge, ...(incRules.thawedInFridge ?? {}) },
       thawedAtRoom: { ...def.rules.thawedAtRoom, ...(incRules.thawedAtRoom ?? {}) },
     },
+    roomIsWarm: incoming.roomIsWarm === true,
   };
 }
 
@@ -2641,6 +2642,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...prev.rules,
           ...(updates.rules ?? {}),
         },
+        roomIsWarm: updates.roomIsWarm ?? prev.roomIsWarm,
       };
       void upsertEntry(toSettingRow('breastfeeding_freshness', next));
       return next;
