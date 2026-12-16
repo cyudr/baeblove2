@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { GrowthLogToggle } from './GrowthLogToggle';
 import { Syringe, Plus, X, Trash2, Bell, Check, ChevronDown, ExternalLink } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
@@ -633,6 +634,8 @@ export const ImmunisationCard: React.FC = () => {
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {!sheetRecord && <GrowthLogToggle current="immunisation" onLeave={closeSheet} />}
 
             {sheet.kind === 'other' && (
               <div className="grid grid-cols-2 gap-2">

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { GrowthLogToggle } from './GrowthLogToggle';
 import { Pill, Plus, X, Trash2, Bell, Check } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
@@ -444,6 +445,7 @@ export const MedicineCard: React.FC = () => {
                 <X className="w-5 h-5" />
               </button>
             </div>
+            {form.editingId === null && <GrowthLogToggle current="medicine" onLeave={() => setForm(null)} />}
 
             <div>
               <label className={`${labelClass} block`}>

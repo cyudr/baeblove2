@@ -418,6 +418,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
         onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
         editingBabyMeasurement={editingBabyMeasurement}
         editingFetalMeasurement={editingFetalMeasurement}
+        onNavigateTab={navigateToTab}
       />
 
       <ProfileModal
