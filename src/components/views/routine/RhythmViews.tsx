@@ -1,0 +1,460 @@
+import React, { useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import type { MealRecord, RoutineRecord, SleepRecord } from '../../../types';
+import { DATA_KINDS, type DataKind } from '../../../lib/dataKinds';
+import { useElementWidth } from '../../../hooks/useElementWidth';
+import { timelineDotScale } from '../../../utils/timelineScale';
+import { formatSleepMinutes, getSleepSpans } from '../../../utils/sleepSummary';
+import { getRoutineRecordDate } from '../../../utils/careInterpreter';
+import type { RunningSleep } from '../../../lib/sleepTimerStore';
+
+/**
+ * Rhythm views added by the data organisation plan (Dec 2026): the day timeline (feeds, meals,
+ * diapers and sleep on one 24 hour strip) and the 7 / 30 day charts for sleep and meals.
+ * Shown as tabs of the Routine "Rhythms" card. Plain SVG, sized from the card's width.
+ */
+
+const DAY_MIN = 24 * 60;
+const DAY_MS = DAY_MIN * 60_000;
+const pad = (n: number) => String(n).padStart(2, '0');
+const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const shiftYmd = (date: string, days: number) => {
+  const d = new Date(`${date}T12:00`);
+  d.setDate(d.getDate() + days);
+  return ymd(d);
+};
+const dayLabel = (date: string, today: string) =>
+  date === today
+    ? 'Today'
+    : date === shiftYmd(today, -1)
+      ? 'Yesterday'
+      : new Date(`${date}T12:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+const clockMin = (time: string | null): number | null => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(time ?? '');
+  if (!m) return null;
+  const v = Number(m[1]) * 60 + Number(m[2]);
+  return v >= 0 && v < DAY_MIN ? v : null;
+};
+const isFeed = (r: RoutineRecord) => (r.emb_mL ?? 0) > 0 || (r.formula_mL ?? 0) > 0 || (r.feed_duration_min ?? 0) > 0;
+const isDiaper = (r: RoutineRecord) => Boolean(r.diaper || r.stool);
+
+const tinyBtn =
+  'w-9 h-9 rounded-full border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-default';
+
+// ---------------------------------------------------------------------------
+// Day timeline
+// ---------------------------------------------------------------------------
+
+type LaneKind = Extract<DataKind, 'milk' | 'meal' | 'diaper' | 'sleep'>;
+
+interface DayRhythmProps {
+  routine: RoutineRecord[];
+  meals: MealRecord[];
+  sleep: SleepRecord[];
+  runningSleep: RunningSleep | null;
+  showMeals: boolean;
+}
+
+export const DayRhythm: React.FC<DayRhythmProps> = ({ routine, meals, sleep, runningSleep, showMeals }) => {
+  const today = ymd(new Date());
+  const [date, setDate] = useState(today);
+  const [focus, setFocus] = useState<LaneKind | null>(null);
+  const [ref, W] = useElementWidth<HTMLDivElement>(320);
+
+  const lanes: LaneKind[] = showMeals ? ['milk', 'meal', 'diaper', 'sleep'] : ['milk', 'diaper', 'sleep'];
+  const LABEL_W = 52;
+  const PAD_R = 6;
+  const LANE_H = 30;
+  const TRACK_H = 6;
+  const TOP = 6;
+  const trackW = Math.max(120, W - LABEL_W - PAD_R);
+  const x = (min: number) => LABEL_W + (min / DAY_MIN) * trackW;
+  const laneY = (i: number) => TOP + i * LANE_H + LANE_H / 2;
+  const H = TOP + lanes.length * LANE_H + 18;
+
+  const data = useMemo(() => {
+    const dayStart = new Date(`${date}T00:00`).getTime();
+    const dayEnd = dayStart + DAY_MS;
+    const dayRoutine = routine.filter((r) => getRoutineRecordDate(r) === date);
+    const feeds = dayRoutine
+      .filter(isFeed)
+      .map((r) => ({ id: r.id, min: clockMin(r.time), ml: (r.emb_mL ?? 0) + (r.formula_mL ?? 0), time: (r.time ?? '').slice(0, 5) }))
+      .filter((f): f is typeof f & { min: number } => f.min !== null);
+    const diapers = dayRoutine
+      .filter(isDiaper)
+      .map((r) => ({ id: r.id, min: clockMin(r.time), dirty: Boolean(r.stool) || /dirty|poo|stool|both|mixed/i.test(r.diaper ?? ''), time: (r.time ?? '').slice(0, 5), what: r.diaper || 'Stool' }))
+      .filter((d): d is typeof d & { min: number } => d.min !== null);
+    const dayMeals = meals
+      .filter((m) => m.date === date)
+      .map((m) => ({ id: m.id, min: clockMin(m.time), food: m.food ?? '', firstTime: Boolean(m.first_time), time: (m.time ?? '').slice(0, 5) }))
+      .filter((m): m is typeof m & { min: number } => m.min !== null);
+    const now = Date.now();
+    const spans = getSleepSpans(sleep).map((s) => ({ id: String(s.record.id), start: s.span.start, end: s.span.end, running: false }));
+    if (runningSleep) spans.push({ id: 'running', start: runningSleep.startMs, end: now, running: true });
+    const sleeps = spans
+      .map((s) => ({ ...s, from: Math.max(s.start, dayStart), to: Math.min(s.end, dayEnd) }))
+      .filter((s) => s.to > s.from)
+      .map((s) => ({ ...s, fromMin: (s.from - dayStart) / 60_000, toMin: (s.to - dayStart) / 60_000 }));
+    const sleepMin = sleeps.reduce((a, s) => a + (s.toMin - s.fromMin), 0);
+    const totalMl = feeds.reduce((a, f) => a + f.ml, 0);
+    return { feeds, diapers, dayMeals, sleeps, sleepMin, totalMl };
+  }, [routine, meals, sleep, runningSleep, date]);
+
+  const nowMin = date === today ? new Date().getHours() * 60 + new Date().getMinutes() : null;
+  const maxMl = Math.max(1, ...data.feeds.map((f) => f.ml));
+  const feedDots = timelineDotScale(trackW, TRACK_H, data.feeds.map((f) => x(f.min)));
+  const mealDots = timelineDotScale(trackW, TRACK_H, data.dayMeals.map((m) => x(m.min)));
+  const diaperDots = timelineDotScale(trackW, TRACK_H, data.diapers.map((d) => x(d.min)));
+  const faded = (k: LaneKind) => (focus !== null && focus !== k ? 0.25 : 1);
+
+  const totals: Record<LaneKind, string> = {
+    milk: data.feeds.length ? `${data.feeds.length} · ${data.totalMl} mL` : '0',
+    meal: String(data.dayMeals.length),
+    diaper: String(data.diapers.length),
+    sleep: data.sleepMin > 0 ? formatSleepMinutes(data.sleepMin) : '0',
+  };
+  const empty = data.feeds.length + data.diapers.length + data.dayMeals.length + data.sleeps.length === 0;
+
+  return (
+    <div className="flex flex-col gap-3 min-w-0">
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" onClick={() => setDate(shiftYmd(date, -1))} aria-label="Previous day" className={tinyBtn}>
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+        <div className="text-sm font-bold text-stone-900 dark:text-white">{dayLabel(date, today)}</div>
+        <button
+          type="button"
+          onClick={() => setDate(shiftYmd(date, 1))}
+          disabled={date >= today}
+          aria-label="Next day"
+          className={tinyBtn}
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Tap a kind to bring its lane forward; tap again to show all. */}
+      <div className="flex flex-wrap gap-1.5">
+        {lanes.map((k) => {
+          const style = DATA_KINDS[k];
+          const Icon = style.icon;
+          const on = focus === k;
+          return (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setFocus(on ? null : k)}
+              className={`shrink-0 min-h-9 px-2.5 rounded-full text-xs font-bold border flex items-center gap-1.5 cursor-pointer transition-colors ${
+                on ? style.solid : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{style.label}</span>
+              <span className="font-mono tabular-nums opacity-80">{totals[k]}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div ref={ref} className="w-full min-w-0">
+        <svg
+          width={W}
+          height={H}
+          viewBox={`0 0 ${W} ${H}`}
+          className="block"
+          role="img"
+          aria-label={`${dayLabel(date, today)}: ${lanes.map((k) => `${DATA_KINDS[k].label} ${totals[k]}`).join(', ')}`}
+        >
+          {[0, 6, 12, 18, 24].map((h) => (
+            <g key={h}>
+              <line x1={x(h * 60)} y1={TOP} x2={x(h * 60)} y2={TOP + lanes.length * LANE_H} strokeWidth="1" className="stroke-stone-200 dark:stroke-stone-800" />
+              <text
+                x={x(h * 60)}
+                y={H - 4}
+                fontSize="10"
+                textAnchor={h === 0 ? 'start' : h === 24 ? 'end' : 'middle'}
+                className="fill-stone-500 dark:fill-stone-400 font-mono"
+              >
+                {`${h}:00`}
+              </text>
+            </g>
+          ))}
+          {lanes.map((k, i) => (
+            <g key={k} opacity={faded(k)}>
+              <text x="0" y={laneY(i) + 3.5} fontSize="10" fontWeight="700" className="fill-stone-600 dark:fill-stone-300">
+                {DATA_KINDS[k].label}
+              </text>
+              <line x1={x(0)} y1={laneY(i)} x2={x(DAY_MIN)} y2={laneY(i)} strokeWidth={TRACK_H} strokeLinecap="round" className="stroke-stone-100 dark:stroke-stone-800" />
+              {k === 'milk' &&
+                data.feeds.map((f, n) => (
+                  <circle key={f.id} cx={x(f.min)} cy={laneY(i)} r={feedDots.radius(f.ml / maxMl, n)} fill={DATA_KINDS.milk.chart}>
+                    <title>{`${f.time} · ${f.ml > 0 ? `${f.ml} mL` : 'breastfeed'}`}</title>
+                  </circle>
+                ))}
+              {k === 'meal' &&
+                data.dayMeals.map((m, n) => (
+                  <circle
+                    key={m.id}
+                    cx={x(m.min)}
+                    cy={laneY(i)}
+                    r={mealDots.radius(0.6, n)}
+                    fill={DATA_KINDS.meal.chart}
+                    stroke={m.firstTime ? DATA_KINDS.meal.chart : 'none'}
+                    strokeWidth={m.firstTime ? 2 : 0}
+                    strokeOpacity="0.35"
+                  >
+                    <title>{`${m.time} · ${m.food}${m.firstTime ? ' (first time)' : ''}`}</title>
+                  </circle>
+                ))}
+              {k === 'diaper' &&
+                data.diapers.map((d, n) => (
+                  <circle
+                    key={d.id}
+                    cx={x(d.min)}
+                    cy={laneY(i)}
+                    r={diaperDots.radius(0.5, n)}
+                    fill={d.dirty ? DATA_KINDS.diaper.chart : 'none'}
+                    stroke={DATA_KINDS.diaper.chart}
+                    strokeWidth="1.5"
+                  >
+                    <title>{`${d.time} · ${d.what}`}</title>
+                  </circle>
+                ))}
+              {k === 'sleep' &&
+                data.sleeps.map((s) => (
+                  <rect
+                    key={s.id}
+                    x={x(s.fromMin)}
+                    y={laneY(i) - TRACK_H}
+                    width={Math.max(2, x(s.toMin) - x(s.fromMin))}
+                    height={TRACK_H * 2}
+                    rx="3"
+                    fill={DATA_KINDS.sleep.chart}
+                    opacity={s.running ? 0.55 : 1}
+                  >
+                    <title>{`${formatSleepMinutes(s.toMin - s.fromMin)}${s.running ? ' so far' : ''}`}</title>
+                  </rect>
+                ))}
+            </g>
+          ))}
+          {nowMin !== null && (
+            <line x1={x(nowMin)} y1={TOP - 2} x2={x(nowMin)} y2={TOP + lanes.length * LANE_H} strokeWidth="1.5" className="stroke-stone-900 dark:stroke-white" />
+          )}
+        </svg>
+      </div>
+
+      <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">
+        <span>Milk dot size = volume</span>
+        <span className="flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full border" style={{ borderColor: DATA_KINDS.diaper.chart }} />
+          Wet
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full" style={{ background: DATA_KINDS.diaper.chart }} />
+          Dirty
+        </span>
+        {nowMin !== null && <span>Line = now</span>}
+      </div>
+      {empty && <p className="text-xs text-stone-500 dark:text-stone-400">Nothing logged on this day.</p>}
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// 7 / 30 day bars (sleep hours, meals)
+// ---------------------------------------------------------------------------
+
+interface DayValue {
+  date: string;
+  /** Stacked parts, bottom first. */
+  parts: number[];
+}
+
+const RangeToggle: React.FC<{ days: number; onChange: (d: number) => void }> = ({ days, onChange }) => (
+  <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-stone-100 dark:bg-stone-800 w-40" role="group" aria-label="Range">
+    {[7, 30].map((d) => (
+      <button
+        key={d}
+        type="button"
+        aria-pressed={days === d}
+        onClick={() => onChange(d)}
+        className={`h-8 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+          days === d ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs' : 'text-stone-500 dark:text-stone-400'
+        }`}
+      >
+        {d} days
+      </button>
+    ))}
+  </div>
+);
+
+const DailyBars: React.FC<{
+  values: DayValue[];
+  colours: Array<{ fill: string; opacity: number }>;
+  format: (total: number) => string;
+  ariaLabel: string;
+}> = ({ values, colours, format, ariaLabel }) => {
+  const [ref, W] = useElementWidth<HTMLDivElement>(320);
+  const H = 150;
+  const TOP = 14;
+  const BOTTOM = 20;
+  const LEFT = 30;
+  const totals = values.map((v) => v.parts.reduce((a, b) => a + b, 0));
+  const max = Math.max(1, ...totals);
+  const plotH = H - TOP - BOTTOM;
+  const slot = (W - LEFT) / values.length;
+  const barW = Math.max(2, Math.min(22, slot * 0.62));
+  const y = (v: number) => TOP + plotH - (v / max) * plotH;
+  const logged = totals.filter((t) => t > 0);
+  const avg = logged.length ? logged.reduce((a, b) => a + b, 0) / logged.length : null;
+  const labelEvery = values.length > 10 ? 7 : 1;
+  return (
+    <div ref={ref} className="w-full min-w-0">
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="img" aria-label={ariaLabel}>
+        <line x1={LEFT} y1={y(0)} x2={W} y2={y(0)} strokeWidth="1" className="stroke-stone-200 dark:stroke-stone-700" />
+        <text x={LEFT - 4} y={y(max) + 3} fontSize="9" textAnchor="end" className="fill-stone-500 dark:fill-stone-400 font-mono">
+          {format(max)}
+        </text>
+        <text x={LEFT - 4} y={y(0) + 3} fontSize="9" textAnchor="end" className="fill-stone-500 dark:fill-stone-400 font-mono">
+          0
+        </text>
+        {avg !== null && (
+          <>
+            <line x1={LEFT} y1={y(avg)} x2={W} y2={y(avg)} strokeWidth="1" strokeDasharray="4 3" className="stroke-stone-400 dark:stroke-stone-500" />
+            <text x={W} y={y(avg) - 3} fontSize="9" textAnchor="end" className="fill-stone-600 dark:fill-stone-300 font-mono">
+              {`avg ${format(avg)}`}
+            </text>
+          </>
+        )}
+        {values.map((v, i) => {
+          const cx = LEFT + slot * i + slot / 2;
+          let base = 0;
+          return (
+            <g key={v.date}>
+              {v.parts.map((part, n) => {
+                if (part <= 0) return null;
+                const top = y(base + part);
+                const h = y(base) - top;
+                base += part;
+                return <rect key={n} x={cx - barW / 2} y={top} width={barW} height={Math.max(1, h)} rx="2" fill={colours[n].fill} opacity={colours[n].opacity} />;
+              })}
+              <title>{`${v.date}: ${format(totals[i])}`}</title>
+              {(values.length - 1 - i) % labelEvery === 0 && (
+                <text x={cx} y={H - 5} fontSize="9" textAnchor="middle" className="fill-stone-500 dark:fill-stone-400 font-mono">
+                  {values.length > 10 ? v.date.slice(5).replace('-', '/') : new Date(`${v.date}T12:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+};
+
+const lastDays = (n: number): string[] => {
+  const today = ymd(new Date());
+  return Array.from({ length: n }, (_, i) => shiftYmd(today, i - (n - 1)));
+};
+
+export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
+  const [days, setDays] = useState(7);
+  const values = useMemo<DayValue[]>(() => {
+    const spans = getSleepSpans(sleep);
+    return lastDays(days).map((date) => {
+      const start = new Date(`${date}T00:00`).getTime();
+      const end = start + DAY_MS;
+      let nap = 0;
+      let night = 0;
+      for (const { record, span } of spans) {
+        const overlap = Math.min(span.end, end) - Math.max(span.start, start);
+        if (overlap <= 0) continue;
+        if (record.sleep_type === 'night') night += overlap / 3_600_000;
+        else nap += overlap / 3_600_000;
+      }
+      return { date, parts: [night, nap] };
+    });
+  }, [sleep, days]);
+  const any = values.some((v) => v.parts[0] + v.parts[1] > 0);
+  return (
+    <div className="flex flex-col gap-3 min-w-0">
+      <div className="flex items-center justify-between gap-2">
+        <RangeToggle days={days} onChange={setDays} />
+        <div className="flex gap-3 text-[0.6875rem] text-stone-500 dark:text-stone-400">
+          <span className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-xs" style={{ background: DATA_KINDS.sleep.chart }} />
+            Night
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-xs" style={{ background: DATA_KINDS.sleep.chart, opacity: 0.45 }} />
+            Nap
+          </span>
+        </div>
+      </div>
+      {any ? (
+        <DailyBars
+          values={values}
+          colours={[
+            { fill: DATA_KINDS.sleep.chart, opacity: 1 },
+            { fill: DATA_KINDS.sleep.chart, opacity: 0.45 },
+          ]}
+          format={(h) => `${Math.round(h * 10) / 10} h`}
+          ariaLabel={`Sleep hours per day, last ${days} days`}
+        />
+      ) : (
+        <p className="text-xs text-stone-500 dark:text-stone-400">No sleep logged in the last {days} days.</p>
+      )}
+      <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">Hours asleep per calendar day. A night sleep is split at midnight.</p>
+    </div>
+  );
+};
+
+export const MealsTrend: React.FC<{ meals: MealRecord[] }> = ({ meals }) => {
+  const [days, setDays] = useState(7);
+  const dates = useMemo(() => lastDays(days), [days]);
+  const values = useMemo<DayValue[]>(
+    () =>
+      dates.map((date) => {
+        const day = meals.filter((m) => m.date === date);
+        const first = day.filter((m) => m.first_time).length;
+        return { date, parts: [day.length - first, first] };
+      }),
+    [meals, dates]
+  );
+  const newFoods = values.reduce((a, v) => a + v.parts[1], 0);
+  const any = values.some((v) => v.parts[0] + v.parts[1] > 0);
+  return (
+    <div className="flex flex-col gap-3 min-w-0">
+      <div className="flex items-center justify-between gap-2">
+        <RangeToggle days={days} onChange={setDays} />
+        <div className="flex gap-3 text-[0.6875rem] text-stone-500 dark:text-stone-400">
+          <span className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-xs" style={{ background: DATA_KINDS.meal.chart, opacity: 0.45 }} />
+            Meal
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-xs" style={{ background: DATA_KINDS.meal.chart }} />
+            New food
+          </span>
+        </div>
+      </div>
+      {any ? (
+        <DailyBars
+          values={values}
+          colours={[
+            { fill: DATA_KINDS.meal.chart, opacity: 0.45 },
+            { fill: DATA_KINDS.meal.chart, opacity: 1 },
+          ]}
+          format={(n) => String(Math.round(n * 10) / 10)}
+          ariaLabel={`Meals per day, last ${days} days`}
+        />
+      ) : (
+        <p className="text-xs text-stone-500 dark:text-stone-400">No meals logged in the last {days} days.</p>
+      )}
+      <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+        Meals per day. {newFoods} new {newFoods === 1 ? 'food' : 'foods'} tried in these {days} days.
+      </p>
+    </div>
+  );
+};

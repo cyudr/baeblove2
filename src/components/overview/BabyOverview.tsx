@@ -7,6 +7,7 @@ import { FITTED_VALUE_CARD_LABEL } from '../../utils/growthSmoothing';
 import { QuickLogRow, startQuickLog } from '../common/QuickLogButton';
 import { OverviewHubCards } from './OverviewHubCards';
 import { timelineDotScale } from '../../utils/timelineScale';
+import { useElementWidth } from '../../hooks/useElementWidth';
 
 /**
  * Baby Overview ("Today at a glance").
@@ -96,23 +97,6 @@ function greetingFor(hour: number): string {
   return 'Good evening';
 }
 
-/** Tracks an element's rendered width so SVG charts keep fixed text and marker sizes. */
-function useElementWidth<T extends HTMLElement>(fallback: number): [React.RefObject<T | null>, number] {
-  const ref = useRef<T | null>(null);
-  const [width, setWidth] = useState(fallback);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver((entries) => {
-      const w = Math.round(entries[0].contentRect.width);
-      if (w > 0) setWidth(w);
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, width];
-}
-
 const cardClass =
   'bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs p-4 sm:p-5 transition-colors';
 const cardButtonClass = `${cardClass} w-full text-left cursor-pointer hover:border-stone-300 dark:hover:border-stone-700 flex flex-col justify-start`;
@@ -187,7 +171,7 @@ const FeedStrip: React.FC<{
       {breastfeeds.map((b, i) => (
         <circle
           key={`bf-${b.sortKey}`}
-          cx={x(b.min)} cy="34" r={Math.max(2, dots.radius(0.6, feeds.length + i) - 1)}
+          cx={x(b.min)} cy="34" r={dots.radius(0.6, feeds.length + i)}
           strokeWidth="2"
           className="fill-white dark:fill-stone-900 stroke-rose-500"
         >
