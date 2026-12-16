@@ -3100,6 +3100,9 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
         totalMl: 0,
         feedCount: 0,
         feedEntries: [],
+        breastfeedCount: 0,
+        breastfeedMin: 0,
+        breastfeedEntries: [],
         totalDurationMin: 0,
         avgDurationMin: null,
         wetDiapers: 0,
@@ -3521,6 +3524,15 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
               {milkBucket.feedCount}
             </strong>{' '}
             feed{milkBucket.feedCount === 1 ? '' : 's'}
+            {milkBucket.breastfeedCount > 0 && (
+              <>
+                {' (including '}
+                <strong className="font-mono text-rose-700 dark:text-rose-300">
+                  {milkBucket.breastfeedCount}
+                </strong>
+                {` breastfeed${milkBucket.breastfeedCount === 1 ? '' : 's'}, ${milkBucket.breastfeedMin} min, not measured in mL)`}
+              </>
+            )}
           </div>
 
           {milkTargets.recommendedFeedMl !== null &&

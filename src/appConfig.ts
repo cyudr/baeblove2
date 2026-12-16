@@ -289,6 +289,8 @@ export const APP_CONFIG = {
     sessionMergeGapMin: 30,
 
     /** Step (mL) of the −/+ buttons for EBM and Formula in the Routine log sheet. */
+    /** How many ready stash bags (thawed, fridge, room) the Routine feed form offers. */
+    stashChoicesInFeedForm: 4,
     quickStepMl: 10,
 
     /** Next-feed timing recommendation & rhythm-blending model parameters. */

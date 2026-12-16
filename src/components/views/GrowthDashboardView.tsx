@@ -72,6 +72,7 @@ import {
   doesRecordMatchProfile,
   getGrowthRecordDate,
   interpretRoutineTable,
+  withNursingLatchFeeds,
   mergeProfileGrowthMeasurements,
 } from '../../utils/careInterpreter';
 import {
@@ -153,6 +154,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     unitSystem,
     formulaSettings,
     theme,
+    activeBreastfeedingSessions,
   } = useApp();
 
   const isDark = theme === 'dark';
@@ -516,14 +518,16 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
   // Routine calculations for the single Routine Overview card (milk targets anchored on smoothed weight)
   const smoothedWeightForMilkKg =
     smoothedWeightTimeline.latest?.smoothedWeightKg ?? resolvedWeightKg ?? null;
+  // Latch sessions from Nursing count as breastfeeds in the feed numbers (calculation only).
+  const feedCalcRecords = withNursingLatchFeeds(profileRoutineRecords, activeBreastfeedingSessions);
   const routineInsights = interpretRoutineTable(
-    profileRoutineRecords,
+    feedCalcRecords,
     smoothedWeightForMilkKg,
     activeMilkFormulaConfig,
     isBaby ? activeProfile.dateOfEvent : null
   );
   const nextFeedRec = computeNextFeedRecommendation(
-    profileRoutineRecords,
+    feedCalcRecords,
     routineInsights.recommendedFeedMl,
     activeMilkFormulaConfig.feedsPerDay,
     new Date(),
@@ -533,7 +537,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     }
   );
   const lastDiaperSummary = computeLastDiaperSummary(profileRoutineRecords);
-  const intervalSummary = buildDailyRoutineIntervalSummary(profileRoutineRecords);
+  const intervalSummary = buildDailyRoutineIntervalSummary(feedCalcRecords);
   const focusIntervalBucket = intervalSummary.dailyMap.get(routineInsights.todayBucket.date);
 
   const wetPlusMixed =
@@ -1580,7 +1584,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
               return (
                 <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-4">
                   <FeedingVolumeTrendChart
-                    records={profileRoutineRecords}
+                    records={feedCalcRecords}
                     estimatedTargetMl={routineInsights.estimatedTargetMl}
                     recommendedFeedMl={routineInsights.recommendedFeedMl}
                     targetMinMl={routineInsights.targetMinMl}
@@ -1598,7 +1602,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
               return (
                 <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-4">
                   <RoutineIntervalTrendChart
-                    records={profileRoutineRecords}
+                    records={feedCalcRecords}
                     focusDate={focusDate}
                     birthDate={birthDateShort}
                     targetFeedCadenceHours={targetCadenceHours}
@@ -1609,7 +1613,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
               return (
                 <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-4">
                   <DiaperOutputTrendChart
-                    records={profileRoutineRecords}
+                    records={feedCalcRecords}
                     focusDate={focusDate}
                     birthDate={birthDateShort}
                   />
@@ -1620,7 +1624,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                 <div className="space-y-4">
                   <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-4">
                     <FeedingVolumeTrendChart
-                      records={profileRoutineRecords}
+                      records={feedCalcRecords}
                       estimatedTargetMl={routineInsights.estimatedTargetMl}
                       recommendedFeedMl={routineInsights.recommendedFeedMl}
                       targetMinMl={routineInsights.targetMinMl}
@@ -1635,7 +1639,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                   </div>
                   <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-4">
                     <RoutineIntervalTrendChart
-                      records={profileRoutineRecords}
+                      records={feedCalcRecords}
                       focusDate={focusDate}
                       birthDate={birthDateShort}
                       targetFeedCadenceHours={targetCadenceHours}

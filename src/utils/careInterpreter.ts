@@ -570,6 +570,10 @@ export interface DailyRoutineBucket {
   totalMl: number;
   feedCount: number;
   feedEntries: DailyFeedEntry[];
+  /** Breastfeeds (latch, no millilitres): counted in feedCount but not in any mL total. */
+  breastfeedCount: number;
+  breastfeedMin: number;
+  breastfeedEntries: { sortKey: string; time: string; durationMin: number }[];
   totalDurationMin: number;
   avgDurationMin: number | null;
   wetDiapers: number;
@@ -948,6 +952,9 @@ function emptyBucket(date: string): DailyRoutineBucket {
     totalMl: 0,
     feedCount: 0,
     feedEntries: [],
+    breastfeedCount: 0,
+    breastfeedMin: 0,
+    breastfeedEntries: [],
     totalDurationMin: 0,
     avgDurationMin: null,
     wetDiapers: 0,
@@ -1086,6 +1093,51 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
   return [...sessions, ...untimedSessions];
 }
 
+/**
+ * Adds latch sessions from the Nursing tab as breastfeeds (duration, no millilitres) so Routine
+ * and Overview count every feed. A latch that already has a Routine "latch" row within the
+ * feed merge gap (the Nursing "also log to Routine" copy) is skipped, so nothing counts twice.
+ * The extra rows are for calculations only (negative ids); they are never saved or listed.
+ */
+export function withNursingLatchFeeds(
+  records: RoutineRecord[],
+  sessions: { sessionType: string; date: string; time: string; durationMin: number; id: string }[]
+): RoutineRecord[] {
+  const latchRowTimes: number[] = [];
+  for (const r of records) {
+    const method = (r.feeding_method ?? '').toLowerCase();
+    if (!method.includes('latch')) continue;
+    const ts = parseRoutineRecordLocalTimestamp(r);
+    if (ts !== null) latchRowTimes.push(ts);
+  }
+  const extra: RoutineRecord[] = [];
+  let syntheticId = -1;
+  for (const s of sessions) {
+    if (s.sessionType !== 'latch' || !s.date || !(s.durationMin > 0)) continue;
+    const time = (s.time || '').slice(0, 5);
+    const row: RoutineRecord = {
+      id: syntheticId--,
+      created_at: '',
+      profile_id: null,
+      date: s.date,
+      time: time ? `${time}:00` : null,
+      emb_mL: null,
+      formula_mL: null,
+      diaper: null,
+      'diaper load': null,
+      stool: null,
+      name: null,
+      remark: null,
+      feed_duration_min: Math.round(s.durationMin),
+      feeding_method: 'latch',
+    };
+    const ts = parseRoutineRecordLocalTimestamp(row);
+    if (ts !== null && latchRowTimes.some((t) => Math.abs(t - ts) <= FEED_SESSION_MERGE_GAP_MS)) continue;
+    extra.push(row);
+  }
+  return extra.length > 0 ? [...records, ...extra] : records;
+}
+
 export function buildDailyRoutineBucketMap(records: RoutineRecord[]): Map<string, DailyRoutineBucket> {
   const bucketMap = new Map<string, DailyRoutineBucket>();
 
@@ -1137,6 +1189,15 @@ export function buildDailyRoutineBucketMap(records: RoutineRecord[]): Map<string
     bucket.totalMl += session.totalMl;
     bucket.feedCount += 1;
 
+    if (session.totalMl <= 0 && session.durationMin > 0) {
+      bucket.breastfeedCount += 1;
+      bucket.breastfeedMin += session.durationMin;
+      bucket.breastfeedEntries.push({
+        sortKey: session.sortKey,
+        time: session.time,
+        durationMin: session.durationMin,
+      });
+    }
     if (session.totalMl > 0) {
       bucket.feedEntries.push({
         sortKey: session.sortKey,
@@ -1155,6 +1216,7 @@ export function buildDailyRoutineBucketMap(records: RoutineRecord[]): Map<string
 
   for (const bucket of bucketMap.values()) {
     bucket.feedEntries.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+    bucket.breastfeedEntries.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
     bucket.avgDurationMin =
       bucket.feedCount > 0 && bucket.totalDurationMin > 0
         ? Math.round(bucket.totalDurationMin / bucket.feedCount)
@@ -1586,9 +1648,11 @@ export function interpretRoutineTable(
     todayBucket.totalMl > 0 ? Math.round((todayBucket.ebmMl / todayBucket.totalMl) * 100) : 0;
   const formulaSharePct =
     todayBucket.totalMl > 0 ? 100 - ebmSharePct : 0;
+  // Average over bottle feeds only: breastfeeds have no millilitres.
+  const bottleFeedCount = todayBucket.feedCount - todayBucket.breastfeedCount;
   const avgMlPerFeed =
-    todayBucket.feedCount > 0 && todayBucket.totalMl > 0
-      ? Math.round(todayBucket.totalMl / todayBucket.feedCount)
+    bottleFeedCount > 0 && todayBucket.totalMl > 0
+      ? Math.round(todayBucket.totalMl / bottleFeedCount)
       : null;
 
   // Weight-based milk intake formula: x to y mL/kg/day (defaults 150–200), target at z% in [x, y] (default 50%)
