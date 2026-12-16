@@ -20,6 +20,7 @@ import {
   computeExactAgeFromBirth,
   getLocalTodayDateStr,
   WEEKS_PER_MONTH,
+  formatAgeFromBirthDate,
 } from '../../utils/ageCalculator';
 import {
   formatDateYYYYMMDD,
@@ -516,7 +517,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
               }`}
             >
               <Stethoscope className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>Current Visit</span>
+              <span>This visit</span>
             </button>
             <button
               type="button"
@@ -531,7 +532,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
               }`}
             >
               <AlarmClock className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-              <span>Upcoming Visit (Alarm)</span>
+              <span>Next visit reminder</span>
             </button>
           </div>
         )}
@@ -543,7 +544,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Appointment / Reminder Title
+                    Reminder title
                   </label>
                   <input
                     type="text"
@@ -556,7 +557,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                 </div>
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Alarm Category
+                    Reminder type
                   </label>
                   <select
                     value={upcomingCategory}
@@ -590,7 +591,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                 </div>
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Reminder Time
+                    Reminder time
                   </label>
                   <input
                     type="time"
@@ -605,7 +606,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Alarm Sound
+                    Sound
                   </label>
                   <div className="flex items-center gap-1.5">
                     <select
@@ -710,7 +711,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Date of Visit / Scan
+                    Date of visit or scan
                   </label>
                   <input
                     type="date"
@@ -723,7 +724,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
 
                 <div className="min-w-0 col-span-2">
                   <div className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Caregiver (optional)
+                    Caregiver
                   </div>
                   <CaregiverChips value={loggedByInput} onChange={setLoggedByInput} />
                 </div>
@@ -732,35 +733,13 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
               {/* BABY SPECIFIC FIELDS */}
               {activeProfile.type === 'baby' && (
                 <>
-              {/* Row 2: Age (Weeks) & Age (Months) */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="min-w-0">
-                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Age (Weeks)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    required
-                    value={ageWeeks}
-                    onChange={(e) => handleWeeksChange(parseFloat(e.target.value) || 0)}
-                    className="w-full min-w-0 px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400 font-mono"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Age (Months)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    required
-                    value={ageMonths}
-                    onChange={(e) => handleMonthsChange(parseFloat(e.target.value) || 0)}
-                    className="w-full min-w-0 px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400 font-mono"
-                  />
-                </div>
-              </div>
+              {/* Age is worked out from the date, not typed (round 3 review, U23). */}
+              <p className="text-xs text-stone-600 dark:text-stone-300">
+                Age on this date:{' '}
+                <strong className="text-stone-900 dark:text-white">
+                  {formatAgeFromBirthDate(activeProfile.dateOfEvent, date) || `${ageMonths} months`}
+                </strong>
+              </p>
 
               {/* Row 3: Weight & Length / Height */}
               <div>
@@ -809,7 +788,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
 
                   <div className="min-w-0">
                     <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                      Length / Height ({unitSystem === 'metric' ? 'cm' : 'inches'})
+                      Length ({unitSystem === 'metric' ? 'cm' : 'inches'})
                     </label>
                     <input
                       type="number"
@@ -838,7 +817,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Head Circumference ({unitSystem === 'metric' ? 'cm' : 'inches'})
+                    Head circumference ({unitSystem === 'metric' ? 'cm' : 'inches'})
                   </label>
                   <input
                     type="number"
@@ -874,7 +853,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                   onChange={(e) => setPediatricianVisit(e.target.checked)}
                   className="rounded text-emerald-700 focus:ring-emerald-600"
                 />
-                <span className="text-xs text-stone-700 dark:text-stone-300">Official Pediatrician Well-Child Checkup</span>
+                <span className="text-xs text-stone-700 dark:text-stone-300">Paediatric well-child check</span>
               </label>
             </>
           )}
@@ -995,7 +974,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Fetal Weight ({unitSystem === 'metric' ? 'g' : 'oz'})
+                    Baby's estimated weight ({unitSystem === 'metric' ? 'g' : 'oz'})
                   </label>
                   <input
                     type="number"
@@ -1007,7 +986,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                 </div>
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Fundal Height (cm)
+                    Fundal height (cm)
                   </label>
                   <input
                     type="number"
@@ -1024,7 +1003,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Mother's Weight ({unitSystem === 'metric' ? 'kg' : 'lbs'})
+                    Mother's weight ({unitSystem === 'metric' ? 'kg' : 'lbs'})
                   </label>
                   <input
                     type="number"
@@ -1037,7 +1016,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                 </div>
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Scan Clinic / Facility
+                    Clinic
                   </label>
                   <input
                     type="text"
@@ -1056,7 +1035,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
           {/* Notes (own full-width row at the end) */}
           <div>
             <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-              {isUpcomingVisitMode ? 'Clinic & Reminder Notes (optional)' : 'Visit Notes & Observations'}
+              {isUpcomingVisitMode ? 'Notes for the reminder' : 'Visit notes'}
             </label>
             <textarea
               rows={2}

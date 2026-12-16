@@ -4,6 +4,7 @@ import {
   getFeedingMethodBadgeClass,
   normalizeFeedingMethod,
 } from '../../utils/careInterpreter';
+import { DATA_KINDS } from '../../lib/dataKinds';
 
 interface FeedingMethodSelectProps {
   value: string;
@@ -50,5 +51,40 @@ export const FeedingMethodSelect: React.FC<FeedingMethodSelectProps> = ({
         </option>
       )}
     </select>
+  );
+};
+
+/**
+ * The same choice as chips: one tap instead of opening a list (round 3 review, U22). Tapping the
+ * chosen method again clears it.
+ */
+export const FeedingMethodChips: React.FC<FeedingMethodSelectProps> = ({ value, onChange }) => {
+  const normalized = normalizeFeedingMethod(value);
+  const isKnownOption = FEEDING_METHOD_OPTIONS.some((opt) => opt.value === normalized);
+  const options: Array<{ value: string; label: string }> = [
+    ...FEEDING_METHOD_OPTIONS,
+    ...(normalized && !isKnownOption ? [{ value: normalized, label: normalized }] : []),
+  ];
+  return (
+    <div role="group" aria-label="Feeding method" className="flex flex-wrap gap-1.5">
+      {options.map((opt) => {
+        const active = normalized === opt.value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(active ? '' : opt.value)}
+            className={`h-9 px-2.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+              active
+                ? DATA_KINDS.feed.solid
+                : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
+            }`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
   );
 };

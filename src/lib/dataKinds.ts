@@ -127,7 +127,7 @@ export const DATA_KINDS: Record<DataKind, DataKindStyle> = {
   visit: {
     label: 'Visit',
     icon: Stethoscope,
-    solid: 'bg-stone-800 border-stone-800 text-white dark:bg-stone-100 dark:border-stone-100 dark:text-stone-900',
+    solid: 'bg-stone-600 border-stone-600 text-white dark:bg-stone-600 dark:border-stone-600 dark:text-white',
     text: 'text-stone-800 dark:text-stone-100',
     soft: 'bg-stone-100 dark:bg-stone-800',
     chart: '#44403c',
