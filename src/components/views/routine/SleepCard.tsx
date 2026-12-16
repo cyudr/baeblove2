@@ -8,7 +8,6 @@ import type { SleepRecord } from '../../../types';
 import { readTimers, writeTimer, type RunningSleep, type SleepType } from '../../../lib/sleepTimerStore';
 import { requestQuickLog, useQuickLogIntent } from '../../../lib/quickLogIntent';
 import { RoutineLogToggle, ROUTINE_LOG_OPENS } from './RoutineLogToggle';
-import { getProfileAgeDays } from '../../../utils/stageTimeline';
 import { formatSleepMinutes, getSleepSpans, parseLocal, summariseSleep } from '../../../utils/sleepSummary';
 
 const MINUTE = 60_000;
@@ -65,11 +64,7 @@ function chipClass(active: boolean) {
  * how long the baby has been awake. Past sleeps are listed in the Routine Records card. Saved to the `sleep` table.
  */
 export const SleepCard: React.FC = () => {
-  const { activeProfile, sleep, meals } = useApp();
-  // Same rule as the Routine log form: meals from about six months, or once one is logged.
-  const mealAge = getProfileAgeDays(activeProfile);
-  const mealsOffered =
-    meals.activeRecords.length > 0 || mealAge === null || mealAge >= APP_CONFIG.meals.startAgeDays;
+  const { activeProfile, sleep } = useApp();
   const profileId = activeProfile?.id ?? '';
 
   const [running, setRunning] = useState<RunningSleep | null>(() =>
@@ -360,7 +355,6 @@ export const SleepCard: React.FC = () => {
             {form.editingId === null && !form.fromTimer && (
               <RoutineLogToggle
                 selected={['sleep']}
-                mealsOffered={mealsOffered}
                 onToggle={(kind) => {
                   if (kind === 'sleep') return;
                   setForm(null);

@@ -20,8 +20,8 @@ const tone = (kind: DataKind) => `${DATA_KINDS[kind].soft} ${DATA_KINDS[kind].te
 /** Everything the quick log can open, in menu order (Routine kinds first, in the Routine form's order). `sleepRunning` swaps Sleep for "Woke up". */
 export function getQuickLogItems(sleepRunning: boolean): QuickLogItem[] {
   return [
-    { kind: 'feed', label: 'Milk', icon: DATA_KINDS.milk.icon, tone: tone('milk') },
-    { kind: 'meal', label: 'Meal', icon: DATA_KINDS.meal.icon, tone: tone('meal') },
+    // Feed = milk and meals; the Routine form's Milk / Meal / Both switch picks the part.
+    { kind: 'feed', label: 'Feed', icon: DATA_KINDS.feed.icon, tone: tone('feed') },
     { kind: 'diaper', label: 'Diaper', icon: DATA_KINDS.diaper.icon, tone: tone('diaper') },
     {
       kind: 'sleep',

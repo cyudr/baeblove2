@@ -39,7 +39,11 @@ export interface ChildProfile {
   isArchivedFetus?: boolean;       // Set to true when graduated so it acts as an in-womb history archive
   graduatedAt?: string;            // Timestamp of when graduation occurred
   prenatalSnapshot?: PrenatalSnapshot; // Quick summary snapshot of the in-womb journey
+  /** Milk only, milk and meals, or meals only. Unset = follows age (src/lib/feedingStage.ts). */
+  feedingStage?: FeedingStage;
 }
+
+export type FeedingStage = 'milk' | 'mixed' | 'meals';
 
 export interface BabyMeasurement {
   id: string;

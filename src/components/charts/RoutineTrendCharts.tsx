@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { FeedPartSwitch } from '../common/FeedPartSwitch';
+import type { FeedPart } from '../../lib/feedingStage';
 import { Calendar, ChevronLeft, ChevronRight, Droplets } from 'lucide-react';
 import type { BabyMeasurement, ChildProfile, GrowthRecord, RoutineRecord } from '../../types';
 import { UnitConverter } from '../../data/growthStandards';
@@ -1692,7 +1694,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
             {legendTargetSummary && (
               <span className="inline-flex items-center gap-1">
                 <span className="w-3.5 border-t-[1.5px] border-dashed border-emerald-600 dark:border-emerald-400" />
-                Daily rec. (by wt)
+                Daily target (by weight)
               </span>
             )}
             {hasMinMaxBounds && (
@@ -1927,7 +1929,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
                         : 'text-amber-700 dark:text-amber-400'
                     }`}
                   >
-                    Avg {formatNum(hoveredPeriod.avgWetPerDay)} wet+mixed/d
+                    Average {formatNum(hoveredPeriod.avgWetPerDay)} wet or mixed a day
                   </span>
                 </>
               )}
@@ -2998,13 +3000,13 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
   );
 };
 
-type TrendTab = 'day' | 'milk' | 'diapers' | 'sleep' | 'meals' | 'medicine' | 'gaps';
+/** Feed holds milk and meals, with a Milk / Meals / Both switch while the baby has both. */
+type TrendTab = 'day' | 'feed' | 'diapers' | 'sleep' | 'medicine' | 'gaps';
 const TREND_TABS: Array<{ value: TrendTab; label: string }> = [
   { value: 'day', label: 'Day' },
-  { value: 'milk', label: 'Milk' },
+  { value: 'feed', label: 'Feed' },
   { value: 'diapers', label: 'Diapers' },
   { value: 'sleep', label: 'Sleep' },
-  { value: 'meals', label: 'Meals' },
   { value: 'medicine', label: 'Medicine' },
   { value: 'gaps', label: 'Gaps' },
 ];
@@ -3027,6 +3029,8 @@ interface RoutineSummaryAndChartsGridProps {
   sleepSlot?: React.ReactNode;
   mealsSlot?: React.ReactNode;
   medicineSlot?: React.ReactNode;
+  /** Feeding stage parts (src/lib/feedingStage.ts). Without milk the Milk intake card is hidden. */
+  feedParts?: { milk: boolean; meal: boolean };
 }
 
 export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridProps> = ({
@@ -3042,7 +3046,13 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   sleepSlot,
   mealsSlot,
   medicineSlot,
+  feedParts,
 }) => {
+  const showMilk = feedParts?.milk ?? true;
+  const showMeals = Boolean(mealsSlot) && (feedParts?.meal ?? true);
+  const [feedView, setFeedView] = useState<FeedPart>('both');
+  const feedShowsMilk = showMilk && (!showMeals || feedView !== 'meal');
+  const feedShowsMeals = showMeals && (!showMilk || feedView !== 'milk');
   const focusDate = routineInsights.todayBucket.date;
   const todayStr = formatLocalYMD(new Date());
   const maxSelectableMilkDate = focusDate > todayStr ? focusDate : todayStr;
@@ -3104,13 +3114,13 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   const targetFeedCadenceHours =
     Number.isFinite(feedsPerDay) && feedsPerDay > 0 ? 24 / feedsPerDay : null;
   const [chosenTrendTab, setTrendTab] = useState<TrendTab | null>(null);
-  const trendSlots: Partial<Record<TrendTab, React.ReactNode>> = { day: daySlot, sleep: sleepSlot, meals: mealsSlot, medicine: medicineSlot };
+  const trendSlots: Partial<Record<TrendTab, React.ReactNode>> = { day: daySlot, sleep: sleepSlot, medicine: medicineSlot };
   const trendTabs = TREND_TABS.filter((t) => !(t.value in trendSlots) || Boolean(trendSlots[t.value]));
   // Opens on the day timeline when the Routine tab provides it.
   // Keep the chosen tab fully in view when the tab row scrolls sideways (seven tabs on a phone).
   const trendTabListRef = useRef<HTMLDivElement | null>(null);
   const trendTab: TrendTab =
-    chosenTrendTab && trendTabs.some((t) => t.value === chosenTrendTab) ? chosenTrendTab : daySlot ? 'day' : 'milk';
+    chosenTrendTab && trendTabs.some((t) => t.value === chosenTrendTab) ? chosenTrendTab : daySlot ? 'day' : 'feed';
   useEffect(() => {
     const list = trendTabListRef.current;
     const tab = list?.querySelector<HTMLElement>('[data-active]');
@@ -3439,13 +3449,13 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-      {/* Milk Intake Summary Card */}
-      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 shadow-xs flex flex-col justify-between transition-colors">
+      {/* Milk intake summary card (hidden once the baby has meals only) */}
+      <div className={`bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 shadow-xs flex-col justify-between transition-colors ${showMilk ? 'flex' : 'hidden'}`}>
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-stone-700 dark:text-stone-200">
             <span className="flex items-center gap-2">
               <Droplets className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>Milk Intake</span>
+              <span>Milk intake</span>
             </span>
 
             {/* Day Flip (< / >) & Jump-to-Day Control */}
@@ -3784,7 +3794,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                   <span className="w-2 h-2 rounded-xs bg-emerald-500/15 border border-dashed border-emerald-500/60 dark:border-emerald-400/60" />
                   Gap {gapMl} mL
                   {projectedBarPlan.projectedFeedCount > 0
-                    ? ` (~${projectedBarPlan.projectedFeedCount} proj.)`
+                    ? ` (about ${projectedBarPlan.projectedFeedCount} more ${projectedBarPlan.projectedFeedCount === 1 ? 'feed' : 'feeds'})`
                     : ''}
                 </span>
               )}
@@ -3828,9 +3838,16 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             );
           })}
         </div>
-        {trendSlots[trendTab] ?? <ChartControls {...trendControls} />}
+        {trendTab === 'feed' && showMilk && showMeals && (
+          <FeedPartSwitch label="Feed rhythm" plural value={feedView} onChange={setFeedView} />
+        )}
+        {trendTab === 'feed' ? (
+          feedShowsMilk && <ChartControls {...trendControls} />
+        ) : (
+          trendSlots[trendTab] ?? <ChartControls {...trendControls} />
+        )}
 
-        {trendTab === 'milk' && (
+        {trendTab === 'feed' && feedShowsMilk && (
           <FeedingVolumeTrendChart
             records={records}
             estimatedTargetMl={routineInsights.estimatedTargetMl}
@@ -3846,6 +3863,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             sharedControls={trendControls}
           />
         )}
+        {trendTab === 'feed' && feedShowsMeals && mealsSlot}
         {trendTab === 'diapers' && (
           <DiaperOutputTrendChart
             records={records}

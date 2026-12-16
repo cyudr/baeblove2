@@ -1,4 +1,6 @@
 import { CaregiversEditor } from '../common/CaregiversEditor';
+import { FeedingStagePicker } from '../common/FeedingStagePicker';
+import { resolveFeedingStage } from '../../lib/feedingStage';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { APP_CONFIG } from '../../appConfig';
@@ -888,6 +890,24 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                           <span>In-womb history</span>
                         </button>
                       )}
+                      {isBabyProfile && (() => {
+                        const { stage, chosen } = resolveFeedingStage(
+                          p,
+                          meals.records.some((r) => String(r.profile_id) === String(p.id))
+                        );
+                        return (
+                          <div className="col-span-2 space-y-1.5 pt-1">
+                            <div className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">
+                              Feeding stage
+                            </div>
+                            <FeedingStagePicker
+                              stage={stage}
+                              chosen={chosen}
+                              onChange={(next) => void updateProfile(p.id, { feedingStage: next ?? undefined })}
+                            />
+                          </div>
+                        );
+                      })()}
                       <button
                         type="button"
                         onClick={() => setProfileToDelete(p)}

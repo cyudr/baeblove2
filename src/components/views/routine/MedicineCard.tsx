@@ -102,7 +102,7 @@ function chipClass(active: boolean) {
  * time the parent enters) and set a reminder for it. Saved to the `health` table (kind 'medicine').
  * BaeLove never suggests a dose or a waiting time.
  */
-export const MedicineCard: React.FC<{ mealsOffered: boolean }> = ({ mealsOffered }) => {
+export const MedicineCard: React.FC = () => {
   const { activeProfile, health, addAlarmRecord, alarmPreferences, alarmRecords } = useApp();
   const profileId = activeProfile?.id ?? '';
 
@@ -461,7 +461,6 @@ export const MedicineCard: React.FC<{ mealsOffered: boolean }> = ({ mealsOffered
             {form.editingId === null && (
               <RoutineLogToggle
                 selected={['medicine']}
-                mealsOffered={mealsOffered}
                 onToggle={(kind) => {
                   if (kind === 'medicine') return;
                   setForm(null);

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useFeedingStage } from '../../lib/feedingStage';
 import { Baby, Moon, HeartPulse, Sparkles, BellRing, ChevronRight, Utensils } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -97,14 +98,12 @@ export const OverviewHubCards: React.FC<OverviewHubCardsProps> = ({ bucket, isTo
   const stops = useMemo(() => getStageStops(false), []);
   const stop = ageDays !== null ? stops[stopIndexForAge(stops, ageDays)] : null;
 
-  // Meals card: from about 6 months, or as soon as a meal was logged.
+  // Meals card: follows the feeding stage (by age when not chosen: about 6 months, or once a meal is logged).
+  const feeding = useFeedingStage();
   const today = new Date(now);
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const mealSummary = useMemo(() => summariseMeals(meals.activeRecords, todayStr), [meals.activeRecords, todayStr]);
-  const showMeals =
-    activeProfile?.type !== 'fetal' &&
-    !meals.isMissing &&
-    (mealSummary.sorted.length > 0 || (ageDays !== null && ageDays >= APP_CONFIG.meals.startAgeDays));
+  const showMeals = activeProfile?.type !== 'fetal' && !meals.isMissing && feeding.meal;
   const touchpoint = ageDays !== null ? nextSgTouchpoint(ageDays) : null;
   const touchpointInDays =
     touchpoint && ageDays !== null ? Math.round(touchpoint.months * DAYS_PER_MONTH) - ageDays : null;

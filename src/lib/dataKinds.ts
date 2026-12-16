@@ -7,6 +7,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Baby, Droplets, HeartPulse, Milk, Moon, NotebookPen, Pill, Refrigerator, Ruler, Stethoscope, Syringe, Utensils } from 'lucide-react';
 
 export type DataKind =
+  | 'feed'
   | 'milk'
   | 'meal'
   | 'diaper'
@@ -34,6 +35,15 @@ export interface DataKindStyle {
 }
 
 export const DATA_KINDS: Record<DataKind, DataKindStyle> = {
+  /** Milk and meals together (button, log form, Records, Rhythms); its parts keep their own colours. */
+  feed: {
+    label: 'Feed',
+    icon: Milk,
+    solid: 'bg-emerald-700 border-emerald-700 text-white',
+    text: 'text-emerald-700 dark:text-emerald-300',
+    soft: 'bg-emerald-50 dark:bg-emerald-950/40',
+    chart: '#059669',
+  },
   milk: {
     label: 'Milk',
     icon: Milk,

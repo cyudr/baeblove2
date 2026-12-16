@@ -355,7 +355,7 @@ export const TrendLayout: React.FC<{
     </div>
     <div className="space-y-2">
       <div className="flex items-center gap-2 min-w-0">
-        <span className="text-xs font-bold text-stone-700 dark:text-stone-200">{`${days}-Day ${title}`}</span>
+        <span className="text-xs font-bold text-stone-700 dark:text-stone-200">{`${days}-day ${title.toLowerCase()}`}</span>
         {summary && <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 truncate">· {summary}</span>}
       </div>
       {children}
@@ -407,7 +407,7 @@ export const DailyBars: React.FC<{
           <>
             <line x1={LEFT} y1={y(avg)} x2={W} y2={y(avg)} strokeWidth="1" strokeDasharray="4 3" className="stroke-stone-400 dark:stroke-stone-500" />
             <text x={W} y={y(avg) - 3} fontSize="9" textAnchor="end" className="fill-stone-600 dark:fill-stone-300 font-mono">
-              {`avg ${format(avg)}`}
+              {`average ${format(avg)}`}
             </text>
           </>
         )}
@@ -473,7 +473,7 @@ export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
       days={days}
       onDaysChange={setDays}
       title="Sleep"
-      summary={`Avg ${avg !== null ? `${oneDecimal(avg)} h` : '—'}`}
+      summary={`Average ${avg !== null ? `${oneDecimal(avg)} h` : '—'}`}
       legend={[
         { label: 'Night', colour: DATA_KINDS.sleep.chart },
         { label: 'Nap', colour: DATA_KINDS.sleep.chart, opacity: 0.45 },
@@ -517,7 +517,7 @@ export const MealsTrend: React.FC<{ meals: MealRecord[] }> = ({ meals }) => {
       days={days}
       onDaysChange={setDays}
       title="Meals"
-      summary={`Avg ${avg !== null ? oneDecimal(avg) : '—'} a day`}
+      summary={`Average ${avg !== null ? oneDecimal(avg) : '—'} a day`}
       legend={[
         { label: 'Meal', colour: DATA_KINDS.meal.chart, opacity: 0.45 },
         { label: 'New food', colour: DATA_KINDS.meal.chart },
