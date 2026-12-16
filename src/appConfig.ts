@@ -223,6 +223,11 @@ export const APP_CONFIG = {
       songs: 'songs' as const,
       alarms: 'alarms' as const,
       milkFormula: 'appConfig' as const,
+      /** Newer tables (Dec 2026). Created by the owner with the setup SQL; the app copes until then. */
+      sleep: 'sleep' as const,
+      health: 'health' as const,
+      meals: 'meals' as const,
+      immunisations: 'immunisations' as const,
     },
     /** Fallback table names checked automatically if `appConfig` uses another name in Supabase. */
     milkFormulaTableFallbacks: ['appConfig', 'milk_formula', 'milk_prep'] as const,
@@ -269,6 +274,21 @@ export const APP_CONFIG = {
   // ==========================================================================
   // 5. FEEDING, MILK TARGETS & FORMULA PREPARATION
   // ==========================================================================
+  sleep: {
+    /** Running sleep timer, per profile, on this device only (survives refresh and a locked phone). */
+    timerStorageKey: 'bae_sleep_timer_v1',
+    /** A sleep that starts at or after this hour, or before nightEndHour, defaults to "night". */
+    nightStartHour: 19,
+    nightEndHour: 7,
+    /** How many recent sleeps the Routine sleep card lists. */
+    recentCount: 5,
+    types: [
+      { id: 'nap', label: 'Nap' },
+      { id: 'night', label: 'Night' },
+    ] as Array<{ id: 'nap' | 'night'; label: string }>,
+    places: ['Cot', 'Bed', 'Pram', 'Arms', 'Carrier', 'Car seat'] as string[],
+  },
+
   feeding: {
     /** Default weight-based daily milk intake formula parameters. */
     defaultMilkFormula: {
