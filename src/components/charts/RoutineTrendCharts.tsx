@@ -37,6 +37,8 @@ import {
   type WeeklySpanOption,
 } from '../../utils/careInterpreter';
 import { formatChartDay, formatDateWords } from '../../utils/formatDate';
+import { computeMilkForecast, planForecastFeeds } from '../../utils/milkForecast';
+import { MilkForecastPanel } from './MilkForecastPanel';
 
 const DAILY_SPANS = APP_CONFIG.charts.routineSpans.daily;
 const WEEKLY_SPANS = APP_CONFIG.charts.routineSpans.weekly;
@@ -157,6 +159,7 @@ function shiftLocalYMD(ymd: string, deltaDays: number): string {
 
 function formatMilkCardDateLabel(ymd: string, todayStr: string): string {
   if (ymd === todayStr) return 'Today';
+  if (ymd === shiftLocalYMD(todayStr, 1)) return 'Tomorrow';
   if (ymd === shiftLocalYMD(todayStr, -1)) return 'Yesterday';
   const [y, m, d] = ymd.split('-').map((n) => parseInt(n, 10));
   if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return ymd;
@@ -3054,7 +3057,9 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   const feedShowsMeals = showMeals && (!showMilk || feedView !== 'milk');
   const focusDate = routineInsights.todayBucket.date;
   const todayStr = formatLocalYMD(new Date());
-  const maxSelectableMilkDate = focusDate > todayStr ? focusDate : todayStr;
+  // One day past today shows the next-day forecast (src/utils/milkForecast.ts).
+  const forecastDate = shiftLocalYMD(todayStr, 1);
+  const maxSelectableMilkDate = focusDate > forecastDate ? focusDate : forecastDate;
   const birthDate =
     profile?.type === 'baby' && profile.dateOfEvent ? profile.dateOfEvent.slice(0, 10) : null;
 
@@ -3453,6 +3458,25 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
       : 0;
   const activeMilkDateLabel = formatMilkCardDateLabel(activeMilkDate, todayStr);
 
+  const isForecastDay = activeMilkDate === forecastDate;
+  const milkForecast = useMemo(
+    () => (isForecastDay ? computeMilkForecast(routineBucketMap, todayStr) : null),
+    [isForecastDay, routineBucketMap, todayStr]
+  );
+  const forecastPlan = useMemo(
+    () =>
+      milkForecast
+        ? planForecastFeeds(
+            milkForecast,
+            resolvedNextFeed?.recommendedTimestampMs ?? null,
+            resolvedNextFeed
+              ? Math.max(FEED_SESSION_MERGE_GAP_MIN, resolvedNextFeed.subsequentIntervalMin)
+              : null
+          )
+        : { feeds: [], feedCount: 0, perFeedMl: 0 },
+    [milkForecast, resolvedNextFeed]
+  );
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
       {/* Milk intake summary card (hidden once the baby has meals only) */}
@@ -3533,6 +3557,17 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
 
           {milkSuggestionSlot}
 
+          {isForecastDay ? (
+            <MilkForecastPanel
+              forecast={milkForecast}
+              feeds={forecastPlan.feeds}
+              feedCount={forecastPlan.feedCount}
+              perFeedMl={forecastPlan.perFeedMl}
+              targetMl={milkTargets.estimatedTargetMl}
+              targetMinMl={milkTargets.targetMinMl}
+              targetMaxMl={milkTargets.targetMaxMl}
+            />
+          ) : (<>
           <div className="flex flex-wrap items-baseline justify-between gap-2 mt-2">
             <div className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
               {totalMl}{' '}
@@ -3600,9 +3635,11 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                 </span>
               </div>
             )}
+          </>)}
         </div>
 
-        {/* Intake vs Recommended Gap Progress Bar */}
+        {/* Intake vs Recommended Gap Progress Bar (not on the forecast day) */}
+        {!isForecastDay && (
         <div className="mt-4 pt-3 border-t border-stone-100 dark:border-stone-800 space-y-2">
           <div className="flex items-center justify-between gap-2 text-[0.6875rem] font-mono tabular-nums">
             <span className="font-sans font-semibold text-stone-600 dark:text-stone-300">
@@ -3807,6 +3844,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             </div>
           </div>
         </div>
+        )}
       </div>
 
       {/* Rhythms: one card, one control row, Milk / Diapers / Gaps tabs */}
