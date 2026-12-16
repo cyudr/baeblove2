@@ -42,6 +42,7 @@ import { FeedingMethodSelect } from '../common/FeedingMethodSelect';
 import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { SleepCard } from './routine/SleepCard';
+import { MealsCard } from './routine/MealsCard';
 import { useQuickLogIntent } from '../../lib/quickLogIntent';
 import { RoutineSummaryAndChartsGrid } from '../charts/RoutineTrendCharts';
 import type { RoutineRecord } from '../../types';
@@ -1202,6 +1203,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
       {/* Sleep: timer, today's total, awake for, latest sleeps */}
       <SleepCard />
+
+      {/* Meals: solids log, foods tried, allergens and reactions */}
+      <MealsCard />
 
       {/* Log sheet (new entry or edit) */}
       {logSheetMode !== null && (

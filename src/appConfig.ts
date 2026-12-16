@@ -300,6 +300,19 @@ export const APP_CONFIG = {
     recentCount: 5,
   },
 
+  meals: {
+    /** Solid foods start at about 6 months (WHO); before this the card shows a short note. */
+    startAgeDays: 183,
+    amounts: ['A taste', 'A few spoons', 'Half portion', 'Full portion'] as string[],
+    /** Foods that can trigger allergic reactions (NHS list, the common ones). */
+    allergens: ['Egg', 'Peanut', 'Tree nuts', "Cow's milk", 'Wheat', 'Soya', 'Fish', 'Shellfish', 'Sesame'] as string[],
+    reactions: ['None', 'Rash', 'Swelling', 'Vomiting', 'Diarrhoea', 'Other'] as string[],
+    noReaction: 'None',
+    recentCount: 5,
+    allergySourceLabel: 'NHS: Food allergies in babies and young children',
+    allergySourceUrl: 'https://www.nhs.uk/conditions/baby/weaning-and-feeding/food-allergies-in-babies-and-young-children/',
+  },
+
   feeding: {
     /** Default weight-based daily milk intake formula parameters. */
     defaultMilkFormula: {

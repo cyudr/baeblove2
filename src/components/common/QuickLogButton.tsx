@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, X, Milk, Baby, Moon, Sun, HeartPulse, Droplet, Scale, Thermometer, Pill, StickyNote } from 'lucide-react';
+import { Plus, X, Milk, Baby, Moon, Sun, HeartPulse, Droplet, Scale, Thermometer, Pill, StickyNote, Utensils } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { QUICK_LOG_TAB, requestQuickLog, type QuickLogKind } from '../../lib/quickLogIntent';
@@ -38,6 +38,7 @@ export function getQuickLogItems(sleepRunning: boolean): QuickLogItem[] {
     { kind: 'pump', label: 'Pump', icon: Droplet, tone: TONES.rose },
     { kind: 'weight', label: 'Weight', icon: Scale, tone: TONES.amber },
     { kind: 'temperature', label: 'Temperature', icon: Thermometer, tone: TONES.amber },
+    { kind: 'meal', label: 'Meal', icon: Utensils, tone: TONES.emerald },
     { kind: 'medicine', label: 'Medicine', icon: Pill, tone: TONES.teal },
     { kind: 'note', label: 'Note', icon: StickyNote, tone: TONES.stone },
   ];
