@@ -3,6 +3,7 @@ import { BabyMeasurement, ChildProfile, UnitSystem } from '../../types';
 import { calculatePercentile, UnitConverter } from '../../data/growthStandards';
 import { DAYS_PER_MONTH } from '../../utils/ageCalculator';
 import { FITTED_VALUE_CARD_LABEL } from '../../utils/growthSmoothing';
+import { formatRecentDate } from '../../utils/formatDate';
 
 export type GrowthTileMetric = 'weight' | 'length' | 'headCircumference' | 'bmi';
 
@@ -43,11 +44,8 @@ const ordinal = (n: number): string => {
   }
 };
 
-const shortDate = (iso: string): string => {
-  const d = new Date(`${iso.slice(0, 10)}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('en-GB', { month: 'long', day: 'numeric' });
-};
+/** Latest measurement date: "Today", "Yesterday", otherwise "16 December". */
+const shortDate = (iso: string): string => formatRecentDate(iso);
 
 const dayOf = (m: BabyMeasurement): number => m.ageInDays ?? m.ageInMonths * DAYS_PER_MONTH;
 

@@ -10,7 +10,7 @@ import {
   supplyVsIntakeToday,
 } from '../../utils/nursingInsights';
 import type { BreastfeedingScheduleSettings, BreastfeedingSession, RoutineRecord } from '../../types';
-import { formatDateWords } from '../../utils/formatDate';
+import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
 
 const hourLabel = (h: number) => `${String(h % 24).padStart(2, '0')}`;
 
@@ -63,7 +63,7 @@ export const NursingInsights: React.FC<{
           <p className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">
             Last 7 full days
             {week.prevAvgMl !== null ? `, against ${week.prevAvgMl} mL a day the week before` : ''}.
-            {lastPowerDay ? ` Last power pump: ${formatDateWords(lastPowerDay)}.` : ''}
+            {lastPowerDay ? ` Last power pump: ${formatRecentDate(lastPowerDay)}.` : ''}
           </p>
         </div>
       )}
