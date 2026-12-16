@@ -42,9 +42,11 @@ import { FeedingMethodSelect } from '../common/FeedingMethodSelect';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { SleepCard } from './routine/SleepCard';
 import { MealsCard } from './routine/MealsCard';
+import { MedicineCard } from './routine/MedicineCard';
+import { RoutineLogToggle, ROUTINE_LOG_OPENS, type RoutineLogKind } from './routine/RoutineLogToggle';
+import { GrowthNowStrip } from './growth/GrowthNowStrip';
 import { RoutineRecordsCard } from './routine/RoutineRecordsCard';
 import { requestQuickLog, useQuickLogIntent } from '../../lib/quickLogIntent';
-import { KindToggle } from '../common/KindToggle';
 import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
 import { MealFields, emptyMealDraft, mealDraftToPayload, type MealDraft } from './routine/MealFields';
 import { summariseMeals } from '../../utils/mealSummary';
@@ -150,6 +152,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     updateMilkStashItem,
     meals,
     sleep,
+    health,
   } = useApp();
 
   const [loggerFilter, setLoggerFilter] = useState<string>('all');
@@ -938,9 +941,10 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     ...(sheetDiaperOn ? (['diaper'] as DataKind[]) : []),
   ];
   const toggleSheetKind = (kind: DataKind) => {
-    if (kind === 'sleep') {
+    // Sleep and medicine have their own forms: hand over to them.
+    if (kind === 'sleep' || kind === 'medicine') {
       setLogSheetMode(null);
-      requestQuickLog('sleep-past');
+      requestQuickLog(ROUTINE_LOG_OPENS[kind]);
       return;
     }
     const milk = kind === 'milk' ? !sheetMilkOn : sheetMilkOn;
@@ -1224,6 +1228,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         </div>
       )}
 
+      {/* Now: next medicine dose, when one was given recently */}
+      {activeProfile?.type !== 'fetal' && <GrowthNowStrip kinds={['medicine']} />}
+
       {/* Quick log: Feed / Diaper / Both open the log sheet */}
       <div className="space-y-1.5">
         <div className={`grid gap-2 ${mealsOffered ? 'grid-cols-4' : 'grid-cols-3'}`}>
@@ -1280,6 +1287,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       {/* Meals: solids log, foods tried, allergens and reactions */}
       <MealsCard />
 
+      {/* Medicine: doses, when the next dose is allowed, reminder */}
+      {activeProfile?.type !== 'fetal' && <MedicineCard mealsOffered={mealsOffered} />}
+
       {/* Log sheet (new entry or edit) */}
       {logSheetMode !== null && (
         <div
@@ -1313,12 +1323,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             </div>
 
             {editingRoutineId === null && (
-              <KindToggle
-                label="What to log"
-                items={QUICK_LOG_KINDS.filter((k) => k !== 'meal' || mealsOffered).map((kind) => ({ kind }))}
-                selected={sheetKinds}
-                onToggle={toggleSheetKind}
-              />
+              <RoutineLogToggle selected={sheetKinds as RoutineLogKind[]} mealsOffered={mealsOffered} onToggle={toggleSheetKind} />
             )}
 
             {retrieveNotice && (
@@ -1612,6 +1617,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               routine={feedCalcRecords}
               meals={meals.activeRecords}
               sleep={sleep.activeRecords}
+              medicine={health.activeRecords}
               runningSleep={readTimer(activeProfile?.id)}
               showMeals={mealsOffered}
             />
@@ -1674,7 +1680,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         }
       />
 
-      {/* Records: milk feeds, meals, diapers and sleep in one list with the kind toggle */}
+      {/* Records: milk feeds, meals, diapers, sleep and medicine in one list with the kind toggle */}
       <RoutineRecordsCard
         routineRows={filteredRoutine}
         loggerFilter={loggerFilter}

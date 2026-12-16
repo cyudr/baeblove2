@@ -17,10 +17,11 @@ export interface QuickLogItem {
 /** Tile colour from the kind's shared style, so a kind looks the same in every tab. */
 const tone = (kind: DataKind) => `${DATA_KINDS[kind].soft} ${DATA_KINDS[kind].text}`;
 
-/** Everything the quick log can open, in menu order. `sleepRunning` swaps Sleep for "Woke up". */
+/** Everything the quick log can open, in menu order (Routine kinds first, in the Routine form's order). `sleepRunning` swaps Sleep for "Woke up". */
 export function getQuickLogItems(sleepRunning: boolean): QuickLogItem[] {
   return [
     { kind: 'feed', label: 'Milk', icon: DATA_KINDS.milk.icon, tone: tone('milk') },
+    { kind: 'meal', label: 'Meal', icon: DATA_KINDS.meal.icon, tone: tone('meal') },
     { kind: 'diaper', label: 'Diaper', icon: DATA_KINDS.diaper.icon, tone: tone('diaper') },
     {
       kind: 'sleep',
@@ -28,12 +29,11 @@ export function getQuickLogItems(sleepRunning: boolean): QuickLogItem[] {
       icon: sleepRunning ? Sun : DATA_KINDS.sleep.icon,
       tone: tone('sleep'),
     },
+    { kind: 'medicine', label: 'Medicine', icon: DATA_KINDS.medicine.icon, tone: tone('medicine') },
     { kind: 'latch', label: 'Latch', icon: DATA_KINDS.latch.icon, tone: tone('latch') },
     { kind: 'pump', label: 'Pump', icon: DATA_KINDS.pump.icon, tone: tone('pump') },
     { kind: 'weight', label: 'Weight', icon: Scale, tone: tone('growth') },
     { kind: 'temperature', label: 'Temperature', icon: Thermometer, tone: tone('growth') },
-    { kind: 'meal', label: 'Meal', icon: DATA_KINDS.meal.icon, tone: tone('meal') },
-    { kind: 'medicine', label: 'Medicine', icon: DATA_KINDS.medicine.icon, tone: tone('medicine') },
     { kind: 'note', label: 'Note', icon: DATA_KINDS.note.icon, tone: tone('note') },
   ];
 }

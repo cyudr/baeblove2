@@ -3,19 +3,17 @@ import { KindToggle } from '../../common/KindToggle';
 import { QUICK_LOG_TAB, requestQuickLog, type QuickLogKind } from '../../../lib/quickLogIntent';
 
 /** The forms behind Growth's Log button. Each one is its own sheet; this toggle switches between them. */
-export type GrowthLogKind = 'growth' | 'visit' | 'medicine' | 'immunisation';
+export type GrowthLogKind = 'growth' | 'visit' | 'immunisation';
 
 const ITEMS: { kind: GrowthLogKind; label?: string }[] = [
   { kind: 'growth', label: 'Weight' },
   { kind: 'visit' },
-  { kind: 'medicine' },
   { kind: 'immunisation', label: 'Vaccine' },
 ];
 
 const OPENS: Record<GrowthLogKind, QuickLogKind> = {
   growth: 'weight',
   visit: 'visit',
-  medicine: 'medicine',
   immunisation: 'immunisation',
 };
 

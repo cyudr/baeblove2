@@ -20,7 +20,7 @@ type AnyRecord = RecordEditTarget['record'];
 export const RECORD_EDIT_TAB: Record<RecordEditTarget['kind'], string> = {
   sleep: 'routine',
   meal: 'routine',
-  medicine: 'charts',
+  medicine: 'routine',
   immunisation: 'charts',
   nursing: 'breastfeeding',
 };

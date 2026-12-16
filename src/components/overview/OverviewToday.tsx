@@ -109,7 +109,7 @@ export const OverviewToday: React.FC<{ onNavigateTab: (tab: string) => void }> =
         time: (h.time ?? '').slice(0, 5),
         title: h.medicine ?? 'Medicine',
         value: h.dose !== null && h.dose !== undefined ? `${h.dose} ${h.dose_unit ?? ''}`.trim() : '',
-        tab: 'charts',
+        tab: 'routine',
       });
     }
     return rows
@@ -127,6 +127,7 @@ export const OverviewToday: React.FC<{ onNavigateTab: (tab: string) => void }> =
         routine={timelineRoutine}
         meals={meals.activeRecords}
         sleep={sleep.activeRecords}
+        medicine={health.activeRecords}
         runningSleep={readTimer(activeProfile?.id)}
         showMeals={showMeals}
       />
