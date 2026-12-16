@@ -4,6 +4,7 @@ import { ChildProfile, Gender } from '../../types';
 import { X, Sparkles, Baby, Calendar, ArrowRight } from 'lucide-react';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
+import { formatDateWords } from '../../utils/formatDate';
 
 interface GraduateFetalModalProps {
   isOpen: boolean;
@@ -118,7 +119,7 @@ export const GraduateFetalModal: React.FC<GraduateFetalModalProps> = ({
                   Preserving In-Womb Journey: {fetalProfile.name}
                 </div>
                 <div className="text-[0.6875rem] text-stone-600 dark:text-stone-400">
-                  Est. Due Date: {fetalProfile.dateOfEvent} · {relevantScans.length} Ultrasound Scans · {relevantKicks.length} Kick Sessions ({totalKicks} kicks)
+                  Due date: {formatDateWords(fetalProfile.dateOfEvent)} · {relevantScans.length} Ultrasound Scans · {relevantKicks.length} Kick Sessions ({totalKicks} kicks)
                 </div>
               </div>
             </div>

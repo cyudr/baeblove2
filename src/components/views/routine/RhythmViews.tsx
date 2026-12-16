@@ -7,6 +7,7 @@ import { timelineDotScale } from '../../../utils/timelineScale';
 import { formatSleepMinutes, getSleepSpans } from '../../../utils/sleepSummary';
 import { getRoutineRecordDate } from '../../../utils/careInterpreter';
 import type { RunningSleep } from '../../../lib/sleepTimerStore';
+import { formatChartDay } from '../../../utils/formatDate';
 
 /**
  * Rhythm views added by the data organisation plan (Dec 2026): the day timeline (feeds, meals,
@@ -29,7 +30,7 @@ const dayLabel = (date: string, today: string) =>
     ? 'Today'
     : date === shiftYmd(today, -1)
       ? 'Yesterday'
-      : new Date(`${date}T12:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+      : new Date(`${date}T12:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 const clockMin = (time: string | null): number | null => {
   const m = /^(\d{1,2}):(\d{2})/.exec(time ?? '');
   if (!m) return null;
@@ -425,7 +426,7 @@ export const DailyBars: React.FC<{
               <title>{`${v.date}: ${format(totals[i])}`}</title>
               {(values.length - 1 - i) % labelEvery === 0 && (
                 <text x={cx} y={H - 5} fontSize="9" textAnchor="middle" className="fill-stone-500 dark:fill-stone-400 font-mono">
-                  {values.length > 10 ? v.date.slice(5).replace('-', '/') : new Date(`${v.date}T12:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}
+                  {values.length > 10 ? formatChartDay(v.date) : new Date(`${v.date}T12:00`).toLocaleDateString('en-GB', { weekday: 'narrow' })}
                 </text>
               )}
             </g>

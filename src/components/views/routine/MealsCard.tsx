@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Utensils, Plus, X, Trash2, AlertTriangle, ChevronDown, ExternalLink } from 'lucide-react';
+import { Plus, X, Trash2, AlertTriangle, ChevronDown, ExternalLink } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
@@ -14,7 +14,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const toDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const toTimeStr = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const shortDate = (date: string | null) =>
-  date ? new Date(`${date}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
+  date ? new Date(`${date}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : '';
 
 interface MealForm {
   editingId: number | null;
@@ -169,10 +169,7 @@ export const MealsCard: React.FC = () => {
       className="scroll-mt-24 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors"
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-          <Utensils className="w-3.5 h-3.5" />
-          Meals
-        </div>
+        <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Meals</h3>
         <button
           type="button"
           onClick={() => requestQuickLog('meal')}

@@ -157,14 +157,14 @@ export function getGrowthSmoothingBadgeLabel(
 ): string {
   switch (method) {
     case 'loess':
-      return `${growthDays}d LOESS`;
+      return `${growthDays}-day LOESS`;
     case 'ewma':
-      return `${growthDays}d EWMA`;
+      return `${growthDays}-day EWMA`;
     case 'none':
       return 'Raw';
     case 'moving_average':
     default:
-      return `${growthDays}d MA`;
+      return `${growthDays}-day average`;
   }
 }
 
@@ -174,9 +174,9 @@ export function getGrowthSmoothingFullLabel(
 ): string {
   switch (method) {
     case 'loess':
-      return `${growthDays}d LOESS`;
+      return `${growthDays}-day LOESS`;
     case 'ewma':
-      return `${growthDays}d EWMA`;
+      return `${growthDays}-day EWMA`;
     case 'none':
       return 'Unsmoothed';
     case 'moving_average':

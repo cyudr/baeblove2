@@ -9,6 +9,7 @@ import { OverviewHubCards } from './OverviewHubCards';
 import { OverviewToday } from './OverviewToday';
 import { timelineDotScale } from '../../utils/timelineScale';
 import { useElementWidth } from '../../hooks/useElementWidth';
+import { formatDateWords } from '../../utils/formatDate';
 
 /**
  * Baby Overview ("Today at a glance").
@@ -72,9 +73,9 @@ function formatCountdown(minutes: number): string {
   const abs = Math.max(0, Math.round(Math.abs(minutes)));
   const h = Math.floor(abs / 60);
   const m = abs % 60;
-  if (h > 0 && m > 0) return `${h}h ${m}m`;
-  if (h > 0) return `${h}h`;
-  return `${m}m`;
+  if (h > 0 && m > 0) return `${h} h ${m} min`;
+  if (h > 0) return `${h} h`;
+  return `${m} min`;
 }
 
 function ordinal(n: number): string {
@@ -395,7 +396,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                 {bucket.feedCount} {bucket.feedCount === 1 ? 'feed' : 'feeds'}
                 {avgGapMin !== null && (
                   <>
-                    {' · avg gap '}
+                    {' · average gap '}
                     <span className="font-mono tabular-nums font-bold text-stone-900 dark:text-white">
                       {formatCountdown(avgGapMin)}
                     </span>
@@ -477,7 +478,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
               right={
                 p.weightPercentile !== null && !p.weightIsFromBirth ? (
                   <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 rounded-full">
-                    {ordinal(p.weightPercentile)} pct
+                    {ordinal(p.weightPercentile)} percentile
                   </span>
                 ) : undefined
               }
@@ -497,12 +498,12 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                 </div>
                 <div className="text-xs text-stone-500 dark:text-stone-400">
                   {p.weightIsFromBirth ? 'Birth weight' : 'Weighed'}
-                  {p.weightDate ? ` ${p.weightDate}` : ''}
+                  {p.weightDate ? ` ${formatDateWords(p.weightDate)}` : ''}
                   {p.fittedWeightKg !== null && !p.weightIsFromBirth && (
                     <>
                       {' · '}
                       <span className="font-semibold text-amber-700 dark:text-amber-400">
-                        {FITTED_VALUE_CARD_LABEL} {UnitConverter.formatWeight(p.fittedWeightKg, p.unitSystem)}
+                        {FITTED_VALUE_CARD_LABEL} {UnitConverter.formatFittedWeight(p.fittedWeightKg, p.unitSystem)}
                       </span>
                     </>
                   )}
@@ -511,8 +512,8 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                   <>
                     <WeightSparkline points={sparkPoints} showFitted={p.showFittedLine} />
                     <div className="flex justify-between text-[0.6875rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
-                      <span>{sparkPoints[0].date}</span>
-                      <span>{sparkPoints[sparkPoints.length - 1].date}</span>
+                      <span>{formatDateWords(sparkPoints[0].date)}</span>
+                      <span>{formatDateWords(sparkPoints[sparkPoints.length - 1].date)}</span>
                     </div>
                   </>
                 )}
@@ -532,7 +533,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                 {UnitConverter.formatLength(p.lengthCm, p.unitSystem)}
               </span>
               {p.lengthPercentile !== null && <span>{ordinal(p.lengthPercentile)} percentile</span>}
-              <span className="ml-auto font-mono tabular-nums">{p.lengthIsFromBirth ? 'Birth' : p.lengthDate}</span>
+              <span className="ml-auto font-mono tabular-nums">{p.lengthIsFromBirth ? 'Birth' : formatDateWords(p.lengthDate)}</span>
             </button>
           )}
         </section>

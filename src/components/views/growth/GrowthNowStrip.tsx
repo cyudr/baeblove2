@@ -10,7 +10,7 @@ import { toYmd } from '../../../utils/dayLabel';
 const pad = (n: number) => String(n).padStart(2, '0');
 const clock = (ms: number) => `${pad(new Date(ms).getHours())}:${pad(new Date(ms).getMinutes())}`;
 const longDate = (date: string) =>
-  new Date(`${date}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  new Date(`${date}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
 interface Tile {
   kind: DataKind;

@@ -869,7 +869,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           else updateDisplayZoom({ figurePct: 100 });
                         }}
                         title="Click to reset this zoom to 100%"
-                        className="flex-1 text-center text-xs font-extrabold text-stone-900 dark:text-white tabular-nums hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors cursor-pointer"
+                        className="flex-1 text-center text-xs font-black text-stone-900 dark:text-white tabular-nums hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors cursor-pointer"
                       >
                         {activeZoomPct}%
                       </button>

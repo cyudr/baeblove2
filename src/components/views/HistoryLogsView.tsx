@@ -7,7 +7,7 @@ import { calculatePercentile, UnitConverter } from '../../data/growthStandards';
 import {
   classifyTemperature,
   doesRecordMatchProfile,
-  formatDiaperLoad,
+  formatDiaperLoadText,
   formatFeedingMethodLabel,
   getDiaperBadgeClass,
   getDiaperLoadBadgeClass,
@@ -65,6 +65,7 @@ import type {
   GrowthRecord,
   RoutineRecord,
 } from '../../types';
+import { formatPercentile } from '../../utils/formatNumber';
 
 type HistorySubTab = 'all' | 'routine' | 'growth' | 'clinical' | 'fetal-history' | RecordKindChip;
 
@@ -114,8 +115,8 @@ interface DuplicateGroup {
 function formatDateTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(undefined, {
-    month: 'short',
+  return d.toLocaleString('en-GB', {
+    month: 'long',
     day: 'numeric',
     year: 'numeric',
     hour: '2-digit',
@@ -339,7 +340,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
       const methodLabel = formatFeedingMethodLabel(row.feeding_method);
       if (methodLabel) parts.push(methodLabel);
       if (row.diaper) {
-        const loadStr = row['diaper load'] !== null ? ` (${formatDiaperLoad(row['diaper load'])})` : '';
+        const loadStr = row['diaper load'] !== null ? ` (${formatDiaperLoadText(row['diaper load'])})` : '';
         parts.push(`Diaper: ${row.diaper}${loadStr}`);
       }
       if (row.stool) parts.push(`Stool: ${row.stool}`);
@@ -711,7 +712,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                         <span
                           className={`inline-block font-mono font-bold ${getDiaperLoadBadgeClass(row['diaper load'])}`}
                         >
-                          {formatDiaperLoad(row['diaper load'])}
+                          {formatDiaperLoadText(row['diaper load'])}
                         </span>
                       ) : (
                         '—'
@@ -1092,7 +1093,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                     <th className="py-3 px-4">Caregiver</th>
                     <th className="py-3 px-4">Age</th>
                     <th className="py-3 px-4">Weight</th>
-                    <th className="py-3 px-4">Weight %ile</th>
+                    <th className="py-3 px-4">Weight percentile</th>
                     <th className="py-3 px-4">Length</th>
                     <th className="py-3 px-4">Head Circ.</th>
                     <th className="py-3 px-4">Notes &amp; Observations</th>
@@ -1146,7 +1147,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           {weightPct ? (
                             <span className="font-bold text-emerald-800 dark:text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-100/70 dark:bg-emerald-950/70 border border-emerald-200/60 dark:border-emerald-800/60">
-                              {weightPct.percentile}th %ile
+                              {formatPercentile(weightPct.percentile)}
                             </span>
                           ) : (
                             '—'
@@ -1489,7 +1490,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
       if (methodLabel) extra.push(methodLabel);
       if (row.feed_duration_min !== null) extra.push(`${row.feed_duration_min} min`);
       const diaper = row.diaper
-        ? `Diaper ${row.diaper}${row['diaper load'] !== null ? ` (${formatDiaperLoad(row['diaper load'])})` : ''}`
+        ? `Diaper ${row.diaper}${row['diaper load'] !== null ? ` (${formatDiaperLoadText(row['diaper load'])})` : ''}`
         : '';
       if (row.stool) extra.push(`Stool ${row.stool}`);
       const title = feed.length > 0 ? feed.join(' + ') : diaper || 'Routine entry';
@@ -1669,7 +1670,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     const today = getLocalTodayDateStr();
     const label = formatDayLabel(date, today);
     if (label !== 'Today' && label !== 'Yesterday') return label;
-    const full = new Date(`${date}T12:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    const full = new Date(`${date}T12:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
     return `${label} · ${full}`;
   };
 

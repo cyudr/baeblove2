@@ -104,18 +104,18 @@ function formatHoursHm(hours: number): string {
   const totalMin = Math.max(0, Math.round(hours * 60));
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
-  if (h > 0 && m > 0) return `${h}h ${m}m`;
-  if (h > 0) return `${h}h`;
-  return `${m}m`;
+  if (h > 0 && m > 0) return `${h} h ${m} min`;
+  if (h > 0) return `${h} h`;
+  return `${m} min`;
 }
 
 function formatCountdownMin(minutes: number): string {
   const absMin = Math.max(0, Math.round(Math.abs(minutes)));
   const h = Math.floor(absMin / 60);
   const m = absMin % 60;
-  if (h > 0 && m > 0) return `${h}h ${m}m`;
-  if (h > 0) return `${h}h`;
-  return `${m}m`;
+  if (h > 0 && m > 0) return `${h} h ${m} min`;
+  if (h > 0) return `${h} h`;
+  return `${m} min`;
 }
 
 type OverviewPopupChartKind =
@@ -651,7 +651,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                       : `Starts Day ${APP_CONFIG.feeding.minMilkTargetAgeDays}`;
 
                   openPointerModal(
-                    `Daily Milk Intake (${routineInsights.activeDateLabel})`,
+                    `Daily milk intake (${routineInsights.activeDateLabel})`,
                     `Logged ${totalMl} ml across ${feeds} ${feeds === 1 ? 'feed' : 'feeds'} (${ebmMl} ml EBM, ${formulaMl} ml Formula).${
                       routineInsights.milkTargetEligible && routineInsights.estimatedTargetMl !== null
                         ? ` Daily weight-calibrated target is ${routineInsights.estimatedTargetMl} ml (${routineInsights.targetProgressPct ?? 0}% reached).`
@@ -665,7 +665,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                     ],
                     'Consult your pediatrician if daily intake drops markedly over consecutive days, wet diapers fall below 6/day, or feeding is accompanied by persistent vomiting or lethargy.',
                     'Feeding Summary',
-                    'Daily Milk Intake',
+                    'Daily milk intake',
                     [
                       {
                         label: 'Total Intake',
@@ -1353,7 +1353,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                   <div className="flex items-center justify-between gap-1.5 text-xs">
                     <span className="flex items-center gap-1.5 font-semibold text-stone-600 dark:text-stone-300 break-words">
                       <Droplets className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
-                      <span className="break-words">Milk Intake</span>
+                      <span className="break-words">Milk intake</span>
                     </span>
                     {routineInsights.milkTargetEligible && routineInsights.targetProgressPct !== null ? (
                       <span className="font-mono tabular-nums text-[0.6875rem] font-bold text-emerald-700 dark:text-emerald-400 shrink-0">

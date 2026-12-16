@@ -46,6 +46,8 @@ import {
   zScoreFromWHOLMS,
 } from '../../utils/growthSmoothing';
 import { Info, TrendingUp, Sliders, BookOpen, Calendar, Settings2, Stethoscope } from 'lucide-react';
+import { formatDateWords } from '../../utils/formatDate';
+import { formatPercentile } from '../../utils/formatNumber';
 
 /** Auto, recent windows ending at the latest reading, first year from birth, or all logged data. */
 type GrowthZoomMode = 'auto' | '2w' | '1m' | '3m' | '1y' | 'all';
@@ -1173,7 +1175,8 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     const minU = daysToAgeUnit(xMinDays, effectiveUnit);
     const maxU = daysToAgeUnit(xMaxDays, effectiveUnit);
     const dec = effectiveUnit === 'days' ? 0 : effectiveUnit === 'years' ? 2 : 1;
-    return `${formatAgeAxisTick(minU, effectiveUnit, dec)}–${formatAgeAxisTick(maxU, effectiveUnit, dec)}`;
+    const unitWord = { days: 'days', weeks: 'weeks', months: 'months', years: 'years' }[effectiveUnit];
+    return `${formatAgeAxisTick(minU, effectiveUnit, dec).replace(/[a-z]+$/, '')} to ${formatAgeAxisTick(maxU, effectiveUnit, dec).replace(/[a-z]+$/, '')} ${unitWord}`;
   }, [xMinDays, xMaxDays, effectiveUnit]);
 
   const scrubberAgeLabel = useMemo(() => {
@@ -1451,7 +1454,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                 {hoveredMovingAvg ? (
                   <>
                     <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
-                      {weightProjection.smoothingBadgeLabel}: {displayValue(hoveredMovingAvg.val)} ({hoveredMovingAvg.percentile}%)
+                      {weightProjection.smoothingBadgeLabel}: {metric === 'weight' ? UnitConverter.formatFittedWeight(hoveredMovingAvg.val, unitSystem) : displayValue(hoveredMovingAvg.val)} ({hoveredMovingAvg.percentile}%)
                     </span>
                     <span className="text-[0.625rem] font-mono tabular-nums text-amber-800/80 dark:text-amber-300/80 shrink-0 whitespace-nowrap">
                       Z: {hoveredMovingAvg.zScore > 0 ? `+${hoveredMovingAvg.zScore}` : hoveredMovingAvg.zScore}
@@ -1468,7 +1471,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
             {/* Row 4: Percentile & Z-score */}
             <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
               <span className="shrink-0">
-                {hoveredPoint.percentile}th %ile
+                {formatPercentile(hoveredPoint.percentile)}
               </span>
               <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">|</span>
               <span className="shrink-0">
@@ -1535,7 +1538,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                 {scrubberState.movingAverage ? (
                   <>
                     <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
-                      {weightProjection.smoothingBadgeLabel}: {displayValue(scrubberState.movingAverage.val)} ({scrubberState.movingAverage.percentile}%)
+                      {weightProjection.smoothingBadgeLabel}: {metric === 'weight' ? UnitConverter.formatFittedWeight(scrubberState.movingAverage.val, unitSystem) : displayValue(scrubberState.movingAverage.val)} ({scrubberState.movingAverage.percentile}%)
                     </span>
                     <span className="text-[0.625rem] font-mono tabular-nums text-amber-800/80 dark:text-amber-300/80 shrink-0 whitespace-nowrap">
                       Z: {scrubberState.movingAverage.zScore > 0 ? `+${scrubberState.movingAverage.zScore}` : scrubberState.movingAverage.zScore}
@@ -1591,7 +1594,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               </span>
               <span className="inline-flex items-center gap-1 text-[0.6875rem] font-bold text-emerald-800 dark:text-emerald-400 shrink-0 whitespace-nowrap">
                 <TrendingUp className="w-3.5 h-3.5" />
-                <span>{latest.percentile}th %ile</span>
+                <span>{formatPercentile(latest.percentile)}</span>
               </span>
             </div>
 
@@ -1599,10 +1602,10 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
             {hasFittedRow && weightProjection && latestFittedMeta && (
               <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
                 <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
-                  {weightProjection.smoothingBadgeLabel}: {displayValue(latestFittedMeta.val)}
+                  {weightProjection.smoothingBadgeLabel}: {metric === 'weight' ? UnitConverter.formatFittedWeight(latestFittedMeta.val, unitSystem) : displayValue(latestFittedMeta.val)}
                 </span>
                 <span className="text-[0.625rem] font-mono tabular-nums text-amber-800/80 dark:text-amber-300/80 shrink-0 whitespace-nowrap">
-                  {latestFittedMeta.percentile}th %ile
+                  {formatPercentile(latestFittedMeta.percentile)}
                   {latestFittedMeta.zScore !== undefined
                     ? ` · Z: ${latestFittedMeta.zScore > 0 ? `+${latestFittedMeta.zScore}` : latestFittedMeta.zScore}`
                     : ''}
@@ -1612,7 +1615,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
 
             {/* Row 4: Date & Z-score */}
             <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
-              <span className="truncate">Date: {latest.date}</span>
+              <span className="truncate">Date: {formatDateWords(latest.date)}</span>
               <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">|</span>
               <span className="shrink-0">
                 Z-score: {latest.zScore > 0 ? `+${latest.zScore}` : latest.zScore}
@@ -2108,7 +2111,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
           {projectionPaths?.hasMovingAverageLine && (
             <span className="flex items-center gap-1">
               <span className="w-3 h-0.5 bg-amber-600 dark:bg-amber-400 rounded-full"></span>
-              Fitted ({weightProjection?.smoothingBadgeLabel ?? '14d MA'})
+              Fitted ({weightProjection?.smoothingBadgeLabel ?? '14-day average'})
             </span>
           )}
           {projectionPaths && (

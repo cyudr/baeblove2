@@ -490,7 +490,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
                           {triedOn ? (
                             <span className="min-h-9 flex items-center gap-1 text-[0.6875rem] font-semibold text-emerald-800 dark:text-emerald-300">
                               <Check className="w-3.5 h-3.5" />
-                              Tried on {new Date(`${triedOn}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                              Tried on {new Date(`${triedOn}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}
                             </span>
                           ) : (
                             <button

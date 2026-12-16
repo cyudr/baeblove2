@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Moon, Play, Square, Plus, X, Trash2 } from 'lucide-react';
+import { Play, Square, Plus, X, Trash2 } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
@@ -247,10 +247,7 @@ export const SleepCard: React.FC = () => {
   return (
     <div ref={cardRef} className="scroll-mt-24 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-          <Moon className="w-3.5 h-3.5" />
-          Sleep
-        </div>
+        <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Sleep</h3>
         <button
           type="button"
           onClick={openPast}

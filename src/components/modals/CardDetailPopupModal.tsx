@@ -236,7 +236,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                   </div>
                   {data.smoothedWeightKg !== undefined && data.smoothingBadgeLabel && (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 text-[0.625rem] font-bold font-mono tabular-nums">
-                      {data.smoothingBadgeLabel}: {UnitConverter.formatWeight(data.smoothedWeightKg, unitSystem)}
+                      {data.smoothingBadgeLabel}: {UnitConverter.formatFittedWeight(data.smoothedWeightKg, unitSystem)}
                     </span>
                   )}
                 </div>
@@ -244,11 +244,11 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                 {/* Percentile visual track */}
                 <div className="mt-3">
                   <div className="flex justify-between text-[0.625rem] text-stone-500 dark:text-stone-400 mb-1 font-medium">
-                    <span>3rd pct</span>
+                    <span>3rd percentile</span>
                     <span className="text-emerald-800 dark:text-emerald-300 font-bold">
                       {data.weightPct ?? 54}th Percentile (Ideal Median)
                     </span>
-                    <span>97th pct</span>
+                    <span>97th percentile</span>
                   </div>
                   <div className="w-full h-2.5 bg-stone-200 dark:bg-stone-700 rounded-full relative overflow-hidden">
                     <div
@@ -340,11 +340,11 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
 
                 <div className="mt-3">
                   <div className="flex justify-between text-[0.625rem] text-stone-500 dark:text-stone-400 mb-1 font-medium">
-                    <span>3rd pct</span>
+                    <span>3rd percentile</span>
                     <span className="text-teal-800 dark:text-teal-300 font-bold">
                       {data.lengthPct ?? 61}th Percentile (Slightly Above Average)
                     </span>
-                    <span>97th pct</span>
+                    <span>97th percentile</span>
                   </div>
                   <div className="w-full h-2.5 bg-stone-200 dark:bg-stone-700 rounded-full relative overflow-hidden">
                     <div
@@ -414,11 +414,11 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
 
                 <div className="mt-3">
                   <div className="flex justify-between text-[0.625rem] text-stone-500 dark:text-stone-400 mb-1 font-medium">
-                    <span>3rd pct</span>
+                    <span>3rd percentile</span>
                     <span className="text-amber-800 dark:text-amber-300 font-bold">
                       {data.hcPct ?? 58}th Percentile (Ideal Neuro Growth)
                     </span>
-                    <span>97th pct</span>
+                    <span>97th percentile</span>
                   </div>
                   <div className="w-full h-2.5 bg-stone-200 dark:bg-stone-700 rounded-full relative overflow-hidden">
                     <div

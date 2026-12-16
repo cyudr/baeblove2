@@ -10,6 +10,7 @@ import {
   supplyVsIntakeToday,
 } from '../../utils/nursingInsights';
 import type { BreastfeedingScheduleSettings, BreastfeedingSession, RoutineRecord } from '../../types';
+import { formatDateWords } from '../../utils/formatDate';
 
 const hourLabel = (h: number) => `${String(h % 24).padStart(2, '0')}`;
 
@@ -62,7 +63,7 @@ export const NursingInsights: React.FC<{
           <p className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">
             Last 7 full days
             {week.prevAvgMl !== null ? `, against ${week.prevAvgMl} mL a day the week before` : ''}.
-            {lastPowerDay ? ` Last power pump: ${lastPowerDay.slice(5)}.` : ''}
+            {lastPowerDay ? ` Last power pump: ${formatDateWords(lastPowerDay)}.` : ''}
           </p>
         </div>
       )}
@@ -91,7 +92,7 @@ export const NursingInsights: React.FC<{
           </div>
           <p className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">
             Average daily output in the {APP_CONFIG.breastfeeding.powerPump.course.compareDays} days before the{' '}
-            {course.days}-day course that started {course.startDate.slice(5)}, against the {courseResult.afterDays} full
+            {course.days}-day course that started {formatDateWords(course.startDate)}, against the {courseResult.afterDays} full
             day{courseResult.afterDays === 1 ? '' : 's'} since it ended.
           </p>
         </div>
@@ -138,14 +139,14 @@ export const NursingInsights: React.FC<{
           >
             <div className="bg-emerald-700" style={{ width: `${sides.leftPct}%` }} />
             <div className="w-0.5 bg-white dark:bg-stone-900" />
-            <div className="flex-1 bg-sky-600" />
+            <div className="flex-1 bg-emerald-400" />
           </div>
           <div className="flex justify-between text-xs tabular-nums text-stone-700 dark:text-stone-200">
             <span>
               <strong className="text-emerald-800 dark:text-emerald-300">Left</strong> {sides.leftMl} mL · {sides.leftPct}%
             </span>
             <span>
-              {100 - sides.leftPct}% · {sides.rightMl} mL <strong className="text-sky-800 dark:text-sky-300">Right</strong>
+              {100 - sides.leftPct}% · {sides.rightMl} mL <strong className="text-emerald-600 dark:text-emerald-300">Right</strong>
             </span>
           </div>
           <p className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">

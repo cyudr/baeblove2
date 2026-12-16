@@ -47,6 +47,8 @@ import type {
   GrowthRecord,
   UnitSystem,
 } from '../../types';
+import { formatDateWords } from '../../utils/formatDate';
+import { formatPercentile } from '../../utils/formatNumber';
 
 /** Oldest age the chart may show, in days. Read at use: it follows the active growth standard. */
 const domainMaxDays = () => getGrowthChartMaxMonths(APP_CONFIG.charts.growthDomainMaxMonths) * DAYS_PER_MONTH;
@@ -92,23 +94,20 @@ function interpolateWHO(rawCurve: WHODataPoint[], month: number): WHODataPoint {
 function formatDayNumberLabel(dayNum: number, includeTime: boolean): string {
   const d = new Date(dayNum * MS_PER_DAY);
   if (Number.isNaN(d.getTime())) return '';
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  if (!includeTime) return `${mm}-${dd}`;
+  // Day/month like every other chart (H8).
+  const dm = `${d.getDate()}/${d.getMonth() + 1}`;
+  if (!includeTime) return dm;
   const hh = String(d.getHours()).padStart(2, '0');
   const mi = String(d.getMinutes()).padStart(2, '0');
-  return `${mm}-${dd} ${hh}:${mi}`;
+  return `${dm} ${hh}:${mi}`;
 }
 
 function formatDayNumberFullDate(dayNum: number): string {
   const d = new Date(dayNum * MS_PER_DAY);
   if (Number.isNaN(d.getTime())) return '';
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
   const hh = String(d.getHours()).padStart(2, '0');
   const mi = String(d.getMinutes()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd} ${hh}:${mi}`;
+  return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} ${hh}:${mi}`;
 }
 
 function formatGestationalWeeksLabel(totalWeeks: number): string {
@@ -916,7 +915,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
                 {deltaDisplay} {unitSuffix}
               </span>
             ) : latest ? (
-              <span>{latest.date.slice(5)}</span>
+              <span>{formatDateWords(latest.date)}</span>
             ) : (
               <span>No data</span>
             )}
@@ -964,7 +963,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
             <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
               {hoveredPoint.percentile !== null && hoveredPoint.zScore !== null ? (
                 <>
-                  <span className="shrink-0">{hoveredPoint.percentile}th %ile</span>
+                  <span className="shrink-0">{formatPercentile(hoveredPoint.percentile)}</span>
                   <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">
                     |
                   </span>
@@ -1065,13 +1064,13 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
                   className={`inline-flex items-center gap-1 text-[0.6875rem] font-bold shrink-0 whitespace-nowrap ${accentTextClass}`}
                 >
                   <TrendingUp className="w-3 h-3" />
-                  <span>{latest.percentile}th %ile</span>
+                  <span>{formatPercentile(latest.percentile)}</span>
                 </span>
               )}
             </div>
 
             <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
-              <span className="truncate">Date: {latest.date}</span>
+              <span className="truncate">Date: {formatDateWords(latest.date)}</span>
               {latest.zScore !== null && (
                 <>
                   <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">
@@ -1926,7 +1925,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
                 {deltaBmi}
               </span>
             ) : latest ? (
-              <span>{latest.date.slice(5)}</span>
+              <span>{formatDateWords(latest.date)}</span>
             ) : (
               <span>No data</span>
             )}
@@ -1965,12 +1964,12 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
               </span>
               <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                 {hoveredPoint.date}
-                {hoveredPoint.pairedWeightDate ? ` (wt ${hoveredPoint.pairedWeightDate.slice(5)})` : ''}
+                {hoveredPoint.pairedWeightDate ? ` (weight on ${formatDateWords(hoveredPoint.pairedWeightDate)})` : ''}
               </span>
             </div>
 
             <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
-              <span className="shrink-0">{hoveredPoint.percentile}th %ile</span>
+              <span className="shrink-0">{formatPercentile(hoveredPoint.percentile)}</span>
               <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">
                 |
               </span>
@@ -2056,12 +2055,12 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
               </span>
               <span className="inline-flex items-center gap-1 text-[0.6875rem] font-bold text-sky-700 dark:text-sky-300 shrink-0 whitespace-nowrap">
                 <TrendingUp className="w-3 h-3" />
-                <span>{latest.percentile}th %ile</span>
+                <span>{formatPercentile(latest.percentile)}</span>
               </span>
             </div>
 
             <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
-              <span className="truncate">Date: {latest.date}</span>
+              <span className="truncate">Date: {formatDateWords(latest.date)}</span>
               <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">
                 |
               </span>
@@ -2872,7 +2871,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
 
             <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
               <span className="truncate">
-                Date: {latest.date}
+                Date: {formatDateWords(latest.date)}
                 {latest.time ? ` ${latest.time}` : ''}
               </span>
               <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">

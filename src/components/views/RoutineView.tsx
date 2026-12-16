@@ -12,7 +12,7 @@ import {
   DEFAULT_MILK_FORMULA,
   detectDefaultFeedingMethod,
   doesRecordMatchProfile,
-  formatDiaperLoad,
+  formatDiaperLoadText,
   formatFeedingMethodLabel,
   getDiaperBadgeClass,
   getDiaperLoadBadgeClass,
@@ -82,6 +82,7 @@ import {
   getLocalNowTimeStr as getCurrentTimeStr,
   computeExactAgeFromBirth,
 } from '../../utils/ageCalculator';
+import { formatDateWords } from '../../utils/formatDate';
 
 const DIAPER_PRESETS = APP_CONFIG.diaper.presets;
 
@@ -610,7 +611,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       if (rec.feed_duration_min !== null) summaryParts.push(`${rec.feed_duration_min} min`);
       if (rec.feeding_method) summaryParts.push(formatFeedingMethodLabel(rec.feeding_method));
       if (rec.diaper) summaryParts.push(rec.diaper);
-      if (rec['diaper load'] !== null) summaryParts.push(formatDiaperLoad(rec['diaper load']));
+      if (rec['diaper load'] !== null) summaryParts.push(formatDiaperLoadText(rec['diaper load']));
       if (rec.stool) summaryParts.push(`Stool ${rec.stool}`);
 
       const allMatch =
@@ -987,7 +988,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     if (mins <= 0) return 'due now';
     const h = Math.floor(mins / 60);
     const m = mins % 60;
-    return `in ${h > 0 ? `${h}h ` : ''}${m}m`;
+    return `in ${h > 0 ? `${h} h ` : ''}${m} min`;
   })();
 
   const lastEntrySummary = latestRoutineRecord ? describeRoutineRow(latestRoutineRecord) : '';
@@ -1117,7 +1118,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                         </>
                       ) : nextFeedRecommendation.isToday
                           ? nextFeedRecommendation.recommendedTime
-                          : `${nextFeedRecommendation.recommendedDate.slice(5)} ${nextFeedRecommendation.recommendedTime}`}
+                          : `${formatDateWords(nextFeedRecommendation.recommendedDate)} ${nextFeedRecommendation.recommendedTime}`}
                     </span>
                     {nextFeedRecommendation.gapFromLastLabel && (
                       <span className="text-xs font-mono text-stone-500 dark:text-stone-400">
@@ -1176,7 +1177,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     <div className="text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                       {nextFeedRecommendation.lastFeedIsToday
                         ? nextFeedRecommendation.lastFeedTime
-                        : `${nextFeedRecommendation.lastFeedDate.slice(5)} ${nextFeedRecommendation.lastFeedTime}`}
+                        : `${formatDateWords(nextFeedRecommendation.lastFeedDate)} ${nextFeedRecommendation.lastFeedTime}`}
                     </div>
                     <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums">
                       {nextFeedRecommendation.lastFeedMl > 0
@@ -1201,7 +1202,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     <div className="text-lg font-bold font-mono tabular-nums text-stone-900 dark:text-white">
                       {lastDiaperSummary.lastDiaperIsToday
                         ? lastDiaperSummary.lastDiaperTime
-                        : `${lastDiaperSummary.lastDiaperDate.slice(5)} ${lastDiaperSummary.lastDiaperTime}`}
+                        : `${formatDateWords(lastDiaperSummary.lastDiaperDate)} ${lastDiaperSummary.lastDiaperTime}`}
                     </div>
                     <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums flex flex-wrap items-center gap-x-1">
                       {lastDiaperSummary.diaperLabel && (
@@ -1444,7 +1445,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                             }`}
                           >
                             {stashPlaceLabel(it)} {it.remainingVolumeMl} mL ·{' '}
-                            <span className="font-mono">{it.expressedDate.slice(5)} {it.expressedTime}</span>
+                            <span className="font-mono">{formatDateWords(it.expressedDate)} {it.expressedTime}</span>
                           </button>
                         );
                       })}
@@ -1642,7 +1643,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   Weight basis
                   {currentWeightKg !== null &&
                     (currentWeightInfo.date ? (
-                      <span className="text-stone-400 dark:text-stone-500"> ({currentWeightInfo.date})</span>
+                      <span className="text-stone-400 dark:text-stone-500"> ({formatDateWords(currentWeightInfo.date)})</span>
                     ) : currentWeightInfo.sourceLabel ? (
                       <span className="text-stone-400 dark:text-stone-500"> ({currentWeightInfo.sourceLabel})</span>
                     ) : null)}
@@ -1657,7 +1658,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     </span>
                     {currentWeightInfo.smoothingLabel && (
                       <span className="block text-[0.625rem] font-mono font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
-                        {currentWeightInfo.smoothingLabel}: {UnitConverter.formatKgValue(currentWeightKg)} kg
+                        {currentWeightInfo.smoothingLabel}: {currentWeightKg.toFixed(2)} kg
                       </span>
                     )}
                   </>

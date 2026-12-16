@@ -408,6 +408,9 @@ export const UnitConverter = {
     const hasThirdDecimal = Math.abs(rounded * 100 - Math.round(rounded * 100)) > 1e-6;
     return hasThirdDecimal ? rounded.toFixed(3) : rounded.toFixed(2);
   },
+  /** Computed (fitted, smoothed) weights: two decimals, since a third would claim gram precision (H9). */
+  formatFittedWeight: (kg: number, system: 'metric' | 'imperial'): string =>
+    system === 'metric' ? `${kg.toFixed(2)} kg` : UnitConverter.formatWeight(kg, system),
   formatWeight: (kg: number, system: 'metric' | 'imperial'): string => {
     if (system === 'metric') {
       return `${UnitConverter.formatKgValue(kg)} kg`;

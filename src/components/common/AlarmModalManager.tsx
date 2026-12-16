@@ -596,9 +596,9 @@ export const AlarmModalManager: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[0.6875rem] text-stone-500 dark:text-stone-400">
                     {previewDate && (
                       <span>
-                        {previewDate.toLocaleDateString(undefined, {
-                          weekday: 'short',
-                          month: 'short',
+                        {previewDate.toLocaleDateString('en-GB', {
+                          weekday: 'long',
+                          month: 'long',
                           day: 'numeric',
                         })}
                       </span>

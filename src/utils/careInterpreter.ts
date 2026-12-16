@@ -848,6 +848,11 @@ export function parseDiaperLoadCount(raw: unknown, fallback = 1): number {
   return Number.isFinite(parsed) && parsed >= 1 ? Math.round(parsed) : fallback;
 }
 
+/** On-screen diaper load: "×2" (H9). Imports and AI prompts keep formatDiaperLoad's "x2". */
+export function formatDiaperLoadText(count: number): string {
+  return formatDiaperLoad(count).replace(/^x/, '×');
+}
+
 export function formatDiaperLoad(count: number): string {
   const safe = Number.isFinite(count) && count >= 1 ? Math.round(count) : 1;
   return `x${safe}`;
@@ -1900,9 +1905,9 @@ function formatDurationHm(totalMinutes: number): string {
   const safe = Math.max(0, Math.round(totalMinutes));
   const h = Math.floor(safe / 60);
   const m = safe % 60;
-  if (h > 0 && m > 0) return `${h}h ${m}m`;
-  if (h > 0) return `${h}h`;
-  return `${m}m`;
+  if (h > 0 && m > 0) return `${h} h ${m} min`;
+  if (h > 0) return `${h} h`;
+  return `${m} min`;
 }
 
 function circularHourDistance(a: number, b: number): number {
@@ -2296,7 +2301,7 @@ export function computeLastDiaperSummary(
 
   const parsedLoad = parseDiaperLoadCount(latestRecord['diaper load']);
   const diaperLoadCount = parsedLoad !== null && parsedLoad >= 1 ? parsedLoad : null;
-  const diaperLoadLabel = diaperLoadCount !== null ? formatDiaperLoad(diaperLoadCount) : null;
+  const diaperLoadLabel = diaperLoadCount !== null ? formatDiaperLoadText(diaperLoadCount) : null;
 
   const rawElapsedMin = Math.floor((now.getTime() - latestTs) / 60_000);
   const elapsedSinceLastMin =

@@ -67,11 +67,11 @@ function formatCountdownBadge(alarm: Pick<AlarmRecord, 'alarm_date' | 'alarm_tim
   if (hrs >= 24) {
     const days = Math.floor(hrs / 24);
     const remHrs = hrs % 24;
-    return remHrs > 0 ? `in ${days}d ${remHrs}h` : `in ${days}d`;
+    return remHrs > 0 ? `in ${days}d ${remHrs} h` : `in ${days}d`;
   }
-  if (hrs === 0) return `in ${mins}m`;
-  if (mins === 0) return `in ${hrs}h`;
-  return `in ${hrs}h ${mins}m`;
+  if (hrs === 0) return `in ${mins} min`;
+  if (mins === 0) return `in ${hrs} h`;
+  return `in ${hrs} h ${mins} min`;
 }
 
 function formatAlarmDateChip(alarmDate: string | null): string | null {
@@ -86,7 +86,7 @@ function formatAlarmDateChip(alarmDate: string | null): string | null {
   const parts = alarmDate.split('-').map((n) => parseInt(n, 10));
   if (parts.length === 3 && parts.every((n) => Number.isFinite(n))) {
     const dt = new Date(parts[0], parts[1] - 1, parts[2]);
-    return dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return dt.toLocaleDateString('en-GB', { month: 'long', day: 'numeric' });
   }
   return alarmDate;
 }
@@ -95,8 +95,8 @@ function formatLastTriggeredShort(iso: string | null): string | null {
   if (!iso) return null;
   const dt = new Date(iso);
   if (Number.isNaN(dt.getTime())) return null;
-  return dt.toLocaleString(undefined, {
-    month: 'short',
+  return dt.toLocaleString('en-GB', {
+    month: 'long',
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',

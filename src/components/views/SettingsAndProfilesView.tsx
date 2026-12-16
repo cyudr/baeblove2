@@ -414,7 +414,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     autoRefresh.intervalMinutes === APP_CONFIG.ui.autoRefresh.defaultIntervalMinutes;
 
   const formattedNextRefreshTime = nextAutoRefreshAt
-    ? new Date(nextAutoRefreshAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    ? new Date(nextAutoRefreshAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
     : null;
 
   const todayStr = getLocalTodayDateStr();
@@ -472,7 +472,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
   const liveAlarmCount = activeAlarms.filter((a) => isAlarmLive(a)).length;
   const nextAlarm = findNextLiveAlarm(activeAlarms);
   const nextAlarmText = nextAlarm
-    ? `Next ${nextAlarm.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${
+    ? `Next ${nextAlarm.at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}${
         nextAlarm.at.toDateString() === new Date().toDateString() ? '' : ' tomorrow'
       } · ${nextAlarm.alarm.alarm_label?.trim() || 'Reminder'}`
     : activeAlarms.length > 0

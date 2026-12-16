@@ -129,7 +129,7 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
                           <th className="py-1">Date</th>
                           <th className="py-1">Age</th>
                           <th className="py-1">Weight</th>
-                          <th className="py-1">Weight %ile</th>
+                          <th className="py-1">Weight percentile</th>
                           <th className="py-1">Length</th>
                           <th className="py-1">Head Circ.</th>
                         </tr>

@@ -20,6 +20,7 @@ import { useZoomableYScale } from '../../hooks/useZoomableYScale';
 import { parseCalendarDateUTC } from '../../utils/ageCalculator';
 import { APP_CONFIG } from '../../appConfig';
 import { Info, BookOpen } from 'lucide-react';
+import { formatDateWords } from '../../utils/formatDate';
 
 interface FetalBiometricsChartProps {
   profile: ChildProfile;
@@ -919,7 +920,7 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
 
             {/* Row 3: Date */}
             <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
-              <span className="truncate">Date: {latest.date}</span>
+              <span className="truncate">Date: {formatDateWords(latest.date)}</span>
             </div>
           </>
         ) : (

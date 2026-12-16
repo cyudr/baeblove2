@@ -130,7 +130,7 @@ export const StageGuidanceCard: React.FC<StageGuidanceCardProps> = ({ ageDays, h
                     </button>
                     <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                       {checkupLog.lastVisitDate
-                        ? `Last visit logged on ${new Date(`${checkupLog.lastVisitDate}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}. `
+                        ? `Last visit logged on ${new Date(`${checkupLog.lastVisitDate}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. `
                         : 'No doctor visit logged yet. '}
                       One entry saves the visit with weight, length and head size.
                     </span>
