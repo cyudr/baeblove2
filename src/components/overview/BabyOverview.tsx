@@ -516,7 +516,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
             <>
               <div className="flex flex-wrap items-baseline gap-x-2.5">
                 <span className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
-                  {UnitConverter.formatWeight(p.fittedWeightKg ?? p.weightKg, p.unitSystem)}
+                  {UnitConverter.formatWeight(p.weightKg, p.unitSystem)}
                 </span>
                 {p.weightVelocityGPerDay !== null && (
                   <span className="text-xs font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
@@ -526,10 +526,9 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                 )}
               </div>
               <div className="text-xs text-stone-500 dark:text-stone-400">
-                {p.weightIsFromBirth ? 'Birth weight' : 'Measured'}{' '}
-                {UnitConverter.formatWeight(p.weightKg, p.unitSystem)}
-                {p.weightDate ? ` (${p.weightDate})` : ''}
-                {p.fittedWeightKg !== null && (
+                {p.weightIsFromBirth ? 'Birth weight' : 'Weighed'}
+                {p.weightDate ? ` ${p.weightDate}` : ''}
+                {p.fittedWeightKg !== null && !p.weightIsFromBirth && (
                   <>
                     {' · '}
                     <span className="font-semibold text-amber-700 dark:text-amber-400">

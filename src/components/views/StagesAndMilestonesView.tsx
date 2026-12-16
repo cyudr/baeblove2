@@ -245,10 +245,10 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
     <div className="space-y-3">
       {/* Header + tabs */}
       <div className="space-y-3 px-1 pt-1">
-        <div className="flex items-baseline justify-between gap-2 flex-wrap">
+        <div className="min-w-0">
           <h2 className="text-2xl font-black tracking-tight text-stone-900 dark:text-white">Stages</h2>
           {activeProfile && (
-            <p className="text-xs text-stone-500 dark:text-stone-400">
+            <p className="text-[0.8125rem] text-stone-500 dark:text-stone-400 break-words">
               {activeProfile.name}
               {ageLine && <span className="font-mono"> · {ageLine}</span>}
             </p>

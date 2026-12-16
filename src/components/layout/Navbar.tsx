@@ -214,7 +214,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'charts', label: 'Growth', icon: LineChart },
     { id: 'routine', label: 'Routine', icon: Droplets },
     { id: 'breastfeeding', label: 'Nursing', icon: HeartPulse },
-    { id: 'stages-milestones', label: 'Stages & Milestones', icon: Sparkles },
+    { id: 'stages-milestones', label: 'Stages', icon: Sparkles },
   ];
 
   return (

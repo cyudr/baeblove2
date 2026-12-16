@@ -87,6 +87,7 @@ export function stopIndexForAge(stops: StageStop[], ageDays: number | null): num
 }
 
 /** Short age line for the header: '16w 4d · 3m 24d' (baby) or '28w 3d pregnant' (fetal). */
+/** The shared age line used under every tab title, e.g. '4m 26d · 21w 2d · Day 149'. */
 export function formatProfileAge(profile: ChildProfile | null | undefined): string | null {
   if (!profile) return null;
   if (profile.type === 'fetal') {
@@ -100,7 +101,9 @@ export function formatProfileAge(profile: ChildProfile | null | undefined): stri
   const months = exact.calendarYears * 12 + exact.calendarMonths;
   const weeksPart = `${Math.floor(d / 7)}w ${d % 7}d`;
   const ym = exact.calendarYears >= 2 ? `${exact.calendarYears}y ${exact.calendarMonths}m` : `${months}m ${exact.calendarDays}d`;
-  return d < 7 * 104 ? `${weeksPart} · ${ym}` : ym;
+  // One age line for every tab header: months first, then weeks and the day count in year one.
+  if (d < 365) return `${ym} · ${weeksPart} · Day ${d}`;
+  return ym;
 }
 
 /** '3w 2d' for short spans, 'N months' beyond ~14 weeks. */
