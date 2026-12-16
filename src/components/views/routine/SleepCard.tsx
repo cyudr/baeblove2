@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Play, Square, Plus, X, Trash2 } from 'lucide-react';
+import { Play, Square, Plus, X, Trash2, Pencil } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
@@ -21,6 +21,19 @@ const toTimeStr = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 function defaultType(at: Date): SleepType {
   const h = at.getHours();
   return h >= APP_CONFIG.sleep.nightStartHour || h < APP_CONFIG.sleep.nightEndHour ? 'night' : 'nap';
+}
+
+/**
+ * Start time picked for a running sleep: the latest moment at that clock time that is not in the
+ * future (a time later than now means yesterday, for example a night sleep started before midnight).
+ */
+function startFromClock(hhmm: string, nowMs: number): number | null {
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm);
+  if (!m) return null;
+  const d = new Date(nowMs);
+  d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+  if (d.getTime() > nowMs) d.setDate(d.getDate() - 1);
+  return d.getTime();
 }
 
 function formatClock(ms: number): string {
@@ -75,6 +88,8 @@ export const SleepCard: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [editingStart, setEditingStart] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
   // Reload the timer when the profile changes or another tab changes it.
@@ -100,6 +115,11 @@ export const SleepCard: React.FC = () => {
     };
   }, [running]);
 
+  useEffect(() => {
+    if (!running) setEditingStart(false);
+    setStartError(null);
+  }, [running]);
+
   const spans = useMemo(() => getSleepSpans(sleep.activeRecords), [sleep.activeRecords]);
   const { today, awakeMs } = useMemo(() => summariseSleep(spans, running, now), [spans, running, now]);
   const recent = spans.slice(0, APP_CONFIG.sleep.recentCount);
@@ -116,6 +136,27 @@ export const SleepCard: React.FC = () => {
     if (!profileId) return;
     writeTimer(profileId, null);
     setRunning(null);
+    setEditingStart(false);
+  };
+
+  /** Moves the start of the running sleep (timer started late); the clock keeps running. */
+  const changeStart = (hhmm: string) => {
+    if (!profileId || !running) return;
+    const nowMs = Date.now();
+    const startMs = startFromClock(hhmm, nowMs);
+    if (startMs === null) return;
+    // A time later than now is read as yesterday, which only makes sense for a sleep that crossed
+    // midnight; anything longer than the limit is a typo for a future time, so it is not applied.
+    if (nowMs - startMs > APP_CONFIG.sleep.maxRunningEditHours * 60 * MINUTE) {
+      setStartError('That time is later than now. Pick the time baby fell asleep.');
+      return;
+    }
+    setStartError(null);
+    if (startMs === running.startMs) return;
+    const value: RunningSleep = { ...running, startMs };
+    writeTimer(profileId, value);
+    setRunning(value);
+    setNow(Date.now());
   };
 
   const openForm = (next: SleepForm) => {
@@ -263,9 +304,18 @@ export const SleepCard: React.FC = () => {
       {running ? (
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <div className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">
-              {running.type === 'night' ? 'Night sleep' : 'Nap'} since{' '}
-              <span className="font-mono tabular-nums">{toTimeStr(new Date(running.startMs))}</span>
+            <div className="flex items-center gap-1 text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">
+              <span>{running.type === 'night' ? 'Night sleep' : 'Nap'} since</span>
+              <button
+                  type="button"
+                  onClick={() => setEditingStart((v) => !v)}
+                  aria-expanded={editingStart}
+                  aria-label="Change the time baby fell asleep"
+                  className="min-h-8 px-1.5 -mx-0.5 rounded-lg inline-flex items-center gap-1 text-indigo-700 dark:text-indigo-300 underline decoration-dotted underline-offset-2 cursor-pointer"
+                >
+                  <span className="font-mono tabular-nums">{toTimeStr(new Date(running.startMs))}</span>
+                  <Pencil className="w-3 h-3" />
+                </button>
             </div>
             <div className="text-3xl font-black font-mono tabular-nums text-indigo-900 dark:text-indigo-200">
               {formatClock(now - running.startMs)}
@@ -315,6 +365,39 @@ export const SleepCard: React.FC = () => {
             <Play className="w-5 h-5" />
             Start sleep
           </button>
+        </div>
+      )}
+
+      {running && editingStart && (
+        <div className="px-3 py-2.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/60 space-y-1.5">
+          <div className="flex items-center gap-2">
+            <label htmlFor="sleep-running-start" className="text-xs font-semibold text-stone-700 dark:text-stone-200">
+              Fell asleep at
+            </label>
+            <input
+              id="sleep-running-start"
+              type="time"
+              autoFocus
+              value={toTimeStr(new Date(running.startMs))}
+              onChange={(e) => changeStart(e.target.value)}
+              className="h-11 min-w-0 flex-1 px-3 text-sm font-mono tabular-nums bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-indigo-500"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setEditingStart(false);
+                setStartError(null);
+              }}
+              className="min-h-11 px-4 rounded-xl text-sm font-bold text-white bg-indigo-700 hover:bg-indigo-800 cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+          <div
+            className={`text-[0.6875rem] ${startError ? 'text-rose-700 dark:text-rose-300' : 'text-stone-500 dark:text-stone-400'}`}
+          >
+            {startError ?? 'Changes apply at once; the timer keeps running.'}
+          </div>
         </div>
       )}
 
