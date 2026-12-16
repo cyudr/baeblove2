@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
 import {
   AlarmClock,
@@ -10,6 +10,7 @@ import {
   Filter,
   Lock,
   Minus,
+  Moon,
   Pause,
   Pencil,
   Play,
@@ -33,6 +34,22 @@ import {
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
 import { BreastfeedingTrendCharts } from '../charts/BreastfeedingTrendCharts';
+import {
+  useNursingTimerState,
+  clockSec,
+  isClockRunning,
+  toggleLatchSide as storeToggleLatchSide,
+  pauseLatchTimer,
+  resetLatchTimer as storeResetLatchTimer,
+  toggleExprSide as storeToggleExprSide,
+  pauseExprTimer,
+  resetExprTimer as storeResetExprTimer,
+  setExprBoth,
+  exprClockSec,
+  startPowerPump,
+  endPowerPump,
+  powerPumpProgress,
+} from '../../lib/nursingTimerStore';
 import type {
   BreastComfortLevel,
   BreastSide,
@@ -53,6 +70,48 @@ import {
   getLocalTodayDateStr as getCurrentDateStr,
   getLocalNowTimeStr as getCurrentTimeStr,
 } from '../../utils/ageCalculator';
+
+/** Short chime + vibration for power pump step changes (silent if the browser blocks audio). */
+function playStepChime() {
+  try {
+    navigator.vibrate?.([200, 100, 200]);
+  } catch {
+    // Vibration not supported.
+  }
+  try {
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    [0, 0.25].forEach((offset, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = i === 0 ? 660 : 880;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + offset);
+      gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + offset + 0.22);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(ctx.currentTime + offset);
+      osc.stop(ctx.currentTime + offset + 0.24);
+    });
+    window.setTimeout(() => void ctx.close().catch(() => undefined), 800);
+  } catch {
+    // Audio blocked until the user interacts with the page.
+  }
+}
+
+/** "40s", "12m", "12m 05s": exact when the timer saved seconds, whole minutes otherwise. */
+function formatSessionDuration(min: number | undefined, sec: number | undefined, longUnit = false): string {
+  if (sec !== undefined && sec > 0) {
+    if (sec < 60) return `${sec}s`;
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return s === 0 ? `${m}m` : `${m}m ${String(s).padStart(2, '0')}s`;
+  }
+  return longUnit ? `${min ?? 0} min` : `${min ?? 0}m`;
+}
 
 function parseLocalDateTimeMs(dateStr: string, timeStr: string): number | null {
   const [y, m, d] = dateStr.split('-').map((n) => parseInt(n, 10));
@@ -440,24 +499,37 @@ export const BreastfeedingView: React.FC = () => {
   // =========================================================================
   const [timerMode, setTimerMode] = useState<BreastfeedingSessionType>('latch');
   // Latching independent Left/Right clocks (seconds)
-  const [latchActiveSide, setLatchActiveSide] = useState<'left' | 'right' | null>(null);
-  const [latchLeftSec, setLatchLeftSec] = useState<number>(0);
-  const [latchRightSec, setLatchRightSec] = useState<number>(0);
-  const [latchStartedAt, setLatchStartedAt] = useState<{ date: string; time: string } | null>(null);
+  // Clocks live in nursingTimerStore (wall-clock based, saved on this device), so they keep
+  // counting through tab switches, refreshes and a locked phone.
+  const timerState = useNursingTimerState();
+  const latchActiveSide: 'left' | 'right' | null = isClockRunning(timerState.latchLeft)
+    ? 'left'
+    : isClockRunning(timerState.latchRight)
+      ? 'right'
+      : null;
+  const latchLeftSec = clockSec(timerState.latchLeft, nowMs);
+  const latchRightSec = clockSec(timerState.latchRight, nowMs);
   const [timerLatchAlsoLogRoutine, setTimerLatchAlsoLogRoutine] = useState<boolean>(false);
   // Expression timer
   // Pump/hand timer: independent Left/Right clocks that can run together (double pumping).
   // exprSec is the wall-clock session length while either side runs.
-  const [exprLeftOn, setExprLeftOn] = useState<boolean>(false);
-  const [exprRightOn, setExprRightOn] = useState<boolean>(false);
-  const [exprLeftSec, setExprLeftSec] = useState<number>(0);
-  const [exprRightSec, setExprRightSec] = useState<number>(0);
-  const [exprSec, setExprSec] = useState<number>(0);
-  const exprRunning = exprLeftOn || exprRightOn;
+  const powerRun = timerState.power;
+  const powerProgress = powerRun ? powerPumpProgress(powerRun, nowMs) : null;
+  const powerPumping = powerProgress !== null && !powerProgress.done && powerProgress.isPump;
+  const exprLeftOn = isClockRunning(timerState.exprLeft) || powerPumping;
+  const exprRightOn = isClockRunning(timerState.exprRight) || powerPumping;
+  const exprLeftSec = exprClockSec(timerState, 'left', nowMs);
+  const exprRightSec = exprClockSec(timerState, 'right', nowMs);
+  const exprSec = exprClockSec(timerState, 'total', nowMs);
+  const exprRunning = exprLeftOn || exprRightOn || powerRun !== null;
+  const powerStepsMin =
+    breastfeedingSchedule.powerPumpStepsMin && breastfeedingSchedule.powerPumpStepsMin.length > 0
+      ? breastfeedingSchedule.powerPumpStepsMin
+      : APP_CONFIG.breastfeeding.powerPump.defaultStepsMin;
+  const [isDimMode, setIsDimMode] = useState<boolean>(false);
   const [exprMethod, setExprMethod] = useState<ExpressionMethod>(breastfeedingSchedule.preferredMethod);
   const [exprQuickMl, setExprQuickMl] = useState<string>('');
   const [exprQuickStorage, setExprQuickStorage] = useState<MilkStorageLocation>('fridge');
-  const [exprStartedAt, setExprStartedAt] = useState<{ date: string; time: string } | null>(null);
   const [timerNotice, setTimerNotice] = useState<string | null>(null);
   const [isSavingTimer, setIsSavingTimer] = useState<boolean>(false);
   // Timer that filled the log sheet: reset only once that sheet is saved, so closing the sheet keeps the time
@@ -470,21 +542,68 @@ export const BreastfeedingView: React.FC = () => {
     const intervalMs = isAnyTimerRunning
       ? APP_CONFIG.breastfeeding.timerTickActiveMs
       : APP_CONFIG.breastfeeding.clockRefreshIdleMs;
-    const id = window.setInterval(() => {
-      setNowMs(Date.now());
-      if (latchActiveSide === 'left') {
-        setLatchLeftSec((s) => s + 1);
-      } else if (latchActiveSide === 'right') {
-        setLatchRightSec((s) => s + 1);
-      }
-      if (exprRunning) {
-        setExprSec((s) => s + 1);
-      }
-      if (exprLeftOn) setExprLeftSec((s) => s + 1);
-      if (exprRightOn) setExprRightSec((s) => s + 1);
-    }, intervalMs);
-    return () => window.clearInterval(id);
-  }, [isAnyTimerRunning, latchActiveSide, exprRunning, exprLeftOn, exprRightOn]);
+    const tick = () => setNowMs(Date.now());
+    tick();
+    const id = window.setInterval(tick, intervalMs);
+    // Catch up at once when the phone is unlocked or the app comes back to the front.
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [isAnyTimerRunning]);
+
+  // Keep the screen awake while a timer runs (released when it stops or the tab is left).
+  useEffect(() => {
+    if (!isAnyTimerRunning) return;
+    const nav = navigator as Navigator & {
+      wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+    };
+    if (!nav.wakeLock) return;
+    let lock: { release: () => Promise<void> } | null = null;
+    let cancelled = false;
+    const acquire = () => {
+      if (document.visibilityState !== 'visible') return;
+      nav.wakeLock
+        ?.request('screen')
+        .then((l) => {
+          if (cancelled) void l.release().catch(() => undefined);
+          else lock = l;
+        })
+        .catch(() => undefined);
+    };
+    acquire();
+    document.addEventListener('visibilitychange', acquire);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', acquire);
+      void lock?.release().catch(() => undefined);
+    };
+  }, [isAnyTimerRunning]);
+
+  // Power pump: chime when a step changes, and close the run when the last step ends.
+  const powerStepKey = powerProgress ? (powerProgress.done ? 'done' : String(powerProgress.stepIndex)) : null;
+  const lastPowerStepKeyRef = useRef<string | null>(powerStepKey);
+  useEffect(() => {
+    const prev = lastPowerStepKeyRef.current;
+    lastPowerStepKeyRef.current = powerStepKey;
+    if (powerStepKey === 'done') {
+      // Also runs on mount, when the last step ended while another tab was open.
+      endPowerPump();
+      setTimerMode('expression');
+      setTimerNotice('Power pump finished. Tap Finish & save to log it.');
+      if (prev !== null && prev !== 'done') playStepChime();
+      return;
+    }
+    if (powerStepKey === null || prev === powerStepKey) return;
+    if (prev !== null) {
+      playStepChime();
+    }
+  }, [powerStepKey]);
+
+  useEffect(() => {
+    if (!isAnyTimerRunning) setIsDimMode(false);
+  }, [isAnyTimerRunning]);
 
   // =========================================================================
   // Header Telemetry: Next Expression, Last Expression, Last Latch
@@ -603,7 +722,7 @@ export const BreastfeedingView: React.FC = () => {
         latestLatch.date === todayStr
           ? latestLatch.time
           : `${latestLatch.date.slice(5)} ${latestLatch.time}`,
-      durationMin: latestLatch.durationMin,
+      durationLabel: formatSessionDuration(latestLatch.durationMin, latestLatch.durationSec),
       sideLabel: formatSideLabel(latestLatch.side),
       nextSide,
       elapsedLabel: lastMs !== null ? formatElapsedCompact(nowMs - lastMs) : null,
@@ -626,6 +745,27 @@ export const BreastfeedingView: React.FC = () => {
   const [formMethod, setFormMethod] = useState<ExpressionMethod>(breastfeedingSchedule.preferredMethod);
   const [formSide, setFormSide] = useState<BreastSide>('both');
   const [formDurationMin, setFormDurationMin] = useState<string>('15');
+  // Exact seconds from the live timer (or the session being edited). Kept only while the minute
+  // fields still show the values they came with; typing new minutes drops them.
+  const [formTimerSecState, setFormTimerSecState] = useState<{
+    total: number;
+    left?: number;
+    right?: number;
+    forMinutes: string;
+  } | null>(null);
+  const minutesSignature = (total: number, left?: number, right?: number) =>
+    `${total}|${left ?? ''}|${right ?? ''}`;
+  const setFormTimerSec = (sec: { total: number; left?: number; right?: number } | null) => {
+    if (!sec || sec.total <= 0) {
+      setFormTimerSecState(null);
+      return;
+    }
+    const toMin = (s?: number) => (s && s > 0 ? Math.max(1, Math.round(s / 60)) : undefined);
+    setFormTimerSecState({
+      ...sec,
+      forMinutes: minutesSignature(toMin(sec.total) ?? 0, toMin(sec.left), toMin(sec.right)),
+    });
+  };
   const [formLeftDurMin, setFormLeftDurMin] = useState<string>('');
   const [formRightDurMin, setFormRightDurMin] = useState<string>('');
   const [formVolumeMl, setFormVolumeMl] = useState<string>('');
@@ -647,6 +787,7 @@ export const BreastfeedingView: React.FC = () => {
       setFormTime(getCurrentTimeStr());
     }
     setFormDurationMin('15');
+    setFormTimerSecState(null);
     setFormLeftDurMin('');
     setFormRightDurMin('');
     setFormVolumeMl('');
@@ -724,6 +865,16 @@ export const BreastfeedingView: React.FC = () => {
     setFormMethod(s.method || breastfeedingSchedule.preferredMethod);
     setFormSide(s.side);
     setFormDurationMin(String(s.durationMin));
+    setFormTimerSecState(
+      s.durationSec
+        ? {
+            total: s.durationSec,
+            left: s.leftDurationSec,
+            right: s.rightDurationSec,
+            forMinutes: minutesSignature(s.durationMin, s.leftDurationMin, s.rightDurationMin),
+          }
+        : null
+    );
     setFormLeftDurMin(s.leftDurationMin !== undefined ? String(s.leftDurationMin) : '');
     setFormRightDurMin(s.rightDurationMin !== undefined ? String(s.rightDurationMin) : '');
     setFormVolumeMl(s.volumeMl !== undefined ? String(s.volumeMl) : '');
@@ -750,6 +901,7 @@ export const BreastfeedingView: React.FC = () => {
     setFormMethod(latest.method || breastfeedingSchedule.preferredMethod);
     setFormSide(latest.side);
     setFormDurationMin(String(latest.durationMin));
+    setFormTimerSecState(null);
     setFormLeftDurMin(latest.leftDurationMin !== undefined ? String(latest.leftDurationMin) : '');
     setFormRightDurMin(latest.rightDurationMin !== undefined ? String(latest.rightDurationMin) : '');
     setFormVolumeMl(latest.volumeMl !== undefined ? String(latest.volumeMl) : '');
@@ -783,6 +935,21 @@ export const BreastfeedingView: React.FC = () => {
       return;
     }
 
+    const keptSec =
+      formTimerSecState &&
+      formTimerSecState.forMinutes ===
+        minutesSignature(
+          durationMin,
+          sessionType === 'latch' ? leftDurationMin : undefined,
+          sessionType === 'latch' ? rightDurationMin : undefined
+        )
+        ? formTimerSecState
+        : formTimerSecState &&
+            sessionType === 'expression' &&
+            formTimerSecState.forMinutes.startsWith(`${durationMin}|`)
+          ? formTimerSecState
+          : null;
+
     setIsSavingForm(true);
     try {
       const payload: Omit<BreastfeedingSession, 'id' | 'profileId'> = {
@@ -794,6 +961,9 @@ export const BreastfeedingView: React.FC = () => {
         durationMin,
         leftDurationMin: sessionType === 'latch' ? leftDurationMin : undefined,
         rightDurationMin: sessionType === 'latch' ? rightDurationMin : undefined,
+        durationSec: keptSec?.total,
+        leftDurationSec: keptSec?.left,
+        rightDurationSec: keptSec?.right,
         volumeMl: sessionType === 'expression' ? volumeMl ?? 0 : undefined,
         leftVolumeMl: sessionType === 'expression' ? leftVolumeMl : undefined,
         rightVolumeMl: sessionType === 'expression' ? rightVolumeMl : undefined,
@@ -897,31 +1067,33 @@ export const BreastfeedingView: React.FC = () => {
   // =========================================================================
   const toggleLatchSide = (side: 'left' | 'right') => {
     setTimerNotice(null);
-    if (!latchStartedAt) {
-      setLatchStartedAt({ date: getCurrentDateStr(), time: getCurrentTimeStr() });
-    }
-    setLatchActiveSide((prev) => (prev === side ? null : side));
+    storeToggleLatchSide(side, { date: getCurrentDateStr(), time: getCurrentTimeStr() });
   };
 
   const resetLatchTimer = () => {
-    setLatchActiveSide(null);
-    setLatchLeftSec(0);
-    setLatchRightSec(0);
-    setLatchStartedAt(null);
+    storeResetLatchTimer();
     setTimerNotice(null);
   };
 
   const saveLatchTimerSession = async (copyToFormOnly = false) => {
-    const totalSec = latchLeftSec + latchRightSec;
+    const paused = pauseLatchTimer();
+    const leftSec = clockSec(paused.latchLeft);
+    const rightSec = clockSec(paused.latchRight);
+    const totalSec = leftSec + rightSec;
     if (totalSec <= 0) return;
-    setLatchActiveSide(null);
 
-    const leftMin = latchLeftSec > 0 ? Math.max(1, Math.round(latchLeftSec / 60)) : 0;
-    const rightMin = latchRightSec > 0 ? Math.max(1, Math.round(latchRightSec / 60)) : 0;
-    const totalMin = Math.max(1, leftMin + rightMin);
-    const side: BreastSide = leftMin > 0 && rightMin > 0 ? 'both' : leftMin > 0 ? 'left' : 'right';
-    const startDate = latchStartedAt?.date ?? getCurrentDateStr();
-    const startTime = latchStartedAt?.time ?? getCurrentTimeStr();
+    // Minutes stay whole for totals and charts; the exact seconds are saved next to them.
+    const leftMin = leftSec > 0 ? Math.max(1, Math.round(leftSec / 60)) : 0;
+    const rightMin = rightSec > 0 ? Math.max(1, Math.round(rightSec / 60)) : 0;
+    const totalMin = Math.max(1, Math.round(totalSec / 60));
+    const side: BreastSide = leftSec > 0 && rightSec > 0 ? 'both' : leftSec > 0 ? 'left' : 'right';
+    const startDate = paused.latchStartedAt?.date ?? getCurrentDateStr();
+    const startTime = paused.latchStartedAt?.time ?? getCurrentTimeStr();
+    const timerSec = {
+      total: totalSec,
+      left: leftSec > 0 ? leftSec : undefined,
+      right: rightSec > 0 ? rightSec : undefined,
+    };
 
     if (copyToFormOnly) {
       setEditingSessionId(null);
@@ -935,6 +1107,7 @@ export const BreastfeedingView: React.FC = () => {
       setFormLeftDurMin(leftMin > 0 ? String(leftMin) : '');
       setFormRightDurMin(rightMin > 0 ? String(rightMin) : '');
       setFormAlsoLogRoutine(timerLatchAlsoLogRoutine);
+      setFormTimerSec(timerSec);
       setIsLogFormExpanded(true);
       setPendingTimerReset('latch');
       return;
@@ -951,6 +1124,9 @@ export const BreastfeedingView: React.FC = () => {
         durationMin: totalMin,
         leftDurationMin: leftMin > 0 ? leftMin : undefined,
         rightDurationMin: rightMin > 0 ? rightMin : undefined,
+        durationSec: timerSec.total,
+        leftDurationSec: timerSec.left,
+        rightDurationSec: timerSec.right,
         comfortLevel: 'comfortable',
         loggedBy: resolvedLogger,
       });
@@ -982,38 +1158,32 @@ export const BreastfeedingView: React.FC = () => {
 
   const toggleExprSide = (side: 'left' | 'right') => {
     setTimerNotice(null);
-    if (!exprStartedAt) {
-      setExprStartedAt({ date: getCurrentDateStr(), time: getCurrentTimeStr() });
-    }
-    if (side === 'left') setExprLeftOn((on) => !on);
-    else setExprRightOn((on) => !on);
-  };
-
-  const stopExprTimer = () => {
-    setExprLeftOn(false);
-    setExprRightOn(false);
+    storeToggleExprSide(side, { date: getCurrentDateStr(), time: getCurrentTimeStr() });
   };
 
   const resetExprTimer = () => {
-    stopExprTimer();
-    setExprSec(0);
-    setExprLeftSec(0);
-    setExprRightSec(0);
+    storeResetExprTimer();
     setExprQuickMl('');
-    setExprStartedAt(null);
     setTimerNotice(null);
   };
 
   const saveExprTimerSession = async (copyToFormOnly = false) => {
     const parsedMl = exprQuickMl.trim() ? Math.max(0, Math.round(parseFloat(exprQuickMl) || 0)) : 0;
-    if (exprSec <= 0 && parsedMl <= 0) return;
-    stopExprTimer();
+    const paused = pauseExprTimer();
+    const totalSec = clockSec(paused.exprTotal);
+    const leftSec = clockSec(paused.exprLeft);
+    const rightSec = clockSec(paused.exprRight);
+    if (totalSec <= 0 && parsedMl <= 0) return;
     const exprSide: BreastSide =
-      exprLeftSec > 0 && exprRightSec > 0 ? 'both' : exprLeftSec > 0 ? 'left' : exprRightSec > 0 ? 'right' : 'both';
+      leftSec > 0 && rightSec > 0 ? 'both' : leftSec > 0 ? 'left' : rightSec > 0 ? 'right' : 'both';
 
-    const totalMin = exprSec > 0 ? Math.max(1, Math.round(exprSec / 60)) : 0;
-    const startDate = exprStartedAt?.date ?? getCurrentDateStr();
-    const startTime = exprStartedAt?.time ?? getCurrentTimeStr();
+    const totalMin = totalSec > 0 ? Math.max(1, Math.round(totalSec / 60)) : 0;
+    const startDate = paused.exprStartedAt?.date ?? getCurrentDateStr();
+    const startTime = paused.exprStartedAt?.time ?? getCurrentTimeStr();
+    const timerSec =
+      totalSec > 0
+        ? { total: totalSec, left: leftSec > 0 ? leftSec : undefined, right: rightSec > 0 ? rightSec : undefined }
+        : null;
 
     if (copyToFormOnly) {
       setEditingSessionId(null);
@@ -1028,6 +1198,8 @@ export const BreastfeedingView: React.FC = () => {
       setFormVolumeMl(parsedMl > 0 ? String(parsedMl) : '');
       setFormStorage(exprQuickStorage);
       setFormAddToStash(exprQuickStorage !== 'fed-fresh');
+      if (paused.exprWasPower) setFormNotes(APP_CONFIG.breastfeeding.powerPump.noteTag);
+      setFormTimerSec(timerSec);
       setIsLogFormExpanded(true);
       setPendingTimerReset('expression');
       return;
@@ -1042,10 +1214,14 @@ export const BreastfeedingView: React.FC = () => {
         method: exprMethod,
         side: exprSide,
         durationMin: totalMin,
+        durationSec: timerSec?.total,
+        leftDurationSec: timerSec?.left,
+        rightDurationSec: timerSec?.right,
         volumeMl: parsedMl,
         storageLocation: exprQuickStorage,
         comfortLevel: 'comfortable',
         loggedBy: formLoggedBy.trim() || defaultLoggedBy,
+        notes: paused.exprWasPower ? APP_CONFIG.breastfeeding.powerPump.noteTag : undefined,
       });
       if (res.error) {
         setTimerNotice(res.error);
@@ -1704,7 +1880,7 @@ export const BreastfeedingView: React.FC = () => {
                   {lastLatchInfo.timeLabel}
                 </div>
                 <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums truncate">
-                  {lastLatchInfo.durationMin}m {lastLatchInfo.sideLabel.toLowerCase()} · next{' '}
+                  {lastLatchInfo.durationLabel} {lastLatchInfo.sideLabel.toLowerCase()} · next{' '}
                   <strong className="text-stone-900 dark:text-white">{lastLatchInfo.nextSide}</strong>
                 </div>
               </>
@@ -2186,11 +2362,12 @@ export const BreastfeedingView: React.FC = () => {
                   key={side}
                   type="button"
                   aria-pressed={isOn}
+                  disabled={powerRun !== null}
                   onClick={() => {
                     if (!exprRunning && exprSec === 0) setExprMethod(breastfeedingSchedule.preferredMethod);
                     toggleExprSide(side);
                   }}
-                  className={`h-[5.25rem] rounded-2xl border-2 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                  className={`h-[5.25rem] rounded-2xl border-2 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer disabled:cursor-default ${
                     isOn
                       ? 'bg-emerald-700 border-emerald-700 text-white'
                       : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
@@ -2202,13 +2379,120 @@ export const BreastfeedingView: React.FC = () => {
                   </span>
                   <span className="text-2xl font-black font-mono tabular-nums">{formatTimerClock(sec)}</span>
                   <span className="text-[0.6875rem] font-semibold opacity-90">
-                    {isOn ? 'Tap to pause' : sec > 0 ? 'Tap to resume' : 'Tap to start'}
+                    {powerRun !== null
+                      ? powerPumping
+                        ? 'Pumping'
+                        : 'Resting'
+                      : isOn
+                        ? 'Tap to pause'
+                        : sec > 0
+                          ? 'Tap to resume'
+                          : 'Tap to start'}
                   </span>
                 </button>
               );
             })}
           </div>
         )}
+
+        {timerMode === 'expression' &&
+          (powerRun !== null && powerProgress ? (
+            <div
+              className={`rounded-2xl border px-3 py-2.5 space-y-2 ${
+                powerProgress.isPump
+                  ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40'
+                  : 'border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/40'
+              }`}
+              role="status"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[0.6875rem] font-bold uppercase tracking-wide text-stone-600 dark:text-stone-300">
+                    Power pump
+                  </div>
+                  <div className="text-sm font-bold text-stone-900 dark:text-white">
+                    {powerProgress.isPump
+                      ? `Pump ${powerProgress.pumpRound} of ${powerProgress.pumpRounds}`
+                      : `Rest before pump ${powerProgress.pumpRound + 1}`}
+                    <span className="font-mono tabular-nums">
+                      {' '}
+                      · {formatTimerClock(Math.ceil(powerProgress.stepRemainingMs / 1000))} left
+                    </span>
+                  </div>
+                  <div className="text-[0.6875rem] text-stone-600 dark:text-stone-300 tabular-nums">
+                    {formatTimerClock(Math.ceil(powerProgress.totalRemainingMs / 1000))} to the end
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    endPowerPump();
+                    setTimerNotice('Power pump stopped. The pumped time is kept.');
+                  }}
+                  className="h-10 px-3.5 rounded-xl border border-stone-300 dark:border-stone-600 bg-white dark:bg-stone-900 text-xs font-bold text-stone-800 dark:text-stone-100 cursor-pointer shrink-0"
+                >
+                  Stop
+                </button>
+              </div>
+              <div className="flex gap-1" aria-hidden="true">
+                {powerRun.stepsMin.map((min, i) => {
+                  const state =
+                    i < powerProgress.stepIndex ? 'done' : i === powerProgress.stepIndex ? 'now' : 'next';
+                  const isPumpStep = i % 2 === 0;
+                  return (
+                    <div
+                      key={i}
+                      style={{ flexGrow: min }}
+                      className={`h-1.5 rounded-full basis-0 ${
+                        state === 'next'
+                          ? 'bg-stone-300 dark:bg-stone-700'
+                          : isPumpStep
+                            ? state === 'now'
+                              ? 'bg-emerald-600 animate-pulse'
+                              : 'bg-emerald-600'
+                            : state === 'now'
+                              ? 'bg-sky-500 animate-pulse'
+                              : 'bg-sky-500'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!exprRunning && exprSec === 0) setExprMethod(breastfeedingSchedule.preferredMethod);
+                  setTimerNotice(null);
+                  setExprBoth(!(exprLeftOn && exprRightOn), {
+                    date: getCurrentDateStr(),
+                    time: getCurrentTimeStr(),
+                  });
+                }}
+                className="h-10 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-stone-900 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                {exprLeftOn && exprRightOn ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                {exprLeftOn && exprRightOn ? 'Pause both' : 'Start both'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (exprSec === 0) setExprMethod(breastfeedingSchedule.preferredMethod);
+                  setTimerNotice(null);
+                  startPowerPump(powerStepsMin, { date: getCurrentDateStr(), time: getCurrentTimeStr() });
+                }}
+                title={`Power pump: ${powerStepsMin.join(' / ')} min, pump and rest in turn`}
+                className="h-10 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-stone-800 dark:text-stone-100 flex items-center justify-center gap-1.5 cursor-pointer min-w-0"
+              >
+                <Timer className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">
+                  Power pump <span className="font-mono tabular-nums font-semibold">{powerStepsMin.reduce((a, b) => a + b, 0)}m</span>
+                </span>
+              </button>
+            </div>
+          ))}
 
         <div className="flex items-center gap-2">
           <span className="flex-1 text-xs text-stone-600 dark:text-stone-300">
@@ -2217,6 +2501,17 @@ export const BreastfeedingView: React.FC = () => {
               {formatTimerClock(timerMode === 'latch' ? latchLeftSec + latchRightSec : exprSec)}
             </strong>
           </span>
+          {isAnyTimerRunning && (
+            <button
+              type="button"
+              onClick={() => setIsDimMode(true)}
+              aria-label="Dim the screen for night feeds"
+              title="Dim the screen for night feeds"
+              className="h-10 w-10 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <Moon className="w-4 h-4" />
+            </button>
+          )}
           <button
             type="button"
             disabled={timerMode === 'latch' ? latchLeftSec + latchRightSec === 0 : exprSec === 0}
@@ -2251,6 +2546,62 @@ export const BreastfeedingView: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Night dim: black screen with low-contrast clocks; the screen stays awake while a timer runs */}
+      {isDimMode && (
+        <div
+          className="fixed inset-0 z-[70] bg-black flex flex-col items-center justify-center gap-6 p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Dimmed timer"
+        >
+          <div className="text-xs font-bold uppercase tracking-wider text-stone-600">
+            {latchActiveSide !== null || (latchLeftSec + latchRightSec > 0 && !exprRunning)
+              ? 'Latch'
+              : powerRun !== null && powerProgress
+                ? powerProgress.isPump
+                  ? `Power pump ${powerProgress.pumpRound} of ${powerProgress.pumpRounds} · ${formatTimerClock(Math.ceil(powerProgress.stepRemainingMs / 1000))} left`
+                  : `Rest · ${formatTimerClock(Math.ceil(powerProgress.stepRemainingMs / 1000))} left`
+                : 'Pump'}
+          </div>
+          <div className="grid grid-cols-2 gap-4 w-full max-w-sm">
+            {(['left', 'right'] as const).map((side) => {
+              const latchShown = latchActiveSide !== null || (latchLeftSec + latchRightSec > 0 && !exprRunning);
+              const isOn = latchShown ? latchActiveSide === side : side === 'left' ? exprLeftOn : exprRightOn;
+              const sec = latchShown
+                ? side === 'left'
+                  ? latchLeftSec
+                  : latchRightSec
+                : side === 'left'
+                  ? exprLeftSec
+                  : exprRightSec;
+              return (
+                <button
+                  key={side}
+                  type="button"
+                  aria-pressed={isOn}
+                  disabled={!latchShown && powerRun !== null}
+                  onClick={() => (latchShown ? toggleLatchSide(side) : toggleExprSide(side))}
+                  className={`h-32 rounded-3xl border flex flex-col items-center justify-center gap-1 cursor-pointer disabled:cursor-default ${
+                    isOn ? 'border-stone-600 text-stone-400' : 'border-stone-800 text-stone-600'
+                  }`}
+                >
+                  <span className="text-xs font-bold">{side === 'left' ? 'Left' : 'Right'}</span>
+                  <span className="text-3xl font-black font-mono tabular-nums">{formatTimerClock(sec)}</span>
+                  <span className="text-[0.6875rem] font-semibold">{isOn ? 'Running' : 'Paused'}</span>
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsDimMode(false)}
+            className="h-12 px-6 rounded-2xl border border-stone-800 text-sm font-bold text-stone-500 cursor-pointer"
+          >
+            Back to full screen
+          </button>
+        </div>
+      )}
 
       {/* Today strip */}
       <div className="grid grid-cols-3 gap-2" aria-label="Today">
@@ -3263,21 +3614,24 @@ export const BreastfeedingView: React.FC = () => {
                     : isHand
                       ? 'text-sky-800 dark:text-sky-300'
                       : 'text-emerald-800 dark:text-emerald-300';
+                  const durationLabel = formatSessionDuration(s.durationMin, s.durationSec, true);
                   const mainValue = isLatch
-                    ? `${s.durationMin} min`
+                    ? durationLabel
                     : s.volumeMl !== undefined && s.volumeMl > 0
                       ? `${s.volumeMl} mL`
-                      : s.durationMin > 0
-                        ? `${s.durationMin} min`
+                      : s.durationMin > 0 || (s.durationSec ?? 0) > 0
+                        ? durationLabel
                         : '—';
                   const split = isLatch
-                    ? s.leftDurationMin !== undefined || s.rightDurationMin !== undefined
-                      ? `L ${s.leftDurationMin ?? 0} · R ${s.rightDurationMin ?? 0}`
-                      : formatSideLabel(s.side)
+                    ? s.leftDurationSec !== undefined || s.rightDurationSec !== undefined
+                      ? `L ${formatSessionDuration(0, s.leftDurationSec ?? 0).replace(/^0m$/, '0')} · R ${formatSessionDuration(0, s.rightDurationSec ?? 0).replace(/^0m$/, '0')}`
+                      : s.leftDurationMin !== undefined || s.rightDurationMin !== undefined
+                        ? `L ${s.leftDurationMin ?? 0} · R ${s.rightDurationMin ?? 0}`
+                        : formatSideLabel(s.side)
                     : s.leftVolumeMl !== undefined || s.rightVolumeMl !== undefined
                       ? `L ${s.leftVolumeMl ?? 0} · R ${s.rightVolumeMl ?? 0}`
-                      : s.volumeMl && s.durationMin > 0
-                        ? `${s.durationMin} min`
+                      : s.volumeMl && (s.durationMin > 0 || (s.durationSec ?? 0) > 0)
+                        ? durationLabel
                         : '';
                   const detail = [
                     !isLatch && s.storageLocation
@@ -3428,6 +3782,32 @@ export const BreastfeedingView: React.FC = () => {
                     }
                     className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
                   />
+                </div>
+                <div>
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                    Power pump steps (min)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    defaultValue={powerStepsMin.join(', ')}
+                    onBlur={(e) => {
+                      const { maxSteps, maxStepMin, defaultStepsMin } = APP_CONFIG.breastfeeding.powerPump;
+                      const steps = e.target.value
+                        .split(/[^0-9.]+/)
+                        .map((n) => Math.round(parseFloat(n)))
+                        .filter((n) => Number.isFinite(n) && n > 0 && n <= maxStepMin)
+                        .slice(0, maxSteps);
+                      const next = steps.length > 0 ? steps : [...defaultStepsMin];
+                      e.target.value = next.join(', ');
+                      updateBreastfeedingSchedule({ powerPumpStepsMin: next });
+                    }}
+                    aria-describedby="power-pump-steps-help"
+                    className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
+                  />
+                  <p id="power-pump-steps-help" className="mt-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                    Pump, rest, pump, rest… in turn.
+                  </p>
                 </div>
                 <div>
                   <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">

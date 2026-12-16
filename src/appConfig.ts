@@ -409,6 +409,21 @@ export const APP_CONFIG = {
     },
     /** Live timer & freshness countdown refresh cadences (ms). */
     timerTickActiveMs: 1_000,
+    /** Browser storage key for the running live timer (so it survives tab switches, refresh and screen lock). */
+    timerStorageKey: 'bae_nursing_timer_v1',
+    /** A timer left running by mistake stops counting after this many minutes per run. */
+    timerMaxRunMinutes: 180,
+    /**
+     * Power pump: minutes per step, alternating pump, rest, pump, ... (the pattern lactation
+     * consultants commonly suggest: 20 on, 10 off, 10 on, 10 off, 10 on). The owner can change the
+     * steps in Nursing → Schedule; sessions are tagged with `noteTag` in the remark.
+     */
+    powerPump: {
+      defaultStepsMin: [20, 10, 10, 10, 10] as number[],
+      maxSteps: 9,
+      maxStepMin: 60,
+      noteTag: 'Power pump',
+    },
     clockRefreshIdleMs: 30_000,
     /** Expression schedule slot generation clamps. */
     minScheduleSlotGapMin: 30,

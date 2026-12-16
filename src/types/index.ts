@@ -264,6 +264,10 @@ export interface BreastfeedingSession {
   durationMin: number;
   leftDurationMin?: number;
   rightDurationMin?: number;
+  /** Exact timer length in seconds, saved only when the session came from the live timer. */
+  durationSec?: number;
+  leftDurationSec?: number;
+  rightDurationSec?: number;
   volumeMl?: number; // total mL for expression
   leftVolumeMl?: number;
   rightVolumeMl?: number;
@@ -298,6 +302,9 @@ export interface NursingRecord {
   durationMin: number | null;
   leftDurationMin: number | null;
   rightDurationMin: number | null;
+  durationSec: number | null;
+  leftDurationSec: number | null;
+  rightDurationSec: number | null;
   volumeMl: number | null;
   leftVolumeMl: number | null;
   rightVolumeMl: number | null;
@@ -318,6 +325,9 @@ export interface NewNursingRecordInput {
   durationMin?: number | null;
   leftDurationMin?: number | null;
   rightDurationMin?: number | null;
+  durationSec?: number | null;
+  leftDurationSec?: number | null;
+  rightDurationSec?: number | null;
   volumeMl?: number | null;
   leftVolumeMl?: number | null;
   rightVolumeMl?: number | null;
@@ -586,6 +596,8 @@ export interface BreastfeedingScheduleSettings {
   dailyVolumeTargetMl: number;
   preferredMethod: ExpressionMethod;
   firstSessionTime: string; // HH:MM
+  /** Power pump steps in minutes, alternating pump, rest, pump, ... */
+  powerPumpStepsMin?: number[];
 }
 
 export type ThemePreference = 'auto' | ThemeMode;

@@ -610,6 +610,9 @@ function nursingRecordToSession(
     durationMin: record.durationMin ?? 0,
     leftDurationMin: record.leftDurationMin ?? undefined,
     rightDurationMin: record.rightDurationMin ?? undefined,
+    durationSec: record.durationSec ?? undefined,
+    leftDurationSec: record.leftDurationSec ?? undefined,
+    rightDurationSec: record.rightDurationSec ?? undefined,
     volumeMl: record.volumeMl ?? undefined,
     leftVolumeMl: record.leftVolumeMl ?? undefined,
     rightVolumeMl: record.rightVolumeMl ?? undefined,
@@ -638,6 +641,9 @@ function sessionToNursingInput(
   if ('durationMin' in session) input.durationMin = session.durationMin ?? null;
   if ('leftDurationMin' in session) input.leftDurationMin = session.leftDurationMin ?? null;
   if ('rightDurationMin' in session) input.rightDurationMin = session.rightDurationMin ?? null;
+  if ('durationSec' in session) input.durationSec = session.durationSec ?? null;
+  if ('leftDurationSec' in session) input.leftDurationSec = session.leftDurationSec ?? null;
+  if ('rightDurationSec' in session) input.rightDurationSec = session.rightDurationSec ?? null;
   if ('volumeMl' in session) input.volumeMl = session.volumeMl ?? null;
   if ('leftVolumeMl' in session) input.leftVolumeMl = session.leftVolumeMl ?? null;
   if ('rightVolumeMl' in session) input.rightVolumeMl = session.rightVolumeMl ?? null;

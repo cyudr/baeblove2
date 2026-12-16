@@ -105,6 +105,11 @@ create table if not exists public.nursing (
   "comfortLevel" varchar
 );
 
+-- Exact live-timer lengths in seconds (the minute columns above stay for totals and old rows).
+alter table public.nursing add column if not exists "durationSec" integer;
+alter table public.nursing add column if not exists "leftDurationSec" integer;
+alter table public.nursing add column if not exists "rightDurationSec" integer;
+
 create index if not exists nursing_profile_id_idx on public.nursing (profile_id);
 
 -- 6. Song list table: "songs"

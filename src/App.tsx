@@ -23,6 +23,7 @@ import {
 import { GrowthTabView } from './components/views/GrowthTabView';
 import { RoutineView } from './components/views/RoutineView';
 import { BreastfeedingView } from './components/views/BreastfeedingView';
+import { NursingTimerPill } from './components/common/NursingTimerPill';
 import {
   SettingsAndProfilesView,
   type SettingsSubTab,
@@ -324,6 +325,7 @@ function AppContent({ isPasswordProtected, onLockPortal }: AppContentProps) {
         )}
 
         {activeTab === 'breastfeeding' && <BreastfeedingView />}
+        {activeTab !== 'breastfeeding' && <NursingTimerPill onOpen={() => navigateToTab('breastfeeding')} />}
 
         {activeTab === 'stages-milestones' && (
           <StagesAndMilestonesView

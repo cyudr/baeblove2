@@ -1002,6 +1002,18 @@ const nursingColumnMap = {
   rightVolumeMl: 'rightVolumeMl' as 'rightVolumeMl' | 'rightVolumeml' | 'rightVolumeMI',
 };
 
+/**
+ * `durationSec` / `leftDurationSec` / `rightDurationSec` were added to schema.sql later.
+ * Until the owner runs the schema, writes drop these columns instead of failing.
+ */
+let nursingSecColumnsAvailable = true;
+const NURSING_SEC_COLUMNS = ['durationSec', 'leftDurationSec', 'rightDurationSec'] as const;
+
+function toNullableSeconds(value: number | null | undefined): number | null {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return null;
+  return Math.max(0, Math.round(Number(value)));
+}
+
 function detectNursingColumnsFromRow(raw: Record<string, unknown>) {
   if ('volumeMl' in raw) nursingColumnMap.volumeMl = 'volumeMl';
   else if ('volumeMI' in raw) nursingColumnMap.volumeMl = 'volumeMI';
@@ -1020,6 +1032,10 @@ function adaptNursingColumnsFromError(
   if (!error) return false;
   const msg = `${error.message ?? ''} ${error.details ?? ''}`;
   let changed = false;
+  if (nursingSecColumnsAvailable && NURSING_SEC_COLUMNS.some((c) => msg.includes(c))) {
+    nursingSecColumnsAvailable = false;
+    return true;
+  }
   if (msg.includes("'rightVolumeml'") || msg.includes('"rightVolumeml"')) {
     nursingColumnMap.rightVolumeMl = 'rightVolumeMl';
     changed = true;
@@ -1074,6 +1090,9 @@ function normalizeNursingRow(raw: Record<string, unknown>): NursingRecord {
     durationMin: toNullablePositiveOrFiniteFloat(raw.durationMin),
     leftDurationMin: toNullablePositiveOrFiniteFloat(raw.leftDurationMin),
     rightDurationMin: toNullablePositiveOrFiniteFloat(raw.rightDurationMin),
+    durationSec: toNullablePositiveOrFiniteFloat(raw.durationSec),
+    leftDurationSec: toNullablePositiveOrFiniteFloat(raw.leftDurationSec),
+    rightDurationSec: toNullablePositiveOrFiniteFloat(raw.rightDurationSec),
     volumeMl: toNullablePositiveOrFiniteFloat(rawVol),
     leftVolumeMl: toNullablePositiveOrFiniteFloat(rawLeftVol),
     rightVolumeMl: toNullablePositiveOrFiniteFloat(rawRightVol),
@@ -1114,6 +1133,12 @@ function buildNursingPayload(
     stashItemId: toNullableText(input.stashItemId),
     comfortLevel: toNullableText(input.comfortLevel),
   };
+  if (nursingSecColumnsAvailable) {
+    for (const col of NURSING_SEC_COLUMNS) {
+      const sec = toNullableSeconds(input[col]);
+      if (sec !== null) payload[col] = sec;
+    }
+  }
   return payload;
 }
 
@@ -1221,6 +1246,11 @@ export async function updateNursingRecord(
     }
     if ('rightDurationMin' in updates) {
       payload.rightDurationMin = toNullableSmallInt(updates.rightDurationMin);
+    }
+    if (nursingSecColumnsAvailable) {
+      for (const col of NURSING_SEC_COLUMNS) {
+        if (col in updates) payload[col] = toNullableSeconds(updates[col]);
+      }
     }
     if ('volumeMl' in updates) {
       payload[nursingColumnMap.volumeMl] = toNullableSmallInt(updates.volumeMl);

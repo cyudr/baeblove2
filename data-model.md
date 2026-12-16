@@ -18,7 +18,7 @@
 | **Supabase, `entries` envelope table** | Profiles, checkups, fetal scans, milestones, kick sessions, wishes, milk stash, legacy nursing sessions, app settings, all as JSON in `entries.payload` | Yes (Realtime) | `src/lib/entriesStorage.ts` |
 | **Browser `localStorage` + cookies** | Device preferences, caches of DB settings, local alarm schedule, Apple Shortcut config, site-unlock cookie | No (one browser) | `src/context/AppContext.tsx`, `src/utils/alarmTrigger.ts`, `src/utils/authConfig.ts` |
 | **Browser `sessionStorage`** | Active tab and Settings page across auto-refresh | No (one tab) | `src/App.tsx` |
-| **Memory only (lost on refresh)** | Running timers (latch, pump, kick counter, sleep timer), Ask Gemini chat | No | `BreastfeedingView`, `FetalHubView`, `AppContext`, `AskGeminiModal` |
+| **Memory only (lost on refresh)** | Running timers (kick counter, sleep timer; the Nursing timer is in `localStorage`), Ask Gemini chat | No | `BreastfeedingView`, `FetalHubView`, `AppContext`, `AskGeminiModal` |
 
 Every relational table has `id bigint identity`, `created_at timestamptz default now()`, `name` (= **caregiver who logged it**, not a person's name), `remark` (free text) and `profile_id bigint` (the numeric `entries.id` of the profile row; see §6.1).
 
@@ -66,11 +66,12 @@ Reads also accept legacy spellings `weight_kg`/`weight`, `length_cm`/`length`, `
 | `method` | `varchar` | `method` | `pump` / `hand` (expression only). |
 | `side` | `varchar` | `side` | `left` / `right` / `both`. |
 | `"durationMin"`, `"leftDurationMin"`, `"rightDurationMin"` | `smallint` | same | Minutes (rounded to whole minutes). |
+| `"durationSec"`, `"leftDurationSec"`, `"rightDurationSec"` | `integer` | same | Exact live-timer length in seconds. Written only for sessions saved from the timer; dropped if the minutes are later edited by hand. Until `schema.sql` is run, writes skip these columns. |
 | `"volumeMl"`, `"leftVolumeMl"`, `"rightVolumeMl"` | `smallint` | same | Expressed volume, mL. |
 | `"storageLocation"` | `varchar` | `storageLocation` | `fed-fresh` / `room` / `fridge` / `freezer` / `deep-freezer`. |
 | `"stashItemId"` | `varchar` | `stashItemId` | Logical id of the `milk_stash_item` created from this session (lives in `entries`). |
 | `"comfortLevel"` | `varchar` | `comfortLevel` | `comfortable` / `tender` / `engorged` / `clogged`. |
-| `name`, `remark`, `profile_id` | | `loggedBy`, `notes` | Caregiver, note, profile. |
+| `name`, `remark`, `profile_id` | | `loggedBy`, `notes` | Caregiver, note, profile. A power pump session starts its `remark` with `Power pump` (`APP_CONFIG.breastfeeding.powerPump.noteTag`). |
 
 Writes fall back to legacy column spellings `volumeMI`, `leftVolumeMI`, `rightVolumeml`/`rightVolumeMI` if the DB has them.
 
@@ -147,7 +148,7 @@ Columns: `id bigint` (52-bit hash of the logical key), `profile_id text` (logica
 | `units` | `metric` / `imperial` | Display & units change, reset | `localStorage` preferences |
 | `formula_settings` | `FormulaSettings`: `fetalEfwFormula`, `gestationalMethod`, `customGestationalDays`, `growthStandard` (`who`/`sg`; type also allows `cdc`), `customFormula{…}` | Reports & backup → formulas | — |
 | `active_profile` | profile id | Profile switch / create | — |
-| `breastfeeding_schedule` | `intervalHours`, `dailySessionsTarget`, `dailyVolumeTargetMl`, `preferredMethod`, `firstSessionTime` | Nursing → schedule | — |
+| `breastfeeding_schedule` | `intervalHours`, `dailySessionsTarget`, `dailyVolumeTargetMl`, `preferredMethod`, `firstSessionTime`, `powerPumpStepsMin[]` (minutes, pump/rest in turn) | Nursing → schedule | — |
 | `breastfeeding_freshness` | `calculationMode`, `rules{room, fridge, freezer, deep-freezer, thawedInFridge, thawedAtRoom → maxHours, warnHours}` | Nursing → freshness rules | — |
 | `song_player_settings` | `loopMode`, `playbackRate`, `volume`, `muted`, `shuffle`, `autoNext`, `sleepTimerMin`, `selectedSongId` | Song player controls | `localStorage` preferences |
 | `alarm_preferences` | `AlarmPreferences` (same fields as `"appConfig"` `alarm_settings`) | Reminders → preferences | `"appConfig"` row **and** `localStorage` |
@@ -163,9 +164,10 @@ Columns: `id bigint` (52-bit hash of the logical key), `profile_id text` (logica
 | `localStorage` + cookie | `bae_display_zoom_v1` | Legacy copy of `displayZoom` | `AppContext` (fallback read, still written) |
 | `localStorage` | `baelove_scheduled_alarms_v1` | Ringing schedule: `id`, `dbId` (→ `alarms.id`), `category`, `title`, `notes`, `sound`, `repeatRule`, `snoozeMinutes`, `quietModeApplied`, `volumePct`, `timeLabel`, `dateLabel`, `triggerAtMs`, `createdAtMs` | `utils/alarmTrigger.ts` |
 | `localStorage` | `baelove_apple_shortcut_cfg_v1` | `shortcutName`, `isConfigured` (iOS Shortcuts alarm hand-off) | `utils/alarmTrigger.ts` |
+| `localStorage` | `bae_nursing_timer_v1` (`APP_CONFIG.breastfeeding.timerStorageKey`) | Running Nursing live timer: `latchLeft`/`latchRight`/`exprLeft`/`exprRight`/`exprTotal` clocks (`accumMs`, `runningSince`), `latchStartedAt`/`exprStartedAt` (`date`, `time`), `power{startedAtMs, stepsMin[]}`, `exprWasPower`. This device only. | `src/lib/nursingTimerStore.ts` |
 | Cookie (30 d) | `bae_site_authenticated` | `1` once the site password was entered | `utils/authConfig.ts` |
 | `sessionStorage` | `bae_active_tab_v1`, `bae_settings_subtab_v1` | Current tab and Settings page | `App.tsx` |
-| Memory | — | Latch left/right stopwatches and `latchStartedAt`; pump timer and `exprStartedAt`; kick counter `kickCount`/elapsed; song `sleepTimerRemainingSec`; Ask Gemini `messages` | Views / `AppContext` |
+| Memory | — | Kick counter `kickCount`/elapsed; song `sleepTimerRemainingSec`; Ask Gemini `messages` | Views / `AppContext` |
 
 ---
 
@@ -280,7 +282,7 @@ Every table has only `(profile_id)`. Add `(profile_id, date desc, time desc)` on
 - `check` constraints for enum-like columns: `routine.feeding_method`, `routine.stool`, `nursing."sessionType"`, `side`, `method`, `"storageLocation"`, `"comfortLevel"`, `alarms.status`, `repeat_rule`, `category`, `alarm_sound` (added `not valid` so old rows are kept).
 - Range checks: `growth.temperature between 30 and 45`, `daily_weight > 0`, volumes `>= 0`, `"alarmVolume" between 0 and 100`.
 - `real` (float4, ~7 digits) for kg/cm/°C shows rounding noise; `numeric(6,3)` for weight, `numeric(5,1)` for length, `numeric(4,1)` for temperature are exact.
-- `nursing` durations are `smallint` minutes, so timer seconds are lost; add `duration_sec integer` (and left/right) and keep the minute columns for old rows.
+- Done: `nursing` keeps timer seconds in `"durationSec"`, `"leftDurationSec"`, `"rightDurationSec"` (`integer`) next to the minute columns.
 - `routine.diaper` is free text classified by regex; add `diaper_kind varchar` (`wet`/`dirty`/`mixed`) written alongside it.
 
 ### 6.8 Naming
