@@ -342,6 +342,28 @@ export const APP_CONFIG = {
     /** A medicine stays in the "next dose" list this long after its last dose. */
     activeWindowHours: 48,
     recentCount: 5,
+    /** Dose slider per unit (slider first, tap the number to type any value). */
+    doseSlider: {
+      mL: { min: 0, max: 10, step: 0.1, buttonStep: 0.5 },
+      mg: { min: 0, max: 500, step: 5 },
+      drops: { min: 0, max: 20, step: 1 },
+    } as Record<string, { min: number; max: number; step: number; buttonStep?: number }>,
+    /** Registered courses (Medicine card → Courses). */
+    courses: {
+      timesPerDayMax: 12,
+      /** Feed form: a feed-tied course counts as due when its next planned time is within this many minutes after the feed. */
+      dueAheadMinutes: 90,
+      /** How long ended courses stay listed under "Ended". */
+      endedListDays: 60,
+      /** "For how many days" choices; the parent can also pick an end date or "until I stop". */
+      dayChoices: [3, 5, 7, 10, 14] as number[],
+      feedTimingLabels: {
+        none: 'Not tied to feeds',
+        before: 'Right before a feed',
+        with: 'With a feed',
+        after: 'Right after a feed',
+      } as Record<'none' | 'before' | 'with' | 'after', string>,
+    },
   },
 
   immunisation: {

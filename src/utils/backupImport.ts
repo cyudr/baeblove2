@@ -32,7 +32,8 @@ export type ImportTableKey =
   | 'milestones'
   | 'kick_sessions'
   | 'love_notes'
-  | 'milk_stash';
+  | 'milk_stash'
+  | 'medicine_courses';
 
 export interface ImportTableDef {
   key: ImportTableKey;
@@ -486,6 +487,36 @@ export const IMPORT_TABLES: ImportTableDef[] = [
     allowAddOnConflict: true,
     names: ['milkstash'],
     jsonKeys: ['milkStashItems'],
+  },
+  {
+    key: 'medicine_courses',
+    label: 'Medicine courses',
+    storage: 'entries',
+    fields: {
+      medicine: 'text',
+      dose: 'num',
+      doseUnit: 'text',
+      timesPerDay: 'int',
+      times: 'text',
+      intervalHours: 'num',
+      asNeeded: 'bool',
+      feedTiming: 'text',
+      startDate: 'date',
+      endDate: 'date',
+      stoppedAt: 'date',
+      loggedBy: 'text',
+      remark: 'text',
+      createdAt: 'text',
+    },
+    aliases: { medicine: ['medicinename', 'name'], loggedBy: ['caregiver'] },
+    signature: ['medicine', 'timesperday', 'feedtiming', 'startdate'],
+    identity: ['medicine', 'startDate'],
+    ignoreInCompare: ['createdAt'],
+    needsOneOf: ['medicine'],
+    needsAll: ['startDate'],
+    allowAddOnConflict: true,
+    names: ['medicinecourses'],
+    jsonKeys: ['medicineCourses'],
   },
 ];
 

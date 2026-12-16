@@ -6,6 +6,7 @@ import type {
   KickSession,
   LoveNote,
   MilkStashItem,
+  MedicineCourse,
   NewGrowthRecordInput,
   NewNursingRecordInput,
   NewRoutineRecordInput,
@@ -18,6 +19,7 @@ import {
   toLoveNoteRow,
   toMilestoneRow,
   toMilkStashItemRow,
+  toMedicineCourseRow,
   toProfileRow,
   upsertEntries,
   type EntryRow,
@@ -417,6 +419,28 @@ function buildEntryRow(
         createdAt: str(v.createdAt) ?? new Date().toISOString(),
       }) as MilkStashItem;
       return toMilkStashItemRow(item, profile.name);
+    }
+    case 'medicine_courses': {
+      const timing = str(v.feedTiming);
+      const course: MedicineCourse = stripEmpty({
+        id: freshId('course'),
+        profileId,
+        medicine: str(v.medicine)!,
+        dose: num(v.dose),
+        doseUnit: str(v.doseUnit),
+        timesPerDay: Math.min(Math.max(num(v.timesPerDay) ?? 1, 1), 12),
+        times: (str(v.times) ?? '').split(/[\s,]+/).filter((t) => /^\d{1,2}:\d{2}$/.test(t)),
+        intervalHours: num(v.intervalHours),
+        asNeeded: v.asNeeded === true,
+        feedTiming: ['none', 'before', 'with', 'after'].includes(timing ?? '') ? timing : 'none',
+        startDate: str(v.startDate)!,
+        endDate: str(v.endDate),
+        stoppedAt: str(v.stoppedAt),
+        loggedBy: str(v.loggedBy),
+        remark: str(v.remark),
+        createdAt: str(v.createdAt) ?? new Date().toISOString(),
+      }) as MedicineCourse;
+      return toMedicineCourseRow(course, profile.name);
     }
     default:
       return null;

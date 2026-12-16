@@ -1,10 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, X, Trash2, Bell, Check } from 'lucide-react';
+import { Plus, X, Trash2, Bell, Check, ClipboardList } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
 import { TimeShortcuts } from '../../common/TimeShortcuts';
-import type { HealthRecord } from '../../../types';
+import type { HealthRecord, MedicineCourse } from '../../../types';
+import { SliderNumberField } from '../../common/SliderNumberField';
+import { MedicineCoursesSheet } from './MedicineCoursesSheet';
+import {
+  courseStatus,
+  describeCourseDay,
+  describeSchedule,
+  doseFromCourse,
+  formatCourseDose,
+  isCourseDueAt,
+  isCourseOnDay,
+  sameMedicine,
+} from '../../../lib/medicineCourses';
 import { requestQuickLog, useQuickLogIntent } from '../../../lib/quickLogIntent';
 import { RoutineLogToggle, ROUTINE_LOG_OPENS } from './RoutineLogToggle';
 import { useRecordEditIntent } from '../../../lib/recordEditIntent';
@@ -104,7 +116,7 @@ function chipClass(active: boolean) {
  * BaeLove never suggests a dose or a waiting time.
  */
 export const MedicineCard: React.FC = () => {
-  const { activeProfile, health, addAlarmRecord, alarmPreferences, alarmRecords } = useApp();
+  const { activeProfile, health, addAlarmRecord, alarmPreferences, alarmRecords, activeMedicineCourses } = useApp();
   const profileId = activeProfile?.id ?? '';
 
   const [now, setNow] = useState(() => Date.now());
@@ -114,6 +126,8 @@ export const MedicineCard: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [remindedFor, setRemindedFor] = useState<number[]>([]);
+  /** Courses sheet: closed (null), the list ('list'), or straight into a new course ('new'). */
+  const [coursesOpen, setCoursesOpen] = useState<null | 'list' | 'new'>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -142,15 +156,40 @@ export const MedicineCard: React.FC = () => {
     return out;
   }, [doses]);
 
-  /** One line per medicine given in the last `activeWindowHours`. */
-  const active = useMemo(() => getActiveMedicines(doses, now), [doses, now]);
+  const today = toDateStr(new Date(now));
+  /** Courses that run today, for the "Courses today" list and the dose form chips. */
+  const todaysCourses = useMemo(
+    () => activeMedicineCourses.filter((c) => isCourseOnDay(c, today)),
+    [activeMedicineCourses, today]
+  );
 
+  /** One line per medicine given in the last `activeWindowHours`; course medicines show in their course row. */
+  const allActive = useMemo(() => getActiveMedicines(doses, now), [doses, now]);
+  const active = allActive.filter((m) => !todaysCourses.some((c) => sameMedicine(c.medicine, m.last.medicine)));
+
+
+  /** Courses running on the dose form's date (chips that fill in the form). */
+  const formCourses = useMemo(
+    () => (form ? activeMedicineCourses.filter((c) => isCourseOnDay(c, form.date || today)) : []),
+    [activeMedicineCourses, form, today]
+  );
 
   const openForm = (next: DoseForm) => {
     setError(null);
     setNotice(null);
     setConfirmDelete(false);
     setForm(next);
+  };
+
+  const openFromCourse = (c: MedicineCourse) => {
+    const at = new Date();
+    openForm({
+      editingId: null,
+      ...doseFromCourse(c),
+      date: toDateStr(at),
+      time: toTimeStr(at),
+      caregiver: doses[0]?.record.name ?? '',
+    });
   };
 
   const openNew = (from?: HealthRecord) => {
@@ -309,15 +348,26 @@ export const MedicineCard: React.FC = () => {
     >
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Medicine</h3>
-        <button
-          type="button"
-          onClick={() => openNew()}
-          disabled={!profileId}
-          className="min-h-9 px-3 rounded-full text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 flex items-center gap-1 cursor-pointer disabled:opacity-50"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Log a dose
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setCoursesOpen('list')}
+            disabled={!profileId}
+            className="min-h-9 px-3 rounded-full text-xs font-bold text-rose-800 dark:text-rose-200 bg-white dark:bg-stone-900 border border-rose-200 dark:border-rose-800 flex items-center gap-1 cursor-pointer disabled:opacity-50"
+          >
+            <ClipboardList className="w-3.5 h-3.5" />
+            Courses
+          </button>
+          <button
+            type="button"
+            onClick={() => openNew()}
+            disabled={!profileId}
+            className="min-h-9 px-3 rounded-full text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 flex items-center gap-1 cursor-pointer disabled:opacity-50"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Log a dose
+          </button>
+        </div>
       </div>
 
       {health.isMissing && (
@@ -341,10 +391,94 @@ export const MedicineCard: React.FC = () => {
         </div>
       )}
 
-      {active.length === 0 && doses.length === 0 && !health.isMissing && (
+      {todaysCourses.length > 0 && (
+        <ul className="space-y-2" aria-label="Courses today">
+          {todaysCourses.map((c) => {
+            const st = courseStatus(c, health.activeRecords, now);
+            const due = isCourseDueAt(c, st, now);
+            const waiting = st.nextAllowedMs !== null && st.nextAllowedMs > now;
+            const m = allActive.find((a) => sameMedicine(a.last.medicine, c.medicine));
+            const done = st.remaining === 0;
+            return (
+              <li
+                key={c.id}
+                className={`rounded-2xl border p-3 space-y-2 ${
+                  due
+                    ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60'
+                    : 'bg-stone-50 dark:bg-stone-800/60 border-stone-200 dark:border-stone-700'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-stone-900 dark:text-white break-words">
+                      {c.medicine}
+                      {formatCourseDose(c) ? <span className="font-semibold"> · {formatCourseDose(c)}</span> : null}
+                    </div>
+                    <div className="text-[0.6875rem] text-stone-600 dark:text-stone-300">
+                      {describeSchedule(c)}
+                      {c.feedTiming !== 'none' ? `, ${APP_CONFIG.medicine.courses.feedTimingLabels[c.feedTiming].toLowerCase()}` : ''}
+                    </div>
+                    <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">{describeCourseDay(c, today)}</div>
+                  </div>
+                  <div className="text-right shrink-0 text-[0.6875rem]">
+                    {st.planned !== null && (
+                      <div className={`font-bold ${done ? 'text-emerald-700 dark:text-emerald-300' : 'text-stone-800 dark:text-stone-100'}`}>
+                        {done ? 'All given today' : `${st.given} of ${st.planned} given today`}
+                      </div>
+                    )}
+                    {st.planned === null && st.lastMs !== null && (
+                      <div className="text-stone-600 dark:text-stone-300">
+                        Last at <span className="font-mono tabular-nums">{formatWhen(st.lastMs, now)}</span>
+                      </div>
+                    )}
+                    {waiting && (
+                      <div className="font-semibold text-amber-800 dark:text-amber-200">
+                        Next allowed at <span className="font-mono tabular-nums">{toTimeStr(new Date(st.nextAllowedMs!))}</span>
+                      </div>
+                    )}
+                    {!waiting && !done && st.nextPlanned && (
+                      <div className="text-stone-600 dark:text-stone-300">
+                        Next at <span className="font-mono tabular-nums">{st.nextPlanned}</span>
+                      </div>
+                    )}
+                    {due && <div className="font-bold text-rose-700 dark:text-rose-300">Due now</div>}
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openFromCourse(c)}
+                    className="min-h-10 px-3 rounded-xl text-xs font-bold text-rose-800 dark:text-rose-200 bg-white dark:bg-stone-900 border border-rose-200 dark:border-rose-800 cursor-pointer"
+                  >
+                    Log a dose
+                  </button>
+                  {m && waiting &&
+                    (remindedFor.includes(m.last.id) || hasSavedReminder(m) ? (
+                      <span className="min-h-10 px-3 flex items-center gap-1 text-xs font-semibold text-stone-600 dark:text-stone-300">
+                        <Bell className="w-3.5 h-3.5" />
+                        Reminder set
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void remind(m)}
+                        className="min-h-10 px-3 rounded-xl text-xs font-bold text-stone-800 dark:text-stone-100 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Bell className="w-3.5 h-3.5" />
+                        Remind me then
+                      </button>
+                    ))}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {active.length === 0 && doses.length === 0 && todaysCourses.length === 0 && !health.isMissing && (
         <p className="text-xs text-stone-500 dark:text-stone-400">
           No doses logged. Log each dose with the waiting time from the label, and this card shows when
-          the next dose is allowed.
+          the next dose is allowed. For a medicine given over several days, add it under Courses.
         </p>
       )}
 
@@ -493,6 +627,25 @@ export const MedicineCard: React.FC = () => {
             </div>
             <TimeShortcuts onPick={(d, t) => setForm({ ...form, date: d, time: t })} />
 
+            {form.editingId === null && formCourses.length > 0 && (
+              <div>
+                <div className={`${labelClass} mb-1`}>From a course</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {formCourses.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setForm({ ...form, ...doseFromCourse(c) })}
+                      className={chipClass(sameMedicine(form.medicine, c.medicine))}
+                    >
+                      {c.medicine}
+                      {formatCourseDose(c) ? ` · ${formatCourseDose(c)}` : ''}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div>
               <label className={`${labelClass} block`}>
                 Medicine
@@ -530,31 +683,25 @@ export const MedicineCard: React.FC = () => {
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <label className={labelClass}>
-                Dose given
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  step="any"
-                  min="0"
-                  value={form.dose}
-                  onChange={(e) => setForm({ ...form, dose: e.target.value })}
-                  placeholder="Optional"
-                  className={`${inputClass} font-mono tabular-nums`}
-                />
-              </label>
-              <div>
-                <div className={`${labelClass} mb-1`}>Unit</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {APP_CONFIG.medicine.doseUnits.map((u) => (
-                    <button key={u} type="button" onClick={() => setForm({ ...form, unit: u })} className={chipClass(form.unit === u)}>
-                      {u}
-                    </button>
-                  ))}
-                </div>
+            <div>
+              <div className={`${labelClass} mb-1`}>Unit</div>
+              <div className="flex flex-wrap gap-1.5">
+                {APP_CONFIG.medicine.doseUnits.map((u) => (
+                  <button key={u} type="button" onClick={() => setForm({ ...form, unit: u })} className={chipClass(form.unit === u)}>
+                    {u}
+                  </button>
+                ))}
               </div>
             </div>
+            <SliderNumberField
+              label="Dose given"
+              unit={form.unit}
+              value={form.dose}
+              onChange={(v) => setForm({ ...form, dose: v })}
+              range={APP_CONFIG.medicine.doseSlider[form.unit] ?? APP_CONFIG.medicine.doseSlider.mL}
+              labelClassName="text-stone-600 dark:text-stone-300"
+              accentClassName="accent-rose-700"
+            />
 
             <div>
               <div className={`${labelClass} mb-1`}>Wait before the next dose</div>
@@ -625,6 +772,13 @@ export const MedicineCard: React.FC = () => {
         </div>
       )}
 
+      {coursesOpen && (
+        <MedicineCoursesSheet
+          onClose={() => setCoursesOpen(null)}
+          knownMedicines={knownMedicines.map((r) => r.medicine ?? '').filter(Boolean)}
+          startWith={coursesOpen === 'new' ? 'new' : null}
+        />
+      )}
     </div>
   );
 };
