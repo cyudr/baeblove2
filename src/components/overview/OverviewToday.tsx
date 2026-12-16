@@ -122,7 +122,7 @@ export const OverviewToday: React.FC<{ onNavigateTab: (tab: string) => void }> =
 
   return (
     <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs p-4 sm:p-5 flex flex-col gap-3 transition-colors">
-      <h2 className="text-sm font-bold text-stone-900 dark:text-white">Today</h2>
+      <h2 className="text-sm font-bold text-stone-900 dark:text-white">Day at a glance</h2>
       <DayRhythm
         routine={timelineRoutine}
         meals={meals.activeRecords}

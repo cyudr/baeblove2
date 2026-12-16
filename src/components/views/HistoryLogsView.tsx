@@ -1469,6 +1469,8 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     date: string;
     time: string;
     kind: 'routine' | 'growth' | 'baby' | 'fetal' | RecordKindChip;
+    /** Shared kind whose icon and colour the row uses, when it differs from `kind` (pump vs latch). */
+    iconKind?: DataKind;
     title: string;
     sub: string;
     who: string;
@@ -1621,6 +1623,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
           date: s.date,
           time: (s.time || '').slice(0, 5),
           kind: 'nursing',
+          iconKind: latch ? 'latch' : 'pump',
           title: latch
             ? `Latch · ${s.durationMin} min`
             : `${s.method === 'hand' ? 'Hand expression' : 'Pump'}${s.volumeMl ? ` · ${s.volumeMl} mL` : ''}`,
@@ -1731,7 +1734,9 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
               </span>
             </button>
             {shown.map((entry) => {
-              const style = TIMELINE_KIND_STYLE[entry.kind];
+              const style = entry.iconKind
+                ? { icon: DATA_KINDS[entry.iconKind].icon, cls: `${DATA_KINDS[entry.iconKind].soft} ${DATA_KINDS[entry.iconKind].text}` }
+                : TIMELINE_KIND_STYLE[entry.kind];
               const Icon = style.icon;
               return (
                 <button
