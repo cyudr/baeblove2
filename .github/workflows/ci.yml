@@ -1,0 +1,36 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Unit tests
+        run: npx vitest run
+      - name: Build with dummy secrets
+        run: npx vite build
+        env:
+          VITE_GEMINI_KEY: LEAKCHECK
+          VITE_GEMINI_KEY_FREE: LEAKCHECK
+          bae_Key: LEAKCHECK
+          SUPABASE_SERVICE_ROLE_KEY: LEAKCHECK
+          PUSH_CRON_SECRET: LEAKCHECK
+      - name: No secret in the built files
+        run: |
+          if grep -rl LEAKCHECK dist/; then
+            echo "A secret value reached the browser files listed above."
+            exit 1
+          fi
