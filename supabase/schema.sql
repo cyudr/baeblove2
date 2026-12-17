@@ -404,10 +404,15 @@ alter table public.alarms add column if not exists push_sent_at timestamptz;
 -- ============================================================================
 -- Universal Grants, Default Privileges, Realtime & RLS for ALL Current & Future Tables
 -- ============================================================================
--- 1. Ensure future tables & sequences created in public automatically grant access to anon/authenticated
+-- Since Dec 2026 the database is closed to the public (anon) key: only signed-in sessions
+-- reach the tables. Devices get a session from the email sign-in or, after the site password,
+-- from /api/login (api/_familySession.ts). The server uses the service role key.
+-- 1. Future tables & sequences created in public: access for signed-in sessions only.
 grant usage on schema public to anon, authenticated;
-alter default privileges in schema public grant all on tables to anon, authenticated;
-alter default privileges in schema public grant all on sequences to anon, authenticated;
+alter default privileges in schema public revoke all on tables from anon;
+alter default privileges in schema public revoke all on sequences from anon;
+alter default privileges in schema public grant all on tables to authenticated;
+alter default privileges in schema public grant all on sequences to authenticated;
 
 -- 2. Reusable helper: configures Grants, Realtime, and CRUD RLS policies on EVERY table in public.
 --    Run `select public.sync_app_table_access();` anytime after creating a new table with RLS enabled.
@@ -418,11 +423,14 @@ security definer
 as $$
 declare
   tbl text;
+  pol text;
   -- Server-only tables: no grants and no policies for the browser roles.
   private_tables constant text[] := array['push_subscriptions'];
 begin
-  grant select, insert, update, delete on all tables in schema public to anon, authenticated;
-  grant usage, select on all sequences in schema public to anon, authenticated;
+  revoke all on all tables in schema public from anon;
+  revoke all on all sequences in schema public from anon;
+  grant select, insert, update, delete on all tables in schema public to authenticated;
+  grant usage, select on all sequences in schema public to authenticated;
 
   for tbl in
     select tablename
@@ -450,29 +458,39 @@ begin
       execute format('alter publication supabase_realtime add table public.%I', tbl);
     end if;
 
-    -- Keep RLS enabled and guarantee full CRUD policies exist for anon + authenticated
+    -- Keep RLS enabled and guarantee full CRUD policies exist for signed-in sessions only
     execute format('alter table public.%I enable row level security', tbl);
 
     if not exists (
       select 1 from pg_policies where schemaname = 'public' and tablename = tbl and policyname = 'Allow read access'
     ) then
-      execute format('create policy "Allow read access" on public.%I for select to anon, authenticated using (true)', tbl);
+      execute format('create policy "Allow read access" on public.%I for select to authenticated using (true)', tbl);
     end if;
     if not exists (
       select 1 from pg_policies where schemaname = 'public' and tablename = tbl and policyname = 'Allow insert access'
     ) then
-      execute format('create policy "Allow insert access" on public.%I for insert to anon, authenticated with check (true)', tbl);
+      execute format('create policy "Allow insert access" on public.%I for insert to authenticated with check (true)', tbl);
     end if;
     if not exists (
       select 1 from pg_policies where schemaname = 'public' and tablename = tbl and policyname = 'Allow update access'
     ) then
-      execute format('create policy "Allow update access" on public.%I for update to anon, authenticated using (true) with check (true)', tbl);
+      execute format('create policy "Allow update access" on public.%I for update to authenticated using (true) with check (true)', tbl);
     end if;
     if not exists (
       select 1 from pg_policies where schemaname = 'public' and tablename = tbl and policyname = 'Allow delete access'
     ) then
-      execute format('create policy "Allow delete access" on public.%I for delete to anon, authenticated using (true)', tbl);
+      execute format('create policy "Allow delete access" on public.%I for delete to authenticated using (true)', tbl);
     end if;
+
+    -- Rules created before Dec 2026 also named the public key: narrow them.
+    for pol in
+      select policyname from pg_policies
+      where schemaname = 'public' and tablename = tbl
+        and policyname in ('Allow read access', 'Allow insert access', 'Allow update access', 'Allow delete access')
+        and 'anon' = any (roles)
+    loop
+      execute format('alter policy %I on public.%I to authenticated', pol, tbl);
+    end loop;
   end loop;
 end $$;
 
