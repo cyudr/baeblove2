@@ -1,0 +1,159 @@
+import { gzipSync } from 'node:zlib';
+import { createClient } from '@supabase/supabase-js';
+import { getPushConfig } from './_push.ts';
+
+/**
+ * Automatic backup: every row of every app table in one compressed JSON file, kept in a
+ * private Supabase Storage bucket ("backups"). The browser key cannot reach the bucket;
+ * everything goes through SUPABASE_SERVICE_ROLE_KEY on the server.
+ *
+ * File: baelove-backup-<YYYY-MM-DD>.json.gz = { app, createdAt, tables: { <table>: rows[] } }
+ * A second backup on the same day replaces that day's file. The newest KEEP_FILES are kept.
+ */
+
+export const BACKUP_BUCKET = 'backups';
+const KEEP_FILES = 60;
+const PAGE = 1000;
+const MAX_ROWS_PER_TABLE = 500000;
+const LINK_SECONDS = 60 * 60;
+const FILE_RE = /^baelove-backup-\d{4}-\d{2}-\d{2}\.json\.gz$/;
+
+/** Used when the table list cannot be read from the database. Mirrors APP_CONFIG.storage.tables. */
+const KNOWN_TABLES = [
+  'entries', 'growth', 'routine', 'notes', 'nursing', 'songs', 'alarms', 'appConfig', 'sleep', 'health',
+  'meals', 'immunisations', 'activities', 'active_timers', 'bottle_plans', 'ai_messages',
+];
+/** Device push addresses: useless in a restore and private, so left out. */
+const SKIP_TABLES = new Set(['push_subscriptions']);
+
+const isMissingBucket = (message: string | undefined) => /bucket.*not.*found|not_found|does not exist/i.test(message || '');
+
+export function backupConfig() {
+  const cfg = getPushConfig();
+  return { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey, ready: Boolean(cfg.supabaseUrl && cfg.serviceKey) };
+}
+
+function client(cfg: ReturnType<typeof backupConfig>) {
+  return createClient(cfg.supabaseUrl, cfg.serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+async function listTables(cfg: ReturnType<typeof backupConfig>): Promise<string[]> {
+  try {
+    const res = await fetch(`${cfg.supabaseUrl}/rest/v1/`, {
+      headers: { apikey: cfg.serviceKey, Authorization: `Bearer ${cfg.serviceKey}`, Accept: 'application/openapi+json' },
+    });
+    if (res.ok) {
+      const doc = (await res.json()) as { definitions?: Record<string, unknown> };
+      const names = Object.keys(doc.definitions ?? {}).filter((n) => !SKIP_TABLES.has(n));
+      if (names.length > 0) return names.sort();
+    }
+  } catch {
+    // Fall back to the known list.
+  }
+  return KNOWN_TABLES;
+}
+
+export interface BackupResult {
+  ok: boolean;
+  file?: string;
+  createdAt?: string;
+  tables?: number;
+  rows?: number;
+  bytes?: number;
+  error?: string;
+}
+
+export async function runBackup(): Promise<BackupResult> {
+  const cfg = backupConfig();
+  if (!cfg.ready) return { ok: false, error: 'Backups are not set up yet.' };
+  const db = client(cfg);
+  const tables: Record<string, unknown[]> = {};
+  let rows = 0;
+  for (const table of await listTables(cfg)) {
+    const all: unknown[] = [];
+    for (let from = 0; ; from += PAGE) {
+      if (from >= MAX_ROWS_PER_TABLE) return { ok: false, error: `The table "${table}" is larger than a backup can hold.` };
+      let page = await db.from(table).select('*').order('id', { ascending: true }).range(from, from + PAGE - 1);
+      // A table without an id column is read in the database's own order.
+      if (page.error && page.error.code === '42703') page = await db.from(table).select('*').range(from, from + PAGE - 1);
+      if (page.error) {
+        // A table from the fallback list that this database does not have is not a failure.
+        if (/does not exist|PGRST205|42P01|schema cache/i.test(`${page.error.code} ${page.error.message}`)) break;
+        // Never save a backup that silently misses data.
+        return { ok: false, error: `Could not read the table "${table}": ${page.error.message}` };
+      }
+      all.push(...(page.data ?? []));
+      if ((page.data ?? []).length < PAGE) {
+        tables[table] = all;
+        rows += all.length;
+        break;
+      }
+    }
+  }
+  if (Object.keys(tables).length === 0) return { ok: false, error: 'No table could be read.' };
+
+  const createdAt = new Date().toISOString();
+  const file = `baelove-backup-${createdAt.slice(0, 10)}.json.gz`;
+  const bytes = gzipSync(Buffer.from(JSON.stringify({ app: 'BaeLove', createdAt, tables })));
+  const storage = db.storage;
+  const put = () => storage.from(BACKUP_BUCKET).upload(file, bytes, { contentType: 'application/gzip', upsert: true });
+  let saved = await put();
+  if (saved.error && isMissingBucket(saved.error.message)) {
+    const made = await storage.createBucket(BACKUP_BUCKET, { public: false });
+    if (made.error && !/already exists/i.test(made.error.message)) {
+      return { ok: false, error: `Could not create the backups bucket: ${made.error.message}` };
+    }
+    saved = await put();
+  }
+  if (saved.error) return { ok: false, error: `Could not save the backup: ${saved.error.message}` };
+
+  // Keep the newest files only. Names sort by date.
+  const listed = await storage.from(BACKUP_BUCKET).list('', { limit: 1000 });
+  const names = (listed.data ?? []).map((f) => f.name).filter((n) => FILE_RE.test(n)).sort();
+  const extra = names.slice(0, Math.max(0, names.length - KEEP_FILES));
+  if (extra.length > 0) await storage.from(BACKUP_BUCKET).remove(extra);
+
+  return { ok: true, file, createdAt, tables: Object.keys(tables).length, rows, bytes: bytes.length };
+}
+
+export interface BackupStatus {
+  configured: boolean;
+  count: number;
+  latest: { file: string; date: string; bytes: number | null; url: string | null } | null;
+  error?: string;
+}
+
+export async function backupStatus(): Promise<BackupStatus> {
+  const cfg = backupConfig();
+  if (!cfg.ready) return { configured: false, count: 0, latest: null };
+  const storage = client(cfg).storage.from(BACKUP_BUCKET);
+  const listed = await storage.list('', { limit: 1000 });
+  if (listed.error) {
+    if (isMissingBucket(listed.error.message)) return { configured: true, count: 0, latest: null };
+    return { configured: true, count: 0, latest: null, error: `Could not list backups: ${listed.error.message}` };
+  }
+  const files = (listed.data ?? []).filter((f) => FILE_RE.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));
+  const last = files[files.length - 1];
+  if (!last) return { configured: true, count: 0, latest: null };
+  const signed = await storage.createSignedUrl(last.name, LINK_SECONDS, { download: last.name });
+  const size = (last.metadata as { size?: number } | null)?.size;
+  return {
+    configured: true,
+    count: files.length,
+    latest: {
+      file: last.name,
+      date: last.name.slice('baelove-backup-'.length, 'baelove-backup-'.length + 10),
+      bytes: typeof size === 'number' ? size : null,
+      url: signed.error ? null : signed.data.signedUrl,
+    },
+  };
+}
+
+/** True when there is no backup yet or the newest one is at least `days` old. */
+export async function isBackupDue(days: number): Promise<boolean> {
+  const status = await backupStatus();
+  if (!status.configured || status.error) return false;
+  if (!status.latest) return true;
+  const age = Date.now() - Date.parse(`${status.latest.date}T00:00:00Z`);
+  return !Number.isFinite(age) || age >= days * 86400000;
+}

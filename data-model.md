@@ -233,6 +233,8 @@ Stages tab writes (`completed_milestone`, `love_note`, `kick_session`) wait for 
 
 ---
 
+**Automatic weekly backup (Dec 2026).** `api/backup-run.ts` (Vercel Cron, Saturdays 18:00 UTC = Sundays 2 AM Singapore) and "Back up now" in Settings (`api/backups.ts`) save every row of every public table except `push_subscriptions` as `baelove-backup-<YYYY-MM-DD>.json.gz` (`{ app, createdAt, tables: { <table>: rows[] } }`) in the private Supabase Storage bucket `backups`, made on first use. The newest 60 files are kept. The browser key cannot reach the bucket; Settings gets a one-hour download link from the server. Photos (bucket `photos`) are not part of it.
+
 ## 4. Browser-only data (audited)
 
 | Store | Key | Datapoints | Read/written by |

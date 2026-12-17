@@ -67,9 +67,9 @@ function checkEnv(): Item[] {
   items.push(
     keyItem(
       'SUPABASE_SERVICE_ROLE_KEY',
-      'Server key for photos and push reminders.',
+      'Server key for photos, push reminders and the weekly backup.',
       false,
-      'Not set. Photos and push reminders stay switched off.'
+      'Not set. Photos, push reminders and the weekly backup stay switched off.'
     )
   );
 
