@@ -291,7 +291,7 @@ export const APP_CONFIG = {
      * only about the last `days` days at start; older rows load when a screen needs them.
      */
     historyWindow: {
-      enabled: false,
+      enabled: true,
       days: 90,
     },
     /** Maximum rows fetched per PostgREST paginated range request. */
