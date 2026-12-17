@@ -522,6 +522,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         {
           dailyTargetMl: routineInsights.estimatedTargetMl,
           ageDays: routineInsights.focusAgeDays,
+          perFeedMinMl: routineInsights.perFeedMinMl,
+          perFeedMaxMl: routineInsights.perFeedMaxMl,
         }
       ),
     [
@@ -529,10 +531,15 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       routineInsights.recommendedFeedMl,
       routineInsights.estimatedTargetMl,
       routineInsights.focusAgeDays,
+      routineInsights.perFeedMinMl,
+      routineInsights.perFeedMaxMl,
       routineInsights.feedsPerDay,
       nowTick,
     ]
   );
+
+  // The next feed's own amount (adjusts to what is left today and the last feed), else the usual amount.
+  const nextFeedAmountMl = nextFeedRecommendation?.recommendedMl ?? routineInsights.recommendedFeedMl;
 
   const lastDiaperSummary = useMemo(
     () => computeLastDiaperSummary(profileRoutineRecords, new Date(nowTick)),
@@ -1142,7 +1149,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                                 }${nextFeedRecommendation.gapAdjustmentMin}m → ${nextFeedRecommendation.intervalLabel}`
                               : null,
                           nextFeedRecommendation.recommendedMl !== null
-                            ? `Target: ${nextFeedRecommendation.recommendedMl} mL/feed (${nextFeedRecommendation.feedsPerDayUsed}/day)`
+                            ? `Next feed: about ${nextFeedRecommendation.recommendedMl} mL (usual ${nextFeedRecommendation.baseFeedMl} mL, ${nextFeedRecommendation.feedsLeftToday} feeds left today, ${nextFeedRecommendation.feedsPerDayUsed} a day)`
                             : null,
                         ]
                           .filter(Boolean)
@@ -1243,12 +1250,12 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 )}
                 <div className="text-xs text-stone-600 dark:text-stone-300 tabular-nums">
                   {nextFeedCountdown && <span>{nextFeedCountdown}</span>}
-                  {nextFeedCountdown && routineInsights.recommendedFeedMl !== null && <span> · </span>}
-                  {routineInsights.recommendedFeedMl !== null && (
+                  {nextFeedCountdown && nextFeedAmountMl !== null && <span> · </span>}
+                  {nextFeedAmountMl !== null && (
                     <span>
-                      target{' '}
+                      about{' '}
                       <strong className="font-mono text-emerald-700 dark:text-emerald-400">
-                        {routineInsights.recommendedFeedMl} mL
+                        {nextFeedAmountMl} mL
                       </strong>
                     </span>
                   )}
@@ -2046,11 +2053,6 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                         : `÷ ${routineInsights.feedsPerDay} feeds`}
                     </span>
                   </div>
-                  {routineInsights.feedsPerDaySource === 'age' && (
-                    <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                      {routineInsights.feedsPerDay} feeds a day comes from your baby's age. Type your own number above to use it instead.
-                    </div>
-                  )}
                   {routineInsights.dailyTargetSource === 'toddler' && (
                     <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                       From 12 months milk sits beside meals, so the daily target is {routineInsights.targetMinMl}–{routineInsights.targetMaxMl} mL instead of weight × mL/kg. Change the mL/kg range above to use weight again.

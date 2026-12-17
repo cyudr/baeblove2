@@ -98,7 +98,11 @@ interface ProjectedFeedSegment {
 function computeProjectedFeedPlan(
   currentTotalMl: number,
   targetMl: number | null,
-  recommendedFeedMl: number | null
+  recommendedFeedMl: number | null,
+  /** Most feeds that still fit in the day (null: no limit). */
+  maxFeeds: number | null = null,
+  /** Largest sensible single feed (mL); a slice never goes above it. */
+  maxPerFeedMl: number | null = null
 ): {
   projectedEndMl: number;
   boundariesMl: number[];
@@ -117,29 +121,31 @@ function computeProjectedFeedPlan(
   }
 
   const step = Math.max(10, recommendedFeedMl);
+  const { maxProjectedSlices, projectedRemainderAbsorbRatio } = APP_CONFIG.feeding.nextFeedPrediction;
+  const startTotal = Math.max(0, currentTotalMl);
+  const remainingMl = targetMl - startTotal;
+  // Feeds needed at the suggested amount (a small last remainder is folded into the last feed),
+  // limited to the feeds that still fit in the day. Every projected feed gets an equal share,
+  // but never more than one large feed: then the day is projected to end below target.
+  let count = Math.max(1, Math.ceil(remainingMl / step - (projectedRemainderAbsorbRatio - 1)));
+  count = Math.min(count, maxProjectedSlices);
+  if (maxFeeds !== null) count = Math.min(count, Math.max(0, Math.floor(maxFeeds)));
+  if (count <= 0) {
+    return { projectedEndMl: currentTotalMl, boundariesMl: [], projectedFeedCount: 0, segments: [] };
+  }
+  let perFeed = remainingMl / count;
+  if (maxPerFeedMl !== null && maxPerFeedMl > 0) perFeed = Math.min(perFeed, maxPerFeedMl);
   const boundariesMl: number[] = [];
   const segments: ProjectedFeedSegment[] = [];
-  let cursor = Math.max(0, currentTotalMl);
-  let count = 0;
-
-  const { maxProjectedSlices, projectedRemainderAbsorbRatio } = APP_CONFIG.feeding.nextFeedPrediction;
-  while (cursor < targetMl - 0.5 && count < maxProjectedSlices) {
+  let cursor = startTotal;
+  for (let i = 0; i < count; i++) {
     const startMl = cursor;
-    const remaining = targetMl - cursor;
-    // Absorb a small final remainder so projected dividers stay clean
-    if (remaining <= step * projectedRemainderAbsorbRatio) {
-      cursor = targetMl;
-      segments.push({ startMl, endMl: cursor, volumeMl: Math.round(cursor - startMl) });
-      count += 1;
-      break;
-    }
-    cursor += step;
-    boundariesMl.push(cursor);
-    segments.push({ startMl, endMl: cursor, volumeMl: Math.round(cursor - startMl) });
-    count += 1;
+    cursor += perFeed;
+    if (i < count - 1) boundariesMl.push(cursor);
+    segments.push({ startMl, endMl: cursor, volumeMl: Math.round(perFeed) });
   }
 
-  return { projectedEndMl: targetMl, boundariesMl, projectedFeedCount: count, segments };
+  return { projectedEndMl: cursor, boundariesMl, projectedFeedCount: count, segments };
 }
 
 function formatLocalHHMM(dateObj: Date): string {
@@ -3281,9 +3287,32 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     const effectiveRateMlPerKg =
       routineInsights.effectiveTargetMlPerKg ??
       (routineInsights.minRateMlPerKg + routineInsights.maxRateMlPerKg) / 2;
-    const targetMinMl = Math.round(resolvedWeight.weightKg * routineInsights.minRateMlPerKg);
-    const targetMaxMl = Math.round(resolvedWeight.weightKg * routineInsights.maxRateMlPerKg);
-    const estimatedTargetMl = Math.round(resolvedWeight.weightKg * effectiveRateMlPerKg);
+    // Same rules as today's target: the daily cap, and the flat toddler range when it applies.
+    const cap = APP_CONFIG.feeding.maxDailyMilkMl;
+    const ageCfg = APP_CONFIG.feeding.ageBands;
+    const ageDays = birthDate
+      ? Math.round((new Date(`${activeMilkDate}T12:00:00`).getTime() - new Date(`${birthDate}T12:00:00`).getTime()) / 86_400_000)
+      : null;
+    const toddler =
+      routineInsights.dailyTargetSource === 'toddler' ||
+      (ageDays !== null &&
+        ageDays / 30.44 >= ageCfg.toddlerFromMonths &&
+        routineInsights.minRateMlPerKg === DEFAULT_MILK_FORMULA.minMlPerKg &&
+        routineInsights.maxRateMlPerKg === DEFAULT_MILK_FORMULA.maxMlPerKg);
+    const pct =
+      routineInsights.maxRateMlPerKg > routineInsights.minRateMlPerKg
+        ? (effectiveRateMlPerKg - routineInsights.minRateMlPerKg) /
+          (routineInsights.maxRateMlPerKg - routineInsights.minRateMlPerKg)
+        : 0.5;
+    const targetMinMl = toddler
+      ? ageCfg.toddlerDailyMinMl
+      : Math.round(Math.min(cap, resolvedWeight.weightKg * routineInsights.minRateMlPerKg));
+    const targetMaxMl = toddler
+      ? ageCfg.toddlerDailyMaxMl
+      : Math.round(Math.min(cap, resolvedWeight.weightKg * routineInsights.maxRateMlPerKg));
+    const estimatedTargetMl = toddler
+      ? Math.round(targetMinMl + pct * (targetMaxMl - targetMinMl))
+      : Math.round(Math.min(cap, resolvedWeight.weightKg * effectiveRateMlPerKg));
     return {
       eligible: true,
       estimatedTargetMl,
@@ -3309,6 +3338,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     routineInsights.minRateMlPerKg,
     routineInsights.maxRateMlPerKg,
     routineInsights.effectiveTargetMlPerKg,
+    routineInsights.dailyTargetSource,
   ]);
 
   const totalMl = milkBucket.totalMl;
@@ -3349,7 +3379,12 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
       routineInsights.recommendedFeedMl,
       feedsPerDay,
       new Date(),
-      { dailyTargetMl: routineInsights.estimatedTargetMl, ageDays: routineInsights.focusAgeDays }
+      {
+        dailyTargetMl: routineInsights.estimatedTargetMl,
+        ageDays: routineInsights.focusAgeDays,
+        perFeedMinMl: routineInsights.perFeedMinMl,
+        perFeedMaxMl: routineInsights.perFeedMaxMl,
+      }
     );
   }, [
     nextFeedRecommendation,
@@ -3359,17 +3394,30 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     feedsPerDay,
   ]);
 
-  const showProjectedForMilkDay =
-    activeMilkDate === todayStr ||
-    (isViewingDefaultMilkDay &&
-      (routineInsights.isToday || resolvedNextFeed?.lastFeedDate === focusDate));
+  // Remaining feeds are projected only on today, and only those that still fit before midnight.
+  const showProjectedForMilkDay = activeMilkDate === todayStr;
+  const feedsLeftToday = useMemo(() => {
+    if (!resolvedNextFeed) return null;
+    const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, resolvedNextFeed.subsequentIntervalMin) * 60_000;
+    const [y, m, d] = todayStr.split('-').map((n) => parseInt(n, 10));
+    const endMs = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime();
+    let n = 0;
+    for (let ts = resolvedNextFeed.recommendedTimestampMs; ts < endMs && n < 48; ts += stepMs) n += 1;
+    return n;
+  }, [resolvedNextFeed, todayStr]);
 
   const projectedBarPlan = useMemo(
     () =>
       showProjectedForMilkDay
-        ? computeProjectedFeedPlan(totalMl, targetMl, milkTargets.recommendedFeedMl)
+        ? computeProjectedFeedPlan(
+            totalMl,
+            targetMl,
+            milkTargets.recommendedFeedMl,
+            feedsLeftToday,
+            milkTargets.perFeedMaxMl
+          )
         : { projectedEndMl: totalMl, boundariesMl: [], projectedFeedCount: 0, segments: [] },
-    [showProjectedForMilkDay, totalMl, targetMl, milkTargets.recommendedFeedMl]
+    [showProjectedForMilkDay, totalMl, targetMl, milkTargets.recommendedFeedMl, milkTargets.perFeedMaxMl, feedsLeftToday]
   );
 
   const barFeedTimeMarkers = useMemo(() => {
