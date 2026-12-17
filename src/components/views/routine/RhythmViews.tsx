@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useHorizontalSwipe } from '../../../hooks/useHorizontalSwipe';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../types';
 import type { RunningActivity, TimedActivityKind } from '../../../lib/activityTimerStore';
 import { activityKindOf, activitySpan, activityTitle } from '../../../utils/activitySummary';
@@ -10,7 +10,8 @@ import { timelineDotScale } from '../../../utils/timelineScale';
 import { formatSleepMinutes, getSleepSpans } from '../../../utils/sleepSummary';
 import { getRoutineRecordDate } from '../../../utils/careInterpreter';
 import type { RunningSleep } from '../../../lib/sleepTimerStore';
-import { formatChartDay } from '../../../utils/formatDate';
+import { formatChartDay, formatDateWords } from '../../../utils/formatDate';
+import { ChartTipBody, ChartTipFrame } from '../../charts/ChartTip';
 
 /**
  * Rhythm views added by the data organisation plan (Dec 2026): the day timeline (feeds, meals,
@@ -81,14 +82,26 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   alwaysShowMedicine = false,
 }) => {
   const today = ymd(new Date());
-  const [date, setDate] = useState(today);
+  // Inside the Rhythms card the day comes from the card's date selector; elsewhere it has its own arrows.
+  const shared = useRhythmDate();
+  const [ownDate, setOwnDate] = useState(today);
+  const [date, setDate] = shared ?? [ownDate, setOwnDate];
   const [focus, setFocus] = useState<LaneKind | null>(null);
+  const [hoverKey, setHoverKey] = useState<string | null>(null);
+  const [pickKey, setPickKey] = useState<string | null>(null);
+  const activeKey = hoverKey ?? pickKey;
   const [ref, W] = useElementWidth<HTMLDivElement>(320);
   // Swipe sideways to change day (round 3 review, P5): left = next day, right = previous day.
   const swipe = useHorizontalSwipe(
-    () => setDate((d) => (d >= today ? d : shiftYmd(d, 1))),
-    () => setDate((d) => shiftYmd(d, -1))
+    () => {
+      if (date < today) setDate(shiftYmd(date, 1));
+    },
+    () => setDate(shiftYmd(date, -1))
   );
+  useEffect(() => {
+    setPickKey(null);
+    setHoverKey(null);
+  }, [date]);
 
   const showMedicine = useMemo(() => alwaysShowMedicine || medicine.some(isMedicineDose), [alwaysShowMedicine, medicine]);
   const runningBath = runningActivities.bath ?? null;
@@ -123,15 +136,43 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     const dayRoutine = routine.filter((r) => getRoutineRecordDate(r) === date);
     const feeds = dayRoutine
       .filter(isFeed)
-      .map((r) => ({ id: r.id, min: clockMin(r.time), ml: (r.emb_mL ?? 0) + (r.formula_mL ?? 0), time: (r.time ?? '').slice(0, 5) }))
+      .map((r) => ({
+        id: r.id,
+        min: clockMin(r.time),
+        ml: (r.emb_mL ?? 0) + (r.formula_mL ?? 0),
+        ebm: r.emb_mL ?? 0,
+        formula: r.formula_mL ?? 0,
+        durationMin: r.feed_duration_min ?? 0,
+        time: (r.time ?? '').slice(0, 5),
+        by: r.name ?? '',
+        remark: r.remark ?? '',
+      }))
       .filter((f): f is typeof f & { min: number } => f.min !== null);
     const diapers = dayRoutine
       .filter(isDiaper)
-      .map((r) => ({ id: r.id, min: clockMin(r.time), dirty: Boolean(r.stool) || /dirty|poo|stool|both|mixed/i.test(r.diaper ?? ''), time: (r.time ?? '').slice(0, 5), what: r.diaper || 'Stool' }))
+      .map((r) => ({
+        id: r.id,
+        min: clockMin(r.time),
+        dirty: Boolean(r.stool) || /dirty|poo|stool|both|mixed/i.test(r.diaper ?? ''),
+        time: (r.time ?? '').slice(0, 5),
+        what: r.diaper || 'Stool',
+        stool: r.stool ?? '',
+        by: r.name ?? '',
+        remark: r.remark ?? '',
+      }))
       .filter((d): d is typeof d & { min: number } => d.min !== null);
     const dayMeals = meals
       .filter((m) => m.date === date)
-      .map((m) => ({ id: m.id, min: clockMin(m.time), food: m.food ?? '', firstTime: Boolean(m.first_time), time: (m.time ?? '').slice(0, 5) }))
+      .map((m) => ({
+        id: m.id,
+        min: clockMin(m.time),
+        food: m.food ?? '',
+        amount: m.amount ?? '',
+        firstTime: Boolean(m.first_time),
+        reaction: m.reaction ?? '',
+        time: (m.time ?? '').slice(0, 5),
+        by: m.name ?? '',
+      }))
       .filter((m): m is typeof m & { min: number } => m.min !== null);
     const doses = medicine
       .filter((h) => isMedicineDose(h) && h.date === date)
@@ -139,12 +180,20 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         id: h.id,
         min: clockMin(h.time),
         time: (h.time ?? '').slice(0, 5),
+        name: (h.medicine ?? '').trim(),
+        dose: h.dose !== null && h.dose !== undefined ? `${h.dose} ${h.dose_unit ?? ''}`.trim() : '',
         what: [h.medicine ?? '', h.dose !== null && h.dose !== undefined ? `${h.dose} ${h.dose_unit ?? ''}`.trim() : ''].filter(Boolean).join(' '),
       }))
       .filter((d): d is typeof d & { min: number } => d.min !== null);
     const now = Date.now();
-    const spans = getSleepSpans(sleep).map((s) => ({ id: String(s.record.id), start: s.span.start, end: s.span.end, running: false }));
-    if (runningSleep) spans.push({ id: 'running', start: runningSleep.startMs, end: now, running: true });
+    const spans = getSleepSpans(sleep).map((s) => ({
+      id: String(s.record.id),
+      start: s.span.start,
+      end: s.span.end,
+      running: false,
+      night: s.record.sleep_type === 'night',
+    }));
+    if (runningSleep) spans.push({ id: 'running', start: runningSleep.startMs, end: now, running: true, night: runningSleep.type === 'night' });
     const sleeps = spans
       .map((s) => ({ ...s, from: Math.max(s.start, dayStart), to: Math.min(s.end, dayEnd) }))
       .filter((s) => s.to > s.from)
@@ -190,23 +239,148 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   };
   const empty = data.feeds.length + data.diapers.length + data.dayMeals.length + data.sleeps.length + data.doses.length + data.baths.length + data.acts.length === 0;
 
+  // Everything on the timeline that can be tapped, with where it sits and what its tooltip says.
+  type TipRow = React.ComponentProps<typeof ChartTipBody>['rows'][number];
+  type Item = { key: string; lane: LaneKind; x1: number; x2: number; title: string; rows: TipRow[] };
+  const clockAt = (ms: number) => {
+    const d = new Date(ms);
+    const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const day = ymd(d);
+    return day === date ? hm : `${hm} (${day === shiftYmd(date, -1) ? 'day before' : day === shiftYmd(date, 1) ? 'next day' : formatChartDay(day)})`;
+  };
+  const extra = (by: string, remark: string): TipRow[] => [
+    ...(by ? [{ label: `Logged by ${by}` }] : []),
+    ...(remark ? [{ label: remark }] : []),
+  ];
+  const items: Item[] = [];
+  for (const f of data.feeds) {
+    const rows: TipRow[] = [];
+    if (f.ebm > 0) rows.push({ label: 'Breast milk', value: `${f.ebm} mL`, colour: DATA_KINDS.milk.chart });
+    if (f.formula > 0) rows.push({ label: 'Formula', value: `${f.formula} mL`, colour: DATA_KINDS.milk.chart, opacity: 0.5 });
+    if (f.durationMin > 0) rows.push({ label: 'Breastfeed', value: formatSleepMinutes(f.durationMin) });
+    if (rows.length === 0) rows.push({ label: 'Breastfeed' });
+    items.push({ key: `milk:${f.id}`, lane: 'milk', x1: x(f.min), x2: x(f.min), title: `${f.time} · ${DATA_KINDS.milk.label}`, rows: [...rows, ...extra(f.by, f.remark)] });
+  }
+  for (const m of data.dayMeals) {
+    items.push({
+      key: `meal:${m.id}`,
+      lane: 'meal',
+      x1: x(m.min),
+      x2: x(m.min),
+      title: `${m.time} · ${DATA_KINDS.meal.label}`,
+      rows: [
+        { label: m.food || DATA_KINDS.meal.label, value: m.amount || undefined, colour: DATA_KINDS.meal.chart },
+        ...(m.firstTime ? [{ label: 'First time trying this food' }] : []),
+        ...(m.reaction ? [{ label: `Reaction: ${m.reaction}` }] : []),
+        ...extra(m.by, ''),
+      ],
+    });
+  }
+  for (const d of data.diapers) {
+    items.push({
+      key: `diaper:${d.id}`,
+      lane: 'diaper',
+      x1: x(d.min),
+      x2: x(d.min),
+      title: `${d.time} · ${DATA_KINDS.diaper.label}`,
+      rows: [
+        { label: d.what, colour: DATA_KINDS.diaper.chart, hollow: !d.dirty },
+        ...(d.stool && d.stool !== d.what ? [{ label: `Stool: ${d.stool}` }] : []),
+        ...extra(d.by, d.remark),
+      ],
+    });
+  }
+  for (const d of data.doses) {
+    items.push({
+      key: `medicine:${d.id}`,
+      lane: 'medicine',
+      x1: x(d.min),
+      x2: x(d.min),
+      title: `${d.time} · ${DATA_KINDS.medicine.label}`,
+      rows: [{ label: d.name || DATA_KINDS.medicine.label, value: d.dose || undefined, colour: DATA_KINDS.medicine.chart }],
+    });
+  }
+  for (const s of data.sleeps) {
+    const whole = (s.end - s.start) / 60_000;
+    const onDay = s.toMin - s.fromMin;
+    items.push({
+      key: `sleep:${s.id}`,
+      lane: 'sleep',
+      x1: x(s.fromMin),
+      x2: x(s.toMin),
+      title: `${clockAt(s.start)} to ${s.running ? 'now' : clockAt(s.end)}`,
+      rows: [
+        {
+          label: s.night ? 'Night sleep' : 'Nap',
+          value: `${formatSleepMinutes(whole)}${s.running ? ' so far' : ''}`,
+          colour: DATA_KINDS.sleep.chart,
+          opacity: s.running ? 0.55 : 1,
+        },
+        ...(Math.round(onDay) < Math.round(whole) ? [{ label: 'On this day', value: formatSleepMinutes(onDay) }] : []),
+      ],
+    });
+  }
+  for (const k of ['bath', 'activity'] as const) {
+    for (const s of k === 'bath' ? data.baths : data.acts) {
+      items.push({
+        key: `${k}:${s.id}`,
+        lane: k,
+        x1: x(s.fromMin),
+        x2: x(s.toMin),
+        title: `${clockAt(s.start)} to ${s.running ? 'now' : clockAt(s.end)}`,
+        rows: [
+          {
+            label: s.what || DATA_KINDS[k].label,
+            value: `${formatSleepMinutes((s.end - s.start) / 60_000)}${s.running ? ' so far' : ''}`,
+            colour: DATA_KINDS[k].chart,
+            opacity: s.running ? 0.55 : 1,
+          },
+        ],
+      });
+    }
+  }
+  const activeItem = activeKey ? items.find((it) => it.key === activeKey) ?? null : null;
+
+  // Find the item nearest the finger or pointer, in the lane under it. Dots are small on a phone,
+  // so a tap counts within `reach` pixels of a dot or bar.
+  const hitTest = (e: React.MouseEvent<SVGSVGElement>, reach: number): string | null => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const px = e.clientX - box.left;
+    const py = e.clientY - box.top;
+    const li = Math.floor((py - TOP) / LANE_H);
+    if (li < 0 || li >= lanes.length) return null;
+    let best: string | null = null;
+    let bestD = reach;
+    for (const it of items) {
+      if (it.lane !== lanes[li]) continue;
+      const d = px < it.x1 ? it.x1 - px : px > it.x2 ? px - it.x2 : 0;
+      if (d <= bestD) {
+        best = it.key;
+        bestD = d;
+      }
+    }
+    return best;
+  };
+
   return (
     <div className="flex flex-col gap-3 min-w-0" data-no-swipe-back {...swipe}>
-      <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={() => setDate(shiftYmd(date, -1))} aria-label="Previous day" className={tinyBtn}>
-          <ChevronLeft className="w-4 h-4" />
-        </button>
-        <div className="text-sm font-bold text-stone-900 dark:text-white">{dayLabel(date, today)}</div>
-        <button
-          type="button"
-          onClick={() => setDate(shiftYmd(date, 1))}
-          disabled={date >= today}
-          aria-label="Next day"
-          className={tinyBtn}
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
-      </div>
+      {!shared && (
+        <div className="flex items-center justify-between gap-2">
+          <button type="button" onClick={() => setDate(shiftYmd(date, -1))} aria-label="Previous day" className={tinyBtn}>
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <div className="text-sm font-bold text-stone-900 dark:text-white">{dayLabel(date, today)}</div>
+          <button
+            type="button"
+            onClick={() => setDate(shiftYmd(date, 1))}
+            disabled={date >= today}
+            aria-label="Next day"
+            className={tinyBtn}
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Tap a kind to bring its lane forward; tap again to show all. */}
       <div className="flex flex-wrap gap-1.5">
@@ -232,14 +406,33 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         })}
       </div>
 
+      <ChartTipFrame
+        activeKey={activeItem ? activeItem.key : null}
+        placement="above"
+        onDismiss={() => {
+          setPickKey(null);
+          setHoverKey(null);
+        }}
+        tip={activeItem ? <ChartTipBody title={activeItem.title} rows={activeItem.rows} /> : null}
+      >
       <div ref={ref} className="w-full min-w-0">
         <svg
           width={W}
           height={H}
           viewBox={`0 0 ${W} ${H}`}
-          className="block"
+          className="block select-none cursor-pointer"
           role="img"
           aria-label={`${dayLabel(date, today)}: ${lanes.map((k) => `${DATA_KINDS[k].label} ${totals[k]}`).join(', ')}`}
+          onPointerMove={(e) => {
+            if (e.pointerType === 'mouse') setHoverKey(hitTest(e, 10));
+          }}
+          onPointerLeave={(e) => {
+            if (e.pointerType === 'mouse') setHoverKey(null);
+          }}
+          onClick={(e) => {
+            const k = hitTest(e, 22);
+            setPickKey((prev) => (k === null || prev === k ? null : k));
+          }}
         >
           {[0, 6, 12, 18, 24].map((h) => (
             <g key={h}>
@@ -263,14 +456,13 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
               <line x1={x(0)} y1={laneY(i)} x2={x(DAY_MIN)} y2={laneY(i)} strokeWidth={TRACK_H} strokeLinecap="round" className="stroke-stone-100 dark:stroke-stone-800" />
               {k === 'milk' &&
                 data.feeds.map((f, n) => (
-                  <circle key={f.id} cx={x(f.min)} cy={laneY(i)} r={feedDots.radius(f.ml / maxMl, n)} fill={DATA_KINDS.milk.chart}>
-                    <title>{`${f.time} · ${f.ml > 0 ? `${f.ml} mL` : 'breastfeed'}`}</title>
-                  </circle>
+                  <circle key={f.id} data-tip-key={`milk:${f.id}`} cx={x(f.min)} cy={laneY(i)} r={feedDots.radius(f.ml / maxMl, n)} fill={DATA_KINDS.milk.chart} />
                 ))}
               {k === 'meal' &&
                 data.dayMeals.map((m, n) => (
                   <circle
                     key={m.id}
+                    data-tip-key={`meal:${m.id}`}
                     cx={x(m.min)}
                     cy={laneY(i)}
                     r={mealDots.radius(0.6, n)}
@@ -278,34 +470,30 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
                     stroke={m.firstTime ? DATA_KINDS.meal.chart : 'none'}
                     strokeWidth={m.firstTime ? 2 : 0}
                     strokeOpacity="0.35"
-                  >
-                    <title>{`${m.time} · ${m.food}${m.firstTime ? ' (first time)' : ''}`}</title>
-                  </circle>
+                  />
                 ))}
               {k === 'diaper' &&
                 data.diapers.map((d, n) => (
                   <circle
                     key={d.id}
+                    data-tip-key={`diaper:${d.id}`}
                     cx={x(d.min)}
                     cy={laneY(i)}
                     r={diaperDots.radius(0.5, n)}
                     fill={d.dirty ? DATA_KINDS.diaper.chart : 'none'}
                     stroke={DATA_KINDS.diaper.chart}
                     strokeWidth="1.5"
-                  >
-                    <title>{`${d.time} · ${d.what}`}</title>
-                  </circle>
+                  />
                 ))}
               {k === 'medicine' &&
                 data.doses.map((d, n) => (
-                  <circle key={d.id} cx={x(d.min)} cy={laneY(i)} r={doseDots.radius(0.5, n)} fill={DATA_KINDS.medicine.chart}>
-                    <title>{`${d.time} · ${d.what}`}</title>
-                  </circle>
+                  <circle key={d.id} data-tip-key={`medicine:${d.id}`} cx={x(d.min)} cy={laneY(i)} r={doseDots.radius(0.5, n)} fill={DATA_KINDS.medicine.chart} />
                 ))}
               {k === 'sleep' &&
                 data.sleeps.map((s) => (
                   <rect
                     key={s.id}
+                    data-tip-key={`sleep:${s.id}`}
                     x={x(s.fromMin)}
                     y={laneY(i) - TRACK_H}
                     width={Math.max(2, x(s.toMin) - x(s.fromMin))}
@@ -313,14 +501,13 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
                     rx="3"
                     fill={DATA_KINDS.sleep.chart}
                     opacity={s.running ? 0.55 : 1}
-                  >
-                    <title>{`${formatSleepMinutes(s.toMin - s.fromMin)}${s.running ? ' so far' : ''}`}</title>
-                  </rect>
+                  />
                 ))}
               {(k === 'bath' || k === 'activity') &&
                 (k === 'bath' ? data.baths : data.acts).map((s) => (
                   <rect
                     key={s.id}
+                    data-tip-key={`${k}:${s.id}`}
                     x={x(s.fromMin)}
                     y={laneY(i) - TRACK_H}
                     width={Math.max(3, x(s.toMin) - x(s.fromMin))}
@@ -328,17 +515,36 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
                     rx="3"
                     fill={DATA_KINDS[k].chart}
                     opacity={s.running ? 0.55 : 1}
-                  >
-                    <title>{`${s.what} · ${formatSleepMinutes(s.toMin - s.fromMin)}${s.running ? ' so far' : ''}`}</title>
-                  </rect>
+                  />
                 ))}
             </g>
           ))}
           {nowMin !== null && (
-            <line x1={x(nowMin)} y1={TOP - 2} x2={x(nowMin)} y2={TOP + lanes.length * LANE_H} strokeWidth="1.5" className="stroke-stone-900 dark:stroke-white" />
+            <line x1={x(nowMin)} y1={TOP - 2} x2={x(nowMin)} y2={TOP + lanes.length * LANE_H} strokeWidth="1.5" className="pointer-events-none stroke-stone-900 dark:stroke-white" />
           )}
+          {/* Ring around the item whose tooltip is showing. */}
+          {activeItem && (() => {
+            const li = lanes.indexOf(activeItem.lane);
+            if (li < 0) return null;
+            const cy = laneY(li);
+            return activeItem.x2 - activeItem.x1 > 1 ? (
+              <rect
+                x={activeItem.x1 - 3}
+                y={cy - TRACK_H - 3}
+                width={Math.max(8, activeItem.x2 - activeItem.x1 + 6)}
+                height={TRACK_H * 2 + 6}
+                rx="5"
+                fill="none"
+                strokeWidth="1.5"
+                className="pointer-events-none stroke-stone-900 dark:stroke-white"
+              />
+            ) : (
+              <circle cx={activeItem.x1} cy={cy} r={TRACK_H + 4} fill="none" strokeWidth="1.5" className="pointer-events-none stroke-stone-900 dark:stroke-white" />
+            );
+          })()}
         </svg>
       </div>
+      </ChartTipFrame>
 
       <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">
         <span>Milk dot size = volume</span>
@@ -351,6 +557,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
           Dirty
         </span>
         {nowMin !== null && <span>Line = now</span>}
+        <span>Tap a dot or bar for details</span>
       </div>
       {empty && <p className="text-xs text-stone-500 dark:text-stone-400">Nothing logged on this day.</p>}
     </div>
@@ -374,7 +581,24 @@ const RANGE_DAYS = [7, 14, 30];
  * One time window for every Rhythms tab (owner, Dec 2026: tabs should look and behave the same).
  * The Rhythms card provides it; outside the card each chart keeps its own 7D / 14D / 30D pills.
  */
-export const RhythmRangeContext = React.createContext<{ days: number; setDays: (d: number) => void } | null>(null);
+export const RhythmRangeContext = React.createContext<{
+  days: number;
+  setDays: (d: number) => void;
+  /** Day chosen with the Rhythms date selector (YYYY-MM-DD): the Day tab shows it, the charts end on it. */
+  date?: string;
+  setDate?: (d: string) => void;
+} | null>(null);
+
+/** The Rhythms card's chosen day, or null outside the card. */
+export function useRhythmDate(): [string, (d: string) => void] | null {
+  const shared = React.useContext(RhythmRangeContext);
+  return shared?.date && shared.setDate ? [shared.date, shared.setDate] : null;
+}
+
+/** Last day the 7 / 14 / 30 day charts show: the Rhythms card's chosen day, else today. */
+function useRhythmEnd(): string {
+  return useRhythmDate()?.[0] ?? ymd(new Date());
+}
 
 export function useRhythmDays(): [number, (d: number) => void, boolean] {
   const shared = React.useContext(RhythmRangeContext);
@@ -421,12 +645,14 @@ export const TrendLayout: React.FC<{
   onDaysChange: (d: number) => void;
   /** True when the Rhythms card shows the shared time window above the tabs' content. */
   sharedRange?: boolean;
+  /** Last day shown; named in the title when it is not today. */
+  endDate?: string;
   title: string;
   summary?: string;
   legend: LegendItem[];
   note?: string;
   children: React.ReactNode;
-}> = ({ days, onDaysChange, sharedRange, title, summary, legend, note, children }) => (
+}> = ({ days, onDaysChange, sharedRange, endDate, title, summary, legend, note, children }) => (
   <div className="flex flex-col gap-3 min-w-0">
     {!sharedRange && (
       <div className="flex flex-wrap items-center gap-1.5">
@@ -435,7 +661,7 @@ export const TrendLayout: React.FC<{
     )}
     <div className="space-y-2">
       <div className="flex items-center gap-2 min-w-0">
-        <span className="text-xs font-bold text-stone-700 dark:text-stone-200">{`${days}-day ${title.toLowerCase()}`}</span>
+        <span className="text-xs font-bold text-stone-700 dark:text-stone-200">{`${days}-day ${title.toLowerCase()}${endDate && endDate !== ymd(new Date()) ? ` to ${formatDateWords(endDate)}` : ''}`}</span>
         {summary && <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 truncate">· {summary}</span>}
       </div>
       {children}
@@ -457,8 +683,18 @@ export const DailyBars: React.FC<{
   colours: Array<{ fill: string; opacity: number }>;
   format: (total: number) => string;
   ariaLabel: string;
-}> = ({ values, colours, format, ariaLabel }) => {
+  /** Names of the stacked parts (bottom first), listed in the tooltip. */
+  partLabels?: string[];
+  /** How a part is written in the tooltip; defaults to `format`. */
+  formatPart?: (part: number) => string;
+}> = ({ values, colours, format, ariaLabel, partLabels, formatPart = format }) => {
   const [ref, W] = useElementWidth<HTMLDivElement>(320);
+  // Hover (mouse) or tap (touch) a day for a floating tooltip; tap again or outside to close.
+  const [hoverDate, setHoverDate] = useState<string | null>(null);
+  const [pickDate, setPickDate] = useState<string | null>(null);
+  const activeDate = hoverDate ?? pickDate;
+  const activeIndex = activeDate ? values.findIndex((v) => v.date === activeDate) : -1;
+  const activeValue = activeIndex >= 0 ? values[activeIndex] : null;
   const H = 150;
   const TOP = 14;
   const BOTTOM = 20;
@@ -474,8 +710,32 @@ export const DailyBars: React.FC<{
   const avg = logged.length ? logged.reduce((a, b) => a + b, 0) / logged.length : null;
   const labelEvery = values.length > 10 ? 7 : 1;
   return (
+    <ChartTipFrame
+      activeKey={activeValue ? activeValue.date : null}
+      onDismiss={() => {
+        setPickDate(null);
+        setHoverDate(null);
+      }}
+      tip={
+        activeValue ? (
+          <ChartTipBody
+            title={formatDateWords(activeValue.date, { weekday: true })}
+            rows={[
+              { label: 'Total', value: formatPart(totals[activeIndex]) },
+              ...(partLabels
+                ? activeValue.parts.flatMap((part, n) =>
+                    part > 0
+                      ? [{ label: partLabels[n] ?? '', value: formatPart(part), colour: colours[n]?.fill, opacity: colours[n]?.opacity }]
+                      : []
+                  )
+                : []),
+            ]}
+          />
+        ) : null
+      }
+    >
     <div ref={ref} className="w-full min-w-0">
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="img" aria-label={ariaLabel}>
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block select-none" role="img" aria-label={ariaLabel}>
         <line x1={LEFT} y1={y(0)} x2={W} y2={y(0)} strokeWidth="1" className="stroke-stone-200 dark:stroke-stone-700" />
         <text x={LEFT - 4} y={y(max) + 3} fontSize="9" textAnchor="end" className="fill-stone-500 dark:fill-stone-400 font-mono">
           {format(max)}
@@ -494,8 +754,29 @@ export const DailyBars: React.FC<{
         {values.map((v, i) => {
           const cx = LEFT + slot * i + slot / 2;
           let base = 0;
+          const active = activeDate === v.date;
           return (
-            <g key={v.date}>
+            <g
+              key={v.date}
+              data-tip-key={v.date}
+              className="cursor-pointer"
+              onPointerEnter={(e) => {
+                if (e.pointerType === 'mouse') setHoverDate(v.date);
+              }}
+              onPointerLeave={(e) => {
+                if (e.pointerType === 'mouse') setHoverDate(null);
+              }}
+              onClick={() => setPickDate((d) => (d === v.date ? null : v.date))}
+            >
+              {/* The whole day column is the tap target, not only the bar. */}
+              <rect
+                x={LEFT + slot * i + 1}
+                y={TOP - 4}
+                width={Math.max(0, slot - 2)}
+                height={plotH + 8}
+                rx="4"
+                className={active ? 'fill-stone-100 dark:fill-stone-800' : 'fill-transparent'}
+              />
               {v.parts.map((part, n) => {
                 if (part <= 0) return null;
                 const top = y(base + part);
@@ -503,7 +784,6 @@ export const DailyBars: React.FC<{
                 base += part;
                 return <rect key={n} x={cx - barW / 2} y={top} width={barW} height={Math.max(1, h)} rx="2" fill={colours[n].fill} opacity={colours[n].opacity} />;
               })}
-              <title>{`${v.date}: ${format(totals[i])}`}</title>
               {(values.length - 1 - i) % labelEvery === 0 && (
                 <text x={cx} y={H - 5} fontSize="9" textAnchor="middle" className="fill-stone-500 dark:fill-stone-400 font-mono">
                   {values.length > 10 ? formatChartDay(v.date) : new Date(`${v.date}T12:00`).toLocaleDateString('en-GB', { weekday: 'narrow' })}
@@ -514,13 +794,12 @@ export const DailyBars: React.FC<{
         })}
       </svg>
     </div>
+    </ChartTipFrame>
   );
 };
 
-export const lastDays = (n: number): string[] => {
-  const today = ymd(new Date());
-  return Array.from({ length: n }, (_, i) => shiftYmd(today, i - (n - 1)));
-};
+export const lastDays = (n: number, end: string = ymd(new Date())): string[] =>
+  Array.from({ length: n }, (_, i) => shiftYmd(end, i - (n - 1)));
 
 const avgOfLogged = (values: DayValue[]): number | null => {
   const totals = values.map((v) => v.parts.reduce((a, b) => a + b, 0)).filter((t) => t > 0);
@@ -530,9 +809,10 @@ const oneDecimal = (n: number) => String(Math.round(n * 10) / 10);
 
 export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
   const [days, setDays, sharedRange] = useRhythmDays();
+  const end = useRhythmEnd();
   const values = useMemo<DayValue[]>(() => {
     const spans = getSleepSpans(sleep);
-    return lastDays(days).map((date) => {
+    return lastDays(days, end).map((date) => {
       const start = new Date(`${date}T00:00`).getTime();
       const end = start + DAY_MS;
       let nap = 0;
@@ -545,7 +825,7 @@ export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
       }
       return { date, parts: [night, nap] };
     });
-  }, [sleep, days]);
+  }, [sleep, days, end]);
   const any = values.some((v) => v.parts[0] + v.parts[1] > 0);
   const avg = avgOfLogged(values);
   return (
@@ -553,6 +833,7 @@ export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
       days={days}
       onDaysChange={setDays}
       sharedRange={sharedRange}
+      endDate={end}
       title="Sleep"
       summary={`Average ${avg !== null ? `${oneDecimal(avg)} h` : '—'}`}
       legend={[
@@ -569,6 +850,8 @@ export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
             { fill: DATA_KINDS.sleep.chart, opacity: 0.45 },
           ]}
           format={(h) => `${oneDecimal(h)} h`}
+          formatPart={(h) => formatSleepMinutes(h * 60)}
+          partLabels={['Night', 'Nap']}
           ariaLabel={`Sleep hours per day, last ${days} days`}
         />
       ) : (
@@ -580,7 +863,8 @@ export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
 
 export const MealsTrend: React.FC<{ meals: MealRecord[] }> = ({ meals }) => {
   const [days, setDays, sharedRange] = useRhythmDays();
-  const dates = useMemo(() => lastDays(days), [days]);
+  const end = useRhythmEnd();
+  const dates = useMemo(() => lastDays(days, end), [days, end]);
   const values = useMemo<DayValue[]>(
     () =>
       dates.map((date) => {
@@ -598,6 +882,7 @@ export const MealsTrend: React.FC<{ meals: MealRecord[] }> = ({ meals }) => {
       days={days}
       onDaysChange={setDays}
       sharedRange={sharedRange}
+      endDate={end}
       title="Meals"
       summary={`Average ${avg !== null ? oneDecimal(avg) : '—'} a day`}
       legend={[
@@ -614,6 +899,7 @@ export const MealsTrend: React.FC<{ meals: MealRecord[] }> = ({ meals }) => {
             { fill: DATA_KINDS.meal.chart, opacity: 1 },
           ]}
           format={oneDecimal}
+          partLabels={['Meals', 'New foods']}
           ariaLabel={`Meals per day, last ${days} days`}
         />
       ) : (
@@ -626,7 +912,8 @@ export const MealsTrend: React.FC<{ meals: MealRecord[] }> = ({ meals }) => {
 /** Medicine doses per day; the most given medicine is the solid part of each bar. */
 export const MedicineTrend: React.FC<{ medicine: HealthRecord[] }> = ({ medicine }) => {
   const [days, setDays, sharedRange] = useRhythmDays();
-  const dates = useMemo(() => lastDays(days), [days]);
+  const end = useRhythmEnd();
+  const dates = useMemo(() => lastDays(days, end), [days, end]);
   const doses = useMemo(() => medicine.filter((h) => isMedicineDose(h) && h.date), [medicine]);
   const { values, perMedicine } = useMemo(() => {
     const inRange = doses.filter((h) => h.date! >= dates[0] && h.date! <= dates[dates.length - 1]);
@@ -654,6 +941,7 @@ export const MedicineTrend: React.FC<{ medicine: HealthRecord[] }> = ({ medicine
       days={days}
       onDaysChange={setDays}
       sharedRange={sharedRange}
+      endDate={end}
       title="Medicine"
       summary={`${total} ${total === 1 ? 'dose' : 'doses'}`}
       legend={
@@ -678,11 +966,81 @@ export const MedicineTrend: React.FC<{ medicine: HealthRecord[] }> = ({ medicine
             { fill: DATA_KINDS.medicine.chart, opacity: 0.45 },
           ]}
           format={oneDecimal}
+          partLabels={perMedicine.length > 1 ? [perMedicine[0].name, 'Other medicines'] : [perMedicine[0]?.name || 'Doses', '']}
           ariaLabel={`Medicine doses per day, last ${days} days`}
         />
       ) : (
         <p className="text-xs text-stone-500 dark:text-stone-400">No medicine doses logged in the last {days} days.</p>
       )}
     </TrendLayout>
+  );
+};
+
+/**
+ * Date selector for the Rhythms card (owner, Dec 2026): previous / next day arrows, a calendar to
+ * jump to any day and a Today button. The Day tab shows the chosen day; the other tabs end on it.
+ */
+export const RhythmDatePicker: React.FC<{
+  date: string;
+  today: string;
+  /** Earliest day that can be picked (for example the birth date). */
+  min?: string | null;
+  onChange: (date: string) => void;
+}> = ({ date, today, min, onChange }) => {
+  const inputRef = React.useRef<HTMLInputElement | null>(null);
+  const go = (next: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(next)) return;
+    let d = next > today ? today : next;
+    if (min && d < min) d = min;
+    onChange(d);
+  };
+  const stepBtn =
+    'w-9 h-9 flex items-center justify-center rounded-md text-stone-600 dark:text-stone-300 hover:bg-white dark:hover:bg-stone-700 hover:text-stone-900 dark:hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer touch-manipulation';
+  return (
+    <div className="flex items-center gap-1.5">
+      <div className="inline-flex items-center rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/70 p-0.5">
+        <button type="button" onClick={() => go(shiftYmd(date, -1))} disabled={Boolean(min && date <= min)} aria-label="Previous day" className={stepBtn}>
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+        <label
+          onClick={() => {
+            const el = inputRef.current;
+            if (el && typeof el.showPicker === 'function') {
+              try {
+                el.showPicker();
+              } catch {
+                // The native date input opens on tap anyway.
+              }
+            }
+          }}
+          className="relative inline-flex items-center gap-1 px-2 h-9 rounded-md text-xs font-mono tabular-nums font-semibold text-stone-700 dark:text-stone-200 hover:bg-white dark:hover:bg-stone-700 transition-colors cursor-pointer select-none whitespace-nowrap"
+        >
+          <Calendar className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+          <span>{date === today ? 'Today' : date === shiftYmd(today, -1) ? 'Yesterday' : formatDateWords(date)}</span>
+          <input
+            ref={inputRef}
+            type="date"
+            value={date}
+            min={min ?? undefined}
+            max={today}
+            onChange={(e) => go(e.target.value)}
+            aria-label="Choose the day the Rhythms charts show"
+            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          />
+        </label>
+        <button type="button" onClick={() => go(shiftYmd(date, 1))} disabled={date >= today} aria-label="Next day" className={stepBtn}>
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
+      {date !== today && (
+        <button
+          type="button"
+          onClick={() => onChange(today)}
+          className="px-2.5 h-9 rounded-lg text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer touch-manipulation"
+        >
+          Today
+        </button>
+      )}
+    </div>
   );
 };
