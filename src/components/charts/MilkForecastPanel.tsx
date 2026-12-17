@@ -132,7 +132,7 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
         <div className="text-[0.625rem] text-stone-500 dark:text-stone-400">
           Average of the last {forecast.basisDates.length} days with milk logged (
           {oldest === newest ? formatDateWords(newest) : `${formatDateWords(oldest)} to ${formatDateWords(newest)}`}
-          ). Times are spread over the day from the next feed suggestion.
+          ). Times are when your baby usually fed on those days.
         </div>
       </div>
     </>
