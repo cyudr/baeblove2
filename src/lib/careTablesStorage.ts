@@ -296,6 +296,13 @@ async function fetchAllTableRowsPaginated(
     }
   }
 
+  // The date window was refused (not a lost connection, which gives no code): better to
+  // load everything than to show an empty table.
+  if (sinceYmd && lastError?.code) {
+    console.warn(`"${tableName}": the recent-history filter was refused, loading everything instead.`);
+    return fetchAllTableRowsPaginated(tableName, orderings, null);
+  }
+
   console.error(`Failed to fetch "${tableName}" records from Supabase:`, formatSupabaseError(lastError, tableName));
   return null;
 }
