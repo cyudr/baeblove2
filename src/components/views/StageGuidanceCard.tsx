@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Activity, Blocks, CalendarCheck, ChevronDown, ExternalLink, Moon, ShieldCheck, Smile, Utensils, type LucideIcon } from 'lucide-react';
+import { FoldCard } from '../common/FoldCard';
 import { formatRecentDate } from '../../utils/formatDate';
 import {
   GUIDANCE_SOURCES,
@@ -88,8 +89,8 @@ export const StageGuidanceCard: React.FC<StageGuidanceCardProps> = ({ ageDays, h
         : getStageGuidance(ageDays);
 
   return (
-    <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 px-4 pt-3 pb-1 shadow-xs">
-      <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">{heading}</h3>
+    <FoldCard title={heading} summary={topics.map((t) => t.tag).join(', ')}>
+      <div>
       <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 pb-1">
         {variant === 'week'
           ? "From Singapore's Health Promotion Board, AAP, CDC and WHO. Tap a row for details and sources."
@@ -156,6 +157,7 @@ export const StageGuidanceCard: React.FC<StageGuidanceCardProps> = ({ ageDays, h
           </div>
         );
       })}
-    </section>
+      </div>
+    </FoldCard>
   );
 };

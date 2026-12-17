@@ -173,6 +173,8 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeLoveNotes, profileNotes, activeCompletedMilestones, activeProfile?.id, activeProfile?.dateOfEvent, stops]);
 
+  /** Set when the Milestones sub tab is reached through a link that points at the checklist. */
+  const [openChecklistOnArrive, setOpenChecklistOnArrive] = useState(false);
   const [journalFilter, setJournalFilter] = useState<'all' | 'wish' | 'note' | 'milestone'>('all');
   const journalGroups = useMemo(() => {
     const groups: Array<{ label: string; entries: JournalEntry[] }> = [];
@@ -289,7 +291,10 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
               type="button"
               role="tab"
               aria-selected={subTab === t.id}
-              onClick={() => setSubTab(t.id)}
+              onClick={() => {
+                setOpenChecklistOnArrive(false);
+                setSubTab(t.id);
+              }}
               className={`h-10 rounded-xl text-sm font-bold transition-colors cursor-pointer truncate px-1 ${
                 subTab === t.id
                   ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-xs'
@@ -415,6 +420,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
           onOpenLogModal={onOpenLogModal}
           onSeeAllMilestones={(months) => {
             setBracketMonths(months);
+            setOpenChecklistOnArrive(true);
             setSubTab('milestones');
           }}
         />
@@ -429,6 +435,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
             onSelectBracket={setBracketMonths}
             currentBracketMonths={currentBracket}
             onOpenCustomMilestoneModal={onOpenCustomMilestoneModal}
+            checklistOpen={openChecklistOnArrive}
           />
         ))}
 
