@@ -277,6 +277,14 @@ export const APP_CONFIG = {
       shellCacheName: 'bae-shell-v1',
       maxQueuedWrites: 500,
       startupFlushDelayMs: 1500,
+      /** localStorage key: whether this database has the client_id column ("yes", or "no:<time>"). */
+      clientIdStateKey: 'bae_client_id_state_v1',
+      /** After a "no", ask the database again after this long (the owner may have run the SQL). */
+      clientIdRecheckMs: 6 * 60 * 60 * 1000,
+      /** A save with no answer within this time is kept on the device and sent again later. */
+      saveTimeoutMs: 8000,
+      /** While saves are waiting and the device says it is online, try again this often. */
+      retryDelayMs: 20000,
     },
     /** Maximum rows fetched per PostgREST paginated range request. */
     pageSize: 1000,

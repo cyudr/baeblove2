@@ -1,4 +1,5 @@
 import { APP_CONFIG } from '../appConfig';
+import { canLabel, hasClientIds, isClientIdRefusal, withClientIds, withoutClientIds } from './clientId';
 
 /**
  * Offline logging.
@@ -12,8 +13,11 @@ import { APP_CONFIG } from '../appConfig';
  *   the waiting rows added, so the app still opens with its data.
  * - Back online, the queue is sent in order, then the app reloads its data.
  *
- * Data safety: a write is only queued when the browser reports it is offline, so the request
- * certainly did not reach the database and sending it later cannot create a duplicate. A
+ * Data safety: every new row of a logging table carries its own label (client_id, see
+ * clientId.ts) and the database ignores a row whose label it already has, so sending a
+ * row twice saves it once. That makes it safe to also keep a save that got no answer on a
+ * weak signal and send it again later. Where the database does not have the column yet,
+ * a write is only queued when the browser reports it is offline, as before. A
  * queued write is removed only after the database accepted it; one the database refuses stays
  * in the queue with its error until the user retries or removes it. Edits and deletes of rows
  * that already exist in the database are not queued; they fail offline as before.
@@ -212,21 +216,50 @@ async function recall(p: Parsed): Promise<Response | null> {
   }
 }
 
-function enqueue(p: Parsed, init: RequestInit | undefined): Response | null {
+/** Whether this database has the client_id column: learnt from its answers, kept on the device. */
+type LabelState = 'yes' | 'no' | 'unknown';
+function labelState(): LabelState {
+  try {
+    const raw = window.localStorage.getItem(cfg.clientIdStateKey) ?? '';
+    if (raw === 'yes') return 'yes';
+    if (raw.startsWith('no:')) return Date.now() - Number(raw.slice(3)) < cfg.clientIdRecheckMs ? 'no' : 'unknown';
+  } catch {
+    /* no storage: ask each time */
+  }
+  return 'unknown';
+}
+function setLabelState(state: 'yes' | 'no'): void {
+  try {
+    window.localStorage.setItem(cfg.clientIdStateKey, state === 'yes' ? 'yes' : `no:${Date.now()}`);
+  } catch {
+    /* ignore */
+  }
+}
+
+function enqueue(p: Parsed, init: RequestInit | undefined, labelled?: Array<Record<string, unknown>>): Response | null {
   let parsedBody: unknown;
   try {
     parsedBody = JSON.parse(String(init?.body ?? ''));
   } catch {
     return null;
   }
-  const body = (Array.isArray(parsedBody) ? parsedBody : [parsedBody]) as Array<Record<string, unknown>>;
+  let body = (Array.isArray(parsedBody) ? parsedBody : [parsedBody]) as Array<Record<string, unknown>>;
   if (body.length === 0 || body.some((r) => !r || typeof r !== 'object')) return null;
   if (queue.length >= cfg.maxQueuedWrites) return null;
+  let sendUrl = p.url.toString();
+  let sendHeaders = { ...p.headers };
+  if (labelState() !== 'no' && canLabel(p.table, p.headers, sendUrl)) {
+    // `labelled` = the rows of a save that may already have reached the database: keep its labels.
+    const req = withClientIds({ url: sendUrl, headers: sendHeaders, body: labelled ?? body });
+    sendUrl = req.url;
+    sendHeaders = req.headers;
+    body = req.body;
+  }
   const isUpsert = /resolution=/i.test(p.headers.prefer ?? '');
   const now = new Date().toISOString();
   let tempId = nextTempId();
   const rows = body.map((r) => (isUpsert ? { created_at: now, ...r } : { created_at: now, ...r, id: tempId-- }));
-  const headers = { ...p.headers };
+  const headers = sendHeaders;
   delete headers.accept; // replay always asks for the plain array form
   // A sign-in token expires within the hour and must not sit in device storage: the
   // replay adds a fresh one (see sendOne).
@@ -234,7 +267,7 @@ function enqueue(p: Parsed, init: RequestInit | undefined): Response | null {
   const item: QueuedWrite = {
     key: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     table: p.table,
-    url: p.url.toString(),
+    url: sendUrl,
     headers,
     body,
     rows,
@@ -305,13 +338,29 @@ async function sendOne(item: QueuedWrite, realFetch: typeof fetch): Promise<'sen
   } catch {
     return 'offline';
   }
-  if (res.ok) return 'sent';
+  const labelled = hasClientIds(item);
+  if (res.ok) {
+    if (labelled) setLabelState('yes');
+    return 'sent';
+  }
   let detail = `HTTP ${res.status}`;
+  let answer: unknown = null;
   try {
-    const body = await res.json();
-    if (body?.message) detail = String(body.message);
+    answer = await res.json();
+    const message = (answer as { message?: unknown } | null)?.message;
+    if (message) detail = String(message);
   } catch {
     /* keep the status */
+  }
+  if (labelled && (isClientIdRefusal(res.status, answer) || (res.status === 400 || res.status === 404))) {
+    // A refusal saves nothing, so the plain form cannot duplicate the row.
+    if (isClientIdRefusal(res.status, answer)) setLabelState('no');
+    const plain = withoutClientIds(item);
+    item.url = plain.url;
+    item.headers = plain.headers;
+    item.body = plain.body;
+    saveQueue();
+    return sendOne(item, realFetch);
   }
   item.error = detail;
   return 'refused';
@@ -344,6 +393,80 @@ export async function flushOfflineQueue(retryFailed = false): Promise<void> {
   syncing = false;
   emit();
   if (sent > 0) window.dispatchEvent(new CustomEvent(OFFLINE_SYNCED_EVENT));
+  scheduleRetry();
+}
+
+let retryTimer: number | null = null;
+/** Saves still waiting although the device says it is online (weak signal): try again soon. */
+function scheduleRetry(): void {
+  if (retryTimer !== null || !queue.some((q) => !q.error)) return;
+  retryTimer = window.setTimeout(() => {
+    retryTimer = null;
+    if (isOnline()) void flushOfflineQueue();
+    else scheduleRetry();
+  }, cfg.retryDelayMs);
+}
+
+/**
+ * An insert sent while online. With the label on every row it is safe to keep the save on
+ * the device when no answer comes (network error or too slow) and to send it again later.
+ */
+async function sendLabelled(p: Parsed, input: RequestInfo | URL, init: RequestInit | undefined, realFetch: typeof fetch): Promise<Response> {
+  let rows: Array<Record<string, unknown>>;
+  try {
+    const parsedBody = JSON.parse(String(init?.body ?? ''));
+    rows = (Array.isArray(parsedBody) ? parsedBody : [parsedBody]) as Array<Record<string, unknown>>;
+    if (rows.length === 0 || rows.some((r) => !r || typeof r !== 'object')) return realFetch(input, init);
+  } catch {
+    return realFetch(input, init);
+  }
+  const known = labelState() === 'yes';
+  const req = withClientIds({ url: p.url.toString(), headers: p.headers, body: rows });
+  const timeout = new AbortController();
+  const callerSignal = init?.signal ?? null;
+  const onCallerAbort = () => timeout.abort();
+  callerSignal?.addEventListener('abort', onCallerAbort);
+  // Only give up waiting once we know the database has the column; otherwise a second
+  // send could not be told apart from the first.
+  const timer = known ? window.setTimeout(() => timeout.abort(), cfg.saveTimeoutMs) : null;
+  let res: Response;
+  try {
+    res = await realFetch(req.url, { ...init, headers: req.headers, body: JSON.stringify(req.body), signal: timeout.signal });
+  } catch (err) {
+    if (known && !callerSignal?.aborted) {
+      const queued = enqueue(p, init, req.body);
+      if (queued) {
+        scheduleRetry();
+        return queued;
+      }
+    }
+    throw err;
+  } finally {
+    if (timer !== null) window.clearTimeout(timer);
+    callerSignal?.removeEventListener('abort', onCallerAbort);
+  }
+  if (res.ok) {
+    if (!known) setLabelState('yes');
+    return res;
+  }
+  let answer: unknown = null;
+  try {
+    answer = await res.clone().json();
+  } catch {
+    /* not JSON */
+  }
+  if (isClientIdRefusal(res.status, answer)) {
+    setLabelState('no');
+    return realFetch(input, init);
+  }
+  if (res.status === 400 || res.status === 404) {
+    // Refused for a reason we did not expect. A refusal saves nothing, so sending the row
+    // the old way cannot duplicate it; if that works, stop labelling for a while.
+    const plain = await realFetch(input, init);
+    if (plain.ok) setLabelState('no');
+    return plain;
+  }
+  return res;
 }
 
 /** Removes one write the database refused. Only called after the user confirms. */
@@ -381,6 +504,9 @@ export function createOfflineFetch(realFetch: typeof fetch): typeof fetch {
       if (!isOnline()) {
         const queued = enqueue(p, init);
         if (queued) return queued;
+      }
+      if (labelState() !== 'no' && canLabel(p.table, p.headers, p.url.toString())) {
+        return sendLabelled(p, input, init, realFetch);
       }
       return realFetch(input, init);
     }
