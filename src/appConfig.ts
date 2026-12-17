@@ -449,19 +449,10 @@ export const APP_CONFIG = {
      */
     maxDailyMilkMl: 950 as number,
     /**
-     * Age bands, used while the milk target settings are at their defaults. Feeds a day by age
-     * (months from birth); from toddlerFromMonths a flat daily milk range replaces mL per kg,
-     * because milk then sits beside meals.
+     * From toddlerFromMonths a flat daily milk range replaces mL per kg (milk then sits beside
+     * meals), unless the mL per kg range was changed in the milk formula settings.
      */
     ageBands: {
-      feedsPerDay: [
-        { fromMonths: 0, feeds: 8 },
-        { fromMonths: 1, feeds: 7 },
-        { fromMonths: 3, feeds: 6 },
-        { fromMonths: 6, feeds: 5 },
-        { fromMonths: 9, feeds: 4 },
-        { fromMonths: 12, feeds: 3 },
-      ] as ReadonlyArray<{ fromMonths: number; feeds: number }>,
       toddlerFromMonths: 12,
       toddlerDailyMinMl: 350,
       toddlerDailyMaxMl: 500,
@@ -471,6 +462,25 @@ export const APP_CONFIG = {
      * bottle-only feeds over the last lookbackDays full days, kept inside the per-feed range.
      * With fewer than minFeeds such feeds, the target share (daily target / feeds a day) is used.
      */
+    /**
+     * Feeds a day used for the per-feed amount and the next feed cadence: settingWeight × the
+     * feeds a day in the milk formula settings + the rest × the baby's average feeds a day over
+     * the last lookbackDays full days (needs minDays days with feeds), rounded to 0.5.
+     */
+    /**
+     * Next feed amount: (1 - paceWeight) × the usual amount + paceWeight × (mL left of today's
+     * target ÷ feeds that still fit before midnight), plus lastFeedWeight × (usual − last feed).
+     * Kept inside the per-feed range and rounded to 5 mL.
+     */
+    nextFeedAmount: {
+      paceWeight: 0.4,
+      lastFeedWeight: 0.25,
+    },
+    feedCountBlend: {
+      settingWeight: 0.5,
+      lookbackDays: 3,
+      minDays: 2,
+    },
     ownFeedAmount: {
       lookbackDays: 3,
       minFeeds: 4,

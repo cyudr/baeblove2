@@ -665,7 +665,10 @@ export interface RoutineInterpretation {
   ownMedianFeedMl: number | null;
   /** Feeds a day used for the per-feed amount and timing cadence (your setting, else by age). */
   feedsPerDay: number;
-  feedsPerDaySource: 'setting' | 'age' | 'default';
+  feedsPerDaySource: 'setting' | 'blend';
+  /** Your feeds a day setting and the baby's recent average, before blending. */
+  settingFeedsPerDay: number;
+  ownFeedsPerDay: number | null;
   targetProgressPct: number | null;
   lastFeedLabel: string | null;
   dailySeries: DailyRoutineBucket[];
@@ -1678,7 +1681,13 @@ export function interpretRoutineTable(
 
   const allDatesDesc = Array.from(bucketMap.keys()).sort((a, b) => b.localeCompare(a));
   const hasToday = bucketMap.has(todayStr);
-  const focusDate = hasToday ? todayStr : allDatesDesc[0] ?? todayStr;
+  // Just after midnight nothing is logged yet today: still show today (a new, empty day), not
+  // yesterday as if it were still running. Older gaps in logging keep showing the last day logged.
+  const yesterdayStr = formatLocalDateYMD(
+    new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - 1, 12)
+  );
+  const focusDate =
+    hasToday || allDatesDesc[0] === yesterdayStr ? todayStr : allDatesDesc[0] ?? todayStr;
   const todayBucket = bucketMap.get(focusDate) ?? emptyBucket(focusDate);
 
   const focusAgeDays = getAgeDaysOnDate(focusDate, birthDate);
@@ -1716,25 +1725,35 @@ export function interpretRoutineTable(
     : DEFAULT_MILK_FORMULA.maxMlPerKg;
   const lowRate = Math.min(rawMin, rawMax);
   const highRate = Math.max(rawMin, rawMax);
-  // Age bands apply while the setting is still at its default; a feed count you set yourself wins.
   const ageMonths = focusAgeDays !== null && focusAgeDays >= 0 ? focusAgeDays / 30.44 : null;
   const ageCfg = APP_CONFIG.feeding.ageBands;
-  const userSetFeeds =
-    Number.isFinite(formulaConfig.feedsPerDay) &&
-    formulaConfig.feedsPerDay > 0 &&
-    formulaConfig.feedsPerDay !== DEFAULT_MILK_FORMULA.feedsPerDay;
-  const ageBandFeeds =
-    ageMonths !== null
-      ? [...ageCfg.feedsPerDay].reverse().find((b) => ageMonths >= b.fromMonths)?.feeds ?? null
+  // Feeds a day: the number in the milk formula settings, blended with how many feeds the baby
+  // actually had a day recently (APP_CONFIG.feeding.feedCountBlend). Without recent days, the setting.
+  const settingFeeds =
+    Number.isFinite(formulaConfig.feedsPerDay) && formulaConfig.feedsPerDay > 0
+      ? formulaConfig.feedsPerDay
+      : DEFAULT_MILK_FORMULA.feedsPerDay;
+  const blendCfg = APP_CONFIG.feeding.feedCountBlend;
+  const allSessions = clusterFeedSessions(records);
+  const recentDayCounts: number[] = [];
+  for (let i = 1; i <= blendCfg.lookbackDays; i++) {
+    const d = new Date();
+    const ymd = formatLocalDateYMD(new Date(d.getFullYear(), d.getMonth(), d.getDate() - i, 12));
+    const n = allSessions.filter((sn) => sn.dateKey === ymd).length;
+    if (n > 0) recentDayCounts.push(n);
+  }
+  const ownFeedsPerDay =
+    recentDayCounts.length >= blendCfg.minDays
+      ? recentDayCounts.reduce((a, b) => a + b, 0) / recentDayCounts.length
       : null;
-  const feedsPerDay = userSetFeeds
-    ? formulaConfig.feedsPerDay
-    : ageBandFeeds ?? DEFAULT_MILK_FORMULA.feedsPerDay;
-  const feedsPerDaySource: 'setting' | 'age' | 'default' = userSetFeeds
-    ? 'setting'
-    : ageBandFeeds !== null
-      ? 'age'
-      : 'default';
+  const feedsPerDay =
+    ownFeedsPerDay !== null
+      ? Math.max(
+          1,
+          Math.round((blendCfg.settingWeight * settingFeeds + (1 - blendCfg.settingWeight) * ownFeedsPerDay) * 2) / 2
+        )
+      : settingFeeds;
+  const feedsPerDaySource: 'setting' | 'blend' = ownFeedsPerDay !== null ? 'blend' : 'setting';
   const clampedZ = Number.isFinite(formulaConfig.targetRangePct)
     ? Math.min(100, Math.max(0, formulaConfig.targetRangePct))
     : DEFAULT_MILK_FORMULA.targetRangePct;
@@ -1781,7 +1800,7 @@ export function interpretRoutineTable(
   const ownFromDate = formatLocalDateYMD(
     new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - ownCfg.lookbackDays, 12)
   );
-  const ownAmounts = clusterFeedSessions(records)
+  const ownAmounts = allSessions
     .filter((sn) => !sn.hasBreastfeed && sn.totalMl > 0 && sn.dateKey >= ownFromDate && sn.dateKey < todayStr)
     .map((sn) => sn.totalMl)
     .sort((a, b) => a - b);
@@ -1884,8 +1903,8 @@ export function interpretRoutineTable(
 
   return {
     // Words, never a raw 2026-12-13: "Yesterday" or "13 December".
-    activeDateLabel: hasToday ? 'Today' : formatRecentDate(focusDate),
-    isToday: hasToday,
+    activeDateLabel: focusDate === todayStr ? 'Today' : formatRecentDate(focusDate),
+    isToday: focusDate === todayStr,
     todayBucket,
     sevenDayAvgMl,
     ebmSharePct,
@@ -1908,6 +1927,8 @@ export function interpretRoutineTable(
     ownMedianFeedMl: ownMedianMl,
     feedsPerDay,
     feedsPerDaySource,
+    settingFeedsPerDay: settingFeeds,
+    ownFeedsPerDay: ownFeedsPerDay !== null ? Math.round(ownFeedsPerDay * 10) / 10 : null,
     targetProgressPct,
     lastFeedLabel,
     dailySeries,
@@ -1947,7 +1968,15 @@ export interface NextFeedRecommendation {
   elapsedSinceLastLabel: string | null;
   /** Interval from the last feed to the recommended next feed, e.g. "3h 10m gap". */
   gapFromLastLabel: string | null;
+  /**
+   * Suggested amount for the next feed (mL): the usual feed, moved toward what is left of the
+   * daily target spread over the feeds that still fit today, and nudged by the last feed's size.
+   */
   recommendedMl: number | null;
+  /** The usual per-feed amount the next feed amount starts from. */
+  baseFeedMl: number | null;
+  /** Feeds that fit between the next feed and midnight at the current rhythm. */
+  feedsLeftToday: number;
 }
 
 function parseRoutineRecordLocalTimestamp(record: RoutineRecord): number | null {
@@ -1999,6 +2028,9 @@ export interface NextFeedTargetGapContext {
   todayTotalMl?: number | null;
   /** Baby's age in days; the first weeks get a maximum gap between feeds. */
   ageDays?: number | null;
+  /** Per-feed range (mL); the next feed amount stays inside it. */
+  perFeedMinMl?: number | null;
+  perFeedMaxMl?: number | null;
 }
 
 /**
@@ -2205,6 +2237,39 @@ export function computeNextFeedRecommendation(
   const gapAdjustmentMin = adjustedIntervalMin - baselineIntervalMin;
 
   const nextFeedMs = latestSessionMs + adjustedIntervalMin * 60_000;
+
+  // Next feed amount: dynamic, from the usual amount (recommendedFeedMl), what is left of today's
+  // target over the feeds that still fit before midnight at the current rhythm, and the last feed.
+  const amountCfg = APP_CONFIG.feeding.nextFeedAmount;
+  const endOfNextDayMs = (() => {
+    const d = new Date(nextFeedMs);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).getTime();
+  })();
+  let feedsLeftToday = 0;
+  for (let ts = nextFeedMs; ts < endOfNextDayMs && feedsLeftToday < 48; ts += subsequentIntervalMin * 60_000) {
+    feedsLeftToday += 1;
+  }
+  let nextAmountMl: number | null = recommendedFeedMl;
+  if (recommendedFeedMl !== null && recommendedFeedMl > 0) {
+    let amount = recommendedFeedMl;
+    const nextDayKey = formatLocalDateYMD(new Date(nextFeedMs));
+    const daySessions = sessions.filter((s) => s.dateKey === nextDayKey);
+    const breastfedThatDay = daySessions.some((s) => s.hasBreastfeed);
+    if (dailyTargetMl !== null && !breastfedThatDay && feedsLeftToday > 0) {
+      const leftMl = dailyTargetMl - daySessions.reduce((sum, s) => sum + s.totalMl, 0);
+      const paceMl = leftMl / feedsLeftToday;
+      // Behind: lean toward the pace; ahead (target met or nearly): lean a little lower.
+      amount = (1 - amountCfg.paceWeight) * recommendedFeedMl + amountCfg.paceWeight * Math.max(0, paceMl);
+    }
+    if (!latestSession.hasBreastfeed && latestSession.totalMl > 0) {
+      // A small last feed: the baby may be hungrier next time, and the reverse.
+      amount += amountCfg.lastFeedWeight * (recommendedFeedMl - latestSession.totalMl);
+    }
+    const lo = targetGapContext?.perFeedMinMl ?? recommendedFeedMl * 0.75;
+    const hi = targetGapContext?.perFeedMaxMl ?? recommendedFeedMl * 1.25;
+    amount = Math.min(Math.max(lo, hi), Math.max(Math.min(lo, hi), amount));
+    nextAmountMl = Math.round(amount / 5) * 5;
+  }
   const nextFeedDateObj = new Date(nextFeedMs);
 
   const formatHHMM = (d: Date) =>
@@ -2266,7 +2331,9 @@ export function computeNextFeedRecommendation(
     elapsedSinceLastMin,
     elapsedSinceLastLabel,
     gapFromLastLabel,
-    recommendedMl: recommendedFeedMl,
+    recommendedMl: nextAmountMl,
+    baseFeedMl: recommendedFeedMl,
+    feedsLeftToday,
   };
 }
 
