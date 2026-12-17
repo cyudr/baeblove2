@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AlertCircle, Eye, EyeOff, KeyRound, LogIn, Mail, ShieldCheck } from 'lucide-react';
 import { signInWithEmail } from '../../lib/authSession';
 import { authenticateUser, hasSitePassword as siteHasPassword, verifySitePassword } from '../../utils/authConfig';
+import { adoptDatabaseSession } from '../../lib/familySession';
 
 interface SignInGateProps {
   /** Called when the site password (the second way in) was accepted. */
@@ -51,6 +52,7 @@ export const SignInGate: React.FC<SignInGateProps> = ({ onSitePassword }) => {
     const check = await verifySitePassword(sitePassword);
     setSiteBusy(false);
     if (check.isValid) {
+      await adoptDatabaseSession(check.session);
       authenticateUser();
       onSitePassword();
     } else {

@@ -1,16 +1,21 @@
 import type { ServerResponse } from 'node:http';
 import { readJsonBody, sendJson, type ApiRequest } from './_push.ts';
-import { getServerSitePasswords, isSitePassword, issueSiteToken } from './_siteAuth.ts';
+import { getFamilySession } from './_familySession.ts';
+import { checkSiteAccess, getServerSitePasswords, isSitePassword, issueSiteToken } from './_siteAuth.ts';
 
 /**
  * Site password check, done on the server so the password never ships in the app's code.
  *
  * GET  /api/login                    -> { passwordSet }  (is any bae_Key* configured?)
- * POST /api/login  { password }      -> { ok: true, token, expiresAt }  or 401 { ok: false }
+ * POST /api/login  { password }      -> { ok: true, token, expiresAt, session }  or 401 { ok: false }
+ * POST /api/login  { session: true } -> { ok: true, session }  for a device that already holds the token
  *
  * The token proves the password was entered on this device. The app keeps it and sends it
  * as `x-site-password` to the routes that need it (see api/_siteAuth.ts). No new setting:
  * it is signed with the bae_Key* values themselves.
+ *
+ * `session` is a database sign-in shared by the family (api/_familySession.ts), or null when
+ * the server key is not set. The app then keeps using the public key as before.
  */
 
 // Slows down guessing. Kept in memory, so it is per server instance: a brake, not a wall.
@@ -52,6 +57,14 @@ export default async function handler(req: ApiRequest, res: ServerResponse): Pro
       res.setHeader('Allow', 'GET, POST');
       return sendJson(res, 405, { ok: false, error: 'Use GET or POST.' });
     }
+    const body = await readJsonBody(req);
+    if (body.session === true) {
+      // A device that already passed the gate (or a site with no gate) asks for its database session.
+      const access = await checkSiteAccess(req);
+      if (!access.ok) return sendJson(res, 401, { ok: false, error: 'Please enter the site password again.' });
+      const family = await getFamilySession();
+      return sendJson(res, 200, { ok: true, session: family.ok ? family.session : null });
+    }
     if (getServerSitePasswords().length === 0) {
       return sendJson(res, 503, { ok: false, error: 'No site password is set on the server (bae_Key).' });
     }
@@ -59,7 +72,6 @@ export default async function handler(req: ApiRequest, res: ServerResponse): Pro
     if (recentFails(ip) >= MAX_FAILS) {
       return sendJson(res, 429, { ok: false, error: 'Too many wrong tries. Wait ten minutes and try again.' });
     }
-    const body = await readJsonBody(req);
     const supplied = typeof body.password === 'string' ? body.password.trim() : '';
     if (!isSitePassword(supplied)) {
       noteFail(ip);
@@ -68,7 +80,13 @@ export default async function handler(req: ApiRequest, res: ServerResponse): Pro
     }
     fails.delete(ip);
     const issued = issueSiteToken();
-    return sendJson(res, 200, { ok: true, token: issued?.token, expiresAt: issued?.expiresAt });
+    const family = await getFamilySession();
+    return sendJson(res, 200, {
+      ok: true,
+      token: issued?.token,
+      expiresAt: issued?.expiresAt,
+      session: family.ok ? family.session : null,
+    });
   } catch {
     sendJson(res, 500, { ok: false, error: 'The password check failed on the server.' });
   }

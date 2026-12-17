@@ -6,6 +6,8 @@
  * The site password travels in a request header (never in the address, which servers log).
  */
 
+import { databaseAccessKind } from './familySession';
+
 export type DiagnosticState = 'ok' | 'missing' | 'optional' | 'problem';
 
 export interface DiagnosticItem {
@@ -70,4 +72,18 @@ export async function checkRoutes(): Promise<DiagnosticItem[]> {
       }
     })
   );
+}
+
+/** How this device itself reaches the database (decides whether the database can be closed). */
+export async function checkDatabaseSession(): Promise<DiagnosticItem> {
+  const kind = await databaseAccessKind();
+  const label = 'Database sign-in on this device';
+  if (kind === 'family') return { id: 'db-session', label, state: 'ok', note: 'Signed in with the family session (site password).' };
+  if (kind === 'email') return { id: 'db-session', label, state: 'ok', note: 'Signed in with an email account.' };
+  return {
+    id: 'db-session',
+    label,
+    state: 'optional',
+    note: 'Not signed in: this device uses the public key. It would lose access if the database is closed to the public key.',
+  };
 }
