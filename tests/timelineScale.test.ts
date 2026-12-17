@@ -22,4 +22,10 @@ describe('day timeline dots (src/utils/timelineScale.ts)', () => {
     expect(scale.radius(1, 0)).toBeCloseTo(scale.maxR);
     expect(scale.radius(0, 0)).toBeLessThanOrEqual(scale.radius(1, 0));
   });
+
+  it('uses a given largest radius when one is passed', () => {
+    const scale = timelineDotScale(320, 6, [100], { maxR: 9 });
+    expect(scale.maxR).toBe(9);
+    expect(scale.radius(1, 0)).toBeCloseTo(9);
+  });
 });
