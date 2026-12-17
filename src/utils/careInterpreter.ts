@@ -654,7 +654,18 @@ export interface RoutineInterpretation {
   targetMaxMl: number | null;
   perFeedMinMl: number | null;
   perFeedMaxMl: number | null;
+  /** Suggested mL per feed: the baby's own recent median kept inside the per-feed range, else the target share. */
   recommendedFeedMl: number | null;
+  recommendedFeedSource: 'own' | 'target' | null;
+  /** Daily target divided by feeds a day. */
+  targetFeedMl: number | null;
+  /** 'toddler': flat daily range by age instead of weight × mL per kg. */
+  dailyTargetSource: 'weight' | 'toddler';
+  /** Median of recent bottle-only feeds (mL), before clamping; null with too few feeds. */
+  ownMedianFeedMl: number | null;
+  /** Feeds a day used for the per-feed amount and timing cadence (your setting, else by age). */
+  feedsPerDay: number;
+  feedsPerDaySource: 'setting' | 'age' | 'default';
   targetProgressPct: number | null;
   lastFeedLabel: string | null;
   dailySeries: DailyRoutineBucket[];
@@ -1705,10 +1716,25 @@ export function interpretRoutineTable(
     : DEFAULT_MILK_FORMULA.maxMlPerKg;
   const lowRate = Math.min(rawMin, rawMax);
   const highRate = Math.max(rawMin, rawMax);
-  const feedsPerDay =
-    Number.isFinite(formulaConfig.feedsPerDay) && formulaConfig.feedsPerDay > 0
-      ? formulaConfig.feedsPerDay
-      : DEFAULT_MILK_FORMULA.feedsPerDay;
+  // Age bands apply while the setting is still at its default; a feed count you set yourself wins.
+  const ageMonths = focusAgeDays !== null && focusAgeDays >= 0 ? focusAgeDays / 30.44 : null;
+  const ageCfg = APP_CONFIG.feeding.ageBands;
+  const userSetFeeds =
+    Number.isFinite(formulaConfig.feedsPerDay) &&
+    formulaConfig.feedsPerDay > 0 &&
+    formulaConfig.feedsPerDay !== DEFAULT_MILK_FORMULA.feedsPerDay;
+  const ageBandFeeds =
+    ageMonths !== null
+      ? [...ageCfg.feedsPerDay].reverse().find((b) => ageMonths >= b.fromMonths)?.feeds ?? null
+      : null;
+  const feedsPerDay = userSetFeeds
+    ? formulaConfig.feedsPerDay
+    : ageBandFeeds ?? DEFAULT_MILK_FORMULA.feedsPerDay;
+  const feedsPerDaySource: 'setting' | 'age' | 'default' = userSetFeeds
+    ? 'setting'
+    : ageBandFeeds !== null
+      ? 'age'
+      : 'default';
   const clampedZ = Number.isFinite(formulaConfig.targetRangePct)
     ? Math.min(100, Math.max(0, formulaConfig.targetRangePct))
     : DEFAULT_MILK_FORMULA.targetRangePct;
@@ -1721,16 +1747,52 @@ export function interpretRoutineTable(
   // Weight-based targets keep growing with weight, but daily milk does not: cap them.
   const dailyCapMl = APP_CONFIG.feeding.maxDailyMilkMl;
   const capMl = (ml: number) => Math.round(Math.min(ml, dailyCapMl));
-  const targetMinMl = canComputeMilkTargets ? capMl((latestWeightKg as number) * lowRate) : null;
-  const targetMaxMl = canComputeMilkTargets ? capMl((latestWeightKg as number) * highRate) : null;
+  // From the toddler age (12 months) milk sits beside meals: a flat daily range replaces
+  // mL per kg, unless the mL per kg range was changed in the settings.
+  const userSetRates =
+    lowRate !== DEFAULT_MILK_FORMULA.minMlPerKg || highRate !== DEFAULT_MILK_FORMULA.maxMlPerKg;
+  const toddlerRange =
+    !userSetRates && ageMonths !== null && ageMonths >= ageCfg.toddlerFromMonths
+      ? { min: ageCfg.toddlerDailyMinMl, max: ageCfg.toddlerDailyMaxMl }
+      : null;
+  const targetMinMl = canComputeMilkTargets
+    ? toddlerRange
+      ? toddlerRange.min
+      : capMl((latestWeightKg as number) * lowRate)
+    : null;
+  const targetMaxMl = canComputeMilkTargets
+    ? toddlerRange
+      ? toddlerRange.max
+      : capMl((latestWeightKg as number) * highRate)
+    : null;
   const estimatedTargetMl = canComputeMilkTargets
-    ? capMl((latestWeightKg as number) * (lowRate + (clampedZ / 100) * (highRate - lowRate)))
+    ? toddlerRange
+      ? Math.round(toddlerRange.min + (clampedZ / 100) * (toddlerRange.max - toddlerRange.min))
+      : capMl((latestWeightKg as number) * (lowRate + (clampedZ / 100) * (highRate - lowRate)))
     : null;
 
   const perFeedMinMl = targetMinMl !== null ? Math.round(targetMinMl / feedsPerDay) : null;
   const perFeedMaxMl = targetMaxMl !== null ? Math.round(targetMaxMl / feedsPerDay) : null;
-  const recommendedFeedMl =
+  const targetFeedMl =
     estimatedTargetMl !== null ? Math.round(estimatedTargetMl / feedsPerDay) : null;
+  // What the baby actually drinks: median of recent bottle-only feeds (today left out),
+  // kept inside the per-feed range so a few big or small feeds can't push it out of bounds.
+  const ownCfg = APP_CONFIG.feeding.ownFeedAmount;
+  const ownFromDate = formatLocalDateYMD(
+    new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - ownCfg.lookbackDays, 12)
+  );
+  const ownAmounts = clusterFeedSessions(records)
+    .filter((sn) => !sn.hasBreastfeed && sn.totalMl > 0 && sn.dateKey >= ownFromDate && sn.dateKey < todayStr)
+    .map((sn) => sn.totalMl)
+    .sort((a, b) => a - b);
+  const ownMedianMl =
+    ownAmounts.length >= ownCfg.minFeeds ? Math.round(interpolateQuantile(ownAmounts, 0.5)) : null;
+  const recommendedFeedMl =
+    targetFeedMl !== null && ownMedianMl !== null && perFeedMinMl !== null && perFeedMaxMl !== null
+      ? Math.min(perFeedMaxMl, Math.max(perFeedMinMl, Math.round(ownMedianMl / 5) * 5))
+      : targetFeedMl;
+  const recommendedFeedSource: 'own' | 'target' | null =
+    recommendedFeedMl === null ? null : targetFeedMl !== null && ownMedianMl !== null ? 'own' : 'target';
 
   const targetProgressPct =
     estimatedTargetMl && estimatedTargetMl > 0
@@ -1840,6 +1902,12 @@ export function interpretRoutineTable(
     perFeedMinMl,
     perFeedMaxMl,
     recommendedFeedMl,
+    recommendedFeedSource,
+    targetFeedMl,
+    dailyTargetSource: toddlerRange ? 'toddler' : 'weight',
+    ownMedianFeedMl: ownMedianMl,
+    feedsPerDay,
+    feedsPerDaySource,
     targetProgressPct,
     lastFeedLabel,
     dailySeries,

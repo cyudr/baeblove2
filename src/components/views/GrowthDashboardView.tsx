@@ -530,7 +530,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
   const nextFeedRec = computeNextFeedRecommendation(
     feedCalcRecords,
     routineInsights.recommendedFeedMl,
-    activeMilkFormulaConfig.feedsPerDay,
+    routineInsights.feedsPerDay,
     new Date(),
     {
       dailyTargetMl: routineInsights.estimatedTargetMl,
@@ -723,7 +723,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                           nextFeedRec.recommendedMl !== null ? ` with an estimated ${nextFeedRec.recommendedMl} ml` : ''
                         }, based on the last feed at ${nextFeedRec.lastFeedTime} (${nextFeedRec.lastFeedMl} ml) and your baby's feeding cadence.`
                       : 'Log a feed in the Routine tab to compute your baby’s next recommended feed window and cadence.',
-                    `Timing adapts to both your baby's observed feed gap and daily feeding schedule (~${activeMilkFormulaConfig.feedsPerDay} feeds/day). Separate logs within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are grouped as one feeding session so top-ups do not distort intervals.`,
+                    `Timing adapts to both your baby's observed feed gap and daily feeding schedule (~${routineInsights.feedsPerDay} feeds a day). Separate logs within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are grouped as one feeding session so top-ups do not distort intervals.`,
                     [
                       'Watch for early hunger cues even if slightly ahead of the suggested clock time',
                       `Top-up bottles within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are automatically counted as the same feed`,
@@ -1507,8 +1507,8 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
           if (!isPopupOpen || !popupChartKind) return undefined;
           const focusDate = routineInsights.todayBucket.date;
           const targetCadenceHours =
-            activeMilkFormulaConfig.feedsPerDay > 0
-              ? 24 / activeMilkFormulaConfig.feedsPerDay
+            routineInsights.feedsPerDay > 0
+              ? 24 / routineInsights.feedsPerDay
               : null;
 
           const handleOpenFormulaFromPopup = onOpenFormulaModal

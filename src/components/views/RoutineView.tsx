@@ -517,7 +517,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       computeNextFeedRecommendation(
         allFeedCalcRecords,
         routineInsights.recommendedFeedMl,
-        milkFormulaConfig.feedsPerDay,
+        routineInsights.feedsPerDay,
         new Date(nowTick),
         {
           dailyTargetMl: routineInsights.estimatedTargetMl,
@@ -527,7 +527,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       allFeedCalcRecords,
       routineInsights.recommendedFeedMl,
       routineInsights.estimatedTargetMl,
-      milkFormulaConfig.feedsPerDay,
+      routineInsights.feedsPerDay,
       nowTick,
     ]
   );
@@ -1146,7 +1146,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                           .filter(Boolean)
                           .join(' · ')
                       : routineInsights.recommendedFeedMl !== null
-                        ? `Recommended target: ${routineInsights.recommendedFeedMl} mL/feed (${milkFormulaConfig.feedsPerDay}/day — log a feed to estimate next feed time)`
+                        ? `Recommended target: ${routineInsights.recommendedFeedMl} mL/feed (${routineInsights.feedsPerDay}/day — log a feed to estimate next feed time)`
                         : null,
                     lastDiaperSummary
                       ? `Last diaper: ${formatRecentDate(lastDiaperSummary.lastDiaperDate)} ${lastDiaperSummary.lastDiaperTime} · ${[
@@ -1426,7 +1426,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           profile={activeProfile}
           growthRecords={profileGrowthRecords}
           babyMeasurements={activeBabyMeasurements}
-          feedsPerDay={milkFormulaConfig.feedsPerDay}
+          feedsPerDay={routineInsights.feedsPerDay}
           nextFeedRecommendation={nextFeedRecommendation}
           feedParts={{ milk: feeding.milk, meal: feeding.meal }}
           milkSuggestionSlot={
@@ -1798,7 +1798,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         profile={activeProfile}
         growthRecords={profileGrowthRecords}
         babyMeasurements={activeBabyMeasurements}
-        feedsPerDay={milkFormulaConfig.feedsPerDay}
+        feedsPerDay={routineInsights.feedsPerDay}
         nextFeedRecommendation={nextFeedRecommendation}
         daySlot={
           activeProfile?.type !== 'fetal' ? (
@@ -1947,7 +1947,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                       Feeds / Day
                     </label>
                     <span className="text-[0.625rem] font-mono text-stone-400">
-                      ~{(24 / milkFormulaConfig.feedsPerDay).toFixed(1)}h apart
+                      ~{(24 / routineInsights.feedsPerDay).toFixed(1)}h apart
                     </span>
                   </div>
                   <input
@@ -1960,7 +1960,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
                   />
                   {routineInsights.todayBucket.feedCount > 0 &&
-                    routineInsights.todayBucket.feedCount !== milkFormulaConfig.feedsPerDay && (
+                    routineInsights.todayBucket.feedCount !== routineInsights.feedsPerDay && (
                       <button
                         type="button"
                         onClick={() =>
@@ -2039,11 +2039,29 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     <span>Per Feed Target = Daily Target ÷ Feeds/day</span>
                     <span className="font-bold text-emerald-800 dark:text-emerald-300">
                       {routineInsights.estimatedTargetMl !== null &&
-                      routineInsights.recommendedFeedMl !== null
-                        ? `${routineInsights.estimatedTargetMl} ÷ ${milkFormulaConfig.feedsPerDay} = ${routineInsights.recommendedFeedMl} mL (${routineInsights.perFeedMinMl}–${routineInsights.perFeedMaxMl})`
-                        : `÷ ${milkFormulaConfig.feedsPerDay} feeds`}
+                      routineInsights.targetFeedMl !== null
+                        ? `${routineInsights.estimatedTargetMl} ÷ ${routineInsights.feedsPerDay} = ${routineInsights.targetFeedMl} mL (${routineInsights.perFeedMinMl}–${routineInsights.perFeedMaxMl})`
+                        : `÷ ${routineInsights.feedsPerDay} feeds`}
                     </span>
                   </div>
+                  {routineInsights.feedsPerDaySource === 'age' && (
+                    <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                      {routineInsights.feedsPerDay} feeds a day comes from your baby's age. Type your own number above to use it instead.
+                    </div>
+                  )}
+                  {routineInsights.dailyTargetSource === 'toddler' && (
+                    <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                      From 12 months milk sits beside meals, so the daily target is {routineInsights.targetMinMl}–{routineInsights.targetMaxMl} mL instead of weight × mL/kg. Change the mL/kg range above to use weight again.
+                    </div>
+                  )}
+                  {routineInsights.recommendedFeedSource === 'own' && routineInsights.ownMedianFeedMl !== null && (
+                    <div className="flex flex-wrap justify-between gap-2">
+                      <span>Suggested per feed = your baby's usual feed (last {APP_CONFIG.feeding.ownFeedAmount.lookbackDays} days), kept in range</span>
+                      <span className="font-bold text-emerald-800 dark:text-emerald-300">
+                        {routineInsights.ownMedianFeedMl} mL → {routineInsights.recommendedFeedMl} mL
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 

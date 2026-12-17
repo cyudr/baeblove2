@@ -64,3 +64,47 @@ describe('next feed suggestion (src/utils/careInterpreter.ts)', () => {
     expect(r.intervalMin).toBeGreaterThanOrEqual(r.baselineIntervalMin);
   });
 });
+
+const ymdOffset = (days: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const defaults = { minMlPerKg: 150, maxMlPerKg: 200, feedsPerDay: 6, targetRangePct: 50 };
+
+describe('feed amount by age and by the baby (src/utils/careInterpreter.ts)', () => {
+  it('uses 8 feeds a day in the first month while the setting is at its default', () => {
+    const r = interpretRoutineTable([], 3.5, defaults, ymdOffset(-14));
+    expect(r.feedsPerDay).toBe(8);
+    expect(r.feedsPerDaySource).toBe('age');
+  });
+
+  it('keeps a feed count set by hand', () => {
+    const r = interpretRoutineTable([], 3.5, { ...defaults, feedsPerDay: 10 }, ymdOffset(-14));
+    expect(r.feedsPerDay).toBe(10);
+    expect(r.feedsPerDaySource).toBe('setting');
+  });
+
+  it('switches to a flat toddler milk range from 12 months', () => {
+    const r = interpretRoutineTable([], 10, defaults, ymdOffset(-430));
+    expect(r.dailyTargetSource).toBe('toddler');
+    expect(r.estimatedTargetMl).toBe(425);
+    expect(r.feedsPerDay).toBe(3);
+  });
+
+  it("follows the baby's own recent feeds, kept inside the per-feed range", () => {
+    const recs: RoutineRecord[] = [];
+    for (const off of [-3, -2, -1]) {
+      for (const t of ['02:00', '06:00', '10:00', '14:00']) recs.push(feed(ymdOffset(off), t, 115));
+    }
+    const r = interpretRoutineTable(recs, 5, defaults, ymdOffset(-60));
+    expect(r.feedsPerDay).toBe(7);
+    expect(r.targetFeedMl).toBe(125);
+    expect(r.recommendedFeedSource).toBe('own');
+    expect(r.recommendedFeedMl).toBe(115);
+
+    const tiny = recs.map((x) => ({ ...x, emb_mL: 40 }));
+    const t = interpretRoutineTable(tiny, 5, defaults, ymdOffset(-60));
+    expect(t.recommendedFeedMl).toBe(t.perFeedMinMl);
+  });
+});
