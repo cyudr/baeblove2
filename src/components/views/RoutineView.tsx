@@ -90,6 +90,7 @@ import {
   computeExactAgeFromBirth,
 } from '../../utils/ageCalculator';
 import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
+import { isNextDueStale, nothingSinceLabel } from '../../utils/nextDue';
 import { formatDayLabel } from '../../utils/dayLabel';
 
 const DIAPER_PRESETS = APP_CONFIG.diaper.presets;
@@ -1059,8 +1060,11 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
   const ageLine = activeProfile?.type === 'baby' ? formatProfileAge(activeProfile) : null;
 
+  // Logging paused for a while: an old "due" time would mislead, so the card says when the last feed was.
+  const nextFeedStale = isNextDueStale(nextFeedRecommendation?.recommendedTimestampMs, nowTick);
+
   const nextFeedCountdown = (() => {
-    if (!nextFeedRecommendation) return null;
+    if (!nextFeedRecommendation || nextFeedStale) return null;
     if (nextFeedRecommendation.isDue) return 'due now';
     const target = parseLocalDateTime(
       nextFeedRecommendation.recommendedDate,
@@ -1170,7 +1174,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               <div className="min-w-0 flex-1">
                 <div
                   className={`flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-wide ${
-                    nextFeedRecommendation?.isDue
+                    nextFeedRecommendation?.isDue && !nextFeedStale
                       ? 'text-amber-700 dark:text-amber-300'
                       : 'text-sky-700 dark:text-sky-300'
                   }`}
@@ -1178,7 +1182,14 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   <Clock className="w-3.5 h-3.5 shrink-0" />
                   Next feed
                 </div>
-                {nextFeedRecommendation ? (
+                {nextFeedRecommendation && nextFeedStale ? (
+                  <div className="text-sm font-bold text-stone-800 dark:text-stone-100 mt-0.5">
+                    {nothingSinceLabel('feed', nextFeedRecommendation.lastFeedDate, nextFeedRecommendation.lastFeedTime)}.
+                    <span className="block text-xs font-normal text-stone-500 dark:text-stone-400">
+                      Log a feed to see when the next one is due.
+                    </span>
+                  </div>
+                ) : nextFeedRecommendation ? (
                   <div className="flex flex-wrap items-baseline gap-x-2">
                     <span
                       className={`text-3xl font-black font-mono tabular-nums ${
@@ -1220,7 +1231,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   )}
                 </div>
               </div>
-              {nextFeedRecommendation && (
+              {nextFeedRecommendation && !nextFeedStale && (
                 <button
                   type="button"
                   onClick={handleAddNextFeedAlarm}
@@ -1936,7 +1947,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                         }
                         className="mt-1.5 text-[0.6875rem] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                       >
-                        Use {routineInsights.activeDateLabel.toLowerCase()}&apos;s{' '}
+                        Use {/^(Today|Yesterday)$/.test(routineInsights.activeDateLabel) ? routineInsights.activeDateLabel.toLowerCase() : routineInsights.activeDateLabel}&apos;s{' '}
                         {routineInsights.todayBucket.feedCount} feeds
                       </button>
                     )}
