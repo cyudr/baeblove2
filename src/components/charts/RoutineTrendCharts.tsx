@@ -3583,6 +3583,12 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             feedsPerDay,
             perFeedMinMl: routineInsights.perFeedMinMl,
             perFeedMaxMl: routineInsights.perFeedMaxMl,
+            usualFeedMl: routineInsights.recommendedFeedMl,
+            rollingPaceMl: resolvedNextFeed?.rollingPaceMl ?? null,
+            projectedTodayMl:
+              resolvedNextFeed && resolvedNextFeed.recommendedDate === todayStr
+                ? resolvedNextFeed.projectedDayTotalMl
+                : null,
           })
         : null,
     [
@@ -3592,6 +3598,8 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
       routineInsights.estimatedTargetMl,
       routineInsights.perFeedMinMl,
       routineInsights.perFeedMaxMl,
+      routineInsights.recommendedFeedMl,
+      resolvedNextFeed,
       feedsPerDay,
     ]
   );

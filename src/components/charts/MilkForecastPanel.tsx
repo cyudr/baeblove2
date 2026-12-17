@@ -130,12 +130,16 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
         )}
 
         <div className="text-[0.625rem] text-stone-500 dark:text-stone-400">
-          {forecast.targetShare > 0
-            ? `${Math.round((1 - forecast.targetShare) * 100)}% the average of the last ${forecast.basisDates.length} days with milk logged (${forecast.recentAvgMl} mL a day, `
+          {forecast.method === 'suggestion'
+            ? `Same calculation as the next feed suggestion, for a fresh day: your baby's usual feed (last ${forecast.basisDates.length} days with milk, `
             : `Average of the last ${forecast.basisDates.length} days with milk logged (`}
           {oldest === newest ? formatDateWords(newest) : `${formatDateWords(oldest)} to ${formatDateWords(newest)}`}
-          ){forecast.targetShare > 0 ? ` and ${Math.round(forecast.targetShare * 100)}% the recommended ${targetMl} mL` : ''}, as{' '}
-          {forecast.feedCount} {forecast.feedCount === 1 ? 'feed' : 'feeds'} (your feeds a day). Times are when your baby usually fed on those days.
+          ){forecast.method === 'suggestion'
+            ? `, the recommended ${targetMl} mL over your ${forecast.feedCount} feeds a day, the last 24 hours and where today is heading.`
+            : forecast.targetShare > 0
+              ? `, leaning ${Math.round(forecast.targetShare * 100)}% toward the recommended ${targetMl} mL, as ${forecast.feedCount} feeds.`
+              : `, as ${forecast.feedCount} feeds.`}{' '}
+          Times are when your baby usually fed on those days.
         </div>
       </div>
     </>

@@ -198,3 +198,34 @@ describe('tomorrow forecast amount (src/utils/milkForecast.ts)', () => {
     expect(f.feedCount).toBe(8);
   });
 });
+
+describe('forecast and next feed use one calculation', () => {
+  it('gives the same per-feed amount as the next feed suggestion when today is on track', () => {
+    const recs = [...steadyHistory(), ...['00:00', '03:00', '06:00', '09:00'].map((t) => feed(day, t, 120))];
+    const range = { perFeedMinMl: 90, perFeedMaxMl: 160 };
+    const next = computeNextFeedRecommendation(recs, 110, 8, at('09:10'), { dailyTargetMl: 960, ...range })!;
+    const map = buildDailyRoutineBucketMap(recs);
+    const f = computeMilkForecast(map, day, {
+      targetMl: 960,
+      feedsPerDay: 8,
+      ...range,
+      usualFeedMl: 110,
+      rollingPaceMl: next.rollingPaceMl,
+      projectedTodayMl: next.projectedDayTotalMl,
+    })!;
+    expect(f.method).toBe('suggestion');
+    expect(f.feedCount).toBe(8);
+    // Next feed has a last-feed nudge (+2.5 mL); the forecast has none. Same blend otherwise.
+    expect(Math.abs(f.perFeedMl - next.recommendedMl!)).toBeLessThanOrEqual(5);
+    expect(f.totalMl).toBe(f.perFeedMl * 8);
+  });
+
+  it('plans a bigger tomorrow when today is heading below target', () => {
+    const base = [...steadyHistory()];
+    const map = buildDailyRoutineBucketMap(base);
+    const common = { targetMl: 720, feedsPerDay: 6, perFeedMinMl: 90, perFeedMaxMl: 160, usualFeedMl: 120, rollingPaceMl: 120 };
+    const even = computeMilkForecast(map, day, { ...common, projectedTodayMl: 720 })!;
+    const short = computeMilkForecast(map, day, { ...common, projectedTodayMl: 500 })!;
+    expect(short.perFeedMl).toBeGreaterThan(even.perFeedMl);
+  });
+});
