@@ -551,3 +551,29 @@ end $$;
 
 -- Make PostgREST (Supabase API) pick up any newly added columns right away
 notify pgrst, 'reload schema';
+
+-- 5. Faster lookups and duplicate-safe saves (Dec 2026). Additive only.
+-- 5a. Indexes for the way the app reads data (by child, newest first).
+create index if not exists growth_profile_date_idx on public.growth (profile_id, date desc, time desc);
+create index if not exists routine_profile_date_idx on public.routine (profile_id, date desc, time desc);
+create index if not exists nursing_profile_date_idx on public.nursing (profile_id, date desc, time desc);
+create index if not exists sleep_profile_date_idx on public.sleep (profile_id, date desc, time desc);
+create index if not exists activities_profile_date_idx on public.activities (profile_id, date desc, time desc);
+create index if not exists meals_profile_date_idx on public.meals (profile_id, date desc, time desc);
+create index if not exists health_profile_date_idx on public.health (profile_id, date desc, time desc);
+create index if not exists immunisations_profile_due_idx on public.immunisations (profile_id, due_date);
+create index if not exists alarms_profile_status_idx on public.alarms (profile_id, status, alarm_date);
+
+-- 5b. client_id: a label the app gives each new record, so a record sent twice on a weak
+-- signal is saved once (unique). Old rows keep it empty.
+do $$
+declare tbl text;
+begin
+  foreach tbl in array array['growth','routine','nursing','notes','sleep','activities','meals','health','immunisations']
+  loop
+    execute format('alter table public.%I add column if not exists client_id uuid', tbl);
+    execute format('create unique index if not exists %I on public.%I (client_id)', tbl || '_client_id_key', tbl);
+  end loop;
+end $$;
+
+notify pgrst, 'reload schema';

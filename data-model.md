@@ -366,7 +366,9 @@ Until then, cheap wins on `entries`: change `payload` from `json` to `jsonb`, ad
 
 ### 6.6 Indexes for the queries the app actually runs
 
-Every table has only `(profile_id)`. Add `(profile_id, date desc, time desc)` on `growth`, `routine`, `nursing`; `(profile_id, status, alarm_date)` on `alarms`; `(profile_id, remark)` on `"appConfig"` (until §6.2). Then load recent windows per profile (for example the last 90 days) instead of every row of every table on start-up, and page older history on demand.
+*Done (Dec 2026, `schema.sql` part 5a):* `(profile_id, date desc, time desc)` on `growth`, `routine`, `nursing`, `sleep`, `activities`, `meals`, `health`; `(profile_id, due_date)` on `immunisations`; `(profile_id, status, alarm_date)` on `alarms`. Part 5b adds a nullable, unique `client_id uuid` column to `growth`, `routine`, `nursing`, `notes`, `sleep`, `activities`, `meals`, `health`, `immunisations` for duplicate-safe saves (old rows keep it empty; the app starts filling it in a later change).
+
+*Original proposal:* Every table had only `(profile_id)`. Add `(profile_id, date desc, time desc)` on `growth`, `routine`, `nursing`; `(profile_id, status, alarm_date)` on `alarms`; `(profile_id, remark)` on `"appConfig"` (until §6.2). Then load recent windows per profile (for example the last 90 days) instead of every row of every table on start-up, and page older history on demand.
 
 ### 6.7 Value checks and precise numeric types
 
