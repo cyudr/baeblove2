@@ -269,8 +269,10 @@ export const healthTable = makeCareTable<HealthRecord>({
     dose_unit: 'text',
     symptom: 'text',
     interval_hours: 'real',
+    feed_table: 'text',
+    feed_id: 'int',
   },
-  optionalColumns: ['interval_hours'],
+  optionalColumns: ['interval_hours', 'feed_table', 'feed_id'],
   sortColumns: ['date', 'time'],
 });
 

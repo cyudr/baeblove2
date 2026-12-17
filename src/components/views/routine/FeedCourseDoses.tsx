@@ -1,7 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { Pill } from 'lucide-react';
+import { Pill, Plus, X } from 'lucide-react';
+import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
-import type { MedicineCourse } from '../../../types';
+import type { HealthRecord, MedicineCourse } from '../../../types';
+import { DoseUnitPicker } from '../../common/DoseUnitPicker';
+import { SliderNumberField } from '../../common/SliderNumberField';
+import { doseSliderFor, formatDoseUnit } from '../../../lib/doseUnits';
+import { getRoutineRecordDate, normalizeRoutineTimeHHMM } from '../../../utils/careInterpreter';
+import { doseFromCourse, sameMedicine } from '../../../lib/medicineCourses';
+import { dosesByFeed, feedKey, linkDosesToFeeds, type FeedRef, type FeedSlot } from '../../../lib/feedDoseLinks';
 import {
   courseStatus,
   describeFeedTiming,
@@ -28,63 +35,198 @@ function feedMs(date: string, time: string): number {
   return Number.isFinite(ms) ? ms : Date.now();
 }
 
+/** Another medicine given with the feed, typed in the feed form. */
+export interface FeedExtraDose {
+  key: string;
+  medicine: string;
+  dose: string;
+  unit: string;
+  interval: string;
+}
+
+const isFeedRoutineRow = (r: { emb_mL: number | null; formula_mL: number | null; feed_duration_min: number | null }) =>
+  (r.emb_mL ?? 0) > 0 || (r.formula_mL ?? 0) > 0 || (r.feed_duration_min ?? 0) > 0;
+
 /**
- * Courses tied to feeds (right before, with, right after) that still have doses left on the
- * feed's day. A due dose starts ticked; saving the feed logs the ticked doses to `health`.
+ * Which medicine doses went with which feed, for the active child: feedKey ('routine:12',
+ * 'meals:4') → doses, and dose id → feed. See src/lib/feedDoseLinks.ts.
  */
-export function useFeedCourseDoses(date: string, time: string, enabled: boolean) {
+export function useFeedDoseLinks() {
+  const { routineRecords, meals, health, activeMedicineCourses } = useApp();
+  return useMemo(() => {
+    const feeds: FeedSlot[] = [];
+    for (const r of routineRecords) {
+      const date = getRoutineRecordDate(r);
+      if (!date || !isFeedRoutineRow(r)) continue;
+      feeds.push({ table: 'routine', id: r.id, date, time: normalizeRoutineTimeHHMM(r.time) || null, durationMin: r.feed_duration_min });
+    }
+    for (const m of meals.activeRecords) {
+      if (m.date) feeds.push({ table: 'meals', id: m.id, date: m.date, time: m.time, durationMin: null });
+    }
+    const links = linkDosesToFeeds(health.activeRecords, feeds, activeMedicineCourses);
+    return { links, byFeed: dosesByFeed(health.activeRecords, links) };
+  }, [routineRecords, meals.activeRecords, health.activeRecords, activeMedicineCourses]);
+}
+
+let extraSeq = 0;
+
+/**
+ * The medicine part of the feed form. Courses tied to feeds that still have doses left on the
+ * feed's day are listed; a due dose starts ticked when `autoTick` (new feeds). Other medicines can
+ * be added by hand. Saving the feed logs the ticked and added doses to `health`, linked to the feed.
+ * `alreadyLinked` = doses saved with the feed being edited (their courses are left out).
+ */
+export function useFeedCourseDoses(
+  date: string,
+  time: string,
+  enabled: boolean,
+  opts: { autoTick?: boolean; alreadyLinked?: HealthRecord[] } = {}
+) {
   const { activeMedicineCourses, health } = useApp();
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  const [extras, setExtras] = useState<FeedExtraDose[]>([]);
+  const autoTick = opts.autoTick ?? true;
+  const alreadyLinked = opts.alreadyLinked;
 
   const items = useMemo<FeedCourseItem[]>(() => {
     if (!enabled || !date) return [];
     const feedAt = feedMs(date, time);
     return activeMedicineCourses
       .filter((c) => c.feedTiming !== 'none' && isCourseOnDay(c, date))
+      .filter((c) => !(alreadyLinked ?? []).some((d) => sameMedicine(d.medicine, c.medicine)))
       .map((course) => {
         // Status at the dose's own time (for example 30 minutes before the feed).
         const at = doseTimeForFeed(course, feedAt, null);
         const status = courseStatus(course, health.activeRecords, at);
-        const due = isCourseDueAt(course, status, at);
-        return { course, status, due, checked: overrides[course.id] ?? due, at };
+        // A past feed: doses already logged later that day count too, so a given dose is not ticked twice.
+        const endOfDay = new Date(`${date}T23:59`).getTime();
+        const dayLeft = courseStatus(course, health.activeRecords, Number.isFinite(endOfDay) ? endOfDay : at).remaining;
+        const due = isCourseDueAt(course, status, at) && (dayLeft === null || dayLeft > 0);
+        return { course, status, due, checked: overrides[course.id] ?? (autoTick && due), at };
       })
       .filter((it) => it.course.asNeeded || (it.status.remaining ?? 0) > 0 || overrides[it.course.id]);
-  }, [enabled, date, time, activeMedicineCourses, health.activeRecords, overrides]);
+  }, [enabled, date, time, activeMedicineCourses, health.activeRecords, overrides, autoTick, alreadyLinked]);
+
+  /** Medicines given before (newest first, one per name), for the quick picks in "Add a medicine". */
+  const knownMedicines = useMemo(() => {
+    const seen = new Set<string>();
+    const out: HealthRecord[] = [];
+    for (const r of health.activeRecords) {
+      const name = (r.medicine ?? '').trim();
+      if ((r.kind ?? 'medicine') !== 'medicine' || !name || seen.has(name.toLowerCase())) continue;
+      seen.add(name.toLowerCase());
+      out.push(r);
+    }
+    return out.slice(0, 6);
+  }, [health.activeRecords]);
 
   const toggle = (id: string) =>
     setOverrides((prev) => {
       const it = items.find((x) => x.course.id === id);
       return { ...prev, [id]: !(it?.checked ?? false) };
     });
-  const reset = () => setOverrides({});
+  const addExtra = () => {
+    extraSeq += 1;
+    setExtras((prev) => [
+      ...prev,
+      { key: `x${extraSeq}`, medicine: '', dose: '', unit: APP_CONFIG.medicine.doseUnits[0], interval: '' },
+    ]);
+  };
+  const updateExtra = (key: string, patch: Partial<FeedExtraDose>) =>
+    setExtras((prev) => prev.map((x) => (x.key === key ? { ...x, ...patch } : x)));
+  const removeExtra = (key: string) => setExtras((prev) => prev.filter((x) => x.key !== key));
+  const reset = () => {
+    setOverrides({});
+    setExtras([]);
+  };
 
-  /** Logs the ticked doses; returns an error text, or null when all were saved. */
-  const saveChecked = async (opts: { caregiver: string; durationMin: number | null }): Promise<string | null> => {
+  /** True when the form has an added medicine without a name (asked before the feed is saved). */
+  const hasUnnamedExtra = extras.some((x) => !x.medicine.trim() && x.dose.trim() !== '');
+  /** Doses that will be saved with the feed (ticked courses and named added medicines). */
+  const pendingCount = (enabled ? items.filter((it) => it.checked).length : 0) + extras.filter((x) => x.medicine.trim()).length;
+
+  /**
+   * Logs the ticked and added doses, linked to `feed` when its id is known; returns an error
+   * text, or null when all were saved. Saved ones are cleared, so a retry cannot double them.
+   */
+  const saveChecked = async (opts2: {
+    caregiver: string;
+    durationMin: number | null;
+    feed: FeedRef | null;
+  }): Promise<string | null> => {
     const failed: string[] = [];
-    for (const it of items) {
-      if (!it.checked) continue;
-      const c = it.course;
-      const when = new Date(doseTimeForFeed(c, feedMs(date, time), opts.durationMin));
-      const pad = (n: number) => String(n).padStart(2, '0');
+    const link = opts2.feed ? { feed_table: opts2.feed.table, feed_id: opts2.feed.id } : {};
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const dayOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    if (enabled) {
+      for (const it of items) {
+        if (!it.checked) continue;
+        const c = it.course;
+        const when = new Date(doseTimeForFeed(c, feedMs(date, time), opts2.durationMin));
+        const res = await health.add({
+          date: dayOf(when),
+          time: toTimeStr(when),
+          kind: 'medicine',
+          medicine: c.medicine,
+          dose: c.dose ?? null,
+          dose_unit: c.dose !== null && c.dose !== undefined ? c.doseUnit ?? null : null,
+          interval_hours: c.intervalHours ?? null,
+          name: opts2.caregiver.trim() || null,
+          remark: c.remark ?? null,
+          ...link,
+        });
+        if (!res.record) failed.push(`${c.medicine} (${res.error ?? 'not saved'})`);
+        else setOverrides((prev) => ({ ...prev, [c.id]: false }));
+      }
+    }
+    for (const x of extras) {
+      const name = x.medicine.trim();
+      if (!name) continue;
+      const when = new Date(feedMs(date, time));
+      const dose = x.dose.trim() !== '' && Number.isFinite(Number(x.dose)) ? Number(x.dose) : null;
+      const hours = x.interval.trim() !== '' && Number.isFinite(Number(x.interval)) ? Number(x.interval) : null;
       const res = await health.add({
-        date: `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}`,
+        date: dayOf(when),
         time: toTimeStr(when),
         kind: 'medicine',
-        medicine: c.medicine,
-        dose: c.dose ?? null,
-        dose_unit: c.dose !== null && c.dose !== undefined ? c.doseUnit ?? null : null,
-        interval_hours: c.intervalHours ?? null,
-        name: opts.caregiver.trim() || null,
-        remark: c.remark ?? null,
+        medicine: name,
+        dose,
+        dose_unit: dose !== null ? x.unit.trim() || null : null,
+        interval_hours: hours,
+        name: opts2.caregiver.trim() || null,
+        remark: null,
+        ...link,
       });
-      if (!res.record) failed.push(`${c.medicine} (${res.error ?? 'not saved'})`);
-      else setOverrides((prev) => ({ ...prev, [c.id]: false }));
+      if (!res.record) failed.push(`${name} (${res.error ?? 'not saved'})`);
+      else removeExtra(x.key);
     }
     return failed.length ? `The medicine dose was not saved: ${failed.join(', ')}. Log it from the Medicine card.` : null;
   };
 
-  return { items, toggle, reset, saveChecked };
+  return {
+    items,
+    toggle,
+    reset,
+    saveChecked,
+    extras,
+    addExtra,
+    updateExtra,
+    removeExtra,
+    knownMedicines,
+    hasUnnamedExtra,
+    pendingCount,
+  };
 }
+
+export type FeedCourseDosesState = ReturnType<typeof useFeedCourseDoses>;
+
+/** "Paracetamol · 2.5 mL", for lists of doses. */
+export function doseLine(r: Pick<HealthRecord, 'medicine' | 'dose' | 'dose_unit'>): string {
+  const dose = r.dose === null || r.dose === undefined ? '' : `${r.dose} ${formatDoseUnit(r.dose, r.dose_unit)}`.trim();
+  return [r.medicine || 'Medicine', dose].filter(Boolean).join(' · ');
+}
+
+export { feedKey };
 
 function statusText(it: FeedCourseItem): string {
   const s = it.status;
@@ -98,12 +240,23 @@ function statusText(it: FeedCourseItem): string {
   return parts.join(', ');
 }
 
-/** Feed form section: the medicines to give before, with or after this feed (as set on each course). */
-export const FeedCourseDoses: React.FC<{ items: FeedCourseItem[]; onToggle: (id: string) => void }> = ({
-  items,
-  onToggle,
-}) => {
-  if (items.length === 0) return null;
+const chipClass = (active: boolean) =>
+  `min-h-9 px-3 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+    active
+      ? 'bg-rose-700 border-rose-700 text-white'
+      : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
+  }`;
+
+/**
+ * Feed form section: the medicines given before, with or after this feed. Course doses (as set
+ * on each course) are ticked; any other medicine can be added. Shown for new and past feeds, and
+ * when editing a feed (then the doses already saved with it are listed first).
+ */
+export const FeedCourseDoses: React.FC<{
+  state: FeedCourseDosesState;
+  alreadyLinked?: HealthRecord[];
+}> = ({ state, alreadyLinked = [] }) => {
+  const { items, extras } = state;
   // Groups in time order: furthest before the feed first, then with it, then after.
   const rank = (c: MedicineCourse) => {
     const w = feedWindow(c) ?? [0, 0];
@@ -116,12 +269,46 @@ export const FeedCourseDoses: React.FC<{ items: FeedCourseItem[]; onToggle: (id:
     if (g) g.items.push(it);
     else groups.push({ label, items: [it] });
   }
+  const { activeMedicineCourses } = useApp();
+  const addButton = (
+    <button
+      type="button"
+      onClick={state.addExtra}
+      className="w-full min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-rose-300 dark:border-rose-800 text-xs font-bold text-rose-800 dark:text-rose-200 hover:bg-rose-100/60 dark:hover:bg-rose-900/30 cursor-pointer"
+    >
+      <Plus className="w-3.5 h-3.5" />
+      {extras.length > 0 ? 'Add another medicine' : 'Add a medicine given with this feed'}
+    </button>
+  );
+  // Nothing to tick or list yet: only the button, so the feed form stays short.
+  if (items.length === 0 && extras.length === 0 && alreadyLinked.length === 0) return addButton;
+  const inputClass =
+    'w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-rose-500';
   return (
     <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/20 p-3 space-y-2">
       <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-800 dark:text-rose-200">
         <Pill className="w-3.5 h-3.5" />
-        Medicine
+        Medicine with this feed
       </div>
+      {alreadyLinked.length > 0 && (
+        <div className="space-y-1">
+          <div className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">Already logged with this feed</div>
+          <ul className="space-y-1">
+            {alreadyLinked.map((d) => (
+              <li
+                key={d.id}
+                className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-sm"
+              >
+                <span className="font-semibold text-stone-900 dark:text-white break-words min-w-0">{doseLine(d)}</span>
+                <span className="font-mono text-xs text-stone-500 dark:text-stone-400 shrink-0">{(d.time ?? '').slice(0, 5)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+            To change or delete one of these, tap it in Records.
+          </p>
+        </div>
+      )}
       {groups.map(({ label, items: group }) => {
         return (
           <div key={label} className="space-y-1.5">
@@ -134,7 +321,7 @@ export const FeedCourseDoses: React.FC<{ items: FeedCourseItem[]; onToggle: (id:
                 <input
                   type="checkbox"
                   checked={it.checked}
-                  onChange={() => onToggle(it.course.id)}
+                  onChange={() => state.toggle(it.course.id)}
                   className="mt-0.5 w-5 h-5 shrink-0 accent-rose-700"
                 />
                 <span className="min-w-0 flex-1">
@@ -150,8 +337,91 @@ export const FeedCourseDoses: React.FC<{ items: FeedCourseItem[]; onToggle: (id:
           </div>
         );
       })}
+
+      {extras.map((x, i) => {
+        const courses = activeMedicineCourses.filter((c) => !items.some((it) => it.course.id === c.id));
+        return (
+          <div
+            key={x.key}
+            className="space-y-2 p-2.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
+                Medicine given with this feed{extras.length > 1 ? ` (${i + 1})` : ''}
+              </span>
+              <button
+                type="button"
+                onClick={() => state.removeExtra(x.key)}
+                className="min-w-11 min-h-11 -my-2 -mr-1.5 inline-flex items-center justify-center rounded-lg text-stone-400 hover:text-stone-800 dark:hover:text-white cursor-pointer"
+                aria-label="Remove this medicine"
+                title="Remove this medicine"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {(courses.length > 0 || state.knownMedicines.length > 0) && (
+              <div className="flex flex-wrap gap-1.5">
+                {courses.map((c) => (
+                  <button
+                    key={`c${c.id}`}
+                    type="button"
+                    onClick={() => {
+                      const f = doseFromCourse(c);
+                      state.updateExtra(x.key, { medicine: f.medicine, dose: f.dose, unit: f.unit, interval: f.interval });
+                    }}
+                    className={chipClass(sameMedicine(x.medicine, c.medicine))}
+                  >
+                    {c.medicine}
+                    {formatCourseDose(c) ? ` · ${formatCourseDose(c)}` : ''}
+                  </button>
+                ))}
+                {state.knownMedicines
+                  .filter((r) => !courses.some((c) => sameMedicine(c.medicine, r.medicine)))
+                  .map((r) => (
+                    <button
+                      key={`h${r.id}`}
+                      type="button"
+                      onClick={() =>
+                        state.updateExtra(x.key, {
+                          medicine: r.medicine ?? '',
+                          dose: r.dose !== null && r.dose !== undefined ? String(r.dose) : x.dose,
+                          unit: r.dose_unit ?? x.unit,
+                          interval: r.interval_hours ? String(r.interval_hours) : x.interval,
+                        })
+                      }
+                      className={chipClass(sameMedicine(x.medicine, r.medicine))}
+                    >
+                      {r.medicine}
+                    </button>
+                  ))}
+              </div>
+            )}
+            <input
+              type="text"
+              value={x.medicine}
+              onChange={(e) => state.updateExtra(x.key, { medicine: e.target.value })}
+              placeholder="Medicine name on the label"
+              aria-label="Medicine name"
+              className={inputClass}
+            />
+            <DoseUnitPicker value={x.unit} onChange={(unit) => state.updateExtra(x.key, { unit })} />
+            <SliderNumberField
+              label="Dose given"
+              unit={x.unit}
+              value={x.dose}
+              onChange={(v) => state.updateExtra(x.key, { dose: v })}
+              range={doseSliderFor(x.unit)}
+              labelClassName="text-stone-600 dark:text-stone-300"
+              accentClassName="accent-rose-700"
+            />
+          </div>
+        );
+      })}
+
+      {addButton}
       <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-        Ticked doses are logged with this feed, with the dose from Medicine → Courses.
+        Ticked and added doses are saved with this feed and shown under it in Records. An added medicine is
+        logged at the feed time.
       </p>
     </div>
   );

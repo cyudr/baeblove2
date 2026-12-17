@@ -1,6 +1,6 @@
 import { deleteWithUndo, useIsPendingDelete } from '../../../lib/undoStore';
 import React, { useMemo, useState } from 'react';
-import { ChevronDown, Pencil, Sparkles, Trash2 } from 'lucide-react';
+import { ChevronDown, Pencil, Pill, Sparkles, Trash2 } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../types';
@@ -29,6 +29,8 @@ import { formatSleepMinutes, sleepSpan } from '../../../utils/sleepSummary';
 import { hasReaction } from '../../../utils/mealSummary';
 import { activityKindOf, activityMinutes, activitySpan, activityTitle } from '../../../utils/activitySummary';
 import { formatDayLabel, toYmd } from '../../../utils/dayLabel';
+import { doseLine, useFeedDoseLinks } from './FeedCourseDoses';
+import { feedKey } from '../../../lib/feedDoseLinks';
 
 /** Kinds counted in the Records card. Milk and meals are shown together under Feed. */
 type RecordKind = 'milk' | 'meal' | 'diaper' | 'sleep' | 'bath' | 'activity' | 'medicine';
@@ -246,8 +248,36 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     return map;
   }, [items]);
 
+  // Medicine given with a feed is shown under that feed, while the feed is in the list.
+  const feedDoseLinks = useFeedDoseLinks();
+  const recordKeyOfFeed = (table: string, id: number) => `${table === 'meals' ? 'm' : 'r'}${id}`;
   const isPendingDelete = useIsPendingDelete();
-  const shown = items.filter((it) => matches(it, filter, feedPart) && !isPendingDelete(`routine-records:${it.key}`));
+  const listed = items.filter((it) => matches(it, filter, feedPart) && !isPendingDelete(`routine-records:${it.key}`));
+  const listedKeys = new Set(listed.map((it) => it.key));
+  const feedOfDose = (it: RecordItem) => {
+    if (it.kind !== 'medicine') return null;
+    const ref = feedDoseLinks.links.get(it.row.id);
+    return ref ? { ref, key: recordKeyOfFeed(ref.table, ref.id) } : null;
+  };
+  const shown = listed.filter((it) => {
+    const f = feedOfDose(it);
+    return !f || !listedKeys.has(f.key);
+  });
+  /** Doses to show under a feed row (all doses linked to it, whatever the kind filter). */
+  const dosesUnder = (it: RecordItem): HealthRecord[] => {
+    if (it.kind !== 'routine' && it.kind !== 'meal') return [];
+    const list = feedDoseLinks.byFeed.get(feedKey({ table: it.kind === 'meal' ? 'meals' : 'routine', id: it.row.id })) ?? [];
+    return list.filter((d) => !isPendingDelete(`routine-records:h${d.id}`) && isMedicineDose(d));
+  };
+  /** "With the 08:30 feed" for a dose listed on its own (its feed is filtered out). */
+  const feedTimeOfDose = (it: RecordItem): string | null => {
+    const f = feedOfDose(it);
+    if (!f) return null;
+    const feed = items.find((x) => x.key === f.key);
+    if (!feed || (feed.kind !== 'routine' && feed.kind !== 'meal')) return 'With a feed';
+    const t = feed.kind === 'routine' ? normalizeRoutineTimeHHMM(feed.row.time) : hhmm(feed.row.time);
+    return t ? `With the ${t} ${feed.kind === 'meal' ? 'meal' : 'feed'}` : 'With a feed';
+  };
   const visible = expanded ? shown : shown.slice(0, foldedLimit);
   const canExpand = shown.length > foldedLimit;
 
@@ -357,6 +387,33 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     );
   };
 
+  /** Medicine given with this feed, one line each; tapping a line edits that dose. */
+  const renderDoses = (it: RecordItem) => {
+    const doses = dosesUnder(it);
+    if (doses.length === 0) return null;
+    const feedTime = it.kind === 'routine' ? normalizeRoutineTimeHHMM(it.row.time) : hhmm(it.row.time);
+    return (
+      <span className="flex flex-col items-start gap-0.5 mt-0.5" aria-label="Medicine with this feed">
+        {doses.map((d) => {
+          const t = hhmm(d.time);
+          return (
+            <button
+              key={d.id}
+              type="button"
+              onClick={() => askEdit({ kind: 'medicine', record: d })}
+              className="max-w-full inline-flex items-center gap-1.5 min-h-8 -my-0.5 px-2 rounded-lg bg-rose-50 dark:bg-rose-950/30 text-[0.6875rem] font-semibold text-rose-800 dark:text-rose-200 text-left hover:bg-rose-100 dark:hover:bg-rose-900/40 cursor-pointer"
+              title="Edit this dose"
+            >
+              <Pill className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span className="break-words">{doseLine(d)}</span>
+              {t && t !== feedTime && <span className="font-mono font-normal whitespace-nowrap text-rose-700/80 dark:text-rose-300/80">at {t}</span>}
+            </button>
+          );
+        })}
+      </span>
+    );
+  };
+
   const describe = (it: RecordItem): { kind: DataKind; title: string; detail: string; firstTime?: boolean } => {
     if (it.kind === 'sleep') {
       return {
@@ -377,7 +434,9 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
       return {
         kind: 'medicine',
         title: it.row.medicine || 'Medicine',
-        detail: [Number.isFinite(hours) && hours > 0 ? `Every ${hours} h` : null, it.row.name].filter(Boolean).join(' · '),
+        detail: [feedTimeOfDose(it), Number.isFinite(hours) && hours > 0 ? `Every ${hours} h` : null, it.row.name]
+          .filter(Boolean)
+          .join(' · '),
       };
     }
     if (it.kind === 'meal') {
@@ -502,6 +561,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
                             </span>
                           )}
                           {renderExtras(it)}
+                          {renderDoses(it)}
                         </div>
                         <div className="flex items-center shrink-0 -mr-1.5">
                           <button
