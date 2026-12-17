@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { confirmDelete } from './deleteConfirm';
 
 /**
  * Delete with Undo instead of "Are you sure?" (round 3 review, P1). The row disappears at once;
@@ -25,8 +26,22 @@ function finish(key: string) {
   emit();
 }
 
-/** Hides `key` now and runs `run` after the undo window. A second call for the same key is ignored. */
+/**
+ * Hides `key` now and runs `run` after the undo window. A second call for the same key is ignored.
+ * A real delete (no `verb`) first asks for confirmation (owner, Dec 17 2026); Undo still works after.
+ */
 export function deleteWithUndo(key: string, label: string, run: () => void, verb?: string) {
+  if (timers.has(key)) return;
+  if (!verb) {
+    void confirmDelete(label).then((ok) => {
+      if (ok) scheduleWithUndo(key, label, run);
+    });
+    return;
+  }
+  scheduleWithUndo(key, label, run, verb);
+}
+
+function scheduleWithUndo(key: string, label: string, run: () => void, verb?: string) {
   if (timers.has(key)) return;
   const id = window.setTimeout(() => {
     const t = timers.get(key);

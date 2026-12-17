@@ -25,6 +25,7 @@ import type { GeminiChatFocus } from './utils/geminiContextBuilder';
 import { NursingTimerPill } from './components/common/NursingTimerPill';
 import { SleepTimerPill } from './components/common/SleepTimerPill';
 import { UndoToast } from './components/common/UndoToast';
+import { DeleteConfirmModal } from './components/modals/DeleteConfirmModal';
 import type { SettingsSubTab } from './components/views/SettingsAndProfilesView';
 import { LogMeasurementModal } from './components/modals/LogMeasurementModal';
 import { ProfileModal } from './components/modals/ProfileModal';
@@ -391,6 +392,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
         {activeTab !== 'breastfeeding' && <NursingTimerPill onOpen={() => navigateToTab('breastfeeding')} />}
         {activeTab !== 'routine' && <SleepTimerPill onNavigate={navigateToTab} />}
         <UndoToast />
+        <DeleteConfirmModal />
 
         {activeTab === 'stages-milestones' && (
           <ErrorBoundary key="stages-milestones" area="Stages">

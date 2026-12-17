@@ -16,6 +16,7 @@ import { SourceLinks } from './StageGuidanceCard';
 import type { ChildProfile, MilestoneCategory, MilestoneItem } from '../../types';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
 import { CardDetailPopupModal } from '../modals/CardDetailPopupModal';
+import { withDeleteConfirm } from '../../lib/deleteConfirm';
 
 interface MilestonesViewProps {
   bracketMonths: number;
@@ -53,7 +54,6 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
   const [flagsOpen, setFlagsOpen] = useState(false);
   const [sgOpen, setSgOpen] = useState(false);
   const [guideItem, setGuideItem] = useState<MilestoneItem | null>(null);
-  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   /** Last database error from a tick, untick or delete on this page. */
   const [saveError, setSaveError] = useState<string | null>(null);
   const chipRowRef = useRef<HTMLDivElement | null>(null);
@@ -92,7 +92,6 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
   };
 
   const handleDelete = async (id: string) => {
-    setPendingDeleteId(null);
     setSaveError(null);
     const result = await removeCompletedMilestone(id);
     if (result.error) setSaveError(result.error);
@@ -401,24 +400,14 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
                       <span className="block text-xs text-stone-600 dark:text-stone-300 mt-0.5 break-words">{m.notes}</span>
                     )}
                   </button>
-                  {pendingDeleteId === m.milestoneId ? (
-                    <button
-                      type="button"
-                      onClick={() => void handleDelete(m.milestoneId)}
-                      className="h-8 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[0.6875rem] font-bold shrink-0 cursor-pointer"
-                    >
-                      Confirm
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setPendingDeleteId(m.milestoneId)}
-                      aria-label={`Delete ${m.customTitle ?? 'milestone'}`}
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-stone-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => withDeleteConfirm(m.customTitle ?? 'milestone', () => void handleDelete(m.milestoneId))}
+                    aria-label={`Delete ${m.customTitle ?? 'milestone'}`}
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-stone-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
                 {isOpen && (
                   <div className="pb-3">

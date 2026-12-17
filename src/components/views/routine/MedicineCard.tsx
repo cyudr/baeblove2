@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, X, Trash2, Bell, Check, ClipboardList, ChevronDown } from 'lucide-react';
+import { confirmDelete } from '../../../lib/deleteConfirm';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
@@ -127,7 +128,6 @@ export const MedicineCard: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [remindedFor, setRemindedFor] = useState<number[]>([]);
   /** Courses sheet: closed (null), the list ('list'), or straight into a new course ('new'). */
   const [coursesOpen, setCoursesOpen] = useState<null | 'list' | 'new'>(null);
@@ -191,7 +191,6 @@ export const MedicineCard: React.FC = () => {
   const openForm = (next: DoseForm) => {
     setError(null);
     setNotice(null);
-    setConfirmDelete(false);
     setForm(next);
   };
 
@@ -296,10 +295,7 @@ export const MedicineCard: React.FC = () => {
 
   const handleDelete = async () => {
     if (!form || form.editingId === null) return;
-    if (!confirmDelete) {
-      setConfirmDelete(true);
-      return;
-    }
+    if (!(await confirmDelete('medicine dose'))) return;
     const res = await health.remove(form.editingId);
     if (res.error) {
       setError(res.error);
@@ -779,14 +775,10 @@ export const MedicineCard: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleDelete}
-                  className={`min-h-11 px-3 rounded-2xl text-sm font-bold flex items-center gap-1.5 cursor-pointer ${
-                    confirmDelete
-                      ? 'bg-rose-600 text-white'
-                      : 'bg-stone-100 dark:bg-stone-800 text-rose-700 dark:text-rose-300'
-                  }`}
+                  className="min-h-11 px-3 rounded-2xl text-sm font-bold flex items-center gap-1.5 cursor-pointer bg-stone-100 dark:bg-stone-800 text-rose-700 dark:text-rose-300"
                 >
                   <Trash2 className="w-4 h-4" />
-                  {confirmDelete ? 'Tap again to delete' : 'Delete'}
+                  Delete
                 </button>
               )}
               <button

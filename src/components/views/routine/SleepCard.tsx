@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Square, Plus, X, Trash2, Pencil } from 'lucide-react';
+import { confirmDelete } from '../../../lib/deleteConfirm';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
@@ -96,7 +97,6 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
   const [form, setForm] = useState<SleepForm | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [editingStart, setEditingStart] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -170,7 +170,6 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
 
   const openForm = (next: SleepForm) => {
     setError(null);
-    setConfirmDelete(false);
     setForm(next);
   };
 
@@ -266,10 +265,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
 
   const handleDelete = async () => {
     if (!form || form.editingId === null) return;
-    if (!confirmDelete) {
-      setConfirmDelete(true);
-      return;
-    }
+    if (!(await confirmDelete('sleep'))) return;
     const res = await sleep.remove(form.editingId);
     if (res.error) {
       setError(res.error);
@@ -580,14 +576,10 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                 <button
                   type="button"
                   onClick={handleDelete}
-                  className={`min-h-11 px-3 rounded-2xl text-sm font-bold flex items-center gap-1.5 cursor-pointer ${
-                    confirmDelete
-                      ? 'bg-rose-600 text-white'
-                      : 'bg-stone-100 dark:bg-stone-800 text-rose-700 dark:text-rose-300'
-                  }`}
+                  className="min-h-11 px-3 rounded-2xl text-sm font-bold flex items-center gap-1.5 cursor-pointer bg-stone-100 dark:bg-stone-800 text-rose-700 dark:text-rose-300"
                 >
                   <Trash2 className="w-4 h-4" />
-                  {confirmDelete ? 'Tap again to delete' : 'Delete'}
+                  Delete
                 </button>
               )}
               <button
