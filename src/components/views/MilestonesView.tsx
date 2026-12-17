@@ -13,6 +13,7 @@ import { ACT_EARLY_POINTS, WELL_CHILD_VISITS } from '../../data/stageGuidance';
 import { SG_BOOKLET_SOURCE, SG_DEV_ITEM_ID, SG_VISION_HEARING_QUESTIONS, sgWindowForMonths } from '../../data/sgChildHealthBooklet';
 import { MilestoneRecordEditor } from './MilestoneRecordEditor';
 import { SourceLinks } from './StageGuidanceCard';
+import { FoldCard } from '../common/FoldCard';
 import type { ChildProfile, MilestoneCategory, MilestoneItem } from '../../types';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
 import { CardDetailPopupModal } from '../modals/CardDetailPopupModal';
@@ -24,6 +25,8 @@ interface MilestonesViewProps {
   /** Bracket nearest the baby's age today, marked "Now"; null with no profile. */
   currentBracketMonths: number | null;
   onOpenCustomMilestoneModal: () => void;
+  /** Open the checklist card on arrival (for example from "See all"); cards are folded otherwise. */
+  checklistOpen?: boolean;
 }
 
 const CATEGORY_CHIPS: Array<{ id: 'all' | MilestoneCategory; label: string }> = [
@@ -46,6 +49,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
   onSelectBracket,
   currentBracketMonths,
   onOpenCustomMilestoneModal,
+  checklistOpen = false,
 }) => {
   const { activeProfile, activeCompletedMilestones, toggleMilestone, removeCompletedMilestone, unitSystem } = useApp();
 
@@ -151,17 +155,18 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
       </div>
 
       {/* Checklist */}
-      <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="text-lg font-bold text-stone-900 dark:text-white">{bracket.label} checklist</h3>
-            <p className="text-xs text-stone-500 dark:text-stone-400">{bracket.summary}</p>
-          </div>
-          <span className="font-mono text-xl font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
+      {saveErrorLine}
+      <FoldCard
+        defaultOpen={checklistOpen}
+        title={`${bracket.label} checklist`}
+        summary={bracket.summary}
+        action={
+          <span className="font-mono text-lg font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
             {doneCount}/{official.length}
           </span>
-        </div>
-        {saveErrorLine}
+        }
+      >
+        <p className="text-xs text-stone-500 dark:text-stone-400">{bracket.summary}</p>
 
         <div className="flex flex-wrap gap-1.5">
           {CATEGORY_CHIPS.map((c) => (
@@ -266,12 +271,14 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
           Each item is something most children (75% or more) can do by this age.
         </p>
         {pageUrl && <SourceLinks links={[{ label: `CDC: ${bracket.label} milestones`, url: pageUrl }]} />}
-      </section>
+      </FoldCard>
 
       {/* CDC activities */}
       {activityTips.length > 0 && (
-        <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-2">
-          <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Activities to try at {bracket.label}</h3>
+        <FoldCard
+          title={`Activities to try at ${bracket.label}`}
+          summary={`${activityTips.length} ${activityTips.length === 1 ? 'idea' : 'ideas'} from the CDC`}
+        >
           <ul className="space-y-1.5">
             {activityTips.map((tip) => (
               <li key={tip} className="flex items-start gap-2 text-[0.8125rem] leading-relaxed text-stone-700 dark:text-stone-200">
@@ -281,7 +288,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
             ))}
           </ul>
           {pageUrl && <SourceLinks links={[{ label: 'CDC: what you can do for your child', url: pageUrl }]} />}
-        </section>
+        </FoldCard>
       )}
 
       {/* Singapore Child Health Booklet developmental checklist for the matching screening window */}
@@ -376,10 +383,11 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
 
       {/* Family milestones */}
       {customMilestones.length > 0 && (
-        <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-1">
-          <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white pb-1">
-            Family milestones ({customMilestones.length})
-          </h3>
+        <FoldCard
+          title={`Family milestones (${customMilestones.length})`}
+          summary={customMilestones.map((m) => m.customTitle).filter(Boolean).join(', ')}
+        >
+          <div>
           {customMilestones.map((m, i) => {
             const isOpen = openId === m.milestoneId;
             return (
@@ -417,7 +425,8 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
               </div>
             );
           })}
-        </section>
+          </div>
+        </FoldCard>
       )}
 
       {/* When to talk to your pediatrician (CDC Act Early + AAP screening) */}

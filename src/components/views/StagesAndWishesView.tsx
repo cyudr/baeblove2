@@ -42,6 +42,7 @@ import {
 import type { ChildProfile } from '../../types';
 import { CardDetailPopupModal, type PopupCardType } from '../modals/CardDetailPopupModal';
 import { SourceLinks, StageGuidanceCard } from './StageGuidanceCard';
+import { FoldCard } from '../common/FoldCard';
 import { withDeleteConfirm } from '../../lib/deleteConfirm';
 
 interface StagesAndWishesViewProps {
@@ -353,10 +354,11 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
 
         {/* What helps right now (pregnancy) */}
         {isFetal && (
-        <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 px-4 pt-3 pb-1 shadow-xs">
-          <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white pb-1">
-            {relation === 0 ? 'What helps right now' : `What helps at ${stop.label}`}
-          </h3>
+        <FoldCard
+          title={relation === 0 ? 'What helps right now' : `What helps at ${stop.label}`}
+          summary={focus.map((row) => row.tag).join(', ')}
+        >
+          <div>
           {focus.map((row, i) => {
             const isOpen = openRow === i;
             const hasMore = Boolean(row.desc || row.more || row.popup);
@@ -402,23 +404,17 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
               </div>
             );
           })}
-        </section>
+          </div>
+        </FoldCard>
         )}
 
         <div className="space-y-3">
           {/* Milestones to watch */}
           {bracket && bracketItems.length > 0 && (
-            <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Milestones to watch</h3>
-                  <p className="text-xs text-stone-500 dark:text-stone-400">
-                    CDC {bracket.label} checklist ·{' '}
-                    <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                      {doneCount} of {bracketItems.length}
-                    </span>
-                  </p>
-                </div>
+            <FoldCard
+              title="Milestones to watch"
+              summary={`CDC ${bracket.label} checklist · ${doneCount} of ${bracketItems.length} ticked`}
+              action={
                 <button
                   type="button"
                   onClick={() => onSeeAllMilestones(bracket.months)}
@@ -426,7 +422,14 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
                 >
                   See all
                 </button>
-              </div>
+              }
+            >
+              <p className="text-xs text-stone-500 dark:text-stone-400">
+                CDC {bracket.label} checklist ·{' '}
+                <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                  {doneCount} of {bracketItems.length}
+                </span>
+              </p>
               <div className="h-1.5 rounded-full bg-stone-200 dark:bg-stone-800 overflow-hidden">
                 <div
                   className="h-full bg-emerald-600 rounded-full"
@@ -471,15 +474,20 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
               {milestonePageUrl && (
                 <SourceLinks links={[{ label: `CDC: ${bracket.label} milestones`, url: milestonePageUrl }]} />
               )}
-            </section>
+            </FoldCard>
           )}
 
           {/* Recipes */}
           {showRecipes ? (
-            <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-2.5">
-              <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">
-                {isFetal ? 'Nourishing recipes for you' : 'First foods for this age'}
-              </h3>
+            <FoldCard
+              title={isFetal ? 'Nourishing recipes for you' : 'First foods for this age'}
+              summary={
+                `${recipes.length} ${recipes.length === 1 ? 'recipe' : 'recipes'}` +
+                (!isFetal && recipes.some((r) => recipeTriedOn.has(r.id))
+                  ? ` · ${recipes.filter((r) => recipeTriedOn.has(r.id)).length} tried`
+                  : '')
+              }
+            >
               <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none snap-x">
                 {recipes.map((r) => {
                   const triedOn = isFetal ? undefined : recipeTriedOn.get(r.id);
@@ -521,7 +529,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
                   );
                 })}
               </div>
-            </section>
+            </FoldCard>
           ) : (
             !isFetal && (
               <p className="px-1 text-xs text-stone-500 dark:text-stone-400">
@@ -531,8 +539,16 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
           )}
 
           {/* Wish card */}
-          <section className="rounded-3xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 p-4 space-y-2.5">
-            <p className="text-xs font-bold text-rose-700 dark:text-rose-300">A wish for {stop.label}</p>
+          <FoldCard
+            title={`A wish for ${stop.label}`}
+            titleClassName="text-[0.9375rem] font-bold text-rose-700 dark:text-rose-300"
+            toneClassName="border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30"
+            summary={
+              stageWishes.length === 0
+                ? 'No wish written yet'
+                : `${stageWishes.length} ${stageWishes.length === 1 ? 'wish' : 'wishes'} written`
+            }
+          >
             <p className="text-[1.0625rem] leading-snug font-bold text-stone-900 dark:text-white">{prompt}</p>
             {stageWishes.map((note) => (
               <div key={note.id} className="bg-white dark:bg-stone-900 rounded-2xl p-3 space-y-1">
@@ -565,7 +581,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
               Write a wish
             </button>
             {growthNote && <p className="text-xs font-serif italic text-stone-600 dark:text-stone-400">{growthNote}</p>}
-          </section>
+          </FoldCard>
         </div>
       </div>
 
