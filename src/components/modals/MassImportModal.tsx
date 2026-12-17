@@ -48,6 +48,7 @@ import {
   getLocalTodayDateStr as getTodayStr,
   getLocalNowTimeStr as getCurrentTimeStr,
 } from '../../utils/ageCalculator';
+import { siteAuthHeaders } from '../../lib/siteAuthHeaders';
 
 export type MassImportTable = 'auto' | 'routine' | 'growth';
 type ImportSourceMode = 'tabular' | 'camera' | 'photo' | 'file';
@@ -1411,7 +1412,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
 
       const response = await fetch(APP_CONFIG.ai.geminiEndpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await siteAuthHeaders()) },
         body: JSON.stringify(geminiRequestBody),
       });
 

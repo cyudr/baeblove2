@@ -7,6 +7,7 @@ import {
   getErrorStatus,
   isGeminiLimitError,
 } from './_geminiKeys.ts';
+import { checkSiteAccess } from './_siteAuth.ts';
 
 export const config = {
   api: {
@@ -235,6 +236,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       res.setHeader('Allow', 'POST, OPTIONS');
       sendJson(res, 405, {
         error: 'Method not allowed. Use POST /api/gemini.',
+      });
+      return;
+    }
+
+    // Only people who passed the site password or signed in may spend the Gemini quota.
+    // Open as before when the site has no gate.
+    const access = await checkSiteAccess(req);
+    if (!access.ok) {
+      sendJson(res, 401, {
+        error: 'Please reload the app and enter the site password again to use Gemini.',
       });
       return;
     }
