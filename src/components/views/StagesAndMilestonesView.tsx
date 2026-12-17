@@ -189,6 +189,21 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
     return groups;
   }, [journal, journalFilter]);
 
+  // A wish or note added from this page opens its stage card, so the new entry is in view.
+  const journalBeforeAdd = useRef<Set<string> | null>(null);
+  const [addedTo, setAddedTo] = useState<{ label: string; n: number } | null>(null);
+  const rememberJournalBeforeAdd = () => {
+    journalBeforeAdd.current = new Set(journal.map((e) => e.key));
+  };
+  useEffect(() => {
+    const before = journalBeforeAdd.current;
+    if (!before) return;
+    const added = journal.find((e) => !before.has(e.key));
+    if (!added) return;
+    journalBeforeAdd.current = null;
+    setAddedTo((prev) => ({ label: added.stageLabel, n: (prev?.n ?? 0) + 1 }));
+  }, [journal]);
+
   const groupTitle = (label: string): string => {
     const s = stops.find((x) => x.label === label);
     return s ? `${label} · ${stopTitle(s)}` : label;
@@ -216,6 +231,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
   const [pendingAuthNote, setPendingAuthNote] = useState<NoteRecord | null>(null);
 
   const openNewNote = () => {
+    rememberJournalBeforeAdd();
     setEditingNoteId(null);
     // Keep the last name typed this session; quick fill is Mum/Dad only.
     setNoteBody('');
@@ -305,6 +321,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
               aria-selected={subTab === t.id}
               onClick={() => {
                 setOpenChecklistOnArrive(false);
+                setAddedTo(null);
                 setSubTab(t.id);
               }}
               className={`h-10 rounded-xl text-sm font-bold transition-colors cursor-pointer truncate px-1 ${
@@ -456,7 +473,10 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => onOpenLoveNoteModal(currentIdx >= 0 ? stops[currentIdx].label : stop.label)}
+              onClick={() => {
+                rememberJournalBeforeAdd();
+                onOpenLoveNoteModal(currentIdx >= 0 ? stops[currentIdx].label : stop.label);
+              }}
               disabled={!activeProfile}
               className="h-14 rounded-2xl bg-rose-700 hover:bg-rose-800 disabled:opacity-50 text-white text-[0.9375rem] font-bold flex items-center justify-center gap-2 cursor-pointer"
             >
@@ -502,7 +522,12 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
             </div>
           ) : (
             journalGroups.map((g) => (
-              <FoldCard key={g.label} title={groupTitle(g.label)} summary={groupSummary(g.entries)}>
+              <FoldCard
+                key={g.label}
+                title={groupTitle(g.label)}
+                summary={groupSummary(g.entries)}
+                openSignal={addedTo?.label === g.label ? addedTo.n : 0}
+              >
                 {g.entries.map((e) => {
                   const isWish = e.kind === 'wish';
                   const isMilestone = e.kind === 'milestone';
