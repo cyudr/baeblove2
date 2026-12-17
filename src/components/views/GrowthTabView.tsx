@@ -1424,7 +1424,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                           <button
                             type="button"
                             onClick={() => requestEditGrowth(row)}
-                            className="p-2 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                             title="Edit growth entry"
                             aria-label={`Edit growth entry ${recordDateStr}`}
                           >
@@ -1445,7 +1445,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setPendingDeleteId(row.id)}
-                              className="p-2 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                              className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                               title="Delete growth entry"
                               aria-label={`Delete growth entry ${recordDateStr}`}
                             >
@@ -1488,7 +1488,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                           <button
                             type="button"
                             onClick={() => requestEditCareRecord({ kind: 'immunisation', record: vaccine })}
-                            className="p-2 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                             title={`Edit ${what}`}
                             aria-label={`Edit ${what} ${title} ${formatDayLabel(date)}`}
                           >
@@ -1509,7 +1509,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setPendingClinicalDeleteKey(item.key)}
-                              className="p-2 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                              className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                               title={`Delete ${what}`}
                               aria-label={`Delete ${what} ${title} ${formatDayLabel(date)}`}
                             >
@@ -1552,7 +1552,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                           <button
                             type="button"
                             onClick={() => requestEditBabyMeasurement(m)}
-                            className="p-2 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                             title="Edit pediatric checkup"
                             aria-label={`Edit pediatric checkup ${m.date}`}
                           >
@@ -1574,7 +1574,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setPendingClinicalDeleteKey(deleteKey)}
-                            className="p-2 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                             title="Delete pediatric checkup"
                             aria-label={`Delete pediatric checkup ${m.date}`}
                           >
@@ -1745,7 +1745,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => requestEditBabyMeasurement(m)}
-                                  className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                                  className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                                   title="Confirm to edit measurement"
                                 >
                                   <Pencil className="w-3.5 h-3.5" />
@@ -1766,7 +1766,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setPendingClinicalDeleteKey(deleteKey)}
-                                  className="p-1.5 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                  className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                                   title="Delete pediatric checkup"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -1853,7 +1853,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => requestEditFetalMeasurement(m)}
-                                className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                                className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                                 title="Confirm to edit ultrasound record"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
@@ -1874,7 +1874,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setPendingClinicalDeleteKey(deleteKey)}
-                                className="p-1.5 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                                 title="Delete ultrasound scan"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -2030,7 +2030,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                           <button
                             type="button"
                             onClick={() => requestEditGrowth(row)}
-                            className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                             title="Confirm to edit growth entry"
                           >
                             <Pencil className="w-3.5 h-3.5" />
@@ -2050,7 +2050,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setPendingDeleteId(row.id)}
-                              className="p-1.5 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                              className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                               title="Delete growth entry"
                             >
                               <Trash2 className="w-3.5 h-3.5" />

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { APP_CONFIG } from '../../appConfig';
 import type { SongRecord } from '../../types';
@@ -51,7 +51,7 @@ export const SongListSettingsTab: React.FC = () => {
     currentSong,
     isSongPlaying,
     songPlayerStatus,
-    sleepTimerRemainingSec,
+    sleepTimerEndsAtMs,
     showSongEmbedPreview,
     setShowSongEmbedPreview,
     selectSong,
@@ -60,6 +60,19 @@ export const SongListSettingsTab: React.FC = () => {
     playNextSong,
     playPreviousSong,
   } = useApp();
+
+  // The countdown ticks here only, while this screen is open.
+  const [sleepTimerRemainingSec, setSleepTimerRemainingSec] = useState<number | null>(null);
+  useEffect(() => {
+    if (sleepTimerEndsAtMs === null) {
+      setSleepTimerRemainingSec(null);
+      return;
+    }
+    const tick = () => setSleepTimerRemainingSec(Math.max(0, Math.ceil((sleepTimerEndsAtMs - Date.now()) / 1000)));
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [sleepTimerEndsAtMs]);
 
   const defaultSongVolume = APP_CONFIG.songs.defaultPlayerSettings.volume;
   const [editingSongId, setEditingSongId] = useState<number | null>(null);

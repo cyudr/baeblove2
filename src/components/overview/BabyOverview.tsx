@@ -11,6 +11,7 @@ import { OverviewToday } from './OverviewToday';
 import { timelineDotScale } from '../../utils/timelineScale';
 import { useElementWidth } from '../../hooks/useElementWidth';
 import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
+import { isNextDueStale, nothingSinceLabel } from '../../utils/nextDue';
 
 /**
  * Baby Overview ("Today at a glance").
@@ -309,7 +310,8 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
     return p.weightPoints.filter((pt) => pt.utcMs >= cutoff);
   })();
 
-  const nextFeedStatus = !p.nextFeed
+  const nextFeedStale = isNextDueStale(p.nextFeed?.recommendedTimestampMs);
+  const nextFeedStatus = !p.nextFeed || nextFeedStale
     ? null
     : p.nextFeed.isDue
       ? 'due now'
@@ -359,7 +361,13 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           type="button"
           onClick={() => startQuickLog('feed', p.onNavigateTab)}
           className="w-full min-w-0 rounded-2xl bg-white/10 hover:bg-white/15 transition-colors p-3.5 flex items-center gap-3 text-left cursor-pointer"
-          aria-label={p.nextFeed && nextFeedStatus ? `Next feed ${nextFeedStatus}. Log a feed` : 'Log a feed'}
+          aria-label={
+            p.nextFeed && nextFeedStatus
+              ? `Next feed ${nextFeedStatus}. Log a feed`
+              : p.nextFeed && nextFeedStale
+                ? `${nothingSinceLabel('feed', p.nextFeed.lastFeedDate, p.nextFeed.lastFeedTime)}. Log a feed`
+                : 'Log a feed'
+          }
         >
           <Timer className="w-5 h-5 text-emerald-300 shrink-0" aria-hidden="true" />
           {p.nextFeed && nextFeedStatus ? (
@@ -370,6 +378,13 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                 around {p.nextFeed.recommendedTime}
                 {p.nextFeed.recommendedMl ? ` · ${p.nextFeed.recommendedMl} mL` : ''}
               </div>
+            </div>
+          ) : p.nextFeed && nextFeedStale ? (
+            <div className="min-w-0">
+              <div className="text-sm font-bold">
+                {nothingSinceLabel('feed', p.nextFeed.lastFeedDate, p.nextFeed.lastFeedTime)}
+              </div>
+              <div className="text-xs text-emerald-200">Tap to log a feed</div>
             </div>
           ) : (
             <div className="text-sm text-emerald-100">Log a feed to see when the next one is due</div>

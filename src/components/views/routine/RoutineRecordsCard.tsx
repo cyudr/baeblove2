@@ -507,7 +507,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
                           <button
                             type="button"
                             onClick={openEdit}
-                            className="p-2 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                             title="Edit entry"
                             aria-label={editLabel}
                           >
@@ -517,7 +517,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
                             <button
                               type="button"
                               onClick={() => remove(it, `${d.title.toLowerCase()} ${time}`)}
-                              className="p-2 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                              className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                               title="Delete entry"
                               aria-label={`Delete ${style.label.toLowerCase()} entry ${formatDayLabel(it.date, today)} ${time}`}
                             >
