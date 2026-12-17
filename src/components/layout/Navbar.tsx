@@ -326,7 +326,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                               setProfileToDelete(p);
                             }}
                             className="p-1 rounded-lg text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors cursor-pointer"
-                            title={`Delete profile: ${p.name}`}
+                            title={`Archive profile: ${p.name}`}
+                            aria-label={`Archive profile: ${p.name}`}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

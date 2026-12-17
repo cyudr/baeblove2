@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ChildProfile, ProfileType, Gender } from '../../types';
-import { X, Baby, HeartPulse, Sparkles, Trash2, History } from 'lucide-react';
+import { X, Baby, HeartPulse, Sparkles, Trash2, History,
+  Archive,
+} from 'lucide-react';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { DeleteProfileModal } from './DeleteProfileModal';
 import { GraduateFetalModal } from './GraduateFetalModal';
@@ -424,10 +426,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 <div className="p-3 rounded-2xl border border-rose-200/80 dark:border-rose-950/60 bg-rose-50/40 dark:bg-rose-950/20 flex items-center justify-between">
                   <div>
                     <div className="text-xs font-bold text-rose-800 dark:text-rose-400">
-                      Delete Profile
+                      Archive profile
                     </div>
                     <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                      Requires security password verification
+                      Hides the profile. Nothing is deleted; restore it in Settings.
                     </div>
                   </div>
                   <button
@@ -435,8 +437,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     onClick={() => setIsDeleteModalOpen(true)}
                     className="px-3 py-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:text-white hover:bg-rose-600 dark:hover:bg-rose-600 border border-rose-300 dark:border-rose-800 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Delete</span>
+                    <Archive className="w-3.5 h-3.5" />
+                    <span>Archive</span>
                   </button>
                 </div>
               </div>
