@@ -20,19 +20,11 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
-  // Pages: always try the network first so a new version shows at once; fall back offline.
+  // Pages: try the network first so a new version shows at once. On a weak signal the saved
+  // copy opens after a short wait instead of a long blank screen; without a connection it
+  // opens straight away.
   if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(SHELL).then((c) => c.put('/', copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match('/').then((hit) => hit || Response.error()))
-    );
+    event.respondWith(openPage(req, event));
     return;
   }
 
@@ -56,6 +48,45 @@ self.addEventListener('fetch', (event) => {
     )
   );
 });
+
+const PAGE_WAIT_MS = 4000;
+const OLD_FILE_DAYS = 14;
+
+async function openPage(req, event) {
+  const saved = await caches.match('/');
+  const fresh = fetch(req).then((res) => {
+    if (res.ok) {
+      const copy = res.clone();
+      event.waitUntil(
+        caches
+          .open(SHELL)
+          .then((c) => c.put('/', copy.clone()).then(() => copy.text()))
+          .then((html) => removeOldFiles(html))
+          .catch(() => undefined)
+      );
+    }
+    return res;
+  });
+  if (!saved) return fresh.catch(() => Response.error());
+  if (self.navigator && self.navigator.onLine === false) return saved;
+  const slow = new Promise((resolve) => setTimeout(() => resolve(saved), PAGE_WAIT_MS));
+  return Promise.race([fresh.catch(() => saved), slow]);
+}
+
+// Every update adds new built files. Drop the ones the current page no longer uses once they
+// are a couple of weeks old, so the saved copy on the phone does not grow without end.
+async function removeOldFiles(html) {
+  const cache = await caches.open(SHELL);
+  const cutoff = Date.now() - OLD_FILE_DAYS * 86400000;
+  for (const request of await cache.keys()) {
+    const path = new URL(request.url).pathname;
+    if (!path.startsWith('/assets/') || !/\.(?:js|css)$/.test(path)) continue;
+    if (html.includes(path)) continue;
+    const res = await cache.match(request);
+    const savedAt = Date.parse((res && res.headers.get('date')) || '');
+    if (Number.isFinite(savedAt) && savedAt < cutoff) await cache.delete(request);
+  }
+}
 
 // Reminders sent by the server (api/push-run.ts) while the app is closed.
 self.addEventListener('push', (event) => {

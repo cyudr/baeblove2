@@ -385,7 +385,8 @@ interface AppContextType {
   songPlayRequestTick: number;
   songPlayerStatus: string | null;
   setSongPlayerStatus: React.Dispatch<React.SetStateAction<string | null>>;
-  sleepTimerRemainingSec: number | null;
+  /** When the lullaby sleep timer will pause playback (epoch ms), or null when it is not running. */
+  sleepTimerEndsAtMs: number | null;
   showSongEmbedPreview: boolean;
   setShowSongEmbedPreview: React.Dispatch<React.SetStateAction<boolean>>;
   selectSong: (songId: number | null, autoPlay?: boolean) => void;
@@ -847,7 +848,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
   const [songPlayRequestTick, setSongPlayRequestTick] = useState<number>(0);
   const [songPlayerStatus, setSongPlayerStatus] = useState<string | null>(null);
-  const [sleepTimerRemainingSec, setSleepTimerRemainingSec] = useState<number | null>(null);
+  const [sleepTimerEndsAtMs, setSleepTimerEndsAtMs] = useState<number | null>(null);
   const [showSongEmbedPreview, setShowSongEmbedPreview] = useState<boolean>(false);
   const [isEntriesLoading, setIsEntriesLoading] = useState<boolean>(true);
   const [isCareTablesLoading, setIsCareTablesLoading] = useState<boolean>(false);
@@ -1021,24 +1022,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       void upsertEntry(toSettingRow('song_player_settings', next));
       return next;
     });
-    setSleepTimerRemainingSec(null);
+    setSleepTimerEndsAtMs(null);
   }, []);
 
-  // Sleep timer countdown for lullaby / music playback
+  // Sleep timer for lullaby / music playback. Only the end time lives here: the screen that
+  // shows the countdown ticks on its own, so the rest of the app is not redrawn every second.
   useEffect(() => {
     if (!isSongPlaying || songPlayerSettings.sleepTimerMin <= 0) {
-      setSleepTimerRemainingSec(null);
+      setSleepTimerEndsAtMs(null);
       return;
     }
 
     const endTime = Date.now() + songPlayerSettings.sleepTimerMin * 60_000;
-    setSleepTimerRemainingSec(songPlayerSettings.sleepTimerMin * 60);
+    setSleepTimerEndsAtMs(endTime);
 
+    // Checked every second against the clock (a single long timeout can fire late on phones).
     const intervalId = window.setInterval(() => {
-      const remSec = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
-      setSleepTimerRemainingSec(remSec);
-      if (remSec <= 0) {
+      if (Date.now() >= endTime) {
         window.clearInterval(intervalId);
+        setSleepTimerEndsAtMs(null);
         setIsSongPlaying(false);
         setSongPlayerStatus('Sleep timer ended — playback paused.');
       }
@@ -1999,7 +2001,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     songPausedByAlarmRef.current = false;
     isSongPlayingRef.current = false;
     setIsSongPlaying(false);
-    setSleepTimerRemainingSec(null);
+    setSleepTimerEndsAtMs(null);
     songPlaybackControllerRef.current?.pause();
   }, []);
 
@@ -3920,7 +3922,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         songPlayRequestTick,
         songPlayerStatus,
         setSongPlayerStatus,
-        sleepTimerRemainingSec,
+        sleepTimerEndsAtMs,
         showSongEmbedPreview,
         setShowSongEmbedPreview,
         selectSong,
