@@ -19,6 +19,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   BookOpen,
   ShieldCheck,
   Baby,
@@ -68,6 +69,10 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
   }, [activeProfile?.id, currentWeek]);
 
   // Kick Counter State
+  /** Cards open folded; the kick counter also shows while a count is running. */
+  const [weekCardOpen, setWeekCardOpen] = useState(false);
+  const [chartCardOpen, setChartCardOpen] = useState(false);
+  const [kickCardOpen, setKickCardOpen] = useState(false);
   const [isCounting, setIsCounting] = useState(false);
   const [kickCount, setKickCount] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -148,6 +153,8 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
   const weekData: FetalWeekMilestone =
     FETAL_WEEK_DATA.find((w) => w.week === selectedWeek) ||
     FETAL_WEEK_DATA[FETAL_WEEK_DATA.length - 1];
+
+  const kickOpen = kickCardOpen || isCounting || kickCount > 0;
 
   const daysUntilDue = Math.max(0, APP_CONFIG.clinical.fetal.standardGestationDays - ga.totalDays);
 
@@ -241,15 +248,31 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
 
       {/* Week-by-Week Interactive Navigator */}
       <div className="bg-white dark:bg-stone-900 rounded-2xl md:rounded-3xl border border-stone-200 dark:border-stone-800 p-5 md:p-6 shadow-xs transition-colors">
-        <div className="flex items-center justify-between pb-4 border-b border-stone-100 dark:border-stone-800">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-            <h3 className="text-base font-bold text-stone-900 dark:text-white">
-              Week-by-Week Fetal Growth & Size Comparison
-            </h3>
-          </div>
+        <div className={`flex items-center justify-between gap-2 ${weekCardOpen ? 'pb-4 border-b border-stone-100 dark:border-stone-800' : ''}`}>
+          <button
+            type="button"
+            onClick={() => setWeekCardOpen((v) => !v)}
+            aria-expanded={weekCardOpen}
+            data-fold-card={weekCardOpen ? 'open' : 'folded'}
+            className="min-w-0 flex-1 min-h-11 flex items-center gap-2 text-left cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span className="min-w-0 flex-1">
+              <h3 className="text-base font-bold text-stone-900 dark:text-white">
+                Week-by-Week Fetal Growth & Size Comparison
+              </h3>
+              {!weekCardOpen && (
+                <span className="block text-xs text-stone-500 dark:text-stone-400 truncate">
+                  Week {selectedWeek}
+                  {weekData.fruitComparison ? ` · about the size of ${weekData.fruitComparison.toLowerCase()}` : ''}
+                </span>
+              )}
+            </span>
+            <ChevronDown className={`w-4 h-4 shrink-0 text-stone-400 transition-transform duration-200 ${weekCardOpen ? 'rotate-180' : ''}`} />
+          </button>
 
           {/* Quick prev / next buttons */}
+          {weekCardOpen && (
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => {
@@ -273,8 +296,11 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
+          )}
         </div>
 
+        {weekCardOpen && (
+        <>
         {/* Week Select Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto py-3 scrollbar-none border-b border-stone-100 dark:border-stone-800">
           {FETAL_WEEK_DATA.map((w) => {
@@ -444,29 +470,64 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
             </div>
           );
         })()}
+        </>
+        )}
       </div>
 
       {/* Ultrasound Biometrics Chart */}
+      <button
+        type="button"
+        onClick={() => setChartCardOpen((v) => !v)}
+        aria-expanded={chartCardOpen}
+        data-fold-card={chartCardOpen ? 'open' : 'folded'}
+        className="w-full min-h-14 px-5 md:px-6 py-2 bg-white dark:bg-stone-900 rounded-2xl md:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs flex items-center justify-between gap-2 text-left cursor-pointer"
+      >
+        <span className="min-w-0">
+          <span className="block text-base font-bold text-stone-900 dark:text-white">Ultrasound measurements chart</span>
+          <span className="block text-xs text-stone-500 dark:text-stone-400 truncate">
+            {activeFetalMeasurements.length === 0
+              ? 'No scan logged yet'
+              : `${activeFetalMeasurements.length} ${activeFetalMeasurements.length === 1 ? 'scan' : 'scans'} logged`}
+          </span>
+        </span>
+        <ChevronDown className={`w-4 h-4 shrink-0 text-stone-400 transition-transform duration-200 ${chartCardOpen ? 'rotate-180' : ''}`} />
+      </button>
+      {chartCardOpen && (
       <FetalBiometricsChart
         profile={activeProfile}
         measurements={activeFetalMeasurements}
         unitSystem={unitSystem}
       />
+      )}
 
       {/* Fetal Kick Counter Section */}
       <div className="bg-white dark:bg-stone-900 rounded-2xl md:rounded-3xl border border-stone-200 dark:border-stone-800 p-5 md:p-6 shadow-xs transition-colors">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-stone-100 dark:border-stone-800">
-          <div>
-            <div className="flex items-center gap-2">
-              <HeartPulse className="w-4 h-4 text-rose-600 dark:text-rose-400" />
-              <h3 className="text-base font-bold text-stone-900 dark:text-white">Fetal Kick Counter</h3>
-            </div>
-            <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-              Standard ACOG protocol: Track how long it takes to feel 10 distinct baby kicks or rolls.
-            </p>
-          </div>
+        <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${kickOpen ? 'pb-4 border-b border-stone-100 dark:border-stone-800' : ''}`}>
+          <button
+            type="button"
+            onClick={() => setKickCardOpen((v) => !v)}
+            aria-expanded={kickOpen}
+            data-fold-card={kickOpen ? 'open' : 'folded'}
+            className="min-w-0 flex-1 min-h-11 flex items-center justify-between gap-2 text-left cursor-pointer"
+          >
+            <span className="min-w-0">
+              <span className="flex items-center gap-2">
+                <HeartPulse className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+                <h3 className="text-base font-bold text-stone-900 dark:text-white">Fetal Kick Counter</h3>
+              </span>
+              <span className={`block text-xs text-stone-500 dark:text-stone-400 mt-0.5 ${kickOpen ? '' : 'truncate'}`}>
+                {kickOpen
+                  ? 'Standard ACOG protocol: Track how long it takes to feel 10 distinct baby kicks or rolls.'
+                  : activeKickSessions.length === 0
+                    ? 'No session saved yet'
+                    : `${activeKickSessions.length} ${activeKickSessions.length === 1 ? 'session' : 'sessions'} saved`}
+              </span>
+            </span>
+            <ChevronDown className={`w-4 h-4 shrink-0 text-stone-400 transition-transform duration-200 ${kickOpen ? 'rotate-180' : ''}`} />
+          </button>
 
           {/* Timer Display */}
+          {kickOpen && (
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5 font-mono text-sm font-semibold bg-stone-100 dark:bg-stone-800 px-3 py-1.5 rounded-lg text-stone-800 dark:text-stone-200">
               <Timer className="w-4 h-4 text-stone-500 dark:text-stone-400" />
@@ -499,8 +560,11 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
               <RotateCcw className="w-4 h-4" />
             </button>
           </div>
+          )}
         </div>
 
+        {kickOpen && (
+        <>
         {/* Kick Tap Hero Button */}
         <div className="py-6 flex flex-col items-center justify-center">
           <button
@@ -564,6 +628,8 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
               </table>
             </div>
           </div>
+        )}
+        </>
         )}
       </div>
 
