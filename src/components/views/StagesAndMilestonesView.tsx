@@ -12,6 +12,7 @@ import { photoKey, removePhoto, useProfilePhotos } from '../../lib/photoClient';
 import { FetalHubView } from './FetalHubView';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { CaregiverChips } from '../common/CaregiverChips';
+import { FoldCard } from '../common/FoldCard';
 import type { NoteRecord } from '../../types';
 import {
   formatProfileAge,
@@ -191,6 +192,17 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
   const groupTitle = (label: string): string => {
     const s = stops.find((x) => x.label === label);
     return s ? `${label} · ${stopTitle(s)}` : label;
+  };
+
+  /** Folded line of a Journal stage card, for example "2 wishes, 1 note". */
+  const groupSummary = (entries: JournalEntry[]): string => {
+    const count = (kind: JournalEntry['kind'], one: string, many: string) => {
+      const n = entries.filter((e) => e.kind === kind).length;
+      return n === 0 ? null : `${n} ${n === 1 ? one : many}`;
+    };
+    return [count('wish', 'wish', 'wishes'), count('note', 'note', 'notes'), count('milestone', 'milestone', 'milestones')]
+      .filter(Boolean)
+      .join(', ');
   };
 
   // ---- Note sheet ---------------------------------------------------------
@@ -490,15 +502,14 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
             </div>
           ) : (
             journalGroups.map((g) => (
-              <section key={g.label} className="space-y-2">
-                <h3 className="px-1 text-[0.8125rem] font-bold text-stone-700 dark:text-stone-300">{groupTitle(g.label)}</h3>
+              <FoldCard key={g.label} title={groupTitle(g.label)} summary={groupSummary(g.entries)}>
                 {g.entries.map((e) => {
                   const isWish = e.kind === 'wish';
                   const isMilestone = e.kind === 'milestone';
                   return (
                     <div
                       key={e.key}
-                      className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 px-3.5 py-3 space-y-1.5 shadow-xs"
+                      className="bg-stone-50 dark:bg-stone-800/50 rounded-2xl border border-stone-200 dark:border-stone-800 px-3.5 py-3 space-y-1.5"
                     >
                       <div className="flex items-center gap-2">
                         <span
@@ -563,7 +574,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
                     </div>
                   );
                 })}
-              </section>
+              </FoldCard>
             ))
           )}
         </div>
