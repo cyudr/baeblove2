@@ -2,7 +2,7 @@ import { APP_CONFIG } from '../appConfig';
 import { getCookie, setCookie, deleteCookie } from './cookieUtils';
 
 declare const __BAEPASS_KEY__: string | undefined;
-declare const __BAE_KEYS__: Record<string, string> | undefined;
+declare const __BAE_HAS_KEYS__: boolean | undefined;
 
 export const AUTH_COOKIE_NAME = APP_CONFIG.auth.cookieName;
 
@@ -31,70 +31,106 @@ export function isPasswordProtectionEnabled(): boolean {
   return normalized === '1' || normalized === 'true';
 }
 
-function stripWrappingQuotes(value: string): string {
-  return value.trim().replace(/^['"]+|['"]+$/g, '').trim();
+/**
+ * True when the deployment has a site password (a variable starting with "bae_Key").
+ * Only this yes/no is built into the app; the password itself stays on the server and is
+ * checked by /api/login.
+ */
+export function hasSitePassword(): boolean {
+  return typeof __BAE_HAS_KEYS__ !== 'undefined' && __BAE_HAS_KEYS__ === true;
 }
 
-/**
- * Collects all configured valid passwords from environment variables starting with "bae_Key".
- */
-export function getConfiguredPasswords(): string[] {
-  const passwords: string[] = [];
+/* ---------- token from /api/login ---------- */
 
-  // Check __BAE_KEYS__ injected by vite.config.ts (collects bae_Key* and VITE_bae_Key*).
-  // Do NOT iterate import.meta.env here: that would leak every VITE_* secret into the bundle.
-  if (typeof __BAE_KEYS__ === 'object' && __BAE_KEYS__ !== null) {
-    for (const [key, val] of Object.entries(__BAE_KEYS__)) {
-      if ((key.startsWith('bae_Key') || key.startsWith('VITE_bae_Key')) && typeof val === 'string') {
-        const cleaned = stripWrappingQuotes(val);
-        if (cleaned.length > 0) passwords.push(cleaned);
-      }
-    }
+const TOKEN_KEY = APP_CONFIG.auth.siteTokenStorageKey;
+
+interface StoredSiteToken {
+  token: string;
+  expiresAt: number;
+}
+
+function readStoredToken(): StoredSiteToken | null {
+  try {
+    const raw = window.localStorage.getItem(TOKEN_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Partial<StoredSiteToken>) : null;
+    if (!parsed || typeof parsed.token !== 'string' || typeof parsed.expiresAt !== 'number') return null;
+    if (parsed.expiresAt < Date.now()) return null;
+    return { token: parsed.token, expiresAt: parsed.expiresAt };
+  } catch {
+    return null;
   }
+}
 
-  return Array.from(new Set(passwords));
+/** The token that proves the site password was entered on this device, if there is a live one. */
+export function getSiteToken(): string | null {
+  return readStoredToken()?.token ?? null;
+}
+
+function storeToken(token: string, expiresAt: number): void {
+  try {
+    window.localStorage.setItem(TOKEN_KEY, JSON.stringify({ token, expiresAt }));
+  } catch {
+    // Storage blocked: the app still opens for this visit; photos and push ask the server without it.
+  }
+}
+
+function clearToken(): void {
+  try {
+    window.localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export interface PasswordCheck {
+  isValid: boolean;
+  error?: string;
 }
 
 /**
- * Validates a user's entered password against configured bae_Key* variables.
+ * Asks the server whether `attempt` is the site password. On success the returned token is
+ * kept on this device (used for photos and push reminders).
  */
-export function validatePassword(attempt: string): boolean {
+export async function verifySitePassword(attempt: string): Promise<PasswordCheck> {
   const clean = attempt.trim();
-  if (!clean) return false;
-
-  const validPasswords = getConfiguredPasswords();
-
-  // If password protection is enabled but no password was configured in env, allow fallback or notify
-  if (validPasswords.length === 0) {
-    console.warn(
-      'baepass_Key is enabled (1), but no environment variables starting with "bae_Key" were found.'
-    );
-    return false;
+  if (!clean) return { isValid: false, error: 'Please enter the password.' };
+  let res: Response;
+  try {
+    res = await fetch(APP_CONFIG.auth.loginEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: clean }),
+    });
+  } catch {
+    return { isValid: false, error: 'Could not reach the server to check the password. Check the connection and try again.' };
   }
+  const data = (await res.json().catch(() => null)) as { ok?: boolean; token?: string; expiresAt?: number; error?: string } | null;
+  if (res.ok && data?.ok) {
+    if (typeof data.token === 'string' && typeof data.expiresAt === 'number') storeToken(data.token, data.expiresAt);
+    return { isValid: true };
+  }
+  if (res.status === 401) return { isValid: false, error: 'That password is not correct.' };
+  if (res.status === 429) return { isValid: false, error: data?.error ?? 'Too many wrong tries. Wait ten minutes and try again.' };
+  if (res.status === 503) return { isValid: false, error: 'No site password is set on the server.' };
+  return { isValid: false, error: 'The password could not be checked right now. Please try again.' };
+}
 
-  return validPasswords.some((pwd) => pwd === clean);
+/** True when this device was opened with the site password (cookie present), whatever the gate setting. */
+export function hasSitePasswordCookie(): boolean {
+  const cookieAuth = getCookie(AUTH_COOKIE_NAME);
+  if (cookieAuth !== '1' && cookieAuth !== 'true') return false;
+  // Devices unlocked before the server check existed have no token yet: ask once more.
+  return !hasSitePassword() || getSiteToken() !== null;
 }
 
 /**
  * Checks if the user is currently authenticated via browser cookies.
  */
-/** True when this device was opened with the site password (cookie present), whatever the gate setting. */
-export function hasSitePasswordCookie(): boolean {
-  const cookieAuth = getCookie(AUTH_COOKIE_NAME);
-  return cookieAuth === '1' || cookieAuth === 'true';
-}
-
 export function isUserAuthenticated(): boolean {
   if (!isPasswordProtectionEnabled()) {
     return true; // Password protection is disabled
   }
-
-  const cookieAuth = getCookie(AUTH_COOKIE_NAME);
-  if (cookieAuth === '1' || cookieAuth === 'true') {
-    return true;
-  }
-
-  return false;
+  return hasSitePasswordCookie();
 }
 
 /**
@@ -109,50 +145,29 @@ export function authenticateUser(): void {
  */
 export function logoutUser(): void {
   deleteCookie(AUTH_COOKIE_NAME);
-}
-
-/**
- * Validates the user's passkey against configured "bae_Key" environment variables
- * before allowing edits to existing growth, routine, or history records.
- */
-export function verifyEditPassword(attempt: string): { isValid: boolean; error?: string } {
-  const clean = attempt.trim();
-  if (!clean) {
-    return { isValid: false, error: 'Please enter the bae_Key passkey to unlock editing.' };
-  }
-
-  const validPasswords = getConfiguredPasswords();
-  if (validPasswords.length === 0) {
-    return {
-      isValid: false,
-      error: 'No "bae_Key" environment variable is configured. Set bae_Key in your deployment environment to authorize edits.',
-    };
-  }
-
-  if (validPasswords.includes(clean)) {
-    return { isValid: true };
-  }
-
-  return { isValid: false, error: 'Incorrect bae_Key passkey. Please try again.' };
+  clearToken();
 }
 
 /**
  * Validates security passkey specifically for destructive profile deletion.
- * If bae_Key password protection is configured, requires entering the valid password.
- * If no environment passwords are configured, requires typing the confirmation keyword "DELETE".
+ * If a site password is configured, requires entering it (checked on the server).
+ * If none is configured, requires typing the confirmation keyword "DELETE".
  */
-export function verifyDeletionPassword(attempt: string): { isValid: boolean; error?: string } {
+export async function verifyDeletionPassword(attempt: string): Promise<PasswordCheck> {
   const clean = attempt.trim();
   if (!clean) {
     return { isValid: false, error: 'Password or confirmation code is required.' };
   }
 
-  const validPasswords = getConfiguredPasswords();
-  if (validPasswords.length > 0) {
-    if (validPasswords.includes(clean)) {
-      return { isValid: true };
-    }
-    return { isValid: false, error: 'Incorrect security password. Please re-enter the authorized passkey.' };
+  if (hasSitePassword()) {
+    const check = await verifySitePassword(clean);
+    if (check.isValid) return check;
+    return {
+      isValid: false,
+      error: check.error === 'That password is not correct.'
+        ? 'Incorrect security password. Please re-enter the authorized passkey.'
+        : check.error,
+    };
   }
 
   // Fallback when no bae_Key passwords are set in env

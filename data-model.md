@@ -238,6 +238,7 @@ Stages tab writes (`completed_milestone`, `love_note`, `kick_session`) wait for 
 | Cache Storage | `bae-data-v1` (last answers of database reads, used while offline), `bae-shell-v1` (the app's own files, written by `public/sw.js`) | Copies only; the database stays the source of truth. This device only. | `src/lib/offlineQueue.ts`, `public/sw.js` |
 | `localStorage` | `bae_nursing_bottle_plan_v1` (`APP_CONFIG.breastfeeding.bottlePlan.storageKey`) | Milk stash "Bottles for tomorrow": `count`, `ml`, `tickedOn` (date), `ticked[]` (bottle indexes prepared; cleared on a new day). This device only. Mirrored to `bottle_plans`, see 2.10. | `src/components/views/nursing/StashPlanner.tsx` |
 | Cookie (30 d) | `bae_site_authenticated` | `1` once the site password was entered | `utils/authConfig.ts` |
+| `localStorage` | `bae_site_token_v1` (`APP_CONFIG.auth.siteTokenStorageKey`) | `token`, `expiresAt`: signed proof from `/api/login` that the site password was entered on this device (30 days). Sent as `x-site-password` to `/api/photos` and `/api/push-subscribe`. Removed on lock or sign out. Never the password itself. This device only. | `utils/authConfig.ts`, `lib/siteAuthHeaders.ts` |
 | `sessionStorage` | `bae_active_tab_v1`, `bae_settings_subtab_v1` | Current tab and Settings page | `App.tsx` |
 | Memory | — | Kick counter `kickCount`/elapsed; song `sleepTimerRemainingSec`; Ask Gemini `messages` (also saved to `ai_messages`, see 2.10) | Views / `AppContext` |
 

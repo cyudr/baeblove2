@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { APP_CONFIG } from '../appConfig';
-import { getConfiguredPasswords } from '../utils/authConfig';
+import { siteAuthHeaders } from './siteAuthHeaders';
 
 /**
  * Photos on Journal entries (one per entry), kept in a private Supabase Storage bucket.
@@ -26,10 +26,10 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
-const headers = (): Record<string, string> => {
-  const password = getConfiguredPasswords()[0];
-  return { 'Content-Type': 'application/json', ...(password ? { 'x-site-password': password } : {}) };
-};
+const headers = async (): Promise<Record<string, string>> => ({
+  'Content-Type': 'application/json',
+  ...(await siteAuthHeaders()),
+});
 
 /** Entry key to a safe file name (letters, digits, dash and underscore only). */
 export const photoKey = (entryKey: string) => entryKey.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 120);
@@ -40,7 +40,7 @@ async function load(profileId: string, force = false): Promise<void> {
   if (loading.has(profileId) || (fresh && !force)) return;
   loading.add(profileId);
   try {
-    const res = await fetch(`/api/photos?profileId=${encodeURIComponent(profileId)}`, { headers: headers() });
+    const res = await fetch(`/api/photos?profileId=${encodeURIComponent(profileId)}`, { headers: await headers() });
     const data = (await res.json().catch(() => null)) as { configured?: boolean; photos?: Array<{ key: string; url: string }> } | null;
     if (res.ok && data) {
       const urls: Record<string, string> = {};
@@ -99,7 +99,7 @@ export async function savePhoto(profileId: string, entryKey: string, file: File)
   try {
     const data = await toJpegBase64(file);
     const key = photoKey(entryKey);
-    const res = await fetch('/api/photos', { method: 'POST', headers: headers(), body: JSON.stringify({ profileId, key, data }) });
+    const res = await fetch('/api/photos', { method: 'POST', headers: await headers(), body: JSON.stringify({ profileId, key, data }) });
     const out = (await res.json().catch(() => null)) as { url?: string; error?: string } | null;
     if (!res.ok || !out?.url) return out?.error ?? `The server answered ${res.status}.`;
     const current = store.get(profileId) ?? { configured: true, urls: {}, loadedAt: Date.now() };
@@ -115,7 +115,7 @@ export async function savePhoto(profileId: string, entryKey: string, file: File)
 export async function removePhoto(profileId: string, entryKey: string): Promise<string | null> {
   const key = photoKey(entryKey);
   try {
-    const res = await fetch('/api/photos', { method: 'DELETE', headers: headers(), body: JSON.stringify({ profileId, key }) });
+    const res = await fetch('/api/photos', { method: 'DELETE', headers: await headers(), body: JSON.stringify({ profileId, key }) });
     if (!res.ok) {
       const out = (await res.json().catch(() => null)) as { error?: string } | null;
       return out?.error ?? `The server answered ${res.status}.`;

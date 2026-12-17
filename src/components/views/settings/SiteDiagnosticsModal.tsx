@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Activity, AlertTriangle, CheckCircle2, ChevronDown, KeyRound, Lock, RefreshCw, Server, X, XCircle } from 'lucide-react';
-import { getConfiguredPasswords, validatePassword } from '../../../utils/authConfig';
+import { hasSitePassword, verifySitePassword } from '../../../utils/authConfig';
 import { checkRoutes, fetchDiagnostics, type DiagnosticItem } from '../../../lib/siteDiagnostics';
 import { DatabaseCheckCard } from './DatabaseCheckCard';
 
@@ -126,7 +126,8 @@ const DiagnosticPart: React.FC<{
  * The checks report existence and health only: no key value is read out, shown or logged.
  */
 export const SiteDiagnosticsModal: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isOpen, onClose }) => {
-  const needsPassword = getConfiguredPasswords().length > 0;
+  const needsPassword = hasSitePassword();
+  const [checking, setChecking] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
   const [attempt, setAttempt] = useState('');
   const [wrong, setWrong] = useState(false);
@@ -150,9 +151,13 @@ export const SiteDiagnosticsModal: React.FC<{ isOpen: boolean; onClose: () => vo
   if (!isOpen) return null;
   const open = unlocked || !needsPassword;
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (validatePassword(attempt)) {
+    if (checking) return;
+    setChecking(true);
+    const check = await verifySitePassword(attempt);
+    setChecking(false);
+    if (check.isValid) {
       setPassword(attempt.trim());
       setUnlocked(true);
       setAttempt('');
