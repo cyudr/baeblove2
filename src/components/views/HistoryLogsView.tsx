@@ -743,7 +743,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setPendingEditAction({ kind: 'routine', record: row })}
-                          className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                          className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                           title="Confirm to edit routine entry"
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -763,7 +763,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setPendingDeleteKey(deleteKey)}
-                            className="p-1.5 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                             title="Delete routine entry"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -957,7 +957,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setPendingEditAction({ kind: 'growth', record: row })}
-                          className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                          className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                           title="Confirm to edit growth entry"
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -977,7 +977,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setPendingDeleteKey(deleteKey)}
-                            className="p-1.5 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                             title="Delete growth entry"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1176,7 +1176,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setPendingEditAction({ kind: 'baby', record: m })}
-                                className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                                className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                                 title="Confirm to edit measurement"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
@@ -1197,7 +1197,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setPendingDeleteKey(deleteKey)}
-                                className="p-1.5 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                                 title="Delete"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -1296,7 +1296,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setPendingEditAction({ kind: 'fetal', record: m })}
-                              className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                              className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                               title="Confirm to edit ultrasound record"
                             >
                               <Pencil className="w-3.5 h-3.5" />
@@ -1317,7 +1317,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setPendingDeleteKey(deleteKey)}
-                              className="p-1.5 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                              className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                               title="Delete"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -2153,7 +2153,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setPendingEditAction(item.editAction)}
-                              className="p-1.5 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-200/60 dark:hover:bg-stone-700 transition-colors cursor-pointer"
+                              className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-200/60 dark:hover:bg-stone-700 transition-colors cursor-pointer"
                               title="Confirm to edit entry"
                             >
                               <Pencil className="w-3.5 h-3.5" />
@@ -2173,7 +2173,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setPendingDeleteKey(confirmKey)}
-                                className="p-1.5 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                                 title="Delete duplicate entry"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />

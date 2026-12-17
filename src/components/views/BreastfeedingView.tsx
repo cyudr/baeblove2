@@ -4006,7 +4006,7 @@ export const BreastfeedingView: React.FC = () => {
                                   );
                                 })
                               }
-                              className="p-2 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                              className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                               title="Edit batch"
                               aria-label={`Edit stash batch ${e.detail} ${formatDayLabel(e.date)} ${e.time}`}
                             >
@@ -4079,7 +4079,7 @@ export const BreastfeedingView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => runWithEditAuth(() => loadSessionIntoForm(s))}
-                          className="p-2 text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                          className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                           title="Edit session"
                           aria-label={`Edit ${typeLabel.toLowerCase()} session ${s.date} ${s.time || ''}`}
                         >
@@ -4093,7 +4093,7 @@ export const BreastfeedingView: React.FC = () => {
                                 void deleteBreastfeedingSession(s.id)
                               )
                             }
-                            className="p-2 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                             title="Delete session"
                             aria-label={`Delete ${typeLabel.toLowerCase()} session ${s.date} ${s.time || ''}`}
                           >
