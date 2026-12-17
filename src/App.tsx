@@ -4,6 +4,7 @@
  */
 
 import { OfflineBanner } from './components/common/OfflineBanner';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { APP_CONFIG } from './appConfig';
@@ -323,79 +324,93 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
         key={formulaSettings.growthStandard ?? 'who'}
         className="flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-5 lg:px-8 pt-3 sm:pt-4 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-24 transition-all">
         {activeTab === 'dashboard' && (
-          <GrowthDashboardView
-            onOpenLogModal={openNewLogModal}
-            onNavigateTab={navigateToTab}
-            onOpenProfileModal={openNewProfileModal}
-            onOpenEditProfileModal={() => openEditProfileModal(activeProfile)}
-            onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
-            onOpenLoveNoteModal={handleOpenLoveNoteModal}
-            onOpenCustomMilestoneModal={() => setIsCustomMilestoneModalOpen(true)}
-            onOpenExportModal={() => {
-              setExportModalTab('report');
-              setIsExportModalOpen(true);
-            }}
-          />
+          <ErrorBoundary key="dashboard" area="Overview">
+            <GrowthDashboardView
+              onOpenLogModal={openNewLogModal}
+              onNavigateTab={navigateToTab}
+              onOpenProfileModal={openNewProfileModal}
+              onOpenEditProfileModal={() => openEditProfileModal(activeProfile)}
+              onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
+              onOpenLoveNoteModal={handleOpenLoveNoteModal}
+              onOpenCustomMilestoneModal={() => setIsCustomMilestoneModalOpen(true)}
+              onOpenExportModal={() => {
+                setExportModalTab('report');
+                setIsExportModalOpen(true);
+              }}
+            />
+          </ErrorBoundary>
         )}
 
         {activeTab === 'charts' && (
-          <GrowthTabView
-            onOpenLogModal={openNewLogModal}
-            onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
-            onOpenProfileModal={openNewProfileModal}
-            onEditBabyMeasurement={openEditBabyMeasurementModal}
-            onEditFetalMeasurement={openEditFetalMeasurementModal}
-            initialEditRecord={editingGrowthRecord}
-            onClearInitialEdit={() => setEditingGrowthRecord(null)}
-          />
+          <ErrorBoundary key="charts" area="Growth">
+            <GrowthTabView
+              onOpenLogModal={openNewLogModal}
+              onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
+              onOpenProfileModal={openNewProfileModal}
+              onEditBabyMeasurement={openEditBabyMeasurementModal}
+              onEditFetalMeasurement={openEditFetalMeasurementModal}
+              initialEditRecord={editingGrowthRecord}
+              onClearInitialEdit={() => setEditingGrowthRecord(null)}
+            />
+          </ErrorBoundary>
         )}
 
         {activeTab === 'routine' && (
-          <RoutineView
-            initialEditRecord={editingRoutineRecord}
-            onClearInitialEdit={() => setEditingRoutineRecord(null)}
-          />
+          <ErrorBoundary key="routine" area="Routine">
+            <RoutineView
+              initialEditRecord={editingRoutineRecord}
+              onClearInitialEdit={() => setEditingRoutineRecord(null)}
+            />
+          </ErrorBoundary>
         )}
 
-        {activeTab === 'breastfeeding' && <BreastfeedingView />}
+        {activeTab === 'breastfeeding' && (
+          <ErrorBoundary key="breastfeeding" area="Nursing">
+            <BreastfeedingView />
+          </ErrorBoundary>
+        )}
         {activeTab !== 'breastfeeding' && <NursingTimerPill onOpen={() => navigateToTab('breastfeeding')} />}
         {activeTab !== 'routine' && <SleepTimerPill onNavigate={navigateToTab} />}
         <UndoToast />
 
         {activeTab === 'stages-milestones' && (
-          <StagesAndMilestonesView
-            subTab={stagesMilestonesSubTab}
-            setSubTab={setStagesMilestonesSubTab}
-            onOpenLoveNoteModal={handleOpenLoveNoteModal}
-            onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
-            onOpenCustomMilestoneModal={() => setIsCustomMilestoneModalOpen(true)}
-            onOpenLogModal={openNewLogModal}
-            onOpenProfileModal={openNewProfileModal}
-          />
+          <ErrorBoundary key="stages-milestones" area="Stages">
+            <StagesAndMilestonesView
+              subTab={stagesMilestonesSubTab}
+              setSubTab={setStagesMilestonesSubTab}
+              onOpenLoveNoteModal={handleOpenLoveNoteModal}
+              onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
+              onOpenCustomMilestoneModal={() => setIsCustomMilestoneModalOpen(true)}
+              onOpenLogModal={openNewLogModal}
+              onOpenProfileModal={openNewProfileModal}
+            />
+          </ErrorBoundary>
         )}
 
         {activeTab === 'settings' && (
-          <SettingsAndProfilesView
-            subTab={settingsSubTab}
-            setSubTab={setSettingsSubTab}
-            onOpenProfileModal={openNewProfileModal}
-            onOpenEditProfileModal={(profile) => openEditProfileModal(profile)}
-            onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
-            onOpenExportModal={(tab) => {
-              setExportModalTab(tab ?? 'report');
-              setIsExportModalOpen(true);
-            }}
-            onNavigateTab={navigateToTab}
-            isPasswordProtected={isPasswordProtected}
-            onLockPortal={onLockPortal}
-            signedInEmail={signedInEmail}
-            onSignOut={onSignOut}
-            onOpenLogModal={openNewLogModal}
-            onEditBabyMeasurement={openEditBabyMeasurementModal}
-            onEditFetalMeasurement={openEditFetalMeasurementModal}
-            onEditRoutineRecord={handleEditRoutineFromHistory}
-            onEditGrowthRecord={handleEditGrowthFromHistory}
-          />
+          <ErrorBoundary key="settings" area="Settings">
+            <SettingsAndProfilesView
+              subTab={settingsSubTab}
+              setSubTab={setSettingsSubTab}
+              onOpenProfileModal={openNewProfileModal}
+              onOpenEditProfileModal={(profile) => openEditProfileModal(profile)}
+              onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
+              onOpenExportModal={(tab) => {
+                setExportModalTab(tab ?? 'report');
+                setIsExportModalOpen(true);
+              }}
+              onNavigateTab={navigateToTab}
+              isPasswordProtected={isPasswordProtected}
+              onLockPortal={onLockPortal}
+              signedInEmail={signedInEmail}
+              onSignOut={onSignOut}
+              onOpenLogModal={openNewLogModal}
+              onEditBabyMeasurement={openEditBabyMeasurementModal}
+              onEditFetalMeasurement={openEditFetalMeasurementModal}
+              onEditRoutineRecord={handleEditRoutineFromHistory}
+              onEditGrowthRecord={handleEditGrowthFromHistory}
+            />
+          </ErrorBoundary>
         )}
       </main>
 

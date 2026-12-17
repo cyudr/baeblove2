@@ -31,6 +31,7 @@ import { DeleteProfileModal } from '../modals/DeleteProfileModal';
 import { GraduateFetalModal } from '../modals/GraduateFetalModal';
 import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
 import { shiftYmd } from '../../utils/dayLabel';
+import { APP_VERSION_LABEL } from '../../utils/appVersion';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { exportProfileBackupZip } from '../../utils/profileBackupExport';
 import { BackupImportModal } from '../modals/BackupImportModal';
@@ -767,6 +768,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
             <p className="text-center text-xs text-stone-500 dark:text-stone-400">
               Data also syncs each time the app opens.
             </p>
+            <p className="text-center text-xs text-stone-500 dark:text-stone-400">{APP_VERSION_LABEL}</p>
           </>
         )}
 

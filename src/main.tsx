@@ -1,6 +1,7 @@
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { installDeviceScale } from './utils/deviceScale';
 import { installPopupScrollLock } from './utils/popupScrollLock';
 
@@ -14,4 +15,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   });
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  <ErrorBoundary area="BaeLove" fullScreen>
+    <App />
+  </ErrorBoundary>
+);
