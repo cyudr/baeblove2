@@ -1028,6 +1028,8 @@ export interface ClusteredFeedSession {
   durationMin: number;
   recordCount: number;
   sortKey: string;
+  /** True when the session holds a breastfeed (a log with minutes and no millilitres). */
+  hasBreastfeed: boolean;
 }
 
 function formatLocalHHMMFromDate(date: Date): string {
@@ -1082,6 +1084,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
         totalMl,
         durationMin,
         recordCount: 1,
+        hasBreastfeed: totalMl <= 0 && durationMin > 0,
         sortKey: `9999999999999999|${dateKey}|${fallbackTime || '99:99'}|${r.created_at || ''}|${String(r.id).padStart(10, '0')}`,
       });
     }
@@ -1111,6 +1114,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
         totalMl: ev.ebmMl + ev.formulaMl,
         durationMin: ev.durationMin,
         recordCount: 1,
+        hasBreastfeed: ev.ebmMl + ev.formulaMl <= 0 && ev.durationMin > 0,
         sortKey: `${String(ev.ts).padStart(16, '0')}|${String(ev.id).padStart(10, '0')}`,
       });
     } else {
@@ -1120,6 +1124,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
       current.totalMl += ev.ebmMl + ev.formulaMl;
       current.durationMin += ev.durationMin;
       current.recordCount += 1;
+      if (ev.ebmMl + ev.formulaMl <= 0 && ev.durationMin > 0) current.hasBreastfeed = true;
       current.lastRawMs = ev.ts;
     }
     prevRawTs = ev.ts;
@@ -1713,10 +1718,13 @@ export function interpretRoutineTable(
     Math.round((lowRate + (clampedZ / 100) * (highRate - lowRate)) * 10) / 10;
 
   const canComputeMilkTargets = hasValidWeight && milkTargetEligible;
-  const targetMinMl = canComputeMilkTargets ? Math.round((latestWeightKg as number) * lowRate) : null;
-  const targetMaxMl = canComputeMilkTargets ? Math.round((latestWeightKg as number) * highRate) : null;
+  // Weight-based targets keep growing with weight, but daily milk does not: cap them.
+  const dailyCapMl = APP_CONFIG.feeding.maxDailyMilkMl;
+  const capMl = (ml: number) => Math.round(Math.min(ml, dailyCapMl));
+  const targetMinMl = canComputeMilkTargets ? capMl((latestWeightKg as number) * lowRate) : null;
+  const targetMaxMl = canComputeMilkTargets ? capMl((latestWeightKg as number) * highRate) : null;
   const estimatedTargetMl = canComputeMilkTargets
-    ? Math.round((latestWeightKg as number) * (lowRate + (clampedZ / 100) * (highRate - lowRate)))
+    ? capMl((latestWeightKg as number) * (lowRate + (clampedZ / 100) * (highRate - lowRate)))
     : null;
 
   const perFeedMinMl = targetMinMl !== null ? Math.round(targetMinMl / feedsPerDay) : null;
@@ -2051,8 +2059,13 @@ export function computeNextFeedRecommendation(
       .reduce((sum, s) => sum + s.totalMl, 0);
   }
 
+  // A breastfeed has no millilitres, so on a day with one the bottle total says nothing about
+  // how much the baby drank: the millilitre gap is left out and only the feed count paces.
+  const breastfedToday = sessions.some((s) => s.dateKey === todayStr && s.hasBreastfeed);
   const dailyGapMl =
-    dailyTargetMl !== null && todayTotalMl !== null ? dailyTargetMl - todayTotalMl : null;
+    dailyTargetMl !== null && todayTotalMl !== null && !breastfedToday
+      ? dailyTargetMl - todayTotalMl
+      : null;
 
   // Factor remaining feed count (feedsPerDay - todayFeedCount) & feed target gap into next feed timing:
   // 1) Pace remaining feeds today against remaining time until end of day
@@ -2100,8 +2113,20 @@ export function computeNextFeedRecommendation(
     }
   }
 
+  // Night guard: never bring a feed forward to catch up on the day's total overnight.
+  const { nightStartHour, nightEndHour } = predCfg;
+  const isNightHour = (h: number) =>
+    nightStartHour > nightEndHour
+      ? h >= nightStartHour || h < nightEndHour
+      : h >= nightStartHour && h < nightEndHour;
+  const baselineNextHour = new Date(latestSessionMs + baselineIntervalMin * 60_000).getHours();
+  if (rawDailyGapAdjMin < 0 && (isNightHour(latestSessionDate.getHours()) || isNightHour(baselineNextHour))) {
+    rawDailyGapAdjMin = 0;
+  }
+
   let rawLastFeedAdjMin = 0;
   if (
+    !latestSession.hasBreastfeed &&
     latestSession.totalMl > 0 &&
     recommendedFeedMl !== null &&
     recommendedFeedMl > 0

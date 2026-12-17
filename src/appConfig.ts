@@ -435,6 +435,11 @@ export const APP_CONFIG = {
      * as due: logging has paused, so the card says when the last one was instead.
      */
     nextDueStaleHours: 12 as number,
+    /**
+     * Upper limit (mL) for the weight-based daily milk target and its range. Babies rarely need
+     * more than about 950 mL (32 oz) of milk a day, whatever their weight.
+     */
+    maxDailyMilkMl: 950 as number,
     /** Default weight-based daily milk intake formula parameters. */
     defaultMilkFormula: {
       minMlPerKg: 150,
@@ -474,6 +479,12 @@ export const APP_CONFIG = {
     nextFeedPrediction: {
       /** Upper bound for valid inter-feed rhythm intervals (10 hours). */
       maxIntervalMin: 600,
+      /**
+       * Night hours (local, start inclusive, end exclusive). A feed logged in this window never
+       * has its next feed brought forward to catch up on the day's milk total.
+       */
+      nightStartHour: 22,
+      nightEndHour: 6,
       /** Rolling lookback window (days) prioritized for observed feeding rhythm. */
       recentWindowDays: 14,
       /** Maximum number of recent inter-feed intervals included in rhythm median. */
