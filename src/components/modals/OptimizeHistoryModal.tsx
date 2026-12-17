@@ -32,6 +32,12 @@ import type {
   RoutineRecord,
 } from '../../types';
 import { siteAuthHeaders } from '../../lib/siteAuthHeaders';
+import {
+  OPTIMIZE_RESPONSE_SCHEMA,
+  OPTIMIZE_SYSTEM_INSTRUCTION,
+  buildOptimizePrompt,
+  countCaregiverNames,
+} from '../../lib/optimizeHistoryPrompt';
 
 export type OptimizeScope = 'both' | 'routine' | 'growth';
 
@@ -78,116 +84,8 @@ type OptimizationSuggestion = RoutineSuggestion | GrowthSuggestion;
 
 const BATCH_SIZE = APP_CONFIG.ai.optimizeHistory.batchSize;
 
-const OPTIMIZE_RESPONSE_SCHEMA = {
-  type: 'OBJECT',
-  properties: {
-    summary: {
-      type: 'STRING',
-      description: 'Concise 1-2 sentence summary of suggested cleanups and data moved from remarks.',
-    },
-    routineEdits: {
-      type: 'ARRAY',
-      description: 'Suggested edits for routine records that actually need changes. Omit rows with no improvements.',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          id: { type: 'INTEGER', description: 'Exact numeric id of the existing routine record.' },
-          reason: {
-            type: 'STRING',
-            description: 'Short explanation of what was standardized or moved from remark.',
-          },
-          time: { type: 'STRING', nullable: true, description: 'Normalized 24h HH:MM time (or keep existing).' },
-          emb_mL: { type: 'INTEGER', nullable: true, description: 'Expressed breast milk in integer mL.' },
-          formula_mL: { type: 'INTEGER', nullable: true, description: 'Formula in integer mL.' },
-          feed_duration_min: { type: 'INTEGER', nullable: true, description: 'Feed duration in integer minutes.' },
-          feeding_method: {
-            type: 'STRING',
-            nullable: true,
-            description: 'One of "bottle", "latch", "cup", "stringe", or null.',
-          },
-          diaper: { type: 'STRING', nullable: true, description: '"Wet", "Dirty", "Mixed", or concise label, or null.' },
-          diaper_load: { type: 'INTEGER', nullable: true, description: 'Positive integer diaper load count (e.g. 1, 2, 3) or null.' },
-          stool: { type: 'STRING', nullable: true, description: 'Stool color code ONLY: "M", "G", "GY", "Y", or null.' },
-          name: { type: 'STRING', nullable: true, description: 'Consistent caregiver logger name, or null.' },
-          remark: {
-            type: 'STRING',
-            nullable: true,
-            description: 'Cleaned remaining remark after removing data moved to dedicated columns, or null if nothing remains.',
-          },
-        },
-        required: [
-          'id',
-          'reason',
-          'time',
-          'emb_mL',
-          'formula_mL',
-          'feed_duration_min',
-          'feeding_method',
-          'diaper',
-          'diaper_load',
-          'stool',
-          'name',
-          'remark',
-        ],
-      },
-    },
-    growthEdits: {
-      type: 'ARRAY',
-      description: 'Suggested edits for growth records that actually need changes. Omit rows with no improvements.',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          id: { type: 'INTEGER', description: 'Exact numeric id of the existing growth record.' },
-          reason: {
-            type: 'STRING',
-            description: 'Short explanation of what was standardized or moved from remark.',
-          },
-          time: { type: 'STRING', nullable: true, description: 'Normalized 24h HH:MM time (or keep existing).' },
-          daily_weight: { type: 'NUMBER', nullable: true, description: 'Weight in kg (up to 3 decimals) or null.' },
-          daily_length: { type: 'NUMBER', nullable: true, description: 'Length in cm (up to 1 decimal) or null.' },
-          temperature: { type: 'NUMBER', nullable: true, description: 'Body temperature in °C (up to 1 decimal) or null.' },
-          name: { type: 'STRING', nullable: true, description: 'Consistent caregiver logger name, or null.' },
-          remark: {
-            type: 'STRING',
-            nullable: true,
-            description: 'Cleaned remaining remark after removing data moved to dedicated columns, or null if nothing remains.',
-          },
-        },
-        required: ['id', 'reason', 'time', 'daily_weight', 'daily_length', 'temperature', 'name', 'remark'],
-      },
-    },
-  },
-  required: ['summary', 'routineEdits', 'growthEdits'],
-};
-
-const OPTIMIZE_SYSTEM_INSTRUCTION = [
-  'You are a careful baby-care database auditor and data-cleaning assistant.',
-  'Review the provided Routine and/or Growth records and suggest ONLY genuine, high-confidence edits for:',
-  '1) Moving structured data trapped inside `remark` into the proper columns (and removing the moved fragment from `remark`, keeping any remaining qualitative observation; set `remark` to null if nothing remains).',
-  '2) Standardizing inconsistent values across records while preserving exact clinical meaning.',
-  '',
-  'ROUTINE column rules:',
-  '- time: 24-hour HH:MM (e.g. "07:30", "19:45"). Extract time from remark only if `time` is null/empty.',
-  '- emb_mL / formula_mL: integer mL. Extract from remark (e.g. "EBM 90ml", "BM 80", "FM 60ml", "3 oz formula" -> 89) when column is missing. Never overwrite an existing non-null volume unless clearly a typo/duplicate note.',
-  '- feed_duration_min: integer minutes (e.g. "20 min latch" -> 20).',
-  '- feeding_method: strictly one of "bottle", "latch", "cup", "stringe", or null. Infer "bottle" when emb_mL/formula_mL is present and method is missing, or "latch" when only feed_duration_min is present and method is missing. Move method words ("direct latch", "bottle fed", "syringe", "cup") out of remark.',
-  '- diaper: standardize synonyms/casing ("wet", "pee", "urine" -> "Wet"; "dirty", "poop", "poo", "stool" -> "Dirty"; "both", "wet & dirty", "pee+poop" -> "Mixed"). Extract from remark when diaper is null.',
-  '- stool: ONLY valid stool color codes: "M" (Meconium), "G" (Greenish), "GY" (Greenish Yellow), "Y" (Yellow). Strip any "x1"/"x2"/"2x" multiplier from stool and place that integer into `diaper_load`.',
-  '- diaper_load: positive integer count (1, 2, 3, ...). Set to 1 if diaper or stool is present and diaper_load is null, or extract multiplier ("x2", "2x", "heavy x3") from stool/remark.',
-  '- name: standardize inconsistent capitalization/whitespace of caregiver logger names across rows (e.g. "mom" -> "Mom" if "Mom" is the predominant casing). Do NOT invent a logger name if null.',
-  '',
-  'GROWTH column rules:',
-  '- time: 24-hour HH:MM. Extract from remark if time is null and remark explicitly mentions a measurement time (e.g. "weighed at 08:30", "8am").',
-  '- daily_weight: weight in kg (up to 3 decimals). Extract from remark (e.g. "4.525kg", "4525g" -> 4.525) if daily_weight is null, OR convert an obvious gram entry (> 50, e.g. 4520 -> 4.52) to kg.',
-  '- daily_length: length in cm (1 decimal). Extract from remark if daily_length is null.',
-  '- temperature: body temperature in °C (1 decimal). Extract from remark if temperature is null, OR convert an obvious Fahrenheit entry (> 45, e.g. 98.6 -> 37.0) to °C.',
-  '- name: standardize caregiver name capitalization across rows. Do NOT invent a name if null.',
-  '',
-  'STRICT RULES:',
-  '- Only include records in `routineEdits` or `growthEdits` that have at least one actual field improvement.',
-  '- For EVERY edit object you return, populate ALL schema fields with the complete target value for that row (keep unchanged columns identical to their original values; never accidentally blank out existing columns).',
-  '- Do NOT fabricate measurements or alter dates. Never drop meaningful parent observations from `remark`.',
-].join('\n');
+/** Stool colour codes; a stored code is never cleared, only a stray count like "x2" may be. */
+const STOOL_CODES = new Set<string>(APP_CONFIG.diaper.stoolTypeOptions.map((o) => o.code));
 
 function toNullableCleanText(val: unknown): string | null {
   if (typeof val !== 'string') return null;
@@ -215,6 +113,10 @@ function formatDiffVal(val: string | number | null | undefined, suffix = ''): st
   return suffix ? `${val}${suffix}` : String(val);
 }
 
+/**
+ * Turns one Gemini edit into a reviewed diff. Safety net on top of the prompt: a filled value
+ * is never blanked, and filled feed volumes and durations are never overwritten.
+ */
 function buildRoutineSuggestion(
   rawEdit: Record<string, unknown>,
   byId: Map<number, RoutineRecord>
@@ -242,7 +144,7 @@ function buildRoutineSuggestion(
   // emb_mL
   const oldEbm = existing.emb_mL;
   const newEbm = toNullableCleanInt(rawEdit.emb_mL);
-  if (newEbm !== oldEbm) {
+  if (newEbm !== oldEbm && oldEbm === null) {
     updates.emb_mL = newEbm;
     diffs.push({
       field: 'emb_mL',
@@ -255,7 +157,7 @@ function buildRoutineSuggestion(
   // formula_mL
   const oldFormula = existing.formula_mL;
   const newFormula = toNullableCleanInt(rawEdit.formula_mL);
-  if (newFormula !== oldFormula) {
+  if (newFormula !== oldFormula && oldFormula === null) {
     updates.formula_mL = newFormula;
     diffs.push({
       field: 'formula_mL',
@@ -268,7 +170,7 @@ function buildRoutineSuggestion(
   // feed_duration_min
   const oldDur = existing.feed_duration_min;
   const newDur = toNullableCleanInt(rawEdit.feed_duration_min);
-  if (newDur !== oldDur) {
+  if (newDur !== oldDur && oldDur === null) {
     updates.feed_duration_min = newDur;
     diffs.push({
       field: 'feed_duration_min',
@@ -283,7 +185,7 @@ function buildRoutineSuggestion(
   const newMethod =
     normalizeFeedingMethod(typeof rawEdit.feeding_method === 'string' ? rawEdit.feeding_method : null) ||
     null;
-  if (newMethod !== oldMethod) {
+  if (newMethod !== oldMethod && !(oldMethod && !newMethod)) {
     updates.feeding_method = newMethod;
     diffs.push({
       field: 'feeding_method',
@@ -296,7 +198,7 @@ function buildRoutineSuggestion(
   // diaper
   const oldDiaper = toNullableCleanText(existing.diaper);
   const newDiaper = toNullableCleanText(rawEdit.diaper);
-  if (newDiaper !== oldDiaper) {
+  if (newDiaper !== oldDiaper && !(oldDiaper && !newDiaper)) {
     updates.diaper = newDiaper;
     diffs.push({
       field: 'diaper',
@@ -314,7 +216,7 @@ function buildRoutineSuggestion(
       ? parseDiaperLoadCount(typeof rawLoad === 'number' ? rawLoad : String(rawLoad), 0)
       : null;
   const newLoad = parsedLoad && parsedLoad >= 1 ? parsedLoad : null;
-  if (newLoad !== oldLoad) {
+  if (newLoad !== oldLoad && !(oldLoad !== null && newLoad === null)) {
     updates['diaper load'] = newLoad;
     diffs.push({
       field: 'diaper load',
@@ -328,7 +230,8 @@ function buildRoutineSuggestion(
   const oldStool = normalizeStoolValue(existing.stool) || toNullableCleanText(existing.stool);
   const rawStoolStr = toNullableCleanText(rawEdit.stool);
   const newStool = rawStoolStr ? normalizeStoolValue(rawStoolStr) || null : null;
-  if (newStool !== oldStool) {
+  const oldStoolIsCode = STOOL_CODES.has(oldStool ?? '');
+  if (newStool !== oldStool && !(oldStoolIsCode && !newStool)) {
     updates.stool = newStool;
     diffs.push({
       field: 'stool',
@@ -409,7 +312,7 @@ function buildGrowthSuggestion(
   const weightChanged =
     (oldWeight === null) !== (newWeight === null) ||
     (oldWeight !== null && newWeight !== null && Math.abs(oldWeight - newWeight) >= 0.0005);
-  if (weightChanged) {
+  if (weightChanged && !(oldWeight !== null && newWeight === null)) {
     updates.daily_weight = newWeight;
     diffs.push({
       field: 'daily_weight',
@@ -425,7 +328,7 @@ function buildGrowthSuggestion(
   const lengthChanged =
     (oldLength === null) !== (newLength === null) ||
     (oldLength !== null && newLength !== null && Math.abs(oldLength - newLength) >= 0.05);
-  if (lengthChanged) {
+  if (lengthChanged && !(oldLength !== null && newLength === null)) {
     updates.daily_length = newLength;
     diffs.push({
       field: 'daily_length',
@@ -441,7 +344,7 @@ function buildGrowthSuggestion(
   const tempChanged =
     (oldTemp === null) !== (newTemp === null) ||
     (oldTemp !== null && newTemp !== null && Math.abs(oldTemp - newTemp) >= 0.05);
-  if (tempChanged) {
+  if (tempChanged && !(oldTemp !== null && newTemp === null)) {
     updates.temperature = newTemp;
     diffs.push({
       field: 'temperature',
@@ -581,6 +484,12 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
       }
     }
 
+    // Every batch sees the caregiver spellings of the whole selection, not only its own rows.
+    const caregiverCounts = countCaregiverNames([
+      ...targetRoutine.map((r) => r.name),
+      ...targetGrowth.map((g) => g.name),
+    ]);
+
     const collected = new Map<string, OptimizationSuggestion>();
     const summaries: string[] = [];
 
@@ -619,16 +528,11 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
           remark: g.remark,
         }));
 
-        const prompt = [
-          'Audit the following baby-care history records for data consistency and structured info trapped inside `remark` columns.',
-          compactRoutine.length > 0
-            ? `\nROUTINE RECORDS (${compactRoutine.length}):\n${JSON.stringify(compactRoutine)}`
-            : '\nROUTINE RECORDS: []',
-          compactGrowth.length > 0
-            ? `\nGROWTH RECORDS (${compactGrowth.length}):\n${JSON.stringify(compactGrowth)}`
-            : '\nGROWTH RECORDS: []',
-          '\nReturn ONLY rows that benefit from a real improvement.',
-        ].join('\n');
+        const prompt = buildOptimizePrompt({
+          routine: compactRoutine,
+          growth: compactGrowth,
+          caregiverCounts,
+        });
 
         const response = await fetch(APP_CONFIG.ai.geminiEndpoint, {
           method: 'POST',
