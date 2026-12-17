@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Lock, KeyRound, Eye, EyeOff, ShieldCheck, Sparkles, AlertCircle } from 'lucide-react';
-import { validatePassword, authenticateUser } from '../../utils/authConfig';
+import { verifySitePassword, authenticateUser } from '../../utils/authConfig';
 import confetti from 'canvas-confetti';
 
 interface PasswordGateProps {
@@ -13,13 +13,14 @@ export const PasswordGate: React.FC<PasswordGateProps> = ({ onAuthenticated }) =
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleUnlock = (e: React.FormEvent) => {
+  const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setIsSubmitting(true);
 
-    const isValid = validatePassword(password);
-    if (isValid) {
+    if (isSubmitting) return;
+    const check = await verifySitePassword(password);
+    if (check.isValid) {
       try {
         confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
       } catch (err) {
@@ -32,7 +33,11 @@ export const PasswordGate: React.FC<PasswordGateProps> = ({ onAuthenticated }) =
       }, 180);
     } else {
       setIsSubmitting(false);
-      setError('Incorrect access password. Please check your credentials.');
+      setError(
+        check.error === 'That password is not correct.'
+          ? 'Incorrect access password. Please check your credentials.'
+          : check.error ?? 'The password could not be checked. Please try again.'
+      );
     }
   };
 

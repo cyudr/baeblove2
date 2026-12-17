@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ChildProfile } from '../../types';
 import { X, AlertTriangle, Lock, ShieldAlert, Trash2 } from 'lucide-react';
-import { verifyDeletionPassword, getConfiguredPasswords } from '../../utils/authConfig';
+import { verifyDeletionPassword, hasSitePassword } from '../../utils/authConfig';
 
 interface DeleteProfileModalProps {
   isOpen: boolean;
@@ -26,10 +26,10 @@ export const DeleteProfileModal: React.FC<DeleteProfileModalProps> = ({
 
   if (!isOpen) return null;
 
-  const hasConfiguredPasswords = getConfiguredPasswords().length > 0;
+  const hasConfiguredPasswords = hasSitePassword();
   const isOnlyProfile = profiles.length <= 1;
 
-  const handleConfirmDelete = (e: React.FormEvent) => {
+  const handleConfirmDelete = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
@@ -50,13 +50,14 @@ export const DeleteProfileModal: React.FC<DeleteProfileModalProps> = ({
     }
 
     // 3. Re-enter & verify password
-    const verification = verifyDeletionPassword(password);
+    if (isDeleting) return;
+    setIsDeleting(true);
+    const verification = await verifyDeletionPassword(password);
     if (!verification.isValid) {
+      setIsDeleting(false);
       setErrorMsg(verification.error || 'Incorrect security password.');
       return;
     }
-
-    setIsDeleting(true);
 
     try {
       deleteProfile(profileToDelete.id);

@@ -10,25 +10,19 @@ export default defineConfig(({ mode }) => {
   // Toggle for site password protection (1 = enabled, 0 = disabled)
   const baepassKey = process.env.baepass_Key ?? env.baepass_Key ?? '0';
 
-  // Collect all passwords configured via variables starting with bae_Key (or VITE_bae_Key)
+  // Site passwords (variables starting with bae_Key or VITE_bae_Key) are SECRETS: they are
+  // checked on the server only (api/login.ts). The app is told just whether one exists.
   const isBaeKey = (key: string) => key.startsWith('bae_Key') || key.startsWith('VITE_bae_Key');
-  const baeKeys: Record<string, string> = {};
-  for (const [key, val] of Object.entries(process.env)) {
-    if (isBaeKey(key) && val) {
-      baeKeys[key] = val;
-    }
-  }
-  for (const [key, val] of Object.entries(env)) {
-    if (isBaeKey(key) && val) {
-      baeKeys[key] = val;
-    }
-  }
+  const hasBaeKey = [...Object.entries(process.env), ...Object.entries(env)].some(
+    ([key, val]) => isBaeKey(key) && Boolean(val && val.trim())
+  );
 
   return {
-    envPrefix: ['VITE_', 'baepass_', 'bae_'],
+    // Never add 'bae_' here: it would let the site password into the public bundle.
+    envPrefix: ['VITE_', 'baepass_'],
     define: {
       __BAEPASS_KEY__: JSON.stringify(baepassKey),
-      __BAE_KEYS__: JSON.stringify(baeKeys),
+      __BAE_HAS_KEYS__: JSON.stringify(hasBaeKey),
     },
     plugins: [react(), tailwindcss()],
     resolve: {

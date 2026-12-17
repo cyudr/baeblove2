@@ -1,6 +1,6 @@
 import type { ServerResponse } from 'node:http';
 import { createClient } from '@supabase/supabase-js';
-import { checkSitePassword, getServerSitePasswords } from './_siteAuth.ts';
+import { checkSiteAccess } from './_siteAuth.ts';
 import { getPushConfig, sendJson, type ApiRequest } from './_push.ts';
 
 /**
@@ -14,8 +14,9 @@ import { getPushConfig, sendJson, type ApiRequest } from './_push.ts';
  * (w-<wish id>, n-<note id>, m-<milestone id>), so no database column is needed.
  *
  * The bucket is private and the browser key has no storage access: every read and write goes
- * through this route with SUPABASE_SERVICE_ROLE_KEY. When the site has a password (bae_Key*),
- * the caller must send it (x-site-password).
+ * through this route with SUPABASE_SERVICE_ROLE_KEY. When the site has a gate (site password or email
+ * sign-in), the caller must send the token from /api/login (x-site-password) or their sign-in
+ * session (Authorization: Bearer).
  */
 
 const BUCKET = 'photos';
@@ -59,10 +60,8 @@ export default async function handler(req: ApiRequest, res: ServerResponse): Pro
       // Not set up yet: the app hides its photo buttons.
       return sendJson(res, req.method === 'GET' ? 200 : 503, { configured: false, photos: [], error: 'Photos are not set up yet.' });
     }
-    if (getServerSitePasswords().length > 0) {
-      const auth = checkSitePassword(req);
-      if (!auth.ok) return sendJson(res, auth.status, { error: auth.error });
-    }
+    const auth = await checkSiteAccess(req);
+    if (!auth.ok) return sendJson(res, auth.status, { error: auth.error });
 
     const storage = createClient(cfg.supabaseUrl, cfg.serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },

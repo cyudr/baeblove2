@@ -210,6 +210,10 @@ export const APP_CONFIG = {
     cookieName: 'bae_site_authenticated',
     /** Number of days the authenticated site session cookie remains valid. */
     sessionDurationDays: 30 as number,
+    /** Browser storage key holding the token /api/login returns after a correct site password. */
+    siteTokenStorageKey: 'bae_site_token_v1',
+    /** Server route that checks the site password (the password itself never reaches the app's code). */
+    loginEndpoint: '/api/login',
     /** Browser storage key holding the email sign-in session (Supabase Auth). */
     sessionStorageKey: 'bae_auth_session_v1',
     /** Shortest password accepted when a signed-in person changes theirs. */

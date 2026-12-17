@@ -1,5 +1,5 @@
 import type { ServerResponse } from 'node:http';
-import { checkSitePassword, getServerSitePasswords } from './_siteAuth.ts';
+import { checkSiteAccess } from './_siteAuth.ts';
 import { db, getPushConfig, missingPushConfig, readJsonBody, sendJson, type ApiRequest } from './_push.ts';
 
 /**
@@ -7,7 +7,8 @@ import { db, getPushConfig, missingPushConfig, readJsonBody, sendJson, type ApiR
  * DELETE /api/push-subscribe  { endpoint }                                              forget this device
  *
  * The table is written with the service role key because the browser key has no access to it.
- * When the site has a password (bae_Key*), the caller must send it (x-site-password).
+ * When the site has a gate, the caller must send the /api/login token (x-site-password) or
+ * their sign-in session (Authorization: Bearer).
  */
 export default async function handler(req: ApiRequest, res: ServerResponse): Promise<void> {
   try {
@@ -15,10 +16,8 @@ export default async function handler(req: ApiRequest, res: ServerResponse): Pro
       res.setHeader('Allow', 'POST, DELETE');
       return sendJson(res, 405, { error: 'Use POST or DELETE.' });
     }
-    if (getServerSitePasswords().length > 0) {
-      const auth = checkSitePassword(req);
-      if (!auth.ok) return sendJson(res, auth.status, { error: auth.error });
-    }
+    const access = await checkSiteAccess(req);
+    if (!access.ok) return sendJson(res, access.status, { error: access.error });
     const cfg = getPushConfig();
     const missing = missingPushConfig(cfg);
     if (missing.length > 0) return sendJson(res, 503, { error: `Push is not set up yet. Missing: ${missing.join(', ')}.` });

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { AlertCircle, Eye, EyeOff, KeyRound, LogIn, Mail, ShieldCheck } from 'lucide-react';
 import { signInWithEmail } from '../../lib/authSession';
-import { authenticateUser, getConfiguredPasswords, validatePassword } from '../../utils/authConfig';
+import { authenticateUser, hasSitePassword as siteHasPassword, verifySitePassword } from '../../utils/authConfig';
 
 interface SignInGateProps {
   /** Called when the site password (the second way in) was accepted. */
@@ -23,7 +23,8 @@ export const SignInGate: React.FC<SignInGateProps> = ({ onSitePassword }) => {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const hasSitePassword = getConfiguredPasswords().length > 0;
+  const hasSitePassword = siteHasPassword();
+  const [siteBusy, setSiteBusy] = useState(false);
   const [siteOpen, setSiteOpen] = useState(false);
   const [sitePassword, setSitePassword] = useState('');
   const [showSitePassword, setShowSitePassword] = useState(false);
@@ -42,13 +43,20 @@ export const SignInGate: React.FC<SignInGateProps> = ({ onSitePassword }) => {
     }
   };
 
-  const submitSitePassword = (e: React.FormEvent) => {
+  const submitSitePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (validatePassword(sitePassword)) {
+    if (siteBusy) return;
+    setSiteError(null);
+    setSiteBusy(true);
+    const check = await verifySitePassword(sitePassword);
+    setSiteBusy(false);
+    if (check.isValid) {
       authenticateUser();
       onSitePassword();
     } else {
-      setSiteError('That site password is not correct.');
+      setSiteError(
+        check.error === 'That password is not correct.' ? 'That site password is not correct.' : check.error ?? 'Please try again.'
+      );
     }
   };
 
@@ -187,7 +195,7 @@ export const SignInGate: React.FC<SignInGateProps> = ({ onSitePassword }) => {
                 {siteError && errorBox(siteError)}
                 <button
                   type="submit"
-                  disabled={!sitePassword.trim()}
+                  disabled={!sitePassword.trim() || siteBusy}
                   className="w-full h-11 px-4 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-sm font-bold hover:bg-stone-800 dark:hover:bg-white disabled:opacity-50 transition-colors cursor-pointer flex items-center justify-center gap-2"
                 >
                   <KeyRound className="w-4 h-4" />

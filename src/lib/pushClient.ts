@@ -1,4 +1,4 @@
-import { getConfiguredPasswords } from '../utils/authConfig';
+import { siteAuthHeaders } from './siteAuthHeaders';
 
 /**
  * Web push on this device: reminders that arrive when the app is closed.
@@ -45,11 +45,10 @@ export async function getPushStatus(): Promise<PushStatus> {
 }
 
 async function callApi(method: 'POST' | 'DELETE', body: unknown): Promise<string | null> {
-  const password = getConfiguredPasswords()[0];
   try {
     const res = await fetch('/api/push-subscribe', {
       method,
-      headers: { 'Content-Type': 'application/json', ...(password ? { 'x-site-password': password } : {}) },
+      headers: { 'Content-Type': 'application/json', ...(await siteAuthHeaders()) },
       body: JSON.stringify(body),
     });
     if (res.ok) return null;
