@@ -440,6 +440,33 @@ export const APP_CONFIG = {
      * more than about 950 mL (32 oz) of milk a day, whatever their weight.
      */
     maxDailyMilkMl: 950 as number,
+    /**
+     * Age bands, used while the milk target settings are at their defaults. Feeds a day by age
+     * (months from birth); from toddlerFromMonths a flat daily milk range replaces mL per kg,
+     * because milk then sits beside meals.
+     */
+    ageBands: {
+      feedsPerDay: [
+        { fromMonths: 0, feeds: 8 },
+        { fromMonths: 1, feeds: 7 },
+        { fromMonths: 3, feeds: 6 },
+        { fromMonths: 6, feeds: 5 },
+        { fromMonths: 9, feeds: 4 },
+        { fromMonths: 12, feeds: 3 },
+      ] as ReadonlyArray<{ fromMonths: number; feeds: number }>,
+      toddlerFromMonths: 12,
+      toddlerDailyMinMl: 350,
+      toddlerDailyMaxMl: 500,
+    },
+    /**
+     * The suggested amount per feed follows the baby's own recent bottle feeds: the median of
+     * bottle-only feeds over the last lookbackDays full days, kept inside the per-feed range.
+     * With fewer than minFeeds such feeds, the target share (daily target / feeds a day) is used.
+     */
+    ownFeedAmount: {
+      lookbackDays: 3,
+      minFeeds: 4,
+    },
     /** Default weight-based daily milk intake formula parameters. */
     defaultMilkFormula: {
       minMlPerKg: 150,
