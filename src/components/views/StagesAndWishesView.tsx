@@ -121,6 +121,8 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
       .sort()
       .pop() ?? null;
   const [openRow, setOpenRow] = useState<number | null>(null);
+  /** The stage card opens folded: label, stage name and progress stay visible. */
+  const [heroOpen, setHeroOpen] = useState(false);
   const [popupType, setPopupType] = useState<PopupCardType | null>(null);
   /** Last database error from a milestone tick or "Mark as tried" on this stage. */
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -280,7 +282,15 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
     <div className="space-y-3">
       {/* Hero */}
       <section className="rounded-3xl bg-amber-50 dark:bg-stone-950 border border-amber-200 dark:border-stone-800 text-stone-900 dark:text-stone-50 p-5 space-y-2.5 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setHeroOpen((v) => !v)}
+          aria-expanded={heroOpen}
+          data-stage-card={heroOpen ? 'open' : 'folded'}
+          className="w-full flex items-start justify-between gap-2 text-left cursor-pointer"
+        >
+        <span className="min-w-0 space-y-2.5">
+        <span className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-bold text-amber-800 dark:text-amber-300">{stop.label}</span>
           {whenText && (
             <span
@@ -291,9 +301,14 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
               {whenText}
             </span>
           )}
-        </div>
+        </span>
         <h3 className="text-2xl font-black leading-tight tracking-tight">{title}</h3>
-        {isFetal ? (
+        </span>
+        <ChevronDown
+          className={`w-4 h-4 mt-1 shrink-0 text-stone-500 dark:text-stone-400 transition-transform duration-200 ${heroOpen ? 'rotate-180' : ''}`}
+        />
+        </button>
+        {heroOpen && (isFetal ? (
           <>
             <p className="text-sm text-stone-600 dark:text-stone-300">{leap}</p>
             <p className="text-sm leading-relaxed text-stone-700 dark:text-stone-200">{wonder}</p>
@@ -317,7 +332,8 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
               </p>
             </div>
           )
-        )}
+        ))}
+        {heroOpen && (
         <button
           type="button"
           onClick={() => setPopupType(isFetal ? 'fetal-stage' : 'baby-stage')}
@@ -325,6 +341,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
         >
           More about this stage <ChevronRight className="w-3.5 h-3.5" />
         </button>
+        )}
         <div className="space-y-1.5 pt-1">
           <div className="h-1.5 rounded-full bg-amber-200/70 dark:bg-stone-700 overflow-hidden">
             <div className="h-full bg-amber-400 rounded-full" style={{ width: `${progressPct}%` }} />
