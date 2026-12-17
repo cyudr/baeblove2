@@ -3,7 +3,8 @@ import type { DailyRoutineBucket } from './careInterpreter';
 
 /**
  * Next-day milk intake forecast for the Milk intake card.
- * Uses only logged feeds: the average of the most recent days with milk logged before today.
+ * Built from logged feeds (the average of the most recent days with milk logged before today),
+ * leaning toward the daily target and planned as your feeds a day.
  * Feed times follow the baby's usual feed times on the averaged days.
  */
 export interface MilkForecast {
@@ -11,8 +12,14 @@ export interface MilkForecast {
   totalMl: number;
   ebmMl: number;
   formulaMl: number;
-  /** Average bottle (mL) feeds a day over the averaged days. */
+  /** Average bottle (mL) feeds a day over the averaged days (top-ups merged). */
   avgBottleFeeds: number;
+  /** Average logged milk a day over the averaged days, before blending with the target. */
+  recentAvgMl: number;
+  /** Feeds planned for the forecast day: your feeds a day setting, else the recent average. */
+  feedCount: number;
+  /** Share of the forecast that blends in the daily target (0 when there is no target). */
+  targetShare: number;
   /** Days that were averaged, newest first. */
   basisDates: string[];
   /** Bottle feed start times (minutes after midnight) on the averaged days, top-ups merged. */
@@ -81,10 +88,25 @@ export function usualFeedTimes(minutes: number[], count: number): number[] | nul
   return centres.map((c) => Math.round(c / 5) * 5).sort((a, b) => a - b);
 }
 
-/** Forecast for the day after `todayYmd`, or null when too few days have milk logged. */
+export interface MilkForecastOptions {
+  /** Daily target (mL); the forecast leans toward it so a short or long run is not repeated. */
+  targetMl?: number | null;
+  /** Feeds a day from the milk formula settings; the forecast plans this many feeds. */
+  feedsPerDay?: number | null;
+  /** Per-feed range (mL); each planned feed stays inside it. */
+  perFeedMinMl?: number | null;
+  perFeedMaxMl?: number | null;
+}
+
+/**
+ * Forecast for the day after `todayYmd`, or null when too few days have milk logged.
+ * Total = recent average blended with the daily target (APP_CONFIG.feeding.milkForecast.targetWeight),
+ * capped at maxDailyMilkMl; split into your feeds a day, each kept inside the per-feed range.
+ */
 export function computeMilkForecast(
   bucketMap: Map<string, DailyRoutineBucket>,
-  todayYmd: string
+  todayYmd: string,
+  opts: MilkForecastOptions = {}
 ): MilkForecast | null {
   const { lookbackDays, daysAveraged, minDaysWithMilk } = APP_CONFIG.feeding.milkForecast;
   const days: DailyRoutineBucket[] = [];
@@ -95,22 +117,40 @@ export function computeMilkForecast(
   if (days.length < Math.max(1, minDaysWithMilk)) return null;
   const n = days.length;
   const sum = (pick: (b: DailyRoutineBucket) => number) => days.reduce((acc, b) => acc + pick(b), 0);
-  const totalMl = Math.round(sum((b) => b.totalMl) / n);
-  const ebmMl = Math.round(sum((b) => b.ebmMl) / n);
+  const recentAvgMl = sum((b) => b.totalMl) / n;
+  const ebmShare = recentAvgMl > 0 ? sum((b) => b.ebmMl) / n / recentAvgMl : 0;
+  const avgBottleFeeds = days.reduce((acc, b) => acc + feedStartMinutes(b).length, 0) / n;
+  const hasTarget = typeof opts.targetMl === 'number' && opts.targetMl > 0;
+  const targetShare = hasTarget ? APP_CONFIG.feeding.milkForecast.targetWeight : 0;
+  let total = (1 - targetShare) * recentAvgMl + targetShare * (hasTarget ? (opts.targetMl as number) : 0);
+  total = Math.min(total, APP_CONFIG.feeding.maxDailyMilkMl);
+  const feedCount = Math.max(
+    1,
+    Math.round(typeof opts.feedsPerDay === 'number' && opts.feedsPerDay > 0 ? opts.feedsPerDay : avgBottleFeeds)
+  );
+  let perFeed = total / feedCount;
+  if (typeof opts.perFeedMaxMl === 'number' && opts.perFeedMaxMl > 0) perFeed = Math.min(perFeed, opts.perFeedMaxMl);
+  if (typeof opts.perFeedMinMl === 'number' && opts.perFeedMinMl > 0) perFeed = Math.max(perFeed, opts.perFeedMinMl);
+  perFeed = Math.round(perFeed / 5) * 5;
+  const totalMl = perFeed * feedCount;
+  const ebmMl = Math.round(totalMl * ebmShare);
   return {
     date: shiftYmd(todayYmd, 1),
     totalMl,
     ebmMl,
     formulaMl: Math.max(0, totalMl - ebmMl),
-    avgBottleFeeds: sum((b) => b.feedEntries.length) / n,
+    avgBottleFeeds,
+    recentAvgMl: Math.round(recentAvgMl),
+    feedCount,
+    targetShare,
     basisDates: days.map((b) => b.date),
     usualFeedMinutes: days.flatMap((b) => feedStartMinutes(b)),
   };
 }
 
 /**
- * Feed plan for the forecast day. The number of feeds is the average number of bottle feeds
- * logged on the averaged days, each with an even share of the forecast total. Times are the
+ * Feed plan for the forecast day: forecast.feedCount feeds (your feeds a day setting), each with
+ * an even share of the forecast total. Times are the
  * baby's usual feed times on those days (see usualFeedTimes). With too few logged times they are
  * spread evenly over the day, anchored on the next feed suggestion's rhythm (its first feed that
  * falls on the forecast day); without a suggestion there are then no times.
@@ -120,7 +160,7 @@ export function planForecastFeeds(
   firstFeedMs: number | null,
   intervalMin: number | null
 ): { feeds: ForecastFeed[]; feedCount: number; perFeedMl: number } {
-  const feedCount = Math.max(1, Math.round(forecast.avgBottleFeeds));
+  const feedCount = forecast.feedCount;
   const perFeedMl = Math.round(forecast.totalMl / feedCount);
   const pad = (n: number) => String(n).padStart(2, '0');
   // Prefer the times the baby usually feeds (night gaps stay long); else spread evenly.

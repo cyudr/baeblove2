@@ -13,7 +13,7 @@ interface MilkForecastPanelProps {
   targetMaxMl: number | null;
 }
 
-/** Body of the Milk intake card when it shows tomorrow: a forecast from logged feeds only. */
+/** Body of the Milk intake card when it shows tomorrow: logged feeds blended with the daily target. */
 export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
   forecast,
   feeds,
@@ -130,9 +130,12 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
         )}
 
         <div className="text-[0.625rem] text-stone-500 dark:text-stone-400">
-          Average of the last {forecast.basisDates.length} days with milk logged (
+          {forecast.targetShare > 0
+            ? `${Math.round((1 - forecast.targetShare) * 100)}% the average of the last ${forecast.basisDates.length} days with milk logged (${forecast.recentAvgMl} mL a day, `
+            : `Average of the last ${forecast.basisDates.length} days with milk logged (`}
           {oldest === newest ? formatDateWords(newest) : `${formatDateWords(oldest)} to ${formatDateWords(newest)}`}
-          ). Times are when your baby usually fed on those days.
+          ){forecast.targetShare > 0 ? ` and ${Math.round(forecast.targetShare * 100)}% the recommended ${targetMl} mL` : ''}, as{' '}
+          {forecast.feedCount} {forecast.feedCount === 1 ? 'feed' : 'feeds'} (your feeds a day). Times are when your baby usually fed on those days.
         </div>
       </div>
     </>
