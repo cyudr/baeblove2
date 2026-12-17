@@ -512,6 +512,9 @@ export const APP_CONFIG = {
        */
       nightStartHour: 22,
       nightEndHour: 6,
+      /** Under this age (days) no suggested gap is longer than newbornMaxGapMin (4 hours). */
+      newbornDays: 28,
+      newbornMaxGapMin: 240,
       /** Rolling lookback window (days) prioritized for observed feeding rhythm. */
       recentWindowDays: 14,
       /** Maximum number of recent inter-feed intervals included in rhythm median. */

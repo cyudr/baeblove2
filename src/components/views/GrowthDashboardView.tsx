@@ -534,7 +534,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     new Date(),
     {
       dailyTargetMl: routineInsights.estimatedTargetMl,
-      todayTotalMl: routineInsights.isToday ? routineInsights.todayBucket.totalMl : null,
+      ageDays: routineInsights.focusAgeDays,
     }
   );
   const lastDiaperSummary = computeLastDiaperSummary(profileRoutineRecords);
