@@ -31,6 +31,18 @@ const steadyHistory = () => {
 };
 
 describe('next feed suggestion (src/utils/careInterpreter.ts)', () => {
+  it('makes up part of a short yesterday and a short last 24 hours', () => {
+    const range = { perFeedMinMl: 90, perFeedMaxMl: 160 };
+    const ok = [...steadyHistory(), ...['00:00', '03:00', '06:00', '09:00'].map((t) => feed(day, t, 120))];
+    const shortYesterday = ok.map((x) => (x.date === '2026-03-09' ? { ...x, emb_mL: 90 } : x));
+    const a = computeNextFeedRecommendation(ok, 120, 8, at('09:10'), { dailyTargetMl: 960, ...range })!;
+    const b = computeNextFeedRecommendation(shortYesterday, 120, 8, at('09:10'), { dailyTargetMl: 960, ...range })!;
+    expect(a.yesterdayDiffMl).toBe(0);
+    expect(b.yesterdayDiffMl).toBe(-240);
+    expect(b.rolling24Ml!).toBeLessThan(a.rolling24Ml!);
+    expect(b.recommendedMl!).toBeGreaterThan(a.recommendedMl!);
+  });
+
   it('suggests a bigger next feed when the day is behind or the last feed was small', () => {
     const range = { perFeedMinMl: 90, perFeedMaxMl: 150 };
     const onTrack = [...steadyHistory(), ...['00:00', '03:00', '06:00', '09:00'].map((t) => feed(day, t, 120))];

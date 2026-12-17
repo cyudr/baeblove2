@@ -463,12 +463,17 @@ export const APP_CONFIG = {
      * With fewer than minFeeds such feeds, the target share (daily target / feeds a day) is used.
      */
     /**
-     * Next feed amount: (1 - paceWeight) × the usual amount + paceWeight × (mL left of today's
-     * target ÷ feeds that still fit before midnight), plus lastFeedWeight × (usual − last feed).
-     * Kept inside the per-feed range and rounded to 5 mL.
+     * Next feed amount (mL), all per feed: a weighted blend of the usual amount (usualWeight),
+     * what is left of today's target ÷ feeds that still fit before midnight (todayWeight), and
+     * the per-feed target plus the moving 24 hour shortfall ÷ feeds a day (rollingWeight). Then
+     * yesterdayCarry × (target − yesterday's total) ÷ feeds a day is added, and lastFeedWeight ×
+     * (usual − last feed). Kept inside the per-feed range and rounded to 5 mL.
      */
     nextFeedAmount: {
-      paceWeight: 0.4,
+      usualWeight: 0.4,
+      todayWeight: 0.3,
+      rollingWeight: 0.3,
+      yesterdayCarry: 0.3,
       lastFeedWeight: 0.25,
     },
     ownFeedAmount: {
