@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { ChevronDown, Plus } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { KindToggle } from '../../common/KindToggle';
@@ -30,6 +30,10 @@ function readSavedTab(): ActivityTab {
  * log as before (`sleep` table); Bath and Activity have the same timer and log, saved to the
  * `activities` table. All three panels stay mounted so a running timer, a quick log or a Records
  * edit works whichever sub tab is open.
+ *
+ * The card opens folded, like the Medicine card. Folded, the header says which timers are running
+ * and a chip per running timer opens the card on that sub tab, so a running timer is never hidden.
+ * The panels stay mounted while folded; a Records edit or quick log unfolds the card.
  */
 export const ActivityCard: React.FC = () => {
   const { activeProfile } = useApp();
@@ -39,6 +43,17 @@ export const ActivityCard: React.FC = () => {
   const nonce = useRef(0);
   const [pastRequest, setPastRequest] = useState<Record<ActivityTab, number>>({ sleep: 0, bath: 0, activity: 0 });
   const cardRef = useRef<HTMLDivElement | null>(null);
+  /** Folded by default; the header shows a short summary until it is expanded. */
+  const [expanded, setExpanded] = useState(false);
+
+  const scrollToCard = () =>
+    window.requestAnimationFrame(() => cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+
+  /** Unfold on a sub tab (running timer chip, Records edit, quick log). */
+  const openOn = (next: ActivityTab) => {
+    setTab(next);
+    setExpanded(true);
+  };
 
   const setTab = (next: ActivityTab) => {
     setTabState(next);
@@ -70,22 +85,29 @@ export const ActivityCard: React.FC = () => {
   }, [profileId]);
 
   useRecordEditIntent('activity', (record) => {
-    setTab(activityKindOf(record));
+    openOn(activityKindOf(record));
     nonce.current += 1;
     setEditRequest({ record, nonce: nonce.current });
-    cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    scrollToCard();
   });
 
   // Quick log Bath / Activity (+ button): show that sub tab; a running timer opens its Done form.
   const [stopRequest, setStopRequest] = useState<Record<TimedActivityKind, number>>({ bath: 0, activity: 0 });
   useQuickLogIntent(['bath', 'activity'], (kind) => {
     const k = kind as TimedActivityKind;
-    setTab(k);
+    openOn(k);
     setStopRequest((p) => ({ ...p, [k]: p[k] + 1 }));
-    cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    scrollToCard();
   });
 
-  const hiddenRunning = runningTabs.filter((t) => t !== tab);
+  // Folded: every running timer gets a chip. Open: only timers on another sub tab.
+  const hiddenRunning = expanded ? runningTabs.filter((t) => t !== tab) : runningTabs;
+  const foldedSummary =
+    runningTabs.length === 0
+      ? 'No timer running'
+      : `${runningTabs.map((t, i) => (i === 0 ? DATA_KINDS[t].label : DATA_KINDS[t].label.toLowerCase())).join(' and ')} ${
+          runningTabs.length === 1 ? 'timer' : 'timers'
+        } running`;
 
   return (
     <div
@@ -93,29 +115,50 @@ export const ActivityCard: React.FC = () => {
       className="scroll-mt-24 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Activity</h3>
         <button
           type="button"
-          onClick={() => setPastRequest((p) => ({ ...p, [tab]: p[tab] + 1 }))}
-          className={`min-h-9 px-3 rounded-full text-xs font-bold flex items-center gap-1 cursor-pointer ${DATA_KINDS[tab].solid}`}
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          aria-controls="routine-activity-body"
+          className="min-w-0 min-h-10 flex items-center gap-1.5 text-left cursor-pointer"
+        >
+          <span className="min-w-0">
+            <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Activity</h3>
+            {!expanded && (
+              <span className="block text-[0.6875rem] text-stone-500 dark:text-stone-400 truncate">{foldedSummary}</span>
+            )}
+          </span>
+          <ChevronDown
+            className={`w-4 h-4 shrink-0 text-stone-400 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
+          />
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setExpanded(true);
+            setPastRequest((p) => ({ ...p, [tab]: p[tab] + 1 }));
+          }}
+          className={`min-h-9 px-3 rounded-full text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0 ${DATA_KINDS[tab].solid}`}
         >
           <Plus className="w-3.5 h-3.5" />
           {tab === 'sleep' ? 'Log a past sleep' : tab === 'bath' ? 'Log a past bath' : 'Log a past activity'}
         </button>
       </div>
-      <KindToggle
-        label="Activity sub tabs"
-        items={TABS.map((t) => ({ kind: t }))}
-        selected={[tab]}
-        onToggle={(kind) => setTab(kind as ActivityTab)}
-      />
+      <div hidden={!expanded}>
+        <KindToggle
+          label="Activity sub tabs"
+          items={TABS.map((t) => ({ kind: t }))}
+          selected={[tab]}
+          onToggle={(kind) => setTab(kind as ActivityTab)}
+        />
+      </div>
       {hiddenRunning.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {hiddenRunning.map((t) => (
             <button
               key={t}
               type="button"
-              onClick={() => setTab(t)}
+              onClick={() => openOn(t)}
               className={`min-h-8 px-2.5 rounded-full text-[0.6875rem] font-bold cursor-pointer ${DATA_KINDS[t].soft} ${DATA_KINDS[t].text}`}
             >
               {DATA_KINDS[t].label} timer is running. Show it
@@ -124,14 +167,23 @@ export const ActivityCard: React.FC = () => {
         </div>
       )}
 
-      <div hidden={tab !== 'sleep'}>
-        <SleepCard embedded onActivate={() => setTab('sleep')} pastRequest={pastRequest.sleep} />
-      </div>
-      <div hidden={tab !== 'bath'}>
-        <TimedActivityPanel kind="bath" editRequest={editRequest} pastRequest={pastRequest.bath} stopRequest={stopRequest.bath} />
-      </div>
-      <div hidden={tab !== 'activity'}>
-        <TimedActivityPanel kind="activity" editRequest={editRequest} pastRequest={pastRequest.activity} stopRequest={stopRequest.activity} />
+      <div id="routine-activity-body" hidden={!expanded} className="space-y-3">
+        <div hidden={tab !== 'sleep'}>
+          <SleepCard
+            embedded
+            onActivate={() => {
+              openOn('sleep');
+              scrollToCard();
+            }}
+            pastRequest={pastRequest.sleep}
+          />
+        </div>
+        <div hidden={tab !== 'bath'}>
+          <TimedActivityPanel kind="bath" editRequest={editRequest} pastRequest={pastRequest.bath} stopRequest={stopRequest.bath} />
+        </div>
+        <div hidden={tab !== 'activity'}>
+          <TimedActivityPanel kind="activity" editRequest={editRequest} pastRequest={pastRequest.activity} stopRequest={stopRequest.activity} />
+        </div>
       </div>
     </div>
   );

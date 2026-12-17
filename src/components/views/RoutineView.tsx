@@ -1416,9 +1416,6 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         )}
       </div>
 
-      {/* Activity: Sleep, Bath and Activity sub tabs, each with a timer and a log */}
-      <ActivityCard />
-
       {/* Milk intake: today's total against the target, tomorrow's forecast, weight basis and formula controls */}
       {feeding.milk && (
         <RoutineSummaryAndChartsGrid
@@ -1486,6 +1483,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           }
         />
       )}
+
+      {/* Activity: Sleep, Bath and Activity sub tabs, each with a timer and a log; folded by default */}
+      <ActivityCard />
 
       {/* Meals: solids log, foods tried, allergens and reactions */}
       {feeding.meal && <MealsCard />}
