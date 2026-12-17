@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 
 interface FoldCardProps {
@@ -9,6 +9,8 @@ interface FoldCardProps {
   action?: React.ReactNode;
   /** Cards open folded unless this is set. */
   defaultOpen?: boolean;
+  /** Opens the card each time this changes to a new non-zero value (for example after adding an entry to it). */
+  openSignal?: number;
   /** Card colours; the default is the plain white card. */
   toneClassName?: string;
   titleClassName?: string;
@@ -26,12 +28,16 @@ export const FoldCard: React.FC<FoldCardProps> = ({
   summary,
   action,
   defaultOpen = false,
+  openSignal = 0,
   toneClassName = PLAIN_TONE,
   titleClassName = 'text-[0.9375rem] font-bold text-stone-900 dark:text-white',
   children,
 }) => {
   const [open, setOpen] = useState(defaultOpen);
   const bodyId = useId();
+  useEffect(() => {
+    if (openSignal) setOpen(true);
+  }, [openSignal]);
   return (
     <section data-fold-card={open ? 'open' : 'folded'} className={`rounded-3xl border px-4 ${toneClassName}`}>
       <div className="flex items-center justify-between gap-2">
