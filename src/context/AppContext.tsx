@@ -117,7 +117,6 @@ import {
   deleteEntryById,
   deleteEntriesByProfileId,
   updateEntriesProfileName,
-  replaceAllEntries,
   subscribeToEntries,
   parseEntryId,
   getProfileNumericId,
@@ -407,7 +406,6 @@ interface AppContextType {
 
   isEntriesLoading: boolean;
   exportDataJSON: () => string;
-  importDataJSON: (jsonStr: string) => boolean;
   isCookieStorageEnabled: boolean;
   isEditUnlocked: boolean;
   unlockEditing: () => void;
@@ -3784,75 +3782,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return JSON.stringify(fullData, null, 2);
   };
 
-  const importDataJSON = (jsonStr: string): boolean => {
-    try {
-      const data = JSON.parse(jsonStr);
-      const nextProfiles = Array.isArray(data.profiles) ? data.profiles : profiles;
-      const nextBaby = Array.isArray(data.babyMeasurements) ? data.babyMeasurements : babyMeasurements;
-      const nextFetal = Array.isArray(data.fetalMeasurements) ? data.fetalMeasurements : fetalMeasurements;
-      const nextMilestones = Array.isArray(data.completedMilestones)
-        ? data.completedMilestones
-        : completedMilestones;
-      const nextKicks = Array.isArray(data.kickSessions) ? data.kickSessions : kickSessions;
-      const nextNotes = Array.isArray(data.loveNotes) ? data.loveNotes : loveNotes;
-      const nextBfSessions = Array.isArray(data.breastfeedingSessions)
-        ? data.breastfeedingSessions
-        : breastfeedingSessions;
-      const nextStash = Array.isArray(data.milkStashItems) ? data.milkStashItems : milkStashItems;
-      const nextCourses = Array.isArray(data.medicineCourses) ? data.medicineCourses : medicineCourses;
-      const nextSchedule: BreastfeedingScheduleSettings =
-        data.breastfeedingSchedule && typeof data.breastfeedingSchedule === 'object'
-          ? { ...APP_CONFIG.breastfeeding.defaultSchedule, ...data.breastfeedingSchedule }
-          : breastfeedingSchedule;
-      const nextFreshnessConfig: MilkFreshnessConfig =
-        data.milkFreshnessConfig && typeof data.milkFreshnessConfig === 'object'
-          ? mergeMilkFreshnessConfig(data.milkFreshnessConfig)
-          : milkFreshnessConfig;
-      const nextUnits: UnitSystem =
-        data.unitSystem === 'imperial' || data.unitSystem === 'metric'
-          ? data.unitSystem
-          : unitSystem;
-      const nextActiveId = data.profiles?.[0]?.id || activeProfileId;
-
-      setProfiles(nextProfiles);
-      setBabyMeasurements(nextBaby);
-      setFetalMeasurements(nextFetal);
-      setCompletedMilestones(nextMilestones);
-      setKickSessions(nextKicks);
-      setLoveNotes(nextNotes);
-      setBreastfeedingSessions(nextBfSessions);
-      setMilkStashItems(nextStash);
-      setMedicineCourses(nextCourses);
-      setBreastfeedingSchedule(nextSchedule);
-      setMilkFreshnessConfig(nextFreshnessConfig);
-      setUnitSystemState(nextUnits);
-      setActiveProfileIdState(nextActiveId);
-
-      const rows = buildEntryRows({
-        profiles: nextProfiles,
-        babyMeasurements: nextBaby,
-        fetalMeasurements: nextFetal,
-        completedMilestones: nextMilestones,
-        kickSessions: nextKicks,
-        loveNotes: nextNotes,
-        breastfeedingSessions: nextBfSessions,
-        milkStashItems: nextStash,
-        medicineCourses: nextCourses,
-        unitSystem: nextUnits,
-        formulaSettings,
-        breastfeedingSchedule: nextSchedule,
-        milkFreshnessConfig: nextFreshnessConfig,
-        theme,
-        activeProfileId: nextActiveId,
-      });
-      void replaceAllEntries(rows);
-      return true;
-    } catch (e) {
-      console.error('Import failed', e);
-      return false;
-    }
-  };
-
   return (
     <AppContext.Provider
       value={{
@@ -4004,7 +3933,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         registerSongPlaybackController,
         isEntriesLoading,
         exportDataJSON,
-        importDataJSON,
         isCookieStorageEnabled: false,
         isEditUnlocked,
         unlockEditing,

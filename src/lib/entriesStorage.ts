@@ -861,38 +861,6 @@ export async function deleteEntriesByProfileId(profileId: string): Promise<{ err
   return {};
 }
 
-export async function replaceAllEntries(rows: EntryRow[]): Promise<{ error?: string }> {
-  if (!supabase) return { error: MISSING_SUPABASE_ERROR };
-
-  const { rows: existing, error: fetchError } = await fetchAllRawEntryRows('id', 'id');
-
-  if (fetchError) {
-    const msg = formatEntriesSupabaseError(fetchError);
-    console.error('Failed to list existing entries before replace:', msg);
-    return { error: msg };
-  }
-
-  const nextIds = new Set(rows.map((r) => logicalKeyToNumericId.get(r.id) ?? logicalKeyToInt8(r.id)));
-  const idsToDelete = (existing ?? [])
-    .map((r) => Number(r.id))
-    .filter((id) => !Number.isNaN(id) && !nextIds.has(id));
-
-  if (idsToDelete.length > 0) {
-    const { error: deleteError } = await supabase
-      .from(ENTRIES_TABLE)
-      .delete()
-      .in('id', idsToDelete);
-
-    if (deleteError) {
-      const msg = formatEntriesSupabaseError(deleteError);
-      console.error('Failed to remove stale entries in Supabase:', msg);
-      return { error: msg };
-    }
-  }
-
-  return upsertEntries(rows);
-}
-
 export interface EntriesRealtimeHandlers {
   onUpsert: (row: EntryRow) => void;
   onDelete: (oldRow: Partial<EntryRow> & { id?: string }) => void;

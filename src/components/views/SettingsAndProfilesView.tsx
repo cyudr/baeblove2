@@ -30,6 +30,7 @@ import { AlarmsSettingsTab } from './AlarmsSettingsTab';
 import { DeleteProfileModal } from '../modals/DeleteProfileModal';
 import { GraduateFetalModal } from '../modals/GraduateFetalModal';
 import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
+import { shiftYmd } from '../../utils/dayLabel';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { exportProfileBackupZip } from '../../utils/profileBackupExport';
 import { BackupImportModal } from '../modals/BackupImportModal';
@@ -454,9 +455,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
   /* ---------- summaries for the home list ---------- */
 
   const weekAgoStr = useMemo(() => {
-    const d = new Date(`${todayStr}T00:00:00`);
-    d.setDate(d.getDate() - 6);
-    return d.toISOString().slice(0, 10);
+    return shiftYmd(todayStr, -6);
   }, [todayStr]);
 
   const profileRoutine = useMemo(
@@ -508,7 +507,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     let from: string;
     if (reportRange === 'all') from = birth;
     else if (reportRange === '30d') {
-      from = new Date(new Date(`${todayStr}T00:00:00`).getTime() - 29 * DAY_MS).toISOString().slice(0, 10);
+      from = shiftYmd(todayStr, -29);
     } else from = lastVisit ?? birth;
 
     const weights: Array<{ date: string; kg: number }> = [];
