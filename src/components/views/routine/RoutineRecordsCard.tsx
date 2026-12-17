@@ -1,3 +1,4 @@
+import { OlderHistoryNote } from '../../common/OlderHistoryNote';
 import { deleteWithUndo, useIsPendingDelete } from '../../../lib/undoStore';
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, Pencil, Pill, Sparkles, Trash2 } from 'lucide-react';
@@ -607,6 +608,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
         </button>
       )}
 
+      <OlderHistoryNote className="mx-4 mb-4" />
       <EditAuthModal
         isOpen={Boolean(pendingEdit)}
         title={pendingEdit?.kind === 'sleep' ? 'Confirm Edit Sleep' : pendingEdit?.kind === 'activity' ? 'Confirm Edit Activity' : pendingEdit?.kind === 'medicine' ? 'Confirm Edit Dose' : 'Confirm Edit Meal'}

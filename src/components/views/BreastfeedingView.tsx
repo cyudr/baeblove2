@@ -1,3 +1,4 @@
+import { OlderHistoryNote } from '../common/OlderHistoryNote';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuickLogIntent } from '../../lib/quickLogIntent';
 import { useRecordEditIntent } from '../../lib/recordEditIntent';
@@ -4121,6 +4122,7 @@ export const BreastfeedingView: React.FC = () => {
                 />
               </button>
             )}
+            <OlderHistoryNote className="m-3" />
           </div>
         );
       })()}

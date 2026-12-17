@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useHistoryNeed } from '../../../hooks/useHistoryNeed';
 import { useHorizontalSwipe } from '../../../hooks/useHorizontalSwipe';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../types';
@@ -86,6 +87,8 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   const shared = useRhythmDate();
   const [ownDate, setOwnDate] = useState(today);
   const [date, setDate] = shared ?? [ownDate, setOwnDate];
+  // An old day may be before the recent history loaded at start.
+  useHistoryNeed(date < today ? date : null);
   const [focus, setFocus] = useState<LaneKind | null>(null);
   const [hoverKey, setHoverKey] = useState<string | null>(null);
   const [pickKey, setPickKey] = useState<string | null>(null);

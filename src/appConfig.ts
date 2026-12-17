@@ -286,6 +286,14 @@ export const APP_CONFIG = {
       /** While saves are waiting and the device says it is online, try again this often. */
       retryDelayMs: 20000,
     },
+    /**
+     * Recent-history loading (src/lib/historyWindow.ts). When enabled, the busy tables load
+     * only about the last `days` days at start; older rows load when a screen needs them.
+     */
+    historyWindow: {
+      enabled: false,
+      days: 90,
+    },
     /** Maximum rows fetched per PostgREST paginated range request. */
     pageSize: 1000,
     /** Supabase Realtime client throttle (events per second). */

@@ -1,3 +1,5 @@
+import { useHistoryNeed } from '../../hooks/useHistoryNeed';
+import { FullHistoryLoading } from '../common/FullHistoryLoading';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -658,7 +660,10 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
     setIsApplying(false);
   };
 
+  // Duplicates and clean-ups are judged against the whole history, not only the recent months.
+  const fullHistory = useHistoryNeed(isOpen ? 'all' : null);
   if (!isOpen) return null;
+  if (!fullHistory.ready) return <FullHistoryLoading onClose={onClose} />;
 
   return (
     <>

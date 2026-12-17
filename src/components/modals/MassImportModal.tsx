@@ -1,3 +1,5 @@
+import { useHistoryNeed } from '../../hooks/useHistoryNeed';
+import { FullHistoryLoading } from '../common/FullHistoryLoading';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
@@ -856,7 +858,10 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
     return map;
   }, [isOpen, growthDrafts, profileGrowthRecords]);
 
+  // Duplicates and clean-ups are judged against the whole history, not only the recent months.
+  const fullHistory = useHistoryNeed(isOpen ? 'all' : null);
   if (!isOpen) return null;
+  if (!fullHistory.ready) return <FullHistoryLoading onClose={onClose} />;
 
   const handleSwitchTable = (next: MassImportTable) => {
     setTargetTable(next);
