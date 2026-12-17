@@ -1995,7 +1995,10 @@ function circularHourDistance(a: number, b: number): number {
 
 export interface NextFeedTargetGapContext {
   dailyTargetMl?: number | null;
+  /** No longer used: pacing compares the last 24 hours, worked out from the records. */
   todayTotalMl?: number | null;
+  /** Baby's age in days; the first weeks get a maximum gap between feeds. */
+  ageDays?: number | null;
 }
 
 /**
@@ -2007,7 +2010,8 @@ export interface NextFeedTargetGapContext {
  * - Blends observed rhythm (time-of-day matched or recent median) with the configured feedsPerDay cadence
  *   (24h / feedsPerDay) so timing and per-feed mL target stay aligned with the chosen daily feed count.
  * - Adjusts timing gently using today's remaining feed count (feedsPerDay - todayFeedCount),
- *   remaining daily volume gap (dailyTargetMl - todayTotalMl), and last feed volume vs recommendedFeedMl.
+ *   milk over the last 24 hours vs dailyTargetMl (bottle share only on mixed feeding), and last feed volume vs recommendedFeedMl.
+ * - In the first weeks (APP_CONFIG.feeding.nextFeedPrediction.newbornDays) no gap is longer than newbornMaxGapMin.
  */
 export function computeNextFeedRecommendation(
   records: RoutineRecord[],
@@ -2110,74 +2114,41 @@ export function computeNextFeedRecommendation(
   const todayFeedCount = sessions.filter((s) => s.dateKey === todayStr).length;
   const remainingFeedsCount = Math.max(0, Number((safeFeedsPerDay - todayFeedCount).toFixed(1)));
 
-  // Compute today's total milk from merged sessions if not provided
   const dailyTargetMl =
     targetGapContext?.dailyTargetMl && targetGapContext.dailyTargetMl > 0
       ? targetGapContext.dailyTargetMl
       : null;
 
-  let todayTotalMl =
-    typeof targetGapContext?.todayTotalMl === 'number' && Number.isFinite(targetGapContext.todayTotalMl)
-      ? targetGapContext.todayTotalMl
-      : null;
-
-  if (todayTotalMl === null && dailyTargetMl !== null) {
-    todayTotalMl = sessions
-      .filter((s) => s.dateKey === todayStr)
-      .reduce((sum, s) => sum + s.totalMl, 0);
-  }
-
-  // A breastfeed has no millilitres, so on a day with one the bottle total says nothing about
-  // how much the baby drank: the millilitre gap is left out and only the feed count paces.
-  const breastfedToday = sessions.some((s) => s.dateKey === todayStr && s.hasBreastfeed);
+  // Rolling 24 hours (ending at the latest feed) instead of since midnight, so late evening
+  // feeds are not squeezed to "finish the day". A breastfeed has no millilitres: on mixed
+  // feeding only the bottle share of the target is compared with the bottle millilitres.
+  const windowStartMs = latestSessionMs - 24 * 3_600_000;
+  const windowSessions = sessions.filter((s) => s.startMs > windowStartMs);
+  const windowBottleSessions = windowSessions.filter((s) => !s.hasBreastfeed && s.totalMl > 0);
+  const windowBottleMl = windowBottleSessions.reduce((sum, s) => sum + s.totalMl, 0);
+  const bottleShare = windowSessions.length > 0 ? windowBottleSessions.length / windowSessions.length : 0;
+  // Only judge a full window: the oldest logged feed must reach back at least 20 hours.
+  const windowCovered = sessions.some((s) => s.startMs <= latestSessionMs - 20 * 3_600_000);
   const dailyGapMl =
-    dailyTargetMl !== null && todayTotalMl !== null && !breastfedToday
-      ? dailyTargetMl - todayTotalMl
+    dailyTargetMl !== null && windowCovered && bottleShare > 0
+      ? Math.round(dailyTargetMl * bottleShare - windowBottleMl)
       : null;
 
-  // Factor remaining feed count (feedsPerDay - todayFeedCount) & feed target gap into next feed timing:
-  // 1) Pace remaining feeds today against remaining time until end of day
-  // 2) Last feed volume deviation vs per-feed target (derived from dailyTarget / feedsPerDay)
+  // Pace against the rolling 24 hours: behind brings the next feed a little earlier, ahead lets
+  // it wait a little longer. Without millilitres the feed count over 24 hours is used.
   let rawDailyGapAdjMin = 0;
-  if (lastFeedIsToday) {
-    const endOfDayMs = new Date(
-      latestSessionDate.getFullYear(),
-      latestSessionDate.getMonth(),
-      latestSessionDate.getDate(),
-      23,
-      59,
-      0,
-      0
-    ).getTime();
-    const remainingDayMin = Math.max(0, (endOfDayMs - latestSessionMs) / 60_000);
-
-    if (dailyGapMl !== null && recommendedFeedMl !== null && recommendedFeedMl > 0) {
-      if (dailyGapMl > 0 && remainingDayMin > 30) {
-        const remainingFeedsByGap = Math.max(0.5, dailyGapMl / recommendedFeedMl);
-        const effectiveRemainingFeeds =
-          remainingFeedsCount > 0
-            ? Math.max(0.5, (remainingFeedsByGap + remainingFeedsCount) / 2)
-            : remainingFeedsByGap;
-        const targetPaceIntervalMin = remainingDayMin / effectiveRemainingFeeds;
-
-        if (targetPaceIntervalMin < baselineIntervalMin) {
-          const diff = targetPaceIntervalMin - baselineIntervalMin;
-          rawDailyGapAdjMin = Math.max(-45, diff * 0.45);
-        } else if (targetPaceIntervalMin > baselineIntervalMin && remainingFeedsCount <= 1.5) {
-          const diff = targetPaceIntervalMin - baselineIntervalMin;
-          rawDailyGapAdjMin = Math.min(20, diff * 0.25);
-        }
-      } else if (dailyGapMl <= 0) {
-        const surplusFeeds = Math.abs(dailyGapMl) / recommendedFeedMl;
-        const countMetBonus = remainingFeedsCount <= 0 ? 5 : 0;
-        rawDailyGapAdjMin = Math.min(25, 10 + surplusFeeds * 15 + countMetBonus);
-      }
-    } else if (remainingFeedsCount > 0 && remainingDayMin > 30) {
-      const targetPaceIntervalMin = remainingDayMin / Math.max(0.5, remainingFeedsCount);
-      if (targetPaceIntervalMin < baselineIntervalMin) {
-        const diff = targetPaceIntervalMin - baselineIntervalMin;
-        rawDailyGapAdjMin = Math.max(-35, diff * 0.35);
-      }
+  if (windowCovered) {
+    if (dailyGapMl !== null && dailyTargetMl !== null) {
+      const ratio = dailyGapMl / Math.max(1, dailyTargetMl * bottleShare);
+      rawDailyGapAdjMin =
+        ratio > 0.05
+          ? Math.max(-45, -ratio * baselineIntervalMin * 0.5)
+          : ratio < -0.05
+            ? Math.min(25, -ratio * baselineIntervalMin * 0.5)
+            : 0;
+    } else {
+      const countRatio = (safeFeedsPerDay - windowSessions.length) / safeFeedsPerDay;
+      if (countRatio > 0.15) rawDailyGapAdjMin = Math.max(-35, -countRatio * baselineIntervalMin * 0.35);
     }
   }
 
@@ -2214,14 +2185,20 @@ export function computeNextFeedRecommendation(
     baselineIntervalMin,
     Math.max(MIN_INTERVAL_MIN, predCfg.minSafeIntervalMin)
   );
+  // Newborns should not go long between feeds: cap the gap in the first weeks.
+  const ageDays = targetGapContext?.ageDays;
+  const maxGapMin =
+    typeof ageDays === 'number' && ageDays >= 0 && ageDays < predCfg.newbornDays
+      ? predCfg.newbornMaxGapMin
+      : MAX_INTERVAL_MIN;
   const adjustedIntervalMin = Math.max(
     minSafeInterval,
-    Math.min(MAX_INTERVAL_MIN, Math.round((baselineIntervalMin + combinedRawAdj) / 5) * 5)
+    Math.min(maxGapMin, Math.round((baselineIntervalMin + combinedRawAdj) / 5) * 5)
   );
   const subsequentIntervalMin = Math.max(
     minSafeInterval,
     Math.min(
-      MAX_INTERVAL_MIN,
+      maxGapMin,
       Math.round((baselineIntervalMin + Math.max(-45, Math.min(25, rawDailyGapAdjMin))) / 5) * 5
     )
   );

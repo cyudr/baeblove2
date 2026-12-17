@@ -3333,7 +3333,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
       routineInsights.recommendedFeedMl,
       feedsPerDay,
       new Date(),
-      { dailyTargetMl: routineInsights.estimatedTargetMl }
+      { dailyTargetMl: routineInsights.estimatedTargetMl, ageDays: routineInsights.focusAgeDays }
     );
   }, [
     nextFeedRecommendation,

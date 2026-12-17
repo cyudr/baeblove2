@@ -46,7 +46,8 @@ describe('next feed suggestion (src/utils/careInterpreter.ts)', () => {
     const ctxMixed = { dailyTargetMl: 960, todayTotalMl: 360 };
     const b = computeNextFeedRecommendation(bottleOnly, 120, 8, at('12:30'), ctxBottle)!;
     const m = computeNextFeedRecommendation(mixed, 120, 8, at('12:30'), ctxMixed)!;
-    expect(m.dailyGapMl).toBeNull();
+    // Over the last 24 hours 6 of 8 feeds were bottles: the bottle share of 960 mL is 720 mL, all drunk.
+    expect(m.dailyGapMl).toBe(0);
     expect(m.intervalMin).toBeGreaterThanOrEqual(b.intervalMin);
     expect(m.intervalMin).toBe(m.baselineIntervalMin);
   });
@@ -56,6 +57,32 @@ describe('next feed suggestion (src/utils/careInterpreter.ts)', () => {
     const recs = [...steadyHistory(), ...morning, feed(day, '12:00', 0, 15), feed(day, '12:10', 30)];
     const r = computeNextFeedRecommendation(recs, 120, 8, at('12:30'), { dailyTargetMl: 960, todayTotalMl: 30 })!;
     expect(r.intervalMin).toBe(r.baselineIntervalMin);
+  });
+
+  it('compares the last 24 hours, not the hours since midnight', () => {
+    // 00:30 today: only one feed since midnight, but the last 24 hours are on target.
+    const recs = [...steadyHistory(), feed(day, '00:30', 120)];
+    const r = computeNextFeedRecommendation(recs, 120, 8, at('00:40'), { dailyTargetMl: 960 })!;
+    expect(r.dailyGapMl).toBeLessThanOrEqual(0);
+    expect(r.intervalMin).toBeGreaterThanOrEqual(r.baselineIntervalMin);
+  });
+
+  it('brings the next feed a little earlier when the last 24 hours are behind', () => {
+    const recs = [...steadyHistory().map((x) => ({ ...x, emb_mL: 60 })), feed(day, '09:00', 60)];
+    const r = computeNextFeedRecommendation(recs, 120, 8, at('09:10'), { dailyTargetMl: 960 })!;
+    expect(r.dailyGapMl).toBeGreaterThan(0);
+    expect(r.intervalMin).toBeLessThan(r.baselineIntervalMin);
+  });
+
+  it('never suggests more than 4 hours between feeds in the first weeks', () => {
+    const recs: RoutineRecord[] = [];
+    for (const d of ['2026-03-07', '2026-03-08', '2026-03-09']) {
+      for (const t of ['00:00', '05:00', '10:00', '15:00', '20:00']) recs.push(feed(d, t, 120));
+    }
+    const young = computeNextFeedRecommendation(recs, 120, 8, at('01:00'), { ageDays: 10 })!;
+    const older = computeNextFeedRecommendation(recs, 120, 8, at('01:00'), { ageDays: 90 })!;
+    expect(young.intervalMin).toBeLessThanOrEqual(240);
+    expect(older.intervalMin).toBeGreaterThan(240);
   });
 
   it('never brings a night feed forward to catch up on the day total', () => {

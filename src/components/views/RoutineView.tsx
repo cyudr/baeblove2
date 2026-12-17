@@ -521,12 +521,14 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         new Date(nowTick),
         {
           dailyTargetMl: routineInsights.estimatedTargetMl,
+          ageDays: routineInsights.focusAgeDays,
         }
       ),
     [
       allFeedCalcRecords,
       routineInsights.recommendedFeedMl,
       routineInsights.estimatedTargetMl,
+      routineInsights.focusAgeDays,
       routineInsights.feedsPerDay,
       nowTick,
     ]
@@ -1128,8 +1130,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                                     }${nextFeedRecommendation.gapAdjustmentMin}m${
                                       nextFeedRecommendation.dailyGapMl !== null
                                         ? nextFeedRecommendation.dailyGapMl > 0
-                                          ? ` (${nextFeedRecommendation.dailyGapMl} mL left)`
-                                          : ' (target met)'
+                                          ? ` (${nextFeedRecommendation.dailyGapMl} mL behind over 24 hours)`
+                                          : ' (on target over 24 hours)'
                                         : ''
                                     } → ${nextFeedRecommendation.intervalLabel}`
                                   : ''
