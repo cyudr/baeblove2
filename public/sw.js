@@ -73,18 +73,36 @@ async function openPage(req, event) {
   return Promise.race([fresh.catch(() => saved), slow]);
 }
 
-// Every update adds new built files. Drop the ones the current page no longer uses once they
-// are a couple of weeks old, so the saved copy on the phone does not grow without end.
+// Every update adds new built files. Drop the ones the current version no longer uses once
+// they are a couple of weeks old, so the saved copy on the phone does not grow without end.
+// "In use" = named by the page, or by a script that is itself in use (tabs load as separate files).
 async function removeOldFiles(html) {
   const cache = await caches.open(SHELL);
   const cutoff = Date.now() - OLD_FILE_DAYS * 86400000;
+  const files = [];
   for (const request of await cache.keys()) {
     const path = new URL(request.url).pathname;
-    if (!path.startsWith('/assets/') || !/\.(?:js|css)$/.test(path)) continue;
-    if (html.includes(path)) continue;
-    const res = await cache.match(request);
+    if (path.startsWith('/assets/') && /\.(?:js|css)$/.test(path)) files.push({ request, name: path.slice(path.lastIndexOf('/') + 1) });
+  }
+  const inUse = new Set();
+  let texts = [html];
+  while (texts.length) {
+    const next = [];
+    for (const file of files) {
+      if (inUse.has(file.name) || !texts.some((t) => t.includes(file.name))) continue;
+      inUse.add(file.name);
+      if (file.name.endsWith('.js')) {
+        const res = await cache.match(file.request);
+        if (res) next.push(await res.text());
+      }
+    }
+    texts = next;
+  }
+  for (const file of files) {
+    if (inUse.has(file.name)) continue;
+    const res = await cache.match(file.request);
     const savedAt = Date.parse((res && res.headers.get('date')) || '');
-    if (Number.isFinite(savedAt) && savedAt < cutoff) await cache.delete(request);
+    if (Number.isFinite(savedAt) && savedAt < cutoff) await cache.delete(file.request);
   }
 }
 

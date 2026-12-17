@@ -67,26 +67,8 @@ import {
 } from 'lucide-react';
 
 /** `home` is the Settings landing list; the others are its pages (ids kept for saved links). */
-export type SettingsSubTab =
-  | 'home'
-  | 'profiles'
-  | 'history'
-  | 'clinical'
-  | 'songs'
-  | 'alarms'
-  | 'security'
-  | 'preferences';
-
-/** Page titles shared by the Settings home, its pages and the top-bar gear menu. */
-export const SETTINGS_PAGE_LABELS: Record<Exclude<SettingsSubTab, 'home'>, string> = {
-  profiles: 'Family',
-  history: 'Data and History',
-  clinical: 'Reports & backup',
-  alarms: 'Reminders',
-  songs: 'Lullabies',
-  preferences: 'Display & units',
-  security: 'Privacy & lock',
-};
+import { SETTINGS_PAGE_LABELS, type SettingsSubTab } from './settingsPages';
+export { SETTINGS_PAGE_LABELS, type SettingsSubTab };
 
 interface SettingsAndProfilesViewProps {
   subTab: SettingsSubTab;
