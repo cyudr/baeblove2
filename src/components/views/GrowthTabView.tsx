@@ -70,6 +70,7 @@ import {
 import { CaregiverChips } from '../common/CaregiverChips';
 import { SliderNumberField } from '../common/SliderNumberField';
 import { formatPercentile } from '../../utils/formatNumber';
+import { withDeleteConfirm } from '../../lib/deleteConfirm';
 
 /** Kinds in the Growth Records toggle; several can be picked at once. */
 type HistoryKind = 'daily' | 'visits' | 'immunisation';
@@ -1430,28 +1431,19 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
-                          {pendingDeleteId === row.id ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPendingDeleteId(null);
+                          <button
+                            type="button"
+                            onClick={() =>
+                              withDeleteConfirm(`growth entry ${recordDateStr}`, () => {
                                 void removeGrowthRecord(row.id);
-                              }}
-                              className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
-                            >
-                              Confirm
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setPendingDeleteId(row.id)}
-                              className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                              title="Delete growth entry"
-                              aria-label={`Delete growth entry ${recordDateStr}`}
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
+                              })
+                            }
+                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                            title="Delete growth entry"
+                            aria-label={`Delete growth entry ${recordDateStr}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </li>
                     );
@@ -1494,28 +1486,19 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
-                          {pendingClinicalDeleteKey === item.key ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPendingClinicalDeleteKey(null);
+                          <button
+                            type="button"
+                            onClick={() =>
+                              withDeleteConfirm(`${what} ${title}`, () => {
                                 void immunisations.remove(vaccine.id);
-                              }}
-                              className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
-                            >
-                              Confirm
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setPendingClinicalDeleteKey(item.key)}
-                              className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                              title={`Delete ${what}`}
-                              aria-label={`Delete ${what} ${title} ${formatDayLabel(date)}`}
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
+                              })
+                            }
+                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                            title={`Delete ${what}`}
+                            aria-label={`Delete ${what} ${title} ${formatDayLabel(date)}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </li>
                     );
@@ -1559,28 +1542,19 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
                         )}
-                        {pendingClinicalDeleteKey === deleteKey ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPendingClinicalDeleteKey(null);
+                        <button
+                          type="button"
+                          onClick={() =>
+                            withDeleteConfirm(`pediatric checkup ${m.date}`, () => {
                               deleteBabyMeasurement(m.id);
-                            }}
-                            className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
-                          >
-                            Confirm
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setPendingClinicalDeleteKey(deleteKey)}
-                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                            title="Delete pediatric checkup"
-                            aria-label={`Delete pediatric checkup ${m.date}`}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
+                            })
+                          }
+                          className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                          title="Delete pediatric checkup"
+                          aria-label={`Delete pediatric checkup ${m.date}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </li>
                   );
@@ -1751,27 +1725,18 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                                   <Pencil className="w-3.5 h-3.5" />
                                 </button>
                               )}
-                              {pendingClinicalDeleteKey === deleteKey ? (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setPendingClinicalDeleteKey(null);
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  withDeleteConfirm('pediatric checkup', () => {
                                     deleteBabyMeasurement(m.id);
-                                  }}
-                                  className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
-                                >
-                                  Confirm
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setPendingClinicalDeleteKey(deleteKey)}
-                                  className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                                  title="Delete pediatric checkup"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
+                                  })
+                                }
+                                className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                title="Delete pediatric checkup"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
                             </div>
                           </td>
                         </tr>
@@ -1859,27 +1824,18 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                                 <Pencil className="w-3.5 h-3.5" />
                               </button>
                             )}
-                            {pendingClinicalDeleteKey === deleteKey ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setPendingClinicalDeleteKey(null);
+                            <button
+                              type="button"
+                              onClick={() =>
+                                withDeleteConfirm('ultrasound scan', () => {
                                   deleteFetalMeasurement(m.id);
-                                }}
-                                className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
-                              >
-                                Confirm
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setPendingClinicalDeleteKey(deleteKey)}
-                                className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                                title="Delete ultrasound scan"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
+                                })
+                              }
+                              className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                              title="Delete ultrasound scan"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -2035,27 +1991,18 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
-                          {pendingDeleteId === row.id ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPendingDeleteId(null);
+                          <button
+                            type="button"
+                            onClick={() =>
+                              withDeleteConfirm('growth entry', () => {
                                 void removeGrowthRecord(row.id);
-                              }}
-                              className="px-2 py-1 text-[0.625rem] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
-                            >
-                              Confirm
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setPendingDeleteId(row.id)}
-                              className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                              title="Delete growth entry"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
+                              })
+                            }
+                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                            title="Delete growth entry"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </td>
                     </tr>

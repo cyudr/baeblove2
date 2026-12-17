@@ -316,7 +316,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     else setPendingEdit(target);
   };
 
-  // Delete at once with an Undo bar, instead of a second "Confirm" tap (round 3 review, P1).
+  // Confirm first (shared pop-up), then hide the row with an Undo bar (round 3 review, P1).
   const remove = (it: RecordItem, label: string) => {
     setPendingDelete(null);
     deleteWithUndo(`routine-records:${it.key}`, label, () => {

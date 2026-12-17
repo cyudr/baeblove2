@@ -30,6 +30,7 @@ import {
 } from '../modals/CardDetailPopupModal';
 import { GraduateFetalModal } from '../modals/GraduateFetalModal';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
+import { withDeleteConfirm } from '../../lib/deleteConfirm';
 
 interface FetalHubViewProps {
   onOpenLogModal: () => void;
@@ -551,7 +552,7 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
                       <td className="py-2 font-sans text-stone-500 dark:text-stone-400">{k.notes || '—'}</td>
                       <td className="py-2 text-right">
                         <button
-                          onClick={() => deleteKickSession(k.id)}
+                          onClick={() => withDeleteConfirm(`kick count ${k.date} ${k.startTime}`, () => deleteKickSession(k.id))}
                           className="text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 underline font-sans text-[0.6875rem]"
                         >
                           Delete

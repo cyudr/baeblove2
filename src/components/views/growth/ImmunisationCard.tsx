@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { GrowthLogToggle } from './GrowthLogToggle';
 import { Plus, X, Trash2, Bell, Check, ChevronDown, ExternalLink } from 'lucide-react';
+import { confirmDelete } from '../../../lib/deleteConfirm';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
@@ -180,7 +181,6 @@ export const ImmunisationCard: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [reminder, setReminder] = useState<{ group: Group; date: string; time: string } | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
@@ -205,7 +205,6 @@ export const ImmunisationCard: React.FC = () => {
 
   const openSheet = (next: Sheet) => {
     setError(null);
-    setConfirmDelete(false);
     setSheet(next);
     if (next.kind === 'group') {
       setForm({ vaccine: '', doseLabel: '', givenDate: todayStr, ownDueDate: '', ownDueDateTo: '', place: lastPlace, batch: '', caregiver: lastCaregiver, remark: '' });
@@ -323,10 +322,7 @@ export const ImmunisationCard: React.FC = () => {
 
   const handleDelete = async () => {
     if (!sheetRecord) return;
-    if (!confirmDelete) {
-      setConfirmDelete(true);
-      return;
-    }
+    if (!(await confirmDelete('vaccine record'))) return;
     const res = await immunisations.remove(sheetRecord.id);
     if (res.error) {
       setError(res.error);
@@ -769,14 +765,10 @@ export const ImmunisationCard: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleDelete}
-                  className={`min-h-11 px-3 rounded-2xl text-sm font-bold flex items-center gap-1.5 cursor-pointer ${
-                    confirmDelete
-                      ? 'bg-rose-600 text-white'
-                      : 'bg-stone-100 dark:bg-stone-800 text-rose-700 dark:text-rose-300'
-                  }`}
+                  className="min-h-11 px-3 rounded-2xl text-sm font-bold flex items-center gap-1.5 cursor-pointer bg-stone-100 dark:bg-stone-800 text-rose-700 dark:text-rose-300"
                 >
                   <Trash2 className="w-4 h-4" />
-                  {confirmDelete ? 'Tap again to clear' : sheet.kind === 'dose' ? 'Clear record' : 'Delete'}
+                  {sheet.kind === 'dose' ? 'Clear record' : 'Delete'}
                 </button>
               )}
               <button

@@ -42,6 +42,7 @@ import {
 import type { ChildProfile } from '../../types';
 import { CardDetailPopupModal, type PopupCardType } from '../modals/CardDetailPopupModal';
 import { SourceLinks, StageGuidanceCard } from './StageGuidanceCard';
+import { withDeleteConfirm } from '../../lib/deleteConfirm';
 
 interface StagesAndWishesViewProps {
   stop: StageStop;
@@ -120,13 +121,11 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
       .pop() ?? null;
   const [openRow, setOpenRow] = useState<number | null>(null);
   const [popupType, setPopupType] = useState<PopupCardType | null>(null);
-  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   /** Last database error from a milestone tick or "Mark as tried" on this stage. */
   const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     setOpenRow(null);
-    setPendingDeleteId(null);
     setSaveError(null);
   }, [stop.key]);
 
@@ -545,36 +544,14 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
                     {note.emoji ? `${note.emoji} ` : ''}
                     {note.author} · {note.date}
                   </span>
-                  {pendingDeleteId === note.id ? (
-                    <span className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          deleteLoveNote(note.id);
-                          setPendingDeleteId(null);
-                        }}
-                        className="h-8 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[0.6875rem] font-bold cursor-pointer"
-                      >
-                        Delete
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPendingDeleteId(null)}
-                        className="h-8 px-2 rounded-lg text-[0.6875rem] font-semibold text-stone-500 cursor-pointer"
-                      >
-                        Cancel
-                      </button>
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setPendingDeleteId(note.id)}
-                      aria-label="Delete wish"
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-stone-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => withDeleteConfirm(`wish from ${note.author}`, () => deleteLoveNote(note.id))}
+                    aria-label="Delete wish"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-stone-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
             ))}

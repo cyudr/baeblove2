@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { withDeleteConfirm } from '../../lib/deleteConfirm';
 import { useQuickLogIntent } from '../../lib/quickLogIntent';
 import { milestoneTitle } from '../../utils/milestoneTitle';
 import { ChevronLeft, ChevronRight, Heart, Pencil, Plus, Sparkles, StickyNote, Trash2, X } from 'lucide-react';
@@ -198,7 +199,6 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
   const [noteRemark, setNoteRemark] = useState('');
   const [noteError, setNoteError] = useState<string | null>(null);
   const [isSavingNote, setIsSavingNote] = useState(false);
-  const [pendingDeleteKey, setPendingDeleteKey] = useState<string | null>(null);
   const [pendingAuthNote, setPendingAuthNote] = useState<NoteRecord | null>(null);
 
   const openNewNote = () => {
@@ -516,30 +516,6 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
                           >
                             Checklist
                           </button>
-                        ) : pendingDeleteKey === e.key ? (
-                          <span className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPendingDeleteKey(null);
-                                if (e.wishId) deleteLoveNote(e.wishId);
-                                if (e.note) void removeNoteRecord(e.note.id);
-                                // The entry's photo goes with it (nothing happens when there is none).
-                                if (activeProfile && photos.urls[photoKey(e.key)]) void removePhoto(activeProfile.id, e.key);
-                              }}
-                              className="h-8 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[0.6875rem] font-bold cursor-pointer"
-                            >
-                              Delete
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setPendingDeleteKey(null)}
-                              aria-label="Cancel delete"
-                              className="w-8 h-8 rounded-lg flex items-center justify-center text-stone-500 cursor-pointer"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </span>
                         ) : (
                           <span className="flex items-center shrink-0">
                             {e.note && (
@@ -554,7 +530,14 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
                             )}
                             <button
                               type="button"
-                              onClick={() => setPendingDeleteKey(e.key)}
+                              onClick={() =>
+                                withDeleteConfirm(isWish ? 'wish' : 'note', () => {
+                                  if (e.wishId) deleteLoveNote(e.wishId);
+                                  if (e.note) void removeNoteRecord(e.note.id);
+                                  // The entry's photo goes with it (nothing happens when there is none).
+                                  if (activeProfile && photos.urls[photoKey(e.key)]) void removePhoto(activeProfile.id, e.key);
+                                })
+                              }
                               aria-label={isWish ? 'Delete wish' : 'Delete note'}
                               className="w-9 h-9 rounded-lg flex items-center justify-center text-stone-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
                             >
