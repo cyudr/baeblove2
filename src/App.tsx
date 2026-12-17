@@ -38,6 +38,7 @@ import { useSwipeBack } from './hooks/useSwipeBack';
 import { PasswordGate } from './components/auth/PasswordGate';
 import { SignInGate } from './components/auth/SignInGate';
 import { useSharedStateSync } from './hooks/useSharedStateSync';
+import { clearFamilySession, useDatabaseSessionReady } from './lib/familySession';
 import { isSignInRequired, signOutEverywhereOnThisDevice, useAuthSession } from './lib/authSession';
 import {
   isPasswordProtectionEnabled,
@@ -529,7 +530,12 @@ export default function App() {
   const handleLockPortal = () => {
     logoutUser();
     setIsAuthenticated(false);
+    void clearFamilySession();
   };
+
+  const gateOpen = isSignInRequired ? session.status === 'in' || isAuthenticated : !isProtected || isAuthenticated;
+  // A device that passed the gate before database sign-in existed gets its session here, once.
+  const databaseReady = useDatabaseSessionReady(gateOpen);
 
   if (isSignInRequired) {
     // Email sign-in is the door; the site password stays as a second way in below it.
@@ -541,6 +547,10 @@ export default function App() {
     }
   } else if (isProtected && !isAuthenticated) {
     return <PasswordGate onAuthenticated={handleAuthenticated} />;
+  }
+
+  if (!databaseReady) {
+    return <div className="min-h-screen bg-stone-100 dark:bg-stone-950" aria-busy="true" />;
   }
 
   return (

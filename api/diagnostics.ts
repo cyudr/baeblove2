@@ -2,6 +2,7 @@ import type { ServerResponse } from 'node:http';
 import { createECDH } from 'node:crypto';
 import { checkSitePassword, getServerSitePasswords } from './_siteAuth.ts';
 import { createGeminiClient, getConfiguredGeminiKeys, getErrorStatus } from './_geminiKeys.ts';
+import { getFamilySession } from './_familySession.ts';
 import { getPushConfig, sendJson, type ApiRequest } from './_push.ts';
 
 /**
@@ -189,6 +190,20 @@ async function checkServices(): Promise<Item[]> {
     const r = await probe(`${cfg.supabaseUrl}/auth/v1/settings`, publicKey);
     const out = httpNote(r.status, 'The sign-in service');
     items.push({ id: 'auth', label: 'Sign-in service', state: out.state, note: withMs(out.note, r.ms) });
+  }
+
+  // Family database sign-in (devices that came in with the site password).
+  {
+    const started = Date.now();
+    const family = await getFamilySession();
+    items.push({
+      id: 'family-session',
+      label: 'Family database sign-in',
+      state: family.ok ? 'ok' : cfg.serviceKey ? 'problem' : 'optional',
+      note: family.ok
+        ? withMs('Works. Devices that pass the site password are signed in to the database.', Date.now() - started)
+        : `Not available: ${family.reason} Devices use the public key.`,
+    });
   }
 
   // Database, storage and push tables with the server key.

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Activity, AlertTriangle, CheckCircle2, ChevronDown, KeyRound, Lock, RefreshCw, Server, X, XCircle } from 'lucide-react';
 import { hasSitePassword, verifySitePassword } from '../../../utils/authConfig';
-import { checkRoutes, fetchDiagnostics, type DiagnosticItem } from '../../../lib/siteDiagnostics';
+import { checkDatabaseSession, checkRoutes, fetchDiagnostics, type DiagnosticItem } from '../../../lib/siteDiagnostics';
 import { DatabaseCheckCard } from './DatabaseCheckCard';
 
 type PartId = 'services' | 'env';
@@ -170,7 +170,7 @@ export const SiteDiagnosticsModal: React.FC<{ isOpen: boolean; onClose: () => vo
     patch(id, { running: true, failure: null });
     try {
       const fromServer = await fetchDiagnostics(id, password);
-      const items = id === 'services' ? [...(await checkRoutes()), ...fromServer] : fromServer;
+      const items = id === 'services' ? [await checkDatabaseSession(), ...(await checkRoutes()), ...fromServer] : fromServer;
       patch(id, { running: false, items });
     } catch (e) {
       // Without the server part, the route check still says what is deployed.

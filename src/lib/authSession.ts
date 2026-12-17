@@ -7,6 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 import { APP_CONFIG } from '../appConfig';
+import { isFamilyEmail } from './familySession';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 function flagOn(raw: unknown): boolean {
@@ -30,6 +31,8 @@ function storedEmail(): string | null {
     const raw = localStorage.getItem(APP_CONFIG.auth.sessionStorageKey);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { user?: { email?: string }; refresh_token?: string };
+    // The shared family session (site password) is not an email sign-in.
+    if (isFamilyEmail(parsed?.user?.email)) return null;
     return parsed?.refresh_token ? (parsed.user?.email ?? '') : null;
   } catch {
     return null;
@@ -48,7 +51,10 @@ export function useAuthSession(): AuthState {
   useEffect(() => {
     if (!isSignInRequired || !supabase) return;
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session) {
+      if (session && isFamilyEmail(session.user.email)) {
+        // Came in with the site password: the email sign-in state stays "out".
+        setState((s) => (s.status === 'in' ? s : { status: 'out', email: null }));
+      } else if (session) {
         setState({ status: 'in', email: session.user.email ?? '' });
       } else if (event === 'SIGNED_OUT') {
         setState({ status: 'out', email: null });

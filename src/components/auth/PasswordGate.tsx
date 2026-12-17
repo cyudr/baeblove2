@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Lock, KeyRound, Eye, EyeOff, ShieldCheck, Sparkles, AlertCircle } from 'lucide-react';
 import { verifySitePassword, authenticateUser } from '../../utils/authConfig';
+import { adoptDatabaseSession } from '../../lib/familySession';
 import confetti from 'canvas-confetti';
 
 interface PasswordGateProps {
@@ -27,6 +28,7 @@ export const PasswordGate: React.FC<PasswordGateProps> = ({ onAuthenticated }) =
         // Confetti is purely decorative; ignore errors if canvas unavailable
         console.warn('Canvas confetti error:', err);
       }
+      await adoptDatabaseSession(check.session);
       authenticateUser();
       setTimeout(() => {
         onAuthenticated();

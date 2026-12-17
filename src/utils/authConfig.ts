@@ -85,6 +85,8 @@ function clearToken(): void {
 export interface PasswordCheck {
   isValid: boolean;
   error?: string;
+  /** Database session from the server (see src/lib/familySession.ts), when it gave one. */
+  session?: unknown;
 }
 
 /**
@@ -104,10 +106,12 @@ export async function verifySitePassword(attempt: string): Promise<PasswordCheck
   } catch {
     return { isValid: false, error: 'Could not reach the server to check the password. Check the connection and try again.' };
   }
-  const data = (await res.json().catch(() => null)) as { ok?: boolean; token?: string; expiresAt?: number; error?: string } | null;
+  const data = (await res.json().catch(() => null)) as
+    | { ok?: boolean; token?: string; expiresAt?: number; error?: string; session?: unknown }
+    | null;
   if (res.ok && data?.ok) {
     if (typeof data.token === 'string' && typeof data.expiresAt === 'number') storeToken(data.token, data.expiresAt);
-    return { isValid: true };
+    return { isValid: true, session: data.session ?? null };
   }
   if (res.status === 401) return { isValid: false, error: 'That password is not correct.' };
   if (res.status === 429) return { isValid: false, error: data?.error ?? 'Too many wrong tries. Wait ten minutes and try again.' };
