@@ -135,7 +135,7 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
             : `Average of the last ${forecast.basisDates.length} days with milk logged (`}
           {oldest === newest ? formatDateWords(newest) : `${formatDateWords(oldest)} to ${formatDateWords(newest)}`}
           ){forecast.method === 'suggestion'
-            ? `, the recommended ${targetMl} mL over your ${forecast.feedCount} feeds a day, the last 24 hours and where today is heading.`
+            ? `, the recommended ${targetMl} mL over your ${forecast.feedCount} feeds a day, the last 24 hours, where today is heading and diaper output.`
             : forecast.targetShare > 0
               ? `, leaning ${Math.round(forecast.targetShare * 100)}% toward the recommended ${targetMl} mL, as ${forecast.feedCount} feeds.`
               : `, as ${forecast.feedCount} feeds.`}{' '}

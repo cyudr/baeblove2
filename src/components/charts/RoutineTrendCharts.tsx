@@ -3585,6 +3585,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             perFeedMaxMl: routineInsights.perFeedMaxMl,
             usualFeedMl: routineInsights.recommendedFeedMl,
             rollingPaceMl: resolvedNextFeed?.rollingPaceMl ?? null,
+            outputBoostPct: resolvedNextFeed?.output?.boostPct ?? null,
             projectedTodayMl:
               resolvedNextFeed && resolvedNextFeed.recommendedDate === todayStr
                 ? resolvedNextFeed.projectedDayTotalMl

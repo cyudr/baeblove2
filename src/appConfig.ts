@@ -476,6 +476,22 @@ export const APP_CONFIG = {
       yesterdayCarry: 0.3,
       lastFeedWeight: 0.25,
     },
+    /**
+     * Diaper output as a sign of intake (AAP: about 6 wet diapers a day from day 5-6, and in the
+     * first weeks 3 or more stools a day). Wet and mixed diapers in the last 24 hours, counted by
+     * diaper load (x2 counts twice), below diaper.dailyWetHydrationBenchmark nudge the next feed
+     * up (at most maxBoostPct) and a little earlier (at most maxEarlierMin, never at night).
+     * Under newbornStoolDays old, no stool for newbornStoolGapHours adds stoolBoostPct.
+     * Plenty of output never lowers a feed. Only judged when diapers were logged across the day.
+     */
+    outputSignal: {
+      maxBoostPct: 0.1,
+      maxEarlierMin: 15,
+      coveredHours: 20,
+      newbornStoolDays: 42,
+      newbornStoolGapHours: 24,
+      stoolBoostPct: 0.05,
+    },
     ownFeedAmount: {
       lookbackDays: 3,
       minFeeds: 4,

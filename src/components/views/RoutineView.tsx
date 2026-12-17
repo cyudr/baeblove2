@@ -1149,7 +1149,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                                 }${nextFeedRecommendation.gapAdjustmentMin}m → ${nextFeedRecommendation.intervalLabel}`
                               : null,
                           nextFeedRecommendation.recommendedMl !== null
-                            ? `Next feed: about ${nextFeedRecommendation.recommendedMl} mL (usual ${nextFeedRecommendation.baseFeedMl} mL, ${nextFeedRecommendation.feedsLeftToday} feeds left today${nextFeedRecommendation.rolling24Ml !== null ? `, ${nextFeedRecommendation.rolling24Ml} mL in the last 24 hours` : ''}${nextFeedRecommendation.yesterdayDiffMl !== null ? `, yesterday ${nextFeedRecommendation.yesterdayDiffMl >= 0 ? `${nextFeedRecommendation.yesterdayDiffMl} mL over` : `${Math.abs(nextFeedRecommendation.yesterdayDiffMl)} mL under`} target` : ''})`
+                            ? `Next feed: about ${nextFeedRecommendation.recommendedMl} mL (usual ${nextFeedRecommendation.baseFeedMl} mL, ${nextFeedRecommendation.feedsLeftToday} feeds left today${nextFeedRecommendation.rolling24Ml !== null ? `, ${nextFeedRecommendation.rolling24Ml} mL in the last 24 hours` : ''}${nextFeedRecommendation.yesterdayDiffMl !== null ? `, yesterday ${nextFeedRecommendation.yesterdayDiffMl >= 0 ? `${nextFeedRecommendation.yesterdayDiffMl} mL over` : `${Math.abs(nextFeedRecommendation.yesterdayDiffMl)} mL under`} target` : ''}${nextFeedRecommendation.output?.note ? `, ${nextFeedRecommendation.output.note}` : ''})`
                             : null,
                         ]
                           .filter(Boolean)

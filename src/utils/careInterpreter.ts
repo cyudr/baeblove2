@@ -1959,6 +1959,8 @@ export interface NextFeedRecommendation {
   rollingPaceMl: number | null;
   /** Logged so far on the next feed's day plus the feeds that still fit at the suggested amount. */
   projectedDayTotalMl: number | null;
+  /** Diaper output signal (wet diapers in 24 hours, time since stool) used for the amount and timing. */
+  output: OutputSignal;
 }
 
 function parseRoutineRecordLocalTimestamp(record: RoutineRecord): number | null {
@@ -2018,6 +2020,74 @@ export interface FeedAmountInputs {
   lastFeedMl: number | null;
   minMl: number | null;
   maxMl: number | null;
+  /** Diaper output nudge (0.05 = 5% more); see computeOutputSignal. */
+  outputBoostPct?: number | null;
+}
+
+export interface OutputSignal {
+  /** Wet and mixed diapers in the last 24 hours, counted by diaper load; null when not enough logged. */
+  wetLoad24h: number | null;
+  benchmark: number;
+  /** Hours since the last dirty or mixed diaper (any stool); null when none logged. */
+  hoursSinceStool: number | null;
+  /** Share added to the next feed amount (0 to maxBoostPct). */
+  boostPct: number;
+  /** Minutes the next feed is brought forward (0 or more). */
+  earlierMin: number;
+  /** Short plain note for the status line, or null when output looks fine. */
+  note: string | null;
+}
+
+/**
+ * Diaper output as a sign of intake (APP_CONFIG.feeding.outputSignal): few wet diapers over the
+ * last 24 hours, or in the first weeks a long time without stool, nudge the next feed up and a
+ * little earlier. Plenty of output never lowers a feed.
+ */
+export function computeOutputSignal(records: RoutineRecord[], nowMs: number, ageDays?: number | null): OutputSignal {
+  const cfg = APP_CONFIG.feeding.outputSignal;
+  const benchmark = APP_CONFIG.diaper.dailyWetHydrationBenchmark;
+  const windowStart = nowMs - 24 * 3_600_000;
+  let wetLoad = 0;
+  let inWindow = 0;
+  let covered = false;
+  let lastStoolMs: number | null = null;
+  for (const r of records) {
+    const kind = classifyDiaperValue(r.diaper);
+    const hasStool = Boolean(r.stool && r.stool.trim());
+    if (!kind && !hasStool) continue;
+    const ts = parseRoutineRecordLocalTimestamp(r);
+    if (ts === null || ts > nowMs) continue;
+    if (kind && kind !== 'other' && ts <= nowMs - cfg.coveredHours * 3_600_000) covered = true;
+    if ((kind === 'dirty' || kind === 'mixed' || hasStool) && (lastStoolMs === null || ts > lastStoolMs)) lastStoolMs = ts;
+    if (ts > windowStart && kind && kind !== 'other') {
+      inWindow += 1;
+      if (kind === 'wet' || kind === 'mixed') wetLoad += parseDiaperLoadCount(r['diaper load'], 1);
+    }
+  }
+  const wetLoad24h = covered && inWindow > 0 ? wetLoad : null;
+  const hoursSinceStool = lastStoolMs !== null ? Math.round(((nowMs - lastStoolMs) / 3_600_000) * 10) / 10 : null;
+  let boostPct = 0;
+  const notes: string[] = [];
+  if (wetLoad24h !== null && wetLoad24h < benchmark) {
+    const deficit = (benchmark - wetLoad24h) / benchmark;
+    boostPct += cfg.maxBoostPct * Math.min(1, deficit * 2);
+    notes.push(`${wetLoad24h} wet diaper${wetLoad24h === 1 ? '' : 's'} in the last 24 hours`);
+  }
+  const isNewborn = typeof ageDays === 'number' && ageDays >= 0 && ageDays < cfg.newbornStoolDays;
+  if (isNewborn && covered && (hoursSinceStool === null || hoursSinceStool >= cfg.newbornStoolGapHours)) {
+    boostPct += cfg.stoolBoostPct;
+    notes.push(hoursSinceStool === null ? 'no stool logged' : `no stool for ${Math.floor(hoursSinceStool)} hours`);
+  }
+  boostPct = Math.min(cfg.maxBoostPct, boostPct);
+  const earlierMin = boostPct > 0 ? Math.round((cfg.maxEarlierMin * boostPct) / cfg.maxBoostPct / 5) * 5 : 0;
+  return {
+    wetLoad24h,
+    benchmark,
+    hoursSinceStool,
+    boostPct: Math.round(boostPct * 1000) / 1000,
+    earlierMin,
+    note: notes.length > 0 ? notes.join(', ') : null,
+  };
 }
 
 /**
@@ -2035,6 +2105,7 @@ export function blendFeedAmount(i: FeedAmountInputs): number {
   let amount = parts.reduce((sum, pt) => sum + pt.ml * pt.weight, 0) / Math.max(0.0001, weightSum);
   if (i.previousDayDiffMl !== null && i.feedsPerDay > 0) amount -= (cfg.yesterdayCarry * i.previousDayDiffMl) / i.feedsPerDay;
   if (i.lastFeedMl !== null) amount += cfg.lastFeedWeight * (i.usualMl - i.lastFeedMl);
+  if (i.outputBoostPct && i.outputBoostPct > 0) amount *= 1 + i.outputBoostPct;
   const lo = i.minMl ?? i.usualMl * 0.75;
   const hi = i.maxMl ?? i.usualMl * 1.25;
   amount = Math.min(Math.max(lo, hi), Math.max(Math.min(lo, hi), amount));
@@ -2228,9 +2299,17 @@ export function computeNextFeedRecommendation(
     );
   }
 
+  // Diaper output: few wet diapers (or, in the first weeks, no stool for a day) brings the
+  // next feed a little earlier, except at night.
+  const output = computeOutputSignal(records, now.getTime(), targetGapContext?.ageDays ?? null);
+  const outputAdjMin =
+    output.earlierMin > 0 && !isNightHour(latestSessionDate.getHours()) && !isNightHour(baselineNextHour)
+      ? -output.earlierMin
+      : 0;
+
   const combinedRawAdj = Math.max(
     predCfg.minAdjustmentMin,
-    Math.min(predCfg.maxAdjustmentMin, rawDailyGapAdjMin + rawLastFeedAdjMin)
+    Math.min(predCfg.maxAdjustmentMin, rawDailyGapAdjMin + rawLastFeedAdjMin + outputAdjMin)
   );
   const minSafeInterval = Math.min(
     baselineIntervalMin,
@@ -2303,6 +2382,7 @@ export function computeNextFeedRecommendation(
       lastFeedMl: !latestSession.hasBreastfeed && latestSession.totalMl > 0 ? latestSession.totalMl : null,
       minMl: targetGapContext?.perFeedMinMl ?? null,
       maxMl: targetGapContext?.perFeedMaxMl ?? null,
+      outputBoostPct: output.boostPct,
     });
     // Where the day is heading: logged so far plus the feeds that still fit at this amount.
     if (!breastfedThatDay) projectedDayTotalMl = Math.round(dayLoggedMl + nextAmountMl * feedsLeftToday);
@@ -2375,6 +2455,7 @@ export function computeNextFeedRecommendation(
     rolling24Ml,
     rollingPaceMl,
     projectedDayTotalMl,
+    output,
   };
 }
 

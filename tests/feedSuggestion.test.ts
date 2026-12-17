@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RoutineRecord } from '../src/types';
-import { computeNextFeedRecommendation, interpretRoutineTable } from '../src/utils/careInterpreter';
+import { blendFeedAmount, computeNextFeedRecommendation, computeOutputSignal, interpretRoutineTable } from '../src/utils/careInterpreter';
 
 let nextId = 1;
 const feed = (date: string, time: string, ml: number, durationMin = 0): RoutineRecord => ({
@@ -227,5 +227,66 @@ describe('forecast and next feed use one calculation', () => {
     const even = computeMilkForecast(map, day, { ...common, projectedTodayMl: 720 })!;
     const short = computeMilkForecast(map, day, { ...common, projectedTodayMl: 500 })!;
     expect(short.perFeedMl).toBeGreaterThan(even.perFeedMl);
+  });
+});
+
+describe('diaper output in the feed suggestion', () => {
+  const diaper = (date: string, time: string, kind: string, load = 1, stool: string | null = null) =>
+    ({
+      id: Math.floor(Math.random() * 1e9),
+      created_at: '',
+      profile_id: null,
+      date,
+      time,
+      emb_mL: null,
+      formula_mL: null,
+      diaper: kind,
+      'diaper load': load,
+      stool,
+      name: null,
+      remark: null,
+      feed_duration_min: null,
+      feeding_method: null,
+    }) as RoutineRecord;
+  const nowMs = new Date('2026-03-10T12:00:00').getTime();
+  const fullDay = (wet: number) => [
+    diaper('2026-03-09', '10:00', 'Wet'),
+    ...Array.from({ length: wet }, (_, k) => diaper('2026-03-09', `${String(14 + k).padStart(2, '0')}:00`, 'Wet')),
+    diaper('2026-03-10', '09:00', 'Dirty', 1, 'Y'),
+  ];
+
+  it('leaves the feed alone with enough wet diapers', () => {
+    const s = computeOutputSignal(fullDay(6), nowMs, 60);
+    expect(s.wetLoad24h).toBe(6);
+    expect(s.boostPct).toBe(0);
+    expect(s.note).toBeNull();
+  });
+
+  it('nudges the feed up and earlier with few wet diapers, counting load', () => {
+    const s = computeOutputSignal(fullDay(3), nowMs, 60);
+    expect(s.wetLoad24h).toBe(3);
+    expect(s.boostPct).toBeCloseTo(0.1);
+    expect(s.earlierMin).toBe(15);
+    const loaded = computeOutputSignal([...fullDay(3), diaper('2026-03-10', '11:00', 'Wet', 3)], nowMs, 60);
+    expect(loaded.wetLoad24h).toBe(6);
+    expect(loaded.boostPct).toBe(0);
+  });
+
+  it('does not judge a day with too few diapers logged', () => {
+    const s = computeOutputSignal([diaper('2026-03-10', '11:00', 'Wet')], nowMs, 60);
+    expect(s.wetLoad24h).toBeNull();
+    expect(s.boostPct).toBe(0);
+  });
+
+  it('counts a day without stool only in the first weeks', () => {
+    const noStool = [diaper('2026-03-09', '10:00', 'Wet'), ...Array.from({ length: 6 }, (_, k) => diaper('2026-03-09', `${String(14 + k).padStart(2, '0')}:00`, 'Wet'))];
+    expect(computeOutputSignal(noStool, nowMs, 20).boostPct).toBeCloseTo(0.05);
+    expect(computeOutputSignal(noStool, nowMs, 90).boostPct).toBe(0);
+  });
+
+  it('raises the blended amount by the boost', () => {
+    const base = { usualMl: 100, dayPaceMl: null, rollingPaceMl: null, previousDayDiffMl: null, feedsPerDay: 8, lastFeedMl: null, minMl: 60, maxMl: 160 };
+    expect(blendFeedAmount(base)).toBe(100);
+    expect(blendFeedAmount({ ...base, outputBoostPct: 0.1 })).toBe(110);
   });
 });

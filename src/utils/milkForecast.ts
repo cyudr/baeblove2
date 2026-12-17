@@ -106,6 +106,8 @@ export interface MilkForecastOptions {
   rollingPaceMl?: number | null;
   /** Where today is heading (mL): logged plus the feeds that still fit at the suggested amount. */
   projectedTodayMl?: number | null;
+  /** Diaper output nudge from the next feed suggestion (0.05 = 5% more). */
+  outputBoostPct?: number | null;
 }
 
 /**
@@ -153,6 +155,7 @@ export function computeMilkForecast(
       lastFeedMl: null,
       minMl: opts.perFeedMinMl ?? null,
       maxMl: opts.perFeedMaxMl ?? null,
+      outputBoostPct: opts.outputBoostPct ?? null,
     });
     method = 'suggestion';
   } else {
