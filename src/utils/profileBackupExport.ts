@@ -854,7 +854,7 @@ export async function exportProfileBackupZip(
     {
       table: 'health',
       rows: dataset.healthRecords,
-      columns: ['date', 'time', 'kind', 'medicine', 'dose', 'dose_unit', 'symptom', 'interval_hours'],
+      columns: ['date', 'time', 'kind', 'medicine', 'dose', 'dose_unit', 'symptom', 'interval_hours', 'feed_table', 'feed_id'],
     },
     {
       table: 'meals',

@@ -704,6 +704,9 @@ export interface HealthRecord {
   symptom: string | null;
   /** Medicine rows: hours to wait before the next dose, as entered by the parent. */
   interval_hours: number | null;
+  /** Medicine given with a feed: the feed's table ('routine' or 'meals') and row id. */
+  feed_table?: string | null;
+  feed_id?: number | null;
   name: string | null;
   remark: string | null;
 }

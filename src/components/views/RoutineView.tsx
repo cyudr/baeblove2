@@ -57,7 +57,7 @@ import { DayRhythm, MealsTrend, MedicineTrend, SleepTrend } from './routine/Rhyt
 import { readTimer } from '../../lib/sleepTimerStore';
 import { readActivityTimer } from '../../lib/activityTimerStore';
 import { FEEDING_STAGES, useFeedingStage, type FeedPart } from '../../lib/feedingStage';
-import { FeedCourseDoses, useFeedCourseDoses } from './routine/FeedCourseDoses';
+import { FeedCourseDoses, useFeedCourseDoses, useFeedDoseLinks } from './routine/FeedCourseDoses';
 import { FeedingStagePicker } from '../common/FeedingStagePicker';
 import { FeedPartSwitch } from '../common/FeedPartSwitch';
 import { RoutineSummaryAndChartsGrid } from '../charts/RoutineTrendCharts';
@@ -803,6 +803,10 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     const loadChanged = loadCount !== 1;
     const hasDiaperContext = Boolean(diaper.trim() || cleanStool || loadChanged);
 
+    if (feedCourses.hasUnnamedExtra) {
+      setRoutineError('Enter the name of the medicine given with this feed, or remove it.');
+      return;
+    }
     const savingMeal = mealOn && editingRoutineId === null;
     const mealOnly = savingMeal && logSheetMode === 'meal';
     if (savingMeal && !mealDraft.food.trim()) {
@@ -813,7 +817,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       setRoutineError('Enter the date and time of the meal.');
       return;
     }
-    const saveMeal = async (): Promise<string | null> => {
+    const saveMeal = async (): Promise<{ error: string | null; id: number | null }> => {
       const res = await meals.add({
         date: routineDate,
         time: routineTime,
@@ -821,15 +825,21 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         name: loggedBy.trim() || null,
         remark: routineRemark.trim() || null,
       });
-      return res.record ? null : (res.error ?? 'Could not save this meal.');
+      return res.record
+        ? { error: null, id: res.record.id > 0 ? res.record.id : null }
+        : { error: res.error ?? 'Could not save this meal.', id: null };
     };
     if (mealOnly) {
       setIsSavingRoutine(true);
       try {
-        const problem = await saveMeal();
-        if (problem) setRoutineError(problem);
+        const saved = await saveMeal();
+        if (saved.error) setRoutineError(saved.error);
         else {
-          const medProblem = await feedCourses.saveChecked({ caregiver: loggedBy, durationMin: null });
+          const medProblem = await feedCourses.saveChecked({
+            caregiver: loggedBy,
+            durationMin: null,
+            feed: saved.id !== null ? { table: 'meals', id: saved.id } : null,
+          });
           if (medProblem) {
             setRoutineError(`The meal was saved. ${medProblem}`);
             return;
@@ -905,7 +915,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           });
         }
         if (savingMeal) {
-          const problem = await saveMeal();
+          const problem = (await saveMeal()).error;
           if (problem) {
             // The milk or diaper part is saved: keep only the meal open so a retry cannot double it.
             clearMilkFields();
@@ -915,16 +925,22 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             return;
           }
         }
-        if (editingRoutineId === null) {
-          const medProblem = await feedCourses.saveChecked({ caregiver: loggedBy, durationMin: parsedDuration });
-          if (medProblem) {
+        // Medicine with the feed, linked to the saved feed row (new feeds and edited ones).
+        const feedId = editingRoutineId ?? (res.record && res.record.id > 0 ? res.record.id : null);
+        const medProblem = await feedCourses.saveChecked({
+          caregiver: loggedBy,
+          durationMin: parsedDuration,
+          feed: feedId !== null ? { table: 'routine', id: feedId } : null,
+        });
+        if (medProblem) {
+          if (editingRoutineId === null) {
             // The feed is saved: clear it so a retry cannot double it, and keep the message open.
             clearMilkFields();
             clearDiaperFields();
             setMealOn(false);
-            setRoutineError(`The feed was saved. ${medProblem}`);
-            return;
           }
+          setRoutineError(`The feed was saved. ${medProblem}`);
+          return;
         }
         resetRoutineForm(editingRoutineId === null);
         setLogSheetMode(null);
@@ -971,12 +987,17 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const sheetMilkOn = logSheetMode === 'feed' || logSheetMode === 'both';
   const sheetDiaperOn = logSheetMode === 'diaper' || logSheetMode === 'both';
   const sheetFeedOn = sheetMilkOn || mealOn;
-  // Medicine courses tied to feeds: the doses due with this feed (new feeds only).
-  const feedCourses = useFeedCourseDoses(
-    routineDate,
-    routineTime,
-    logSheetMode !== null && editingRoutineId === null && sheetFeedOn
+  // Medicine with the feed: course doses due with it (ticked on new feeds) and any added medicine.
+  // When editing a feed, the doses already saved with it are listed and their courses left out.
+  const feedDoseLinks = useFeedDoseLinks();
+  const editingFeedDoses = useMemo(
+    () => (editingRoutineId !== null ? feedDoseLinks.byFeed.get(`routine:${editingRoutineId}`) ?? [] : []),
+    [editingRoutineId, feedDoseLinks]
   );
+  const feedCourses = useFeedCourseDoses(routineDate, routineTime, logSheetMode !== null && sheetFeedOn, {
+    autoTick: editingRoutineId === null,
+    alreadyLinked: editingFeedDoses,
+  });
   const sheetKinds: DataKind[] = [
     ...(sheetMilkOn ? (['milk'] as DataKind[]) : []),
     ...(mealOn ? (['meal'] as DataKind[]) : []),
@@ -1714,7 +1735,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               </div>
             )}
 
-            <FeedCourseDoses items={feedCourses.items} onToggle={feedCourses.toggle} />
+            {sheetFeedOn && <FeedCourseDoses state={feedCourses} alreadyLinked={editingFeedDoses} />}
 
             <input
               type="text"

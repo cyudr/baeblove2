@@ -60,6 +60,7 @@ import { RECORD_EDIT_TAB, requestRecordEdit, type RecordEditTarget } from '../..
 import { formatSleepMinutes, sleepSpan } from '../../utils/sleepSummary';
 import { activityKindOf, activityMinutes, activitySpan, activityTitle } from '../../utils/activitySummary';
 import { formatDayLabel } from '../../utils/dayLabel';
+import { useFeedDoseLinks } from './routine/FeedCourseDoses';
 import type {
   BabyMeasurement,
   FetalMeasurement,
@@ -1485,6 +1486,19 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     editAction: PendingEditAction;
   };
 
+  // "With the 08:30 feed" on medicine given with a feed (Routine feed form).
+  const feedDoseLinks = useFeedDoseLinks();
+  const feedLabelOfDose = (doseId: number): string => {
+    const ref = feedDoseLinks.links.get(doseId);
+    if (!ref) return '';
+    const feed =
+      ref.table === 'meals'
+        ? meals.activeRecords.find((m) => m.id === ref.id)
+        : routineRecords.find((r) => r.id === ref.id);
+    const t = (feed?.time ?? '').slice(0, 5);
+    return t ? `With the ${t} ${ref.table === 'meals' ? 'meal' : 'feed'}` : 'With a feed';
+  };
+
   const timelineEntries = useMemo<TimelineEntry[]>(() => {
     const out: TimelineEntry[] = [];
     for (const row of displayedRoutine) {
@@ -1623,7 +1637,9 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
           time: (r.time ?? '').slice(0, 5),
           kind: 'medicine',
           title: `${r.medicine}${r.dose !== null && r.dose !== undefined ? ` · ${r.dose} ${r.dose_unit ?? ''}`.trimEnd() : ''}`,
-          sub: [r.interval_hours ? `Wait ${r.interval_hours} hours` : '', r.remark?.trim() ?? ''].filter(Boolean).join(' · '),
+          sub: [feedLabelOfDose(r.id), r.interval_hours ? `Wait ${r.interval_hours} hours` : '', r.remark?.trim() ?? '']
+            .filter(Boolean)
+            .join(' · '),
           who: r.name?.trim() ?? '',
           editAction: { kind: 'record', target: { kind: 'medicine', record: r } },
         });
@@ -1676,6 +1692,8 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     activeProfile,
     isBaby,
     unitSystem,
+    feedDoseLinks,
+    routineRecords,
   ]);
 
   const timelineDayGroups = useMemo(() => {
