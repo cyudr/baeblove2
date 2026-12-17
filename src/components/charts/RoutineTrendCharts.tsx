@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FeedPartSwitch } from '../common/FeedPartSwitch';
-import { RangeToggle, RhythmRangeContext } from '../views/routine/RhythmViews';
+import { RangeToggle, RhythmDatePicker, RhythmRangeContext } from '../views/routine/RhythmViews';
 import type { FeedPart } from '../../lib/feedingStage';
 import { Calendar, ChevronLeft, ChevronRight, Droplets } from 'lucide-react';
 import type { BabyMeasurement, ChildProfile, GrowthRecord, RoutineRecord } from '../../types';
@@ -39,6 +39,7 @@ import {
 import { formatChartDay, formatDateWords } from '../../utils/formatDate';
 import { computeMilkForecast, planForecastFeeds } from '../../utils/milkForecast';
 import { MilkForecastPanel } from './MilkForecastPanel';
+import { ChartTipFrame } from './ChartTip';
 
 const DAILY_SPANS = APP_CONFIG.charts.routineSpans.daily;
 const WEEKLY_SPANS = APP_CONFIG.charts.routineSpans.weekly;
@@ -759,6 +760,7 @@ const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
           return (
             <g
               key={period.key}
+              data-tip-key={period.key}
               className="cursor-pointer"
               onPointerEnter={(e) => {
                 if (e.pointerType === 'mouse') onHoverKey(period.key);
@@ -991,6 +993,8 @@ interface FeedingVolumeTrendChartProps {
   maxRateMlPerKg?: number | null;
   effectiveTargetMlPerKg?: number | null;
   focusDate?: string;
+  /** Last day the charts show (Rhythms date selector). Defaults to focusDate. */
+  endDate?: string;
   birthDate?: string | null;
   resolveWeightForDate?: (dateStr: string) => ResolvedDailyWeight | null;
   /** When given, the chart follows these controls and hides its own control row. */
@@ -1007,6 +1011,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
   maxRateMlPerKg = null,
   effectiveTargetMlPerKg = null,
   focusDate,
+  endDate,
   birthDate = null,
   resolveWeightForDate,
   sharedControls,
@@ -1035,19 +1040,19 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
   };
 
   const dailySeries = useMemo(
-    () => (granularity === 'daily' ? buildDailyRoutineSeries(records, dailySpan, focusDate) : []),
-    [records, granularity, dailySpan, focusDate]
+    () => (granularity === 'daily' ? buildDailyRoutineSeries(records, dailySpan, endDate ?? focusDate) : []),
+    [records, granularity, dailySpan, focusDate, endDate]
   );
 
   const periodBuckets = useMemo(() => {
     if (granularity === 'weekly') {
-      return buildWeeklyRoutineBoxPlots(records, weeklySpan, focusDate);
+      return buildWeeklyRoutineBoxPlots(records, weeklySpan, endDate ?? focusDate);
     }
     if (granularity === 'monthly') {
-      return buildMonthlyRoutineBoxPlots(records, monthlySpan, focusDate);
+      return buildMonthlyRoutineBoxPlots(records, monthlySpan, endDate ?? focusDate);
     }
     return [];
-  }, [records, granularity, weeklySpan, monthlySpan, focusDate]);
+  }, [records, granularity, weeklySpan, monthlySpan, focusDate, endDate]);
 
   useEffect(() => {
     setHoveredKey(null);
@@ -1322,8 +1327,19 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
         {!sharedControls && <ChartControls {...controls} />}
       </div>
 
-      {/* Live readout strip */}
-      <div className="min-h-[1.125rem] text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      {/* Details float over the chart (ChartTip.tsx); this line only says how to get them. */}
+      <div className="text-[0.625rem] text-stone-500 dark:text-stone-400">
+        {granularity === 'daily' ? 'Tap a day for details.' : 'Tap a period for details.'}
+      </div>
+
+      <ChartTipFrame
+        activeKey={activeKey}
+        onDismiss={() => {
+          setSelectedKey(null);
+          setHoveredKey(null);
+        }}
+        tip={
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono tabular-nums [&>*:first-child]:basis-full [&>*:first-child]:text-xs">
         {granularity === 'daily' ? (
           hoveredDaily ? (
             <>
@@ -1331,14 +1347,12 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                 {formatDateWords(hoveredDaily.date)}
                 {hoveredDailyBadge ? ` (${hoveredDailyBadge.full})` : ''}
               </span>
-              <span>·</span>
               <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                 {hoveredDaily.totalMl} mL
               </span>
               <span>
                 (EBM {hoveredDaily.ebmMl} / Formula {hoveredDaily.formulaMl})
               </span>
-              <span>·</span>
               <span>
                 {hoveredDaily.feedCount} feed{hoveredDaily.feedCount === 1 ? '' : 's'}
                 {hoveredDailyProjection
@@ -1347,7 +1361,6 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
               </span>
               {hoveredDailyTarget && (
                 <>
-                  <span>·</span>
                   <span className="text-emerald-700 dark:text-emerald-400">
                     Recommended {hoveredDailyTarget.targetMl} mL
                     {hoveredDailyTarget.weightKg !== null
@@ -1363,7 +1376,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
               )}
             </>
           ) : (
-            <span>Tap a day for details.</span>
+            null
           )
         ) : hoveredPeriod ? (
           hoveredPeriod.milkStats ? (
@@ -1372,7 +1385,6 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                 {hoveredPeriod.rangeLabel}
                 {hoveredPeriodBadge ? ` (${hoveredPeriodBadge.full})` : ''}
               </span>
-              <span>·</span>
               <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                 Med {formatNum(hoveredPeriod.milkStats.median)} mL
               </span>
@@ -1386,7 +1398,6 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
               <span>(n={hoveredPeriod.milkStats.count}d)</span>
               {hoveredPeriodTarget && (
                 <>
-                  <span>·</span>
                   <span className="text-emerald-700 dark:text-emerald-400">
                     Recommended {hoveredPeriodTarget.targetMl} mL a day
                     {hoveredPeriodTarget.avgWeightKg !== null
@@ -1407,10 +1418,9 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                 {hoveredPeriod.rangeLabel}
                 {hoveredPeriodBadge ? ` (${hoveredPeriodBadge.full})` : ''}
               </span>
-              <span>· No feeding volume logged</span>
+              <span>No feeding volume logged</span>
               {hoveredPeriodTarget && (
                 <>
-                  <span>·</span>
                   <span className="text-emerald-700 dark:text-emerald-400">
                     Recommended {hoveredPeriodTarget.targetMl} mL a day
                   </span>
@@ -1424,10 +1434,11 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
             </>
           )
         ) : (
-          <span>Tap a period for details.</span>
+          null
         )}
-      </div>
-
+          </div>
+        }
+      >
       {/* Chart body */}
       {granularity === 'daily' ? (
         <div ref={dailyScrollRef} className="w-full min-w-0 overflow-x-auto pb-1">
@@ -1542,6 +1553,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
               return (
                 <div
                   key={bucket.date}
+                  data-tip-key={bucket.date}
                   onPointerEnter={(e) => {
                     if (e.pointerType === 'mouse') setHoveredKey(bucket.date);
                   }}
@@ -1552,7 +1564,6 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                   className={`relative z-10 flex-1 min-w-[2.5rem] flex flex-col items-center rounded-lg px-0.5 transition-colors cursor-pointer ${
                     isSelected ? 'bg-emerald-50/70 dark:bg-emerald-950/30' : ''
                   }`}
-                  title={`${bucket.date}${dayBadge ? ` (${dayBadge.full})` : ''}: ${bucket.totalMl} mL (EBM ${bucket.ebmMl} / Formula ${bucket.formulaMl})${tooltipRec}`}
                 >
                   <span className="text-[0.5312rem] font-mono tabular-nums font-semibold text-stone-500 dark:text-stone-400 leading-none h-3 mb-1 flex items-end whitespace-nowrap">
                     {showTopValue && bucket.totalMl > 0 ? bucket.totalMl : ''}
@@ -1676,6 +1687,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
           onSelectKey={handleToggleSelectKey}
         />
       )}
+      </ChartTipFrame>
 
       {/* Legend */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-[0.625rem] text-stone-500 dark:text-stone-400">
@@ -1747,6 +1759,8 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
 interface DiaperOutputTrendChartProps {
   records: RoutineRecord[];
   focusDate?: string;
+  /** Last day the charts show (Rhythms date selector). Defaults to focusDate. */
+  endDate?: string;
   birthDate?: string | null;
   sharedControls?: SharedChartControls;
 }
@@ -1754,6 +1768,7 @@ interface DiaperOutputTrendChartProps {
 export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
   records,
   focusDate,
+  endDate,
   birthDate = null,
   sharedControls,
 }) => {
@@ -1782,19 +1797,19 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
   };
 
   const dailySeries = useMemo(
-    () => (granularity === 'daily' ? buildDailyRoutineSeries(records, dailySpan, focusDate) : []),
-    [records, granularity, dailySpan, focusDate]
+    () => (granularity === 'daily' ? buildDailyRoutineSeries(records, dailySpan, endDate ?? focusDate) : []),
+    [records, granularity, dailySpan, focusDate, endDate]
   );
 
   const periodBuckets = useMemo(() => {
     if (granularity === 'weekly') {
-      return buildWeeklyRoutineBoxPlots(records, weeklySpan, focusDate);
+      return buildWeeklyRoutineBoxPlots(records, weeklySpan, endDate ?? focusDate);
     }
     if (granularity === 'monthly') {
-      return buildMonthlyRoutineBoxPlots(records, monthlySpan, focusDate);
+      return buildMonthlyRoutineBoxPlots(records, monthlySpan, endDate ?? focusDate);
     }
     return [];
-  }, [records, granularity, weeklySpan, monthlySpan, focusDate]);
+  }, [records, granularity, weeklySpan, monthlySpan, focusDate, endDate]);
 
   useEffect(() => {
     setHoveredKey(null);
@@ -1881,8 +1896,19 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
         {!sharedControls && <ChartControls {...controls} />}
       </div>
 
-      {/* Live readout strip */}
-      <div className="min-h-[1.125rem] text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      {/* Details float over the chart (ChartTip.tsx); this line only says how to get them. */}
+      <div className="text-[0.625rem] text-stone-500 dark:text-stone-400">
+        {granularity === 'daily' ? 'Tap a day for details.' : 'Tap a period for details.'}
+      </div>
+
+      <ChartTipFrame
+        activeKey={activeKey}
+        onDismiss={() => {
+          setSelectedKey(null);
+          setHoveredKey(null);
+        }}
+        tip={
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono tabular-nums [&>*:first-child]:basis-full [&>*:first-child]:text-xs">
         {granularity === 'daily' ? (
           hoveredDaily ? (
             <>
@@ -1890,11 +1916,9 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
                 {formatDateWords(hoveredDaily.date)}
                 {hoveredDailyBadge ? ` (${hoveredDailyBadge.full})` : ''}
               </span>
-              <span>·</span>
               <span className="font-semibold text-sky-700 dark:text-sky-400">
                 {hoveredDaily.totalDiapers} change{hoveredDaily.totalDiapers === 1 ? '' : 's'}
               </span>
-              <span>·</span>
               <span
                 className={`font-semibold ${
                   hoveredDaily.wetDiapers + hoveredDaily.mixedDiapers >= hydrationBenchmark
@@ -1910,7 +1934,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
               </span>
             </>
           ) : (
-            <span>Tap a day for details.</span>
+            null
           )
         ) : hoveredPeriod ? (
           hoveredPeriod.diaperStats ? (
@@ -1919,13 +1943,11 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
                 {hoveredPeriod.rangeLabel}
                 {hoveredPeriodBadge ? ` (${hoveredPeriodBadge.full})` : ''}
               </span>
-              <span>·</span>
               <span className="font-semibold text-sky-700 dark:text-sky-400">
                 Med {formatNum(hoveredPeriod.diaperStats.median)}/d
               </span>
               {hoveredPeriod.avgWetPerDay !== null && (
                 <>
-                  <span>·</span>
                   <span
                     className={`font-semibold ${
                       hoveredPeriod.avgWetPerDay >= 6
@@ -1953,14 +1975,15 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
                 {hoveredPeriod.rangeLabel}
                 {hoveredPeriodBadge ? ` (${hoveredPeriodBadge.full})` : ''}
               </span>
-              <span>· No diaper changes logged</span>
+              <span>No diaper changes logged</span>
             </>
           )
         ) : (
-          <span>Tap a period for details.</span>
+          null
         )}
-      </div>
-
+          </div>
+        }
+      >
       {/* Chart body */}
       {granularity === 'daily' ? (
         <div ref={dailyScrollRef} className="w-full min-w-0 overflow-x-auto pb-1">
@@ -2005,6 +2028,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
               return (
                 <div
                   key={bucket.date}
+                  data-tip-key={bucket.date}
                   onPointerEnter={(e) => {
                     if (e.pointerType === 'mouse') setHoveredKey(bucket.date);
                   }}
@@ -2015,7 +2039,6 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
                   className={`relative z-10 flex-1 min-w-[2.375rem] flex flex-col items-center rounded-lg px-0.5 transition-colors cursor-pointer ${
                     isSelected ? 'bg-sky-50/70 dark:bg-sky-950/30' : ''
                   }`}
-                  title={`${bucket.date}${dayBadge ? ` (${dayBadge.full})` : ''}: ${bucket.totalDiapers} changes (${effectiveWet}/${hydrationBenchmark} wet+mixed — Wet ${bucket.wetDiapers}, Mixed ${bucket.mixedDiapers}, Dirty ${bucket.dirtyDiapers})`}
                 >
                   <span
                     className={`text-[0.5625rem] font-mono tabular-nums font-semibold leading-none h-3 mb-1 flex items-end whitespace-nowrap ${
@@ -2103,6 +2126,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
           onSelectKey={handleToggleSelectKey}
         />
       )}
+      </ChartTipFrame>
 
       {/* Legend */}
       <div className="pt-2 border-t border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 text-[0.625rem] text-stone-500 dark:text-stone-400">
@@ -2149,6 +2173,8 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
 interface RoutineIntervalTrendChartProps {
   records: RoutineRecord[];
   focusDate?: string;
+  /** Last day the charts show (Rhythms date selector). Defaults to focusDate. */
+  endDate?: string;
   birthDate?: string | null;
   targetFeedCadenceHours?: number | null;
   sharedControls?: SharedChartControls;
@@ -2157,6 +2183,7 @@ interface RoutineIntervalTrendChartProps {
 export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps> = ({
   records,
   focusDate,
+  endDate,
   birthDate = null,
   targetFeedCadenceHours = null,
   sharedControls,
@@ -2189,20 +2216,20 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
   const dailySeries = useMemo(
     () =>
       granularity === 'daily'
-        ? buildDailyRoutineIntervalSeries(records, dailySpan, focusDate)
+        ? buildDailyRoutineIntervalSeries(records, dailySpan, endDate ?? focusDate)
         : [],
-    [records, granularity, dailySpan, focusDate]
+    [records, granularity, dailySpan, focusDate, endDate]
   );
 
   const periodBuckets = useMemo(() => {
     if (granularity === 'weekly') {
-      return buildWeeklyRoutineIntervalBoxPlots(records, weeklySpan, focusDate);
+      return buildWeeklyRoutineIntervalBoxPlots(records, weeklySpan, endDate ?? focusDate);
     }
     if (granularity === 'monthly') {
-      return buildMonthlyRoutineIntervalBoxPlots(records, monthlySpan, focusDate);
+      return buildMonthlyRoutineIntervalBoxPlots(records, monthlySpan, endDate ?? focusDate);
     }
     return [];
-  }, [records, granularity, weeklySpan, monthlySpan, focusDate]);
+  }, [records, granularity, weeklySpan, monthlySpan, focusDate, endDate]);
 
   useEffect(() => {
     setHoveredKey(null);
@@ -2534,8 +2561,19 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
         {!sharedControls && <ChartControls {...controls} />}
       </div>
 
-      {/* Live readout strip */}
-      <div className="min-h-[1.125rem] text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      {/* Details float over the chart (ChartTip.tsx); this line only says how to get them. */}
+      <div className="text-[0.625rem] text-stone-500 dark:text-stone-400">
+        {granularity === 'daily' ? 'Tap a day for details.' : 'Tap a period for details.'}
+      </div>
+
+      <ChartTipFrame
+        activeKey={activeKey}
+        onDismiss={() => {
+          setSelectedKey(null);
+          setHoveredKey(null);
+        }}
+        tip={
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono tabular-nums [&>*:first-child]:basis-full [&>*:first-child]:text-xs">
         {granularity === 'daily' ? (
           hoveredDaily ? (
             <>
@@ -2543,7 +2581,6 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                 {formatDateWords(hoveredDaily.date)}
                 {hoveredDailyBadge ? ` (${hoveredDailyBadge.full})` : ''}
               </span>
-              <span>·</span>
               {hoveredDaily.feedStats ? (
                 <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                   Feed {formatHoursHm(hoveredDaily.feedStats.mean)}{' '}
@@ -2554,7 +2591,6 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
               ) : (
                 <span>Feed —</span>
               )}
-              <span>·</span>
               {hoveredDaily.diaperStats ? (
                 <span className="font-semibold text-sky-700 dark:text-sky-400">
                   Diaper {formatHoursHm(hoveredDaily.diaperStats.mean)}{' '}
@@ -2567,7 +2603,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
               )}
             </>
           ) : (
-            <span>Tap a day for details.</span>
+            null
           )
         ) : hoveredPeriod ? (
           <>
@@ -2575,7 +2611,6 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
               {hoveredPeriod.rangeLabel}
               {hoveredPeriodBadge ? ` (${hoveredPeriodBadge.full})` : ''}
             </span>
-            <span>·</span>
             {hoveredPeriod.feedStats ? (
               <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                 Feed med {formatHoursHm(hoveredPeriod.feedStats.median)}{' '}
@@ -2586,7 +2621,6 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
             ) : (
               <span>Feed —</span>
             )}
-            <span>·</span>
             {hoveredPeriod.diaperStats ? (
               <span className="font-semibold text-sky-700 dark:text-sky-400">
                 Diaper med {formatHoursHm(hoveredPeriod.diaperStats.median)}{' '}
@@ -2599,12 +2633,11 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
             )}
           </>
         ) : (
-          <span>
-            Tap a period for details.
-          </span>
+          null
         )}
-      </div>
-
+          </div>
+        }
+      >
       {/* Unified Interactive SVG Canvas: Pinned auto-zoom Y-axis + Horizontally scrollable plot */}
       <div className="w-full flex items-start">
         {/* Always-visible pinned Y-axis */}
@@ -2708,6 +2741,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                 return (
                   <g
                     key={bucket.date}
+                    data-tip-key={bucket.date}
                     className="cursor-pointer"
                     onPointerEnter={(e) => {
                       if (e.pointerType === 'mouse') setHoveredKey(bucket.date);
@@ -2861,6 +2895,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
               return (
                 <g
                   key={period.key}
+                  data-tip-key={period.key}
                   className="cursor-pointer"
                   onPointerEnter={(e) => {
                     if (e.pointerType === 'mouse') setHoveredKey(period.key);
@@ -2960,6 +2995,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
           </svg>
         </div>
       </div>
+      </ChartTipFrame>
 
       {/* Interactive Legend */}
       <div className="pt-2 border-t border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 text-[0.625rem] text-stone-500 dark:text-stone-400">
@@ -3147,7 +3183,17 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     trendControls.onGranularityChange('daily');
     trendControls.onDailySpanChange(d as DailySpanOption);
   };
-  const rhythmRange = { days: sharedDays, setDays: setSharedDays };
+  // Rhythms date selector (owner, Dec 2026): the Day tab shows this day and every chart ends on it.
+  // null = today, so the card follows the clock past midnight.
+  const [rhythmPickedDate, setRhythmPickedDate] = useState<string | null>(null);
+  useEffect(() => {
+    setRhythmPickedDate(null);
+  }, [profile?.id]);
+  const rhythmDate = rhythmPickedDate && rhythmPickedDate < todayStr ? rhythmPickedDate : todayStr;
+  const setRhythmDate = (d: string) => setRhythmPickedDate(d >= todayStr ? null : d);
+  // Before today the charts end on the chosen day; on today they keep their usual end (focusDate).
+  const rhythmEndDate = rhythmDate < todayStr ? rhythmDate : undefined;
+  const rhythmRange = { days: sharedDays, setDays: setSharedDays, date: rhythmDate, setDate: setRhythmDate };
 
   // Per-day Milk Intake bucket & weight-resolved target calculations for activeMilkDate
   const milkBucket = useMemo<DailyRoutineBucket>(() => {
@@ -3867,10 +3913,11 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
       {/* Rhythms: one card, one control row, Milk / Diapers / Gaps tabs */}
       {part !== 'milk' && (
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 shadow-xs flex flex-col gap-3 transition-colors min-w-0">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Rhythms</h3>
+          <RhythmDatePicker date={rhythmDate} today={todayStr} min={birthDate} onChange={setRhythmDate} />
           {((trendTab === 'feed' && feedShowsMilk) || trendTab === 'gaps') && (
-            <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+            <span className="basis-full text-[0.6875rem] text-stone-500 dark:text-stone-400">
               Feeds within {APP_CONFIG.feeding.sessionMergeGapMin} min count as one
             </span>
           )}
@@ -3931,6 +3978,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             maxRateMlPerKg={routineInsights.maxRateMlPerKg}
             effectiveTargetMlPerKg={routineInsights.effectiveTargetMlPerKg}
             focusDate={focusDate}
+            endDate={rhythmEndDate}
             birthDate={birthDate}
             resolveWeightForDate={resolveWeightForDate}
             sharedControls={trendControls}
@@ -3943,6 +3991,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
           <DiaperOutputTrendChart
             records={records}
             focusDate={focusDate}
+            endDate={rhythmEndDate}
             birthDate={birthDate}
             sharedControls={trendControls}
           />
@@ -3951,6 +4000,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
           <RoutineIntervalTrendChart
             records={records}
             focusDate={focusDate}
+            endDate={rhythmEndDate}
             birthDate={birthDate}
             targetFeedCadenceHours={targetFeedCadenceHours}
             sharedControls={trendControls}
