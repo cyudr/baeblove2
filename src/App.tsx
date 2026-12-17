@@ -5,7 +5,8 @@
 
 import { OfflineBanner } from './components/common/OfflineBanner';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { lazyView, preloadLazyViews } from './utils/lazyView';
 import { AppProvider, useApp } from './context/AppContext';
 import { APP_CONFIG } from './appConfig';
 import type {
@@ -18,26 +19,15 @@ import type {
 import { Navbar } from './components/layout/Navbar';
 import { MobileTabBar } from './components/layout/MobileTabBar';
 import { GrowthDashboardView } from './components/views/GrowthDashboardView';
-import {
-  StagesAndMilestonesView,
-  type StagesMilestonesSubTab,
-} from './components/views/StagesAndMilestonesView';
-import { GrowthTabView } from './components/views/GrowthTabView';
-import { RoutineView } from './components/views/RoutineView';
-import { BreastfeedingView } from './components/views/BreastfeedingView';
+import type { StagesMilestonesSubTab } from './components/views/StagesAndMilestonesView';
 import { QuickLogButton } from './components/common/QuickLogButton';
-import { AskGeminiModal } from './components/modals/AskGeminiModal';
 import type { GeminiChatFocus } from './utils/geminiContextBuilder';
 import { NursingTimerPill } from './components/common/NursingTimerPill';
 import { SleepTimerPill } from './components/common/SleepTimerPill';
 import { UndoToast } from './components/common/UndoToast';
-import {
-  SettingsAndProfilesView,
-  type SettingsSubTab,
-} from './components/views/SettingsAndProfilesView';
+import type { SettingsSubTab } from './components/views/SettingsAndProfilesView';
 import { LogMeasurementModal } from './components/modals/LogMeasurementModal';
 import { ProfileModal } from './components/modals/ProfileModal';
-import { ExportReportModal } from './components/modals/ExportReportModal';
 import { AddMilestoneModal } from './components/modals/AddMilestoneModal';
 import { AddLoveNoteModal } from './components/modals/AddLoveNoteModal';
 import { FormulaSourceModal } from './components/modals/FormulaSourceModal';
@@ -55,6 +45,22 @@ import {
   hasSitePasswordCookie,
   logoutUser,
 } from './utils/authConfig';
+
+// The Overview loads with the app. The other tabs and the two heaviest pop-ups are separate
+// files, fetched in the background right after the first screen (see preloadLazyViews).
+const StagesAndMilestonesView = lazyView(() => import('./components/views/StagesAndMilestonesView').then((m) => m.StagesAndMilestonesView));
+const GrowthTabView = lazyView(() => import('./components/views/GrowthTabView').then((m) => m.GrowthTabView));
+const RoutineView = lazyView(() => import('./components/views/RoutineView').then((m) => m.RoutineView));
+const BreastfeedingView = lazyView(() => import('./components/views/BreastfeedingView').then((m) => m.BreastfeedingView));
+const SettingsAndProfilesView = lazyView(() => import('./components/views/SettingsAndProfilesView').then((m) => m.SettingsAndProfilesView));
+const AskGeminiModal = lazyView(() => import('./components/modals/AskGeminiModal').then((m) => m.AskGeminiModal));
+const ExportReportModal = lazyView(() => import('./components/modals/ExportReportModal').then((m) => m.ExportReportModal));
+
+const TabLoading = () => (
+  <div className="py-16 text-center text-sm text-slate-400" role="status">
+    Loading…
+  </div>
+);
 
 interface AppContentProps {
   isPasswordProtected: boolean;
@@ -75,6 +81,7 @@ const GEMINI_FOCUS_BY_TAB: Record<string, GeminiChatFocus> = {
 function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOut }: AppContentProps) {
   const { activeProfile, formulaSettings } = useApp();
   useSharedStateSync(activeProfile);
+  useEffect(() => preloadLazyViews(), []);
 
   const VALID_TABS = new Set(['dashboard', 'charts', 'routine', 'breastfeeding', 'stages-milestones', 'settings']);
   const VALID_SETTINGS_SUBTABS = new Set<SettingsSubTab>([
@@ -89,6 +96,9 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
   ]);
 
   const [isAskGeminiOpen, setIsAskGeminiOpen] = useState(false);
+  // Once opened, a lazy pop-up stays mounted so it keeps its state between openings.
+  const askGeminiUsed = useRef(false);
+  if (isAskGeminiOpen) askGeminiUsed.current = true;
   const [activeTab, setActiveTab] = useState<string>(() => {
     try {
       const saved = window.sessionStorage.getItem(APP_CONFIG.ui.preferencesCache.sessionTabKey);
@@ -172,6 +182,8 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [editingProfile, setEditingProfile] = useState<ChildProfile | undefined>(undefined);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const exportUsed = useRef(false);
+  if (isExportModalOpen) exportUsed.current = true;
   const [exportModalTab, setExportModalTab] = useState<'report' | 'backup'>('report');
   const [isCustomMilestoneModalOpen, setIsCustomMilestoneModalOpen] = useState(false);
   const [isLoveNoteModalOpen, setIsLoveNoteModalOpen] = useState(false);
@@ -343,30 +355,36 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
 
         {activeTab === 'charts' && (
           <ErrorBoundary key="charts" area="Growth">
-            <GrowthTabView
-              onOpenLogModal={openNewLogModal}
-              onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
-              onOpenProfileModal={openNewProfileModal}
-              onEditBabyMeasurement={openEditBabyMeasurementModal}
-              onEditFetalMeasurement={openEditFetalMeasurementModal}
-              initialEditRecord={editingGrowthRecord}
-              onClearInitialEdit={() => setEditingGrowthRecord(null)}
-            />
+            <Suspense fallback={<TabLoading />}>
+              <GrowthTabView
+                onOpenLogModal={openNewLogModal}
+                onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
+                onOpenProfileModal={openNewProfileModal}
+                onEditBabyMeasurement={openEditBabyMeasurementModal}
+                onEditFetalMeasurement={openEditFetalMeasurementModal}
+                initialEditRecord={editingGrowthRecord}
+                onClearInitialEdit={() => setEditingGrowthRecord(null)}
+              />
+            </Suspense>
           </ErrorBoundary>
         )}
 
         {activeTab === 'routine' && (
           <ErrorBoundary key="routine" area="Routine">
-            <RoutineView
-              initialEditRecord={editingRoutineRecord}
-              onClearInitialEdit={() => setEditingRoutineRecord(null)}
-            />
+            <Suspense fallback={<TabLoading />}>
+              <RoutineView
+                initialEditRecord={editingRoutineRecord}
+                onClearInitialEdit={() => setEditingRoutineRecord(null)}
+              />
+            </Suspense>
           </ErrorBoundary>
         )}
 
         {activeTab === 'breastfeeding' && (
           <ErrorBoundary key="breastfeeding" area="Nursing">
-            <BreastfeedingView />
+            <Suspense fallback={<TabLoading />}>
+              <BreastfeedingView />
+            </Suspense>
           </ErrorBoundary>
         )}
         {activeTab !== 'breastfeeding' && <NursingTimerPill onOpen={() => navigateToTab('breastfeeding')} />}
@@ -375,41 +393,45 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
 
         {activeTab === 'stages-milestones' && (
           <ErrorBoundary key="stages-milestones" area="Stages">
-            <StagesAndMilestonesView
-              subTab={stagesMilestonesSubTab}
-              setSubTab={setStagesMilestonesSubTab}
-              onOpenLoveNoteModal={handleOpenLoveNoteModal}
-              onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
-              onOpenCustomMilestoneModal={() => setIsCustomMilestoneModalOpen(true)}
-              onOpenLogModal={openNewLogModal}
-              onOpenProfileModal={openNewProfileModal}
-            />
+            <Suspense fallback={<TabLoading />}>
+              <StagesAndMilestonesView
+                subTab={stagesMilestonesSubTab}
+                setSubTab={setStagesMilestonesSubTab}
+                onOpenLoveNoteModal={handleOpenLoveNoteModal}
+                onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
+                onOpenCustomMilestoneModal={() => setIsCustomMilestoneModalOpen(true)}
+                onOpenLogModal={openNewLogModal}
+                onOpenProfileModal={openNewProfileModal}
+              />
+            </Suspense>
           </ErrorBoundary>
         )}
 
         {activeTab === 'settings' && (
           <ErrorBoundary key="settings" area="Settings">
-            <SettingsAndProfilesView
-              subTab={settingsSubTab}
-              setSubTab={setSettingsSubTab}
-              onOpenProfileModal={openNewProfileModal}
-              onOpenEditProfileModal={(profile) => openEditProfileModal(profile)}
-              onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
-              onOpenExportModal={(tab) => {
-                setExportModalTab(tab ?? 'report');
-                setIsExportModalOpen(true);
-              }}
-              onNavigateTab={navigateToTab}
-              isPasswordProtected={isPasswordProtected}
-              onLockPortal={onLockPortal}
-              signedInEmail={signedInEmail}
-              onSignOut={onSignOut}
-              onOpenLogModal={openNewLogModal}
-              onEditBabyMeasurement={openEditBabyMeasurementModal}
-              onEditFetalMeasurement={openEditFetalMeasurementModal}
-              onEditRoutineRecord={handleEditRoutineFromHistory}
-              onEditGrowthRecord={handleEditGrowthFromHistory}
-            />
+            <Suspense fallback={<TabLoading />}>
+              <SettingsAndProfilesView
+                subTab={settingsSubTab}
+                setSubTab={setSettingsSubTab}
+                onOpenProfileModal={openNewProfileModal}
+                onOpenEditProfileModal={(profile) => openEditProfileModal(profile)}
+                onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
+                onOpenExportModal={(tab) => {
+                  setExportModalTab(tab ?? 'report');
+                  setIsExportModalOpen(true);
+                }}
+                onNavigateTab={navigateToTab}
+                isPasswordProtected={isPasswordProtected}
+                onLockPortal={onLockPortal}
+                signedInEmail={signedInEmail}
+                onSignOut={onSignOut}
+                onOpenLogModal={openNewLogModal}
+                onEditBabyMeasurement={openEditBabyMeasurementModal}
+                onEditFetalMeasurement={openEditFetalMeasurementModal}
+                onEditRoutineRecord={handleEditRoutineFromHistory}
+                onEditGrowthRecord={handleEditGrowthFromHistory}
+              />
+            </Suspense>
           </ErrorBoundary>
         )}
       </main>
@@ -417,11 +439,15 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
       {/* Quick log: the same + button on every tab */}
       <QuickLogButton onNavigate={navigateToTab} onAskGemini={() => setIsAskGeminiOpen(true)} />
       <OfflineBanner />
-      <AskGeminiModal
-        isOpen={isAskGeminiOpen}
-        onClose={() => setIsAskGeminiOpen(false)}
-        focus={GEMINI_FOCUS_BY_TAB[activeTab] ?? 'overview'}
-      />
+      {askGeminiUsed.current && (
+        <Suspense fallback={null}>
+          <AskGeminiModal
+            isOpen={isAskGeminiOpen}
+            onClose={() => setIsAskGeminiOpen(false)}
+            focus={GEMINI_FOCUS_BY_TAB[activeTab] ?? 'overview'}
+          />
+        </Suspense>
+      )}
 
       {/* Mobile Bottom Tab Bar */}
       <MobileTabBar activeTab={activeTab} setActiveTab={navigateToTab} />
@@ -449,12 +475,16 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
         editingProfile={editingProfile}
       />
 
-      <ExportReportModal
-        key={exportModalTab}
-        initialTab={exportModalTab}
-        isOpen={isExportModalOpen}
-        onClose={() => setIsExportModalOpen(false)}
-      />
+      {exportUsed.current && (
+        <Suspense fallback={null}>
+          <ExportReportModal
+            key={exportModalTab}
+            initialTab={exportModalTab}
+            isOpen={isExportModalOpen}
+            onClose={() => setIsExportModalOpen(false)}
+          />
+        </Suspense>
+      )}
 
       <AddMilestoneModal
         isOpen={isCustomMilestoneModalOpen}

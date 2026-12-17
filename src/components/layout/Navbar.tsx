@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ChildProfile } from '../../types';
-import { SETTINGS_PAGE_LABELS, type SettingsSubTab } from '../views/SettingsAndProfilesView';
+import { SETTINGS_PAGE_LABELS, type SettingsSubTab } from '../views/settingsPages';
 import { APP_CONFIG } from '../../appConfig';
 import type { DisplayZoomTarget } from '../../types';
 import {
