@@ -1955,6 +1955,10 @@ export interface NextFeedRecommendation {
   yesterdayDiffMl: number | null;
   /** Bottle millilitres over the last 24 hours (to the latest feed). Null when not judged. */
   rolling24Ml: number | null;
+  /** The moving 24 hour pace per feed used in the amount (mL). Null when not judged. */
+  rollingPaceMl: number | null;
+  /** Logged so far on the next feed's day plus the feeds that still fit at the suggested amount. */
+  projectedDayTotalMl: number | null;
 }
 
 function parseRoutineRecordLocalTimestamp(record: RoutineRecord): number | null {
@@ -1998,6 +2002,43 @@ function formatDurationHm(totalMinutes: number): string {
 function circularHourDistance(a: number, b: number): number {
   const diff = Math.abs(a - b) % 24;
   return Math.min(diff, 24 - diff);
+}
+
+export interface FeedAmountInputs {
+  /** The baby's usual feed (mL): recent median kept in the per-feed range. */
+  usualMl: number;
+  /** What is left of the day's target over the feeds that still fit in it (null: not used). */
+  dayPaceMl: number | null;
+  /** Per-feed target plus the moving 24 hour shortfall spread over a day's feeds (null: not used). */
+  rollingPaceMl: number | null;
+  /** The previous day's total minus the target (mL; positive = over). Null: not used. */
+  previousDayDiffMl: number | null;
+  feedsPerDay: number;
+  /** Size of the last feed (mL); null leaves out the last feed nudge. */
+  lastFeedMl: number | null;
+  minMl: number | null;
+  maxMl: number | null;
+}
+
+/**
+ * One feed amount calculation shared by the next feed suggestion and tomorrow's forecast
+ * (APP_CONFIG.feeding.nextFeedAmount): weighted blend of the usual amount, the day's pace and
+ * the moving 24 hour pace; minus part of the previous day's surplus (plus part of its
+ * shortfall) per feed; plus the last feed nudge. Kept in [minMl, maxMl], rounded to 5 mL.
+ */
+export function blendFeedAmount(i: FeedAmountInputs): number {
+  const cfg = APP_CONFIG.feeding.nextFeedAmount;
+  const parts: Array<{ ml: number; weight: number }> = [{ ml: i.usualMl, weight: cfg.usualWeight }];
+  if (i.dayPaceMl !== null) parts.push({ ml: i.dayPaceMl, weight: cfg.todayWeight });
+  if (i.rollingPaceMl !== null) parts.push({ ml: i.rollingPaceMl, weight: cfg.rollingWeight });
+  const weightSum = parts.reduce((sum, pt) => sum + pt.weight, 0);
+  let amount = parts.reduce((sum, pt) => sum + pt.ml * pt.weight, 0) / Math.max(0.0001, weightSum);
+  if (i.previousDayDiffMl !== null && i.feedsPerDay > 0) amount -= (cfg.yesterdayCarry * i.previousDayDiffMl) / i.feedsPerDay;
+  if (i.lastFeedMl !== null) amount += cfg.lastFeedWeight * (i.usualMl - i.lastFeedMl);
+  const lo = i.minMl ?? i.usualMl * 0.75;
+  const hi = i.maxMl ?? i.usualMl * 1.25;
+  amount = Math.min(Math.max(lo, hi), Math.max(Math.min(lo, hi), amount));
+  return Math.round(amount / 5) * 5;
 }
 
 export interface NextFeedTargetGapContext {
@@ -2218,7 +2259,6 @@ export function computeNextFeedRecommendation(
 
   // Next feed amount: dynamic, from the usual amount (recommendedFeedMl), what is left of today's
   // target over the feeds that still fit before midnight at the current rhythm, and the last feed.
-  const amountCfg = APP_CONFIG.feeding.nextFeedAmount;
   const endOfNextDayMs = (() => {
     const d = new Date(nextFeedMs);
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).getTime();
@@ -2230,48 +2270,42 @@ export function computeNextFeedRecommendation(
   let nextAmountMl: number | null = recommendedFeedMl;
   let yesterdayDiffMl: number | null = null;
   let rolling24Ml: number | null = null;
+  let rollingPaceMl: number | null = null;
+  let projectedDayTotalMl: number | null = null;
   if (recommendedFeedMl !== null && recommendedFeedMl > 0) {
     const nextDayKey = formatLocalDateYMD(new Date(nextFeedMs));
     const daySessions = sessions.filter((s) => s.dateKey === nextDayKey);
     const breastfedThatDay = daySessions.some((s) => s.hasBreastfeed);
-    // Each part is a per-feed amount; they are blended with the weights in nextFeedAmount.
-    const parts: Array<{ ml: number; weight: number }> = [{ ml: recommendedFeedMl, weight: amountCfg.usualWeight }];
+    const dayLoggedMl = daySessions.reduce((sum, s) => sum + s.totalMl, 0);
+    let dayPaceMl: number | null = null;
     if (dailyTargetMl !== null) {
-      // 1) Today: what is left of the target over the feeds that still fit before midnight.
-      if (!breastfedThatDay && feedsLeftToday > 0) {
-        const leftMl = dailyTargetMl - daySessions.reduce((sum, s) => sum + s.totalMl, 0);
-        parts.push({ ml: Math.max(0, leftMl / feedsLeftToday), weight: amountCfg.todayWeight });
-      }
-      // 2) Moving 24 hours: behind or ahead over the last 24 hours, made up over the next day's feeds.
+      if (!breastfedThatDay && feedsLeftToday > 0) dayPaceMl = Math.max(0, (dailyTargetMl - dayLoggedMl) / feedsLeftToday);
       if (dailyGapMl !== null && bottleShare > 0) {
         rolling24Ml = Math.round(windowBottleMl);
-        const perFeedTarget = (dailyTargetMl * bottleShare) / Math.max(1, safeFeedsPerDay * bottleShare);
-        parts.push({
-          ml: Math.max(0, perFeedTarget + dailyGapMl / Math.max(1, safeFeedsPerDay * bottleShare)),
-          weight: amountCfg.rollingWeight,
-        });
+        rollingPaceMl = Math.max(
+          0,
+          dailyTargetMl / safeFeedsPerDay + dailyGapMl / Math.max(1, safeFeedsPerDay * bottleShare)
+        );
       }
-    }
-    const weightSum = parts.reduce((sum, pt) => sum + pt.weight, 0);
-    let amount = parts.reduce((sum, pt) => sum + pt.ml * pt.weight, 0) / Math.max(0.0001, weightSum);
-    // 3) Yesterday: part of yesterday's shortfall (or surplus) is spread over today's feeds.
-    if (dailyTargetMl !== null) {
       const nd = new Date(nextFeedMs);
       const yKey = formatLocalDateYMD(new Date(nd.getFullYear(), nd.getMonth(), nd.getDate() - 1, 12));
       const ySessions = sessions.filter((s) => s.dateKey === yKey);
       if (ySessions.length > 0 && !ySessions.some((s) => s.hasBreastfeed)) {
         yesterdayDiffMl = Math.round(ySessions.reduce((sum, s) => sum + s.totalMl, 0) - dailyTargetMl);
-        amount -= (amountCfg.yesterdayCarry * yesterdayDiffMl) / safeFeedsPerDay;
       }
     }
-    // 4) A small last feed: the baby may be hungrier next time, and the reverse.
-    if (!latestSession.hasBreastfeed && latestSession.totalMl > 0) {
-      amount += amountCfg.lastFeedWeight * (recommendedFeedMl - latestSession.totalMl);
-    }
-    const lo = targetGapContext?.perFeedMinMl ?? recommendedFeedMl * 0.75;
-    const hi = targetGapContext?.perFeedMaxMl ?? recommendedFeedMl * 1.25;
-    amount = Math.min(Math.max(lo, hi), Math.max(Math.min(lo, hi), amount));
-    nextAmountMl = Math.round(amount / 5) * 5;
+    nextAmountMl = blendFeedAmount({
+      usualMl: recommendedFeedMl,
+      dayPaceMl,
+      rollingPaceMl,
+      previousDayDiffMl: yesterdayDiffMl,
+      feedsPerDay: safeFeedsPerDay,
+      lastFeedMl: !latestSession.hasBreastfeed && latestSession.totalMl > 0 ? latestSession.totalMl : null,
+      minMl: targetGapContext?.perFeedMinMl ?? null,
+      maxMl: targetGapContext?.perFeedMaxMl ?? null,
+    });
+    // Where the day is heading: logged so far plus the feeds that still fit at this amount.
+    if (!breastfedThatDay) projectedDayTotalMl = Math.round(dayLoggedMl + nextAmountMl * feedsLeftToday);
   }
   const nextFeedDateObj = new Date(nextFeedMs);
 
@@ -2339,6 +2373,8 @@ export function computeNextFeedRecommendation(
     feedsLeftToday,
     yesterdayDiffMl,
     rolling24Ml,
+    rollingPaceMl,
+    projectedDayTotalMl,
   };
 }
 
