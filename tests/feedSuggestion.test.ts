@@ -135,3 +135,18 @@ describe('feed amount by age and by the baby (src/utils/careInterpreter.ts)', ()
     expect(t.recommendedFeedMl).toBe(t.perFeedMinMl);
   });
 });
+
+import { usualFeedTimes } from '../src/utils/milkForecast';
+
+describe('tomorrow forecast feed times (src/utils/milkForecast.ts)', () => {
+  it("places feeds at the baby's usual times, keeping the long night gap", () => {
+    const day1 = [60, 360, 540, 720, 900, 1080, 1260]; // 01:00, 06:00, 09:00 ... 21:00
+    const day2 = day1.map((m) => m + 10);
+    const times = usualFeedTimes([...day1, ...day2], 7)!;
+    expect(times).toEqual([65, 365, 545, 725, 905, 1085, 1265]);
+  });
+
+  it('returns null with too few logged times', () => {
+    expect(usualFeedTimes([60, 360], 5)).toBeNull();
+  });
+});
