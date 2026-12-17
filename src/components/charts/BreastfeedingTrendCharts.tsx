@@ -1,3 +1,5 @@
+import { useHistoryNeed } from '../../hooks/useHistoryNeed';
+import { chartRangeStart } from '../../lib/historyWindow';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight, Clock, Droplets, Heart } from 'lucide-react';
 import type { BreastfeedingScheduleSettings, BreastfeedingSession } from '../../types';
@@ -149,6 +151,10 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
   const [volDailySpan, setVolDailySpan] = useState<DailySpanOption>(bfSpanDefaults.daily);
   const [volWeeklySpan, setVolWeeklySpan] = useState<WeeklySpanOption>(bfSpanDefaults.weekly);
   const [volMonthlySpan, setVolMonthlySpan] = useState<MonthlySpanOption>(bfSpanDefaults.monthly);
+  // A long range or an old day may reach before the recent history loaded at start.
+  useHistoryNeed(
+    chartRangeStart(volGranularity, volDailySpan, volWeeklySpan, volMonthlySpan, focusedDate < todayStr ? focusedDate : undefined)
+  );
   const [hoveredVolIdx, setHoveredVolIdx] = useState<number | null>(null);
   const [pinnedVolKey, setPinnedVolKey] = useState<string | null>(null);
 

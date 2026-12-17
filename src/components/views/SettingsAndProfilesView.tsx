@@ -1,3 +1,4 @@
+import { useHistoryNeed } from '../../hooks/useHistoryNeed';
 import { formatDateWords } from '../../utils/formatDate';
 import { CaregiversEditor } from '../common/CaregiversEditor';
 import { FeedingStagePicker } from '../common/FeedingStagePicker';
@@ -224,6 +225,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     updateProfile,
     archivedProfiles,
     restoreProfile,
+    historyLoadedFrom,
     unitSystem,
     setUnitSystem,
     displayZoom,
@@ -324,6 +326,48 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [subTab]);
+
+  // Exports hold the whole history. When only the recent months are loaded, the export
+  // waits until the older records have arrived, then runs by itself.
+  const [queuedExport, setQueuedExport] = useState<{ kind: 'zip'; profile: ChildProfile } | { kind: 'json' } | null>(null);
+  const exportHistory = useHistoryNeed(queuedExport ? 'all' : null);
+  const exportSawLoading = useRef(false);
+  const requestProfileExport = (profile: ChildProfile) => {
+    if (historyLoadedFrom === null) void handleExportProfileBackup(profile);
+    else {
+      exportSawLoading.current = false;
+      setExportFeedback(null);
+      setQueuedExport({ kind: 'zip', profile });
+    }
+  };
+  const requestBackupDownload = () => {
+    if (historyLoadedFrom === null) handleDownloadBackup();
+    else {
+      exportSawLoading.current = false;
+      setBackupStatus({ ok: true, text: 'Loading older records first...' });
+      setQueuedExport({ kind: 'json' });
+    }
+  };
+  useEffect(() => {
+    if (!queuedExport) return;
+    if (exportHistory.ready) {
+      const queued = queuedExport;
+      setQueuedExport(null);
+      if (queued.kind === 'zip') void handleExportProfileBackup(queued.profile);
+      else handleDownloadBackup();
+      return;
+    }
+    if (exportHistory.loading) exportSawLoading.current = true;
+    else if (exportSawLoading.current) {
+      // The older records did not arrive: do not export a partial history.
+      const queued = queuedExport;
+      setQueuedExport(null);
+      const text = 'Older records could not be loaded, so nothing was exported. Check the connection and try again.';
+      if (queued.kind === 'zip') setExportFeedback({ type: 'error', message: text });
+      else setBackupStatus({ ok: false, text });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queuedExport, exportHistory.ready, exportHistory.loading]);
 
   const handleExportProfileBackup = async (profile: ChildProfile) => {
     if (exportingProfileId) return;
@@ -857,12 +901,12 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                       </button>
                       <button
                         type="button"
-                        onClick={() => void handleExportProfileBackup(p)}
-                        disabled={exportingProfileId !== null}
+                        onClick={() => requestProfileExport(p)}
+                        disabled={exportingProfileId !== null || queuedExport !== null}
                         title={`Export all data for ${p.name} as spreadsheets in a ZIP`}
                         className={plainAction}
                       >
-                        {exportingProfileId === p.id ? (
+                        {exportingProfileId === p.id || (queuedExport?.kind === 'zip' && queuedExport.profile.id === p.id) ? (
                           <Loader2 className="w-4 h-4 animate-spin" />
                         ) : exportedProfileId === p.id ? (
                           <Check className="w-4 h-4" />
@@ -1090,7 +1134,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={handleDownloadBackup} className={`${subtleBtn} border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300`}>
+                <button type="button" onClick={requestBackupDownload} disabled={queuedExport !== null} className={`${subtleBtn} border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300`}>
                   <Download className="w-4 h-4" />
                   <span>Download</span>
                 </button>

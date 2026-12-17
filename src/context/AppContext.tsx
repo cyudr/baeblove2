@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { initialHistoryFrom, isHistoryCovered } from '../lib/historyWindow';
 import {
   ChildProfile,
   Gender,
@@ -333,6 +334,15 @@ interface AppContextType {
   resetGrowthFormulaConfigToDefaults: () => Promise<{ error?: string }>;
   isCareTablesLoading: boolean;
   refreshCareTables: () => Promise<void>;
+  /**
+   * First day (YYYY-MM-DD) from which feeds, nursing, sleep, meals and activities are
+   * loaded; null = everything is loaded (src/lib/historyWindow.ts).
+   */
+  historyLoadedFrom: string | null;
+  /** True while older rows are being fetched. */
+  isOlderHistoryLoading: boolean;
+  /** Loads rows from this day on ('all' = everything). Does nothing when already loaded. */
+  loadOlderHistory: (target: string | 'all') => void;
   refreshAllData: () => Promise<void>;
   addGrowthRecord: (input: NewGrowthRecordInput) => Promise<{ record: GrowthRecord | null; error?: string }>;
   addGrowthRecordsBulk: (
@@ -857,6 +867,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [showSongEmbedPreview, setShowSongEmbedPreview] = useState<boolean>(false);
   const [isEntriesLoading, setIsEntriesLoading] = useState<boolean>(true);
   const [isCareTablesLoading, setIsCareTablesLoading] = useState<boolean>(false);
+  // Recent-history loading: what was asked for, and what has finished loading.
+  const [historyRequestedFrom, setHistoryRequestedFrom] = useState<string | null>(() => initialHistoryFrom());
+  const [historyLoadedFrom, setHistoryLoadedFrom] = useState<string | null>(historyRequestedFrom);
+  const historyRequestedRef = useRef<string | null>(historyRequestedFrom);
+  /** Request that the feeds and nursing tables finished last ('all' or a day). */
+  const [mainTablesLoadedFrom, setMainTablesLoadedFrom] = useState<string | undefined>(undefined);
+  const [mainTablesFailedFrom, setMainTablesFailedFrom] = useState<{ from: string } | undefined>(undefined);
+  const handledHistoryFailures = useRef(new WeakSet<object>());
   const [isEditUnlocked, setIsEditUnlocked] = useState<boolean>(false);
   const unlockEditing = useCallback(() => setIsEditUnlocked(true), []);
   const lockEditing = useCallback(() => setIsEditUnlocked(false), []);
@@ -1457,6 +1475,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const loadCareTables = async () => {
       setIsCareTablesLoading(true);
+      const since = historyRequestedRef.current;
       try {
         const [
           loadedGrowth,
@@ -1468,18 +1487,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           loadedMilkFormula,
         ] = await Promise.all([
           fetchGrowthRecords(),
-          fetchRoutineRecords(),
+          fetchRoutineRecords(since),
           fetchNoteRecords(),
-          fetchNursingRecords(),
+          fetchNursingRecords(since),
           fetchSongRecords(),
           fetchAlarmRecords(),
           fetchMilkFormulaRecords(),
         ]);
         if (!isMounted) return;
+        // A wider history request may have started meanwhile; its answer must not be replaced.
+        const current = since === historyRequestedRef.current;
         if (loadedGrowth !== null) setGrowthRecords(loadedGrowth);
-        if (loadedRoutine !== null) setRoutineRecords(loadedRoutine);
+        if (loadedRoutine !== null && current) setRoutineRecords(loadedRoutine);
         if (loadedNotes !== null) setNoteRecords(loadedNotes);
-        if (loadedNursing !== null) setNursingRecords(loadedNursing);
+        if (loadedNursing !== null && current) setNursingRecords(loadedNursing);
+        if (current) {
+          if (loadedRoutine !== null && loadedNursing !== null) setMainTablesLoadedFrom(since ?? 'all');
+          else setMainTablesFailedFrom({ from: since ?? 'all' });
+        }
         if (loadedSongs !== null) setSongRecords(loadedSongs);
         if (loadedAlarms !== null) setAlarmRecords(loadedAlarms);
         if (loadedMilkFormula !== null) setMilkFormulaRecords(loadedMilkFormula);
@@ -1661,10 +1686,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const archivedProfiles = useMemo(() => profiles.filter((p) => p.archived), [profiles]);
   const activeProfile =
     visibleProfiles.find((p) => p.id === activeProfileId) || visibleProfiles[0] || profiles[0];
-  const sleep = useCareTable(sleepTable, activeProfile);
-  const activities = useCareTable(activitiesTable, activeProfile);
+  const sleep = useCareTable(sleepTable, activeProfile, historyRequestedFrom);
+  const activities = useCareTable(activitiesTable, activeProfile, historyRequestedFrom);
   const health = useCareTable(healthTable, activeProfile);
-  const meals = useCareTable(mealsTable, activeProfile);
+  const meals = useCareTable(mealsTable, activeProfile, historyRequestedFrom);
   const immunisations = useCareTable(immunisationsTable, activeProfile);
   const resolvedProfileId = activeProfile?.id ?? activeProfileId;
 
@@ -2844,6 +2869,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const refreshCareTables = useCallback(async () => {
     setIsCareTablesLoading(true);
+    const since = historyRequestedRef.current;
     try {
       const [
         loadedGrowth,
@@ -2855,24 +2881,75 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loadedMilkFormula,
       ] = await Promise.all([
         fetchGrowthRecords(),
-        fetchRoutineRecords(),
+        fetchRoutineRecords(since),
         fetchNoteRecords(),
-        fetchNursingRecords(),
+        fetchNursingRecords(since),
         fetchSongRecords(),
         fetchAlarmRecords(),
         fetchMilkFormulaRecords(),
       ]);
+      // A wider history request may have started meanwhile; its answer must not be replaced.
+      const current = since === historyRequestedRef.current;
       if (loadedGrowth !== null) setGrowthRecords(loadedGrowth);
-      if (loadedRoutine !== null) setRoutineRecords(loadedRoutine);
+      if (loadedRoutine !== null && current) setRoutineRecords(loadedRoutine);
       if (loadedNotes !== null) setNoteRecords(loadedNotes);
-      if (loadedNursing !== null) setNursingRecords(loadedNursing);
+      if (loadedNursing !== null && current) setNursingRecords(loadedNursing);
       if (loadedSongs !== null) setSongRecords(loadedSongs);
       if (loadedAlarms !== null) setAlarmRecords(loadedAlarms);
       if (loadedMilkFormula !== null) setMilkFormulaRecords(loadedMilkFormula);
+      // A wider request may have started meanwhile: only report what this one loaded.
+      if (current) {
+        if (loadedRoutine !== null && loadedNursing !== null) setMainTablesLoadedFrom(since ?? 'all');
+        else setMainTablesFailedFrom({ from: since ?? 'all' });
+      }
     } finally {
       setIsCareTablesLoading(false);
     }
   }, []);
+
+  const loadOlderHistory = useCallback(
+    (target: string | 'all') => {
+      const current = historyRequestedRef.current;
+      if (isHistoryCovered(current, target)) return;
+      const next = target === 'all' ? null : target;
+      historyRequestedRef.current = next;
+      setHistoryRequestedFrom(next);
+      void refreshCareTables();
+    },
+    [refreshCareTables]
+  );
+
+  // The wider request counts as loaded once every busy table has answered it. If one of
+  // them failed, go back to what is loaded so screens stop waiting and can ask again.
+  useEffect(() => {
+    const key = historyRequestedFrom ?? 'all';
+    const answers = [mainTablesLoadedFrom, sleep.loadedFrom, activities.loadedFrom, meals.loadedFrom];
+    const covers = (loaded: string | undefined) => loaded !== undefined && (loaded === 'all' || (key !== 'all' && loaded <= key));
+    if (answers.every(covers)) {
+      setHistoryLoadedFrom(historyRequestedFrom);
+      return;
+    }
+    const failures = [mainTablesFailedFrom, sleep.failedFrom, activities.failedFrom, meals.failedFrom];
+    const fresh = failures.filter(
+      (f): f is { from: string } => !!f && f.from === key && !handledHistoryFailures.current.has(f)
+    );
+    if (fresh.length > 0 && historyLoadedFrom !== historyRequestedFrom) {
+      fresh.forEach((f) => handledHistoryFailures.current.add(f));
+      historyRequestedRef.current = historyLoadedFrom;
+      setHistoryRequestedFrom(historyLoadedFrom);
+    }
+  }, [
+    historyRequestedFrom,
+    historyLoadedFrom,
+    mainTablesLoadedFrom,
+    mainTablesFailedFrom,
+    sleep.loadedFrom,
+    sleep.failedFrom,
+    activities.loadedFrom,
+    activities.failedFrom,
+    meals.loadedFrom,
+    meals.failedFrom,
+  ]);
 
   const refreshAllData = useCallback(async () => {
     setIsEntriesLoading(true);
@@ -3920,6 +3997,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         resetGrowthFormulaConfigToDefaults,
         isCareTablesLoading,
         refreshCareTables,
+        historyLoadedFrom,
+        isOlderHistoryLoading: historyLoadedFrom !== historyRequestedFrom,
+        loadOlderHistory,
         refreshAllData,
         addGrowthRecord,
         addGrowthRecordsBulk,

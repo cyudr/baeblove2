@@ -35,6 +35,8 @@ export interface CareTableSpec {
    * (the owner has not run that SQL), the save is retried without them instead of failing.
    */
   optionalColumns?: string[];
+  /** Grows every day and has a `date` column: load recent rows first, older ones on demand. */
+  windowed?: boolean;
 }
 
 type SupabaseError = { message?: string; details?: string | null; hint?: string | null; code?: string | null };
@@ -144,17 +146,16 @@ export function makeCareTable<T extends CareTableRowBase>(spec: CareTableSpec) {
       return key(b).localeCompare(key(a));
     });
 
-  async function fetchAll(): Promise<{ rows: T[] | null; missing: boolean }> {
+  async function fetchAll(sinceYmd?: string | null): Promise<{ rows: T[] | null; missing: boolean }> {
     if (!supabase) return { rows: null, missing: false };
     const PAGE = APP_CONFIG.storage.pageSize;
     const out: Record<string, unknown>[] = [];
     let from = 0;
     while (true) {
-      const { data, error } = await supabase
-        .from(spec.table)
-        .select('*')
-        .order('id', { ascending: false })
-        .range(from, from + PAGE - 1);
+      let query = supabase.from(spec.table).select('*');
+      // Busy tables load recent rows first (src/lib/historyWindow.ts); undated rows always come.
+      if (sinceYmd && spec.windowed) query = query.or(`date.gte.${sinceYmd},date.is.null`);
+      const { data, error } = await query.order('id', { ascending: false }).range(from, from + PAGE - 1);
       if (error) {
         if (isMissingTable(error)) return { rows: [], missing: true };
         console.error(`Failed to fetch "${spec.table}":`, describeError(error, spec.table));
@@ -240,6 +241,7 @@ export const sleepTable = makeCareTable<SleepRecord>({
     sleep_type: 'text',
     place: 'text',
   },
+  windowed: true,
   sortColumns: ['date', 'time'],
 });
 
@@ -255,6 +257,7 @@ export const activitiesTable = makeCareTable<ActivityRecord>({
     kind: 'text',
     activity: 'text',
   },
+  windowed: true,
   sortColumns: ['date', 'time'],
 });
 
@@ -288,6 +291,7 @@ export const mealsTable = makeCareTable<MealRecord>({
     reaction: 'text',
     recipe_id: 'text',
   },
+  // Not windowed: "first time" foods and the foods-tried list read the whole meal history.
   sortColumns: ['date', 'time'],
 });
 

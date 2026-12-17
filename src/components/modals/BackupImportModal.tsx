@@ -1,3 +1,5 @@
+import { useHistoryNeed } from '../../hooks/useHistoryNeed';
+import { FullHistoryLoading } from '../common/FullHistoryLoading';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -228,7 +230,10 @@ export const BackupImportModal: React.FC<BackupImportModalProps> = ({ isOpen, on
     .filter((g) => selected.some((c) => c.targetKey === `new:${g.key}`))
     .map((g) => ({ targetKey: `new:${g.key}`, source: g.source! }));
 
+  // Duplicates and clean-ups are judged against the whole history, not only the recent months.
+  const fullHistory = useHistoryNeed(isOpen ? 'all' : null);
   if (!isOpen) return null;
+  if (!fullHistory.ready) return <FullHistoryLoading onClose={onClose} />;
 
   const reset = () => {
     setStep('pick');

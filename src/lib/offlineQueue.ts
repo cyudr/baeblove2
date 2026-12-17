@@ -198,6 +198,7 @@ async function remember(p: Parsed, copy: Response): Promise<void> {
     const headers: Record<string, string> = { 'Content-Type': copy.headers.get('content-type') ?? 'application/json' };
     const range = copy.headers.get('content-range');
     if (range) headers['Content-Range'] = range;
+    headers['X-Bae-Stored'] = String(Date.now());
     const cache = await caches.open(cfg.readCacheName);
     // Stored as a plain 200: Cache Storage refuses partial (206) answers, which paged reads use.
     await cache.put(cacheKey(p), new Response(text, { status: 200, headers }));
@@ -210,7 +211,33 @@ async function recall(p: Parsed): Promise<Response | null> {
   if (typeof caches === 'undefined') return null;
   try {
     const cache = await caches.open(cfg.readCacheName);
-    return (await cache.match(cacheKey(p))) ?? null;
+    const exact = await cache.match(cacheKey(p));
+    if (exact) return exact;
+    // The same table asked with another date window (the recent-history window moves on
+    // each month, see historyWindow.ts): the newest remembered answer for the same page
+    // is better than an empty app.
+    const wanted = new URL(cacheKey(p));
+    const isWindowed = (u: URL) => (u.searchParams.get('or') ?? '').startsWith('(date.gte.');
+    if (!isWindowed(wanted)) return null;
+    const rest = (u: URL) => {
+      const q = new URLSearchParams(u.search);
+      q.delete('or');
+      q.sort();
+      return q.toString();
+    };
+    let best: Response | null = null;
+    let bestAt = -1;
+    for (const req of await cache.keys()) {
+      const u = new URL(req.url);
+      if (u.pathname !== wanted.pathname || !isWindowed(u) || rest(u) !== rest(wanted)) continue;
+      const hit = await cache.match(req);
+      const at = Number(hit?.headers.get('X-Bae-Stored') ?? 0);
+      if (hit && at > bestAt) {
+        best = hit;
+        bestAt = at;
+      }
+    }
+    return best;
   } catch {
     return null;
   }

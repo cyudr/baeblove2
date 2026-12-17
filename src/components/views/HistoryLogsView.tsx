@@ -1,3 +1,4 @@
+import { OlderHistoryNote } from '../common/OlderHistoryNote';
 import React, { useEffect, useMemo, useState } from 'react';
 import { caregiverFilterLabel, matchesCaregiverFilter } from '../../utils/caregiver';
 import { CaregiverFilter } from '../common/CaregiverFilter';
@@ -2172,6 +2173,8 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
       {activeSubTab === 'growth' && renderGrowthTable()}
       {activeSubTab === 'clinical' && renderClinicalTable()}
       {activeSubTab === 'fetal-history' && hasAttachedFetal && renderAttachedFetalTable()}
+
+      <OlderHistoryNote />
 
       {/* Attached Prenatal History Modal */}
       {hasAttachedFetal && activeProfile && (

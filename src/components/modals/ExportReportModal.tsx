@@ -1,3 +1,5 @@
+import { useHistoryNeed } from '../../hooks/useHistoryNeed';
+import { FullHistoryLoading } from '../common/FullHistoryLoading';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { calculatePercentile, UnitConverter } from '../../data/growthStandards';
@@ -34,7 +36,10 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
   const [copied, setCopied] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
 
+  // The backup holds the whole history, not only the recent months.
+  const fullHistory = useHistoryNeed(isOpen && activeTab === 'backup' ? 'all' : null);
   if (!isOpen || !activeProfile) return null;
+  if (!fullHistory.ready) return <FullHistoryLoading onClose={onClose} />;
 
   const handlePrint = () => {
     window.print();

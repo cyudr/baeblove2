@@ -14,6 +14,13 @@ export interface CareTableState<T extends CareTableRowBase> {
   activeRecords: T[];
   /** True until the owner runs the SQL that creates the table. */
   isMissing: boolean;
+  /**
+   * Which request finished last: 'all', a first day (YYYY-MM-DD), or undefined before the
+   * first load. Tables that always load whole report 'all'.
+   */
+  loadedFrom: string | undefined;
+  /** The request that failed last (a new object each time), so the caller can stop waiting for it. */
+  failedFrom: { from: string } | undefined;
   add: (input: Partial<T>) => Promise<{ record: T | null; error?: string }>;
   edit: (id: number, updates: Partial<T>) => Promise<{ record: T | null; error?: string }>;
   remove: (id: number) => Promise<{ error?: string }>;
@@ -22,18 +29,28 @@ export interface CareTableState<T extends CareTableRowBase> {
 /** Loads one of the newer care tables, keeps it live with Realtime, and scopes it to the profile. */
 export function useCareTable<T extends CareTableRowBase>(
   api: CareTableApi<T>,
-  activeProfile: ChildProfile | undefined
+  activeProfile: ChildProfile | undefined,
+  /** First day to load for busy tables (src/lib/historyWindow.ts); null or omitted = everything. */
+  sinceYmd: string | null = null
 ): CareTableState<T> {
   const [records, setRecords] = useState<T[]>([]);
   const [isMissing, setIsMissing] = useState(false);
+  const [loadedFrom, setLoadedFrom] = useState<string | undefined>(undefined);
+  const [failedFrom, setFailedFrom] = useState<{ from: string } | undefined>(undefined);
+  const since = api.spec.windowed ? sinceYmd : null;
 
   useEffect(() => {
     let mounted = true;
     const load = () =>
-      void api.fetchAll().then(({ rows, missing }) => {
+      void api.fetchAll(since).then(({ rows, missing }) => {
         if (!mounted) return;
         setIsMissing(missing);
-        if (rows !== null) setRecords(rows);
+        if (rows !== null) {
+          setRecords(rows);
+          setLoadedFrom(since ?? 'all');
+        } else {
+          setFailedFrom({ from: since ?? 'all' });
+        }
       });
     load();
     // Logs made offline were just sent: reload so temporary rows become the saved ones.
@@ -48,7 +65,7 @@ export function useCareTable<T extends CareTableRowBase>(
       window.removeEventListener(OFFLINE_SYNCED_EVENT, load);
       unsubscribe();
     };
-  }, [api]);
+  }, [api, since]);
 
   const activeRecords = useMemo(
     () => (activeProfile ? records.filter((r) => doesRecordMatchProfile(r, activeProfile)) : records),
@@ -97,5 +114,5 @@ export function useCareTable<T extends CareTableRowBase>(
     [api]
   );
 
-  return { records, activeRecords, isMissing, add, edit, remove };
+  return { records, activeRecords, isMissing, loadedFrom, failedFrom, add, edit, remove };
 }

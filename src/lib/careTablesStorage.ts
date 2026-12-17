@@ -254,7 +254,9 @@ function sortByDateTimeDesc<T extends { date: string | null; time: string | null
 
 async function fetchAllTableRowsPaginated(
   tableName: string,
-  orderings: Array<Array<{ column: string; ascending: boolean; nullsFirst?: boolean }>>
+  orderings: Array<Array<{ column: string; ascending: boolean; nullsFirst?: boolean }>>,
+  /** Only rows dated on or after this day (YYYY-MM-DD); rows without a date always come. */
+  sinceYmd?: string | null
 ): Promise<Record<string, unknown>[] | null> {
   if (!supabase) return null;
 
@@ -268,6 +270,7 @@ async function fetchAllTableRowsPaginated(
 
     while (true) {
       let query = supabase.from(tableName).select('*');
+      if (sinceYmd) query = query.or(`date.gte.${sinceYmd},date.is.null`);
       for (const o of orderSpec) {
         query = query.order(o.column, {
           ascending: o.ascending,
@@ -559,7 +562,7 @@ export function subscribeToGrowth(handlers: {
 // ROUTINE TABLE CRUD + REALTIME
 // ============================================================================
 
-export async function fetchRoutineRecords(): Promise<RoutineRecord[] | null> {
+export async function fetchRoutineRecords(sinceYmd?: string | null): Promise<RoutineRecord[] | null> {
   const rows = await fetchAllTableRowsPaginated(ROUTINE_TABLE, [
     [
       { column: 'date', ascending: false, nullsFirst: false },
@@ -572,7 +575,7 @@ export async function fetchRoutineRecords(): Promise<RoutineRecord[] | null> {
     ],
     [{ column: 'created_at', ascending: false }],
     [],
-  ]);
+  ], sinceYmd);
 
   if (rows === null) return null;
   return sortByDateTimeDesc(rows.map(normalizeRoutineRow));
@@ -1142,7 +1145,7 @@ function buildNursingPayload(
   return payload;
 }
 
-export async function fetchNursingRecords(): Promise<NursingRecord[] | null> {
+export async function fetchNursingRecords(sinceYmd?: string | null): Promise<NursingRecord[] | null> {
   const rows = await fetchAllTableRowsPaginated(NURSING_TABLE, [
     [
       { column: 'date', ascending: false, nullsFirst: false },
@@ -1151,7 +1154,7 @@ export async function fetchNursingRecords(): Promise<NursingRecord[] | null> {
     ],
     [{ column: 'created_at', ascending: false }],
     [],
-  ]);
+  ], sinceYmd);
 
   if (rows === null) return null;
   return sortByDateTimeDesc(rows.map(normalizeNursingRow));

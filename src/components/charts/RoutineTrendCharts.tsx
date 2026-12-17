@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FeedPartSwitch } from '../common/FeedPartSwitch';
 import { RangeToggle, RhythmDatePicker, RhythmRangeContext } from '../views/routine/RhythmViews';
+import { useHistoryNeed } from '../../hooks/useHistoryNeed';
+import { chartRangeStart } from '../../lib/historyWindow';
 import type { FeedPart } from '../../lib/feedingStage';
 import { Calendar, ChevronLeft, ChevronRight, Droplets } from 'lucide-react';
 import type { BabyMeasurement, ChildProfile, GrowthRecord, RoutineRecord } from '../../types';
@@ -474,6 +476,8 @@ export function useChartControlState(): SharedChartControls {
   const [dailySpan, setDailySpan] = useState<DailySpanOption>(7);
   const [weeklySpan, setWeeklySpan] = useState<WeeklySpanOption>(4);
   const [monthlySpan, setMonthlySpan] = useState<MonthlySpanOption>(6);
+  // A long range may reach before the recent history loaded at start: fetch the older rows.
+  useHistoryNeed(chartRangeStart(granularity, dailySpan, weeklySpan, monthlySpan));
   return {
     granularity,
     onGranularityChange: setGranularity,
@@ -3193,6 +3197,18 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   const setRhythmDate = (d: string) => setRhythmPickedDate(d >= todayStr ? null : d);
   // Before today the charts end on the chosen day; on today they keep their usual end (focusDate).
   const rhythmEndDate = rhythmDate < todayStr ? rhythmDate : undefined;
+  // A past day chosen in the date selector: the charts end there, so they start earlier too.
+  useHistoryNeed(
+    rhythmEndDate
+      ? chartRangeStart(
+          trendControls.granularity,
+          trendControls.dailySpan,
+          trendControls.weeklySpan,
+          trendControls.monthlySpan,
+          rhythmEndDate
+        )
+      : null
+  );
   const rhythmRange = { days: sharedDays, setDays: setSharedDays, date: rhythmDate, setDate: setRhythmDate };
 
   // Per-day Milk Intake bucket & weight-resolved target calculations for activeMilkDate
