@@ -463,11 +463,6 @@ export const APP_CONFIG = {
      * With fewer than minFeeds such feeds, the target share (daily target / feeds a day) is used.
      */
     /**
-     * Feeds a day used for the per-feed amount and the next feed cadence: settingWeight × the
-     * feeds a day in the milk formula settings + the rest × the baby's average feeds a day over
-     * the last lookbackDays full days (needs minDays days with feeds), rounded to 0.5.
-     */
-    /**
      * Next feed amount: (1 - paceWeight) × the usual amount + paceWeight × (mL left of today's
      * target ÷ feeds that still fit before midnight), plus lastFeedWeight × (usual − last feed).
      * Kept inside the per-feed range and rounded to 5 mL.
@@ -475,11 +470,6 @@ export const APP_CONFIG = {
     nextFeedAmount: {
       paceWeight: 0.4,
       lastFeedWeight: 0.25,
-    },
-    feedCountBlend: {
-      settingWeight: 0.5,
-      lookbackDays: 3,
-      minDays: 2,
     },
     ownFeedAmount: {
       lookbackDays: 3,

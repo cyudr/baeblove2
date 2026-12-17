@@ -2053,11 +2053,6 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                         : `÷ ${routineInsights.feedsPerDay} feeds`}
                     </span>
                   </div>
-                  {routineInsights.feedsPerDaySource === 'blend' && routineInsights.ownFeedsPerDay !== null && (
-                    <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                      Feeds a day used: {routineInsights.feedsPerDay}, {Math.round(APP_CONFIG.feeding.feedCountBlend.settingWeight * 100)}% your setting ({routineInsights.settingFeedsPerDay}) and {100 - Math.round(APP_CONFIG.feeding.feedCountBlend.settingWeight * 100)}% your baby's recent average ({routineInsights.ownFeedsPerDay} a day over the last {APP_CONFIG.feeding.feedCountBlend.lookbackDays} days).
-                    </div>
-                  )}
                   {routineInsights.dailyTargetSource === 'toddler' && (
                     <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                       From 12 months milk sits beside meals, so the daily target is {routineInsights.targetMinMl}–{routineInsights.targetMaxMl} mL instead of weight × mL/kg. Change the mL/kg range above to use weight again.

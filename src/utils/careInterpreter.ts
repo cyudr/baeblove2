@@ -663,12 +663,8 @@ export interface RoutineInterpretation {
   dailyTargetSource: 'weight' | 'toddler';
   /** Median of recent bottle-only feeds (mL), before clamping; null with too few feeds. */
   ownMedianFeedMl: number | null;
-  /** Feeds a day used for the per-feed amount and timing cadence (your setting, else by age). */
+  /** Feeds a day from the milk formula settings, used for the per-feed amount and timing cadence. */
   feedsPerDay: number;
-  feedsPerDaySource: 'setting' | 'blend';
-  /** Your feeds a day setting and the baby's recent average, before blending. */
-  settingFeedsPerDay: number;
-  ownFeedsPerDay: number | null;
   targetProgressPct: number | null;
   lastFeedLabel: string | null;
   dailySeries: DailyRoutineBucket[];
@@ -1727,33 +1723,13 @@ export function interpretRoutineTable(
   const highRate = Math.max(rawMin, rawMax);
   const ageMonths = focusAgeDays !== null && focusAgeDays >= 0 ? focusAgeDays / 30.44 : null;
   const ageCfg = APP_CONFIG.feeding.ageBands;
-  // Feeds a day: the number in the milk formula settings, blended with how many feeds the baby
-  // actually had a day recently (APP_CONFIG.feeding.feedCountBlend). Without recent days, the setting.
-  const settingFeeds =
+  // Feeds a day is the number in the milk formula settings, as set (6 included). The dynamic part
+  // is the next feed's amount and time (computeNextFeedRecommendation), not this count.
+  const feedsPerDay =
     Number.isFinite(formulaConfig.feedsPerDay) && formulaConfig.feedsPerDay > 0
       ? formulaConfig.feedsPerDay
       : DEFAULT_MILK_FORMULA.feedsPerDay;
-  const blendCfg = APP_CONFIG.feeding.feedCountBlend;
   const allSessions = clusterFeedSessions(records);
-  const recentDayCounts: number[] = [];
-  for (let i = 1; i <= blendCfg.lookbackDays; i++) {
-    const d = new Date();
-    const ymd = formatLocalDateYMD(new Date(d.getFullYear(), d.getMonth(), d.getDate() - i, 12));
-    const n = allSessions.filter((sn) => sn.dateKey === ymd).length;
-    if (n > 0) recentDayCounts.push(n);
-  }
-  const ownFeedsPerDay =
-    recentDayCounts.length >= blendCfg.minDays
-      ? recentDayCounts.reduce((a, b) => a + b, 0) / recentDayCounts.length
-      : null;
-  const feedsPerDay =
-    ownFeedsPerDay !== null
-      ? Math.max(
-          1,
-          Math.round((blendCfg.settingWeight * settingFeeds + (1 - blendCfg.settingWeight) * ownFeedsPerDay) * 2) / 2
-        )
-      : settingFeeds;
-  const feedsPerDaySource: 'setting' | 'blend' = ownFeedsPerDay !== null ? 'blend' : 'setting';
   const clampedZ = Number.isFinite(formulaConfig.targetRangePct)
     ? Math.min(100, Math.max(0, formulaConfig.targetRangePct))
     : DEFAULT_MILK_FORMULA.targetRangePct;
@@ -1926,9 +1902,6 @@ export function interpretRoutineTable(
     dailyTargetSource: toddlerRange ? 'toddler' : 'weight',
     ownMedianFeedMl: ownMedianMl,
     feedsPerDay,
-    feedsPerDaySource,
-    settingFeedsPerDay: settingFeeds,
-    ownFeedsPerDay: ownFeedsPerDay !== null ? Math.round(ownFeedsPerDay * 10) / 10 : null,
     targetProgressPct,
     lastFeedLabel,
     dailySeries,

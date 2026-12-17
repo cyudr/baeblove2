@@ -111,21 +111,13 @@ const ymdOffset = (days: number) => {
 const defaults = { minMlPerKg: 150, maxMlPerKg: 200, feedsPerDay: 6, targetRangePct: 50 };
 
 describe('feed amount by age and by the baby (src/utils/careInterpreter.ts)', () => {
-  it('keeps the feeds a day you set (even 6) when there are no recent feeds', () => {
-    const r = interpretRoutineTable([], 3.5, defaults, ymdOffset(-14));
-    expect(r.feedsPerDay).toBe(6);
-    expect(r.feedsPerDaySource).toBe('setting');
-  });
-
-  it("blends your feeds a day with the baby's recent count", () => {
+  it('uses the feeds a day you set (even 6), whatever the baby did recently', () => {
     const recs: RoutineRecord[] = [];
     for (const off of [-3, -2, -1]) {
       for (const t of ['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00']) recs.push(feed(ymdOffset(off), t, 90));
     }
-    const r = interpretRoutineTable(recs, 4, defaults, ymdOffset(-40));
-    expect(r.ownFeedsPerDay).toBe(8);
-    expect(r.feedsPerDay).toBe(7);
-    expect(r.feedsPerDaySource).toBe('blend');
+    expect(interpretRoutineTable(recs, 4, defaults, ymdOffset(-14)).feedsPerDay).toBe(6);
+    expect(interpretRoutineTable([], 4, { ...defaults, feedsPerDay: 8 }, ymdOffset(-14)).feedsPerDay).toBe(8);
   });
 
   it('switches to a flat toddler milk range from 12 months', () => {
@@ -139,14 +131,14 @@ describe('feed amount by age and by the baby (src/utils/careInterpreter.ts)', ()
     for (const off of [-3, -2, -1]) {
       for (const t of ['02:00', '06:00', '10:00', '14:00', '18:00', '22:00']) recs.push(feed(ymdOffset(off), t, 115));
     }
-    const r = interpretRoutineTable(recs, 5, { ...defaults, feedsPerDay: 8 }, ymdOffset(-60));
+    const r = interpretRoutineTable(recs, 5, { ...defaults, feedsPerDay: 7 }, ymdOffset(-60));
     expect(r.feedsPerDay).toBe(7);
     expect(r.targetFeedMl).toBe(125);
     expect(r.recommendedFeedSource).toBe('own');
     expect(r.recommendedFeedMl).toBe(115);
 
     const tiny = recs.map((x) => ({ ...x, emb_mL: 40 }));
-    const t = interpretRoutineTable(tiny, 5, { ...defaults, feedsPerDay: 8 }, ymdOffset(-60));
+    const t = interpretRoutineTable(tiny, 5, { ...defaults, feedsPerDay: 7 }, ymdOffset(-60));
     expect(t.recommendedFeedMl).toBe(t.perFeedMinMl);
   });
 });
