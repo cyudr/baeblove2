@@ -6,6 +6,7 @@ import {
   type RoutineChartGranularity,
   type WeeklySpanOption,
 } from '../appConfig';
+import { formatRecentDate } from './formatDate';
 import { calculatePercentile, UnitConverter, getActiveGrowthStandard } from '../data/growthStandards';
 import { getAllProfileNumericIds } from '../lib/entriesStorage';
 import {
@@ -1812,7 +1813,8 @@ export function interpretRoutineTable(
   }
 
   return {
-    activeDateLabel: hasToday ? 'Today' : focusDate,
+    // Words, never a raw 2026-12-13: "Yesterday" or "13 December".
+    activeDateLabel: hasToday ? 'Today' : formatRecentDate(focusDate),
     isToday: hasToday,
     todayBucket,
     sevenDayAvgMl,

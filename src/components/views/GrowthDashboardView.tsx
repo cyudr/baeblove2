@@ -3,6 +3,7 @@ import { InstallAppButton } from '../common/InstallAppButton';
 import { BabyOverview } from '../overview/BabyOverview';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
 import { useApp } from '../../context/AppContext';
+import { isNextDueStale } from '../../utils/nextDue';
 import { APP_CONFIG } from '../../appConfig';
 import { calculatePercentile, UnitConverter, getActiveGrowthStandard } from '../../data/growthStandards';
 import { calculateGestationalAge } from '../../data/fetalStandards';
@@ -698,7 +699,9 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
 
   const openNextFeedDetails = () => {
                   const statusLabel = nextFeedRec
-                    ? nextFeedRec.isDue
+                    ? isNextDueStale(nextFeedRec.recommendedTimestampMs)
+                      ? 'No recent feed'
+                      : nextFeedRec.isDue
                       ? 'Due now'
                       : nextFeedDeltaMin !== null && nextFeedDeltaMin > 0
                         ? `In ${formatCountdownMin(nextFeedDeltaMin)}`
@@ -1421,7 +1424,9 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                             : 'text-emerald-700 dark:text-emerald-400'
                         }`}
                       >
-                        {nextFeedRec.isDue
+                        {isNextDueStale(nextFeedRec.recommendedTimestampMs)
+                          ? 'No recent feed'
+                          : nextFeedRec.isDue
                           ? 'Due now'
                           : nextFeedDeltaMin !== null && nextFeedDeltaMin > 0
                             ? `in ${formatCountdownMin(nextFeedDeltaMin)}`

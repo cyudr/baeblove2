@@ -92,6 +92,7 @@ import {
 import { deleteWithUndo, useIsPendingDelete } from '../../lib/undoStore';
 import { TimeShortcuts } from '../common/TimeShortcuts';
 import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
+import { isNextDueStale, nothingSinceLabel } from '../../utils/nextDue';
 
 /** Short chime + vibration for power pump step changes (silent if the browser blocks audio). */
 function playStepChime(soft = false) {
@@ -715,6 +716,7 @@ export const BreastfeedingView: React.FC = () => {
         nextDayLabel: null as string | null,
         nextDate: firstDt,
         isDue: false,
+        staleLabel: null as string | null,
         countdownLabel: `Every ${breastfeedingSchedule.intervalHours}h`,
         lastElapsedLabel: null as string | null,
       };
@@ -727,6 +729,7 @@ export const BreastfeedingView: React.FC = () => {
         nextDayLabel: null as string | null,
         nextDate: null as Date | null,
         isDue: false,
+        staleLabel: null as string | null,
         countdownLabel: `Every ${breastfeedingSchedule.intervalHours}h`,
         lastElapsedLabel: null as string | null,
       };
@@ -747,6 +750,23 @@ export const BreastfeedingView: React.FC = () => {
         : `${formatDateWords(nextDateStr)} ${nextHHMM}`;
 
     const diffMs = nextMs - nowMs;
+    // Logging paused for a while: say when the last one was instead of an old time marked due.
+    if (isNextDueStale(nextMs, nowMs)) {
+      return {
+        hasLast: true,
+        nextTimeLabel: '—',
+        nextDayLabel: null as string | null,
+        nextDate: null as Date | null,
+        isDue: false,
+        staleLabel: nothingSinceLabel(
+          breastfeedingSchedule.preferredMethod === 'hand' ? 'expression' : 'pump',
+          latestExpression.date,
+          latestExpression.time
+        ),
+        countdownLabel: '',
+        lastElapsedLabel: formatElapsedCompact(nowMs - lastMs),
+      };
+    }
     const isDue = diffMs <= 0;
     const countdownLabel = isDue
       ? `Due ${formatDurationRemaining(diffMs)} ago`
@@ -758,6 +778,7 @@ export const BreastfeedingView: React.FC = () => {
       nextDayLabel,
       nextDate: nextDt,
       isDue,
+      staleLabel: null as string | null,
       countdownLabel,
       lastElapsedLabel: formatElapsedCompact(nowMs - lastMs),
     };
@@ -2048,6 +2069,11 @@ export const BreastfeedingView: React.FC = () => {
               <Clock className="w-3.5 h-3.5 shrink-0" />
               Next {breastfeedingSchedule.preferredMethod === 'hand' ? 'expression' : 'pump'}
             </div>
+            {nextExpressionStatus.staleLabel ? (
+              <div className="text-sm font-bold text-stone-800 dark:text-stone-100 mt-0.5">
+                {nextExpressionStatus.staleLabel}.
+              </div>
+            ) : (
             <div className="flex flex-wrap items-baseline gap-x-2">
               <span
                 className={`text-[1.625rem] leading-tight font-black font-mono tabular-nums ${
@@ -2063,6 +2089,7 @@ export const BreastfeedingView: React.FC = () => {
                 {nextExpressionStatus.countdownLabel}
               </span>
             </div>
+            )}
             <div className="text-xs text-stone-600 dark:text-stone-300 tabular-nums">
               every {effectiveIntervalHours}h
               {effectiveIntervalHours !== breastfeedingSchedule.intervalHours ? ' (night)' : ''} ·{' '}
@@ -2124,8 +2151,8 @@ export const BreastfeedingView: React.FC = () => {
               >
                 {nextExpressionStatus.nextTimeLabel}
               </div>
-              <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums truncate">
-                {nextExpressionStatus.countdownLabel}
+              <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums">
+                {nextExpressionStatus.staleLabel ?? nextExpressionStatus.countdownLabel}
               </div>
             </div>
           ) : (

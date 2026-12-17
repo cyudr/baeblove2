@@ -422,6 +422,11 @@ export const APP_CONFIG = {
   },
 
   feeding: {
+    /**
+     * A "next feed" or "next pump" time more than this many hours in the past is no longer shown
+     * as due: logging has paused, so the card says when the last one was instead.
+     */
+    nextDueStaleHours: 12 as number,
     /** Default weight-based daily milk intake formula parameters. */
     defaultMilkFormula: {
       minMlPerKg: 150,
