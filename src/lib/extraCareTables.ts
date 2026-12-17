@@ -158,6 +158,8 @@ export function makeCareTable<T extends CareTableRowBase>(spec: CareTableSpec) {
       const { data, error } = await query.order('id', { ascending: false }).range(from, from + PAGE - 1);
       if (error) {
         if (isMissingTable(error)) return { rows: [], missing: true };
+        // The date window was refused (a lost connection gives no code): load everything instead.
+        if (sinceYmd && spec.windowed && error.code) return fetchAll(null);
         console.error(`Failed to fetch "${spec.table}":`, describeError(error, spec.table));
         return { rows: null, missing: false };
       }
