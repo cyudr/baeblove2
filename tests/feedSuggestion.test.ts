@@ -290,3 +290,44 @@ describe('diaper output in the feed suggestion', () => {
     expect(blendFeedAmount({ ...base, outputBoostPct: 0.1 })).toBe(110);
   });
 });
+
+describe('recent stool brings the next feed earlier', () => {
+  const stoolRec = (date: string, time: string, load: number) =>
+    ({
+      id: Math.floor(Math.random() * 1e9),
+      created_at: '',
+      profile_id: null,
+      date,
+      time,
+      emb_mL: null,
+      formula_mL: null,
+      diaper: 'Dirty',
+      'diaper load': load,
+      stool: 'Y',
+      name: null,
+      remark: null,
+      feed_duration_min: null,
+      feeding_method: null,
+    }) as RoutineRecord;
+  const lastFeedMs = new Date('2026-03-10T09:00:00').getTime();
+  const nowMs = new Date('2026-03-10T09:40:00').getTime();
+
+  it('scales with load and fades with time', () => {
+    const big = computeOutputSignal([stoolRec('2026-03-10', '09:30', 3)], nowMs, 90, lastFeedMs);
+    expect(big.stoolPullMin).toBe(30);
+    expect(big.note).toContain('stool');
+    const small = computeOutputSignal([stoolRec('2026-03-10', '09:30', 1)], nowMs, 90, lastFeedMs);
+    expect(small.stoolPullMin).toBe(10);
+    const old = computeOutputSignal([stoolRec('2026-03-10', '09:30', 3)], new Date('2026-03-10T11:30:00').getTime(), 90, lastFeedMs);
+    expect(old.stoolPullMin).toBe(15);
+    const before = computeOutputSignal([stoolRec('2026-03-10', '08:30', 3)], nowMs, 90, lastFeedMs);
+    expect(before.stoolPullMin).toBe(0);
+  });
+
+  it('moves the next feed time earlier in the day', () => {
+    const recs = [...steadyHistory(), ...['00:00', '03:00', '06:00', '09:00'].map((t) => feed(day, t, 120))];
+    const base = computeNextFeedRecommendation(recs, 120, 8, at('09:40'), { dailyTargetMl: 960 })!;
+    const withStool = computeNextFeedRecommendation([...recs, stoolRec(day, '09:30', 3)], 120, 8, at('09:40'), { dailyTargetMl: 960 })!;
+    expect(withStool.recommendedTimestampMs).toBeLessThan(base.recommendedTimestampMs);
+  });
+});
