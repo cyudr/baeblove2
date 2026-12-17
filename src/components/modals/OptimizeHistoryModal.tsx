@@ -31,6 +31,7 @@ import type {
   NewRoutineRecordInput,
   RoutineRecord,
 } from '../../types';
+import { siteAuthHeaders } from '../../lib/siteAuthHeaders';
 
 export type OptimizeScope = 'both' | 'routine' | 'growth';
 
@@ -631,7 +632,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
 
         const response = await fetch(APP_CONFIG.ai.geminiEndpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...(await siteAuthHeaders()) },
           body: JSON.stringify({
             prompt,
             systemInstruction: OPTIMIZE_SYSTEM_INSTRUCTION,

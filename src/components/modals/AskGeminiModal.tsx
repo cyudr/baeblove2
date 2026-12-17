@@ -21,6 +21,7 @@ import { APP_CONFIG } from '../../appConfig';
 import { loadLastConversation, newConversationId, saveChatMessage } from '../../lib/aiMessages';
 import { getProfileNumericId } from '../../lib/entriesStorage';
 import { formatAgeFromBirthDate, getLocalTodayDateStr } from '../../utils/ageCalculator';
+import { siteAuthHeaders } from '../../lib/siteAuthHeaders';
 
 interface ChatMessage {
   id: string;
@@ -301,7 +302,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
     try {
       const response = await fetch(APP_CONFIG.ai.geminiEndpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await siteAuthHeaders()) },
         body: JSON.stringify({
           messages: nextHistory.map((m) => ({ role: m.role, text: m.text })),
           systemInstruction,
@@ -361,7 +362,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
       try {
         const response = await fetch(APP_CONFIG.ai.geminiEndpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...(await siteAuthHeaders()) },
           body: JSON.stringify({
             messages: messages.map((m) => ({ role: m.role, text: m.text })),
             systemInstruction,
