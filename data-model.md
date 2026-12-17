@@ -174,6 +174,21 @@ Created by the owner with `device-data-tables.sql` (16 Dec 2026). The app works 
 
 Each of these tables carries the table comment `baelove:<table>`, so the setup SQL can tell a table it made from an unrelated one with the same name.
 
+### 2.11 `backup.row_history` — private recycle bin (Dec 2026)
+
+Switched on by the owner on 17 Dec 2026 (`supabase/schema.sql`, part 4). Not app data: the app never reads or writes it and the browser keys cannot reach the `backup` schema.
+
+| Column | Type | What it holds |
+| --- | --- | --- |
+| `id` | `bigint` identity | Row number. |
+| `changed_at` | `timestamptz` | When the edit or delete happened. |
+| `table_name` | `text` | The public table the row came from. |
+| `operation` | `text` | `UPDATE` or `DELETE`. |
+| `row_id` | `text` | The `id` of the changed row. |
+| `old_row` | `jsonb` | The whole row exactly as it was before the change. |
+
+Filled by the trigger `keep_old_row` on every public table except `push_subscriptions` and `active_timers`. A table created later gets the trigger the next time `schema.sql` is run. To restore, read `old_row` in the Supabase SQL Editor. Nothing empties this table yet.
+
 ---
 
 ## 3. Supabase `entries` table (JSON envelope)
