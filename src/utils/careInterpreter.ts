@@ -2034,6 +2034,12 @@ export interface OutputSignal {
   boostPct: number;
   /** Minutes the next feed is brought forward (0 or more). */
   earlierMin: number;
+  /** Load (x1, x2...) of the latest stool since the last feed, or null. */
+  recentStoolLoad: number | null;
+  /** Minutes since that stool, or null. */
+  recentStoolMinutesAgo: number | null;
+  /** Minutes the next feed is brought forward for that stool (before the night factor). */
+  stoolPullMin: number;
   /** Short plain note for the status line, or null when output looks fine. */
   note: string | null;
 }
@@ -2043,7 +2049,12 @@ export interface OutputSignal {
  * last 24 hours, or in the first weeks a long time without stool, nudge the next feed up and a
  * little earlier. Plenty of output never lowers a feed.
  */
-export function computeOutputSignal(records: RoutineRecord[], nowMs: number, ageDays?: number | null): OutputSignal {
+export function computeOutputSignal(
+  records: RoutineRecord[],
+  nowMs: number,
+  ageDays?: number | null,
+  lastFeedMs?: number | null
+): OutputSignal {
   const cfg = APP_CONFIG.feeding.outputSignal;
   const benchmark = APP_CONFIG.diaper.dailyWetHydrationBenchmark;
   const windowStart = nowMs - 24 * 3_600_000;
@@ -2051,6 +2062,8 @@ export function computeOutputSignal(records: RoutineRecord[], nowMs: number, age
   let inWindow = 0;
   let covered = false;
   let lastStoolMs: number | null = null;
+  let recentStoolMs: number | null = null;
+  let recentStoolLoad: number | null = null;
   for (const r of records) {
     const kind = classifyDiaperValue(r.diaper);
     const hasStool = Boolean(r.stool && r.stool.trim());
@@ -2058,7 +2071,17 @@ export function computeOutputSignal(records: RoutineRecord[], nowMs: number, age
     const ts = parseRoutineRecordLocalTimestamp(r);
     if (ts === null || ts > nowMs) continue;
     if (kind && kind !== 'other' && ts <= nowMs - cfg.coveredHours * 3_600_000) covered = true;
-    if ((kind === 'dirty' || kind === 'mixed' || hasStool) && (lastStoolMs === null || ts > lastStoolMs)) lastStoolMs = ts;
+    const isStool = kind === 'dirty' || kind === 'mixed' || hasStool;
+    if (isStool && (lastStoolMs === null || ts > lastStoolMs)) lastStoolMs = ts;
+    if (
+      isStool &&
+      typeof lastFeedMs === 'number' &&
+      ts >= lastFeedMs &&
+      (recentStoolMs === null || ts > recentStoolMs)
+    ) {
+      recentStoolMs = ts;
+      recentStoolLoad = parseDiaperLoadCount(r['diaper load'], 1);
+    }
     if (ts > windowStart && kind && kind !== 'other') {
       inWindow += 1;
       if (kind === 'wet' || kind === 'mixed') wetLoad += parseDiaperLoadCount(r['diaper load'], 1);
@@ -2080,7 +2103,24 @@ export function computeOutputSignal(records: RoutineRecord[], nowMs: number, age
   }
   boostPct = Math.min(cfg.maxBoostPct, boostPct);
   const earlierMin = boostPct > 0 ? Math.round((cfg.maxEarlierMin * boostPct) / cfg.maxBoostPct / 5) * 5 : 0;
+  // A stool since the last feed: bigger and more recent brings the next feed earlier.
+  const pull = cfg.stoolPull;
+  const recentStoolMinutesAgo = recentStoolMs !== null ? Math.round((nowMs - recentStoolMs) / 60_000) : null;
+  let stoolPullMin = 0;
+  if (recentStoolMinutesAgo !== null && recentStoolLoad !== null) {
+    const hours = recentStoolMinutesAgo / 60;
+    const fade =
+      hours <= pull.freshHours ? 1 : hours >= pull.fadeHours ? 0 : (pull.fadeHours - hours) / (pull.fadeHours - pull.freshHours);
+    stoolPullMin = Math.round((Math.min(pull.maxPullMin, pull.perLoadMin * recentStoolLoad) * fade) / 5) * 5;
+    if (stoolPullMin > 0) {
+      const ago = recentStoolMinutesAgo < 60 ? `${recentStoolMinutesAgo} min` : formatDurationHm(recentStoolMinutesAgo);
+      notes.push(`stool ${formatDiaperLoadText(recentStoolLoad)} ${ago} ago`);
+    }
+  }
   return {
+    recentStoolLoad,
+    recentStoolMinutesAgo,
+    stoolPullMin,
     wetLoad24h,
     benchmark,
     hoursSinceStool,
@@ -2301,11 +2341,11 @@ export function computeNextFeedRecommendation(
 
   // Diaper output: few wet diapers (or, in the first weeks, no stool for a day) brings the
   // next feed a little earlier, except at night.
-  const output = computeOutputSignal(records, now.getTime(), targetGapContext?.ageDays ?? null);
+  const output = computeOutputSignal(records, now.getTime(), targetGapContext?.ageDays ?? null, latestSessionMs);
+  const nightNow = isNightHour(latestSessionDate.getHours()) || isNightHour(baselineNextHour);
   const outputAdjMin =
-    output.earlierMin > 0 && !isNightHour(latestSessionDate.getHours()) && !isNightHour(baselineNextHour)
-      ? -output.earlierMin
-      : 0;
+    (output.earlierMin > 0 && !nightNow ? -output.earlierMin : 0) -
+    Math.round((output.stoolPullMin * (nightNow ? APP_CONFIG.feeding.outputSignal.stoolPull.nightFactor : 1)) / 5) * 5;
 
   const combinedRawAdj = Math.max(
     predCfg.minAdjustmentMin,

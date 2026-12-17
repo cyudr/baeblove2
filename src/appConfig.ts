@@ -491,6 +491,18 @@ export const APP_CONFIG = {
       newbornStoolDays: 42,
       newbornStoolGapHours: 24,
       stoolBoostPct: 0.05,
+      /**
+       * A stool since the last feed brings the next feed earlier: perLoadMin for each diaper load
+       * (x1 10 minutes, x2 20, x3 30), at most maxPullMin. Full while the stool is under freshHours
+       * old, fading to nothing at fadeHours. At night (nextFeedPrediction night hours) half as much.
+       */
+      stoolPull: {
+        perLoadMin: 10,
+        maxPullMin: 30,
+        freshHours: 1,
+        fadeHours: 3,
+        nightFactor: 0.5,
+      },
     },
     ownFeedAmount: {
       lookbackDays: 3,
