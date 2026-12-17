@@ -169,3 +169,32 @@ describe('tomorrow forecast feed times (src/utils/milkForecast.ts)', () => {
     expect(usualFeedTimes([60, 360], 5)).toBeNull();
   });
 });
+
+import { computeMilkForecast, planForecastFeeds } from '../src/utils/milkForecast';
+import { buildDailyRoutineBucketMap } from '../src/utils/careInterpreter';
+
+describe('tomorrow forecast amount (src/utils/milkForecast.ts)', () => {
+  const recs: RoutineRecord[] = [];
+  for (const d of ['2026-03-07', '2026-03-08', '2026-03-09']) {
+    for (const t of ['01:00', '04:00', '07:00', '10:00', '13:00', '16:00', '19:00', '22:00']) recs.push(feed(d, t, 75));
+  }
+  const map = buildDailyRoutineBucketMap(recs);
+
+  it('leans toward the target and plans your feeds a day, inside the per-feed range', () => {
+    const f = computeMilkForecast(map, '2026-03-10', { targetMl: 900, feedsPerDay: 6, perFeedMinMl: 125, perFeedMaxMl: 165 })!;
+    expect(f.recentAvgMl).toBe(600);
+    expect(f.feedCount).toBe(6);
+    // 60% of 600 + 40% of 900 = 720 -> 120 a feed -> raised to the 125 minimum, rounded to 5.
+    expect(f.totalMl).toBe(750);
+    const plan = planForecastFeeds(f, null, null);
+    expect(plan.feedCount).toBe(6);
+    expect(plan.perFeedMl).toBe(125);
+    expect(plan.feeds).toHaveLength(6);
+  });
+
+  it('repeats the recent average when there is no target', () => {
+    const f = computeMilkForecast(map, '2026-03-10')!;
+    expect(f.totalMl).toBe(600);
+    expect(f.feedCount).toBe(8);
+  });
+});

@@ -568,6 +568,11 @@ export const APP_CONFIG = {
       daysAveraged: 3,
       /** Fewer days with milk logged than this shows "not enough data" instead of a forecast. */
       minDaysWithMilk: 2,
+      /**
+       * Weight of the daily target in the forecast total (the rest is the recent average), so a
+       * run of short or long days is not simply repeated.
+       */
+      targetWeight: 0.4,
     },
 
     /** Interval trend chart bounds (Feeding & Diaper interval box plots). */

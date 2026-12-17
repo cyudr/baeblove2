@@ -3576,8 +3576,24 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
 
   const isForecastDay = activeMilkDate === forecastDate;
   const milkForecast = useMemo(
-    () => (isForecastDay ? computeMilkForecast(routineBucketMap, todayStr) : null),
-    [isForecastDay, routineBucketMap, todayStr]
+    () =>
+      isForecastDay
+        ? computeMilkForecast(routineBucketMap, todayStr, {
+            targetMl: routineInsights.estimatedTargetMl,
+            feedsPerDay,
+            perFeedMinMl: routineInsights.perFeedMinMl,
+            perFeedMaxMl: routineInsights.perFeedMaxMl,
+          })
+        : null,
+    [
+      isForecastDay,
+      routineBucketMap,
+      todayStr,
+      routineInsights.estimatedTargetMl,
+      routineInsights.perFeedMinMl,
+      routineInsights.perFeedMaxMl,
+      feedsPerDay,
+    ]
   );
   const forecastPlan = useMemo(
     () =>
