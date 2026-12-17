@@ -23,6 +23,9 @@ export default defineConfig(({ mode }) => {
     define: {
       __BAEPASS_KEY__: JSON.stringify(baepassKey),
       __BAE_HAS_KEYS__: JSON.stringify(hasBaeKey),
+      // Shown in Settings so a phone can be checked against the latest deploy. Not secrets.
+      __APP_COMMIT__: JSON.stringify((process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7)),
+      __APP_BUILT_ON__: JSON.stringify(new Date().toISOString().slice(0, 10)),
     },
     plugins: [react(), tailwindcss()],
     resolve: {
