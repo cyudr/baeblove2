@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   ChildProfile,
   Gender,
@@ -154,6 +154,11 @@ interface AppContextType {
   addProfile: (profile: Omit<ChildProfile, 'id'>) => Promise<{ id?: string; error?: string }>;
   updateProfile: (id: string, updates: Partial<ChildProfile>) => Promise<{ error?: string }>;
   deleteProfile: (id: string) => void;
+  /** Profiles hidden with "Archive profile". Their records stay in the database. */
+  archivedProfiles: ChildProfile[];
+  /** Hides a profile without deleting anything. Refused for the last visible profile. */
+  archiveProfile: (id: string) => Promise<{ error?: string }>;
+  restoreProfile: (id: string) => Promise<{ error?: string }>;
   progressFetusToBaby: (params: {
     fetalProfileId: string;
     babyName: string;
@@ -1650,7 +1655,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setThemePreferenceState(nextTheme === currentAuto ? 'auto' : nextTheme);
   };
 
-  const activeProfile = profiles.find((p) => p.id === activeProfileId) || profiles[0];
+  // `profiles` holds every profile, archived ones included, so they keep being saved and
+  // exported. Screens get `visibleProfiles` (as `profiles` in the context value).
+  const visibleProfiles = useMemo(() => profiles.filter((p) => !p.archived), [profiles]);
+  const archivedProfiles = useMemo(() => profiles.filter((p) => p.archived), [profiles]);
+  const activeProfile =
+    visibleProfiles.find((p) => p.id === activeProfileId) || visibleProfiles[0] || profiles[0];
   const sleep = useCareTable(sleepTable, activeProfile);
   const activities = useCareTable(activitiesTable, activeProfile);
   const health = useCareTable(healthTable, activeProfile);
@@ -2260,6 +2270,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     return {};
   };
+
+  const archiveProfile = async (id: string): Promise<{ error?: string }> => {
+    const others = profiles.filter((p) => p.id !== id && !p.archived);
+    if (others.length === 0) {
+      return { error: 'This is the only profile. Add another profile before archiving this one.' };
+    }
+    const result = await updateProfile(id, { archived: true, archivedAt: new Date().toISOString() });
+    if (result.error) return result;
+    if (activeProfileId === id || activeProfile?.id === id) {
+      setActiveProfileIdState(others[0].id);
+      void upsertEntry(toSettingRow('active_profile', others[0].id, others[0].name ?? null));
+    }
+    return {};
+  };
+
+  const restoreProfile = (id: string): Promise<{ error?: string }> =>
+    updateProfile(id, { archived: false, archivedAt: undefined });
 
   const deleteProfile = (id: string) => {
     const remaining = profiles.filter((p) => p.id !== id);
@@ -3787,7 +3814,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   return (
     <AppContext.Provider
       value={{
-        profiles,
+        profiles: visibleProfiles,
+        archivedProfiles,
+        archiveProfile,
+        restoreProfile,
         activeProfileId,
         activeProfile,
         setActiveProfileId,

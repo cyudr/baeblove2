@@ -1,3 +1,4 @@
+import { formatDateWords } from '../../utils/formatDate';
 import { CaregiversEditor } from '../common/CaregiversEditor';
 import { FeedingStagePicker } from '../common/FeedingStagePicker';
 import { resolveFeedingStage } from '../../lib/feedingStage';
@@ -65,6 +66,7 @@ import {
   Unlock,
   Upload,
   Users,
+  Archive,
 } from 'lucide-react';
 
 /** `home` is the Settings landing list; the others are its pages (ids kept for saved links). */
@@ -220,6 +222,8 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     activeProfile,
     setActiveProfileId,
     updateProfile,
+    archivedProfiles,
+    restoreProfile,
     unitSystem,
     setUnitSystem,
     displayZoom,
@@ -278,6 +282,9 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
   const [savingIconProfileId, setSavingIconProfileId] = useState<string | null>(null);
   const [iconError, setIconError] = useState<string | null>(null);
   const [profileToDelete, setProfileToDelete] = useState<ChildProfile | null>(null);
+  const [showArchivedProfiles, setShowArchivedProfiles] = useState(false);
+  const [restoringProfileId, setRestoringProfileId] = useState<string | null>(null);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
   const [fetalProfileToGraduate, setFetalProfileToGraduate] = useState<ChildProfile | null>(null);
   const [babyProfileForHistory, setBabyProfileForHistory] = useState<ChildProfile | null>(null);
   const [isUnlockEditModalOpen, setIsUnlockEditModalOpen] = useState(false);
@@ -901,8 +908,8 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                         onClick={() => setProfileToDelete(p)}
                         className={`${actionCls} border-rose-200 dark:border-rose-900 bg-white dark:bg-stone-900 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40`}
                       >
-                        <Trash2 className="w-4 h-4" />
-                        <span>Delete</span>
+                        <Archive className="w-4 h-4" />
+                        <span>Archive</span>
                       </button>
                     </div>
                   )}
@@ -938,6 +945,60 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                 </section>
               );
             })}
+            {archivedProfiles.length > 0 && (
+              <section className={`${cardCls} p-3.5 space-y-2`}>
+                <button
+                  type="button"
+                  onClick={() => setShowArchivedProfiles((v) => !v)}
+                  aria-expanded={showArchivedProfiles}
+                  className="w-full min-h-11 flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <span className="text-sm font-bold text-stone-900 dark:text-white">
+                    Archived profiles ({archivedProfiles.length})
+                  </span>
+                  <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+                    {showArchivedProfiles ? 'Hide' : 'Show'}
+                  </span>
+                </button>
+                {showArchivedProfiles && (
+                  <>
+                    <p className="text-xs text-stone-500 dark:text-stone-400">
+                      Hidden from the app. Their records are still saved.
+                    </p>
+                    {archivedProfiles.map((p) => (
+                      <div key={p.id} className="flex items-center gap-3">
+                        <ProfileIcon profile={p} className="w-9 h-9" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-semibold text-stone-900 dark:text-white truncate">{p.name}</div>
+                          {p.archivedAt && (
+                            <div className="text-xs text-stone-500 dark:text-stone-400">
+                              Archived {formatDateWords(p.archivedAt.slice(0, 10))}
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={restoringProfileId === p.id}
+                          onClick={async () => {
+                            setRestoringProfileId(p.id);
+                            const result = await restoreProfile(p.id);
+                            setRestoringProfileId(null);
+                            if (result.error) setRestoreError(result.error);
+                            else setRestoreError(null);
+                          }}
+                          className="h-11 px-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-xs font-bold text-stone-800 dark:text-stone-100 cursor-pointer disabled:opacity-60"
+                        >
+                          {restoringProfileId === p.id ? 'Restoring...' : 'Restore'}
+                        </button>
+                      </div>
+                    ))}
+                    {restoreError && (
+                      <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">{restoreError}</p>
+                    )}
+                  </>
+                )}
+              </section>
+            )}
 
             <button
               type="button"
