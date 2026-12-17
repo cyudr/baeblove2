@@ -36,6 +36,7 @@ import { EditAuthModal } from '../modals/EditAuthModal';
 import { exportProfileBackupZip } from '../../utils/profileBackupExport';
 import { BackupImportModal } from '../modals/BackupImportModal';
 import { AccountCard } from './settings/AccountCard';
+import { AutoBackupCard } from './settings/AutoBackupCard';
 import { isSignInRequired } from '../../lib/authSession';
 import { ProfileIcon, ProfileIconPicker } from '../common/ProfileIcon';
 import {
@@ -1047,6 +1048,8 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                 </p>
               )}
             </section>
+
+            <AutoBackupCard cardCls={cardCls} subtleBtn={subtleBtn} />
 
             <button
               type="button"
