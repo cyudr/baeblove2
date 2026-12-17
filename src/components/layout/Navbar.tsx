@@ -271,7 +271,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onClick={() => setProfileDropdownOpen(false)}
                 />
                 <div className="absolute left-0 mt-2 w-64 bg-white dark:bg-stone-800 rounded-2xl shadow-xl border border-stone-200 dark:border-stone-700 py-2 z-20 animate-in fade-in zoom-in-95 duration-150">
-                  <div className="px-3.5 py-1 text-[0.625rem] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+                  <div className="px-3.5 py-1 text-[0.625rem] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
                     Switch Profile
                   </div>
                   {profiles.map((p) => {
@@ -296,7 +296,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           <ProfileIcon profile={p} className="w-7 h-7" />
                           <div className="min-w-0">
                             <div className="text-xs break-words">{p.name}</div>
-                            <div className="text-[0.625rem] text-stone-400 dark:text-stone-500 font-normal">
+                            <div className="text-[0.625rem] text-stone-500 dark:text-stone-400 font-normal">
                               {p.type === 'baby' ? 'Baby' : 'Pregnancy'} {p.attachedFetalProfileId ? '· Attached In-Womb' : ''}
                             </div>
                           </div>
@@ -503,7 +503,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className={`w-3 h-3 shrink-0 ${
                   isSongPlaying
                     ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-stone-400 dark:text-stone-500'
+                    : 'text-stone-500 dark:text-stone-400'
                 }`}
               />
               {showSongNameLabel && (
@@ -529,7 +529,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   aria-label="Song selection list"
                   className="fixed left-2 right-2 top-14 sm:absolute sm:left-auto sm:right-0 sm:top-full mt-2 sm:w-64 max-h-[70vh] overflow-y-auto bg-white dark:bg-stone-800 rounded-2xl shadow-xl border border-stone-200 dark:border-stone-700 p-2 z-20 animate-in fade-in zoom-in-95 duration-150"
                 >
-                  <div className="px-2.5 pt-1 pb-1.5 flex items-center justify-between text-[0.625rem] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+                  <div className="px-2.5 pt-1 pb-1.5 flex items-center justify-between text-[0.625rem] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
                     <span>Song List</span>
                     <span className="font-mono tabular-nums">
                       {activeSongs.length}/{APP_CONFIG.songs.maxSongs}
@@ -586,7 +586,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 </span>
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
-                                <span className="text-[0.625rem] font-mono text-stone-400 dark:text-stone-500 tabular-nums">
+                                <span className="text-[0.625rem] font-mono text-stone-500 dark:text-stone-400 tabular-nums">
                                   {song.volume !== null && song.volume !== undefined
                                     ? `${Math.max(0, Math.min(100, Math.round(song.volume)))}%`
                                     : `${APP_CONFIG.songs.defaultPlayerSettings.volume}%`}
@@ -794,7 +794,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           {isActive ? (
                             <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           ) : (
-                            <ChevronRight className="w-3.5 h-3.5 text-stone-400 dark:text-stone-500 shrink-0" />
+                            <ChevronRight className="w-3.5 h-3.5 text-stone-500 dark:text-stone-400 shrink-0" />
                           )}
                         </button>
                       );

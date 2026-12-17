@@ -711,7 +711,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
             </div>
 
             {volBuckets.length === 0 ? (
-              <div className="h-44 flex items-center justify-center text-xs text-stone-400 dark:text-stone-500">
+              <div className="h-44 flex items-center justify-center text-xs text-stone-500 dark:text-stone-400">
                 {sessions.some((s) => s.sessionType === 'expression')
                   ? 'No pumps in the selected range.'
                   : 'No pump sessions yet. Tap Pump to log one.'}
@@ -926,7 +926,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                       </div>
                     </>
                   ) : (
-                    <span className="text-stone-400 dark:text-stone-500">
+                    <span className="text-stone-500 dark:text-stone-400">
                       Select a bar to inspect expression output
                     </span>
                   )}
@@ -952,7 +952,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
             </div>
 
             {durBuckets.length === 0 ? (
-              <div className="h-44 flex items-center justify-center text-xs text-stone-400 dark:text-stone-500">
+              <div className="h-44 flex items-center justify-center text-xs text-stone-500 dark:text-stone-400">
                 {sessions.length > 0
                   ? 'No latches or pumps in the selected range.'
                   : 'No sessions yet. Tap Pump or Latch to log one.'}
@@ -1150,7 +1150,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                       </div>
                     </>
                   ) : (
-                    <span className="text-stone-400 dark:text-stone-500">
+                    <span className="text-stone-500 dark:text-stone-400">
                       Select a bar to inspect duration details
                     </span>
                   )}

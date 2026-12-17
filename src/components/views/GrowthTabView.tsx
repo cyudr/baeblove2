@@ -1102,7 +1102,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 </div>
               )}
               {growthInsights.latestWeightDate && (
-                <div className="text-[0.625rem] text-stone-400 dark:text-stone-500 mt-0.5 break-words">
+                <div className="text-[0.625rem] text-stone-500 dark:text-stone-400 mt-0.5 break-words">
                   {growthInsights.latestWeightDate}
                 </div>
               )}
@@ -1153,7 +1153,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                   : '—'}
               </div>
               {(growthInsights.latestLengthDate || growthInsights.lengthIsFromBirth) && (
-                <div className="text-[0.625rem] text-stone-400 dark:text-stone-500 mt-0.5 break-words">
+                <div className="text-[0.625rem] text-stone-500 dark:text-stone-400 mt-0.5 break-words">
                   {growthInsights.lengthIsFromBirth
                     ? growthInsights.latestLengthDate
                       ? `Birth · ${growthInsights.latestLengthDate}`
@@ -1212,7 +1212,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 )}
               </div>
               {growthInsights.latestTempDate && (
-                <div className="text-[0.625rem] text-stone-400 dark:text-stone-500 mt-0.5 break-words">
+                <div className="text-[0.625rem] text-stone-500 dark:text-stone-400 mt-0.5 break-words">
                   {growthInsights.latestTempDate}
                 </div>
               )}
@@ -1986,7 +1986,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                             </span>
                           )}
                         </div>
-                        <div className="text-[0.625rem] font-normal text-stone-400 dark:text-stone-500">
+                        <div className="text-[0.625rem] font-normal text-stone-500 dark:text-stone-400">
                           {formatDateTime(row.created_at)}
                         </div>
                       </td>

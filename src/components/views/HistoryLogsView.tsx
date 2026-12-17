@@ -913,7 +913,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                           </span>
                         )}
                       </div>
-                      <div className="text-[0.625rem] font-normal text-stone-400 dark:text-stone-500">
+                      <div className="text-[0.625rem] font-normal text-stone-500 dark:text-stone-400">
                         {formatDateTime(row.created_at)}
                       </div>
                     </td>
@@ -1956,7 +1956,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
                 }`}
               >
                 <span>{chip.label}</span>
-                <span className={`font-mono tabular-nums ${on ? 'opacity-80' : 'text-stone-400 dark:text-stone-500'}`}>
+                <span className={`font-mono tabular-nums ${on ? 'opacity-80' : 'text-stone-500 dark:text-stone-400'}`}>
                   {chip.count}
                 </span>
               </button>

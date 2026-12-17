@@ -1044,7 +1044,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
                   {formatMetricVal(latest.rawVal)}
                 </span>
               </div>
-              <span className="hidden sm:inline text-[0.625rem] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">
+              <span className="hidden sm:inline text-[0.625rem] text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                 Pinch to zoom · Hover or touch
               </span>
             </div>
@@ -2026,7 +2026,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
                   {latest.bmi.toFixed(1)} kg/m²
                 </span>
               </div>
-              <span className="hidden sm:inline text-[0.625rem] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">
+              <span className="hidden sm:inline text-[0.625rem] text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                 Pinch to zoom · Hover or touch
               </span>
             </div>
@@ -2826,7 +2826,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
                   {latest.fahrenheit.toFixed(1)}°F
                 </span>
               </div>
-              <span className="hidden sm:inline text-[0.625rem] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">
+              <span className="hidden sm:inline text-[0.625rem] text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                 Pinch to zoom · Hover or touch
               </span>
             </div>

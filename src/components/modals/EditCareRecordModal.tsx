@@ -283,7 +283,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                     Weight (kg)
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.001"
                     min="0"
                     value={dailyWeight}
@@ -297,7 +297,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                     Daily Length (cm)
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.1"
                     min="0"
                     value={dailyLength}
@@ -311,7 +311,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                     Temperature (°C)
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.1"
                     min="30"
                     max="45"
@@ -385,7 +385,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                     Feed Duration (min)
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="0"
                     step="1"
                     value={feedDurationMin}

@@ -582,7 +582,7 @@ export const AskGeminiModal: React.FC<AskGeminiModalProps> = ({
               <span className="hidden sm:inline">Send</span>
             </button>
           </div>
-          <p className="text-[0.625rem] text-stone-400 dark:text-stone-500 text-center">
+          <p className="text-[0.625rem] text-stone-500 dark:text-stone-400 text-center">
             AI responses are for informational support only and do not replace professional pediatric medical advice.
           </p>
         </form>

@@ -320,7 +320,7 @@ export const BackupImportModal: React.FC<BackupImportModalProps> = ({ isOpen, on
         <span className="block text-xs text-stone-800 dark:text-stone-200 break-words">
           {describeRow(def, c.row.values) || 'Empty row'}
         </span>
-        <span className="block text-[0.6875rem] text-stone-400 dark:text-stone-500 break-words">
+        <span className="block text-[0.6875rem] text-stone-500 dark:text-stone-400 break-words">
           {showChildNames && c.targetKey ? `${targetName(c.targetKey)} · ` : ''}
           {c.row.source}, row {c.row.rowNumber}
           {c.reason ? ` · ${c.reason}` : ''}

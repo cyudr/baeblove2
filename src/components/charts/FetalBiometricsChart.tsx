@@ -902,7 +902,7 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
                   {currentCfg.formatVal(latest.val)}
                 </span>
               </div>
-              <span className="hidden sm:inline text-[0.625rem] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">
+              <span className="hidden sm:inline text-[0.625rem] text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                 Pinch to zoom · Drag or tap to inspect
               </span>
             </div>
@@ -1251,7 +1251,7 @@ export const FetalBiometricsChart: React.FC<FetalBiometricsChartProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-1 text-[0.6875rem] text-stone-400 dark:text-stone-500">
+        <div className="flex items-center gap-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">
           <Info className="w-3.5 h-3.5" />
           <span>Hadlock ultrasound regression curves</span>
         </div>

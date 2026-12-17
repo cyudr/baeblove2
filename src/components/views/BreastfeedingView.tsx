@@ -3241,7 +3241,7 @@ export const BreastfeedingView: React.FC = () => {
                     Volume (mL)
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="1"
                     step="1"
                     value={stashVolumeMl}
@@ -3254,7 +3254,7 @@ export const BreastfeedingView: React.FC = () => {
                     Containers
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="1"
                     step="1"
                     value={stashContainerCount}
@@ -3687,7 +3687,7 @@ export const BreastfeedingView: React.FC = () => {
                                 </span>
                                 <div className="inline-flex items-center gap-1">
                                   <input
-                                    type="number"
+                                    type="number" inputMode="decimal"
                                     min="1"
                                     max={item.remainingVolumeMl}
                                     value={useAmountMl}
@@ -4159,7 +4159,7 @@ export const BreastfeedingView: React.FC = () => {
                     Pump every (hours)
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min={APP_CONFIG.breastfeeding.intervalHoursBounds.min}
                     max={APP_CONFIG.breastfeeding.intervalHoursBounds.max}
                     step={APP_CONFIG.breastfeeding.intervalHoursBounds.step}
@@ -4195,7 +4195,7 @@ export const BreastfeedingView: React.FC = () => {
                     Pumps a day
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min={APP_CONFIG.breastfeeding.sessionsTargetBounds.min}
                     max={APP_CONFIG.breastfeeding.sessionsTargetBounds.max}
                     step={APP_CONFIG.breastfeeding.sessionsTargetBounds.step}
@@ -4215,7 +4215,7 @@ export const BreastfeedingView: React.FC = () => {
                     Daily goal (mL)
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min={APP_CONFIG.breastfeeding.volumeTargetBounds.min}
                     max={APP_CONFIG.breastfeeding.volumeTargetBounds.max}
                     step={APP_CONFIG.breastfeeding.volumeTargetBounds.step}
@@ -4258,7 +4258,7 @@ export const BreastfeedingView: React.FC = () => {
                     <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                       Night gap (h)
                       <input
-                        type="number"
+                        type="number" inputMode="decimal"
                         min={APP_CONFIG.breastfeeding.intervalHoursBounds.min}
                         max={12}
                         step={APP_CONFIG.breastfeeding.intervalHoursBounds.step}
@@ -4319,7 +4319,7 @@ export const BreastfeedingView: React.FC = () => {
                     <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                       Days between each step
                       <input
-                        type="number"
+                        type="number" inputMode="decimal"
                         min={APP_CONFIG.breastfeeding.weaning.minStepDays}
                         max={APP_CONFIG.breastfeeding.weaning.maxStepDays}
                         value={breastfeedingSchedule.weaning.stepDays}
@@ -4555,7 +4555,7 @@ export const BreastfeedingView: React.FC = () => {
                             <td className="py-2 px-3.5">
                               <div className="inline-flex items-center gap-2">
                                 <input
-                                  type="number"
+                                  type="number" inputMode="decimal"
                                   min="0.5"
                                   step={step}
                                   value={rule.maxHours}
@@ -4576,7 +4576,7 @@ export const BreastfeedingView: React.FC = () => {
                                   }}
                                   className="w-24 px-2.5 py-1.5 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-lg"
                                 />
-                                <span className="text-[0.6875rem] font-mono text-stone-400 dark:text-stone-500">
+                                <span className="text-[0.6875rem] font-mono text-stone-500 dark:text-stone-400">
                                   ({formatShortDurationLimit(rule.maxHours)})
                                 </span>
                               </div>
@@ -4584,7 +4584,7 @@ export const BreastfeedingView: React.FC = () => {
                             <td className="py-2 px-3.5">
                               <div className="inline-flex items-center gap-2">
                                 <input
-                                  type="number"
+                                  type="number" inputMode="decimal"
                                   min="0"
                                   step={step >= 24 ? 12 : 0.5}
                                   value={rule.warnHours}
@@ -4604,7 +4604,7 @@ export const BreastfeedingView: React.FC = () => {
                                   }}
                                   className="w-24 px-2.5 py-1.5 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-lg"
                                 />
-                                <span className="text-[0.6875rem] font-mono text-stone-400 dark:text-stone-500">
+                                <span className="text-[0.6875rem] font-mono text-stone-500 dark:text-stone-400">
                                   ({formatShortDurationLimit(rule.warnHours)})
                                 </span>
                               </div>

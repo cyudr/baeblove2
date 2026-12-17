@@ -335,7 +335,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     Birth Weight (kg)
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.001"
                     min="0"
                     placeholder="e.g. 3.425"
@@ -349,7 +349,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     Birth Length (cm)
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.1"
                     min="0"
                     placeholder="e.g. 50.2"
@@ -363,7 +363,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     Birth Head (cm)
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.1"
                     min="0"
                     placeholder="e.g. 34.6"
@@ -380,7 +380,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     Pre-pregnancy Weight (kg)
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.1"
                     min="0"
                     placeholder="e.g. 60.5"
@@ -394,7 +394,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     Maternal Height (cm)
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.5"
                     min="0"
                     placeholder="e.g. 168"

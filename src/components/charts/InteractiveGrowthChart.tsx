@@ -1367,7 +1367,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                 onClick={() => setShowBands((prev) => !prev)}
                 aria-pressed={showBands}
                 title={`Show or hide the ${standard.short} ${standard.innerBandLabel} and 3rd–97th percentile bands`}
-                className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showBands ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'}`}
+                className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showBands ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300'}`}
               >
                 <Sliders className="w-3.5 h-3.5" />
                 <span>{standard.short} bands</span>
@@ -1378,7 +1378,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                   onClick={() => setShowProjection((prev) => !prev)}
                   aria-pressed={showProjection}
                   title={`Fitted line (${weightProjection.smoothingFullLabel}) and Cole (1995) conditional WHO LMS projection with ±1 SE zone, ~${weightProjection.slopeGramsPerDay >= 0 ? '+' : ''}${weightProjection.slopeGramsPerDay} g/day expected`}
-                  className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showProjection ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'}`}
+                  className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showProjection ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300'}`}
                 >
                   <TrendingUp className="w-3.5 h-3.5" />
                   <span>Fitted &amp; projection</span>
@@ -1390,7 +1390,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                   onClick={() => setShowVisits((prev) => !prev)}
                   aria-pressed={showVisits}
                   title="Show or hide pediatrician-visit measurements (never used for the fitted line or projection)"
-                  className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showVisits ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'}`}
+                  className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showVisits ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300'}`}
                 >
                   <Stethoscope className="w-3.5 h-3.5" />
                   <span>Visits</span>
@@ -1626,7 +1626,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               <span className="truncate text-[0.6875rem]">
                 Age: <strong className="text-stone-900 dark:text-white">{latest.ageLabel}</strong>
               </span>
-              <span className="hidden sm:inline text-[0.625rem] text-stone-400 dark:text-stone-500 shrink-0 whitespace-nowrap">
+              <span className="hidden sm:inline text-[0.625rem] text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
                 Pinch to zoom · Hover or touch to inspect
               </span>
             </div>
@@ -2123,7 +2123,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
             </span>
           )}
           {showGestureHint && (
-            <span className="flex items-center gap-1 text-stone-400 dark:text-stone-500">
+            <span className="flex items-center gap-1 text-stone-500 dark:text-stone-400">
               <Info className="w-3 h-3" />
               Pinch to zoom · tap to inspect
             </span>

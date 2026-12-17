@@ -450,7 +450,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                           <div>
                             <div className="flex items-center gap-2">
                               <h4 className="text-sm font-bold text-stone-900 dark:text-white">{f.name}</h4>
-                              <span className="text-[0.6875rem] text-stone-400 dark:text-stone-500">({f.year})</span>
+                              <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400">({f.year})</span>
                             </div>
                             <span className="text-xs text-amber-900 dark:text-amber-400 font-medium block mt-0.5">
                               {f.source}
@@ -519,7 +519,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                           Base Intercept (a)
                         </label>
                         <input
-                          type="number"
+                          type="number" inputMode="decimal"
                           step="0.0001"
                           value={customIntercept}
                           onChange={(e) => setCustomIntercept(e.target.value)}
@@ -531,7 +531,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                           AC Coeff (b)
                         </label>
                         <input
-                          type="number"
+                          type="number" inputMode="decimal"
                           step="0.0001"
                           value={customAc}
                           onChange={(e) => setCustomAc(e.target.value)}
@@ -543,7 +543,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                           FL Coeff (c)
                         </label>
                         <input
-                          type="number"
+                          type="number" inputMode="decimal"
                           step="0.0001"
                           value={customFl}
                           onChange={(e) => setCustomFl(e.target.value)}
@@ -555,7 +555,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                           HC Coeff (d)
                         </label>
                         <input
-                          type="number"
+                          type="number" inputMode="decimal"
                           step="0.0001"
                           value={customHc}
                           onChange={(e) => setCustomHc(e.target.value)}
@@ -567,7 +567,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                           BPD Coeff (e)
                         </label>
                         <input
-                          type="number"
+                          type="number" inputMode="decimal"
                           step="0.0001"
                           value={customBpd}
                           onChange={(e) => setCustomBpd(e.target.value)}
@@ -579,7 +579,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                           AC · FL Interaction (f)
                         </label>
                         <input
-                          type="number"
+                          type="number" inputMode="decimal"
                           step="0.00001"
                           value={customAcFl}
                           onChange={(e) => setCustomAcFl(e.target.value)}
@@ -702,14 +702,14 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                         Total Pregnancy Days:
                       </label>
                       <input
-                        type="number"
+                        type="number" inputMode="decimal"
                         min="250"
                         max="310"
                         value={customDays}
                         onChange={(e) => setCustomDays(e.target.value)}
                         className="w-24 px-2 py-1 text-xs bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-lg font-mono"
                       />
-                      <span className="text-xs text-stone-400 dark:text-stone-500">
+                      <span className="text-xs text-stone-500 dark:text-stone-400">
                         days ({((parseInt(customDays, 10) || 280) / 7).toFixed(1)} weeks)
                       </span>
                     </div>
@@ -744,7 +744,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                       BPD (mm)
                     </label>
                     <input
-                      type="number"
+                      type="number" inputMode="decimal"
                       value={sandboxBpd}
                       onChange={(e) => setSandboxBpd(e.target.value)}
                       className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl font-mono"
@@ -755,7 +755,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                       HC (mm)
                     </label>
                     <input
-                      type="number"
+                      type="number" inputMode="decimal"
                       value={sandboxHc}
                       onChange={(e) => setSandboxHc(e.target.value)}
                       className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl font-mono"
@@ -766,7 +766,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                       AC (mm)
                     </label>
                     <input
-                      type="number"
+                      type="number" inputMode="decimal"
                       value={sandboxAc}
                       onChange={(e) => setSandboxAc(e.target.value)}
                       className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl font-mono"
@@ -777,7 +777,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                       FL (mm)
                     </label>
                     <input
-                      type="number"
+                      type="number" inputMode="decimal"
                       value={sandboxFl}
                       onChange={(e) => setSandboxFl(e.target.value)}
                       className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl font-mono"
@@ -1120,7 +1120,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                       </label>
                       <input
                         id="growth-smooth-days"
-                        type="number"
+                        type="number" inputMode="decimal"
                         min={APP_CONFIG.clinical.weightProjection.minWindowDays}
                         max={APP_CONFIG.clinical.weightProjection.maxWindowDays}
                         value={growthDaysInput}
@@ -1138,7 +1138,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                       </label>
                       <input
                         id="velocity-lookback-days"
-                        type="number"
+                        type="number" inputMode="decimal"
                         min={APP_CONFIG.clinical.weightProjection.minWindowDays}
                         max={APP_CONFIG.clinical.weightProjection.maxWindowDays}
                         value={velocityDaysInput}
@@ -1279,7 +1279,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                       Age (months)
                     </label>
                     <input
-                      type="number"
+                      type="number" inputMode="decimal"
                       min="0"
                       max="60"
                       step="0.5"
@@ -1306,7 +1306,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                       Weight (kg)
                     </label>
                     <input
-                      type="number"
+                      type="number" inputMode="decimal"
                       step="0.001"
                       min="0"
                       value={babySandboxWeightKg}
@@ -1319,7 +1319,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                       Length (cm)
                     </label>
                     <input
-                      type="number"
+                      type="number" inputMode="decimal"
                       step="0.1"
                       min="0"
                       value={babySandboxLengthCm}
@@ -1332,7 +1332,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                       Head Circ. (cm)
                     </label>
                     <input
-                      type="number"
+                      type="number" inputMode="decimal"
                       step="0.1"
                       min="0"
                       value={babySandboxHcCm}

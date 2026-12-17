@@ -1238,7 +1238,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                   <div>AC {latestFetalM?.acMm ?? '—'}</div>
                   <div>FL {latestFetalM?.flMm ?? '—'}</div>
                 </div>
-                <div className="text-[0.6875rem] text-stone-400 dark:text-stone-500">
+                <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                   Values in mm
                 </div>
               </button>
@@ -1359,7 +1359,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                         {routineInsights.targetProgressPct}%
                       </span>
                     ) : (
-                      <span className="text-[0.625rem] text-stone-400 dark:text-stone-500 shrink-0">
+                      <span className="text-[0.625rem] text-stone-500 dark:text-stone-400 shrink-0">
                         {!routineInsights.milkTargetEligible
                           ? `Day ${APP_CONFIG.feeding.minMilkTargetAgeDays}+`
                           : '—'}
@@ -1391,7 +1391,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                       style={{ width: `${milkProgressBarPct}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[0.6875rem] font-mono tabular-nums text-stone-400 dark:text-stone-500 gap-1">
+                  <div className="flex items-center justify-between text-[0.6875rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 gap-1">
                     <span className="break-words">
                       {routineInsights.milkTargetEligible &&
                       routineInsights.targetMinMl !== null &&
@@ -1455,7 +1455,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-[0.6875rem] font-mono tabular-nums text-stone-400 dark:text-stone-500 gap-1">
+                <div className="flex items-center justify-between text-[0.6875rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 gap-1">
                   <span className="break-words">
                     Gap:{' '}
                     <strong className="text-stone-700 dark:text-stone-300">

@@ -94,7 +94,7 @@ export const RemarkTooltipCell: React.FC<RemarkTooltipCellProps> = ({
   }, [isOpen]);
 
   if (!cleaned) {
-    return <span className="text-stone-400 dark:text-stone-500">—</span>;
+    return <span className="text-stone-500 dark:text-stone-400">—</span>;
   }
 
   return (
