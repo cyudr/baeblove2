@@ -15,10 +15,16 @@ export interface TimelineDotScale {
  * @param trackWidth  width of the timeline in px
  * @param trackHeight thickness of the timeline bar in px
  * @param xs          x position of every dot, in the order `radius` will be asked for them
+ * @param opts.maxR   largest dot radius, when a lane needs a wider size range than the default
  */
-export function timelineDotScale(trackWidth: number, trackHeight: number, xs: number[]): TimelineDotScale {
+export function timelineDotScale(
+  trackWidth: number,
+  trackHeight: number,
+  xs: number[],
+  opts: { maxR?: number } = {},
+): TimelineDotScale {
   // Largest dot: a little taller than the bar, growing gently on wide screens.
-  const maxR = Math.min(trackHeight * 1.5, Math.max(trackHeight * 0.85, trackWidth / 64));
+  const maxR = opts.maxR ?? Math.min(trackHeight * 1.5, Math.max(trackHeight * 0.85, trackWidth / 64));
   const minR = Math.max(2.5, trackHeight * 0.5);
   const sorted = xs.map((x, i) => ({ x, i })).sort((a, b) => a.x - b.x);
   const room = new Array<number>(xs.length).fill(Infinity);

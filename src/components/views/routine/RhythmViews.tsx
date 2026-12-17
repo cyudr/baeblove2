@@ -9,7 +9,15 @@ import { DATA_KINDS, type DataKind } from '../../../lib/dataKinds';
 import { useElementWidth } from '../../../hooks/useElementWidth';
 import { timelineDotScale } from '../../../utils/timelineScale';
 import { formatSleepMinutes, getSleepSpans } from '../../../utils/sleepSummary';
-import { getRoutineRecordDate } from '../../../utils/careInterpreter';
+import {
+  formatDiaperLoadText,
+  formatStoolWord,
+  getRoutineRecordDate,
+  isStoolWarning,
+  parseDiaperLoadCount,
+  parseStoolValue,
+} from '../../../utils/careInterpreter';
+import { APP_CONFIG } from '../../../appConfig';
 import type { RunningSleep } from '../../../lib/sleepTimerStore';
 import { formatChartDay, formatDateWords } from '../../../utils/formatDate';
 import { ChartTipBody, ChartTipFrame } from '../../charts/ChartTip';
@@ -44,6 +52,9 @@ const clockMin = (time: string | null): number | null => {
 };
 const isFeed = (r: RoutineRecord) => (r.emb_mL ?? 0) > 0 || (r.formula_mL ?? 0) > 0 || (r.feed_duration_min ?? 0) > 0;
 const isDiaper = (r: RoutineRecord) => Boolean(r.diaper || r.stool);
+/** Outline of a diaper dot whose stool colour should go to the doctor (pale, red, black). */
+const STOOL_WARNING_RING = '#dc2626';
+const stoolOrder = (code: string) => APP_CONFIG.diaper.stoolTypeOptions.findIndex((o) => o.code === code);
 
 const tinyBtn =
   'w-9 h-9 rounded-full border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-default';
@@ -159,7 +170,11 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         dirty: Boolean(r.stool) || /dirty|poo|stool|both|mixed/i.test(r.diaper ?? ''),
         time: (r.time ?? '').slice(0, 5),
         what: r.diaper || 'Stool',
-        stool: r.stool ?? '',
+        stool: formatStoolWord(r.stool),
+        stoolCode: parseStoolValue(r.stool).type,
+        stoolColour: APP_CONFIG.diaper.stoolChartColours[parseStoolValue(r.stool).type] ?? null,
+        stoolWarning: isStoolWarning(r.stool),
+        load: parseDiaperLoadCount(r['diaper load'], 1),
         by: r.name ?? '',
         remark: r.remark ?? '',
       }))
@@ -227,7 +242,20 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   const maxMl = Math.max(1, ...data.feeds.map((f) => f.ml));
   const feedDots = timelineDotScale(trackW, TRACK_H, data.feeds.map((f) => x(f.min)));
   const mealDots = timelineDotScale(trackW, TRACK_H, data.dayMeals.map((m) => x(m.min)));
-  const diaperDots = timelineDotScale(trackW, TRACK_H, data.diapers.map((d) => x(d.min)));
+  // Diaper dots get the full size range (up to 1.5 times the bar) so the load is easy to read.
+  const diaperDots = timelineDotScale(trackW, TRACK_H, data.diapers.map((d) => x(d.min)), { maxR: TRACK_H * 1.5 });
+  // Diaper dot: size follows the load (x1 smallest, full size at chartFullSizeLoad); a dirty
+  // diaper is filled with its stool colour when one was logged.
+  const diaperShare = (load: number) => Math.min(1, load / Math.max(1, APP_CONFIG.diaper.chartFullSizeLoad));
+  const diaperFill = (d: { dirty: boolean; stoolColour: string | null }) =>
+    d.dirty ? (d.stoolColour ?? DATA_KINDS.diaper.chart) : 'none';
+  const dayStools = Array.from(
+    new Map(
+      data.diapers
+        .filter((d) => d.dirty && d.stoolColour && d.stool)
+        .map((d) => [d.stool, { colour: d.stoolColour as string, warning: d.stoolWarning, code: d.stoolCode }]),
+    ),
+  ).sort(([, a], [, b]) => stoolOrder(a.code) - stoolOrder(b.code));
   const doseDots = timelineDotScale(trackW, TRACK_H, data.doses.map((d) => x(d.min)));
   const faded = (k: LaneKind) => (focus !== null && focus !== k ? 0.25 : 1);
 
@@ -287,8 +315,16 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
       x2: x(d.min),
       title: `${d.time} · ${DATA_KINDS.diaper.label}`,
       rows: [
-        { label: d.what, colour: DATA_KINDS.diaper.chart, hollow: !d.dirty },
-        ...(d.stool && d.stool !== d.what ? [{ label: `Stool: ${d.stool}` }] : []),
+        {
+          label: d.what,
+          value: d.load > 1 ? formatDiaperLoadText(d.load) : undefined,
+          colour: d.dirty && d.stoolColour ? d.stoolColour : DATA_KINDS.diaper.chart,
+          hollow: !d.dirty,
+        },
+        ...(d.stool && d.stool !== d.what
+          ? [{ label: `Stool: ${d.stool}`, colour: d.stoolColour ?? undefined }]
+          : []),
+        ...(d.stoolWarning ? [{ label: APP_CONFIG.diaper.stoolWarningText }] : []),
         ...extra(d.by, d.remark),
       ],
     });
@@ -482,9 +518,9 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
                     data-tip-key={`diaper:${d.id}`}
                     cx={x(d.min)}
                     cy={laneY(i)}
-                    r={diaperDots.radius(0.5, n)}
-                    fill={d.dirty ? DATA_KINDS.diaper.chart : 'none'}
-                    stroke={DATA_KINDS.diaper.chart}
+                    r={diaperDots.radius(diaperShare(d.load), n)}
+                    fill={diaperFill(d)}
+                    stroke={d.stoolWarning ? STOOL_WARNING_RING : DATA_KINDS.diaper.chart}
                     strokeWidth="1.5"
                   />
                 ))}
@@ -559,6 +595,16 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
           <span className="w-2 h-2 rounded-full" style={{ background: DATA_KINDS.diaper.chart }} />
           Dirty
         </span>
+        <span>Diaper dot size = load</span>
+        {dayStools.map(([word, { colour, warning }]) => (
+          <span key={word} className="flex items-center gap-1.5">
+            <span
+              className="w-2 h-2 rounded-full border"
+              style={{ background: colour, borderColor: warning ? STOOL_WARNING_RING : DATA_KINDS.diaper.chart }}
+            />
+            {word} stool
+          </span>
+        ))}
         {nowMin !== null && <span>Line = now</span>}
         <span>Tap a dot or bar for details</span>
       </div>
