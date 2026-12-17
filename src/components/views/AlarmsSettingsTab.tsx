@@ -713,7 +713,7 @@ export const AlarmsSettingsTab: React.FC = () => {
                           </span>
                           {alarm.name && <span>· Caregiver: {alarm.name}</span>}
                           {lastTriggeredLabel && (
-                            <span className="text-stone-400 dark:text-stone-500">
+                            <span className="text-stone-500 dark:text-stone-400">
                               · Last rang {lastTriggeredLabel}
                             </span>
                           )}

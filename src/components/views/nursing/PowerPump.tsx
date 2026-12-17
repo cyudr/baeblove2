@@ -542,7 +542,7 @@ export const PowerPumpSetupSheet: React.FC<{
                 <label className="text-xs font-semibold text-stone-600 dark:text-stone-300">
                   Days
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min={cfg.course.minDays}
                     max={cfg.course.maxDays}
                     value={courseDays}

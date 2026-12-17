@@ -375,7 +375,7 @@ export const SongListSettingsTab: React.FC = () => {
                 )}
                 <span>Volume</span>
                 {currentSong && (
-                  <span className="text-[0.625rem] font-medium text-stone-400 dark:text-stone-500">
+                  <span className="text-[0.625rem] font-medium text-stone-500 dark:text-stone-400">
                     {isSavingTrackVolume ? 'Saving…' : '· Saved per track'}
                   </span>
                 )}
@@ -559,7 +559,7 @@ export const SongListSettingsTab: React.FC = () => {
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[0.6875rem] font-mono font-bold text-stone-400 dark:text-stone-500 tabular-nums">
+                          <span className="text-[0.6875rem] font-mono font-bold text-stone-500 dark:text-stone-400 tabular-nums">
                             #{idx + 1}
                           </span>
                           <span className="text-sm font-bold text-stone-900 dark:text-white break-words">

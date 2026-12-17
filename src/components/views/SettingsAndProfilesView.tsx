@@ -1321,7 +1321,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
                         <label className="flex items-center gap-1.5 text-xs font-semibold text-stone-500 dark:text-stone-400">
                           <span>Custom</span>
                           <input
-                            type="number"
+                            type="number" inputMode="decimal"
                             min={APP_CONFIG.ui.autoRefresh.minMinutes}
                             max={APP_CONFIG.ui.autoRefresh.maxMinutes}
                             step={1}

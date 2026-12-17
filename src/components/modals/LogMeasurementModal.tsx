@@ -881,7 +881,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">Weeks</label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="4"
                     max="43"
                     value={gestationalWeeks}
@@ -892,7 +892,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">Days</label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="0"
                     max="6"
                     value={gestationalDays}
@@ -924,7 +924,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">BPD (mm)</label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.1"
                     placeholder="Head diam."
                     value={bpdInput}
@@ -935,7 +935,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">HC (mm)</label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.1"
                     placeholder="Head circ."
                     value={hcUltrasoundInput}
@@ -950,7 +950,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">AC (mm)</label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.1"
                     placeholder="Abdomen"
                     value={acInput}
@@ -961,7 +961,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">FL (mm)</label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.1"
                     placeholder="Femur"
                     value={flInput}
@@ -992,7 +992,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                     Baby's estimated weight ({unitSystem === 'metric' ? 'g' : 'oz'})
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     placeholder={unitSystem === 'metric' ? 'e.g. 350' : 'e.g. 12'}
                     value={efwInput}
                     onChange={(e) => setEfwInput(e.target.value)}
@@ -1004,7 +1004,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                     Fundal height (cm)
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.5"
                     placeholder="e.g. 24"
                     value={fundalHeightInput}
@@ -1021,7 +1021,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                     Mother's weight ({unitSystem === 'metric' ? 'kg' : 'lbs'})
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.1"
                     placeholder={unitSystem === 'metric' ? 'e.g. 64.5' : 'e.g. 142'}
                     value={maternalWeightInput}

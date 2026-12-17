@@ -1416,9 +1416,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     Weight basis
                     {currentWeightKg !== null &&
                       (currentWeightInfo.date ? (
-                        <span className="text-stone-400 dark:text-stone-500"> ({formatRecentDate(currentWeightInfo.date)})</span>
+                        <span className="text-stone-500 dark:text-stone-400"> ({formatRecentDate(currentWeightInfo.date)})</span>
                       ) : currentWeightInfo.sourceLabel ? (
-                        <span className="text-stone-400 dark:text-stone-500"> ({currentWeightInfo.sourceLabel})</span>
+                        <span className="text-stone-500 dark:text-stone-400"> ({currentWeightInfo.sourceLabel})</span>
                       ) : null)}
                   </span>
                   {currentWeightKg !== null ? (
@@ -1897,7 +1897,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     Min Rate <span className="font-mono text-stone-400">(x, mL/kg/day)</span>
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="1"
                     step="5"
                     value={minRateInput}
@@ -1911,7 +1911,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     Max Rate <span className="font-mono text-stone-400">(y, mL/kg/day)</span>
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="1"
                     step="5"
                     value={maxRateInput}
@@ -1930,7 +1930,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     </span>
                   </div>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="0.5"
                     max="24"
                     step="0.5"
@@ -1963,7 +1963,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     </span>
                   </div>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="0"
                     max="100"
                     step="5"

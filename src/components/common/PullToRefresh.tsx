@@ -106,7 +106,7 @@ export function PullToRefresh() {
         className={`w-9 h-9 rounded-full shadow-lg border flex items-center justify-center bg-white dark:bg-stone-900 ${
           ready
             ? 'border-emerald-300 dark:border-emerald-700 text-emerald-600 dark:text-emerald-400'
-            : 'border-stone-200 dark:border-stone-700 text-stone-400 dark:text-stone-500'
+            : 'border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400'
         }`}
       >
         <RefreshCw

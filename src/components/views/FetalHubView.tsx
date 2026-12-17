@@ -532,7 +532,7 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-stone-100 dark:border-stone-800 text-stone-400 dark:text-stone-500 text-[0.6875rem]">
+                  <tr className="border-b border-stone-100 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[0.6875rem]">
                     <th className="py-2">Date</th>
                     <th className="py-2">Start Time</th>
                     <th className="py-2">Duration</th>

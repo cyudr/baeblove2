@@ -832,7 +832,7 @@ export const AlarmModalManager: React.FC = () => {
               {/* Native Device Clock Section — only show genuinely supported OS launchers */}
               <div className="pt-2.5 border-t border-stone-200/80 dark:border-stone-800 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[0.625rem] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+                  <span className="text-[0.625rem] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
                     Device Clock App
                   </span>
                   <button

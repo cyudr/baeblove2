@@ -498,7 +498,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                           <tr key={row.key} className="bg-white dark:bg-stone-900">
                             <td className="py-1.5 px-2">
                               <input
-                                type="number"
+                                type="number" inputMode="decimal"
                                 min="1"
                                 step="1"
                                 value={row.waterMl}
@@ -511,7 +511,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                             </td>
                             <td className="py-1.5 px-2">
                               <input
-                                type="number"
+                                type="number" inputMode="decimal"
                                 min="0.5"
                                 step="0.5"
                                 value={row.scoops}
@@ -524,7 +524,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                             </td>
                             <td className="py-1.5 px-2">
                               <input
-                                type="number"
+                                type="number" inputMode="decimal"
                                 min="0"
                                 step="0.1"
                                 value={row.powderG}
@@ -537,7 +537,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                             </td>
                             <td className="py-1.5 px-2">
                               <input
-                                type="number"
+                                type="number" inputMode="decimal"
                                 min="1"
                                 step="0.1"
                                 value={row.resultantMl}
@@ -562,7 +562,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                             </td>
                             <td className="py-1.5 px-2 text-right">
                               <input
-                                type="number"
+                                type="number" inputMode="decimal"
                                 min="0"
                                 step="0.1"
                                 value={row.caloriesKcal}
@@ -655,7 +655,7 @@ export const MilkPrepReferenceModal: React.FC<MilkPrepReferenceModalProps> = ({
                   <div className="flex items-center gap-1.5">
                     <input
                       id="custom-milk-target-ml"
-                      type="number"
+                      type="number" inputMode="decimal"
                       min={MILK_PREP.minCustomVolumeMl}
                       max={MILK_PREP.maxCustomVolumeMl}
                       step="5"

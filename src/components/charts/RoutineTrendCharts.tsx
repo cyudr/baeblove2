@@ -1637,7 +1637,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                           className={`text-[0.5625rem] font-mono tabular-nums whitespace-nowrap ${
                             isSelected
                               ? 'text-stone-900 dark:text-white font-bold'
-                              : 'text-stone-400 dark:text-stone-500'
+                              : 'text-stone-500 dark:text-stone-400'
                           }`}
                         >
                           {dayLabel}
@@ -2085,7 +2085,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
                           className={`text-[0.5625rem] font-mono tabular-nums whitespace-nowrap ${
                             isSelected
                               ? 'text-stone-900 dark:text-white font-bold'
-                              : 'text-stone-400 dark:text-stone-500'
+                              : 'text-stone-500 dark:text-stone-400'
                           }`}
                         >
                           {dayLabel}
@@ -3022,7 +3022,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
             <span className="w-2.5 h-2.5 rounded-full bg-sky-500 dark:bg-sky-400" />
             <span>Diaper interval</span>
           </button>
-          <span className="text-stone-400 dark:text-stone-500">
+          <span className="text-stone-500 dark:text-stone-400">
             {granularity === 'daily' ? 'Dots = avg · Bars = min–max' : 'Boxes = IQR · Line = med · Dot = avg'}
           </span>
         </div>
@@ -3722,7 +3722,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                     : `+${Math.abs(gapMl)} mL above target`}
               </span>
             ) : (
-              <span className="text-[0.625rem] font-sans text-stone-400 dark:text-stone-500">
+              <span className="text-[0.625rem] font-sans text-stone-500 dark:text-stone-400">
                 {!milkTargets.eligible ? 'Targets start Day 6' : 'Log weight for target gap'}
               </span>
             )}

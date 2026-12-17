@@ -200,7 +200,7 @@ export const GraduateFetalModal: React.FC<GraduateFetalModalProps> = ({
                   Weight ({unitSystem === 'metric' ? 'kg' : 'lbs'})
                 </label>
                 <input
-                  type="number"
+                  type="number" inputMode="decimal"
                   step="0.001"
                   placeholder={unitSystem === 'metric' ? 'e.g. 3.425' : 'e.g. 7.5'}
                   value={birthWeight}
@@ -214,7 +214,7 @@ export const GraduateFetalModal: React.FC<GraduateFetalModalProps> = ({
                   Length ({unitSystem === 'metric' ? 'cm' : 'in'})
                 </label>
                 <input
-                  type="number"
+                  type="number" inputMode="decimal"
                   step="0.1"
                   placeholder={unitSystem === 'metric' ? 'e.g. 50.0' : 'e.g. 19.8'}
                   value={birthLength}
@@ -228,7 +228,7 @@ export const GraduateFetalModal: React.FC<GraduateFetalModalProps> = ({
                   Head ({unitSystem === 'metric' ? 'cm' : 'in'})
                 </label>
                 <input
-                  type="number"
+                  type="number" inputMode="decimal"
                   step="0.1"
                   placeholder={unitSystem === 'metric' ? 'e.g. 34.5' : 'e.g. 13.6'}
                   value={birthHeadCircumference}

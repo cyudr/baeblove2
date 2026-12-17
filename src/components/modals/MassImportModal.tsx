@@ -2881,7 +2881,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                               Feed Duration (min)
                             </label>
                             <input
-                              type="number"
+                              type="number" inputMode="decimal"
                               min="0"
                               step="1"
                               value={row.feedDurationMin}
@@ -3269,7 +3269,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                               Weight (kg)
                             </label>
                             <input
-                              type="number"
+                              type="number" inputMode="decimal"
                               step="0.001"
                               min="0"
                               value={row.dailyWeight}
@@ -3292,7 +3292,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                               Daily Length (cm)
                             </label>
                             <input
-                              type="number"
+                              type="number" inputMode="decimal"
                               step="0.1"
                               min="0"
                               value={row.dailyLength}
@@ -3326,7 +3326,7 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
                               )}
                             </div>
                             <input
-                              type="number"
+                              type="number" inputMode="decimal"
                               step="0.1"
                               min="30"
                               max="45"
