@@ -45,6 +45,8 @@ import { CaregiverChips } from '../common/CaregiverChips';
 import { SliderNumberField, feedAmountRange, feedDurationRange } from '../common/SliderNumberField';
 import { FeedTimerControls, useFeedTimer } from './routine/FeedTimer';
 import { readFeedTimer } from '../../lib/feedTimerStore';
+import { FeedFormulaExplainer } from './routine/FeedFormulaExplainer';
+import { SUB_TAB_TRACK, subTabButton } from '../common/subTabStyles';
 import { feedQuickAmounts } from '../../utils/feedQuickAmounts';
 import { ActivityCard } from './routine/ActivityCard';
 import { MealsCard } from './routine/MealsCard';
@@ -220,6 +222,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   );
 
   // Editable Milk Intake Formula state (x–y mL/kg/day, feeds/day, z% target in range)
+  const [formulaTab, setFormulaTab] = useState<'settings' | 'how'>('settings');
   const [isFormulaModalOpen, setIsFormulaModalOpen] = useState(false);
   const [isMilkPrepModalOpen, setIsMilkPrepModalOpen] = useState(false);
   const [minRateInput, setMinRateInput] = useState<string>(
@@ -2000,7 +2003,36 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               </button>
             </div>
 
+            <div className="px-5 pt-3">
+              <div className={SUB_TAB_TRACK} role="tablist" aria-label="Milk intake formula sections">
+                {(
+                  [
+                    ['settings', 'Settings'],
+                    ['how', 'How it works'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={formulaTab === key}
+                    onClick={() => setFormulaTab(key)}
+                    className={subTabButton(formulaTab === key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {formulaTab === 'how' && (
+              <div className="p-5 overflow-y-auto">
+                <FeedFormulaExplainer insights={routineInsights} next={nextFeedRecommendation} />
+              </div>
+            )}
+
             {/* Modal Body */}
+            {formulaTab === 'settings' && (<>
             <div className="p-5 space-y-5 overflow-y-auto">
               {/* Current Baby Weight Basis */}
               <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200/80 dark:border-stone-700/70 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
@@ -2285,6 +2317,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 </button>
               </div>
             </div>
+            </>)}
           </div>
         </div>
       )}
