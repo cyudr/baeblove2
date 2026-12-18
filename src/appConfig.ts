@@ -354,7 +354,10 @@ export const APP_CONFIG = {
       { id: 'nap', label: 'Nap' },
       { id: 'night', label: 'Night' },
     ] as Array<{ id: 'nap' | 'night'; label: string }>,
-    places: ['Cot', 'Bed', 'Pram', 'Arms', 'Carrier', 'Car seat'] as string[],
+    /** Sleep place chips. "Other" beside them lets the family type any place instead. */
+    places: ['Cot', 'Bed', 'Bouncer', 'Pram', 'Arms', 'Carrier', 'Car seat'] as string[],
+    /** Longest typed ("Other") sleep place. */
+    placeMaxLength: 40,
   },
 
   /**
