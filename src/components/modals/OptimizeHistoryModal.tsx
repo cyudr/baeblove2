@@ -6,7 +6,9 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ClipboardList,
   Droplets,
+  PenLine,
   Loader2,
   RefreshCw,
   Scale,
@@ -35,10 +37,17 @@ import type {
 } from '../../types';
 import { siteAuthHeaders } from '../../lib/siteAuthHeaders';
 import {
+  DEFAULT_OPTIMIZE_PRESETS,
+  NEEDS_INPUT_FIELD_LABELS,
+  OPTIMIZE_CUSTOM_MAX_CHARS,
+  OPTIMIZE_PRESETS,
   OPTIMIZE_RESPONSE_SCHEMA,
-  OPTIMIZE_SYSTEM_INSTRUCTION,
   buildOptimizePrompt,
+  buildOptimizeSystemInstruction,
+  cleanCustomInstruction,
   countCaregiverNames,
+  type NeedsInputField,
+  type OptimizePresetId,
 } from '../../lib/optimizeHistoryPrompt';
 
 export type OptimizeScope = 'both' | 'routine' | 'growth';
@@ -83,6 +92,57 @@ interface GrowthSuggestion {
 }
 
 type OptimizationSuggestion = RoutineSuggestion | GrowthSuggestion;
+
+/** A record Gemini says has an empty field the parent should fill in by hand. */
+interface NeedsInputItem {
+  key: string;
+  kind: 'routine' | 'growth';
+  id: number;
+  date: string;
+  time: string;
+  fields: string[];
+  reason: string;
+}
+
+interface SavedJobChoice {
+  presets: OptimizePresetId[];
+  custom: string;
+  useCustom: boolean;
+}
+
+const PRESET_IDS = new Set<string>(OPTIMIZE_PRESETS.map((p) => p.id));
+
+/** Reads the jobs picked last time on this device; falls back to every preset. */
+function readSavedJobChoice(): SavedJobChoice {
+  const fallback: SavedJobChoice = { presets: [...DEFAULT_OPTIMIZE_PRESETS], custom: '', useCustom: false };
+  try {
+    const raw = localStorage.getItem(APP_CONFIG.ai.optimizeHistory.storageKey);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<SavedJobChoice>;
+    const presets = Array.isArray(parsed.presets)
+      ? parsed.presets.filter((id): id is OptimizePresetId => typeof id === 'string' && PRESET_IDS.has(id))
+      : fallback.presets;
+    return {
+      presets,
+      custom: typeof parsed.custom === 'string' ? parsed.custom.slice(0, OPTIMIZE_CUSTOM_MAX_CHARS) : '',
+      useCustom: parsed.useCustom === true,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function writeSavedJobChoice(choice: SavedJobChoice) {
+  try {
+    localStorage.setItem(APP_CONFIG.ai.optimizeHistory.storageKey, JSON.stringify(choice));
+  } catch {
+    // Private mode or full storage: the choice just isn't remembered.
+  }
+}
+
+function needsInputFieldLabel(field: string): string {
+  return NEEDS_INPUT_FIELD_LABELS[field as NeedsInputField] ?? field.replace(/_/g, ' ');
+}
 
 const BATCH_SIZE = APP_CONFIG.ai.optimizeHistory.batchSize;
 
@@ -417,6 +477,21 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
   const [applySuccessMsg, setApplySuccessMsg] = useState<string | null>(null);
   const [isApplying, setIsApplying] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [needsInput, setNeedsInput] = useState<NeedsInputItem[]>([]);
+  const [jobChoice, setJobChoice] = useState<SavedJobChoice>(readSavedJobChoice);
+
+  useEffect(() => {
+    writeSavedJobChoice(jobChoice);
+  }, [jobChoice]);
+
+  const customText = jobChoice.useCustom ? cleanCustomInstruction(jobChoice.custom) : '';
+  const hasJob = jobChoice.presets.length > 0 || customText.length > 0;
+
+  const togglePreset = (id: OptimizePresetId) =>
+    setJobChoice((prev) => ({
+      ...prev,
+      presets: prev.presets.includes(id) ? prev.presets.filter((p) => p !== id) : [...prev.presets, id],
+    }));
 
   useEffect(() => {
     if (!isOpen) return;
@@ -424,6 +499,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
     setHasAnalyzed(false);
     setSummary(null);
     setSuggestions([]);
+    setNeedsInput([]);
     setErrorMsg(null);
     setApplySuccessMsg(null);
     setAnalysisProgress(null);
@@ -462,12 +538,18 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
       setErrorMsg('No routine or growth records available in the selected scope.');
       return;
     }
+    if (!hasJob) {
+      setErrorMsg('Pick at least one job or write your own instruction.');
+      return;
+    }
+    const systemInstruction = buildOptimizeSystemInstruction({ presets: jobChoice.presets, custom: customText });
 
     setIsAnalyzing(true);
     setErrorMsg(null);
     setApplySuccessMsg(null);
     setSummary(null);
     setSuggestions([]);
+    setNeedsInput([]);
 
     const routineById = new Map(targetRoutine.map((r) => [r.id, r]));
     const growthById = new Map(targetGrowth.map((g) => [g.id, g]));
@@ -493,6 +575,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
     ]);
 
     const collected = new Map<string, OptimizationSuggestion>();
+    const gaps = new Map<string, NeedsInputItem>();
     const summaries: string[] = [];
 
     try {
@@ -541,7 +624,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
           headers: { 'Content-Type': 'application/json', ...(await siteAuthHeaders()) },
           body: JSON.stringify({
             prompt,
-            systemInstruction: OPTIMIZE_SYSTEM_INSTRUCTION,
+            systemInstruction,
             responseMimeType: 'application/json',
             responseSchema: OPTIMIZE_RESPONSE_SCHEMA,
             thinkingLevel: APP_CONFIG.ai.optimizeHistory.thinkingLevel,
@@ -564,6 +647,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
           summary?: string;
           routineEdits?: Array<Record<string, unknown>>;
           growthEdits?: Array<Record<string, unknown>>;
+          needsInput?: Array<Record<string, unknown>>;
         };
 
         if (typeof parsed.summary === 'string' && parsed.summary.trim()) {
@@ -583,21 +667,46 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
             if (suggestion) collected.set(suggestion.key, suggestion);
           }
         }
+
+        if (Array.isArray(parsed.needsInput)) {
+          for (const gap of parsed.needsInput) {
+            const kind = gap.table === 'growth' ? 'growth' : gap.table === 'routine' ? 'routine' : null;
+            const id = Number(gap.id);
+            if (!kind) continue;
+            const routineRow = kind === 'routine' ? routineById.get(id) : undefined;
+            const growthRow = kind === 'growth' ? growthById.get(id) : undefined;
+            if (!routineRow && !growthRow) continue;
+            const fields = Array.isArray(gap.fields)
+              ? Array.from(new Set(gap.fields.filter((f): f is string => typeof f === 'string' && f.trim() !== '')))
+              : [];
+            const key = `${kind}-${id}`;
+            const prev = gaps.get(key);
+            gaps.set(key, {
+              key,
+              kind,
+              id,
+              date: routineRow ? getRoutineRecordDate(routineRow) : getGrowthRecordDate(growthRow!),
+              time: normalizeRoutineTimeHHMM((routineRow ?? growthRow)!.time) || '',
+              fields: prev ? Array.from(new Set([...prev.fields, ...fields])) : fields,
+              reason: toNullableCleanText(gap.reason) || prev?.reason || 'Some details are missing',
+            });
+          }
+        }
       }
 
-      const list = Array.from(collected.values()).sort((a, b) => {
-        const aKey = `${a.date}T${a.time || '00:00'}`;
-        const bKey = `${b.date}T${b.time || '00:00'}`;
-        return bKey.localeCompare(aKey);
-      });
+      const byNewest = (a: { date: string; time: string }, b: { date: string; time: string }) =>
+        `${b.date}T${b.time || '00:00'}`.localeCompare(`${a.date}T${a.time || '00:00'}`);
+      const list = Array.from(collected.values()).sort(byNewest);
+      const gapList = Array.from(gaps.values()).sort(byNewest);
 
       setSuggestions(list);
+      setNeedsInput(gapList);
       setSummary(
         summaries.length > 0
           ? summaries[0]
-          : list.length > 0
-            ? `Found ${list.length} record${list.length === 1 ? '' : 's'} with suggested consistency or remark improvements.`
-            : 'All analyzed records already look consistent and well-structured.'
+          : list.length > 0 || gapList.length > 0
+            ? `Found ${list.length} record${list.length === 1 ? '' : 's'} to tidy and ${gapList.length} with missing details.`
+            : 'All checked records already look complete and consistent.'
       );
       setHasAnalyzed(true);
     } catch (err) {
@@ -606,7 +715,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
       setIsAnalyzing(false);
       setAnalysisProgress(null);
     }
-  }, [targetRoutine, targetGrowth]);
+  }, [targetRoutine, targetGrowth, hasJob, jobChoice.presets, customText]);
 
   const applySelectedEdits = async () => {
     const toApply = suggestions.filter((s) => s.selected);
@@ -680,7 +789,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
                   Optimise History with Gemini
                 </h3>
                 <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                  Standardizes fields and extracts misplaced data from remarks into the right columns.
+                  Moves notes into the right fields, fixes units and finds missing details.
                 </p>
               </div>
             </div>
@@ -737,7 +846,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
             <button
               type="button"
               onClick={() => void runAnalysis()}
-              disabled={isAnalyzing || isApplying || (targetRoutine.length === 0 && targetGrowth.length === 0)}
+              disabled={isAnalyzing || isApplying || !hasJob || (targetRoutine.length === 0 && targetGrowth.length === 0)}
               className="px-3.5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:text-stone-950 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               {isAnalyzing ? (
@@ -759,6 +868,70 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
 
           {/* Body */}
           <div className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1">
+            {/* Jobs: presets plus the parent's own instruction */}
+            <div className="space-y-2 pb-4 border-b border-stone-100 dark:border-stone-800">
+              <div className="text-[0.6875rem] font-bold text-stone-500 dark:text-stone-400">What should Gemini do?</div>
+              <div className="flex flex-wrap gap-1.5">
+                {OPTIMIZE_PRESETS.map((preset) => {
+                  const on = jobChoice.presets.includes(preset.id);
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={on}
+                      title={preset.hint}
+                      disabled={isAnalyzing || isApplying}
+                      onClick={() => togglePreset(preset.id)}
+                      className={`h-8 px-2.5 rounded-xl border text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 ${
+                        on
+                          ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200'
+                          : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400'
+                      }`}
+                    >
+                      {on && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      {preset.label}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  aria-pressed={jobChoice.useCustom}
+                  disabled={isAnalyzing || isApplying}
+                  onClick={() => setJobChoice((prev) => ({ ...prev, useCustom: !prev.useCustom }))}
+                  className={`h-8 px-2.5 rounded-xl border text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 ${
+                    jobChoice.useCustom
+                      ? 'bg-violet-50 dark:bg-violet-950/50 border-violet-300 dark:border-violet-700 text-violet-800 dark:text-violet-200'
+                      : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400'
+                  }`}
+                >
+                  <PenLine className="w-3.5 h-3.5 shrink-0" />
+                  Your own instruction
+                </button>
+              </div>
+              {!hasJob && (
+                <p className="text-[0.6875rem] font-semibold text-rose-600 dark:text-rose-400">
+                  Pick at least one job or write your own instruction.
+                </p>
+              )}
+              {jobChoice.useCustom && (
+                <div className="space-y-1">
+                  <textarea
+                    aria-label="Your own instruction for Gemini"
+                    value={jobChoice.custom}
+                    maxLength={OPTIMIZE_CUSTOM_MAX_CHARS}
+                    disabled={isAnalyzing || isApplying}
+                    onChange={(e) => setJobChoice((prev) => ({ ...prev, custom: e.target.value }))}
+                    rows={2}
+                    placeholder='For example: "Only check feeds from the last week" or "Also list records with no caregiver"'
+                    className="w-full px-3 py-2 text-xs bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 rounded-xl focus:outline-hidden focus:border-violet-400 resize-y"
+                  />
+                  <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                    Wins over the jobs above. Gemini still never invents or overwrites a value, and you review every change.
+                  </p>
+                </div>
+              )}
+            </div>
+
             {errorMsg && (
               <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/70 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -780,7 +953,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
                   {analysisProgress || 'Analyzing records with Gemini...'}
                 </div>
                 <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                  Checking remarks, feeding methods, diaper/stool codes, units, and naming consistency.
+                  Checking notes, fields, units and missing details.
                 </p>
               </div>
             )}
@@ -793,7 +966,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
                     Review before anything changes
                   </h4>
                   <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
-                    Gemini will inspect your selected history logs, detect misplaced feed volumes, durations, stool codes, weights, or temperatures written inside remarks, and propose consistent edits for your approval.
+                    Gemini checks the selected records for the jobs you picked above. Nothing is saved until you tick and apply each change; missing details are only listed for you to fill in.
                   </p>
                 </div>
               </div>
@@ -808,7 +981,55 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
                   </div>
                 )}
 
-                {suggestions.length === 0 ? (
+                {needsInput.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-stone-800 dark:text-stone-200">
+                      <ClipboardList className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                      <span>Missing details to fill in ({needsInput.length})</span>
+                    </div>
+                    <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                      Gemini could not find these values in the records. Open the record in Records to fill them in.
+                    </p>
+                    <div className="space-y-1.5">
+                      {needsInput.map((gap) => (
+                        <div
+                          key={gap.key}
+                          className="rounded-2xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/20 px-3.5 py-2.5 space-y-1"
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-stone-900 dark:text-white">
+                            {gap.kind === 'routine' ? (
+                              <Droplets className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            ) : (
+                              <Scale className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                            )}
+                            <span>
+                              {gap.kind === 'routine' ? 'Routine' : 'Growth'} #{gap.id}
+                            </span>
+                            <span className="font-mono text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">
+                              · {gap.date}
+                              {gap.time ? ` ${gap.time}` : ''}
+                            </span>
+                          </div>
+                          <p className="text-[0.6875rem] text-stone-600 dark:text-stone-300">{gap.reason}</p>
+                          {gap.fields.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {gap.fields.map((f) => (
+                                <span
+                                  key={f}
+                                  className="px-2 py-0.5 rounded-lg bg-white dark:bg-stone-900 border border-amber-200 dark:border-amber-900/70 text-[0.6875rem] font-semibold text-amber-800 dark:text-amber-300"
+                                >
+                                  {needsInputFieldLabel(f)}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {suggestions.length === 0 && needsInput.length > 0 ? null : suggestions.length === 0 ? (
                   <div className="py-10 text-center space-y-2">
                     <CheckCircle2 className="w-7 h-7 text-emerald-600 dark:text-emerald-400 mx-auto" />
                     <div className="text-xs font-bold text-stone-800 dark:text-stone-200">
