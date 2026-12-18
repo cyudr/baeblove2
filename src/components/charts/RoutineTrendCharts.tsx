@@ -1,3 +1,4 @@
+import { SUB_TAB_TRACK, subTabButton } from '../common/subTabStyles';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FeedPartSwitch } from '../common/FeedPartSwitch';
 import { RangeToggle, RhythmDatePicker, RhythmRangeContext } from '../views/routine/RhythmViews';
@@ -4031,7 +4032,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   const trendSlots: Partial<Record<TrendTab, React.ReactNode>> = { day: daySlot, sleep: sleepSlot, medicine: medicineSlot };
   const trendTabs = TREND_TABS.filter((t) => !(t.value in trendSlots) || Boolean(trendSlots[t.value]));
   // Opens on the day timeline when the Routine tab provides it.
-  // Keep the chosen tab fully in view when the tab row scrolls sideways (more than four tabs wrap to two rows of three).
+  // Keep the chosen tab fully in view when the one-row tab strip scrolls sideways on a narrow phone.
   const trendTabListRef = useRef<HTMLDivElement | null>(null);
   const trendTab: TrendTab =
     chosenTrendTab && trendTabs.some((t) => t.value === chosenTrendTab) ? chosenTrendTab : daySlot ? 'day' : 'feed';
@@ -4296,9 +4297,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
           role="tablist"
           aria-label="Trend metric"
           ref={trendTabListRef}
-          className={`gap-1 p-1 rounded-2xl bg-stone-100 dark:bg-stone-800 ${
-            trendTabs.length > 4 ? 'grid grid-cols-3' : 'flex overflow-x-auto scrollbar-none'
-          }`}
+          className={SUB_TAB_TRACK}
         >
           {trendTabs.map((tab) => {
             const active = trendTab === tab.value;
@@ -4310,11 +4309,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                 aria-selected={active}
                 data-active={active || undefined}
                 onClick={() => setTrendTab(tab.value)}
-                className={`h-9 flex-1 min-w-fit px-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                    : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
-                }`}
+                className={subTabButton(active)}
               >
                 {tab.label}
               </button>

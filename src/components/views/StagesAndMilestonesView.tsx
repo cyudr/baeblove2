@@ -1,3 +1,4 @@
+import { SUB_TAB_TRACK, subTabButton } from '../common/subTabStyles';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { withDeleteConfirm } from '../../lib/deleteConfirm';
 import { useQuickLogIntent } from '../../lib/quickLogIntent';
@@ -312,7 +313,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
             </p>
           )}
         </div>
-        <div role="tablist" className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-stone-200/80 dark:bg-stone-800">
+        <div role="tablist" className={SUB_TAB_TRACK.replace('bg-stone-100', 'bg-stone-200/80')}>
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -324,11 +325,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
                 setAddedTo(null);
                 setSubTab(t.id);
               }}
-              className={`h-10 rounded-xl text-sm font-bold transition-colors cursor-pointer truncate px-1 ${
-                subTab === t.id
-                  ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-xs'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-              }`}
+              className={subTabButton(subTab === t.id)}
             >
               {t.label}
             </button>
