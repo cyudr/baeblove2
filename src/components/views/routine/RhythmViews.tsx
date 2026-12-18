@@ -338,6 +338,12 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   alwaysShowMedicine = false,
 }) => {
   const today = ymd(new Date());
+  // Redraw once a minute so the now line keeps up with the clock.
+  const [, setMinuteTick] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setMinuteTick((n) => n + 1), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
   const stripCfg = APP_CONFIG.charts.dayRhythmStrip;
   // Inside the Rhythms card the day comes from the card's date selector; elsewhere it has its own arrows.
   const shared = useRhythmDate();
@@ -645,10 +651,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
           setPickKey((prev) => (k === null || prev === k ? null : k));
         }}
       >
-        {/* Today is marked (owner, Dec 18 2026): a soft band behind its lanes and its name in green. */}
-        {d === today && (
-          <rect x={0} y={0} width={panelW} height={laneBottom + 2} className="fill-emerald-500/8 dark:fill-emerald-400/10 pointer-events-none" />
-        )}
+        {/* Today is marked by its name in green and the now line (owner, Dec 18 2026: no shading). */}
         {/* Day name, at the midnight line where this day starts; shorter as the day narrows. */}
         {panelW >= 34 && (
           <text
@@ -762,8 +765,25 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         ))}
         {/* Midnight: where this day joins the day before. */}
         {!first && <line x1={0.75} y1={2} x2={0.75} y2={laneBottom} strokeWidth="1.5" className="pointer-events-none stroke-stone-400 dark:stroke-stone-500" />}
+        {/* Now line: red, with a dot on top and "Now" in the day name row (owner, Dec 18 2026). */}
         {nowMin !== null && (
-          <line x1={x(nowMin)} y1={TOP - 2} x2={x(nowMin)} y2={laneBottom} strokeWidth="1.5" className="pointer-events-none stroke-stone-900 dark:stroke-white" />
+          <g className="pointer-events-none">
+            <line x1={x(nowMin)} y1={TOP - 2} x2={x(nowMin)} y2={laneBottom} strokeWidth="1.5" className="stroke-red-500 dark:stroke-red-400" />
+            <circle cx={x(nowMin)} cy={TOP - 2} r={2.5} className="fill-red-500 dark:fill-red-400" />
+            {/* Kept clear of the day name at the left edge. */}
+            {x(nowMin) >= (panelW >= 150 ? 56 : 50) && (
+              <text
+                x={Math.min(x(nowMin), panelW - 12)}
+                y={HEAD_H - 4}
+                fontSize="9"
+                fontWeight="700"
+                textAnchor="middle"
+                className="fill-red-600 dark:fill-red-400 font-mono"
+              >
+                Now
+              </text>
+            )}
+          </g>
         )}
         {/* Ring around the item whose tooltip is showing. */}
         {active &&
@@ -901,7 +921,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
             Stool, colour not logged
           </span>
         )}
-        {visible === today && <span>Line = now</span>}
+        {visible === today && <span>Red line = now</span>}
         <span>Scroll sideways for other days, pinch to zoom</span>
         <span>Tap a dot or bar for details</span>
       </div>
