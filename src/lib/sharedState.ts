@@ -94,7 +94,22 @@ async function fetchRow(slot: SharedSlot<unknown>): Promise<{ row: Row | null } 
   return { row: ((data ?? [])[0] as Row | undefined) ?? null };
 }
 
-async function pushSlot(slot: SharedSlot<unknown>, knownRow?: Row | null): Promise<void> {
+/** One push at a time per slot: a change to one timer can start a check of every other timer, and two
+ * pushes of the same slot at once could both find no row and insert it twice. */
+const pushing = new Map<string, Promise<void>>();
+
+function pushSlot(slot: SharedSlot<unknown>, knownRow?: Row | null): Promise<void> {
+  const before = pushing.get(slot.id);
+  // A push that waited for another one reads the row again: the earlier push may have made it.
+  const run = before ? before.then(() => pushSlotNow(slot)) : pushSlotNow(slot, knownRow);
+  const done = run.catch(() => {}).finally(() => {
+    if (pushing.get(slot.id) === done) pushing.delete(slot.id);
+  });
+  pushing.set(slot.id, done);
+  return run;
+}
+
+async function pushSlotNow(slot: SharedSlot<unknown>, knownRow?: Row | null): Promise<void> {
   if (!supabase || !isOnline() || unavailableTables.has(slot.table)) return;
   const meta = readMeta()[slot.id] ?? { stamp: Date.now(), pushed: false };
   const value = slot.read();

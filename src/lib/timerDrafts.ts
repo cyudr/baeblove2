@@ -392,7 +392,14 @@ async function refresh(profileId: number | null): Promise<void> {
     else if (d.profileId !== null && d.profileId !== profileId) next[d.key] = d; // another profile's: not loaded now
   });
   remote.forEach((d, key) => {
-    if (!next[key]?.pending) next[key] = { ...d, pending: false };
+    const mine = drafts[key];
+    // Keep this device's copy when it is newer: the list may have been read before our last change
+    // (for example a timer just saved) reached the database.
+    if (next[key]?.pending || (mine && mine.updatedAtMs > d.updatedAtMs)) {
+      if (mine) next[key] = mine;
+      return;
+    }
+    next[key] = { ...d, pending: false };
   });
   // Closed drafts that are already sent need no local copy.
   Object.values(next).forEach((d) => {
