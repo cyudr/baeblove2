@@ -61,8 +61,8 @@ interface GeminiRequestBody {
 
 const MAX_ATTACHMENTS = 12;
 
-const DEFAULT_GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-4-hydrogen').trim();
-const FALLBACK_GEMINI_MODEL = 'gemini-3.1-flash-lite';
+export const DEFAULT_GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-4-hydrogen').trim();
+export const FALLBACK_GEMINI_MODEL = 'gemini-3.1-flash-lite';
 
 const ALLOWED_MODELS = new Set([
   'gemini-4-hydrogen',
@@ -87,7 +87,7 @@ const ALLOWED_ATTACHMENT_MIMES = new Set([
   'audio/webm',
 ]);
 
-function sendJson(res: ApiResponse, statusCode: number, payload: unknown): void {
+export function sendJson(res: ApiResponse, statusCode: number, payload: unknown): void {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   if (typeof res.status === 'function' && typeof res.json === 'function') {
     const target = res.status(statusCode);
@@ -100,7 +100,7 @@ function sendJson(res: ApiResponse, statusCode: number, payload: unknown): void 
   res.end(JSON.stringify(payload));
 }
 
-async function readJsonBody<T = Record<string, unknown>>(req: ApiRequest): Promise<T> {
+export async function readJsonBody<T = Record<string, unknown>>(req: ApiRequest): Promise<T> {
   if (req.body !== undefined && req.body !== null) {
     if (typeof req.body === 'string') {
       return (req.body.trim() ? JSON.parse(req.body) : {}) as T;
@@ -133,7 +133,7 @@ async function readJsonBody<T = Record<string, unknown>>(req: ApiRequest): Promi
   });
 }
 
-function mapGeminiError(err: unknown, modelName: string): { status: number; message: string } {
+export function mapGeminiError(err: unknown, modelName: string): { status: number; message: string } {
   const rawMessage = extractReadableErrorMessage(err);
   const status = getErrorStatus(err) || 500;
 
@@ -179,7 +179,7 @@ function mapGeminiError(err: unknown, modelName: string): { status: number; mess
   };
 }
 
-async function generateWithRetry<T>(
+export async function generateWithRetry<T>(
   fn: () => Promise<T>,
   maxRetries = 1,
   failFastOnLimit = false
@@ -205,13 +205,13 @@ async function generateWithRetry<T>(
   throw lastErr;
 }
 
-function stripJsonFence(text: string): string {
+export function stripJsonFence(text: string): string {
   const trimmed = text.trim();
   const match = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
   return match ? match[1].trim() : trimmed;
 }
 
-function resolveThinkingLevel(level?: string): ThinkingLevel {
+export function resolveThinkingLevel(level?: string): ThinkingLevel {
   switch (level) {
     case 'HIGH':
       return ThinkingLevel.HIGH;

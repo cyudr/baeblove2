@@ -10,7 +10,7 @@
  * The person picks which jobs to run (`OPTIMIZE_PRESETS`) and can add their own
  * instructions, which win over the presets but never over the golden rules.
  */
-import { APP_CONFIG } from '../appConfig';
+import { APP_CONFIG } from '../appConfig.ts';
 
 const STOOL_CODES = APP_CONFIG.diaper.stoolTypeOptions.map((o) => o.code);
 const STOOL_LIST = APP_CONFIG.diaper.stoolTypeOptions
