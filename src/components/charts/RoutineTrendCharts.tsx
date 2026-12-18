@@ -3107,6 +3107,8 @@ interface MilkDayPanelProps {
   feedsLeftToday: number | null;
   /** top = totals and targets (stays still), bar = the intake bar (scrolls sideways with the days). */
   part: 'top' | 'bar';
+  /** Bars join into one strip across the days; only the oldest day's bar rounds its left end. */
+  roundLeft?: boolean;
 }
 
 /** One day of the Milk intake card. The card lays these side by side in a sideways scroller. */
@@ -3123,6 +3125,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
   resolvedNextFeed,
   feedsLeftToday,
   part,
+  roundLeft = false,
 }: MilkDayPanelProps) {
   // Per-day Milk Intake bucket & weight-resolved target calculations for activeMilkDate
   const milkBucket = useMemo<DailyRoutineBucket>(() => {
@@ -3597,7 +3600,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
       {/* Intake vs Recommended Gap Progress Bar, one per day in the sideways strip (not on the forecast day) */}
       {part === 'bar' && (
       <div className="pt-3 space-y-2">
-        <div className="flex items-center justify-between gap-2 text-[0.6875rem] font-mono tabular-nums">
+        <div className="flex items-center justify-between gap-2 pl-2.5 pr-3 text-[0.6875rem] font-mono tabular-nums">
           <span className="font-sans font-semibold text-stone-600 dark:text-stone-300">
             {/* The day's name stands in for the old "Intake vs Recommended" title, so each bar says which day it is */}
             <span className="text-stone-900 dark:text-white">{formatMilkCardDateLabel(activeMilkDate, todayStr)}</span>
@@ -3625,7 +3628,8 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
 
         {/* Horizontal Intake Bar with Alternating Up/Down Actual & Projected Feed Time Labels */}
         <div className="space-y-0.5">
-          {topBarMarkers.length > 0 && (
+          {/* Always kept in the strip so every day's bar sits at the same height and they join */}
+          {(topBarMarkers.length > 0 || part === 'bar') && (
             <div className="relative w-full h-[1.125rem] select-none" aria-hidden="true">
               {topBarMarkers.map((m) => (
                 <React.Fragment key={m.id}>
@@ -3658,7 +3662,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
           )}
 
           <div
-            className="relative w-full h-5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden flex"
+            className={`relative w-full h-5 bg-stone-100 dark:bg-stone-800 overflow-hidden flex ${roundLeft ? 'rounded-l-full' : ''}`}
             role="progressbar"
             aria-label={`Milk intake on ${activeMilkDate} against recommended daily target`}
             aria-valuenow={totalMl}
@@ -3779,7 +3783,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 pl-2.5 pr-3 text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1">
               <span className="w-2 h-2 rounded-xs bg-emerald-500 dark:bg-emerald-400" />
@@ -4210,13 +4214,19 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
               <section
                 key={d}
                 aria-label={formatDateWords(d)}
-                className={`shrink-0 basis-[calc(100%-1.5rem)] min-w-0 pr-4 ${
-                  i > 0 ? 'pl-4 border-l border-dashed border-stone-200 dark:border-stone-700' : ''
-                }`}
+                className="relative shrink-0 basis-[calc(100%-1.5rem)] min-w-0"
               >
+                {/* Date line where one day's bar meets the next */}
+                {i > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 left-0 w-0.5 -translate-x-1/2 bg-stone-400 dark:bg-stone-500 z-30"
+                  />
+                )}
                 {Math.abs(i - visibleMilkIdx) <= stripCfg.renderNearbyDays ? (
                   <MilkDayPanel
                     part="bar"
+                    roundLeft={i === 0}
                     activeMilkDate={d}
                     focusDate={focusDate}
                     todayStr={todayStr}
