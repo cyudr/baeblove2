@@ -5,6 +5,7 @@ import { toLocalYmd } from '../../../utils/nursingInsights';
 import { sharedSlotChanged } from '../../../lib/sharedState';
 import { BOTTLE_PLAN_SLOT_ID } from '../../../hooks/useSharedStateSync';
 import type { MilkStashLocation } from '../../../types';
+import { roundMl } from '../../../utils/mlAmount';
 
 export interface StashPlannerEntry {
   id: string;
@@ -81,7 +82,7 @@ export const StashPlanner: React.FC<{
   }, [cfg.storageKey]);
 
   const fridgeMl = useMemo(
-    () => entries.filter((e) => e.location === 'fridge' && !e.expired).reduce((a, e) => a + e.remainingMl, 0),
+    () => entries.filter((e) => e.location === 'fridge' && !e.expired).reduce((a, e) => roundMl(a + e.remainingMl), 0),
     [entries]
   );
   const frozen = useMemo(

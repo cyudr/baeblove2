@@ -557,8 +557,8 @@ export const APP_CONFIG = {
 
     /** How many ready stash bags (thawed, fridge, room) the Routine feed form offers. */
     stashChoicesInFeedForm: 4,
-    /** Step (mL) of the −/+ buttons for EBM and Formula in the Routine log sheet. */
-    quickStepMl: 1,
+    /** Step (mL) of the −/+ buttons for EBM and Formula in the Routine log sheet (amounts keep one decimal). */
+    quickStepMl: 0.1,
 
     /**
      * EBM and Formula sliders in the feed form. The slider runs from 0 to the larger of

@@ -35,6 +35,7 @@ import { doseLine, useFeedDoseLinks } from './FeedCourseDoses';
 import { feedKey } from '../../../lib/feedDoseLinks';
 import { isDiaperOnly, linkedKey } from '../../../lib/diaperLinks';
 import { diaperLine, useLinkedDiapers } from './LinkedDiaperFields';
+import { roundMl } from '../../../utils/mlAmount';
 
 /** Kinds counted in the Records card. Milk and meals are shown together under Feed. */
 type RecordKind = 'milk' | 'meal' | 'diaper' | 'sleep' | 'bath' | 'activity' | 'medicine';
@@ -239,7 +240,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
       if (it.kind === 'routine') {
         if (isFeedRow(it.row)) {
           t.feeds += 1;
-          t.milkMl += (it.row.emb_mL ?? 0) + (it.row.formula_mL ?? 0);
+          t.milkMl = roundMl(t.milkMl + (it.row.emb_mL ?? 0) + (it.row.formula_mL ?? 0));
         }
         if (isDiaperRow(it.row)) t.diapers += 1;
       } else if (it.kind === 'sleep') t.sleepMin += it.minutes ?? 0;
@@ -395,7 +396,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
         <span className="text-xs font-semibold text-stone-700 dark:text-stone-200 whitespace-nowrap">{it.row.amount}</span>
       ) : null;
     }
-    const totalMl = (it.row.emb_mL ?? 0) + (it.row.formula_mL ?? 0);
+    const totalMl = roundMl((it.row.emb_mL ?? 0) + (it.row.formula_mL ?? 0));
     return totalMl > 0 ? <span className={cls}>{totalMl} mL</span> : null;
   };
 

@@ -18,6 +18,7 @@ import { StoolSelect } from '../common/StoolSelect';
 import { DiaperLoadControl } from '../common/DiaperLoadControl';
 import { FeedingMethodSelect } from '../common/FeedingMethodSelect';
 import type { GrowthRecord, RoutineRecord } from '../../types';
+import { parseMl } from '../../utils/mlAmount';
 
 const DIAPER_PRESETS = APP_CONFIG.diaper.presets;
 
@@ -153,8 +154,8 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
         }
         onClose();
       } else if (routineRecord) {
-        const parsedEbm = ebmMl.trim() !== '' ? parseInt(ebmMl, 10) : null;
-        const parsedFormula = formulaMl.trim() !== '' ? parseInt(formulaMl, 10) : null;
+        const parsedEbm = parseMl(ebmMl);
+        const parsedFormula = parseMl(formulaMl);
         const parsedDuration = feedDurationMin.trim() !== '' ? parseInt(feedDurationMin, 10) : null;
         const cleanMethod = methodTouched
           ? normalizeFeedingMethod(feedingMethod) || null

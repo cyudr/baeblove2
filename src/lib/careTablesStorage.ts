@@ -11,6 +11,7 @@ import {
   MILK_FORMULA_TABLE,
 } from './supabase';
 import { getProfileNumericId } from './entriesStorage';
+import { roundMl } from '../utils/mlAmount';
 import type {
   GrowthRecord,
   NewGrowthRecordInput,
@@ -40,6 +41,32 @@ function toNullableInt(value: number | null | undefined): number | null {
     return null;
   }
   return Math.round(Number(value));
+}
+
+/**
+ * mL amounts (routine "emb_mL" / "formula_mL", nursing volumes) keep one decimal place
+ * once the owner has run the SQL that turns those columns into numeric(6,1). Until then
+ * the columns hold whole numbers and Postgres rejects 92.5 ("invalid input syntax for type
+ * integer"); the first such rejection switches that table to whole mL for this session.
+ */
+const mlWholeOnly = { routine: false, nursing: false };
+
+function toNullableMl(value: number | null | undefined, table: keyof typeof mlWholeOnly): number | null {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return null;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  return mlWholeOnly[table] ? Math.round(n) : roundMl(n);
+}
+
+/** True when Postgres refused a decimal because the mL column is still a whole-number type. */
+function isWholeNumberColumnError(
+  error: { code?: string; message?: string } | null | undefined,
+  table: keyof typeof mlWholeOnly
+): boolean {
+  if (mlWholeOnly[table] || !error || error.code !== '22P02') return false;
+  if (!/type (integer|smallint|bigint)/i.test(error.message ?? '')) return false;
+  mlWholeOnly[table] = true;
+  return true;
 }
 
 function toNullableDiaperLoadInt(value: number | string | null | undefined): number | null {
@@ -616,8 +643,8 @@ function buildRoutinePayload(input: NewRoutineRecordInput, nonNullProfileId = fa
     profile_id: nonNullProfileId ? (numericProfileId ?? 0) : numericProfileId,
     date: toNullableDate(input.date),
     time: toNullableTime(input.time),
-    emb_mL: toNullableInt(input.emb_mL),
-    formula_mL: toNullableInt(input.formula_mL),
+    emb_mL: toNullableMl(input.emb_mL, 'routine'),
+    formula_mL: toNullableMl(input.formula_mL, 'routine'),
     diaper: toNullableText(input.diaper),
     'diaper load': toNullableDiaperLoadInt(input['diaper load']),
     stool: toNullableText(input.stool),
@@ -631,7 +658,7 @@ function buildRoutinePayload(input: NewRoutineRecordInput, nonNullProfileId = fa
 export async function insertRoutineRecord(
   input: NewRoutineRecordInput
 ): Promise<{ record: RoutineRecord | null; error?: string }> {
-  const payload = buildRoutinePayload(input, false);
+  let payload = buildRoutinePayload(input, false);
 
   if (!supabase) {
     return { record: null, error: MISSING_SUPABASE_ERROR };
@@ -641,6 +668,10 @@ export async function insertRoutineRecord(
     .from(ROUTINE_TABLE)
     .insert([payload])
     .select('*');
+  if (isWholeNumberColumnError(firstAttempt.error, 'routine')) {
+    payload = buildRoutinePayload(input, false);
+    firstAttempt = await supabase.from(ROUTINE_TABLE).insert([payload]).select('*');
+  }
   if (isMissingColumnError(firstAttempt.error) && ROUTINE_OPTIONAL_COLUMNS.some((c) => c in payload)) {
     firstAttempt = await supabase.from(ROUTINE_TABLE).insert([withoutRoutineOptional(payload)]).select('*');
   }
@@ -700,13 +731,17 @@ export async function insertRoutineRecordsBulk(
 ): Promise<{ records: RoutineRecord[]; error?: string }> {
   if (inputs.length === 0) return { records: [] };
 
-  const payloads = inputs.map((input) => buildRoutinePayload(input, false));
+  let payloads = inputs.map((input) => buildRoutinePayload(input, false));
 
   if (!supabase) {
     return { records: [], error: MISSING_SUPABASE_ERROR };
   }
 
-  const firstAttempt = await supabase.from(ROUTINE_TABLE).insert(payloads).select('*');
+  let firstAttempt = await supabase.from(ROUTINE_TABLE).insert(payloads).select('*');
+  if (isWholeNumberColumnError(firstAttempt.error, 'routine')) {
+    payloads = inputs.map((input) => buildRoutinePayload(input, false));
+    firstAttempt = await supabase.from(ROUTINE_TABLE).insert(payloads).select('*');
+  }
   if (!firstAttempt.error && Array.isArray(firstAttempt.data) && firstAttempt.data.length > 0) {
     return {
       records: (firstAttempt.data as Record<string, unknown>[]).map(normalizeRoutineRow),
@@ -782,8 +817,11 @@ export async function updateRoutineRecord(
   if ('profile_id' in updates) payload.profile_id = resolveNumericProfileId(updates.profile_id);
   if ('date' in updates) payload.date = toNullableDate(updates.date);
   if ('time' in updates) payload.time = toNullableTime(updates.time);
-  if ('emb_mL' in updates) payload.emb_mL = toNullableInt(updates.emb_mL);
-  if ('formula_mL' in updates) payload.formula_mL = toNullableInt(updates.formula_mL);
+  const setMl = () => {
+    if ('emb_mL' in updates) payload.emb_mL = toNullableMl(updates.emb_mL, 'routine');
+    if ('formula_mL' in updates) payload.formula_mL = toNullableMl(updates.formula_mL, 'routine');
+  };
+  setMl();
   if ('diaper' in updates) payload.diaper = toNullableText(updates.diaper);
   if ('diaper load' in updates) payload['diaper load'] = toNullableDiaperLoadInt(updates['diaper load']);
   if ('stool' in updates) payload.stool = toNullableText(updates.stool);
@@ -806,6 +844,10 @@ export async function updateRoutineRecord(
     .update(payload)
     .eq('id', id)
     .select('*');
+  if (isWholeNumberColumnError(error, 'routine')) {
+    setMl();
+    ({ data, error } = await supabase.from(ROUTINE_TABLE).update(payload).eq('id', id).select('*'));
+  }
   if (isMissingColumnError(error) && ROUTINE_OPTIONAL_COLUMNS.some((c) => c in payload)) {
     ({ data, error } = await supabase
       .from(ROUTINE_TABLE)
@@ -1171,9 +1213,9 @@ function buildNursingPayload(
     durationMin: toNullableSmallInt(input.durationMin),
     leftDurationMin: toNullableSmallInt(input.leftDurationMin),
     rightDurationMin: toNullableSmallInt(input.rightDurationMin),
-    [nursingColumnMap.volumeMl]: toNullableSmallInt(input.volumeMl),
-    [nursingColumnMap.leftVolumeMl]: toNullableSmallInt(input.leftVolumeMl),
-    [nursingColumnMap.rightVolumeMl]: toNullableSmallInt(input.rightVolumeMl),
+    [nursingColumnMap.volumeMl]: toNullableMl(input.volumeMl, 'nursing'),
+    [nursingColumnMap.leftVolumeMl]: toNullableMl(input.leftVolumeMl, 'nursing'),
+    [nursingColumnMap.rightVolumeMl]: toNullableMl(input.rightVolumeMl, 'nursing'),
     storageLocation: toNullableText(input.storageLocation),
     stashItemId: toNullableText(input.stashItemId),
     comfortLevel: toNullableText(input.comfortLevel),
@@ -1212,6 +1254,7 @@ export async function insertNursingRecord(
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const payload = buildNursingPayload(input, false);
     const res = await supabase.from(NURSING_TABLE).insert([payload]).select('*');
+    if (isWholeNumberColumnError(res.error, 'nursing')) continue;
     const row = Array.isArray(res.data)
       ? (res.data[0] as Record<string, unknown> | undefined)
       : undefined;
@@ -1298,13 +1341,13 @@ export async function updateNursingRecord(
       }
     }
     if ('volumeMl' in updates) {
-      payload[nursingColumnMap.volumeMl] = toNullableSmallInt(updates.volumeMl);
+      payload[nursingColumnMap.volumeMl] = toNullableMl(updates.volumeMl, 'nursing');
     }
     if ('leftVolumeMl' in updates) {
-      payload[nursingColumnMap.leftVolumeMl] = toNullableSmallInt(updates.leftVolumeMl);
+      payload[nursingColumnMap.leftVolumeMl] = toNullableMl(updates.leftVolumeMl, 'nursing');
     }
     if ('rightVolumeMl' in updates) {
-      payload[nursingColumnMap.rightVolumeMl] = toNullableSmallInt(updates.rightVolumeMl);
+      payload[nursingColumnMap.rightVolumeMl] = toNullableMl(updates.rightVolumeMl, 'nursing');
     }
     if ('storageLocation' in updates) {
       payload.storageLocation = toNullableText(updates.storageLocation);
@@ -1322,6 +1365,7 @@ export async function updateNursingRecord(
       .eq('id', id)
       .select('*');
 
+    if (isWholeNumberColumnError(error, 'nursing')) continue;
     if (error && (error.code === 'PGRST204' || error.code === '42703')) {
       if (adaptNursingColumnsFromError(error)) {
         continue;

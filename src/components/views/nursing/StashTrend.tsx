@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import type { MilkStashItem } from '../../../types';
 import { DATA_KINDS } from '../../../lib/dataKinds';
 import { DailyBars, RangeToggle, lastDays, type DayValue } from '../routine/RhythmViews';
+import { roundMl } from '../../../utils/mlAmount';
 
 /**
  * Nursing Rhythm, Stash view (data organisation plan step 6): millilitres put into the stash
@@ -15,7 +16,7 @@ export const StashTrend: React.FC<{ items: MilkStashItem[]; inStashMl: number }>
     () =>
       dates.map((date) => ({
         date,
-        parts: [items.filter((i) => i.expressedDate === date).reduce((a, i) => a + Math.max(0, i.initialVolumeMl), 0)],
+        parts: [items.filter((i) => i.expressedDate === date).reduce((a, i) => roundMl(a + Math.max(0, i.initialVolumeMl)), 0)],
       })),
     [items, dates]
   );
@@ -27,10 +28,10 @@ export const StashTrend: React.FC<{ items: MilkStashItem[]; inStashMl: number }>
       ),
     [items, from]
   );
-  const usedMl = finished.filter((i) => i.status === 'used').reduce((a, i) => a + Math.max(0, i.initialVolumeMl), 0);
+  const usedMl = finished.filter((i) => i.status === 'used').reduce((a, i) => roundMl(a + Math.max(0, i.initialVolumeMl)), 0);
   const discardedMl = finished
     .filter((i) => i.status === 'discarded')
-    .reduce((a, i) => a + Math.max(0, i.remainingVolumeMl || i.initialVolumeMl), 0);
+    .reduce((a, i) => roundMl(a + Math.max(0, i.remainingVolumeMl || i.initialVolumeMl)), 0);
   const stored = values.reduce((a, v) => a + v.parts[0], 0);
 
   return (

@@ -49,8 +49,8 @@ Reads also accept legacy spellings `weight_kg`/`weight`, `length_cm`/`length`, `
 | Column | Type | App field | Logged datapoint |
 | :--- | :--- | :--- | :--- |
 | `date`, `time` | `date`, `time` | same | When the feed/diaper happened. |
-| `"emb_mL"` | `integer` | `emb_mL` | Expressed breast milk fed, mL (column name has the historical `emb` typo). |
-| `"formula_mL"` | `integer` | `formula_mL` | Formula fed, mL. |
+| `"emb_mL"` | `numeric(10,1)` (was `integer` until the Dec 2026 SQL, `schema.sql` section 6) | `emb_mL` | Expressed breast milk fed, mL, one decimal (column name has the historical `emb` typo). |
+| `"formula_mL"` | `numeric(10,1)` (was `integer`) | `formula_mL` | Formula fed, mL, one decimal. |
 | `feed_duration_min` | `integer` | `feed_duration_min` | Feed duration, minutes. |
 | `feeding_method` | `varchar` | `feeding_method` | `bottle` / `latch` / `cup` / `stringe` (`APP_CONFIG.feeding.methodOptions`; free text allowed). |
 | `diaper` | `varchar` | `diaper` | Free text; presets `Wet` / `Dirty` / `Mixed`, classified by `classifyDiaperValue`. |
@@ -69,7 +69,7 @@ Reads also accept legacy spellings `weight_kg`/`weight`, `length_cm`/`length`, `
 | `side` | `varchar` | `side` | `left` / `right` / `both`. |
 | `"durationMin"`, `"leftDurationMin"`, `"rightDurationMin"` | `smallint` | same | Minutes (rounded to whole minutes). |
 | `"durationSec"`, `"leftDurationSec"`, `"rightDurationSec"` | `integer` | same | Exact live-timer length in seconds. Written only for sessions saved from the timer; dropped if the minutes are later edited by hand. Until `schema.sql` is run, writes skip these columns. |
-| `"volumeMl"`, `"leftVolumeMl"`, `"rightVolumeMl"` | `smallint` | same | Expressed volume, mL. |
+| `"volumeMl"`, `"leftVolumeMl"`, `"rightVolumeMl"` | `numeric(10,1)` (was `smallint` until the Dec 2026 SQL, `schema.sql` section 6) | same | Expressed volume, mL, one decimal. Until the SQL is run, a refused decimal makes the app save whole mL for that session (`careTablesStorage.ts`). |
 | `"storageLocation"` | `varchar` | `storageLocation` | `fed-fresh` / `room` / `fridge` / `freezer` / `deep-freezer`. |
 | `"stashItemId"` | `varchar` | `stashItemId` | Logical id of the `milk_stash_item` created from this session (lives in `entries`). |
 | `"comfortLevel"` | `varchar` | `comfortLevel` | `comfortable` / `tender` / `engorged` / `clogged`. |

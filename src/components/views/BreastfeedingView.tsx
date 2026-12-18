@@ -95,6 +95,7 @@ import { TimeShortcuts } from '../common/TimeShortcuts';
 import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
 import { isNextDueStale, nothingSinceLabel } from '../../utils/nextDue';
 import type { DraftEnd } from '../../lib/timerDrafts';
+import { formatMl, parseMl, roundMl } from '../../utils/mlAmount';
 
 /** Short chime + vibration for power pump step changes (silent if the browser blocks audio). */
 function playStepChime(soft = false) {
@@ -935,7 +936,7 @@ export const BreastfeedingView: React.FC = () => {
     const r = parseFloat(formRightVolMl);
     if (Number.isFinite(l) || Number.isFinite(r)) {
       const sum = (Number.isFinite(l) ? l : 0) + (Number.isFinite(r) ? r : 0);
-      setFormVolumeMl(sum > 0 ? String(Math.round(sum)) : '');
+      setFormVolumeMl(sum > 0 ? formatMl(sum) : '');
     }
   };
 
@@ -945,7 +946,7 @@ export const BreastfeedingView: React.FC = () => {
     const r = parseFloat(val);
     if (Number.isFinite(l) || Number.isFinite(r)) {
       const sum = (Number.isFinite(l) ? l : 0) + (Number.isFinite(r) ? r : 0);
-      setFormVolumeMl(sum > 0 ? String(Math.round(sum)) : '');
+      setFormVolumeMl(sum > 0 ? formatMl(sum) : '');
     }
   };
 
@@ -1052,9 +1053,9 @@ export const BreastfeedingView: React.FC = () => {
     const durationMin = Math.max(0, Math.round(parseFloat(formDurationMin) || 0));
     const leftDurationMin = formLeftDurMin.trim() ? Math.max(0, Math.round(parseFloat(formLeftDurMin) || 0)) : undefined;
     const rightDurationMin = formRightDurMin.trim() ? Math.max(0, Math.round(parseFloat(formRightDurMin) || 0)) : undefined;
-    const volumeMl = formVolumeMl.trim() ? Math.max(0, Math.round(parseFloat(formVolumeMl) || 0)) : undefined;
-    const leftVolumeMl = formLeftVolMl.trim() ? Math.max(0, Math.round(parseFloat(formLeftVolMl) || 0)) : undefined;
-    const rightVolumeMl = formRightVolMl.trim() ? Math.max(0, Math.round(parseFloat(formRightVolMl) || 0)) : undefined;
+    const volumeMl = formVolumeMl.trim() ? Math.max(0, parseMl(formVolumeMl) ?? 0) : undefined;
+    const leftVolumeMl = formLeftVolMl.trim() ? Math.max(0, parseMl(formLeftVolMl) ?? 0) : undefined;
+    const rightVolumeMl = formRightVolMl.trim() ? Math.max(0, parseMl(formRightVolMl) ?? 0) : undefined;
 
     if (sessionType === 'latch' && durationMin <= 0) {
       setFormError('Enter a latching duration greater than 0 minutes.');
@@ -1301,7 +1302,7 @@ export const BreastfeedingView: React.FC = () => {
   };
 
   const saveExprTimerSession = async (copyToFormOnly = false) => {
-    const parsedMl = exprQuickMl.trim() ? Math.max(0, Math.round(parseFloat(exprQuickMl) || 0)) : 0;
+    const parsedMl = exprQuickMl.trim() ? Math.max(0, parseMl(exprQuickMl) ?? 0) : 0;
     const paused = pauseExprTimer();
     const totalSec = clockSec(paused.exprTotal);
     const leftSec = clockSec(paused.exprLeft);
@@ -1496,7 +1497,7 @@ export const BreastfeedingView: React.FC = () => {
     for (const { item, freshness } of activeStashEntries) {
       const vol = Math.max(0, item.remainingVolumeMl);
       const cnt = Math.max(1, item.containerCount ?? 1);
-      byLoc[item.location].ml += vol;
+      byLoc[item.location].ml = roundMl(byLoc[item.location].ml + vol);
       byLoc[item.location].count += cnt;
       if (item.status === 'thawing' || freshness.isThawed) {
         byLoc[item.location].thawingCount += 1;
@@ -1504,7 +1505,7 @@ export const BreastfeedingView: React.FC = () => {
       if (freshness.state === 'expired') {
         expiredCount += 1;
       } else {
-        totalMl += vol;
+        totalMl = roundMl(totalMl + vol);
         totalContainers += cnt;
         if (freshness.state === 'use-soon') {
           useSoonCount += 1;
@@ -1599,7 +1600,7 @@ export const BreastfeedingView: React.FC = () => {
   const handleSaveStashBatch = async (e: React.FormEvent) => {
     e.preventDefault();
     setStashFormError(null);
-    const vol = Math.round(parseFloat(stashVolumeMl) || 0);
+    const vol = parseMl(stashVolumeMl) ?? 0;
     const cnt = Math.max(1, Math.round(parseFloat(stashContainerCount) || 1));
     if (vol <= 0) {
       setStashFormError('Enter a volume greater than 0 mL.');
@@ -1687,9 +1688,9 @@ export const BreastfeedingView: React.FC = () => {
   const handleConfirmUseStash = async (item: MilkStashItem) => {
     const deductMl = Math.min(
       item.remainingVolumeMl,
-      Math.max(1, Math.round(parseFloat(useAmountMl) || item.remainingVolumeMl))
+      Math.max(0.1, parseMl(useAmountMl) ?? item.remainingVolumeMl)
     );
-    const nextRemaining = Math.max(0, item.remainingVolumeMl - deductMl);
+    const nextRemaining = Math.max(0, roundMl(item.remainingVolumeMl - deductMl));
     const isFullyUsed = nextRemaining <= 0;
     const safeUseDate = useDate || getCurrentDateStr();
     const safeUseTime = useTime || getCurrentTimeStr();
@@ -1809,7 +1810,7 @@ export const BreastfeedingView: React.FC = () => {
       if (s.date !== todayStr) continue;
       if (s.sessionType === 'expression') {
         exprCount += 1;
-        pumpedMl += s.volumeMl ?? 0;
+        pumpedMl = roundMl(pumpedMl + (s.volumeMl ?? 0));
       } else {
         latchCount += 1;
         latchMin += s.durationMin || 0;
@@ -1849,7 +1850,7 @@ export const BreastfeedingView: React.FC = () => {
   const stepNumeric = (value: string, delta: number) => {
     const n = parseFloat(value);
     const next = Math.max(0, (Number.isFinite(n) ? n : 0) + delta);
-    return next > 0 ? String(Math.round(next)) : '';
+    return next > 0 ? formatMl(next) : '';
   };
 
   const latestSession = activeBreastfeedingSessions[0] ?? null;
@@ -2399,9 +2400,9 @@ export const BreastfeedingView: React.FC = () => {
                     </button>
                     <input
                       type="number"
-                      inputMode="numeric"
+                      inputMode={f.unit === 'mL' ? 'decimal' : 'numeric'}
                       min="0"
-                      step="1"
+                      step={f.unit === 'mL' ? '0.1' : '1'}
                       value={f.value}
                       onChange={(e) => f.set(e.target.value)}
                       placeholder="0"
@@ -2428,8 +2429,8 @@ export const BreastfeedingView: React.FC = () => {
                   <input
                     type="number"
                     min="0"
-                    step="1"
-                    inputMode="numeric"
+                    step="0.1"
+                    inputMode="decimal"
                     value={formVolumeMl}
                     onChange={(e) => setFormVolumeMl(e.target.value)}
                     placeholder="0"
@@ -3245,8 +3246,8 @@ export const BreastfeedingView: React.FC = () => {
                   </label>
                   <input
                     type="number" inputMode="decimal"
-                    min="1"
-                    step="1"
+                    min="0.1"
+                    step="0.1"
                     value={stashVolumeMl}
                     onChange={(e) => setStashVolumeMl(e.target.value)}
                     className="w-full px-2.5 py-2 text-xs font-mono bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
@@ -3691,7 +3692,8 @@ export const BreastfeedingView: React.FC = () => {
                                 <div className="inline-flex items-center gap-1">
                                   <input
                                     type="number" inputMode="decimal"
-                                    min="1"
+                                    min="0.1"
+                                    step="0.1"
                                     max={item.remainingVolumeMl}
                                     value={useAmountMl}
                                     onChange={(e) => setUseAmountMl(e.target.value)}
@@ -3952,7 +3954,7 @@ export const BreastfeedingView: React.FC = () => {
                       if (r.s.sessionType === 'latch') latches += 1;
                       else {
                         pumps += 1;
-                        pumpMl += r.s.volumeMl ?? 0;
+                        pumpMl = roundMl(pumpMl + (r.s.volumeMl ?? 0));
                       }
                     }
                     const totals = [
