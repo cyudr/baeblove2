@@ -121,10 +121,12 @@ export const FeedFormulaExplainer: React.FC<{
 
       <Section title="4. Next feed time">
         <p>
-          Your baby's own rhythm is the middle gap between feeds over the last {pred.recentWindowDays} days,
-          weighted toward gaps at this time of day ({pred.timeOfDayWindowHours} hours either side). It is
-          blended with 24 hours ÷ feeds a day ({pct(pred.rhythmWeightHighSamples)} rhythm once there are enough
-          gaps), so the time keeps to your setting.
+          Your baby's own rhythm is learned from the gaps between feeds over the last {pred.recentWindowDays}{' '}
+          days, with recent days counting more (a gap {pred.recencyHalfLifeDays} days old counts half). Gaps that
+          started at this time of day ({pred.timeOfDayWindowHours} hours either side) count most, so a long stretch
+          after the late night feed stays long and daytime gaps stay short. Your feeds a day sets the average: 24
+          hours ÷ feeds a day is stretched or shortened to the same shape, then blended in (
+          {pct(1 - pred.rhythmWeightHighSamples)} once there are enough gaps).
         </p>
         <p>Then it moves:</p>
         <ul className="list-disc pl-4 space-y-0.5">
