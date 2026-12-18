@@ -342,9 +342,12 @@ export const APP_CONFIG = {
   sleep: {
     /** Running sleep timer, per profile, on this device only (survives refresh and a locked phone). */
     timerStorageKey: 'bae_sleep_timer_v1',
-    /** A sleep that starts at or after this hour, or before nightEndHour, defaults to "night". */
-    nightStartHour: 19,
-    nightEndHour: 7,
+    /**
+     * A sleep that starts at or after this hour, or before nightEndHour, is picked as "night";
+     * any other start is a "nap". The family can tap to change it (owner ask Dec 18 2026).
+     */
+    nightStartHour: 21,
+    nightEndHour: 4,
     /** How many recent sleeps the Routine sleep card lists. */
     recentCount: 5,
     /**
