@@ -1219,6 +1219,8 @@ export const APP_CONFIG = {
     optimizeHistory: {
       batchSize: 45,
       thinkingLevel: 'LOW' as const,
+      /** localStorage key: the jobs picked and the custom instruction, remembered on this device. */
+      storageKey: 'bae_optimize_history_v1',
     },
 
     /** Multi-file & photo recognition limits (`MassImportModal`). */

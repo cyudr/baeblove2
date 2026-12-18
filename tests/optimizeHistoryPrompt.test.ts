@@ -4,7 +4,10 @@ import {
   OPTIMIZE_RESPONSE_SCHEMA,
   OPTIMIZE_SYSTEM_INSTRUCTION,
   buildOptimizePrompt,
+  buildOptimizeSystemInstruction,
+  cleanCustomInstruction,
   countCaregiverNames,
+  OPTIMIZE_CUSTOM_MAX_CHARS,
 } from '../src/lib/optimizeHistoryPrompt';
 
 describe('Optimise History prompt (src/lib/optimizeHistoryPrompt.ts)', () => {
@@ -33,5 +36,31 @@ describe('Optimise History prompt (src/lib/optimizeHistoryPrompt.ts)', () => {
     expect(prompt).toContain('Mum (3)');
     expect(prompt).toContain('ROUTINE RECORDS (1)');
     expect(prompt).toContain('GROWTH RECORDS: []');
+  });
+
+  it('includes only the picked jobs and always the golden rules', () => {
+    const onlyMissing = buildOptimizeSystemInstruction({ presets: ['missing'] });
+    expect(onlyMissing).toContain('GOLDEN RULES');
+    expect(onlyMissing).toContain('JOB: FIND MISSING DETAILS');
+    expect(onlyMissing).not.toContain('JOB: MOVE NOTES INTO FIELDS');
+    expect(onlyMissing).toContain('return each remark unchanged');
+
+    expect(OPTIMIZE_SYSTEM_INSTRUCTION).toContain('JOB: MOVE NOTES INTO FIELDS');
+    expect(OPTIMIZE_SYSTEM_INSTRUCTION).toContain('JOB: FIX UNITS AND SPELLING');
+    expect(OPTIMIZE_SYSTEM_INSTRUCTION).toContain('JOB: FIND MISSING DETAILS');
+    expect(OPTIMIZE_SYSTEM_INSTRUCTION).not.toContain("PARENT'S OWN INSTRUCTIONS");
+  });
+
+  it('adds the custom instruction after the jobs, below the golden rules', () => {
+    const text = buildOptimizeSystemInstruction({ presets: [], custom: '  Also list rows with no caregiver  ' });
+    expect(text).toContain('Also list rows with no caregiver');
+    expect(text.indexOf('GOLDEN RULES')).toBeLessThan(text.indexOf("PARENT'S OWN INSTRUCTIONS"));
+    expect(text).toContain('only the parent');
+    expect(cleanCustomInstruction('x'.repeat(OPTIMIZE_CUSTOM_MAX_CHARS + 50))).toHaveLength(OPTIMIZE_CUSTOM_MAX_CHARS);
+  });
+
+  it('asks for missing details in the response schema', () => {
+    expect(OPTIMIZE_RESPONSE_SCHEMA.required).toContain('needsInput');
+    expect(OPTIMIZE_RESPONSE_SCHEMA.properties.needsInput.items.properties.fields.items.enum).toContain('stool');
   });
 });

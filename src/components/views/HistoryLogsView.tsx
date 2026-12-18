@@ -1866,7 +1866,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     {
       key: 'optimise',
       label: 'Tidy up with Gemini',
-      hint: 'Suggests fixes and moves details out of remarks; you approve each one',
+      hint: 'Moves details out of remarks, fixes units and lists missing details; you approve each change',
       icon: Wand2,
       onClick: () =>
         setOptimizeScope(
