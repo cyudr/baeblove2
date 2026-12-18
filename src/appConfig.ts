@@ -623,7 +623,18 @@ export const APP_CONFIG = {
       /** Minimum samples required in the time-of-day window to apply time-of-day weighting. */
       minTimeOfDaySamples: 3,
       /** Blend weight for time-of-day median vs overall median when enough samples exist. */
-      timeOfDayMedianWeight: 0.75,
+      timeOfDayMedianWeight: 0.9,
+      /**
+       * Recent gaps count more: a gap this many days old counts half as much as one from today,
+       * so the rhythm follows the baby as it changes (owner, Dec 18 2026: learn the rhythm).
+       */
+      recencyHalfLifeDays: 4,
+      /**
+       * Keep the baby's own shape of the day (for example longer gaps after late night feeds, so
+       * baby and parents sleep longer): 24 hours ÷ feeds a day is stretched or shortened by how this
+       * time of day compares with the baby's usual gap, so the setting sets the average, not every gap.
+       */
+      keepDayShape: true,
       /** Blend weight for observed rhythm vs configured `feedsPerDay` cadence (>= 3 samples). */
       rhythmWeightHighSamples: 0.65,
       /** Blend weight for observed rhythm vs configured `feedsPerDay` cadence (1–2 samples). */

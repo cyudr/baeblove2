@@ -2263,9 +2263,24 @@ export function computeNextFeedRecommendation(
   let sampleCount: number;
   let rhythmSource: NextFeedRecommendation['rhythmSource'];
 
+  // Weighted median: recent gaps count more (half weight every recencyHalfLifeDays).
+  const recencyWeight = (endMs: number) =>
+    Math.pow(0.5, Math.max(0, latestSessionMs - endMs) / (predCfg.recencyHalfLifeDays * APP_CONFIG.calendar.msPerDay));
+  const weightedMedian = (pool: Array<{ diffMin: number; endMs: number }>) => {
+    const sorted = pool.map((iv) => ({ v: iv.diffMin, w: recencyWeight(iv.endMs) })).sort((a, b) => a.v - b.v);
+    const total = sorted.reduce((sum, x) => sum + x.w, 0);
+    let acc = 0;
+    for (const x of sorted) {
+      acc += x.w;
+      if (acc >= total / 2) return x.v;
+    }
+    return sorted[sorted.length - 1].v;
+  };
+  // How this time of day compares with the baby's usual gap (1 = same; above 1 = longer, as at night).
+  let dayShapeRatio = 1;
+
   if (activePool.length > 0) {
-    const allSorted = activePool.map((iv) => iv.diffMin).sort((a, b) => a - b);
-    const overallMedian = interpolateQuantile(allSorted, 0.5);
+    const overallMedian = weightedMedian(activePool);
 
     const lastHour = latestSessionDate.getHours() + latestSessionDate.getMinutes() / 60;
     const sameWindow = activePool.filter(
@@ -2273,8 +2288,8 @@ export function computeNextFeedRecommendation(
     );
 
     if (sameWindow.length >= predCfg.minTimeOfDaySamples) {
-      const todSorted = sameWindow.map((iv) => iv.diffMin).sort((a, b) => a - b);
-      const todMedian = interpolateQuantile(todSorted, 0.5);
+      const todMedian = weightedMedian(sameWindow);
+      if (predCfg.keepDayShape && overallMedian > 0) dayShapeRatio = Math.min(2.5, Math.max(0.4, todMedian / overallMedian));
       rawRhythmMin =
         todMedian * predCfg.timeOfDayMedianWeight +
         overallMedian * (1 - predCfg.timeOfDayMedianWeight);
@@ -2301,7 +2316,9 @@ export function computeNextFeedRecommendation(
       : activePool.length > 0
         ? predCfg.rhythmWeightLowSamples
         : 0;
-  const rawBaselineMin = rhythmWeight * rawRhythmMin + (1 - rhythmWeight) * rawCadenceMin;
+  // The setting's even gap, stretched to this time of day's shape (long night gaps stay long).
+  const shapedCadenceMin = Math.max(MIN_INTERVAL_MIN, Math.min(MAX_INTERVAL_MIN, rawCadenceMin * dayShapeRatio));
+  const rawBaselineMin = rhythmWeight * rawRhythmMin + (1 - rhythmWeight) * shapedCadenceMin;
   const baselineIntervalMin = Math.max(MIN_INTERVAL_MIN, Math.round(rawBaselineMin / 5) * 5);
 
   const todayStr = formatLocalDateYMD(now);

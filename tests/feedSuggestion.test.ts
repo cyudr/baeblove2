@@ -356,3 +356,19 @@ describe('review fixes (Dec 18)', () => {
     expect(r.output.stoolPullMin).toBe(0);
   });
 });
+
+describe('learns the shape of the day', () => {
+  const times = ['04:00', '07:00', '10:00', '13:00', '16:00', '19:00', '23:00'];
+  const hist = ['2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07', '2026-03-08', '2026-03-09'].flatMap((d) => times.map((t) => feed(d, t, 100)));
+  const ctx = { dailyTargetMl: 700, ageDays: 90, perFeedMinMl: 70, perFeedMaxMl: 140 };
+  it('keeps the long gap after the late night feed', () => {
+    const recs = [...hist, ...times.map((t) => feed(day, t, 100))];
+    const r = computeNextFeedRecommendation(recs, 100, 7, new Date(`${day}T23:10:00`), ctx)!;
+    expect(r.intervalMin).toBeGreaterThanOrEqual(270);
+  });
+  it('keeps daytime gaps short', () => {
+    const recs = [...hist, ...['04:00', '07:00', '10:00'].map((t) => feed(day, t, 100))];
+    const r = computeNextFeedRecommendation(recs, 100, 7, at('10:10'), ctx)!;
+    expect(r.intervalMin).toBeLessThanOrEqual(200);
+  });
+});
