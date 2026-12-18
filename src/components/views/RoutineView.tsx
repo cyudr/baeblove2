@@ -685,6 +685,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const resetRoutineForm = (preserveLogger = false) => {
     setEditingRoutineId(null);
     setStashItemId('');
+    setStashOpen(false);
     if (!preserveLogger) setLoggedBy('');
     setRoutineDate(getCurrentDateStr());
     setRoutineTime(getCurrentTimeStr());
@@ -809,6 +810,30 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   );
   const stashPlaceLabel = (it: (typeof activeMilkStashItems)[number]) =>
     it.status === 'thawing' ? 'Thawed' : it.location === 'room' ? 'Room' : 'Fridge';
+  // Folded stash line in the feed form: bags on hand per place, frozen ones included.
+  const [stashOpen, setStashOpen] = useState(false);
+  const stashCountsLine = useMemo(() => {
+    const order = ['Thawed', 'Fridge', 'Room', 'Freezer', 'Deep freezer'] as const;
+    const counts = new Map<string, number>();
+    for (const it of activeMilkStashItems) {
+      if ((it.status !== 'available' && it.status !== 'thawing') || it.remainingVolumeMl <= 0) continue;
+      const place =
+        it.status === 'thawing'
+          ? 'Thawed'
+          : it.location === 'room'
+            ? 'Room'
+            : it.location === 'fridge'
+              ? 'Fridge'
+              : it.location === 'deep-freezer'
+                ? 'Deep freezer'
+                : 'Freezer';
+      counts.set(place, (counts.get(place) ?? 0) + 1);
+    }
+    return order
+      .filter((p) => counts.has(p))
+      .map((p) => `${p} ${counts.get(p)} ${counts.get(p) === 1 ? 'bag' : 'bags'}`)
+      .join(' · ');
+  }, [activeMilkStashItems]);
 
   const handleSaveRoutine = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1616,47 +1641,79 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     suggestions={quickFeedMl[f.key]}
                   />
                 ))}
-                {editingRoutineId === null && feedableStash.length > 0 && (
-                  <div>
-                    <div className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                      EBM from the stash
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setStashItemId('')}
-                        aria-pressed={stashItemId === ''}
-                        className={`min-h-[2.25rem] px-3 rounded-full border text-xs font-semibold cursor-pointer ${
-                          stashItemId === ''
-                            ? 'bg-stone-900 text-white border-stone-900 dark:bg-white dark:text-stone-900 dark:border-white'
-                            : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700'
-                        }`}
-                      >
-                        Not from stash
-                      </button>
-                      {feedableStash.map((it) => {
-                        const on = stashItemId === it.id;
-                        return (
-                          <button
-                            key={it.id}
-                            type="button"
-                            onClick={() => {
-                              setStashItemId(it.id);
-                              if (!ebmMl.trim() || ebmMl.trim() === '0') setEbmMl(String(it.remainingVolumeMl));
-                            }}
-                            aria-pressed={on}
-                            className={`min-h-[2.25rem] px-3 rounded-full border text-xs font-semibold cursor-pointer tabular-nums ${
-                              on
-                                ? 'bg-emerald-600 text-white border-emerald-600'
-                                : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700'
-                            }`}
-                          >
-                            {stashPlaceLabel(it)} {it.remainingVolumeMl} mL ·{' '}
-                            <span className="font-mono">{formatDateWords(it.expressedDate)} {it.expressedTime}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                {editingRoutineId === null && stashCountsLine !== '' && (
+                  <div className="rounded-2xl border border-stone-200 dark:border-stone-700 px-3">
+                    <button
+                      type="button"
+                      onClick={() => setStashOpen((v) => !v)}
+                      aria-expanded={stashOpen}
+                      className="w-full min-h-11 py-1.5 flex items-center justify-between gap-2 text-left cursor-pointer"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
+                          EBM from the stash
+                        </span>
+                        {!stashOpen && (
+                          <span className="block text-xs text-stone-500 dark:text-stone-400 tabular-nums truncate">
+                            {(() => {
+                              const bag = feedableStash.find((it) => it.id === stashItemId);
+                              return bag ? `Using ${stashPlaceLabel(bag).toLowerCase()} ${bag.remainingVolumeMl} mL · ` : '';
+                            })()}
+                            {stashCountsLine}
+                          </span>
+                        )}
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 shrink-0 text-stone-400 transition-transform duration-200 ${stashOpen ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+                    {stashOpen && (
+                      <div className="pb-3">
+                        <div className="text-xs text-stone-500 dark:text-stone-400 tabular-nums mb-1.5">{stashCountsLine}</div>
+                        {feedableStash.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setStashItemId('')}
+                          aria-pressed={stashItemId === ''}
+                          className={`min-h-[2.25rem] px-3 rounded-full border text-xs font-semibold cursor-pointer ${
+                            stashItemId === ''
+                              ? 'bg-stone-900 text-white border-stone-900 dark:bg-white dark:text-stone-900 dark:border-white'
+                              : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700'
+                          }`}
+                        >
+                          Not from stash
+                        </button>
+                        {feedableStash.map((it) => {
+                          const on = stashItemId === it.id;
+                          return (
+                            <button
+                              key={it.id}
+                              type="button"
+                              onClick={() => {
+                                setStashItemId(it.id);
+                                if (!ebmMl.trim() || ebmMl.trim() === '0') setEbmMl(String(it.remainingVolumeMl));
+                              }}
+                              aria-pressed={on}
+                              className={`min-h-[2.25rem] px-3 rounded-full border text-xs font-semibold cursor-pointer tabular-nums ${
+                                on
+                                  ? 'bg-emerald-600 text-white border-emerald-600'
+                                  : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700'
+                              }`}
+                            >
+                              {stashPlaceLabel(it)} {it.remainingVolumeMl} mL ·{' '}
+                              <span className="font-mono">{formatDateWords(it.expressedDate)} {it.expressedTime}</span>
+                            </button>
+                          );
+                        })}
+                          </div>
+                        ) : (
+                          <div className="text-xs text-stone-500 dark:text-stone-400">
+                            No thawed, fridge or room bags ready to feed.
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
                 <div className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">
