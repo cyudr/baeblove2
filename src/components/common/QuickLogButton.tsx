@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus, X, Scale, Thermometer, Sparkles } from 'lucide-react';
 import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
 import type { LucideIcon } from 'lucide-react';
@@ -50,10 +50,51 @@ interface QuickLogButtonProps {
   onAskGemini?: () => void;
 }
 
+/**
+ * True while a tab's own log tiles (marked `data-log-tiles`) are on screen: the + button then
+ * steps aside, since the tiles do the same job and it would cover them (round 3 review, U12).
+ */
+function useLogTilesOnScreen(): boolean {
+  const [onScreen, setOnScreen] = useState(false);
+  useEffect(() => {
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const vh = window.innerHeight;
+      const visible = Array.from(document.querySelectorAll<HTMLElement>('[data-log-tiles]')).some((el) => {
+        if (el.closest('.bae-overlay')) return false;
+        const r = el.getBoundingClientRect();
+        return r.height > 0 && r.bottom > 0 && r.top < vh;
+      });
+      setOnScreen(visible);
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(check);
+    };
+    check();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    // Tab switches and folds change the page without scrolling: check soon after any tap,
+    // and every so often for anything else.
+    const onTap = () => window.setTimeout(schedule, 120);
+    document.addEventListener('click', onTap, true);
+    const id = window.setInterval(check, 800);
+    return () => {
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      document.removeEventListener('click', onTap, true);
+      window.clearInterval(id);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+  return onScreen;
+}
+
 /** The + button in the same place on every tab (above the tab bar on phones). */
 export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate, onAskGemini }) => {
   const { activeProfile } = useApp();
   const [isOpen, setIsOpen] = useState(false);
+  const tilesOnScreen = useLogTilesOnScreen();
 
   if (!activeProfile || activeProfile.type === 'fetal') return null;
 
@@ -71,7 +112,11 @@ export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate, onAs
         onClick={open}
         aria-label="Quick log"
         title="Quick log"
-        className="fixed z-40 right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 md:right-6 w-14 h-14 rounded-full bg-stone-900 dark:bg-white text-white dark:text-stone-900 shadow-lg flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
+        aria-hidden={tilesOnScreen || undefined}
+        tabIndex={tilesOnScreen ? -1 : undefined}
+        className={`fixed z-40 right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 md:right-6 w-14 h-14 rounded-full bg-stone-900 dark:bg-white text-white dark:text-stone-900 shadow-lg flex items-center justify-center cursor-pointer hover:scale-105 transition-[transform,opacity] ${
+          tilesOnScreen ? 'opacity-0 pointer-events-none scale-75' : 'opacity-100'
+        }`}
       >
         <Plus className="w-7 h-7" />
       </button>
