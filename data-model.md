@@ -57,6 +57,7 @@ Reads also accept legacy spellings `weight_kg`/`weight`, `length_cm`/`length`, `
 | `"diaper load"` | `smallint` | `'diaper load'` | Load multiplier (x1, x2 …). Column name has a space. |
 | `stool` | `varchar` | `stool` | Stool colour code `M` / `G` / `GY` / `Y` / `BR` / `P` / `R` / `BL` (`APP_CONFIG.diaper.stoolTypeOptions`; shown as words via `stoolTypeWords`; `P`, `R`, `BL` show a talk-to-your-doctor note). |
 | `name`, `remark`, `profile_id` | | | Caregiver, note, profile. |
+| `linked_table`, `linked_id` | `varchar`, `bigint` | same | Diaper changed with a sleep, bath or activity (logged from that form): `sleep` or `activities` and that row's id. Diaper-only rows without a link are matched by time (inside a finished sleep, bath or activity). See `src/lib/diaperLinks.ts`. Until the SQL is run, writes skip these columns. Backup import does not restore them (row ids change); the time match covers those rows. |
 
 ### 2.3 `nursing` — latch and expression sessions (Nursing tab)
 

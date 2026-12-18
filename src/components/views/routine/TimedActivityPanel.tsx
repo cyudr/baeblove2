@@ -3,6 +3,12 @@ import { Play, Square, X, Trash2, Pencil } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
+import {
+  emptyLinkedDiaper,
+  LinkedDiaperFields,
+  useSaveLinkedDiaper,
+  type LinkedDiaperDraft,
+} from './LinkedDiaperFields';
 import { DATA_KINDS } from '../../../lib/dataKinds';
 import { deleteWithUndo } from '../../../lib/undoStore';
 import type { ActivityRecord } from '../../../types';
@@ -54,6 +60,8 @@ interface ActivityForm {
   remark: string;
   /** True when saving should stop the running timer. */
   fromTimer: boolean;
+  /** Diaper changed with this bath or activity (its own routine row, linked to this one). */
+  diaper: LinkedDiaperDraft;
 }
 
 const inputClass =
@@ -118,6 +126,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({ kind, ed
   const [isSaving, setIsSaving] = useState(false);
   const [editingStart, setEditingStart] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  const saveLinkedDiaper = useSaveLinkedDiaper();
   /** Activity picked before starting the timer. */
   const [nextActivity, setNextActivity] = useState('');
   const [nextOther, setNextOther] = useState('');
@@ -248,6 +257,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({ kind, ed
       caregiver: lastCaregiver,
       remark: '',
       fromTimer: true,
+      diaper: emptyLinkedDiaper(),
     });
   };
 
@@ -264,6 +274,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({ kind, ed
       caregiver: lastCaregiver,
       remark: '',
       fromTimer: false,
+      diaper: emptyLinkedDiaper(),
     });
   };
 
@@ -280,6 +291,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({ kind, ed
       caregiver: r.name ?? '',
       remark: r.remark ?? '',
       fromTimer: false,
+      diaper: emptyLinkedDiaper(),
     });
   };
 
@@ -349,12 +361,29 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({ kind, ed
     };
     const res =
       form.editingId !== null ? await activities.edit(form.editingId, payload) : await activities.add(payload);
-    setIsSaving(false);
     if (!res.record) {
+      setIsSaving(false);
       setError(res.error ?? `Could not save this ${words.one}.`);
       return;
     }
     if (form.fromTimer) cancelTimer();
+    const recordId = form.editingId ?? (res.record.id > 0 ? res.record.id : null);
+    const diaperProblem =
+      recordId !== null
+        ? await saveLinkedDiaper(
+            form.diaper,
+            { table: 'activities', id: recordId },
+            { startDate: form.startDate, endDate: form.endDate, endTime: form.endTime },
+            form.caregiver
+          )
+        : null;
+    setIsSaving(false);
+    if (diaperProblem) {
+      // The record is saved: keep the form open on it, so a retry saves only the diaper.
+      setForm({ ...form, editingId: recordId, fromTimer: false });
+      setError(`The ${words.one} was saved. ${diaperProblem}`);
+      return;
+    }
     setForm(null);
   };
 
@@ -624,6 +653,14 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({ kind, ed
                 {formMinutes !== null ? formatSleepMinutes(formMinutes) : '–'}
               </span>
             </div>
+
+            <LinkedDiaperFields
+              draft={form.diaper}
+              onChange={(diaper) => setForm({ ...form, diaper })}
+              defaultTime={form.endTime}
+              editing={form.editingId !== null ? { table: 'activities', id: form.editingId } : null}
+              noun={words.one}
+            />
 
             <div>
               <div className={`${labelClass} mb-1`}>Caregiver</div>

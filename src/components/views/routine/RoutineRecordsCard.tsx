@@ -1,7 +1,7 @@
 import { OlderHistoryNote } from '../../common/OlderHistoryNote';
 import { deleteWithUndo, useIsPendingDelete } from '../../../lib/undoStore';
 import React, { useMemo, useState } from 'react';
-import { ChevronDown, Pencil, Pill, Sparkles, Trash2 } from 'lucide-react';
+import { ChevronDown, Droplets, Pencil, Pill, Sparkles, Trash2 } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../types';
@@ -32,6 +32,8 @@ import { activityKindOf, activityMinutes, activitySpan, activityTitle } from '..
 import { formatDayLabel, toYmd } from '../../../utils/dayLabel';
 import { doseLine, useFeedDoseLinks } from './FeedCourseDoses';
 import { feedKey } from '../../../lib/feedDoseLinks';
+import { isDiaperOnly, linkedKey } from '../../../lib/diaperLinks';
+import { diaperLine, useLinkedDiapers } from './LinkedDiaperFields';
 
 /** Kinds counted in the Records card. Milk and meals are shown together under Feed. */
 type RecordKind = 'milk' | 'meal' | 'diaper' | 'sleep' | 'bath' | 'activity' | 'medicine';
@@ -260,10 +262,40 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     const ref = feedDoseLinks.links.get(it.row.id);
     return ref ? { ref, key: recordKeyOfFeed(ref.table, ref.id) } : null;
   };
+  // A diaper changed with a sleep, bath or activity is shown under that record, while it is in the list.
+  const linkedDiapers = useLinkedDiapers();
+  const parentOfDiaper = (it: RecordItem) => {
+    if (it.kind !== 'routine' || !isDiaperOnly(it.row)) return null;
+    const ref = linkedDiapers.links.get(it.row.id);
+    return ref ? { ref, key: `${ref.table === 'sleep' ? 's' : 'a'}${ref.id}` } : null;
+  };
   const shown = listed.filter((it) => {
     const f = feedOfDose(it);
-    return !f || !listedKeys.has(f.key);
+    if (f && listedKeys.has(f.key)) return false;
+    const p = parentOfDiaper(it);
+    return !p || !listedKeys.has(p.key);
   });
+  /** Diapers to show under a sleep, bath or activity row (whatever the kind filter). */
+  const diapersUnder = (it: RecordItem): RoutineRecord[] => {
+    if (it.kind !== 'sleep' && it.kind !== 'bath' && it.kind !== 'activity') return [];
+    const list = linkedDiapers.byRecord.get(linkedKey({ table: it.kind === 'sleep' ? 'sleep' : 'activities', id: it.row.id })) ?? [];
+    return list.filter((d) => isDiaperOnly(d) && !isPendingDelete(`routine-records:r${d.id}`));
+  };
+  /** "During the 13:00 nap" for a diaper listed on its own (its record is filtered out). */
+  const parentTimeOfDiaper = (it: RecordItem): string | null => {
+    const p = parentOfDiaper(it);
+    if (!p) return null;
+    const parent = items.find((x) => x.key === p.key);
+    if (!parent || (parent.kind !== 'sleep' && parent.kind !== 'bath' && parent.kind !== 'activity')) return null;
+    const t = hhmm(parent.row.time);
+    const what =
+      parent.kind === 'sleep'
+        ? parent.row.sleep_type === 'night'
+          ? 'night sleep'
+          : 'nap'
+        : activityTitle(parent.row).toLowerCase();
+    return t ? `With the ${t} ${what}` : `With a ${what}`;
+  };
   /** Doses to show under a feed row (all doses linked to it, whatever the kind filter). */
   const dosesUnder = (it: RecordItem): HealthRecord[] => {
     if (it.kind !== 'routine' && it.kind !== 'meal') return [];
@@ -388,6 +420,29 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     );
   };
 
+  /** Diapers changed with this sleep, bath or activity; tapping one edits it. */
+  const renderDiapers = (it: RecordItem) => {
+    const list = diapersUnder(it);
+    if (list.length === 0) return null;
+    return (
+      <span className="flex flex-col items-start gap-0.5 mt-0.5" aria-label="Diaper changes with this record">
+        {list.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            onClick={() => onEditRoutine(d)}
+            className="max-w-full inline-flex items-center gap-1.5 min-h-8 -my-0.5 px-2 rounded-lg bg-sky-50 dark:bg-sky-950/30 text-[0.6875rem] font-semibold text-sky-800 dark:text-sky-200 text-left hover:bg-sky-100 dark:hover:bg-sky-900/40 cursor-pointer"
+            title="Edit this diaper"
+          >
+            <Droplets className="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span className="break-words">{diaperLine(d)}</span>
+            <span className="font-mono font-normal whitespace-nowrap text-sky-700/80 dark:text-sky-300/80">at {normalizeRoutineTimeHHMM(d.time)}</span>
+          </button>
+        ))}
+      </span>
+    );
+  };
+
   /** Medicine given with this feed, one line each; tapping a line edits that dose. */
   const renderDoses = (it: RecordItem) => {
     const doses = dosesUnder(it);
@@ -456,7 +511,11 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     return {
       kind: feed ? 'milk' : 'diaper',
       title: feed ? method || 'Feed' : 'Diaper',
-      detail: [row.feed_duration_min !== null && row.feed_duration_min > 0 ? `${row.feed_duration_min} min` : null, row.name]
+      detail: [
+        row.feed_duration_min !== null && row.feed_duration_min > 0 ? `${row.feed_duration_min} min` : null,
+        parentTimeOfDiaper(it),
+        row.name,
+      ]
         .filter(Boolean)
         .join(' · '),
     };
@@ -563,6 +622,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
                           )}
                           {renderExtras(it)}
                           {renderDoses(it)}
+                          {renderDiapers(it)}
                         </div>
                         <div className="flex items-center shrink-0 -mr-1.5">
                           <button

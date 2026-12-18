@@ -191,6 +191,8 @@ function normalizeRoutineRow(raw: Record<string, unknown>): RoutineRecord {
       rawDuration !== null && rawDuration !== undefined ? Number(rawDuration) : null,
     feeding_method:
       rawMethod !== null && rawMethod !== undefined ? toNullableText(String(rawMethod)) : null,
+    linked_table: toNullableText(raw.linked_table !== null && raw.linked_table !== undefined ? String(raw.linked_table) : null),
+    linked_id: raw.linked_id !== null && raw.linked_id !== undefined && Number.isFinite(Number(raw.linked_id)) ? Number(raw.linked_id) : null,
   };
 }
 
@@ -588,9 +590,29 @@ export async function fetchRoutineRecords(sinceYmd?: string | null): Promise<Rou
   return sortByDateTimeDesc(rows.map(normalizeRoutineRow));
 }
 
+/**
+ * Diaper links (`linked_table`, `linked_id`) were added after the table: sent only when set, and
+ * dropped on a retry while the owner has not run that SQL yet (the diaper still saves, unlinked).
+ */
+const ROUTINE_OPTIONAL_COLUMNS = ['linked_table', 'linked_id'] as const;
+
+function withoutRoutineOptional<T extends Record<string, unknown>>(payload: T): T {
+  const out = { ...payload };
+  for (const col of ROUTINE_OPTIONAL_COLUMNS) delete out[col];
+  return out;
+}
+
+function routineLinkPayload(input: NewRoutineRecordInput): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if ('linked_table' in input) out.linked_table = toNullableText(input.linked_table);
+  if ('linked_id' in input) out.linked_id = toNullableInt(input.linked_id);
+  return out;
+}
+
 function buildRoutinePayload(input: NewRoutineRecordInput, nonNullProfileId = false) {
   const numericProfileId = resolveNumericProfileId(input.profile_id);
   return {
+    ...routineLinkPayload(input),
     profile_id: nonNullProfileId ? (numericProfileId ?? 0) : numericProfileId,
     date: toNullableDate(input.date),
     time: toNullableTime(input.time),
@@ -615,10 +637,13 @@ export async function insertRoutineRecord(
     return { record: null, error: MISSING_SUPABASE_ERROR };
   }
 
-  const firstAttempt = await supabase
+  let firstAttempt = await supabase
     .from(ROUTINE_TABLE)
     .insert([payload])
     .select('*');
+  if (isMissingColumnError(firstAttempt.error) && ROUTINE_OPTIONAL_COLUMNS.some((c) => c in payload)) {
+    firstAttempt = await supabase.from(ROUTINE_TABLE).insert([withoutRoutineOptional(payload)]).select('*');
+  }
 
   const firstRow = Array.isArray(firstAttempt.data)
     ? (firstAttempt.data[0] as Record<string, unknown> | undefined)
@@ -633,7 +658,9 @@ export async function insertRoutineRecord(
     const needsNonNullProfile = isNotNullColumnError(firstAttempt.error, 'profile_id');
     const needsExplicitId =
       isNotNullColumnError(firstAttempt.error, 'id') || !needsNonNullProfile;
-    const retryPayload = buildRoutinePayload(input, needsNonNullProfile || payload.profile_id === null);
+    const retryPayload = withoutRoutineOptional(
+      buildRoutinePayload(input, needsNonNullProfile || payload.profile_id === null)
+    );
     const retryRowInput = needsExplicitId
       ? { id: nextFallbackId(), ...retryPayload }
       : retryPayload;
@@ -768,16 +795,24 @@ export async function updateRoutineRecord(
   if ('feeding_method' in updates) {
     payload.feeding_method = toNullableText(updates.feeding_method);
   }
+  Object.assign(payload, routineLinkPayload(updates));
 
   if (!supabase) {
     return { record: null, error: MISSING_SUPABASE_ERROR };
   }
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from(ROUTINE_TABLE)
     .update(payload)
     .eq('id', id)
     .select('*');
+  if (isMissingColumnError(error) && ROUTINE_OPTIONAL_COLUMNS.some((c) => c in payload)) {
+    ({ data, error } = await supabase
+      .from(ROUTINE_TABLE)
+      .update(withoutRoutineOptional(payload))
+      .eq('id', id)
+      .select('*'));
+  }
 
   if (error) {
     const msg = formatSupabaseError(error, ROUTINE_TABLE);

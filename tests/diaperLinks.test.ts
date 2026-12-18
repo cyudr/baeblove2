@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import { diaperDateFor, diapersByRecord, explicitLinkedRef, linkDiapers, linkedKey } from '../src/lib/diaperLinks';
+import type { ActivityRecord, RoutineRecord, SleepRecord } from '../src/types';
+
+const diaper = (id: number, date: string, time: string, extra: Partial<RoutineRecord> = {}): RoutineRecord => ({
+  id,
+  created_at: '',
+  profile_id: '1',
+  date,
+  time,
+  emb_mL: null,
+  formula_mL: null,
+  diaper: 'Wet',
+  'diaper load': 1,
+  stool: null,
+  name: null,
+  remark: null,
+  feed_duration_min: null,
+  feeding_method: null,
+  ...extra,
+});
+
+const sleep = (id: number, date: string, time: string, endDate: string, endTime: string): SleepRecord => ({
+  id,
+  created_at: '',
+  profile_id: '1',
+  date,
+  time,
+  end_date: endDate,
+  end_time: endTime,
+  duration_min: null,
+  sleep_type: 'nap',
+  place: null,
+  name: null,
+  remark: null,
+});
+
+const activity = (id: number, date: string, time: string, endTime: string, kind = 'bath'): ActivityRecord => ({
+  id,
+  created_at: '',
+  profile_id: '1',
+  date,
+  time,
+  end_date: date,
+  end_time: endTime,
+  duration_min: null,
+  kind,
+  activity: null,
+  name: null,
+  remark: null,
+});
+
+describe('explicitLinkedRef', () => {
+  it('reads saved links and ignores anything else', () => {
+    expect(explicitLinkedRef({ linked_table: 'sleep', linked_id: 4 })).toEqual({ table: 'sleep', id: 4 });
+    expect(explicitLinkedRef({ linked_table: 'activities', linked_id: 9 })).toEqual({ table: 'activities', id: 9 });
+    expect(explicitLinkedRef({ linked_table: 'meals', linked_id: 9 })).toBeNull();
+    expect(explicitLinkedRef({ linked_table: 'sleep', linked_id: null })).toBeNull();
+    expect(explicitLinkedRef({})).toBeNull();
+  });
+});
+
+describe('linkDiapers', () => {
+  const sleeps = [sleep(1, '2026-12-18', '13:00', '2026-12-18', '14:30')];
+  const baths = [activity(2, '2026-12-18', '18:00', '18:20')];
+
+  it('uses a saved link, even outside the record time', () => {
+    const links = linkDiapers([diaper(10, '2026-12-18', '15:00', { linked_table: 'sleep', linked_id: 1 })], sleeps, baths);
+    expect(links.get(10)).toEqual({ table: 'sleep', id: 1 });
+  });
+
+  it('drops a saved link to a record that is not loaded', () => {
+    const links = linkDiapers([diaper(10, '2026-12-18', '15:00', { linked_table: 'sleep', linked_id: 99 })], sleeps, baths);
+    expect(links.has(10)).toBe(false);
+  });
+
+  it('matches an unlinked diaper inside a record, ends included', () => {
+    const rows = [diaper(11, '2026-12-18', '14:30'), diaper(12, '2026-12-18', '18:10'), diaper(13, '2026-12-18', '16:00')];
+    const links = linkDiapers(rows, sleeps, baths);
+    expect(links.get(11)).toEqual({ table: 'sleep', id: 1 });
+    expect(links.get(12)).toEqual({ table: 'activities', id: 2 });
+    expect(links.has(13)).toBe(false);
+  });
+
+  it('never matches a feed row by time', () => {
+    const links = linkDiapers([diaper(14, '2026-12-18', '13:30', { emb_mL: 60 })], sleeps, baths);
+    expect(links.has(14)).toBe(false);
+  });
+
+  it('picks the innermost record when several hold the diaper', () => {
+    const night = [sleep(3, '2026-12-18', '19:00', '2026-12-19', '07:00')];
+    const lateBath = [activity(4, '2026-12-18', '21:00', '21:15')];
+    const links = linkDiapers([diaper(15, '2026-12-18', '21:10'), diaper(16, '2026-12-19', '02:00')], night, lateBath);
+    expect(links.get(15)).toEqual({ table: 'activities', id: 4 });
+    expect(links.get(16)).toEqual({ table: 'sleep', id: 3 });
+  });
+
+  it('groups diapers by record in time order', () => {
+    const rows = [diaper(18, '2026-12-18', '14:00'), diaper(17, '2026-12-18', '13:10')];
+    const links = linkDiapers(rows, sleeps, []);
+    const grouped = diapersByRecord(rows, links).get(linkedKey({ table: 'sleep', id: 1 }));
+    expect(grouped?.map((r) => r.id)).toEqual([17, 18]);
+  });
+});
+
+describe('diaperDateFor', () => {
+  it('uses the end date, or the start date for a time before midnight on a sleep that crossed it', () => {
+    expect(diaperDateFor('07:00', '2026-12-18', '2026-12-19', '07:00')).toBe('2026-12-19');
+    expect(diaperDateFor('23:30', '2026-12-18', '2026-12-19', '07:00')).toBe('2026-12-18');
+    expect(diaperDateFor('14:30', '2026-12-18', '2026-12-18', '14:30')).toBe('2026-12-18');
+  });
+});

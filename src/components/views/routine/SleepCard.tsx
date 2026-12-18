@@ -10,6 +10,12 @@ import { readTimers, writeTimer, type RunningSleep, type SleepType } from '../..
 import { requestQuickLog, useQuickLogIntent } from '../../../lib/quickLogIntent';
 import { RoutineLogToggle, ROUTINE_LOG_OPENS } from './RoutineLogToggle';
 import { formatSleepMinutes, getSleepSpans, parseLocal, summariseSleep } from '../../../utils/sleepSummary';
+import {
+  emptyLinkedDiaper,
+  LinkedDiaperFields,
+  useSaveLinkedDiaper,
+  type LinkedDiaperDraft,
+} from './LinkedDiaperFields';
 
 const MINUTE = 60_000;
 
@@ -59,6 +65,8 @@ interface SleepForm {
   remark: string;
   /** True when saving should stop the running timer. */
   fromTimer: boolean;
+  /** Diaper changed with this sleep (saved as its own routine row, linked to the sleep). */
+  diaper: LinkedDiaperDraft;
 }
 
 const inputClass =
@@ -104,6 +112,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
   const showOtherPlace =
     otherPlaceOpen || (!!form?.place && !APP_CONFIG.sleep.places.includes(form.place));
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const saveLinkedDiaper = useSaveLinkedDiaper();
 
   // Reload the timer when the profile changes or another tab changes it.
   useEffect(() => {
@@ -193,6 +202,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
       caregiver: recent[0]?.record.name ?? '',
       remark: '',
       fromTimer: true,
+      diaper: emptyLinkedDiaper(),
     });
   };
 
@@ -210,6 +220,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
       caregiver: recent[0]?.record.name ?? '',
       remark: '',
       fromTimer: false,
+      diaper: emptyLinkedDiaper(),
     });
   };
 
@@ -225,6 +236,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
       caregiver: r.name ?? '',
       remark: r.remark ?? '',
       fromTimer: false,
+      diaper: emptyLinkedDiaper(),
     });
   };
 
@@ -259,12 +271,29 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
     };
     const res =
       form.editingId !== null ? await sleep.edit(form.editingId, payload) : await sleep.add(payload);
-    setIsSaving(false);
     if (!res.record) {
+      setIsSaving(false);
       setError(res.error ?? 'Could not save this sleep.');
       return;
     }
     if (form.fromTimer) cancelTimer();
+    const sleepId = form.editingId ?? (res.record.id > 0 ? res.record.id : null);
+    const diaperProblem =
+      sleepId !== null
+        ? await saveLinkedDiaper(
+            form.diaper,
+            { table: 'sleep', id: sleepId },
+            { startDate: form.startDate, endDate: form.endDate, endTime: form.endTime },
+            form.caregiver
+          )
+        : null;
+    setIsSaving(false);
+    if (diaperProblem) {
+      // The sleep is saved: keep the form open on it, so a retry saves only the diaper.
+      setForm({ ...form, editingId: sleepId, fromTimer: false });
+      setError(`The sleep was saved. ${diaperProblem}`);
+      return;
+    }
     setForm(null);
   };
 
@@ -581,6 +610,14 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                 />
               )}
             </div>
+
+            <LinkedDiaperFields
+              draft={form.diaper}
+              onChange={(diaper) => setForm({ ...form, diaper })}
+              defaultTime={form.endTime}
+              editing={form.editingId !== null ? { table: 'sleep', id: form.editingId } : null}
+              noun="sleep"
+            />
 
             <div>
               <div className={`${labelClass} mb-1`}>Caregiver</div>
