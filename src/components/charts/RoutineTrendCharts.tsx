@@ -3750,7 +3750,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
             )}
           </div>
 
-          {bottomBarMarkers.length > 0 && (
+          {(bottomBarMarkers.length > 0 || part === 'bar') && (
             <div className="relative w-full h-[1.125rem] select-none" aria-hidden="true">
               {bottomBarMarkers.map((m) => (
                 <React.Fragment key={m.id}>
@@ -3783,8 +3783,9 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pl-2.5 pr-3 text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
-          <div className="flex flex-wrap items-center gap-2.5">
+        {/* One line, so every day in the strip has the same height (owner, Dec 18 2026) */}
+        <div className="flex items-center gap-2 overflow-hidden whitespace-nowrap pl-2.5 pr-3 text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
+          <div className="flex flex-nowrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1">
               <span className="w-2 h-2 rounded-xs bg-emerald-500 dark:bg-emerald-400" />
               EBM {milkEbmSharePct}%
@@ -3797,9 +3798,6 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
               <span className="inline-flex items-center gap-1">
                 <span className="w-2 h-2 rounded-xs bg-emerald-500/15 border border-dashed border-emerald-500/60 dark:border-emerald-400/60" />
                 Gap {gapMl} mL
-                {projectedBarPlan.projectedFeedCount > 0
-                  ? ` (about ${projectedBarPlan.projectedFeedCount} more ${projectedBarPlan.projectedFeedCount === 1 ? 'feed' : 'feeds'})`
-                  : ''}
               </span>
             )}
           </div>
