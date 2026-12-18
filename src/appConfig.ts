@@ -361,6 +361,8 @@ export const APP_CONFIG = {
     ] as Array<{ id: 'nap' | 'night'; label: string }>,
     /** Sleep place chips. "Other" beside them lets the family type any place instead. */
     places: ['Cot', 'Bed', 'Bouncer', 'Pram', 'Arms', 'Carrier', 'Car seat'] as string[],
+    /** Place filled in on every new sleep record (timer or past); tap it again to clear. */
+    defaultPlace: 'Bed',
     /** Longest typed ("Other") sleep place. */
     placeMaxLength: 40,
   },
