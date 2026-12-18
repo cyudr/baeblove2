@@ -3105,6 +3105,8 @@ interface MilkDayPanelProps {
   feedsPerDay: number;
   resolvedNextFeed: NextFeedRecommendation | null;
   feedsLeftToday: number | null;
+  /** top = totals and targets (stays still), bar = the intake bar (scrolls sideways with the days). */
+  part: 'top' | 'bar';
 }
 
 /** One day of the Milk intake card. The card lays these side by side in a sideways scroller. */
@@ -3120,6 +3122,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
   feedsPerDay,
   resolvedNextFeed,
   feedsLeftToday,
+  part,
 }: MilkDayPanelProps) {
   // Per-day Milk Intake bucket & weight-resolved target calculations for activeMilkDate
   const milkBucket = useMemo<DailyRoutineBucket>(() => {
@@ -3489,11 +3492,28 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
     [milkForecast, resolvedNextFeed]
   );
 
+  if (part === 'bar' && isForecastDay) {
+    return (
+      <MilkForecastPanel
+        part="bar"
+        forecast={milkForecast}
+        feeds={forecastPlan.feeds}
+        feedCount={forecastPlan.feedCount}
+        perFeedMl={forecastPlan.perFeedMl}
+        targetMl={milkTargets.estimatedTargetMl}
+        targetMinMl={milkTargets.targetMinMl}
+        targetMaxMl={milkTargets.targetMaxMl}
+      />
+    );
+  }
+
   return (
     <>
+      {part === 'top' && (
       <div>
         {isForecastDay ? (
           <MilkForecastPanel
+            part="top"
             forecast={milkForecast}
             feeds={forecastPlan.feeds}
             feedCount={forecastPlan.feedCount}
@@ -3572,13 +3592,15 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
           )}
         </>)}
       </div>
+      )}
 
-      {/* Intake vs Recommended Gap Progress Bar (not on the forecast day) */}
-      {!isForecastDay && (
-      <div className="mt-4 pt-3 border-t border-stone-100 dark:border-stone-800 space-y-2">
+      {/* Intake vs Recommended Gap Progress Bar, one per day in the sideways strip (not on the forecast day) */}
+      {part === 'bar' && (
+      <div className="pt-3 space-y-2">
         <div className="flex items-center justify-between gap-2 text-[0.6875rem] font-mono tabular-nums">
           <span className="font-sans font-semibold text-stone-600 dark:text-stone-300">
-            {targetMl !== null && targetMl > 0 ? 'Intake vs Recommended' : 'Milk Composition'}
+            {/* The day's name stands in for the old "Intake vs Recommended" title, so each bar says which day it is */}
+            <span className="text-stone-900 dark:text-white">{formatMilkCardDateLabel(activeMilkDate, todayStr)}</span>
           </span>
           {gapMl !== null ? (
             <span
@@ -4123,7 +4145,26 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
 
           {milkSuggestionSlot}
 
-          <div className="flex items-end gap-0.5 mt-2" role="group" aria-label="Days">
+          {/* Totals for the day the bar below mostly shows; they stay still while the bar scrolls */}
+          <MilkDayPanel
+            part="top"
+            activeMilkDate={visibleMilkDate}
+            focusDate={focusDate}
+            todayStr={todayStr}
+            forecastDate={forecastDate}
+            birthDate={birthDate}
+            routineInsights={routineInsights}
+            routineBucketMap={routineBucketMap}
+            resolveWeightForDate={resolveWeightForDate}
+            feedsPerDay={feedsPerDay}
+            resolvedNextFeed={resolvedNextFeed}
+            feedsLeftToday={feedsLeftToday}
+          />
+        </div>
+
+        {/* Day marks and the sideways bar strip (owner, Dec 18 2026: only the bar scrolls) */}
+        <div className="mt-4 border-t border-stone-100 dark:border-stone-800">
+          <div className="flex items-end gap-0.5 mt-1" role="group" aria-label="Days">
             {rulerDates.map((d) => {
               const on = d === visibleMilkDate;
               const forecast = d === forecastDate;
@@ -4151,10 +4192,9 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
               );
             })}
           </div>
-        </div>
 
-        {/* Day strip: swipe sideways through the days; the header follows the day filling most of the card */}
-        <div className="relative -mx-5 mt-1">
+        {/* Day strip: swipe the bar sideways through the days; the header and totals follow the day filling most of it */}
+        <div className="relative -mx-5">
           <div
             ref={milkStripRef}
             onScroll={handleMilkStripScroll}
@@ -4176,6 +4216,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
               >
                 {Math.abs(i - visibleMilkIdx) <= stripCfg.renderNearbyDays ? (
                   <MilkDayPanel
+                    part="bar"
                     activeMilkDate={d}
                     focusDate={focusDate}
                     todayStr={todayStr}
@@ -4194,6 +4235,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
           </div>
           <div className="pointer-events-none absolute inset-y-0 left-0 w-5 bg-linear-to-r from-white dark:from-stone-900 to-transparent" />
           <div className="pointer-events-none absolute inset-y-0 right-0 w-5 bg-linear-to-l from-white dark:from-stone-900 to-transparent" />
+        </div>
         </div>
       </div>
       )}
