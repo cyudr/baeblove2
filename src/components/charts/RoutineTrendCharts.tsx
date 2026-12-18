@@ -2114,7 +2114,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
                     {wetHeight > 0 && (
                       <div
                         className="w-full transition-all"
-                        style={{ height: `${wetHeight}%`, background: DATA_KINDS.diaper.chart }}
+                        style={{ height: `${wetHeight}%`, background: APP_CONFIG.diaper.wetChartColour }}
                       />
                     )}
                   </div>
@@ -2173,7 +2173,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
         {granularity === 'daily' ? (
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-xs" style={{ background: DATA_KINDS.diaper.chart }} />
+              <span className="w-2 h-2 rounded-xs" style={{ background: APP_CONFIG.diaper.wetChartColour }} />
               Wet
             </span>
             {shownStoolCodes.map((code) => (
@@ -4074,7 +4074,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
         )
       : null
   );
-  const rhythmRange = { days: sharedDays, setDays: setSharedDays, date: rhythmDate, setDate: setRhythmDate };
+  const rhythmRange = { days: sharedDays, setDays: setSharedDays, date: rhythmDate, setDate: setRhythmDate, min: birthDate };
 
   const resolvedNextFeed = useMemo(() => {
     if (nextFeedRecommendation !== undefined) return nextFeedRecommendation;
