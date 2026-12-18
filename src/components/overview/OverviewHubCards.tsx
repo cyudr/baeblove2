@@ -12,6 +12,7 @@ import { nextSgTouchpoint } from '../../data/sgChildHealthBooklet';
 import { findNextLiveAlarm } from '../../utils/alarmTrigger';
 import { APP_CONFIG } from '../../appConfig';
 import { summariseMeals } from '../../utils/mealSummary';
+import { roundMl } from '../../utils/mlAmount';
 
 /**
  * Overview hub: one small card per area, each opening its tab. Every number comes from logged
@@ -92,7 +93,7 @@ export const OverviewHubCards: React.FC<OverviewHubCardsProps> = ({ bucket, isTo
   const lastPump = activeBreastfeedingSessions.find((s) => s.sessionType === 'expression') ?? null;
   const stashMl = activeMilkStashItems
     .filter((s) => s.status === 'available' || s.status === 'thawing')
-    .reduce((sum, s) => sum + (s.remainingVolumeMl || 0), 0);
+    .reduce((sum, s) => roundMl(sum + (s.remainingVolumeMl || 0)), 0);
 
   // This week
   const ageDays = getProfileAgeDays(activeProfile);

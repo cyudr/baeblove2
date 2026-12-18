@@ -49,8 +49,8 @@ create table if not exists public.routine (
   profile_id bigint,
   date date,
   time time,
-  "emb_mL" integer,
-  "formula_mL" integer,
+  "emb_mL" numeric(10,1),
+  "formula_mL" numeric(10,1),
   diaper varchar,
   "diaper load" smallint,
   stool varchar,
@@ -100,9 +100,9 @@ create table if not exists public.nursing (
   "durationMin" smallint,
   "leftDurationMin" smallint,
   "rightDurationMin" smallint,
-  "volumeMl" smallint,
-  "leftVolumeMl" smallint,
-  "rightVolumeMl" smallint,
+  "volumeMl" numeric(10,1),
+  "leftVolumeMl" numeric(10,1),
+  "rightVolumeMl" numeric(10,1),
   "storageLocation" varchar,
   "stashItemId" varchar,
   "comfortLevel" varchar
@@ -606,6 +606,34 @@ begin
   loop
     execute format('alter table public.%I add column if not exists client_id uuid', tbl);
     execute format('create unique index if not exists %I on public.%I (client_id)', tbl || '_client_id_key', tbl);
+  end loop;
+end $$;
+
+notify pgrst, 'reload schema';
+
+-- 6. Milk amounts with one decimal (Dec 2026): EBM / formula on routine and the pumped
+-- volumes on nursing go from whole numbers to numeric(10,1), for example 92.5 mL.
+-- Every existing value is kept exactly (90 becomes 90.0); no column is renamed or dropped.
+-- Safe to run again: a column that is already numeric is skipped. Legacy spellings are
+-- covered when a database has them. If anything fails, the whole change is undone.
+do $$
+declare
+  c record;
+begin
+  for c in
+    select table_name, column_name
+    from information_schema.columns
+    where table_schema = 'public'
+      and data_type in ('smallint', 'integer', 'bigint')
+      and (
+        (table_name = 'routine' and column_name in ('emb_mL', 'formula_mL'))
+        or (table_name = 'nursing' and column_name in (
+          'volumeMl', 'leftVolumeMl', 'rightVolumeMl',
+          'volumeMI', 'leftVolumeMI', 'rightVolumeml', 'rightVolumeMI'))
+      )
+  loop
+    execute format('alter table public.%I alter column %I type numeric(10,1) using %I::numeric(10,1)',
+      c.table_name, c.column_name, c.column_name);
   end loop;
 end $$;
 

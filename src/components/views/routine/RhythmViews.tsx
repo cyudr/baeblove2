@@ -22,6 +22,7 @@ import type { RunningSleep } from '../../../lib/sleepTimerStore';
 import { formatChartDay, formatDateWords } from '../../../utils/formatDate';
 import { ChartTipBody, ChartTipFrame } from '../../charts/ChartTip';
 import { loggedByText } from '../../../utils/caregiver';
+import { roundMl } from '../../../utils/mlAmount';
 
 /**
  * Rhythm views added by the data organisation plan (Dec 2026): the day timeline (feeds, meals,
@@ -116,7 +117,7 @@ function buildDayData(date: string, inp: DayInputs) {
     .map((r) => ({
       id: r.id,
       min: clockMin(r.time),
-      ml: (r.emb_mL ?? 0) + (r.formula_mL ?? 0),
+      ml: roundMl((r.emb_mL ?? 0) + (r.formula_mL ?? 0)),
       ebm: r.emb_mL ?? 0,
       formula: r.formula_mL ?? 0,
       durationMin: r.feed_duration_min ?? 0,
@@ -172,7 +173,7 @@ function buildDayData(date: string, inp: DayInputs) {
     .filter((s) => s.to > s.from)
     .map((s) => ({ ...s, fromMin: (s.from - dayStart) / 60_000, toMin: (s.to - dayStart) / 60_000 }));
   const sleepMin = sleeps.reduce((a, s) => a + (s.toMin - s.fromMin), 0);
-  const totalMl = feeds.reduce((a, f) => a + f.ml, 0);
+  const totalMl = feeds.reduce((a, f) => roundMl(a + f.ml), 0);
   const barsFor = (kind: TimedActivityKind, running: RunningActivity | null) => {
     const list = inp.activities
       .filter((r) => activityKindOf(r) === kind)

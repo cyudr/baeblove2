@@ -95,6 +95,7 @@ import {
 import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
 import { isNextDueStale, nothingSinceLabel } from '../../utils/nextDue';
 import { formatDayLabel } from '../../utils/dayLabel';
+import { formatMl, parseMl, roundMl } from '../../utils/mlAmount';
 
 const DIAPER_PRESETS = APP_CONFIG.diaper.presets;
 
@@ -114,7 +115,7 @@ function describeRoutineRow(row: RoutineRecord): string {
   if ((row.formula_mL ?? 0) > 0) parts.push(`${row.formula_mL} formula`);
   let text =
     parts.length > 1
-      ? `${parts.join(' + ')} = ${(row.emb_mL ?? 0) + (row.formula_mL ?? 0)} mL`
+      ? `${parts.join(' + ')} = ${formatMl((row.emb_mL ?? 0) + (row.formula_mL ?? 0))} mL`
       : parts.length === 1
         ? (row.emb_mL ?? 0) > 0
           ? `${row.emb_mL} mL EBM`
@@ -612,8 +613,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     if (!cleanDate) return null;
     const cleanTime = normalizeRoutineTimeHHMM(routineTime);
 
-    const parsedEbm = ebmMl.trim() !== '' ? parseInt(ebmMl, 10) : null;
-    const parsedFormula = formulaMl.trim() !== '' ? parseInt(formulaMl, 10) : null;
+    const parsedEbm = parseMl(ebmMl);
+    const parsedFormula = parseMl(formulaMl);
     const parsedDuration = feedDurationMin.trim() !== '' ? parseInt(feedDurationMin, 10) : null;
     const cleanMethod = normalizeFeedingMethod(feedingMethod);
     const cleanDiaper = diaper.trim().toLowerCase();
@@ -854,8 +855,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     e.preventDefault();
     setRoutineError(null);
 
-    const parsedEbm = ebmMl.trim() !== '' ? parseInt(ebmMl, 10) : null;
-    const parsedFormula = formulaMl.trim() !== '' ? parseInt(formulaMl, 10) : null;
+    const parsedEbm = parseMl(ebmMl);
+    const parsedFormula = parseMl(formulaMl);
     // Milk part on a new feed: only then does a timed feed's duration belong to this save.
     const savedMilk = editingRoutineId === null && sheetMilkOn;
     const parsedDuration =
@@ -984,7 +985,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             ? activeMilkStashItems.find((it) => it.id === stashItemId)
             : undefined;
         if (bag) {
-          const left = Math.max(0, bag.remainingVolumeMl - (parsedEbm ?? 0));
+          const left = Math.max(0, roundMl(bag.remainingVolumeMl - (parsedEbm ?? 0)));
           await updateMilkStashItem(bag.id, {
             remainingVolumeMl: left,
             status: left <= 0 ? 'used' : bag.status,
@@ -1756,7 +1757,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 <div className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">
                   Total{' '}
                   <strong className="font-mono text-stone-900 dark:text-white">
-                    {(parseInt(ebmMl, 10) || 0) + (parseInt(formulaMl, 10) || 0)} mL
+                    {formatMl((parseMl(ebmMl) ?? 0) + (parseMl(formulaMl) ?? 0))} mL
                   </strong>
                   {routineInsights.recommendedFeedMl !== null && (
                     <span>

@@ -125,7 +125,12 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
               onUserChange?.();
               onChange(e.target.value);
             }}
-            onBlur={() => setTyping(false)}
+            onBlur={() => {
+              setTyping(false);
+              // Keep typed values to the field's decimals (feed mL: one decimal, 92.46 -> 92.5).
+              const n = parseFloat(value);
+              if (Number.isFinite(n) && n !== round(n)) onChange(String(round(n)));
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();

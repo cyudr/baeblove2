@@ -28,6 +28,7 @@ import {
   computeWeightVelocity,
   DEFAULT_GROWTH_FORMULA_CONFIG,
 } from './growthSmoothing';
+import { roundMl } from './mlAmount';
 
 export type {
   DailySpanOption,
@@ -1079,7 +1080,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
     const ebmMl = Math.max(0, r.emb_mL ?? 0);
     const formulaMl = Math.max(0, r.formula_mL ?? 0);
     const durationMin = Math.max(0, r.feed_duration_min ?? 0);
-    const totalMl = ebmMl + formulaMl;
+    const totalMl = roundMl(ebmMl + formulaMl);
     if (totalMl <= 0 && durationMin <= 0) continue;
 
     const ts = parseRoutineRecordLocalTimestamp(r);
@@ -1135,7 +1136,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
         time,
         ebmMl: ev.ebmMl,
         formulaMl: ev.formulaMl,
-        totalMl: ev.ebmMl + ev.formulaMl,
+        totalMl: roundMl(ev.ebmMl + ev.formulaMl),
         durationMin: ev.durationMin,
         recordCount: 1,
         hasBreastfeed: ev.ebmMl + ev.formulaMl <= 0 && ev.durationMin > 0,
@@ -1144,9 +1145,9 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
       });
     } else {
       const current = sessions[sessions.length - 1];
-      current.ebmMl += ev.ebmMl;
-      current.formulaMl += ev.formulaMl;
-      current.totalMl += ev.ebmMl + ev.formulaMl;
+      current.ebmMl = roundMl(current.ebmMl + ev.ebmMl);
+      current.formulaMl = roundMl(current.formulaMl + ev.formulaMl);
+      current.totalMl = roundMl(current.totalMl + ev.ebmMl + ev.formulaMl);
       current.durationMin += ev.durationMin;
       current.recordCount += 1;
       if (ev.ebmMl + ev.formulaMl <= 0 && ev.durationMin > 0) current.hasBreastfeed = true;
@@ -1259,9 +1260,9 @@ export function buildDailyRoutineBucketMap(records: RoutineRecord[]): Map<string
   for (const session of feedSessions) {
     const bucket = bucketMap.get(session.dateKey) ?? emptyBucket(session.dateKey);
 
-    bucket.ebmMl += session.ebmMl;
-    bucket.formulaMl += session.formulaMl;
-    bucket.totalMl += session.totalMl;
+    bucket.ebmMl = roundMl(bucket.ebmMl + session.ebmMl);
+    bucket.formulaMl = roundMl(bucket.formulaMl + session.formulaMl);
+    bucket.totalMl = roundMl(bucket.totalMl + session.totalMl);
     bucket.feedCount += 1;
 
     if (session.totalMl <= 0 && session.durationMin > 0) {

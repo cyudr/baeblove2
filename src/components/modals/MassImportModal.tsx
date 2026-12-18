@@ -51,6 +51,7 @@ import {
   getLocalNowTimeStr as getCurrentTimeStr,
 } from '../../utils/ageCalculator';
 import { siteAuthHeaders } from '../../lib/siteAuthHeaders';
+import { parseMl } from '../../utils/mlAmount';
 
 export type MassImportTable = 'auto' | 'routine' | 'growth';
 type ImportSourceMode = 'tabular' | 'camera' | 'photo' | 'file';
@@ -473,8 +474,8 @@ function findRoutineDuplicateMatch(
     row.remark.trim() !== '';
   if (!hasAnyMetric) return null;
 
-  const rowEbm = row.ebmMl.trim() !== '' ? parseInt(row.ebmMl, 10) : null;
-  const rowFormula = row.formulaMl.trim() !== '' ? parseInt(row.formulaMl, 10) : null;
+  const rowEbm = parseMl(row.ebmMl);
+  const rowFormula = parseMl(row.formulaMl);
   const rowDur = row.feedDurationMin.trim() !== '' ? parseInt(row.feedDurationMin, 10) : null;
   const rowDiaper = row.diaper.trim().toLowerCase();
   const rowStool = normalizeStoolValue(row.stool).toLowerCase();
@@ -542,8 +543,8 @@ function findRoutineDuplicateMatch(
     const otherStool = normalizeStoolValue(other.stool).toLowerCase();
     const otherLoad: number | null =
       otherDiaper || otherStool || otherLoadChanged ? otherLoadCount : null;
-    const otherEbm = other.ebmMl.trim() !== '' ? parseInt(other.ebmMl, 10) : null;
-    const otherFormula = other.formulaMl.trim() !== '' ? parseInt(other.formulaMl, 10) : null;
+    const otherEbm = parseMl(other.ebmMl);
+    const otherFormula = parseMl(other.formulaMl);
     const otherDur = other.feedDurationMin.trim() !== '' ? parseInt(other.feedDurationMin, 10) : null;
     const otherRemark = other.remark.trim().toLowerCase();
 
@@ -1781,8 +1782,8 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
             .filter((r) => r.selected)
             .map((r) => {
               const parsedDuration = parseSafeInt(r.feedDurationMin);
-              const parsedEbm = parseSafeInt(r.ebmMl);
-              const parsedFormula = parseSafeInt(r.formulaMl);
+              const parsedEbm = parseMl(r.ebmMl);
+              const parsedFormula = parseMl(r.formulaMl);
               const cleanMethod = r.methodTouched
                 ? normalizeFeedingMethod(r.feedingMethod) || null
                 : detectDefaultFeedingMethod({

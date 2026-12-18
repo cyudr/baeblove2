@@ -70,6 +70,7 @@ import type {
 } from '../../types';
 import { formatPercentile } from '../../utils/formatNumber';
 import { withDeleteConfirm } from '../../lib/deleteConfirm';
+import { roundMl } from '../../utils/mlAmount';
 
 type HistorySubTab = 'all' | 'routine' | 'growth' | 'clinical' | 'fetal-history' | RecordKindChip;
 
@@ -653,7 +654,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
             </thead>
             <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
               {visibleRows.map((row) => {
-                const totalVol = (row.emb_mL ?? 0) + (row.formula_mL ?? 0);
+                const totalVol = roundMl((row.emb_mL ?? 0) + (row.formula_mL ?? 0));
                 const methodLabel = formatFeedingMethodLabel(row.feeding_method);
                 const deleteKey = `routine-${row.id}`;
                 const isDup = isDuplicateScanOpen && duplicateRowKeys.has(deleteKey);

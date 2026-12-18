@@ -15,6 +15,7 @@ import { parseCalendarDateUTC } from '../../utils/ageCalculator';
 import { computeNiceAxisScale, formatCompactNumber } from '../../utils/chartZoom';
 import { useApp } from '../../context/AppContext';
 import { getFigureZoomScale, useChartContainerWidth } from '../../hooks/useChartContainerWidth';
+import { formatMl, roundMl } from '../../utils/mlAmount';
 
 const DAILY_SPANS = APP_CONFIG.charts.routineSpans.daily;
 const WEEKLY_SPANS = APP_CONFIG.charts.routineSpans.weekly;
@@ -221,15 +222,15 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
       }
     }
 
-    const totalMl = pumpMl + handMl;
+    const totalMl = roundMl(pumpMl + handMl);
     const avgPerExpressionMl = expressionCount > 0 ? Math.round(totalMl / expressionCount) : 0;
     const avgLatchMin = latchCount > 0 ? Math.round(latchMin / latchCount) : 0;
     const avgExpressionMin = expressionCount > 0 ? Math.round(expressionMin / expressionCount) : 0;
 
     return {
       totalMl,
-      pumpMl,
-      handMl,
+      pumpMl: roundMl(pumpMl),
+      handMl: roundMl(handMl),
       leftMl: Math.round(leftMl),
       rightMl: Math.round(rightMl),
       expressionCount,
@@ -914,13 +915,13 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
                       </span>
                       <div className="flex items-center gap-3 font-mono shrink-0">
                         <span className="font-bold text-stone-900 dark:text-white">
-                          Total {activeVolBucket.totalMl} mL
+                          Total {formatMl(activeVolBucket.totalMl)} mL
                         </span>
                         <span className="text-emerald-700 dark:text-emerald-300">
-                          Pump {activeVolBucket.pumpMl} mL
+                          Pump {formatMl(activeVolBucket.pumpMl)} mL
                         </span>
                         <span className="text-sky-700 dark:text-sky-300">
-                          Hand {activeVolBucket.handMl} mL
+                          Hand {formatMl(activeVolBucket.handMl)} mL
                         </span>
                         <span className="text-stone-500 dark:text-stone-400">
                           {activeVolBucket.expressionSessions} session

@@ -8,6 +8,7 @@ import type {
   MilkStashMovement,
   NewRoutineRecordInput,
 } from '../../../types';
+import { roundMl } from '../../../utils/mlAmount';
 
 /**
  * Batch actions for the milk stash: several bags ticked in select mode get one action
@@ -111,7 +112,7 @@ export const StashBatchBar: React.FC<StashBatchBarProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [batches]);
 
-  const totalMl = selected.reduce((sum, i) => sum + (i.remainingVolumeMl || 0), 0);
+  const totalMl = selected.reduce((sum, i) => roundMl(sum + (i.remainingVolumeMl || 0)), 0);
   const count = selected.length;
   const stamp = () => `${date || todayDate()}T${time || nowTime()}`;
   const who = () => loggedBy.trim() || defaultLoggedBy;
