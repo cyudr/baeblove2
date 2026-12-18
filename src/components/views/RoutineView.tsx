@@ -532,13 +532,14 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
   const routineInsights = useMemo(
     () =>
+      // All records, whatever the caregiver filter: the filter changes the lists, never the suggestion.
       interpretRoutineTable(
-        feedCalcRecords,
+        allFeedCalcRecords,
         currentWeightKg,
         milkFormulaConfig,
         activeProfile?.type === 'baby' ? activeProfile.dateOfEvent : null
       ),
-    [feedCalcRecords, currentWeightKg, milkFormulaConfig, activeProfile]
+    [allFeedCalcRecords, currentWeightKg, milkFormulaConfig, activeProfile]
   );
 
   const nextFeedRecommendation = useMemo(
@@ -569,6 +570,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
   // The next feed's own amount (adjusts to what is left today and the last feed), else the usual amount.
   const nextFeedAmountMl = nextFeedRecommendation?.recommendedMl ?? routineInsights.recommendedFeedMl;
+  // The suggested amount as a quick chip in the feed form (new feeds only).
+  const suggestedChipMl = editingRoutineId === null && nextFeedAmountMl !== null && nextFeedAmountMl > 0 ? nextFeedAmountMl : null;
 
   const lastDiaperSummary = useMemo(
     () => computeLastDiaperSummary(profileRoutineRecords, new Date(nowTick)),
@@ -1179,8 +1182,10 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   // Logging paused for a while: an old "due" time would mislead, so the card says when the last feed was.
   const nextFeedStale = isNextDueStale(nextFeedRecommendation?.recommendedTimestampMs, nowTick);
 
+  // A feed is being timed: the card says so instead of "due now".
+  const feedingNow = !mealsOnlyStage && feedTimer.active;
   const nextFeedCountdown = (() => {
-    if (!nextFeedRecommendation || nextFeedStale) return null;
+    if (!nextFeedRecommendation || nextFeedStale || feedingNow) return null;
     if (nextFeedRecommendation.isDue) return 'due now';
     const target = parseLocalDateTime(
       nextFeedRecommendation.recommendedDate,
@@ -1290,15 +1295,22 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               <div className="min-w-0 flex-1">
                 <div
                   className={`flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-wide ${
-                    nextFeedRecommendation?.isDue && !nextFeedStale
+                    nextFeedRecommendation?.isDue && !nextFeedStale && !feedingNow
                       ? 'text-amber-700 dark:text-amber-300'
                       : 'text-sky-700 dark:text-sky-300'
                   }`}
                 >
                   <Clock className="w-3.5 h-3.5 shrink-0" />
-                  Next feed
+                  {feedingNow ? 'Feed in progress' : 'Next feed'}
                 </div>
-                {nextFeedRecommendation && nextFeedStale ? (
+                {feedingNow ? (
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="text-3xl font-black text-sky-900 dark:text-sky-200">Feeding now</span>
+                    <span className="text-xs font-mono text-stone-500 dark:text-stone-400">
+                      ({Math.floor(feedTimer.elapsedMs / 60_000)} min{feedTimer.running ? '' : ', paused'})
+                    </span>
+                  </div>
+                ) : nextFeedRecommendation && nextFeedStale ? (
                   <div className="text-sm font-bold text-stone-800 dark:text-stone-100 mt-0.5">
                     {nothingSinceLabel('feed', nextFeedRecommendation.lastFeedDate, nextFeedRecommendation.lastFeedTime)}.
                     <span className="block text-xs font-normal text-stone-500 dark:text-stone-400">
@@ -1347,7 +1359,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   )}
                 </div>
               </div>
-              {nextFeedRecommendation && !nextFeedStale && (
+              {nextFeedRecommendation && !nextFeedStale && !feedingNow && (
                 <button
                   type="button"
                   onClick={handleAddNextFeedAlarm}
@@ -1682,7 +1694,12 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     labelClassName={f.text}
                     accentClassName={f.accent}
                     emptyIsZero
-                    suggestions={quickFeedMl[f.key]}
+                    suggestions={
+                      suggestedChipMl !== null && !quickFeedMl[f.key].includes(suggestedChipMl)
+                        ? [suggestedChipMl, ...quickFeedMl[f.key]]
+                        : quickFeedMl[f.key]
+                    }
+                    highlight={suggestedChipMl}
                   />
                 ))}
                 {editingRoutineId === null && stashCountsLine !== '' && (
