@@ -331,3 +331,44 @@ describe('recent stool brings the next feed earlier', () => {
     expect(withStool.recommendedTimestampMs).toBeLessThan(base.recommendedTimestampMs);
   });
 });
+
+describe('review fixes (Dec 18)', () => {
+  const ctx = { dailyTargetMl: 800, ageDays: 70, perFeedMinMl: 70, perFeedMaxMl: 140 };
+  it('keeps the next feed within 20% of the usual feed on a short day', () => {
+    const recs = [...steadyHistory(), ...['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00'].map((t) => feed(day, t, 60))];
+    const r = computeNextFeedRecommendation(recs, 100, 8, at('18:10'), ctx)!;
+    expect(r.recommendedMl).toBeLessThanOrEqual(120);
+    expect(r.gapAdjustmentMin).toBeLessThan(0);
+  });
+  it('keeps the next feed within 20% of the usual feed on a long day', () => {
+    const recs = [...steadyHistory(), ...['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00'].map((t) => feed(day, t, 140))];
+    const r = computeNextFeedRecommendation(recs, 100, 8, at('18:10'), ctx)!;
+    expect(r.recommendedMl).toBeGreaterThanOrEqual(80);
+  });
+  it('ignores a stool logged on the feed record itself', () => {
+    const recs = [...steadyHistory(), ...['00:00', '03:00', '06:00'].map((t) => feed(day, t, 100)), { ...feed(day, '09:00', 100), diaper: 'Dirty', 'diaper load': 2, stool: 'Y' }];
+    const r = computeNextFeedRecommendation(recs, 100, 8, at('09:10'), ctx)!;
+    expect(r.output.stoolPullMin).toBe(0);
+  });
+  it('ignores a stool logged before the timed feed ended', () => {
+    const recs = [...steadyHistory(), ...['00:00', '03:00', '06:00'].map((t) => feed(day, t, 100)), feed(day, '09:00', 100, 25), { ...feed(day, '09:15', 0), emb_mL: null, diaper: 'Dirty', 'diaper load': 2, stool: 'Y' }];
+    const r = computeNextFeedRecommendation(recs, 100, 8, at('09:30'), ctx)!;
+    expect(r.output.stoolPullMin).toBe(0);
+  });
+});
+
+describe('learns the shape of the day', () => {
+  const times = ['04:00', '07:00', '10:00', '13:00', '16:00', '19:00', '23:00'];
+  const hist = ['2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07', '2026-03-08', '2026-03-09'].flatMap((d) => times.map((t) => feed(d, t, 100)));
+  const ctx = { dailyTargetMl: 700, ageDays: 90, perFeedMinMl: 70, perFeedMaxMl: 140 };
+  it('keeps the long gap after the late night feed', () => {
+    const recs = [...hist, ...times.map((t) => feed(day, t, 100))];
+    const r = computeNextFeedRecommendation(recs, 100, 7, new Date(`${day}T23:10:00`), ctx)!;
+    expect(r.intervalMin).toBeGreaterThanOrEqual(270);
+  });
+  it('keeps daytime gaps short', () => {
+    const recs = [...hist, ...['04:00', '07:00', '10:00'].map((t) => feed(day, t, 100))];
+    const r = computeNextFeedRecommendation(recs, 100, 7, at('10:10'), ctx)!;
+    expect(r.intervalMin).toBeLessThanOrEqual(200);
+  });
+});

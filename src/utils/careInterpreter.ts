@@ -2080,7 +2080,8 @@ export function computeOutputSignal(
   records: RoutineRecord[],
   nowMs: number,
   ageDays?: number | null,
-  lastFeedMs?: number | null
+  lastFeedMs?: number | null,
+  lastFeedDurationMin?: number | null
 ): OutputSignal {
   const cfg = APP_CONFIG.feeding.outputSignal;
   const benchmark = APP_CONFIG.diaper.dailyWetHydrationBenchmark;
@@ -2100,10 +2101,14 @@ export function computeOutputSignal(
     if (kind && kind !== 'other' && ts <= nowMs - cfg.coveredHours * 3_600_000) covered = true;
     const isStool = kind === 'dirty' || kind === 'mixed' || hasStool;
     if (isStool && (lastStoolMs === null || ts > lastStoolMs)) lastStoolMs = ts;
+    // A stool during the feed is normal: only a stool logged on its own record after the feed
+    // ended (start + duration) counts.
+    const isFeedRecord = (r.emb_mL ?? 0) > 0 || (r.formula_mL ?? 0) > 0 || (r.feed_duration_min ?? 0) > 0;
     if (
       isStool &&
+      !isFeedRecord &&
       typeof lastFeedMs === 'number' &&
-      ts >= lastFeedMs &&
+      ts > lastFeedMs + Math.max(0, lastFeedDurationMin ?? 0) * 60_000 &&
       (recentStoolMs === null || ts > recentStoolMs)
     ) {
       recentStoolMs = ts;
@@ -2173,6 +2178,9 @@ export function blendFeedAmount(i: FeedAmountInputs): number {
   if (i.previousDayDiffMl !== null && i.feedsPerDay > 0) amount -= (cfg.yesterdayCarry * i.previousDayDiffMl) / i.feedsPerDay;
   if (i.lastFeedMl !== null) amount += cfg.lastFeedWeight * (i.usualMl - i.lastFeedMl);
   if (i.outputBoostPct && i.outputBoostPct > 0) amount *= 1 + i.outputBoostPct;
+  // The same shortfall shows in today's pace, the last 24 hours and yesterday: keep the feed near
+  // the usual amount and let the timing do the catching up.
+  amount = Math.min(i.usualMl * (1 + cfg.maxChangePct), Math.max(i.usualMl * (1 - cfg.maxChangePct), amount));
   const lo = i.minMl ?? i.usualMl * 0.75;
   const hi = i.maxMl ?? i.usualMl * 1.25;
   amount = Math.min(Math.max(lo, hi), Math.max(Math.min(lo, hi), amount));
@@ -2255,9 +2263,24 @@ export function computeNextFeedRecommendation(
   let sampleCount: number;
   let rhythmSource: NextFeedRecommendation['rhythmSource'];
 
+  // Weighted median: recent gaps count more (half weight every recencyHalfLifeDays).
+  const recencyWeight = (endMs: number) =>
+    Math.pow(0.5, Math.max(0, latestSessionMs - endMs) / (predCfg.recencyHalfLifeDays * APP_CONFIG.calendar.msPerDay));
+  const weightedMedian = (pool: Array<{ diffMin: number; endMs: number }>) => {
+    const sorted = pool.map((iv) => ({ v: iv.diffMin, w: recencyWeight(iv.endMs) })).sort((a, b) => a.v - b.v);
+    const total = sorted.reduce((sum, x) => sum + x.w, 0);
+    let acc = 0;
+    for (const x of sorted) {
+      acc += x.w;
+      if (acc >= total / 2) return x.v;
+    }
+    return sorted[sorted.length - 1].v;
+  };
+  // How this time of day compares with the baby's usual gap (1 = same; above 1 = longer, as at night).
+  let dayShapeRatio = 1;
+
   if (activePool.length > 0) {
-    const allSorted = activePool.map((iv) => iv.diffMin).sort((a, b) => a - b);
-    const overallMedian = interpolateQuantile(allSorted, 0.5);
+    const overallMedian = weightedMedian(activePool);
 
     const lastHour = latestSessionDate.getHours() + latestSessionDate.getMinutes() / 60;
     const sameWindow = activePool.filter(
@@ -2265,8 +2288,8 @@ export function computeNextFeedRecommendation(
     );
 
     if (sameWindow.length >= predCfg.minTimeOfDaySamples) {
-      const todSorted = sameWindow.map((iv) => iv.diffMin).sort((a, b) => a - b);
-      const todMedian = interpolateQuantile(todSorted, 0.5);
+      const todMedian = weightedMedian(sameWindow);
+      if (predCfg.keepDayShape && overallMedian > 0) dayShapeRatio = Math.min(2.5, Math.max(0.4, todMedian / overallMedian));
       rawRhythmMin =
         todMedian * predCfg.timeOfDayMedianWeight +
         overallMedian * (1 - predCfg.timeOfDayMedianWeight);
@@ -2293,7 +2316,9 @@ export function computeNextFeedRecommendation(
       : activePool.length > 0
         ? predCfg.rhythmWeightLowSamples
         : 0;
-  const rawBaselineMin = rhythmWeight * rawRhythmMin + (1 - rhythmWeight) * rawCadenceMin;
+  // The setting's even gap, stretched to this time of day's shape (long night gaps stay long).
+  const shapedCadenceMin = Math.max(MIN_INTERVAL_MIN, Math.min(MAX_INTERVAL_MIN, rawCadenceMin * dayShapeRatio));
+  const rawBaselineMin = rhythmWeight * rawRhythmMin + (1 - rhythmWeight) * shapedCadenceMin;
   const baselineIntervalMin = Math.max(MIN_INTERVAL_MIN, Math.round(rawBaselineMin / 5) * 5);
 
   const todayStr = formatLocalDateYMD(now);
@@ -2368,7 +2393,7 @@ export function computeNextFeedRecommendation(
 
   // Diaper output: few wet diapers (or, in the first weeks, no stool for a day) brings the
   // next feed a little earlier, except at night.
-  const output = computeOutputSignal(records, now.getTime(), targetGapContext?.ageDays ?? null, latestSessionMs);
+  const output = computeOutputSignal(records, now.getTime(), targetGapContext?.ageDays ?? null, latestSessionMs, latestSession.durationMin);
   const nightNow = isNightHour(latestSessionDate.getHours()) || isNightHour(baselineNextHour);
   const outputAdjMin =
     (output.earlierMin > 0 && !nightNow ? -output.earlierMin : 0) -
