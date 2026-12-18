@@ -1,8 +1,8 @@
 import { SUB_TAB_TRACK, subTabButton } from '../common/subTabStyles';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FeedPartSwitch } from '../common/FeedPartSwitch';
-import { RangeToggle, RhythmDatePicker, RhythmRangeContext, useRhythmDate } from '../views/routine/RhythmViews';
-import { stripDays, useLiveWidth, useTrendStrip } from '../../hooks/useTrendStrip';
+import { RangeToggle, RhythmDatePicker, RhythmRangeContext, useRhythmDate, useRhythmZoom, zoomedInView } from '../views/routine/RhythmViews';
+import { stripDays, useLiveWidth, usePinchZoom, useTrendStrip } from '../../hooks/useTrendStrip';
 import { useHistoryNeed } from '../../hooks/useHistoryNeed';
 import { chartRangeStart } from '../../lib/historyWindow';
 import type { FeedPart } from '../../lib/feedingStage';
@@ -781,6 +781,8 @@ const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
           const cx = padLeft + idx * colStep + colStep / 2;
           const stats = getStats(period);
           const isHovered = activeKey === period.key;
+          // This week or month is marked like today (owner, Dec 18 2026).
+          const isCurrent = isCurrentPeriodKey(period.key);
 
           return (
             <g
@@ -805,7 +807,7 @@ const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
                 width={Math.max(0, colStep - 4)}
                 height={plotHeight + 8}
                 rx={6}
-                className={isHovered ? hoverFillClass : 'fill-transparent'}
+                className={isHovered ? hoverFillClass : isCurrent ? 'fill-emerald-500/10 dark:fill-emerald-400/12' : 'fill-transparent'}
               />
 
               {stats ? (
@@ -893,7 +895,7 @@ const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
               )}
 
               {/* X-axis period date label + week/month number below */}
-              {((periods.length - 1 - idx) % labelStride === 0 || isHovered) && (
+              {((periods.length - 1 - idx) % labelStride === 0 || isHovered || isCurrent) && (
                 <>
                   <text
                     x={cx}
@@ -902,7 +904,9 @@ const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
                     className={`text-[0.5625rem] font-mono ${
                       isHovered
                         ? 'fill-stone-900 dark:fill-white font-bold'
-                        : 'fill-stone-400 dark:fill-stone-500'
+                        : isCurrent
+                          ? 'fill-emerald-700 dark:fill-emerald-400 font-bold'
+                          : 'fill-stone-400 dark:fill-stone-500'
                     }`}
                   >
                     {period.label}
@@ -1040,8 +1044,11 @@ interface RoutineStripSpec {
   granularity: RoutineChartGranularity;
   /** Period keys, oldest first: YYYY-MM-DD (day, or a week's Monday) or YYYY-MM (month). */
   keys: string[];
-  /** How many periods fit in one width. */
+  /** How many periods fit in one width (whole, for the summaries) and exactly, after a pinch. */
   inView: number;
+  inViewExact: number;
+  /** Pinch by `factor` (above 1 = zoom in); undefined when the card offers no zoom. */
+  onPinch?: (factor: number) => void;
   /** Key of the period at the right edge, and how scrolling sets it. */
   endKey: string;
   setEndKey: (key: string) => void;
@@ -1056,6 +1063,11 @@ const mondayOf = (ymd: string) => {
   const day = d.getDay();
   d.setDate(d.getDate() + (day === 0 ? -6 : 1 - day));
   return formatLocalYMD(d);
+};
+/** True for the week (its Monday, YYYY-MM-DD) or month (YYYY-MM) that holds today. */
+const isCurrentPeriodKey = (key: string) => {
+  const today = formatLocalYMD(new Date());
+  return key.length === 7 ? key === today.slice(0, 7) : key === mondayOf(today);
 };
 const lastDayOfMonth = (ym: string) => {
   const [y, m] = ym.split('-').map(Number);
@@ -1106,6 +1118,7 @@ function useRoutineStripSpec(
     }
     return out.reverse();
   }, [birthDate, firstLogged, today, span, granularity, cfg.minDays, cfg.maxDays, cfg.maxWeeks, cfg.maxMonths]);
+  const zoom = useRhythmZoom();
   if (!rhythm) return null;
   const [date, setDate] = rhythm;
   const endKey = granularity === 'daily' ? date : granularity === 'weekly' ? mondayOf(date) : date.slice(0, 7);
@@ -1113,13 +1126,23 @@ function useRoutineStripSpec(
     const d = granularity === 'daily' ? key : granularity === 'weekly' ? shiftLocalYMD(key, 6) : lastDayOfMonth(key);
     setDate(d > today ? today : d);
   };
-  const inView = span === 'all' ? keys.length : Math.max(1, span);
+  // Pinch zoom (owner, Dec 18 2026) from what the span pill sets: at least 3 days or 2 weeks or
+  // months in one width, at most everything.
+  const zoomed = zoomedInView(
+    span === 'all' ? keys.length : Math.max(1, span),
+    zoom?.[0] ?? 1,
+    granularity === 'daily' ? 3 : 2,
+    keys.length
+  );
+  const inView = Math.max(1, Math.round(zoomed.exact));
   const found = keys.indexOf(endKey);
   const endIdx = found >= 0 ? found : endKey > keys[keys.length - 1] ? keys.length - 1 : 0;
   return {
     granularity,
     keys,
     inView,
+    inViewExact: zoomed.exact,
+    onPinch: zoom ? (f: number) => zoom[1](zoomed.zoomFor(f)) : undefined,
     endKey,
     setEndKey,
     windowFrom: Math.max(0, endIdx - inView + 1),
@@ -1139,7 +1162,7 @@ function useStripScroll(
 ) {
   // Measured here, not by the chart: the scroller is a new element after Daily / Weekly switches.
   const containerW = Math.max(0, useLiveWidth(scrollRef) - padX);
-  const colW = spec ? Math.max(1, containerW) / spec.inView : 1;
+  const colW = spec ? Math.max(1, containerW) / spec.inViewExact : 1;
   const cfg = APP_CONFIG.charts.trendStrip;
   const scroll = useTrendStrip({
     keys: spec?.keys ?? [],
@@ -1150,6 +1173,7 @@ function useStripScroll(
     enabled: Boolean(spec) && containerW > 0,
     ref: scrollRef,
   });
+  usePinchZoom(scrollRef, (f) => spec?.onPinch?.(f), Boolean(spec?.onPinch));
   if (!spec) return null;
   return { ...spec, colW, handlers: scroll.handlers, dragged: scroll.dragged };
 }
@@ -1681,7 +1705,9 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                 bucket.totalMl
               );
 
-              const dayLabel = formatChartDay(bucket.date);
+              // Today is marked in every Rhythms chart (owner, Dec 18 2026).
+              const isToday = bucket.date === formatLocalYMD(new Date());
+              const dayLabel = isToday ? 'Today' : formatChartDay(bucket.date);
               const dayBadge = getDayIndexLabel(bucket.date, birthDate);
               const dayTarget = dailyTargets[idx];
               const isFocusDay = Boolean(focusDate && bucket.date === focusDate);
@@ -1707,7 +1733,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
               const colPx = strip ? strip.colW : effectiveRowW / Math.max(1, dailySeries.length);
               const labelStride = Math.max(1, Math.ceil(routineChartCfg.dailyBarMinLabelPx / Math.max(1, colPx)));
               const showXLabel =
-                (dailySeries.length - 1 - idx) % labelStride === 0 || isSelected;
+                (dailySeries.length - 1 - idx) % labelStride === 0 || isSelected || isToday;
               const showTopValue = colPx >= 26 || isSelected;
               const tooltipRec = dayTarget
                 ? ` · Recommended ${dayTarget.targetMl} mL${
@@ -1741,7 +1767,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                     handleToggleSelectKey(bucket.date);
                   }}
                   className={`relative z-10 flex-1 ${strip ? 'min-w-0' : 'min-w-[2.5rem]'} flex flex-col items-center rounded-lg px-0.5 transition-colors cursor-pointer ${
-                    isSelected ? 'bg-emerald-50/70 dark:bg-emerald-950/30' : ''
+                    isSelected ? 'bg-emerald-50/70 dark:bg-emerald-950/30' : isToday ? 'bg-emerald-500/10 dark:bg-emerald-400/10' : ''
                   }`}
                 >
                   <span className="text-[0.5312rem] font-mono tabular-nums font-semibold text-stone-500 dark:text-stone-400 leading-none h-3 mb-1 flex items-end whitespace-nowrap">
@@ -1816,7 +1842,9 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                           className={`text-[0.5625rem] font-mono tabular-nums whitespace-nowrap ${
                             isSelected
                               ? 'text-stone-900 dark:text-white font-bold'
-                              : 'text-stone-500 dark:text-stone-400'
+                              : isToday
+                                ? 'text-emerald-700 dark:text-emerald-400 font-bold'
+                                : 'text-stone-500 dark:text-stone-400'
                           }`}
                         >
                           {dayLabel}
@@ -2243,7 +2271,9 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
               const wetHeight = Math.round((bucket.wetDiapers / dailyAxisMax) * 100);
               const otherDiapers = Math.max(0, bucket.totalDiapers - bucket.wetDiapers - stoolTotal);
               const otherHeight = Math.round((otherDiapers / dailyAxisMax) * 100);
-              const dayLabel = formatChartDay(bucket.date);
+              // Today is marked in every Rhythms chart (owner, Dec 18 2026).
+              const isToday = bucket.date === formatLocalYMD(new Date());
+              const dayLabel = isToday ? 'Today' : formatChartDay(bucket.date);
               const dayBadge = getDayIndexLabel(bucket.date, birthDate);
               const isSelected = activeKey === bucket.date;
               const effectiveWet = bucket.wetDiapers + bucket.mixedDiapers;
@@ -2254,7 +2284,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
               const colPx = strip ? strip.colW : effectiveRowW / Math.max(1, dailySeries.length);
               const labelStride = Math.max(1, Math.ceil(routineChartCfg.dailyBarMinLabelPx / Math.max(1, colPx)));
               const showXLabel =
-                (dailySeries.length - 1 - idx) % labelStride === 0 || isSelected;
+                (dailySeries.length - 1 - idx) % labelStride === 0 || isSelected || isToday;
               const showTopValue = colPx >= 22 || isSelected;
               return (
                 <div
@@ -2271,7 +2301,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
                     handleToggleSelectKey(bucket.date);
                   }}
                   className={`relative z-10 flex-1 ${strip ? 'min-w-0' : 'min-w-[2.375rem]'} flex flex-col items-center rounded-lg px-0.5 transition-colors cursor-pointer ${
-                    isSelected ? 'bg-sky-50/70 dark:bg-sky-950/30' : ''
+                    isSelected ? 'bg-sky-50/70 dark:bg-sky-950/30' : isToday ? 'bg-emerald-500/10 dark:bg-emerald-400/10' : ''
                   }`}
                 >
                   <span
@@ -2318,7 +2348,9 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
                           className={`text-[0.5625rem] font-mono tabular-nums whitespace-nowrap ${
                             isSelected
                               ? 'text-stone-900 dark:text-white font-bold'
-                              : 'text-stone-500 dark:text-stone-400'
+                              : isToday
+                                ? 'text-emerald-700 dark:text-emerald-400 font-bold'
+                                : 'text-stone-500 dark:text-stone-400'
                           }`}
                         >
                           {dayLabel}
@@ -2995,7 +3027,9 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
               {dailySeries.map((bucket, idx) => {
                 const cx = padLeft + idx * colStep + colStep / 2;
                 const isSelected = activeKey === bucket.date;
-                const dayLabel = formatChartDay(bucket.date);
+                // Today is marked in every Rhythms chart (owner, Dec 18 2026).
+              const isToday = bucket.date === formatLocalYMD(new Date());
+              const dayLabel = isToday ? 'Today' : formatChartDay(bucket.date);
                 const dayBadge = getDayIndexLabel(bucket.date, birthDate);
                 const feedX = cx - dailyOffset;
                 const diaperX = cx + dailyOffset;
@@ -3025,7 +3059,9 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                       className={
                         isSelected
                           ? 'fill-stone-900/5 dark:fill-white/8'
-                          : 'fill-transparent'
+                          : isToday
+                            ? 'fill-emerald-500/10 dark:fill-emerald-400/12'
+                            : 'fill-transparent'
                       }
                     />
 
@@ -3058,7 +3094,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                       )}
 
                     {/* X-axis date + day index badge (auto-thinned to fit viewing width) */}
-                    {((dailySeries.length - 1 - idx) % xLabelStride === 0 || isSelected) && (
+                    {((dailySeries.length - 1 - idx) % xLabelStride === 0 || isSelected || isToday) && (
                       <>
                         <text
                           x={cx}
@@ -3067,7 +3103,9 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                           className={`text-[0.5625rem] font-mono ${
                             isSelected
                               ? 'fill-stone-900 dark:fill-white font-bold'
-                              : 'fill-stone-400 dark:fill-stone-500'
+                              : isToday
+                                ? 'fill-emerald-700 dark:fill-emerald-400 font-bold'
+                                : 'fill-stone-400 dark:fill-stone-500'
                           }`}
                         >
                           {dayLabel}
@@ -3147,6 +3185,8 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
             periodBuckets.map((period, idx) => {
               const cx = padLeft + idx * colStep + colStep / 2;
               const isSelected = activeKey === period.key;
+              // This week or month is marked like today (owner, Dec 18 2026).
+              const isCurrent = isCurrentPeriodKey(period.key);
               const subBadge =
                 granularity === 'weekly'
                   ? getWeekIndexLabel(period.key, birthDate)?.short
@@ -3182,7 +3222,9 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                     className={
                       isSelected
                         ? 'fill-stone-900/5 dark:fill-white/8'
-                        : 'fill-transparent'
+                        : isCurrent
+                          ? 'fill-emerald-500/10 dark:fill-emerald-400/12'
+                          : 'fill-transparent'
                     }
                   />
 
@@ -3226,7 +3268,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                     />
                   )}
 
-                  {((periodBuckets.length - 1 - idx) % xLabelStride === 0 || isSelected) && (
+                  {((periodBuckets.length - 1 - idx) % xLabelStride === 0 || isSelected || isCurrent) && (
                     <>
                       <text
                         x={cx}
@@ -3235,7 +3277,9 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                         className={`text-[0.5625rem] font-mono ${
                           isSelected
                             ? 'fill-stone-900 dark:fill-white font-bold'
-                            : 'fill-stone-400 dark:fill-stone-500'
+                            : isCurrent
+                              ? 'fill-emerald-700 dark:fill-emerald-400 font-bold'
+                              : 'fill-stone-400 dark:fill-stone-500'
                         }`}
                       >
                         {period.label}
@@ -4298,7 +4342,21 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
         )
       : null
   );
-  const rhythmRange = { days: sharedDays, setDays: setSharedDays, date: rhythmDate, setDate: setRhythmDate, min: birthDate };
+  // Pinch zoom per chart (owner, Dec 18 2026); a span pill, another child or another window starts it afresh.
+  const [rhythmZooms, setRhythmZooms] = useState<Record<string, number>>({});
+  const zoomKey = trendTab === 'day' ? 'day' : `${trendTab}:${trendControls.granularity}`;
+  useEffect(() => {
+    setRhythmZooms({});
+  }, [profile?.id, trendControls.granularity, trendControls.dailySpan, trendControls.weeklySpan, trendControls.monthlySpan]);
+  const rhythmRange = {
+    days: sharedDays,
+    setDays: setSharedDays,
+    date: rhythmDate,
+    setDate: setRhythmDate,
+    min: birthDate,
+    zoom: rhythmZooms[zoomKey] ?? 1,
+    setZoom: (z: number) => setRhythmZooms((prev) => ({ ...prev, [zoomKey]: z })),
+  };
 
   const resolvedNextFeed = useMemo(() => {
     if (nextFeedRecommendation !== undefined) return nextFeedRecommendation;

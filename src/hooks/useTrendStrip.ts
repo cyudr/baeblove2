@@ -195,3 +195,82 @@ export function useLiveWidth(ref: React.MutableRefObject<HTMLElement | null>): n
   useEffect(() => () => observed.current?.ro?.disconnect(), []);
   return width;
 }
+
+/**
+ * Sideways zoom on a Rhythms strip (owner, Dec 18 2026): two-finger pinch on a phone, or a
+ * trackpad pinch / Ctrl + wheel on a laptop, calls `onScale` with the factor since the last call
+ * (above 1 = zoom in). Only the horizontal finger distance counts, and the page itself does not
+ * zoom while the fingers are on the chart. One-finger scrolling stays native.
+ */
+export function usePinchZoom(
+  ref: React.MutableRefObject<HTMLElement | null>,
+  onScale: (factor: number) => void,
+  enabled = true
+): void {
+  const onScaleRef = useRef(onScale);
+  onScaleRef.current = onScale;
+  const attached = useRef<{ el: HTMLElement; off: () => void } | null>(null);
+  useLayoutEffect(() => {
+    const el = enabled ? ref.current : null;
+    if (attached.current?.el === el) return;
+    attached.current?.off();
+    attached.current = null;
+    if (!el) return;
+    let lastDist = 0;
+    let pending = 1;
+    let frame: number | null = null;
+    const flush = () => {
+      frame = null;
+      const f = pending;
+      pending = 1;
+      if (Math.abs(f - 1) > 0.001) onScaleRef.current(f);
+    };
+    const push = (f: number) => {
+      pending *= f;
+      if (frame === null) frame = requestAnimationFrame(flush);
+    };
+    const spread = (t: TouchList) => Math.max(24, Math.abs(t[0].clientX - t[1].clientX));
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) lastDist = spread(e.touches);
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return;
+      e.preventDefault();
+      const d = spread(e.touches);
+      if (lastDist > 0) push(d / lastDist);
+      lastDist = d;
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) lastDist = 0;
+    };
+    const onWheel = (e: WheelEvent) => {
+      // Trackpad pinch arrives as a wheel event with ctrlKey.
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      push(Math.exp(-e.deltaY * 0.01));
+    };
+    // Safari's own pinch gesture would zoom the whole page.
+    const stopGesture = (e: Event) => e.preventDefault();
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('gesturestart', stopGesture);
+    el.addEventListener('gesturechange', stopGesture);
+    attached.current = {
+      el,
+      off: () => {
+        if (frame !== null) cancelAnimationFrame(frame);
+        el.removeEventListener('touchstart', onTouchStart);
+        el.removeEventListener('touchmove', onTouchMove);
+        el.removeEventListener('touchend', onTouchEnd);
+        el.removeEventListener('touchcancel', onTouchEnd);
+        el.removeEventListener('wheel', onWheel);
+        el.removeEventListener('gesturestart', stopGesture);
+        el.removeEventListener('gesturechange', stopGesture);
+      },
+    };
+  });
+  useEffect(() => () => attached.current?.off(), []);
+}

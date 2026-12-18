@@ -1117,6 +1117,9 @@ export const APP_CONFIG = {
       minDays: 7,
       /** Jumps (date selector, Today) further than this many days move at once instead of gliding. */
       smoothJumpMaxDays: 7,
+      /** Pinch zoom limits: out to this many days in one width, in to this many times one day. */
+      minZoomDays: 7,
+      maxZoom: 12,
     },
     /**
      * Rhythms charts as one continuous sideways strip (owner, Dec 18 2026). The span pill sets how
