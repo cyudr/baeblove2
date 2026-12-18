@@ -506,6 +506,11 @@ export const APP_CONFIG = {
       rollingWeight: 0.3,
       yesterdayCarry: 0.3,
       lastFeedWeight: 0.25,
+      /**
+       * Each feed stays within this share of the usual feed (0.2 = 20% either way), so a short
+       * or long day is caught up mainly by timing, not by one big or tiny bottle (owner, Dec 18 2026).
+       */
+      maxChangePct: 0.2,
     },
     /**
      * Diaper output as a sign of intake (AAP: about 6 wet diapers a day from day 5-6, and in the

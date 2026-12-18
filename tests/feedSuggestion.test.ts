@@ -331,3 +331,28 @@ describe('recent stool brings the next feed earlier', () => {
     expect(withStool.recommendedTimestampMs).toBeLessThan(base.recommendedTimestampMs);
   });
 });
+
+describe('review fixes (Dec 18)', () => {
+  const ctx = { dailyTargetMl: 800, ageDays: 70, perFeedMinMl: 70, perFeedMaxMl: 140 };
+  it('keeps the next feed within 20% of the usual feed on a short day', () => {
+    const recs = [...steadyHistory(), ...['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00'].map((t) => feed(day, t, 60))];
+    const r = computeNextFeedRecommendation(recs, 100, 8, at('18:10'), ctx)!;
+    expect(r.recommendedMl).toBeLessThanOrEqual(120);
+    expect(r.gapAdjustmentMin).toBeLessThan(0);
+  });
+  it('keeps the next feed within 20% of the usual feed on a long day', () => {
+    const recs = [...steadyHistory(), ...['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00'].map((t) => feed(day, t, 140))];
+    const r = computeNextFeedRecommendation(recs, 100, 8, at('18:10'), ctx)!;
+    expect(r.recommendedMl).toBeGreaterThanOrEqual(80);
+  });
+  it('ignores a stool logged on the feed record itself', () => {
+    const recs = [...steadyHistory(), ...['00:00', '03:00', '06:00'].map((t) => feed(day, t, 100)), { ...feed(day, '09:00', 100), diaper: 'Dirty', 'diaper load': 2, stool: 'Y' }];
+    const r = computeNextFeedRecommendation(recs, 100, 8, at('09:10'), ctx)!;
+    expect(r.output.stoolPullMin).toBe(0);
+  });
+  it('ignores a stool logged before the timed feed ended', () => {
+    const recs = [...steadyHistory(), ...['00:00', '03:00', '06:00'].map((t) => feed(day, t, 100)), feed(day, '09:00', 100, 25), { ...feed(day, '09:15', 0), emb_mL: null, diaper: 'Dirty', 'diaper load': 2, stool: 'Y' }];
+    const r = computeNextFeedRecommendation(recs, 100, 8, at('09:30'), ctx)!;
+    expect(r.output.stoolPullMin).toBe(0);
+  });
+});
