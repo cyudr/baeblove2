@@ -11,6 +11,8 @@ interface MilkForecastPanelProps {
   targetMl: number | null;
   targetMinMl: number | null;
   targetMaxMl: number | null;
+  /** all = whole body; top = totals only; bar = expected feeds (the Milk intake card's sideways strip). */
+  part?: 'all' | 'top' | 'bar';
 }
 
 /** Body of the Milk intake card when it shows tomorrow: logged feeds blended with the daily target. */
@@ -22,8 +24,10 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
   targetMl,
   targetMinMl,
   targetMaxMl,
+  part = 'all',
 }) => {
   if (!forecast) {
+    if (part === 'bar') return null;
     const { minDaysWithMilk, lookbackDays } = APP_CONFIG.feeding.milkForecast;
     return (
       <div className="mt-3 rounded-2xl border border-dashed border-stone-200 dark:border-stone-700 p-4 text-xs text-stone-500 dark:text-stone-400">
@@ -40,6 +44,7 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
 
   return (
     <>
+      {part !== 'bar' && (<>
       <div className="flex flex-wrap items-baseline justify-between gap-2 mt-2">
         <div>
           <div className="text-[0.6875rem] font-semibold text-sky-700 dark:text-sky-300">Forecast</div>
@@ -74,9 +79,14 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
         <strong className="font-mono text-stone-700 dark:text-stone-200">{perFeedMl} mL</strong>
       </div>
 
-      <div className="mt-4 pt-3 border-t border-stone-100 dark:border-stone-800 space-y-2">
+      </>)}
+
+      {part !== 'top' && (
+      <div className={`${part === 'bar' ? 'pt-3' : 'mt-4 pt-3 border-t border-stone-100 dark:border-stone-800'} space-y-2`}>
         <div className="flex items-center justify-between gap-2 text-[0.6875rem] font-mono tabular-nums">
-          <span className="font-sans font-semibold text-stone-600 dark:text-stone-300">Expected feeds</span>
+          <span className="font-sans font-semibold text-stone-600 dark:text-stone-300">
+            {part === 'bar' ? <span className="text-stone-900 dark:text-white">Tomorrow</span> : 'Expected feeds'}
+          </span>
           {diffMl !== null && (
             <span
               className={`font-bold ${
@@ -142,6 +152,7 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
           Times are when your baby usually fed on those days.
         </div>
       </div>
+      )}
     </>
   );
 };
