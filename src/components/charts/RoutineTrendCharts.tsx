@@ -1,10 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FeedPartSwitch } from '../common/FeedPartSwitch';
 import { RangeToggle, RhythmDatePicker, RhythmRangeContext } from '../views/routine/RhythmViews';
 import { useHistoryNeed } from '../../hooks/useHistoryNeed';
 import { chartRangeStart } from '../../lib/historyWindow';
 import type { FeedPart } from '../../lib/feedingStage';
-import { Calendar, ChevronLeft, ChevronRight, Droplets } from 'lucide-react';
+import { Calendar, Droplets } from 'lucide-react';
 import type { BabyMeasurement, ChildProfile, GrowthRecord, RoutineRecord } from '../../types';
 import { UnitConverter } from '../../data/growthStandards';
 import { parseCalendarDateUTC } from '../../utils/ageCalculator';
@@ -3092,164 +3092,35 @@ const TREND_TABS: Array<{ value: TrendTab; label: string }> = [
   { value: 'gaps', label: 'Gaps' },
 ];
 
-interface RoutineSummaryAndChartsGridProps {
-  records: RoutineRecord[];
+
+interface MilkDayPanelProps {
+  activeMilkDate: string;
+  focusDate: string;
+  todayStr: string;
+  forecastDate: string;
+  birthDate: string | null;
   routineInsights: RoutineInterpretation;
-  profile?: ChildProfile;
-  growthRecords?: GrowthRecord[];
-  babyMeasurements?: BabyMeasurement[];
-  feedsPerDay?: number;
-  nextFeedRecommendation?: NextFeedRecommendation | null;
-  /** Optional controls rendered under the Milk Intake card header (weight basis, prep & formula buttons). */
-  milkSuggestionSlot?: React.ReactNode;
-  /**
-   * Extra Rhythms tabs drawn by the Routine tab (see routine/RhythmViews.tsx): the day timeline
-   * and the sleep, meals and medicine charts. A tab is shown only when its slot is given.
-   */
-  daySlot?: React.ReactNode;
-  sleepSlot?: React.ReactNode;
-  mealsSlot?: React.ReactNode;
-  medicineSlot?: React.ReactNode;
-  /** Feeding stage parts (src/lib/feedingStage.ts). Without milk the Milk intake card is hidden. */
-  feedParts?: { milk: boolean; meal: boolean };
-  /**
-   * Which card to draw: both side by side (default), only the Milk intake card or only Rhythms.
-   * The Routine tab draws the Milk intake card under the sleep timer and Rhythms further down.
-   */
-  part?: 'all' | 'milk' | 'rhythms';
+  routineBucketMap: Map<string, DailyRoutineBucket>;
+  resolveWeightForDate: (date: string) => ResolvedDailyWeight | null;
+  feedsPerDay: number;
+  resolvedNextFeed: NextFeedRecommendation | null;
+  feedsLeftToday: number | null;
 }
 
-export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridProps> = ({
-  records,
+/** One day of the Milk intake card. The card lays these side by side in a sideways scroller. */
+const MilkDayPanel = React.memo(function MilkDayPanel({
+  activeMilkDate,
+  focusDate,
+  todayStr,
+  forecastDate,
+  birthDate,
   routineInsights,
-  profile,
-  growthRecords = [],
-  babyMeasurements = [],
-  feedsPerDay = DEFAULT_MILK_FORMULA.feedsPerDay,
-  nextFeedRecommendation,
-  milkSuggestionSlot,
-  daySlot,
-  sleepSlot,
-  mealsSlot,
-  medicineSlot,
-  feedParts,
-  part = 'all',
-}) => {
-  const showMilk = feedParts?.milk ?? true;
-  const showMeals = Boolean(mealsSlot) && (feedParts?.meal ?? true);
-  const [feedView, setFeedView] = useState<FeedPart>('both');
-  const feedShowsMilk = showMilk && (!showMeals || feedView !== 'meal');
-  const feedShowsMeals = showMeals && (!showMilk || feedView !== 'milk');
-  const focusDate = routineInsights.todayBucket.date;
-  const todayStr = formatLocalYMD(new Date());
-  // One day past today shows the next-day forecast (src/utils/milkForecast.ts).
-  const forecastDate = shiftLocalYMD(todayStr, 1);
-  const maxSelectableMilkDate = focusDate > forecastDate ? focusDate : forecastDate;
-  const birthDate =
-    profile?.type === 'baby' && profile.dateOfEvent ? profile.dateOfEvent.slice(0, 10) : null;
-
-  const [selectedMilkDate, setSelectedMilkDate] = useState<string | null>(null);
-  const milkDateInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    setSelectedMilkDate(null);
-  }, [profile?.id]);
-
-  const routineBucketMap = useMemo(() => buildDailyRoutineBucketMap(records), [records]);
-
-  const minSelectableMilkDate = useMemo(() => {
-    let earliest: string | null = birthDate;
-    for (const dateKey of routineBucketMap.keys()) {
-      if (!earliest || dateKey < earliest) {
-        earliest = dateKey;
-      }
-    }
-    return earliest;
-  }, [birthDate, routineBucketMap]);
-
-  const activeMilkDate = selectedMilkDate ?? focusDate;
-  const isViewingDefaultMilkDay = activeMilkDate === focusDate;
-  const canStepMilkPrev = !minSelectableMilkDate || activeMilkDate > minSelectableMilkDate;
-  const canStepMilkNext = activeMilkDate < maxSelectableMilkDate;
-
-  const handleStepMilkDay = (deltaDays: number) => {
-    const nextDate = shiftLocalYMD(activeMilkDate, deltaDays);
-    if (nextDate > maxSelectableMilkDate) return;
-    if (minSelectableMilkDate && nextDate < minSelectableMilkDate) return;
-    setSelectedMilkDate(nextDate === focusDate ? null : nextDate);
-  };
-
-  const handleJumpMilkDate = (pickedDate: string) => {
-    if (!pickedDate || !/^\d{4}-\d{2}-\d{2}$/.test(pickedDate)) return;
-    let clamped = pickedDate;
-    if (clamped > maxSelectableMilkDate) clamped = maxSelectableMilkDate;
-    if (minSelectableMilkDate && clamped < minSelectableMilkDate) clamped = minSelectableMilkDate;
-    setSelectedMilkDate(clamped === focusDate ? null : clamped);
-  };
-
-  const { activeGrowthFormulaConfig } = useApp();
-
-  const resolveWeightForDate = useMemo(
-    () =>
-      buildDailyWeightResolver(
-        growthRecords,
-        babyMeasurements,
-        profile,
-        activeGrowthFormulaConfig
-      ),
-    [growthRecords, babyMeasurements, profile, activeGrowthFormulaConfig]
-  );
-
-  const targetFeedCadenceHours =
-    Number.isFinite(feedsPerDay) && feedsPerDay > 0 ? 24 / feedsPerDay : null;
-  const [chosenTrendTab, setTrendTab] = useState<TrendTab | null>(null);
-  const trendSlots: Partial<Record<TrendTab, React.ReactNode>> = { day: daySlot, sleep: sleepSlot, medicine: medicineSlot };
-  const trendTabs = TREND_TABS.filter((t) => !(t.value in trendSlots) || Boolean(trendSlots[t.value]));
-  // Opens on the day timeline when the Routine tab provides it.
-  // Keep the chosen tab fully in view when the tab row scrolls sideways (more than four tabs wrap to two rows of three).
-  const trendTabListRef = useRef<HTMLDivElement | null>(null);
-  const trendTab: TrendTab =
-    chosenTrendTab && trendTabs.some((t) => t.value === chosenTrendTab) ? chosenTrendTab : daySlot ? 'day' : 'feed';
-  useEffect(() => {
-    const list = trendTabListRef.current;
-    const tab = list?.querySelector<HTMLElement>('[data-active]');
-    if (!list || !tab) return;
-    const left = tab.offsetLeft - list.offsetLeft;
-    if (left < list.scrollLeft) list.scrollTo({ left: Math.max(0, left - 4), behavior: 'smooth' });
-    else if (left + tab.offsetWidth > list.scrollLeft + list.clientWidth)
-      list.scrollTo({ left: left + tab.offsetWidth - list.clientWidth + 4, behavior: 'smooth' });
-  }, [trendTab]);
-  const trendControls = useChartControlState();
-  // Sleep, meals and medicine share the milk, diaper and gap charts' daily window (7, 14 or 30 days).
-  const sharedDays = typeof trendControls.dailySpan === 'number' ? trendControls.dailySpan : 30;
-  const setSharedDays = (d: number) => {
-    trendControls.onGranularityChange('daily');
-    trendControls.onDailySpanChange(d as DailySpanOption);
-  };
-  // Rhythms date selector (owner, Dec 2026): the Day tab shows this day and every chart ends on it.
-  // null = today, so the card follows the clock past midnight.
-  const [rhythmPickedDate, setRhythmPickedDate] = useState<string | null>(null);
-  useEffect(() => {
-    setRhythmPickedDate(null);
-  }, [profile?.id]);
-  const rhythmDate = rhythmPickedDate && rhythmPickedDate < todayStr ? rhythmPickedDate : todayStr;
-  const setRhythmDate = (d: string) => setRhythmPickedDate(d >= todayStr ? null : d);
-  // Before today the charts end on the chosen day; on today they keep their usual end (focusDate).
-  const rhythmEndDate = rhythmDate < todayStr ? rhythmDate : undefined;
-  // A past day chosen in the date selector: the charts end there, so they start earlier too.
-  useHistoryNeed(
-    rhythmEndDate
-      ? chartRangeStart(
-          trendControls.granularity,
-          trendControls.dailySpan,
-          trendControls.weeklySpan,
-          trendControls.monthlySpan,
-          rhythmEndDate
-        )
-      : null
-  );
-  const rhythmRange = { days: sharedDays, setDays: setSharedDays, date: rhythmDate, setDate: setRhythmDate };
-
+  routineBucketMap,
+  resolveWeightForDate,
+  feedsPerDay,
+  resolvedNextFeed,
+  feedsLeftToday,
+}: MilkDayPanelProps) {
   // Per-day Milk Intake bucket & weight-resolved target calculations for activeMilkDate
   const milkBucket = useMemo<DailyRoutineBucket>(() => {
     if (activeMilkDate === focusDate) return routineInsights.todayBucket;
@@ -3406,40 +3277,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     [milkBucket.feedEntries, totalMl]
   );
 
-  const resolvedNextFeed = useMemo(() => {
-    if (nextFeedRecommendation !== undefined) return nextFeedRecommendation;
-    return computeNextFeedRecommendation(
-      records,
-      routineInsights.recommendedFeedMl,
-      feedsPerDay,
-      new Date(),
-      {
-        dailyTargetMl: routineInsights.estimatedTargetMl,
-        ageDays: routineInsights.focusAgeDays,
-        perFeedMinMl: routineInsights.perFeedMinMl,
-        perFeedMaxMl: routineInsights.perFeedMaxMl,
-      }
-    );
-  }, [
-    nextFeedRecommendation,
-    records,
-    routineInsights.recommendedFeedMl,
-    routineInsights.estimatedTargetMl,
-    feedsPerDay,
-  ]);
-
-  // Remaining feeds are projected only on today, and only those that still fit before midnight.
   const showProjectedForMilkDay = activeMilkDate === todayStr;
-  const feedsLeftToday = useMemo(() => {
-    if (!resolvedNextFeed) return null;
-    const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, resolvedNextFeed.subsequentIntervalMin) * 60_000;
-    const [y, m, d] = todayStr.split('-').map((n) => parseInt(n, 10));
-    const endMs = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime();
-    let n = 0;
-    for (let ts = resolvedNextFeed.recommendedTimestampMs; ts < endMs && n < 48; ts += stepMs) n += 1;
-    return n;
-  }, [resolvedNextFeed, todayStr]);
-
   const projectedBarPlan = useMemo(
     () =>
       showProjectedForMilkDay
@@ -3606,7 +3444,6 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     projectedBarPlan.projectedFeedCount > 0 && targetMl !== null && targetMl > 0
       ? Math.max(0, Math.min(100, (projectedBarPlan.projectedEndMl / progressScaleMax) * 100) - loggedFillTotalPct)
       : 0;
-  const activeMilkDateLabel = formatMilkCardDateLabel(activeMilkDate, todayStr);
 
   const isForecastDay = activeMilkDate === forecastDate;
   const milkForecast = useMemo(
@@ -3653,6 +3490,574 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   );
 
   return (
+    <>
+      <div>
+        {isForecastDay ? (
+          <MilkForecastPanel
+            forecast={milkForecast}
+            feeds={forecastPlan.feeds}
+            feedCount={forecastPlan.feedCount}
+            perFeedMl={forecastPlan.perFeedMl}
+            targetMl={milkTargets.estimatedTargetMl}
+            targetMinMl={milkTargets.targetMinMl}
+            targetMaxMl={milkTargets.targetMaxMl}
+          />
+        ) : (<>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mt-2">
+          <div className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
+            {totalMl}{' '}
+            <span className="text-base font-bold font-sans text-stone-400">mL</span>
+          </div>
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-xs font-mono tabular-nums text-stone-500 dark:text-stone-400">
+            {targetMl !== null && targetMl > 0 && (
+              <span>
+                Recommended{' '}
+                <strong className="text-stone-800 dark:text-stone-200">{targetMl} mL</strong>
+              </span>
+            )}
+            {milkTargetProgressPct !== null && (
+              <span className="text-[0.6875rem] font-bold text-emerald-700 dark:text-emerald-400">
+                {milkTargetProgressPct}%
+              </span>
+            )}
+            {milkTargets.targetMinMl && milkTargets.targetMaxMl && (
+              <span className="text-[0.6875rem]">
+                Range {milkTargets.targetMinMl}–{milkTargets.targetMaxMl} mL
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-1 tabular-nums">
+          EBM:{' '}
+          <strong className="font-mono text-emerald-700 dark:text-emerald-400">
+            {ebmMl} mL
+          </strong>
+          {' · '}
+          Formula:{' '}
+          <strong className="font-mono text-amber-700 dark:text-amber-400">
+            {formulaMl} mL
+          </strong>
+          {' · '}
+          <strong className="font-mono text-stone-700 dark:text-stone-200">
+            {milkBucket.feedCount}
+          </strong>{' '}
+          feed{milkBucket.feedCount === 1 ? '' : 's'}
+          {milkBucket.breastfeedCount > 0 && (
+            <>
+              {' (including '}
+              <strong className="font-mono text-rose-700 dark:text-rose-300">
+                {milkBucket.breastfeedCount}
+              </strong>
+              {` breastfeed${milkBucket.breastfeedCount === 1 ? '' : 's'}, ${milkBucket.breastfeedMin} min, not measured in mL)`}
+            </>
+          )}
+        </div>
+
+        {milkTargets.recommendedFeedMl !== null &&
+          milkTargets.perFeedMinMl !== null &&
+          milkTargets.perFeedMaxMl !== null && (
+            <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-2 tabular-nums">
+              Per-feed target:{' '}
+              <strong className="font-mono text-stone-800 dark:text-stone-200">
+                {milkTargets.recommendedFeedMl} mL
+              </strong>{' '}
+              <span className="text-stone-400">
+                ({milkTargets.perFeedMinMl}–{milkTargets.perFeedMaxMl} mL)
+              </span>
+              <span className="text-stone-400">
+                {' '}· for {feedsPerDay} feed{feedsPerDay === 1 ? '' : 's'}
+              </span>
+            </div>
+          )}
+        </>)}
+      </div>
+
+      {/* Intake vs Recommended Gap Progress Bar (not on the forecast day) */}
+      {!isForecastDay && (
+      <div className="mt-4 pt-3 border-t border-stone-100 dark:border-stone-800 space-y-2">
+        <div className="flex items-center justify-between gap-2 text-[0.6875rem] font-mono tabular-nums">
+          <span className="font-sans font-semibold text-stone-600 dark:text-stone-300">
+            {targetMl !== null && targetMl > 0 ? 'Intake vs Recommended' : 'Milk Composition'}
+          </span>
+          {gapMl !== null ? (
+            <span
+              className={`font-bold ${
+                gapMl > 0
+                  ? 'text-amber-700 dark:text-amber-400'
+                  : 'text-emerald-700 dark:text-emerald-400'
+              }`}
+            >
+              {gapMl > 0
+                ? `${gapMl} mL ${showProjectedForMilkDay ? 'remaining' : 'below target'}`
+                : gapMl === 0
+                  ? 'Target reached'
+                  : `+${Math.abs(gapMl)} mL above target`}
+            </span>
+          ) : (
+            <span className="text-[0.625rem] font-sans text-stone-500 dark:text-stone-400">
+              {!milkTargets.eligible ? 'Targets start Day 6' : 'Log weight for target gap'}
+            </span>
+          )}
+        </div>
+
+        {/* Horizontal Intake Bar with Alternating Up/Down Actual & Projected Feed Time Labels */}
+        <div className="space-y-0.5">
+          {topBarMarkers.length > 0 && (
+            <div className="relative w-full h-[1.125rem] select-none" aria-hidden="true">
+              {topBarMarkers.map((m) => (
+                <React.Fragment key={m.id}>
+                  <span
+                    title={m.tooltip}
+                    style={{ left: `${m.labelPct}%` }}
+                    className={`absolute bottom-1.5 -translate-x-1/2 text-[0.5625rem] leading-none font-mono tabular-nums whitespace-nowrap ${
+                      m.kind === 'actual'
+                        ? 'font-semibold text-black dark:text-stone-100'
+                        : m.isDue
+                          ? 'font-bold text-amber-700 dark:text-amber-300 [text-shadow:0_0_8px_rgba(245,158,11,0.65)] dark:[text-shadow:0_0_10px_rgba(251,191,36,0.9)]'
+                          : 'font-bold text-sky-700 dark:text-sky-300 [text-shadow:0_0_8px_rgba(14,165,233,0.65)] dark:[text-shadow:0_0_10px_rgba(56,189,248,0.9)]'
+                    }`}
+                  >
+                    {m.timeLabel}
+                  </span>
+                  <span
+                    style={{ left: `${m.anchorPct}%` }}
+                    className={`pointer-events-none absolute bottom-0 -translate-x-1/2 w-px h-1 ${
+                      m.kind === 'actual'
+                        ? 'bg-black/45 dark:bg-stone-300/50'
+                        : m.isDue
+                          ? 'bg-amber-500/70 dark:bg-amber-300/80'
+                          : 'bg-sky-500/70 dark:bg-sky-300/80'
+                    }`}
+                  />
+                </React.Fragment>
+              ))}
+            </div>
+          )}
+
+          <div
+            className="relative w-full h-5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden flex"
+            role="progressbar"
+            aria-label={`Milk intake on ${activeMilkDate} against recommended daily target`}
+            aria-valuenow={totalMl}
+            aria-valuemin={0}
+            aria-valuemax={targetMl ?? Math.max(1, totalMl)}
+          >
+            {totalMl > 0 && (
+              <>
+                {ebmBarPct > 0 && (
+                  <div
+                    className="h-full bg-emerald-500 dark:bg-emerald-400 transition-all"
+                    style={{ width: `${ebmBarPct}%` }}
+                    title={`EBM: ${ebmMl} mL (${milkEbmSharePct}%)`}
+                  />
+                )}
+                {formulaBarPct > 0 && (
+                  <div
+                    className="h-full bg-amber-400 dark:bg-amber-500 transition-all"
+                    style={{ width: `${formulaBarPct}%` }}
+                    title={`Formula: ${formulaMl} mL (${milkFormulaSharePct}%)`}
+                  />
+                )}
+              </>
+            )}
+
+            {/* Subtle projected remaining feeds region */}
+            {projectedBarWidthPct > 0 && (
+              <div
+                className="h-full bg-emerald-500/10 dark:bg-emerald-400/12 transition-all"
+                style={{ width: `${projectedBarWidthPct}%` }}
+                title={`Projected: ~${projectedBarPlan.projectedFeedCount} remaining feed${
+                  projectedBarPlan.projectedFeedCount === 1 ? '' : 's'
+                } (${gapMl} mL to target)`}
+              />
+            )}
+
+            {/* Subtle vertical dividers separating individual logged feeds */}
+            {loggedBarBoundariesMl.map((cumMl, idx) => {
+              const leftPct = Math.min(99.5, (cumMl / progressScaleMax) * 100);
+              return (
+                <div
+                  key={`bar-logged-div-${idx}`}
+                  className="pointer-events-none absolute inset-y-0 w-[0.0625rem] bg-white/60 dark:bg-stone-950/50 z-10"
+                  style={{ left: `${leftPct}%` }}
+                />
+              );
+            })}
+
+            {/* Subtle vertical dashed dividers separating projected remaining feeds */}
+            {projectedBarPlan.boundariesMl.map((cumMl, idx) => {
+              const leftPct = Math.min(99.5, (cumMl / progressScaleMax) * 100);
+              return (
+                <div
+                  key={`bar-proj-div-${idx}`}
+                  className="pointer-events-none absolute inset-y-0 border-l border-dashed border-emerald-600/35 dark:border-emerald-300/35 z-10"
+                  style={{ left: `${leftPct}%` }}
+                />
+              );
+            })}
+
+            {/* Unit-free per-feed volume labels inside each actual & projected slice */}
+            {barVolumeSegments.map((seg) =>
+              seg.widthPct >= APP_CONFIG.charts.milkIntakeBar.insideVolumeMinWidthPct ? (
+                <span
+                  key={seg.id}
+                  style={{ left: `${seg.leftPct}%`, width: `${seg.widthPct}%` }}
+                  className={`pointer-events-none select-none absolute inset-y-0 px-0.5 flex items-center justify-center overflow-hidden text-[0.625rem] leading-none font-mono tabular-nums z-10 ${
+                    seg.kind === 'actual'
+                      ? 'font-bold text-stone-950/90'
+                      : 'font-semibold text-emerald-800/80 dark:text-emerald-200/80'
+                  }`}
+                >
+                  {seg.volumeMl}
+                </span>
+              ) : null
+            )}
+
+            {/* Recommended target reference line when current intake exceeds target */}
+            {targetMarkerPct !== null && (
+              <div
+                className="pointer-events-none absolute inset-y-0 w-0.5 bg-stone-900/75 dark:bg-white/85 z-20"
+                style={{ left: `${targetMarkerPct}%` }}
+                title={`Recommended target: ${targetMl} mL`}
+              />
+            )}
+          </div>
+
+          {bottomBarMarkers.length > 0 && (
+            <div className="relative w-full h-[1.125rem] select-none" aria-hidden="true">
+              {bottomBarMarkers.map((m) => (
+                <React.Fragment key={m.id}>
+                  <span
+                    style={{ left: `${m.anchorPct}%` }}
+                    className={`pointer-events-none absolute top-0 -translate-x-1/2 w-px h-1 ${
+                      m.kind === 'actual'
+                        ? 'bg-black/45 dark:bg-stone-300/50'
+                        : m.isDue
+                          ? 'bg-amber-500/70 dark:bg-amber-300/80'
+                          : 'bg-sky-500/70 dark:bg-sky-300/80'
+                    }`}
+                  />
+                  <span
+                    title={m.tooltip}
+                    style={{ left: `${m.labelPct}%` }}
+                    className={`absolute top-1.5 -translate-x-1/2 text-[0.5625rem] leading-none font-mono tabular-nums whitespace-nowrap ${
+                      m.kind === 'actual'
+                        ? 'font-semibold text-black dark:text-stone-100'
+                        : m.isDue
+                          ? 'font-bold text-amber-700 dark:text-amber-300 [text-shadow:0_0_8px_rgba(245,158,11,0.65)] dark:[text-shadow:0_0_10px_rgba(251,191,36,0.9)]'
+                          : 'font-bold text-sky-700 dark:text-sky-300 [text-shadow:0_0_8px_rgba(14,165,233,0.65)] dark:[text-shadow:0_0_10px_rgba(56,189,248,0.9)]'
+                    }`}
+                  >
+                    {m.timeLabel}
+                  </span>
+                </React.Fragment>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-xs bg-emerald-500 dark:bg-emerald-400" />
+              EBM {milkEbmSharePct}%
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-xs bg-amber-400 dark:bg-amber-500" />
+              Formula {milkFormulaSharePct}%
+            </span>
+            {gapMl !== null && gapMl > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2 h-2 rounded-xs bg-emerald-500/15 border border-dashed border-emerald-500/60 dark:border-emerald-400/60" />
+                Gap {gapMl} mL
+                {projectedBarPlan.projectedFeedCount > 0
+                  ? ` (about ${projectedBarPlan.projectedFeedCount} more ${projectedBarPlan.projectedFeedCount === 1 ? 'feed' : 'feeds'})`
+                  : ''}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+      )}
+    </>
+  );
+});
+
+interface RoutineSummaryAndChartsGridProps {
+  records: RoutineRecord[];
+  routineInsights: RoutineInterpretation;
+  profile?: ChildProfile;
+  growthRecords?: GrowthRecord[];
+  babyMeasurements?: BabyMeasurement[];
+  feedsPerDay?: number;
+  nextFeedRecommendation?: NextFeedRecommendation | null;
+  /** Optional controls rendered under the Milk Intake card header (weight basis, prep & formula buttons). */
+  milkSuggestionSlot?: React.ReactNode;
+  /**
+   * Extra Rhythms tabs drawn by the Routine tab (see routine/RhythmViews.tsx): the day timeline
+   * and the sleep, meals and medicine charts. A tab is shown only when its slot is given.
+   */
+  daySlot?: React.ReactNode;
+  sleepSlot?: React.ReactNode;
+  mealsSlot?: React.ReactNode;
+  medicineSlot?: React.ReactNode;
+  /** Feeding stage parts (src/lib/feedingStage.ts). Without milk the Milk intake card is hidden. */
+  feedParts?: { milk: boolean; meal: boolean };
+  /**
+   * Which card to draw: both side by side (default), only the Milk intake card or only Rhythms.
+   * The Routine tab draws the Milk intake card under the sleep timer and Rhythms further down.
+   */
+  part?: 'all' | 'milk' | 'rhythms';
+}
+
+export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridProps> = ({
+  records,
+  routineInsights,
+  profile,
+  growthRecords = [],
+  babyMeasurements = [],
+  feedsPerDay = DEFAULT_MILK_FORMULA.feedsPerDay,
+  nextFeedRecommendation,
+  milkSuggestionSlot,
+  daySlot,
+  sleepSlot,
+  mealsSlot,
+  medicineSlot,
+  feedParts,
+  part = 'all',
+}) => {
+  const showMilk = feedParts?.milk ?? true;
+  const showMeals = Boolean(mealsSlot) && (feedParts?.meal ?? true);
+  const [feedView, setFeedView] = useState<FeedPart>('both');
+  const feedShowsMilk = showMilk && (!showMeals || feedView !== 'meal');
+  const feedShowsMeals = showMeals && (!showMilk || feedView !== 'milk');
+  const focusDate = routineInsights.todayBucket.date;
+  const todayStr = formatLocalYMD(new Date());
+  // One day past today shows the next-day forecast (src/utils/milkForecast.ts).
+  const forecastDate = shiftLocalYMD(todayStr, 1);
+  const maxSelectableMilkDate = focusDate > forecastDate ? focusDate : forecastDate;
+  const birthDate =
+    profile?.type === 'baby' && profile.dateOfEvent ? profile.dateOfEvent.slice(0, 10) : null;
+
+  const routineBucketMap = useMemo(() => buildDailyRoutineBucketMap(records), [records]);
+
+  const minSelectableMilkDate = useMemo(() => {
+    let earliest: string | null = birthDate;
+    for (const dateKey of routineBucketMap.keys()) {
+      if (!earliest || dateKey < earliest) {
+        earliest = dateKey;
+      }
+    }
+    return earliest;
+  }, [birthDate, routineBucketMap]);
+
+  // Milk intake day strip (owner, Dec 18 2026): every day sits side by side in a sideways scroller
+  // that moves freely; the header shows the day that fills most of the card.
+  const stripCfg = APP_CONFIG.charts.milkIntakeStrip;
+  const milkDates = useMemo(() => {
+    let first = minSelectableMilkDate && minSelectableMilkDate < focusDate ? minSelectableMilkDate : shiftLocalYMD(focusDate, -6);
+    const floor = shiftLocalYMD(maxSelectableMilkDate, -(stripCfg.maxDays - 1));
+    if (first < floor) first = floor;
+    const out: string[] = [];
+    for (let d = first; d <= maxSelectableMilkDate && out.length < stripCfg.maxDays; d = shiftLocalYMD(d, 1)) out.push(d);
+    return out;
+  }, [minSelectableMilkDate, focusDate, maxSelectableMilkDate, stripCfg.maxDays]);
+
+  const [visibleMilkDate, setVisibleMilkDate] = useState<string>(focusDate);
+  const milkDateInputRef = useRef<HTMLInputElement | null>(null);
+  const milkStripRef = useRef<HTMLDivElement | null>(null);
+  const visibleMilkIdx = Math.max(0, milkDates.indexOf(visibleMilkDate));
+  const isViewingDefaultMilkDay = visibleMilkDate === focusDate;
+  // Days before the loaded history window need their older rows (src/hooks/useHistoryNeed.ts).
+  useHistoryNeed(visibleMilkDate < todayStr ? shiftLocalYMD(visibleMilkDate, -stripCfg.renderNearbyDays) : null);
+
+  const scrollToMilkDate = (date: string, smooth: boolean) => {
+    const strip = milkStripRef.current;
+    const idx = milkDates.indexOf(date);
+    const el = idx >= 0 ? (strip?.children[idx] as HTMLElement | undefined) : undefined;
+    if (!strip || !el) return;
+    const pad = parseFloat(getComputedStyle(strip).paddingLeft) || 0;
+    const far = Math.abs(idx - milkDates.indexOf(visibleMilkDate)) > stripCfg.smoothJumpMaxDays;
+    strip.scrollTo({ left: el.offsetLeft - pad, behavior: smooth && !far ? 'smooth' : 'auto' });
+    if (!smooth || far) setVisibleMilkDate(date);
+  };
+
+  // The day whose panel covers the largest share of the visible strip.
+  const milkScrollFrame = useRef<number | null>(null);
+  const handleMilkStripScroll = () => {
+    if (milkScrollFrame.current !== null) return;
+    milkScrollFrame.current = requestAnimationFrame(() => {
+      milkScrollFrame.current = null;
+      const strip = milkStripRef.current;
+      if (!strip || strip.children.length === 0) return;
+      const width = (strip.children[0] as HTMLElement).offsetWidth || 1;
+      const pad = parseFloat(getComputedStyle(strip).paddingLeft) || 0;
+      const v0 = strip.scrollLeft;
+      const v1 = v0 + strip.clientWidth;
+      const guess = Math.floor((v0 - pad) / width);
+      let best = -1;
+      let bestVisible = -1;
+      for (let i = Math.max(0, guess - 1); i <= Math.min(strip.children.length - 1, guess + 2); i += 1) {
+        const el = strip.children[i] as HTMLElement;
+        const seen = Math.min(el.offsetLeft + el.offsetWidth, v1) - Math.max(el.offsetLeft, v0);
+        if (seen > bestVisible) {
+          bestVisible = seen;
+          best = i;
+        }
+      }
+      if (best >= 0 && milkDates[best]) setVisibleMilkDate(milkDates[best]);
+    });
+  };
+  useEffect(() => () => {
+    if (milkScrollFrame.current !== null) cancelAnimationFrame(milkScrollFrame.current);
+  }, []);
+
+  // Keep the same day in view when days are added before it (older history arrives).
+  const visibleMilkDateRef = useRef(visibleMilkDate);
+  visibleMilkDateRef.current = visibleMilkDate;
+  useLayoutEffect(() => {
+    scrollToMilkDate(visibleMilkDateRef.current, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [milkDates, showMilk]);
+  // A new child profile opens on its latest day.
+  useLayoutEffect(() => {
+    scrollToMilkDate(focusDate, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id]);
+
+  const handleJumpMilkDate = (pickedDate: string) => {
+    if (!pickedDate || !/^\d{4}-\d{2}-\d{2}$/.test(pickedDate)) return;
+    let clamped = pickedDate;
+    if (clamped > maxSelectableMilkDate) clamped = maxSelectableMilkDate;
+    if (clamped < milkDates[0]) clamped = milkDates[0];
+    scrollToMilkDate(clamped, true);
+  };
+
+  // Mouse drag on laptops (touch and trackpads scroll natively).
+  const milkDrag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
+  const handleMilkPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || !milkStripRef.current) return;
+    milkDrag.current = { x: e.clientX, left: milkStripRef.current.scrollLeft, moved: false };
+  };
+  const handleMilkPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = milkDrag.current;
+    const strip = milkStripRef.current;
+    if (!drag || !strip) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) < 5) return;
+    if (!drag.moved) strip.setPointerCapture(e.pointerId);
+    drag.moved = true;
+    strip.scrollLeft = drag.left - dx;
+  };
+  const handleMilkPointerUp = () => {
+    milkDrag.current = null;
+  };
+
+  // A short row of day marks under the header: where you are, tap one to go there.
+  const rulerDates = useMemo(() => {
+    const n = Math.min(stripCfg.rulerDays, milkDates.length);
+    const end = Math.min(milkDates.length - 1, Math.max(n - 1, visibleMilkIdx + Math.floor(n / 2)));
+    return milkDates.slice(end - n + 1, end + 1);
+  }, [milkDates, visibleMilkIdx, stripCfg.rulerDays]);
+
+  const { activeGrowthFormulaConfig } = useApp();
+
+  const resolveWeightForDate = useMemo(
+    () =>
+      buildDailyWeightResolver(
+        growthRecords,
+        babyMeasurements,
+        profile,
+        activeGrowthFormulaConfig
+      ),
+    [growthRecords, babyMeasurements, profile, activeGrowthFormulaConfig]
+  );
+
+  const targetFeedCadenceHours =
+    Number.isFinite(feedsPerDay) && feedsPerDay > 0 ? 24 / feedsPerDay : null;
+  const [chosenTrendTab, setTrendTab] = useState<TrendTab | null>(null);
+  const trendSlots: Partial<Record<TrendTab, React.ReactNode>> = { day: daySlot, sleep: sleepSlot, medicine: medicineSlot };
+  const trendTabs = TREND_TABS.filter((t) => !(t.value in trendSlots) || Boolean(trendSlots[t.value]));
+  // Opens on the day timeline when the Routine tab provides it.
+  // Keep the chosen tab fully in view when the tab row scrolls sideways (more than four tabs wrap to two rows of three).
+  const trendTabListRef = useRef<HTMLDivElement | null>(null);
+  const trendTab: TrendTab =
+    chosenTrendTab && trendTabs.some((t) => t.value === chosenTrendTab) ? chosenTrendTab : daySlot ? 'day' : 'feed';
+  useEffect(() => {
+    const list = trendTabListRef.current;
+    const tab = list?.querySelector<HTMLElement>('[data-active]');
+    if (!list || !tab) return;
+    const left = tab.offsetLeft - list.offsetLeft;
+    if (left < list.scrollLeft) list.scrollTo({ left: Math.max(0, left - 4), behavior: 'smooth' });
+    else if (left + tab.offsetWidth > list.scrollLeft + list.clientWidth)
+      list.scrollTo({ left: left + tab.offsetWidth - list.clientWidth + 4, behavior: 'smooth' });
+  }, [trendTab]);
+  const trendControls = useChartControlState();
+  // Sleep, meals and medicine share the milk, diaper and gap charts' daily window (7, 14 or 30 days).
+  const sharedDays = typeof trendControls.dailySpan === 'number' ? trendControls.dailySpan : 30;
+  const setSharedDays = (d: number) => {
+    trendControls.onGranularityChange('daily');
+    trendControls.onDailySpanChange(d as DailySpanOption);
+  };
+  // Rhythms date selector (owner, Dec 2026): the Day tab shows this day and every chart ends on it.
+  // null = today, so the card follows the clock past midnight.
+  const [rhythmPickedDate, setRhythmPickedDate] = useState<string | null>(null);
+  useEffect(() => {
+    setRhythmPickedDate(null);
+  }, [profile?.id]);
+  const rhythmDate = rhythmPickedDate && rhythmPickedDate < todayStr ? rhythmPickedDate : todayStr;
+  const setRhythmDate = (d: string) => setRhythmPickedDate(d >= todayStr ? null : d);
+  // Before today the charts end on the chosen day; on today they keep their usual end (focusDate).
+  const rhythmEndDate = rhythmDate < todayStr ? rhythmDate : undefined;
+  // A past day chosen in the date selector: the charts end there, so they start earlier too.
+  useHistoryNeed(
+    rhythmEndDate
+      ? chartRangeStart(
+          trendControls.granularity,
+          trendControls.dailySpan,
+          trendControls.weeklySpan,
+          trendControls.monthlySpan,
+          rhythmEndDate
+        )
+      : null
+  );
+  const rhythmRange = { days: sharedDays, setDays: setSharedDays, date: rhythmDate, setDate: setRhythmDate };
+
+  const resolvedNextFeed = useMemo(() => {
+    if (nextFeedRecommendation !== undefined) return nextFeedRecommendation;
+    return computeNextFeedRecommendation(
+      records,
+      routineInsights.recommendedFeedMl,
+      feedsPerDay,
+      new Date(),
+      {
+        dailyTargetMl: routineInsights.estimatedTargetMl,
+        ageDays: routineInsights.focusAgeDays,
+        perFeedMinMl: routineInsights.perFeedMinMl,
+        perFeedMaxMl: routineInsights.perFeedMaxMl,
+      }
+    );
+  }, [
+    nextFeedRecommendation,
+    records,
+    routineInsights.recommendedFeedMl,
+    routineInsights.estimatedTargetMl,
+    feedsPerDay,
+  ]);
+
+  // Remaining feeds are projected only on today, and only those that still fit before midnight.
+  const feedsLeftToday = useMemo(() => {
+    if (!resolvedNextFeed) return null;
+    const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, resolvedNextFeed.subsequentIntervalMin) * 60_000;
+    const [y, m, d] = todayStr.split('-').map((n) => parseInt(n, 10));
+    const endMs = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime();
+    let n = 0;
+    for (let ts = resolvedNextFeed.recommendedTimestampMs; ts < endMs && n < 48; ts += stepMs) n += 1;
+    return n;
+  }, [resolvedNextFeed, todayStr]);
+
+  return (
     <div className={part === 'all' ? 'grid grid-cols-1 lg:grid-cols-2 gap-3.5' : undefined}>
       {/* Milk intake summary card (hidden once the baby has meals only) */}
       {part !== 'rhythms' && (
@@ -3664,64 +4069,12 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
               <span>Milk intake</span>
             </span>
 
-            {/* Day Flip (< / >) & Jump-to-Day Control */}
+            {/* Date of the day filling most of the card, and Today / Tomorrow */}
             <div className="flex items-center gap-1">
-              <div className="inline-flex items-center rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/70 p-0.5">
-                <button
-                  type="button"
-                  onClick={() => handleStepMilkDay(-1)}
-                  disabled={!canStepMilkPrev}
-                  aria-label="Previous day"
-                  title="Previous day"
-                  className="w-10 h-10 flex items-center justify-center rounded-md text-stone-600 dark:text-stone-300 hover:bg-white dark:hover:bg-stone-700 hover:text-stone-900 dark:hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer touch-manipulation"
-                >
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
-
-                <label
-                  title={`Jump to date (${activeMilkDate})`}
-                  onClick={() => {
-                    const el = milkDateInputRef.current;
-                    if (el && typeof el.showPicker === 'function') {
-                      try {
-                        el.showPicker();
-                      } catch {
-                        // Fallback to native input click
-                      }
-                    }
-                  }}
-                  className="relative inline-flex items-center gap-1 px-2 h-10 rounded-md text-xs font-mono tabular-nums font-semibold text-stone-700 dark:text-stone-200 hover:bg-white dark:hover:bg-stone-700 transition-colors cursor-pointer select-none"
-                >
-                  <Calendar className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>{activeMilkDateLabel}</span>
-                  <input
-                    ref={milkDateInputRef}
-                    type="date"
-                    value={activeMilkDate}
-                    min={minSelectableMilkDate ?? undefined}
-                    max={maxSelectableMilkDate}
-                    onChange={(e) => handleJumpMilkDate(e.target.value)}
-                    aria-label="Jump to milk intake date"
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                  />
-                </label>
-
-                <button
-                  type="button"
-                  onClick={() => handleStepMilkDay(1)}
-                  disabled={!canStepMilkNext}
-                  aria-label="Next day"
-                  title="Next day"
-                  className="w-10 h-10 flex items-center justify-center rounded-md text-stone-600 dark:text-stone-300 hover:bg-white dark:hover:bg-stone-700 hover:text-stone-900 dark:hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer touch-manipulation"
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
-              </div>
-
               {isViewingDefaultMilkDay ? (
                 <button
                   type="button"
-                  onClick={() => setSelectedMilkDate(forecastDate)}
+                  onClick={() => scrollToMilkDate(forecastDate, true)}
                   className="px-2.5 h-10 rounded-lg text-xs font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/50 transition-colors cursor-pointer touch-manipulation"
                   title="Show the forecast for tomorrow"
                 >
@@ -3730,306 +4083,118 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
               ) : (
                 <button
                   type="button"
-                  onClick={() => setSelectedMilkDate(null)}
-                  className="px-2.5 h-10 rounded-lg text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer"
+                  onClick={() => scrollToMilkDate(focusDate, true)}
+                  className="px-2.5 h-10 rounded-lg text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer touch-manipulation"
                   title={`Return to ${routineInsights.activeDateLabel}`}
                 >
                   {routineInsights.isToday ? 'Today' : 'Latest'}
                 </button>
               )}
+
+              <label
+                title={`Jump to date (${visibleMilkDate})`}
+                onClick={() => {
+                  const el = milkDateInputRef.current;
+                  if (el && typeof el.showPicker === 'function') {
+                    try {
+                      el.showPicker();
+                    } catch {
+                      // Fallback to native input click
+                    }
+                  }
+                }}
+                className="relative inline-flex items-center justify-center gap-1.5 px-3 h-10 min-w-32 rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/70 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:bg-white dark:hover:bg-stone-700 transition-colors cursor-pointer select-none"
+              >
+                <Calendar className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span aria-live="polite">{formatMilkCardDateLabel(visibleMilkDate, todayStr)}</span>
+                <input
+                  ref={milkDateInputRef}
+                  type="date"
+                  value={visibleMilkDate}
+                  min={milkDates[0]}
+                  max={maxSelectableMilkDate}
+                  onChange={(e) => handleJumpMilkDate(e.target.value)}
+                  aria-label="Jump to milk intake date"
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                />
+              </label>
             </div>
           </div>
 
           {milkSuggestionSlot}
 
-          {isForecastDay ? (
-            <MilkForecastPanel
-              forecast={milkForecast}
-              feeds={forecastPlan.feeds}
-              feedCount={forecastPlan.feedCount}
-              perFeedMl={forecastPlan.perFeedMl}
-              targetMl={milkTargets.estimatedTargetMl}
-              targetMinMl={milkTargets.targetMinMl}
-              targetMaxMl={milkTargets.targetMaxMl}
-            />
-          ) : (<>
-          <div className="flex flex-wrap items-baseline justify-between gap-2 mt-2">
-            <div className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
-              {totalMl}{' '}
-              <span className="text-base font-bold font-sans text-stone-400">mL</span>
-            </div>
-            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-xs font-mono tabular-nums text-stone-500 dark:text-stone-400">
-              {targetMl !== null && targetMl > 0 && (
-                <span>
-                  Recommended{' '}
-                  <strong className="text-stone-800 dark:text-stone-200">{targetMl} mL</strong>
-                </span>
-              )}
-              {milkTargetProgressPct !== null && (
-                <span className="text-[0.6875rem] font-bold text-emerald-700 dark:text-emerald-400">
-                  {milkTargetProgressPct}%
-                </span>
-              )}
-              {milkTargets.targetMinMl && milkTargets.targetMaxMl && (
-                <span className="text-[0.6875rem]">
-                  Range {milkTargets.targetMinMl}–{milkTargets.targetMaxMl} mL
-                </span>
-              )}
-            </div>
+          <div className="flex items-end gap-0.5 mt-2" role="group" aria-label="Days">
+            {rulerDates.map((d) => {
+              const on = d === visibleMilkDate;
+              const forecast = d === forecastDate;
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => scrollToMilkDate(d, true)}
+                  aria-label={`Show ${forecast ? 'the forecast for ' : ''}${formatDateWords(d)}`}
+                  aria-current={on ? 'date' : undefined}
+                  className="flex-1 h-4 flex items-end cursor-pointer touch-manipulation"
+                >
+                  <span
+                    className={`block w-full rounded-full transition-all ${on ? 'h-1.5' : 'h-1'} ${
+                      forecast
+                        ? on
+                          ? 'bg-sky-500 dark:bg-sky-400'
+                          : 'bg-sky-400/40 dark:bg-sky-400/40'
+                        : on
+                          ? 'bg-emerald-500 dark:bg-emerald-400'
+                          : 'bg-stone-200 dark:bg-stone-700'
+                    }`}
+                  />
+                </button>
+              );
+            })}
           </div>
-
-          <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-1 tabular-nums">
-            EBM:{' '}
-            <strong className="font-mono text-emerald-700 dark:text-emerald-400">
-              {ebmMl} mL
-            </strong>
-            {' · '}
-            Formula:{' '}
-            <strong className="font-mono text-amber-700 dark:text-amber-400">
-              {formulaMl} mL
-            </strong>
-            {' · '}
-            <strong className="font-mono text-stone-700 dark:text-stone-200">
-              {milkBucket.feedCount}
-            </strong>{' '}
-            feed{milkBucket.feedCount === 1 ? '' : 's'}
-            {milkBucket.breastfeedCount > 0 && (
-              <>
-                {' (including '}
-                <strong className="font-mono text-rose-700 dark:text-rose-300">
-                  {milkBucket.breastfeedCount}
-                </strong>
-                {` breastfeed${milkBucket.breastfeedCount === 1 ? '' : 's'}, ${milkBucket.breastfeedMin} min, not measured in mL)`}
-              </>
-            )}
-          </div>
-
-          {milkTargets.recommendedFeedMl !== null &&
-            milkTargets.perFeedMinMl !== null &&
-            milkTargets.perFeedMaxMl !== null && (
-              <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-2 tabular-nums">
-                Per-feed target:{' '}
-                <strong className="font-mono text-stone-800 dark:text-stone-200">
-                  {milkTargets.recommendedFeedMl} mL
-                </strong>{' '}
-                <span className="text-stone-400">
-                  ({milkTargets.perFeedMinMl}–{milkTargets.perFeedMaxMl} mL)
-                </span>
-                <span className="text-stone-400">
-                  {' '}· for {feedsPerDay} feed{feedsPerDay === 1 ? '' : 's'}
-                </span>
-              </div>
-            )}
-          </>)}
         </div>
 
-        {/* Intake vs Recommended Gap Progress Bar (not on the forecast day) */}
-        {!isForecastDay && (
-        <div className="mt-4 pt-3 border-t border-stone-100 dark:border-stone-800 space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[0.6875rem] font-mono tabular-nums">
-            <span className="font-sans font-semibold text-stone-600 dark:text-stone-300">
-              {targetMl !== null && targetMl > 0 ? 'Intake vs Recommended' : 'Milk Composition'}
-            </span>
-            {gapMl !== null ? (
-              <span
-                className={`font-bold ${
-                  gapMl > 0
-                    ? 'text-amber-700 dark:text-amber-400'
-                    : 'text-emerald-700 dark:text-emerald-400'
+        {/* Day strip: swipe sideways through the days; the header follows the day filling most of the card */}
+        <div className="relative -mx-5 mt-1">
+          <div
+            ref={milkStripRef}
+            onScroll={handleMilkStripScroll}
+            onPointerDown={handleMilkPointerDown}
+            onPointerMove={handleMilkPointerMove}
+            onPointerUp={handleMilkPointerUp}
+            onPointerCancel={handleMilkPointerUp}
+            role="group"
+            aria-label="Milk intake by day. Scroll sideways for other days."
+            className="relative flex overflow-x-auto overscroll-x-contain scrollbar-none px-5 select-none"
+          >
+            {milkDates.map((d, i) => (
+              <section
+                key={d}
+                aria-label={formatDateWords(d)}
+                className={`shrink-0 basis-[calc(100%-1.5rem)] min-w-0 pr-4 ${
+                  i > 0 ? 'pl-4 border-l border-dashed border-stone-200 dark:border-stone-700' : ''
                 }`}
               >
-                {gapMl > 0
-                  ? `${gapMl} mL ${showProjectedForMilkDay ? 'remaining' : 'below target'}`
-                  : gapMl === 0
-                    ? 'Target reached'
-                    : `+${Math.abs(gapMl)} mL above target`}
-              </span>
-            ) : (
-              <span className="text-[0.625rem] font-sans text-stone-500 dark:text-stone-400">
-                {!milkTargets.eligible ? 'Targets start Day 6' : 'Log weight for target gap'}
-              </span>
-            )}
-          </div>
-
-          {/* Horizontal Intake Bar with Alternating Up/Down Actual & Projected Feed Time Labels */}
-          <div className="space-y-0.5">
-            {topBarMarkers.length > 0 && (
-              <div className="relative w-full h-[1.125rem] select-none" aria-hidden="true">
-                {topBarMarkers.map((m) => (
-                  <React.Fragment key={m.id}>
-                    <span
-                      title={m.tooltip}
-                      style={{ left: `${m.labelPct}%` }}
-                      className={`absolute bottom-1.5 -translate-x-1/2 text-[0.5625rem] leading-none font-mono tabular-nums whitespace-nowrap ${
-                        m.kind === 'actual'
-                          ? 'font-semibold text-black dark:text-stone-100'
-                          : m.isDue
-                            ? 'font-bold text-amber-700 dark:text-amber-300 [text-shadow:0_0_8px_rgba(245,158,11,0.65)] dark:[text-shadow:0_0_10px_rgba(251,191,36,0.9)]'
-                            : 'font-bold text-sky-700 dark:text-sky-300 [text-shadow:0_0_8px_rgba(14,165,233,0.65)] dark:[text-shadow:0_0_10px_rgba(56,189,248,0.9)]'
-                      }`}
-                    >
-                      {m.timeLabel}
-                    </span>
-                    <span
-                      style={{ left: `${m.anchorPct}%` }}
-                      className={`pointer-events-none absolute bottom-0 -translate-x-1/2 w-px h-1 ${
-                        m.kind === 'actual'
-                          ? 'bg-black/45 dark:bg-stone-300/50'
-                          : m.isDue
-                            ? 'bg-amber-500/70 dark:bg-amber-300/80'
-                            : 'bg-sky-500/70 dark:bg-sky-300/80'
-                      }`}
-                    />
-                  </React.Fragment>
-                ))}
-              </div>
-            )}
-
-            <div
-              className="relative w-full h-5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden flex"
-              role="progressbar"
-              aria-label={`Milk intake on ${activeMilkDate} against recommended daily target`}
-              aria-valuenow={totalMl}
-              aria-valuemin={0}
-              aria-valuemax={targetMl ?? Math.max(1, totalMl)}
-            >
-              {totalMl > 0 && (
-                <>
-                  {ebmBarPct > 0 && (
-                    <div
-                      className="h-full bg-emerald-500 dark:bg-emerald-400 transition-all"
-                      style={{ width: `${ebmBarPct}%` }}
-                      title={`EBM: ${ebmMl} mL (${milkEbmSharePct}%)`}
-                    />
-                  )}
-                  {formulaBarPct > 0 && (
-                    <div
-                      className="h-full bg-amber-400 dark:bg-amber-500 transition-all"
-                      style={{ width: `${formulaBarPct}%` }}
-                      title={`Formula: ${formulaMl} mL (${milkFormulaSharePct}%)`}
-                    />
-                  )}
-                </>
-              )}
-
-              {/* Subtle projected remaining feeds region */}
-              {projectedBarWidthPct > 0 && (
-                <div
-                  className="h-full bg-emerald-500/10 dark:bg-emerald-400/12 transition-all"
-                  style={{ width: `${projectedBarWidthPct}%` }}
-                  title={`Projected: ~${projectedBarPlan.projectedFeedCount} remaining feed${
-                    projectedBarPlan.projectedFeedCount === 1 ? '' : 's'
-                  } (${gapMl} mL to target)`}
-                />
-              )}
-
-              {/* Subtle vertical dividers separating individual logged feeds */}
-              {loggedBarBoundariesMl.map((cumMl, idx) => {
-                const leftPct = Math.min(99.5, (cumMl / progressScaleMax) * 100);
-                return (
-                  <div
-                    key={`bar-logged-div-${idx}`}
-                    className="pointer-events-none absolute inset-y-0 w-[0.0625rem] bg-white/60 dark:bg-stone-950/50 z-10"
-                    style={{ left: `${leftPct}%` }}
+                {Math.abs(i - visibleMilkIdx) <= stripCfg.renderNearbyDays ? (
+                  <MilkDayPanel
+                    activeMilkDate={d}
+                    focusDate={focusDate}
+                    todayStr={todayStr}
+                    forecastDate={forecastDate}
+                    birthDate={birthDate}
+                    routineInsights={routineInsights}
+                    routineBucketMap={routineBucketMap}
+                    resolveWeightForDate={resolveWeightForDate}
+                    feedsPerDay={feedsPerDay}
+                    resolvedNextFeed={resolvedNextFeed}
+                    feedsLeftToday={feedsLeftToday}
                   />
-                );
-              })}
-
-              {/* Subtle vertical dashed dividers separating projected remaining feeds */}
-              {projectedBarPlan.boundariesMl.map((cumMl, idx) => {
-                const leftPct = Math.min(99.5, (cumMl / progressScaleMax) * 100);
-                return (
-                  <div
-                    key={`bar-proj-div-${idx}`}
-                    className="pointer-events-none absolute inset-y-0 border-l border-dashed border-emerald-600/35 dark:border-emerald-300/35 z-10"
-                    style={{ left: `${leftPct}%` }}
-                  />
-                );
-              })}
-
-              {/* Unit-free per-feed volume labels inside each actual & projected slice */}
-              {barVolumeSegments.map((seg) =>
-                seg.widthPct >= APP_CONFIG.charts.milkIntakeBar.insideVolumeMinWidthPct ? (
-                  <span
-                    key={seg.id}
-                    style={{ left: `${seg.leftPct}%`, width: `${seg.widthPct}%` }}
-                    className={`pointer-events-none select-none absolute inset-y-0 px-0.5 flex items-center justify-center overflow-hidden text-[0.625rem] leading-none font-mono tabular-nums z-10 ${
-                      seg.kind === 'actual'
-                        ? 'font-bold text-stone-950/90'
-                        : 'font-semibold text-emerald-800/80 dark:text-emerald-200/80'
-                    }`}
-                  >
-                    {seg.volumeMl}
-                  </span>
-                ) : null
-              )}
-
-              {/* Recommended target reference line when current intake exceeds target */}
-              {targetMarkerPct !== null && (
-                <div
-                  className="pointer-events-none absolute inset-y-0 w-0.5 bg-stone-900/75 dark:bg-white/85 z-20"
-                  style={{ left: `${targetMarkerPct}%` }}
-                  title={`Recommended target: ${targetMl} mL`}
-                />
-              )}
-            </div>
-
-            {bottomBarMarkers.length > 0 && (
-              <div className="relative w-full h-[1.125rem] select-none" aria-hidden="true">
-                {bottomBarMarkers.map((m) => (
-                  <React.Fragment key={m.id}>
-                    <span
-                      style={{ left: `${m.anchorPct}%` }}
-                      className={`pointer-events-none absolute top-0 -translate-x-1/2 w-px h-1 ${
-                        m.kind === 'actual'
-                          ? 'bg-black/45 dark:bg-stone-300/50'
-                          : m.isDue
-                            ? 'bg-amber-500/70 dark:bg-amber-300/80'
-                            : 'bg-sky-500/70 dark:bg-sky-300/80'
-                      }`}
-                    />
-                    <span
-                      title={m.tooltip}
-                      style={{ left: `${m.labelPct}%` }}
-                      className={`absolute top-1.5 -translate-x-1/2 text-[0.5625rem] leading-none font-mono tabular-nums whitespace-nowrap ${
-                        m.kind === 'actual'
-                          ? 'font-semibold text-black dark:text-stone-100'
-                          : m.isDue
-                            ? 'font-bold text-amber-700 dark:text-amber-300 [text-shadow:0_0_8px_rgba(245,158,11,0.65)] dark:[text-shadow:0_0_10px_rgba(251,191,36,0.9)]'
-                            : 'font-bold text-sky-700 dark:text-sky-300 [text-shadow:0_0_8px_rgba(14,165,233,0.65)] dark:[text-shadow:0_0_10px_rgba(56,189,248,0.9)]'
-                      }`}
-                    >
-                      {m.timeLabel}
-                    </span>
-                  </React.Fragment>
-                ))}
-              </div>
-            )}
+                ) : null}
+              </section>
+            ))}
           </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-xs bg-emerald-500 dark:bg-emerald-400" />
-                EBM {milkEbmSharePct}%
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-xs bg-amber-400 dark:bg-amber-500" />
-                Formula {milkFormulaSharePct}%
-              </span>
-              {gapMl !== null && gapMl > 0 && (
-                <span className="inline-flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-xs bg-emerald-500/15 border border-dashed border-emerald-500/60 dark:border-emerald-400/60" />
-                  Gap {gapMl} mL
-                  {projectedBarPlan.projectedFeedCount > 0
-                    ? ` (about ${projectedBarPlan.projectedFeedCount} more ${projectedBarPlan.projectedFeedCount === 1 ? 'feed' : 'feeds'})`
-                    : ''}
-                </span>
-              )}
-            </div>
-          </div>
+          <div className="pointer-events-none absolute inset-y-0 left-0 w-5 bg-linear-to-r from-white dark:from-stone-900 to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-5 bg-linear-to-l from-white dark:from-stone-900 to-transparent" />
         </div>
-        )}
       </div>
       )}
 
