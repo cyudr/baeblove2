@@ -95,6 +95,7 @@ import { TimeShortcuts } from '../common/TimeShortcuts';
 import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
 import { isNextDueStale, nothingSinceLabel } from '../../utils/nextDue';
 import type { DraftEnd } from '../../lib/timerDrafts';
+import { DraftRecords, NURSING_DRAFT_FORMS } from './routine/DraftRecords';
 import { formatMl, parseMl, roundMl } from '../../utils/mlAmount';
 
 /** Short chime + vibration for power pump step changes (silent if the browser blocks audio). */
@@ -3926,6 +3927,8 @@ export const BreastfeedingView: React.FC = () => {
                 all={{ selected: sessionFilter.length === 0, onSelect: () => pickFilter([]), count: counts.latch + counts.expression + stashEvents.filter((e) => !(e.kind === 'stored' && e.item.sourceSessionId)).length }}
               />
             </div>
+
+            <DraftRecords profileId={activeProfile?.id} forms={NURSING_DRAFT_FORMS} family />
 
             {total === 0 ? (
               <div className="px-6 pb-8 pt-4 text-center text-xs text-stone-500 dark:text-stone-400">
