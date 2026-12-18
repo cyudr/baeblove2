@@ -83,7 +83,7 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
 
       {part !== 'top' && (
       <div className={`${part === 'bar' ? 'pt-3' : 'mt-4 pt-3 border-t border-stone-100 dark:border-stone-800'} space-y-2`}>
-        <div className="flex items-center justify-between gap-2 text-[0.6875rem] font-mono tabular-nums">
+        <div className={`flex items-center justify-between gap-2 text-[0.6875rem] font-mono tabular-nums ${part === 'bar' ? 'pl-2.5 pr-3' : ''}`}>
           <span className="font-sans font-semibold text-stone-600 dark:text-stone-300">
             {part === 'bar' ? <span className="text-stone-900 dark:text-white">Tomorrow</span> : 'Expected feeds'}
           </span>
@@ -102,8 +102,11 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
           )}
         </div>
 
+        <div className="space-y-0.5">
+          {/* Same gap as the time labels above each day's bar, so the strip's bars line up and join */}
+          {part === 'bar' && <div className="h-[1.125rem]" aria-hidden="true" />}
         <div
-          className="relative w-full h-5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden flex"
+          className={`relative w-full h-5 bg-stone-100 dark:bg-stone-800 overflow-hidden flex ${part === 'bar' ? 'rounded-r-full' : 'rounded-full'}`}
           aria-label={`Forecast milk split: EBM ${ebmPct}%, formula ${100 - ebmPct}%`}
         >
           {forecast.ebmMl > 0 && (
@@ -120,9 +123,10 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
             />
           ))}
         </div>
+        </div>
 
         {feeds.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
+          <div className={`flex flex-wrap gap-1.5 ${part === 'bar' ? 'pl-2.5 pr-3' : ''}`}>
             {feeds.map((f, i) => (
               <span
                 key={`${f.time}-${i}`}
@@ -134,11 +138,13 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
             ))}
           </div>
         ) : (
-          <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+          <div className={`text-[0.6875rem] text-stone-500 dark:text-stone-400 ${part === 'bar' ? 'pl-2.5 pr-3' : ''}`}>
             Feed times appear once there is a next feed suggestion.
           </div>
         )}
 
+        {/* The owner asked for no explanation under tomorrow's bar in the Milk intake strip (Dec 18 2026) */}
+        {part !== 'bar' && (
         <div className="text-[0.625rem] text-stone-500 dark:text-stone-400">
           {forecast.method === 'suggestion'
             ? `Same calculation as the next feed suggestion, for a fresh day: your baby's usual feed (last ${forecast.basisDates.length} days with milk, `
@@ -151,6 +157,7 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
               : `, as ${forecast.feedCount} feeds.`}{' '}
           Times are when your baby usually fed on those days.
         </div>
+        )}
       </div>
       )}
     </>

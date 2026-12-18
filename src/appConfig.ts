@@ -1076,7 +1076,7 @@ export const APP_CONFIG = {
     /** Milk intake card day strip: days side by side, scrolled sideways (owner, Dec 18 2026). */
     milkIntakeStrip: {
       /** Days drawn on each side of the day in view; the rest are empty placeholders until scrolled near. */
-      renderNearbyDays: 2,
+      renderNearbyDays: 3,
       /** Day marks in the small row under the card header. */
       rulerDays: 15,
       /** Oldest day reachable by scrolling, counted back from tomorrow. */
