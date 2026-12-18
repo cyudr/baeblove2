@@ -130,7 +130,7 @@ All rows also carry `name`, `profile_id`. Columns not used by a row kind are lef
 | `end_date`, `end_time` | `date`, `time` | When the baby woke up. |
 | `duration_min` | `integer` | Length in minutes (saved with the row; recomputed from start/end when shown). |
 | `sleep_type` | `varchar` | `nap` / `night` (default from the start hour, `APP_CONFIG.sleep.nightStartHour`/`nightEndHour`). |
-| `place` | `varchar` | `Cot` / `Bed` / `Pram` / `Arms` / `Carrier` / `Car seat` (`APP_CONFIG.sleep.places`). |
+| `place` | `varchar` | `Cot` / `Bed` / `Bouncer` / `Pram` / `Arms` / `Carrier` / `Car seat` (`APP_CONFIG.sleep.places`), or any place the family types under "Other" (up to `APP_CONFIG.sleep.placeMaxLength` characters). |
 | `name`, `remark`, `profile_id` | | Caregiver, notes, profile. |
 
 ### 2.8b `activities` — bath and activities (Routine → Activity card, Bath and Activity sub tabs; Dec 2026)

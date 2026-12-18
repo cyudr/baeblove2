@@ -99,6 +99,10 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
   const [isSaving, setIsSaving] = useState(false);
   const [editingStart, setEditingStart] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  /** "Other" place picked: the typed box shows even while it is empty. */
+  const [otherPlaceOpen, setOtherPlaceOpen] = useState(false);
+  const showOtherPlace =
+    otherPlaceOpen || (!!form?.place && !APP_CONFIG.sleep.places.includes(form.place));
   const cardRef = useRef<HTMLDivElement | null>(null);
 
   // Reload the timer when the profile changes or another tab changes it.
@@ -170,6 +174,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
 
   const openForm = (next: SleepForm) => {
     setError(null);
+    setOtherPlaceOpen(false);
     setForm(next);
   };
 
@@ -248,7 +253,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
       end_time: form.endTime,
       duration_min: Math.round(formMinutes),
       sleep_type: form.type,
-      place: form.place || null,
+      place: form.place.trim() || null,
       name: form.caregiver || null,
       remark: form.remark || null,
     };
@@ -541,13 +546,40 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                   <button
                     key={p}
                     type="button"
-                    onClick={() => setForm({ ...form, place: form.place === p ? '' : p })}
-                    className={chipClass(form.place === p)}
+                    aria-pressed={!showOtherPlace && form.place === p}
+                    onClick={() => {
+                      setOtherPlaceOpen(false);
+                      setForm({ ...form, place: form.place === p ? '' : p });
+                    }}
+                    className={chipClass(!showOtherPlace && form.place === p)}
                   >
                     {p}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  aria-pressed={showOtherPlace}
+                  onClick={() => {
+                    setOtherPlaceOpen(!showOtherPlace);
+                    setForm({ ...form, place: '' });
+                  }}
+                  className={chipClass(showOtherPlace)}
+                >
+                  Other
+                </button>
               </div>
+              {showOtherPlace && (
+                <input
+                  type="text"
+                  value={form.place}
+                  autoFocus
+                  maxLength={APP_CONFIG.sleep.placeMaxLength}
+                  onChange={(e) => setForm({ ...form, place: e.target.value })}
+                  placeholder="Where did baby sleep"
+                  aria-label="Other sleep place"
+                  className={`${inputClass} mt-2`.replace('mt-1 ', '')}
+                />
+              )}
             </div>
 
             <div>
