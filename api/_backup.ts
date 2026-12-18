@@ -21,7 +21,7 @@ const FILE_RE = /^baelove-backup-\d{4}-\d{2}-\d{2}\.json\.gz$/;
 /** Used when the table list cannot be read from the database. Mirrors APP_CONFIG.storage.tables. */
 const KNOWN_TABLES = [
   'entries', 'growth', 'routine', 'notes', 'nursing', 'songs', 'alarms', 'appConfig', 'sleep', 'health',
-  'meals', 'immunisations', 'activities', 'active_timers', 'bottle_plans', 'ai_messages',
+  'meals', 'immunisations', 'activities', 'active_timers', 'timer_drafts', 'bottle_plans', 'ai_messages',
 ];
 /** Device push addresses: useless in a restore and private, so left out. */
 const SKIP_TABLES = new Set(['push_subscriptions']);

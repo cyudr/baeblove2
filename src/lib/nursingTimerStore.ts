@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { APP_CONFIG } from '../appConfig';
 import { sharedSlotChanged } from './sharedState';
+import { timerDraftEnded, timerDraftProgress, type DraftEnd, type DraftForm } from './timerDrafts';
 
 /**
  * Nursing live timer state, kept outside React so it survives tab switches, refreshes and a
@@ -209,11 +210,73 @@ function persist() {
 /** Name of the nursing timers in sharedState.ts (one set for the family, not per profile). */
 export const NURSING_SLOT_ID = 'nursing';
 
-function commit(next: NursingTimerState) {
+/** Draft record per timer run (timerDrafts.ts): the latch and the pump timers each have their own. */
+interface DraftPart {
+  form: DraftForm;
+  active: (s: NursingTimerState) => boolean;
+  part: (s: NursingTimerState) => Record<string, unknown>;
+  started: (s: NursingTimerState) => TimerStart | null;
+  clocks: (s: NursingTimerState) => TimerClock[];
+  countedSec: (s: NursingTimerState) => number;
+}
+
+const hasCounted = (clocks: TimerClock[]) => clocks.some((c) => c.accumMs > 0 || c.runningSince !== null);
+
+const DRAFT_PARTS: DraftPart[] = [
+  {
+    form: 'latch',
+    active: (s) => s.latchStartedAt !== null || hasCounted([s.latchLeft, s.latchRight]),
+    part: (s) => ({ latchLeft: s.latchLeft, latchRight: s.latchRight, latchStartedAt: s.latchStartedAt }),
+    started: (s) => s.latchStartedAt,
+    clocks: (s) => [s.latchLeft, s.latchRight],
+    countedSec: (s) => clockSec(s.latchLeft) + clockSec(s.latchRight),
+  },
+  {
+    form: 'pump',
+    active: (s) => s.exprStartedAt !== null || s.power !== null || hasCounted([s.exprLeft, s.exprRight, s.exprTotal]),
+    part: (s) => ({
+      exprLeft: s.exprLeft,
+      exprRight: s.exprRight,
+      exprTotal: s.exprTotal,
+      exprStartedAt: s.exprStartedAt,
+      power: s.power,
+      exprWasPower: s.exprWasPower,
+    }),
+    started: (s) => s.exprStartedAt,
+    clocks: (s) => [s.exprLeft, s.exprRight, s.exprTotal],
+    countedSec: (s) =>
+      clockSec(s.exprTotal) + (s.power ? Math.floor(powerPumpProgress(s.power).pumpedMs / 1000) : 0),
+  },
+];
+
+function startMsOf(p: DraftPart, s: NursingTimerState): number {
+  const at = p.started(s);
+  const parsed = at ? new Date(`${at.date}T${at.time.length === 5 ? `${at.time}:00` : at.time}`).getTime() : NaN;
+  if (Number.isFinite(parsed)) return parsed;
+  const since = p.clocks(s).map((c) => c.runningSince).filter((v): v is number => v !== null);
+  return since.length > 0 ? Math.min(...since) : s.power?.startedAtMs ?? Date.now();
+}
+
+function trackDrafts(prev: NursingTimerState, next: NursingTimerState, ends: Partial<Record<DraftForm, DraftEnd>>) {
+  DRAFT_PARTS.forEach((p) => {
+    const was = p.active(prev);
+    if (p.active(next)) {
+      if (!was || JSON.stringify(p.part(prev)) !== JSON.stringify(p.part(next))) {
+        timerDraftProgress(p.form, null, { startedAtMs: startMsOf(p, next), state: p.part(next), durationSec: p.countedSec(next) });
+      }
+    } else if (was) {
+      timerDraftEnded(p.form, null, ends[p.form] ?? { status: 'discarded' });
+    }
+  });
+}
+
+function commit(next: NursingTimerState, ends: Partial<Record<DraftForm, DraftEnd>> = {}) {
+  const prev = state;
   state = next;
   persist();
   listeners.forEach((l) => l());
   sharedSlotChanged(NURSING_SLOT_ID);
+  trackDrafts(prev, next, ends);
 }
 
 /** True when no clock has counted anything and nothing runs: there is nothing to share. */
@@ -303,8 +366,9 @@ export function pauseLatchTimer(): NursingTimerState {
   return state;
 }
 
-export function resetLatchTimer() {
-  commit({ ...state, latchLeft: idleClock(), latchRight: idleClock(), latchStartedAt: null });
+/** Clears the latch timer. `end` says why: its session was saved, or the timer was reset. */
+export function resetLatchTimer(end: DraftEnd = { status: 'discarded' }) {
+  commit({ ...state, latchLeft: idleClock(), latchRight: idleClock(), latchStartedAt: null }, { latch: end });
 }
 
 /** Pump/hand: Left and Right run independently (double pumping); the total runs while either does. */
@@ -423,14 +487,18 @@ export function pauseExprTimer(): NursingTimerState {
   return state;
 }
 
-export function resetExprTimer() {
-  commit({
-    ...state,
-    exprLeft: idleClock(),
-    exprRight: idleClock(),
-    exprTotal: idleClock(),
-    exprStartedAt: null,
-    power: null,
-    exprWasPower: false,
-  });
+/** Clears the pump timer. `end` says why: its session was saved, or the timer was reset. */
+export function resetExprTimer(end: DraftEnd = { status: 'discarded' }) {
+  commit(
+    {
+      ...state,
+      exprLeft: idleClock(),
+      exprRight: idleClock(),
+      exprTotal: idleClock(),
+      exprStartedAt: null,
+      power: null,
+      exprWasPower: false,
+    },
+    { pump: end }
+  );
 }

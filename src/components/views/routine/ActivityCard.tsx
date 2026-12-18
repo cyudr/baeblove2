@@ -12,6 +12,8 @@ import type { ActivityRecord } from '../../../types';
 import { activityKindOf } from '../../../utils/activitySummary';
 import { SleepCard } from './SleepCard';
 import { TimedActivityPanel } from './TimedActivityPanel';
+import { UnfinishedDrafts, useUnfinishedDrafts } from './UnfinishedDrafts';
+import type { TimerDraft } from '../../../lib/timerDrafts';
 
 type ActivityTab = 'sleep' | TimedActivityKind;
 const TABS: ActivityTab[] = ['sleep', 'bath', 'activity'];
@@ -100,6 +102,16 @@ export const ActivityCard: React.FC = () => {
     scrollToCard();
   });
 
+  // Unfinished logs (timer drafts): shown folded or open, so they are not forgotten.
+  const unfinished = useUnfinishedDrafts(profileId);
+  const [draftRequest, setDraftRequest] = useState<{ draft: TimerDraft; nonce: number } | null>(null);
+  const finishDraft = (draft: TimerDraft) => {
+    openOn(draft.form as ActivityTab);
+    nonce.current += 1;
+    setDraftRequest({ draft, nonce: nonce.current });
+    scrollToCard();
+  };
+
   // Folded: every running timer gets a chip. Open: only timers on another sub tab.
   const hiddenRunning = expanded ? runningTabs.filter((t) => t !== tab) : runningTabs;
   const foldedSummary =
@@ -168,6 +180,8 @@ export const ActivityCard: React.FC = () => {
         </div>
       )}
 
+      <UnfinishedDrafts drafts={unfinished} onFinish={finishDraft} />
+
       <div id="routine-activity-body" hidden={!expanded} className="space-y-3">
         <div hidden={tab !== 'sleep'}>
           <SleepCard
@@ -177,13 +191,14 @@ export const ActivityCard: React.FC = () => {
               scrollToCard();
             }}
             pastRequest={pastRequest.sleep}
+            draftRequest={draftRequest?.draft.form === 'sleep' ? draftRequest : null}
           />
         </div>
         <div hidden={tab !== 'bath'}>
-          <TimedActivityPanel kind="bath" editRequest={editRequest} pastRequest={pastRequest.bath} stopRequest={stopRequest.bath} />
+          <TimedActivityPanel kind="bath" editRequest={editRequest} pastRequest={pastRequest.bath} stopRequest={stopRequest.bath} draftRequest={draftRequest} />
         </div>
         <div hidden={tab !== 'activity'}>
-          <TimedActivityPanel kind="activity" editRequest={editRequest} pastRequest={pastRequest.activity} stopRequest={stopRequest.activity} />
+          <TimedActivityPanel kind="activity" editRequest={editRequest} pastRequest={pastRequest.activity} stopRequest={stopRequest.activity} draftRequest={draftRequest} />
         </div>
       </div>
     </div>

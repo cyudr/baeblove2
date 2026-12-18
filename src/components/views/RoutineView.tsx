@@ -176,7 +176,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const [formulaMl, setFormulaMl] = useState<string>('');
   const [feedDurationMin, setFeedDurationMin] = useState<string>('');
   // Feed stopwatch in the feed form; it fills the duration (minutes) while it runs.
-  const feedTimer = useFeedTimer(feedDurationMin, setFeedDurationMin);
+  const feedTimer = useFeedTimer(activeProfile?.id, feedDurationMin, setFeedDurationMin);
   const [feedingMethod, setFeedingMethod] = useState<string>('');
   const [methodTouched, setMethodTouched] = useState<boolean>(false);
   const [diaper, setDiaper] = useState<string>('');
@@ -952,6 +952,14 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       if (res.error) {
         setRoutineError(res.error);
       } else {
+        // A new feed timed with the stopwatch: its draft record is complete now.
+        if (editingRoutineId === null) {
+          feedTimer.reset({
+            status: 'completed',
+            recordTable: 'routine',
+            recordId: res.record && res.record.id > 0 ? res.record.id : null,
+          });
+        }
         // Take the bottle out of the chosen stash bag (new feeds only).
         const bag =
           editingRoutineId === null && stashItemId && (parsedEbm ?? 0) > 0

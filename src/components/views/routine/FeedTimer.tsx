@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
+import { APP_CONFIG } from '../../../appConfig';
+import { feedElapsedMs, readFeedTimer, writeFeedTimer, type FeedTimerState } from '../../../lib/feedTimerStore';
+import type { DraftEnd } from '../../../lib/timerDrafts';
 
 /** Whole minutes for the feed duration field: any started minute counts as 1. */
 export function timerMinutes(elapsedMs: number): number {
@@ -12,27 +15,51 @@ export interface FeedTimer {
   running: boolean;
   start: () => void;
   pause: () => void;
-  reset: () => void;
+  /** Clears the timer. `end` says why: the feed was saved (draft completed) or it was reset. */
+  reset: (end?: DraftEnd) => void;
   /** The person set the duration by hand: stop the timer there (Start continues from it). */
   takeOver: () => void;
 }
 
 /**
  * Stopwatch for the feed form. While it runs it writes the whole minutes into the duration
- * field every second. It lives in the Routine view (not the pop-up) so closing the pop-up
- * mid-feed does not lose it.
+ * field every second. Its state is kept per profile in feedTimerStore.ts (localStorage, shared
+ * through active_timers, with a draft record), so closing the pop-up, a refresh or another
+ * device does not lose it.
  */
-export function useFeedTimer(durationMin: string, setDurationMin: (v: string) => void): FeedTimer {
-  const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [baseMs, setBaseMs] = useState(0);
+export function useFeedTimer(
+  profileId: string | undefined,
+  durationMin: string,
+  setDurationMin: (v: string) => void
+): FeedTimer {
+  const [timer, setTimer] = useState<FeedTimerState | null>(() => readFeedTimer(profileId));
   const [now, setNow] = useState(() => Date.now());
   const lastWritten = useRef<string | null>(null);
 
-  const running = startedAt !== null;
-  const elapsedMs = baseMs + (running ? Math.max(0, now - startedAt) : 0);
+  // Reload when the profile changes or another tab / device changes the timer. A timer found
+  // paused on load puts its minutes back in the field, so Resume continues from them.
+  useEffect(() => {
+    const initial = readFeedTimer(profileId);
+    setTimer(initial);
+    if (initial && initial.startedAt === null) {
+      const v = String(timerMinutes(feedElapsedMs(initial)));
+      lastWritten.current = v;
+      setDurationMin(v);
+    }
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === APP_CONFIG.feedTimer.storageKey) setTimer(readFeedTimer(profileId));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileId]);
+
+  const running = timer !== null && timer.startedAt !== null;
+  const elapsedMs = feedElapsedMs(timer, now);
 
   useEffect(() => {
     if (!running) return;
+    setNow(Date.now());
     const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, [running]);
@@ -46,34 +73,42 @@ export function useFeedTimer(durationMin: string, setDurationMin: (v: string) =>
     }
   }, [running, elapsedMs, durationMin, setDurationMin]);
 
+  const write = useCallback(
+    (value: FeedTimerState | null, end?: DraftEnd) => {
+      setTimer(value);
+      if (profileId) writeFeedTimer(profileId, value, end);
+    },
+    [profileId]
+  );
+
   const start = useCallback(() => {
-    if (startedAt !== null) return;
+    if (running) return;
     // Continue from a duration typed or slid by hand, else from where the timer paused.
     const typed = parseInt(durationMin, 10);
     const fromField = Number.isFinite(typed) && typed > 0 ? typed * 60000 : 0;
-    if (durationMin !== lastWritten.current) setBaseMs(fromField);
+    const baseMs = durationMin !== lastWritten.current ? fromField : timer?.baseMs ?? 0;
     const t = Date.now();
     setNow(t);
-    setStartedAt(t);
-  }, [startedAt, durationMin]);
+    write({ startedAt: t, baseMs, firstStartMs: timer?.firstStartMs ?? t - baseMs });
+  }, [running, durationMin, timer, write]);
 
   const pause = useCallback(() => {
-    if (startedAt === null) return;
-    setBaseMs((b) => b + Math.max(0, Date.now() - startedAt));
-    setStartedAt(null);
-  }, [startedAt]);
+    if (!timer || timer.startedAt === null) return;
+    write({ ...timer, baseMs: feedElapsedMs(timer), startedAt: null });
+  }, [timer, write]);
 
-  const reset = useCallback(() => {
-    setStartedAt(null);
-    setBaseMs(0);
-    lastWritten.current = null;
-  }, []);
+  const reset = useCallback(
+    (end?: DraftEnd) => {
+      lastWritten.current = null;
+      if (timer) write(null, end);
+    },
+    [timer, write]
+  );
 
   const takeOver = useCallback(() => {
-    setStartedAt(null);
-    setBaseMs(0);
     lastWritten.current = null;
-  }, []);
+    if (timer) write(null);
+  }, [timer, write]);
 
   return { elapsedMs, running, start, pause, reset, takeOver };
 }
