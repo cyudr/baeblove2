@@ -176,8 +176,6 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const [stashItemId, setStashItemId] = useState<string>('');
   const [formulaMl, setFormulaMl] = useState<string>('');
   const [feedDurationMin, setFeedDurationMin] = useState<string>('');
-  // Feed stopwatch in the feed form; it fills the duration (minutes) while it runs.
-  const feedTimer = useFeedTimer(activeProfile?.id, feedDurationMin, setFeedDurationMin);
   const [feedingMethod, setFeedingMethod] = useState<string>('');
   const [methodTouched, setMethodTouched] = useState<boolean>(false);
   const [diaper, setDiaper] = useState<string>('');
@@ -194,6 +192,14 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const [logSheetMode, setLogSheetMode] = useState<LogSheetMode | null>(null);
   // Meal part of the shared log form (saved to the `meals` table alongside the routine row).
   const [mealOn, setMealOn] = useState(false);
+  // Feed stopwatch in the feed form; it fills the duration (minutes) while it runs, but only while
+  // the form is open on a new feed with Milk on, so other forms are never touched by it.
+  const feedTimer = useFeedTimer(
+    activeProfile?.id,
+    feedDurationMin,
+    setFeedDurationMin,
+    editingRoutineId === null && (logSheetMode === 'feed' || logSheetMode === 'both')
+  );
   const [mealDraft, setMealDraft] = useState<MealDraft>(emptyMealDraft);
   const mealSummary = useMemo(
     () => summariseMeals(meals.activeRecords, getCurrentDateStr()),
@@ -294,7 +300,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setFormulaMl(
       initialEditRecord.formula_mL !== null ? String(initialEditRecord.formula_mL) : ''
     );
-    feedTimer.takeOver();
+    // Editing another record: a feed being timed carries on in the background.
+    if (!feedTimer.active) feedTimer.takeOver();
     setFeedDurationMin(
       initialEditRecord.feed_duration_min !== null
         ? String(initialEditRecord.feed_duration_min)
@@ -683,7 +690,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     editingRoutineId,
   ]);
 
-  const resetRoutineForm = (preserveLogger = false) => {
+  /** `keepFeedTimer`: a feed being timed carries on (its minutes stay for the feed form). */
+  const resetRoutineForm = (preserveLogger = false, keepFeedTimer = false) => {
     setEditingRoutineId(null);
     setStashItemId('');
     setStashOpen(false);
@@ -692,8 +700,10 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setRoutineTime(getCurrentTimeStr());
     setEbmMl('');
     setFormulaMl('');
-    setFeedDurationMin('');
-    feedTimer.reset();
+    if (!(keepFeedTimer && feedTimer.active)) {
+      setFeedDurationMin('');
+      feedTimer.reset();
+    }
     setFeedingMethod('');
     setMethodTouched(false);
     setDiaper('');
@@ -723,12 +733,15 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         ? String(latestRoutineRecord.formula_mL)
         : ''
     );
-    feedTimer.takeOver();
-    setFeedDurationMin(
-      latestRoutineRecord.feed_duration_min !== null
-        ? String(latestRoutineRecord.feed_duration_min)
-        : ''
-    );
+    // A feed being timed keeps its own minutes; otherwise take the last feed's.
+    if (!feedTimer.active) {
+      feedTimer.takeOver();
+      setFeedDurationMin(
+        latestRoutineRecord.feed_duration_min !== null
+          ? String(latestRoutineRecord.feed_duration_min)
+          : ''
+      );
+    }
     const lastMethod = normalizeFeedingMethod(latestRoutineRecord.feeding_method);
     setFeedingMethod(
       lastMethod ||
@@ -761,7 +774,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setRoutineTime(row.time ? row.time.slice(0, 5) : getCurrentTimeStr());
     setEbmMl(row.emb_mL !== null ? String(row.emb_mL) : '');
     setFormulaMl(row.formula_mL !== null ? String(row.formula_mL) : '');
-    feedTimer.takeOver();
+    // Editing another record: a feed being timed carries on in the background.
+    if (!feedTimer.active) feedTimer.takeOver();
     setFeedDurationMin(
       row.feed_duration_min !== null ? String(row.feed_duration_min) : ''
     );
@@ -842,7 +856,10 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
     const parsedEbm = ebmMl.trim() !== '' ? parseInt(ebmMl, 10) : null;
     const parsedFormula = formulaMl.trim() !== '' ? parseInt(formulaMl, 10) : null;
-    const parsedDuration = feedDurationMin.trim() !== '' ? parseInt(feedDurationMin, 10) : null;
+    // Milk part on a new feed: only then does a timed feed's duration belong to this save.
+    const savedMilk = editingRoutineId === null && sheetMilkOn;
+    const parsedDuration =
+      (sheetMilkOn || editingRoutineId !== null) && feedDurationMin.trim() !== '' ? parseInt(feedDurationMin, 10) : null;
     const cleanMethod = methodTouched
       ? normalizeFeedingMethod(feedingMethod) || null
       : detectDefaultFeedingMethod({
@@ -896,7 +913,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             setRoutineError(`The meal was saved. ${medProblem}`);
             return;
           }
-          resetRoutineForm(true);
+          resetRoutineForm(true, true);
           setLogSheetMode(null);
         }
       } finally {
@@ -954,7 +971,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         setRoutineError(res.error);
       } else {
         // A new feed timed with the stopwatch: its draft record is complete now.
-        if (editingRoutineId === null) {
+        if (savedMilk) {
           feedTimer.reset({
             status: 'completed',
             recordTable: 'routine',
@@ -1002,7 +1019,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           setRoutineError(`The feed was saved. ${medProblem}`);
           return;
         }
-        resetRoutineForm(editingRoutineId === null);
+        resetRoutineForm(editingRoutineId === null, !savedMilk);
         setLogSheetMode(null);
       }
     } finally {
@@ -1010,11 +1027,14 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     }
   };
 
-  const clearMilkFields = () => {
+  /** `keepFeedTimer`: a feed being timed carries on (only a saved feed or Reset ends it). */
+  const clearMilkFields = (keepFeedTimer = false) => {
     setEbmMl('');
     setFormulaMl('');
-    setFeedDurationMin('');
-    feedTimer.reset();
+    if (!(keepFeedTimer && feedTimer.active)) {
+      setFeedDurationMin('');
+      feedTimer.reset();
+    }
     setFeedingMethod('');
     setMethodTouched(false);
     setStashItemId('');
@@ -1026,7 +1046,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   };
 
   const openLogSheet = (mode: LogSheetMode, withMeal = mode === 'meal') => {
-    if (editingRoutineId !== null) resetRoutineForm(true);
+    if (editingRoutineId !== null) resetRoutineForm(true, true);
     else {
       setRoutineDate(getCurrentDateStr());
       setRoutineTime(getCurrentTimeStr());
@@ -1040,7 +1060,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       setRoutineTime(`${p2(at.getHours())}:${p2(at.getMinutes())}`);
     }
     if (mode === 'feed' || mode === 'meal') clearDiaperFields();
-    if (mode === 'diaper' || mode === 'meal') clearMilkFields();
+    if (mode === 'diaper' || mode === 'meal') clearMilkFields(true);
     setMealOn(withMeal);
     setMealDraft(emptyMealDraft());
     feedCourses.reset();
@@ -1074,7 +1094,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const sheetFeedPart: FeedPart = sheetMilkOn && mealOn ? 'both' : mealOn ? 'meal' : 'milk';
   const applySheetParts = (milk: boolean, meal: boolean, diaper: boolean) => {
     if (!milk && !diaper && !meal) return; // one kind always stays on
-    if (!milk && sheetMilkOn) clearMilkFields();
+    if (!milk && sheetMilkOn) clearMilkFields(true);
     if (!diaper && sheetDiaperOn) clearDiaperFields();
     setMealOn(meal);
     setRoutineError(null);
@@ -1131,7 +1151,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     openLogSheet(repeatKind);
     handleRetrieveLastRoutine(last);
     if (repeatKind === 'feed') clearDiaperFields();
-    else clearMilkFields();
+    else clearMilkFields(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repeatKind, profileRoutineRecords]);
 
@@ -1582,7 +1602,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 type="button"
                 onClick={() => {
                   setLogSheetMode(null);
-                  if (editingRoutineId !== null) resetRoutineForm(true);
+                  if (editingRoutineId !== null) resetRoutineForm(true, true);
                 }}
                 aria-label="Close"
                 className="bae-close w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"

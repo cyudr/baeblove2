@@ -10,7 +10,7 @@ import { requestDraftFinish, useTimerDrafts, type DraftForm, type TimerDraft } f
 import { formatDayLabel, toYmd } from '../../../utils/dayLabel';
 import { formatSleepMinutes } from '../../../utils/sleepSummary';
 
-/** Draft records shown in the Routine Records card: timers of these forms, for the open profile. */
+/** Logs in progress (timer drafts) shown in the Routine Records card: timers of these forms, for the open profile. */
 const FORMS: DraftForm[] = ['feed', 'sleep', 'bath', 'activity'];
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -60,22 +60,27 @@ export const DraftRecords: React.FC<{ profileId: string | undefined }> = ({ prof
   if (!profileId || open.length === 0) return null;
   const today = toYmd(new Date(now));
 
-  const describe = (d: TimerDraft): { line: string; action: string; live: boolean } => {
+  const describe = (d: TimerDraft): { line: string; action: string; live: boolean; tag: string } => {
     if (d.status === 'stopped') {
       const end = d.endedAtMs !== null ? `, ended ${clock(d.endedAtMs)}` : '';
-      return { line: `Unfinished${end}`, action: 'Finish', live: false };
+      return { line: `Stopped${end}, not saved yet`, action: 'Finish', live: false, tag: 'Unfinished' };
     }
     if (timerHere(d.form, profileId)) {
       if (d.form === 'feed') {
         const t = readFeedTimer(profileId);
         const min = Math.floor(feedElapsedMs(t, now) / 60_000);
-        return { line: `${t?.startedAt !== null ? 'Timer running' : 'Timer paused'} · ${formatSleepMinutes(min)}`, action: 'Open', live: true };
+        return { line: `${t?.startedAt !== null ? 'Timer running' : 'Timer paused'} · ${formatSleepMinutes(min)}`, action: 'Open', live: true, tag: 'In progress' };
       }
-      return { line: `Timer running · ${formatSleepMinutes(Math.floor((now - d.startedAtMs) / 60_000))}`, action: 'Open', live: true };
+      return { line: `Timer running · ${formatSleepMinutes(Math.floor((now - d.startedAtMs) / 60_000))}`, action: 'Open', live: true, tag: 'In progress' };
     }
     // Running in the database but no timer here: the timer is on another phone, or was reset there.
     const stale = now - d.updatedAtMs > APP_CONFIG.timerDrafts.orphanGraceMs;
-    return { line: stale ? 'Timer stopped without a saved log' : 'Timer running on another phone', action: stale ? 'Finish' : 'Open', live: !stale };
+    return {
+      line: stale ? 'Timer stopped without a saved log' : 'Timer running on another phone',
+      action: stale ? 'Finish' : 'Open',
+      live: !stale,
+      tag: stale ? 'Unfinished' : 'In progress',
+    };
   };
 
   const act = (d: TimerDraft, live: boolean) => {
@@ -85,9 +90,9 @@ export const DraftRecords: React.FC<{ profileId: string | undefined }> = ({ prof
   };
 
   return (
-    <div className="border-t border-stone-100 dark:border-stone-800" aria-label="Draft records">
+    <div className="border-t border-stone-100 dark:border-stone-800" aria-label="In progress">
       <div className="px-4 py-2 bg-amber-50/80 dark:bg-amber-950/30 text-xs font-bold text-amber-900 dark:text-amber-200">
-        {open.length === 1 ? 'Draft' : `Drafts (${open.length})`}
+        {open.length === 1 ? 'In progress' : `In progress (${open.length})`}
       </div>
       <ul className="divide-y divide-stone-100 dark:divide-stone-800">
         {open.map((d) => {
@@ -112,7 +117,7 @@ export const DraftRecords: React.FC<{ profileId: string | undefined }> = ({ prof
               </span>
               <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                 <span className="text-[0.8125rem] font-semibold text-stone-900 dark:text-white truncate">
-                  {title(d)} <span className="text-[0.6875rem] font-bold text-amber-700 dark:text-amber-300">Draft</span>
+                  {title(d)} <span className="text-[0.6875rem] font-bold text-amber-700 dark:text-amber-300">{info.tag}</span>
                 </span>
                 <span className="text-xs text-stone-500 dark:text-stone-400 truncate">
                   {day !== today ? `${formatDayLabel(day, today)} · ` : ''}

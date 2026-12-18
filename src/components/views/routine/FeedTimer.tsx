@@ -12,6 +12,8 @@ export function timerMinutes(elapsedMs: number): number {
 
 export interface FeedTimer {
   profileId: string | undefined;
+  /** A feed is being timed (running or paused). */
+  active: boolean;
   elapsedMs: number;
   running: boolean;
   start: () => void;
@@ -27,26 +29,24 @@ export interface FeedTimer {
  * field every second. Its state is kept per profile in feedTimerStore.ts (localStorage, shared
  * through active_timers, with a draft record), so closing the pop-up, a refresh or another
  * device does not lose it.
+ *
+ * `attached`: the feed form is open on a new feed. Only then does the timer write into the
+ * duration field, so editing another record or logging a diaper meanwhile leaves the timer
+ * running without touching those forms.
  */
 export function useFeedTimer(
   profileId: string | undefined,
   durationMin: string,
-  setDurationMin: (v: string) => void
+  setDurationMin: (v: string) => void,
+  attached = true
 ): FeedTimer {
   const [timer, setTimer] = useState<FeedTimerState | null>(() => readFeedTimer(profileId));
   const [now, setNow] = useState(() => Date.now());
   const lastWritten = useRef<string | null>(null);
 
-  // Reload when the profile changes or another tab / device changes the timer. A timer found
-  // paused on load puts its minutes back in the field, so Resume continues from them.
+  // Reload when the profile changes or another tab / device changes the timer.
   useEffect(() => {
-    const initial = readFeedTimer(profileId);
-    setTimer(initial);
-    if (initial && initial.startedAt === null) {
-      const v = String(timerMinutes(feedElapsedMs(initial)));
-      lastWritten.current = v;
-      setDurationMin(v);
-    }
+    setTimer(readFeedTimer(profileId));
     const onStorage = (e: StorageEvent) => {
       if (e.key === APP_CONFIG.feedTimer.storageKey) setTimer(readFeedTimer(profileId));
     };
@@ -65,14 +65,24 @@ export function useFeedTimer(
     return () => window.clearInterval(id);
   }, [running]);
 
+  // The feed form opens on a new feed while a feed is timed (also paused, or after a refresh):
+  // its minutes go back in the field, so Resume and Save continue from them.
   useEffect(() => {
-    if (!running) return;
+    if (!attached || !timer) return;
+    const v = String(timerMinutes(feedElapsedMs(timer)));
+    lastWritten.current = v;
+    setDurationMin(v);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attached, timer === null]);
+
+  useEffect(() => {
+    if (!running || !attached) return;
     const v = String(timerMinutes(elapsedMs));
     if (v !== durationMin) {
       lastWritten.current = v;
       setDurationMin(v);
     }
-  }, [running, elapsedMs, durationMin, setDurationMin]);
+  }, [running, attached, elapsedMs, durationMin, setDurationMin]);
 
   const write = useCallback(
     (value: FeedTimerState | null, end?: DraftEnd) => {
@@ -111,7 +121,7 @@ export function useFeedTimer(
     if (timer) write(null);
   }, [timer, write]);
 
-  return { profileId, elapsedMs, running, start, pause, reset, takeOver };
+  return { profileId, active: timer !== null, elapsedMs, running, start, pause, reset, takeOver };
 }
 
 function clock(ms: number): string {
@@ -172,10 +182,10 @@ export const FeedTimerControls: React.FC<{ timer: FeedTimer; onReset: () => void
           aria-live="polite"
         >
           {draft.state === 'saved'
-            ? 'Draft saved. The timer carries on after a refresh or on another phone.'
+            ? 'In progress, saved. The timer carries on after a refresh or on another phone.'
             : draft.state === 'saving'
-              ? 'Saving draft…'
-              : `Draft not saved to the database yet. ${draft.message ?? ''}`}
+              ? 'Saving…'
+              : `Not saved to the database yet. ${draft.message ?? ''}`}
         </div>
       )}
     </div>
