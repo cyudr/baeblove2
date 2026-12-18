@@ -84,6 +84,6 @@ export async function checkDatabaseSession(): Promise<DiagnosticItem> {
     id: 'db-session',
     label,
     state: 'optional',
-    note: 'Not signed in: this device uses the public key. It would lose access if the database is closed to the public key.',
+    note: 'Not signed in: this device uses the public key, so it cannot reach the records while the database is closed to the public key. Unlock with the site password or sign in to fix it.',
   };
 }

@@ -181,7 +181,14 @@ async function checkServices(): Promise<Item[]> {
     items.push({ id: 'db-public', label: 'Database, public key', state: 'missing', note: 'Not checked: the address or the public key is not set.' });
   } else {
     const r = await probe(`${cfg.supabaseUrl}/rest/v1/entries?select=id&limit=1`, publicKey);
-    const out = httpNote(r.status, 'The database');
+    // Since SEC-2 (close-database.sql) the tables are closed to the public key on purpose:
+    // Postgres then answers "permission denied" (code 42501, HTTP 401 or 403). That is the
+    // expected, safe state, not an outage; the family sign-in line below says whether devices
+    // still reach the data.
+    const closedOnPurpose = (r.status === 401 || r.status === 403) && r.code === '42501';
+    const out = closedOnPurpose
+      ? { state: 'ok' as State, note: 'Closed to the public key, as intended. Only signed-in devices and the server reach the data.' }
+      : httpNote(r.status, 'The database');
     items.push({ id: 'db-public', label: 'Database, public key', state: out.state, note: withMs(out.note, r.ms) });
   }
 
