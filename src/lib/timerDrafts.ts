@@ -73,6 +73,8 @@ let drafts: Record<string, LocalDraft> = load();
 let snapshot: TimerDraft[] = Object.values(drafts);
 const listeners = new Set<() => void>();
 let tableMissing = false;
+/** Last database refusal, as a short sentence (null after the next success). */
+let lastError: string | null = null;
 let pushTimer: number | null = null;
 let pushing = false;
 let channel: RealtimeChannel | null = null;
@@ -270,6 +272,21 @@ function schedulePush() {
   }, cfg.pushDelayMs);
 }
 
+function fail(error: DbError): false {
+  lastError = tableMissing
+    ? 'The timer_drafts table is not in the database yet.'
+    : `The database refused the draft${error?.message ? `: ${error.message}` : '.'}`;
+  console.warn('[timer drafts]', error);
+  save();
+  return false;
+}
+
+function noteSuccess() {
+  if (lastError === null) return;
+  lastError = null;
+  save();
+}
+
 async function pushOne(d: LocalDraft): Promise<boolean> {
   if (!supabase) return false;
   // Close by slot: a draft started elsewhere that this device never loaded.
@@ -284,7 +301,7 @@ async function pushOne(d: LocalDraft): Promise<boolean> {
     q = d.profileId === null ? q.is('profile_id', null) : q.eq('profile_id', d.profileId);
     const { error } = (await q.eq('form', d.form).eq('status', 'running')) as { error: DbError };
     if (isMissing(error)) tableMissing = true;
-    if (error) return false;
+    if (error) return fail(error);
     const rest = { ...drafts };
     delete rest[d.key];
     drafts = rest;
@@ -303,7 +320,7 @@ async function pushOne(d: LocalDraft): Promise<boolean> {
       error: DbError;
     };
     if (isMissing(error)) tableMissing = true;
-    if (error) return false;
+    if (error) return fail(error);
     const other = data?.[0];
     const otherKey = other?.draft_key ? String(other.draft_key) : null;
     const otherStart = Date.parse(String(other?.started_at ?? ''));
@@ -321,7 +338,8 @@ async function pushOne(d: LocalDraft): Promise<boolean> {
     error: DbError;
   };
   if (isMissing(error)) tableMissing = true;
-  if (error) return false;
+  if (error) return fail(error);
+  noteSuccess();
   const now = drafts[draft.key];
   // Only mark as sent when nothing changed here while the request was on its way.
   if (now && now.updatedAtMs === draft.updatedAtMs && now.status === draft.status) {
@@ -431,6 +449,29 @@ function subscribe(listener: () => void) {
 }
 
 const getSnapshot = () => snapshot;
+
+export interface TimerDraftSlotStatus {
+  /** 'saved': in the database; 'saving': waiting to be sent; 'device': kept on this device only. */
+  state: 'saved' | 'saving' | 'device' | 'none';
+  message: string | null;
+}
+
+/** Where the running draft of one timer stands, for a small line under the timer. */
+export function useTimerDraftStatus(form: DraftForm, profileId: string | null | undefined): TimerDraftSlotStatus {
+  const all = useTimerDrafts();
+  const pid = profileId ? getProfileNumericId(profileId) : null;
+  const d = all.find((x) => x.form === form && x.profileId === pid && x.status === 'running');
+  if (!d) return { state: 'none', message: null };
+  const local = d as LocalDraft;
+  if (!local.pending) return { state: 'saved', message: null };
+  if (!supabase || tableMissing || lastError || !isOnline()) {
+    return {
+      state: 'device',
+      message: !isOnline() ? 'Offline: kept on this device until the connection is back.' : lastError ?? 'No database connection.',
+    };
+  }
+  return { state: 'saving', message: null };
+}
 
 /** Every draft known on this device (running, stopped, and closed ones not yet sent). */
 export function useTimerDrafts(): TimerDraft[] {
