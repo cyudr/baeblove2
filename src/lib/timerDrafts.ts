@@ -11,7 +11,7 @@
  * each change. If the table is missing in Supabase, drafts stay on this device and nothing else
  * changes.
  */
-import { useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { APP_CONFIG } from '../appConfig';
 import { supabase } from './supabase';
@@ -488,4 +488,35 @@ export function __resetTimerDraftsForTests(): void {
   drafts = {};
   snapshot = [];
   tableMissing = false;
+}
+
+// ---------------------------------------------------------------------------------------------
+// "Finish" a stopped draft from anywhere (Records card): the Activity card opens its form.
+// ---------------------------------------------------------------------------------------------
+
+let finishRequest: TimerDraft | null = null;
+const finishListeners = new Set<() => void>();
+
+export function requestDraftFinish(draft: TimerDraft): void {
+  finishRequest = draft;
+  finishListeners.forEach((l) => l());
+}
+
+/** The Activity card: runs `handler` for each Finish request, also one made before it mounted. */
+export function useDraftFinishRequest(handler: (draft: TimerDraft) => void): void {
+  const ref = useRef(handler);
+  ref.current = handler;
+  useEffect(() => {
+    const take = () => {
+      if (!finishRequest) return;
+      const d = finishRequest;
+      finishRequest = null;
+      ref.current(d);
+    };
+    take();
+    finishListeners.add(take);
+    return () => {
+      finishListeners.delete(take);
+    };
+  }, []);
 }

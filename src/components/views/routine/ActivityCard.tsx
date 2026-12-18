@@ -13,7 +13,7 @@ import { activityKindOf } from '../../../utils/activitySummary';
 import { SleepCard } from './SleepCard';
 import { TimedActivityPanel } from './TimedActivityPanel';
 import { UnfinishedDrafts, useUnfinishedDrafts } from './UnfinishedDrafts';
-import type { TimerDraft } from '../../../lib/timerDrafts';
+import { useDraftFinishRequest, type TimerDraft } from '../../../lib/timerDrafts';
 
 type ActivityTab = 'sleep' | TimedActivityKind;
 const TABS: ActivityTab[] = ['sleep', 'bath', 'activity'];
@@ -111,6 +111,10 @@ export const ActivityCard: React.FC = () => {
     setDraftRequest({ draft, nonce: nonce.current });
     scrollToCard();
   };
+  // Records card "Finish" on an unfinished sleep, bath or activity.
+  useDraftFinishRequest((draft) => {
+    if (draft.form === 'sleep' || draft.form === 'bath' || draft.form === 'activity') finishDraft(draft);
+  });
 
   // Folded: every running timer gets a chip. Open: only timers on another sub tab.
   const hiddenRunning = expanded ? runningTabs.filter((t) => t !== tab) : runningTabs;
