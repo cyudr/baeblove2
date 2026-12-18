@@ -562,7 +562,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
         </section>
       </div>
 
-      {/* TODAY: one timeline across feeds, meals, diapers and sleep, and the latest records */}
+      {/* TODAY: one timeline across feeds, meals, diapers and sleep */}
       <OverviewToday onNavigateTab={p.onNavigateTab} />
 
       {/* HUB: one small card per area, each opens its tab */}
