@@ -207,6 +207,10 @@ export interface RoutineRecord {
   remark: string | null;
   feed_duration_min: number | null;
   feeding_method: string | null;
+  /** Diaper changed with a sleep, bath or activity: 'sleep' or 'activities' (src/lib/diaperLinks.ts). */
+  linked_table?: string | null;
+  /** Id of that sleep or activities row. */
+  linked_id?: number | null;
 }
 
 export interface NewRoutineRecordInput {
@@ -222,6 +226,8 @@ export interface NewRoutineRecordInput {
   remark?: string | null;
   feed_duration_min?: number | null;
   feeding_method?: string | null;
+  linked_table?: string | null;
+  linked_id?: number | null;
 }
 
 /**

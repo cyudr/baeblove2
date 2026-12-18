@@ -65,6 +65,9 @@ alter table public.routine add column if not exists stool varchar;
 alter table public.routine add column if not exists remark text;
 alter table public.routine add column if not exists feed_duration_min integer;
 alter table public.routine add column if not exists feeding_method varchar;
+-- Diaper changed with a sleep, bath or activity (Dec 2026): which record it went with.
+alter table public.routine add column if not exists linked_table varchar; -- 'sleep' or 'activities'
+alter table public.routine add column if not exists linked_id bigint;     -- id of that row
 create index if not exists routine_profile_id_idx on public.routine (profile_id);
 
 -- 4. Ad hoc notes table: "notes"

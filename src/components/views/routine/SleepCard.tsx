@@ -11,6 +11,12 @@ import { closeTimerDraft, type DraftEnd, type TimerDraft } from '../../../lib/ti
 import { requestQuickLog, useQuickLogIntent } from '../../../lib/quickLogIntent';
 import { RoutineLogToggle, ROUTINE_LOG_OPENS } from './RoutineLogToggle';
 import { formatSleepMinutes, getSleepSpans, parseLocal, summariseSleep } from '../../../utils/sleepSummary';
+import {
+  emptyLinkedDiaper,
+  LinkedDiaperFields,
+  useSaveLinkedDiaper,
+  type LinkedDiaperDraft,
+} from './LinkedDiaperFields';
 import { formatHour12, sleepTypeAt } from '../../../utils/sleepType';
 
 const MINUTE = 60_000;
@@ -70,6 +76,8 @@ interface SleepForm {
   fromTimer: boolean;
   /** Unfinished timer draft this form completes (Activity card "Finish"). */
   draftKey?: string | null;
+  /** Diaper changed with this sleep (saved as its own routine row, linked to the sleep). */
+  diaper: LinkedDiaperDraft;
 }
 
 const inputClass =
@@ -117,6 +125,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
   const showOtherPlace =
     otherPlaceOpen || (!!form?.place && !APP_CONFIG.sleep.places.includes(form.place));
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const saveLinkedDiaper = useSaveLinkedDiaper();
 
   // Reload the timer when the profile changes or another tab changes it.
   useEffect(() => {
@@ -242,6 +251,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
       caregiver: recent[0]?.record.name ?? '',
       remark: '',
       fromTimer: true,
+      diaper: emptyLinkedDiaper(),
     });
   };
 
@@ -259,6 +269,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
       caregiver: recent[0]?.record.name ?? '',
       remark: '',
       fromTimer: false,
+      diaper: emptyLinkedDiaper(),
     });
   };
 
@@ -274,6 +285,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
       caregiver: r.name ?? '',
       remark: r.remark ?? '',
       fromTimer: false,
+      diaper: emptyLinkedDiaper(),
     });
   };
 
@@ -308,14 +320,31 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
     };
     const res =
       form.editingId !== null ? await sleep.edit(form.editingId, payload) : await sleep.add(payload);
-    setIsSaving(false);
     if (!res.record) {
+      setIsSaving(false);
       setError(res.error ?? 'Could not save this sleep.');
       return;
     }
     const saved: DraftEnd = { status: 'completed', recordTable: 'sleep', recordId: res.record.id };
     if (form.fromTimer) cancelTimer(saved);
     if (form.draftKey) closeTimerDraft(form.draftKey, saved);
+    const sleepId = form.editingId ?? (res.record.id > 0 ? res.record.id : null);
+    const diaperProblem =
+      sleepId !== null
+        ? await saveLinkedDiaper(
+            form.diaper,
+            { table: 'sleep', id: sleepId },
+            { startDate: form.startDate, endDate: form.endDate, endTime: form.endTime },
+            form.caregiver
+          )
+        : null;
+    setIsSaving(false);
+    if (diaperProblem) {
+      // The sleep is saved: keep the form open on it, so a retry saves only the diaper.
+      setForm({ ...form, editingId: sleepId, fromTimer: false });
+      setError(`The sleep was saved. ${diaperProblem}`);
+      return;
+    }
     setForm(null);
   };
 
@@ -361,6 +390,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
       remark: typeof f.remark === 'string' ? f.remark : '',
       fromTimer: false,
       draftKey: draft.key,
+      diaper: emptyLinkedDiaper(),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftRequest]);
@@ -672,6 +702,14 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                 />
               )}
             </div>
+
+            <LinkedDiaperFields
+              draft={form.diaper}
+              onChange={(diaper) => setForm({ ...form, diaper })}
+              defaultTime={form.endTime}
+              editing={form.editingId !== null ? { table: 'sleep', id: form.editingId } : null}
+              noun="sleep"
+            />
 
             <div>
               <div className={`${labelClass} mb-1`}>Caregiver</div>
