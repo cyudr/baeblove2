@@ -21,6 +21,7 @@ import { APP_CONFIG } from '../../../appConfig';
 import type { RunningSleep } from '../../../lib/sleepTimerStore';
 import { formatChartDay, formatDateWords } from '../../../utils/formatDate';
 import { ChartTipBody, ChartTipFrame } from '../../charts/ChartTip';
+import { loggedByText } from '../../../utils/caregiver';
 
 /**
  * Rhythm views added by the data organisation plan (Dec 2026): the day timeline (feeds, meals,
@@ -93,7 +94,7 @@ const laneY = (i: number) => TOP + i * LANE_H + LANE_H / 2;
 type TipRow = React.ComponentProps<typeof ChartTipBody>['rows'][number];
 /** Something on the timeline that can be tapped, with where it sits (px in its day) and what its tooltip says. */
 type DayItem = { key: string; lane: LaneKind; x1: number; x2: number; title: string; rows: TipRow[] };
-type SleepSpanRow = { id: string; start: number; end: number; running: boolean; night: boolean };
+type SleepSpanRow = { id: string; start: number; end: number; running: boolean; night: boolean; by?: string };
 
 interface DayInputs {
   routine: RoutineRecord[];
@@ -162,6 +163,7 @@ function buildDayData(date: string, inp: DayInputs) {
       time: (h.time ?? '').slice(0, 5),
       name: (h.medicine ?? '').trim(),
       dose: h.dose !== null && h.dose !== undefined ? `${h.dose} ${h.dose_unit ?? ''}`.trim() : '',
+      by: h.name ?? '',
     }))
     .filter((d): d is typeof d & { min: number } => d.min !== null);
   const now = Date.now();
@@ -176,9 +178,9 @@ function buildDayData(date: string, inp: DayInputs) {
       .filter((r) => activityKindOf(r) === kind)
       .map((r) => ({ r, span: activitySpan(r) }))
       .filter((x): x is { r: ActivityRecord; span: { start: number; end: number } } => x.span !== null)
-      .map(({ r, span }) => ({ id: String(r.id), start: span.start, end: span.end, running: false, what: activityTitle(r) }));
+      .map(({ r, span }) => ({ id: String(r.id), start: span.start, end: span.end, running: false, what: activityTitle(r), by: r.name ?? '' }));
     if (running) {
-      list.push({ id: 'running', start: running.startMs, end: now, running: true, what: running.activity || DATA_KINDS[kind].label });
+      list.push({ id: 'running', start: running.startMs, end: now, running: true, what: running.activity || DATA_KINDS[kind].label, by: '' });
     }
     return list
       .map((s) => ({ ...s, from: Math.max(s.start, dayStart), to: Math.min(s.end, dayEnd) }))
@@ -271,7 +273,7 @@ function buildDayItems(date: string, data: DayData, x: (min: number) => number):
       x1: x(d.min),
       x2: x(d.min),
       title: `${d.time} · ${DATA_KINDS.medicine.label}`,
-      rows: [{ label: d.name || DATA_KINDS.medicine.label, value: d.dose || undefined, colour: DATA_KINDS.medicine.chart }],
+      rows: [{ label: d.name || DATA_KINDS.medicine.label, value: d.dose || undefined, colour: DATA_KINDS.medicine.chart }, ...extra(d.by, '')],
     });
   }
   for (const s of data.sleeps) {
@@ -291,6 +293,7 @@ function buildDayItems(date: string, data: DayData, x: (min: number) => number):
           opacity: s.running ? 0.55 : 1,
         },
         ...(Math.round(onDay) < Math.round(whole) ? [{ label: 'On this day', value: formatSleepMinutes(onDay) }] : []),
+        ...extra(s.by ?? '', ''),
       ],
     });
   }
@@ -309,6 +312,7 @@ function buildDayItems(date: string, data: DayData, x: (min: number) => number):
             colour: DATA_KINDS[kind].chart,
             opacity: s.running ? 0.55 : 1,
           },
+          ...extra(s.by, ''),
         ],
       });
     }
@@ -424,6 +428,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
       end: s.span.end,
       running: false,
       night: s.record.sleep_type === 'night',
+      by: s.record.name ?? '',
     }));
     if (runningSleep) spans.push({ id: 'running', start: runningSleep.startMs, end: Date.now(), running: true, night: runningSleep.type === 'night' });
     return spans;
@@ -913,6 +918,8 @@ export interface DayValue {
   date: string;
   /** Stacked parts, bottom first. */
   parts: number[];
+  /** Caregiver of each record counted that day, for the "Logged by" line of the tip. */
+  by?: Array<string | null | undefined>;
 }
 
 /** Day ranges for the 7 / 14 / 30 day bars, styled like the Milk / Diapers / Gaps span pills. */
@@ -1210,6 +1217,10 @@ export const DailyBars: React.FC<{
                       : []
                   )
                 : []),
+              ...(() => {
+                const by = activeValue.by ? loggedByText(activeValue.by) : null;
+                return by ? [{ label: by }] : [];
+              })(),
             ]}
           />
         ) : null
@@ -1291,13 +1302,15 @@ export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
         const stop = start + DAY_MS;
         let nap = 0;
         let night = 0;
+        const by: Array<string | null> = [];
         for (const { record, span } of spans) {
           const overlap = Math.min(span.end, stop) - Math.max(span.start, start);
           if (overlap <= 0) continue;
+          by.push(record.name);
           if (record.sleep_type === 'night') night += overlap / 3_600_000;
           else nap += overlap / 3_600_000;
         }
-        return { date, parts: [night, nap] };
+        return { date, parts: [night, nap], by };
       },
     [spans]
   );
@@ -1353,7 +1366,7 @@ export const MealsTrend: React.FC<{ meals: MealRecord[] }> = ({ meals }) => {
     return (date: string): DayValue => {
       const day = byDate.get(date) ?? [];
       const first = day.filter((m) => m.first_time).length;
-      return { date, parts: [day.length - first, first] };
+      return { date, parts: [day.length - first, first], by: day.map((m) => m.name) };
     };
   }, [meals]);
   const values = useMemo<DayValue[]>(() => dates.map(valueFor), [valueFor, dates]);
@@ -1419,7 +1432,7 @@ export const MedicineTrend: React.FC<{ medicine: HealthRecord[] }> = ({ medicine
     const vals: DayValue[] = dates.map((date) => {
       const day = inRange.filter((h) => h.date === date);
       const top = day.filter((h) => (h.medicine ?? '').trim().toLowerCase() === topKey).length;
-      return { date, parts: [top, day.length - top] };
+      return { date, parts: [top, day.length - top], by: day.map((h) => h.name) };
     });
     return { values: vals, perMedicine: ranked.map(([, v]) => v), topKey };
   }, [doses, dates]);
@@ -1433,7 +1446,7 @@ export const MedicineTrend: React.FC<{ medicine: HealthRecord[] }> = ({ medicine
     return setup.keys.map((date): DayValue => {
       const day = byDate.get(date) ?? [];
       const top = day.filter((h) => (h.medicine ?? '').trim().toLowerCase() === topKey).length;
-      return { date, parts: [top, day.length - top] };
+      return { date, parts: [top, day.length - top], by: day.map((h) => h.name) };
     });
   }, [setup?.keys, doses, topKey]);
   const any = values.some((v) => v.parts[0] + v.parts[1] > 0);

@@ -175,6 +175,7 @@ export function mergeProfileGrowthMeasurements(
         weightKg,
         lengthCm,
         notes: g.remark ?? undefined,
+        loggedBy: g.name ?? undefined,
       },
       sortKey: `${dateStr}T${timeKey}-${String(g.id).padStart(12, '0')}`,
     });
@@ -591,6 +592,8 @@ export interface DailyFeedEntry {
   ebmMl: number;
   formulaMl: number;
   totalMl: number;
+  /** Caregivers who logged the feeds in this session ("Logged by" in the bar tip). */
+  loggedBy?: string[];
 }
 
 export interface DailyRoutineBucket {
@@ -1046,6 +1049,8 @@ export interface ClusteredFeedSession {
   sortKey: string;
   /** True when the session holds a breastfeed (a log with minutes and no millilitres). */
   hasBreastfeed: boolean;
+  /** Caregiver name of each record merged into the session (empty names left out). */
+  loggedBy?: string[];
 }
 
 function formatLocalHHMMFromDate(date: Date): string {
@@ -1064,6 +1069,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
     durationMin: number;
     createdAt: string;
     id: number;
+    name: string;
   }
 
   const timedEvents: RawFeedEvent[] = [];
@@ -1085,6 +1091,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
         durationMin,
         createdAt: r.created_at || '',
         id: r.id,
+        name: (r.name ?? '').trim(),
       });
     } else {
       const dateKey = getRoutineRecordDate(r);
@@ -1101,6 +1108,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
         durationMin,
         recordCount: 1,
         hasBreastfeed: totalMl <= 0 && durationMin > 0,
+        ...((r.name ?? '').trim() ? { loggedBy: [(r.name ?? '').trim()] } : {}),
         sortKey: `9999999999999999|${dateKey}|${fallbackTime || '99:99'}|${r.created_at || ''}|${String(r.id).padStart(10, '0')}`,
       });
     }
@@ -1131,6 +1139,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
         durationMin: ev.durationMin,
         recordCount: 1,
         hasBreastfeed: ev.ebmMl + ev.formulaMl <= 0 && ev.durationMin > 0,
+        ...(ev.name ? { loggedBy: [ev.name] } : {}),
         sortKey: `${String(ev.ts).padStart(16, '0')}|${String(ev.id).padStart(10, '0')}`,
       });
     } else {
@@ -1141,6 +1150,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
       current.durationMin += ev.durationMin;
       current.recordCount += 1;
       if (ev.ebmMl + ev.formulaMl <= 0 && ev.durationMin > 0) current.hasBreastfeed = true;
+      if (ev.name) current.loggedBy = [...(current.loggedBy ?? []), ev.name];
       current.lastRawMs = ev.ts;
     }
     prevRawTs = ev.ts;
@@ -1270,6 +1280,7 @@ export function buildDailyRoutineBucketMap(records: RoutineRecord[]): Map<string
         ebmMl: session.ebmMl,
         formulaMl: session.formulaMl,
         totalMl: session.totalMl,
+        ...(session.loggedBy ? { loggedBy: session.loggedBy } : {}),
       });
     }
     if (session.durationMin > 0) {

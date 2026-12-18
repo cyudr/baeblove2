@@ -82,3 +82,19 @@ export const toggleCaregiverPick = (filter: readonly string[], value: string, ot
   }
   return next;
 };
+
+/**
+ * "Logged by ..." line for chart tips. One caregiver: "Logged by Mum". Several records by more
+ * than one caregiver: "Logged by Mum (3), Dad (1)", most first. Null when nobody was saved.
+ */
+export const loggedByText = (names: ReadonlyArray<string | null | undefined>): string | null => {
+  const counts = new Map<string, number>();
+  for (const raw of names) {
+    const name = (raw ?? '').trim();
+    if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  if (counts.size === 0) return null;
+  const ranked = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+  if (ranked.length === 1) return `Logged by ${ranked[0][0]}`;
+  return `Logged by ${ranked.map(([n, c]) => `${n} (${c})`).join(', ')}`;
+};

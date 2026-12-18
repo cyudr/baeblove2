@@ -203,6 +203,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     zScore: number;
     date: string;
     notes?: string;
+    loggedBy?: string;
     x: number;
     y: number;
   } | null>(null);
@@ -225,6 +226,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       zScore: number;
       date: string;
       notes?: string;
+      loggedBy?: string;
       x: number;
       y: number;
     };
@@ -989,6 +991,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
             zScore: nearest.zScore,
             date: nearest.date,
             notes: nearest.notes,
+            loggedBy: nearest.loggedBy,
             x: nearest.x,
             y: nearest.y,
           }
@@ -1498,7 +1501,8 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
               <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap shrink-0">
                 Logged: {displayValue(hoveredPoint.value)} ({hoveredPoint.percentile}%)
               </span>
-              <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
+              <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 min-w-0 truncate whitespace-nowrap">
+                {hoveredPoint.loggedBy ? <span className="font-sans">By {hoveredPoint.loggedBy} · </span> : null}
                 {hoveredPoint.date}
               </span>
             </div>
@@ -1560,7 +1564,8 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                   <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap shrink-0">
                     Logged: {displayValue(scrubberState.nearestMeasurement.val)} ({scrubberState.nearestMeasurement.percentile}%)
                   </span>
-                  <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
+                  <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 min-w-0 truncate whitespace-nowrap">
+                    {scrubberState.nearestMeasurement.loggedBy ? <span className="font-sans">By {scrubberState.nearestMeasurement.loggedBy} · </span> : null}
                     {scrubberState.nearestMeasurement.date}
                   </span>
                 </>
@@ -1991,6 +1996,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                     zScore: m.zScore,
                     date: m.date,
                     notes: m.notes,
+                    loggedBy: m.loggedBy,
                     x: m.x,
                     y: m.y,
                   })
@@ -2006,6 +2012,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
                     zScore: m.zScore,
                     date: m.date,
                     notes: m.notes,
+                    loggedBy: m.loggedBy,
                     x: m.x,
                     y: m.y,
                   })
