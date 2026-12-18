@@ -47,7 +47,6 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
       {part !== 'bar' && (<>
       <div className="flex flex-wrap items-baseline justify-between gap-2 mt-2">
         <div>
-          <div className="text-[0.6875rem] font-semibold text-sky-700 dark:text-sky-300">Forecast</div>
           <div className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
             {forecast.totalMl}{' '}
             <span className="text-base font-bold font-sans text-stone-400">mL</span>
