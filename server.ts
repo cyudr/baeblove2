@@ -71,6 +71,14 @@ async function createApp() {
       next(err);
     }
   });
+  app.all('/api/optimize-history', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const mod = await import('./api/optimize-history.ts');
+      await mod.default(req, res);
+    } catch (err) {
+      next(err);
+    }
+  });
   for (const route of ['push-subscribe', 'push-run', 'photos', 'diagnostics', 'login', 'backup-run', 'backups'] as const) {
     app.all(`/api/${route}`, async (req: Request, res: Response, next: NextFunction) => {
       try {

@@ -1229,6 +1229,21 @@ export const APP_CONFIG = {
       thinkingLevel: 'LOW' as const,
       /** localStorage key: the jobs picked and the custom instruction, remembered on this device. */
       storageKey: 'bae_optimize_history_v1',
+      /** Server route for the two-step plan-then-work run (streams results). */
+      endpoint: '/api/optimize-history',
+      /** Step 1 (plan) uses a fast, cheap model; step 2 uses the default Gemini model. */
+      planModel: 'gemini-3.1-flash-lite',
+      /** Rows per planning call (slim rows, short instruction, tiny answer). */
+      planBatchSize: 200,
+      /** Gemini calls running at the same time on the server. */
+      concurrency: 3,
+      /**
+       * Stop starting new batches after this long and hand the rest back to the browser, which
+       * calls again. Keeps each call well inside the route's 60 s limit (vercel.json).
+       */
+      timeBudgetMs: 40_000,
+      /** Most follow-up calls the browser makes for rows left when a call hit its time limit. */
+      maxRounds: 12,
     },
 
     /** Multi-file & photo recognition limits (`MassImportModal`). */

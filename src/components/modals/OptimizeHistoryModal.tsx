@@ -1,6 +1,6 @@
 import { useHistoryNeed } from '../../hooks/useHistoryNeed';
 import { FullHistoryLoading } from '../common/FullHistoryLoading';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Scale,
   Sparkles,
+  Square,
   Wand2,
   X,
 } from 'lucide-react';
@@ -42,13 +43,12 @@ import {
   OPTIMIZE_CUSTOM_MAX_CHARS,
   OPTIMIZE_PRESETS,
   OPTIMIZE_RESPONSE_SCHEMA,
-  buildOptimizePrompt,
-  buildOptimizeSystemInstruction,
   cleanCustomInstruction,
   countCaregiverNames,
   type NeedsInputField,
   type OptimizePresetId,
 } from '../../lib/optimizeHistoryPrompt';
+import { splitNdjson, type OptimizeRow, type PlannedRow } from '../../lib/optimizeHistoryPlan';
 
 export type OptimizeScope = 'both' | 'routine' | 'growth';
 
@@ -144,7 +144,6 @@ function needsInputFieldLabel(field: string): string {
   return NEEDS_INPUT_FIELD_LABELS[field as NeedsInputField] ?? field.replace(/_/g, ' ');
 }
 
-const BATCH_SIZE = APP_CONFIG.ai.optimizeHistory.batchSize;
 
 /** Stool colour codes; a stored code is never cleared, only a stray count like "x2" may be. */
 const STOOL_CODES = new Set<string>(APP_CONFIG.diaper.stoolTypeOptions.map((o) => o.code));
@@ -478,6 +477,8 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
   const [isApplying, setIsApplying] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [needsInput, setNeedsInput] = useState<NeedsInputItem[]>([]);
+  const [planInfo, setPlanInfo] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const [jobChoice, setJobChoice] = useState<SavedJobChoice>(readSavedJobChoice);
 
   useEffect(() => {
@@ -508,7 +509,8 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isAnalyzing && !isApplying && !isAuthModalOpen) {
+      if (e.key === 'Escape' && !isApplying && !isAuthModalOpen) {
+        abortRef.current?.abort();
         onClose();
       }
     };
@@ -533,6 +535,19 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
     [suggestions]
   );
 
+  const stopAnalysis = () => abortRef.current?.abort();
+  const closeAndStop = () => {
+    abortRef.current?.abort();
+    onClose();
+  };
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  /**
+   * Two-step run on the server (`api/optimize-history.ts`): Gemini plans which rows need which
+   * job, then works only on those, and each batch's result streams in as soon as it is ready.
+   * Every streamed edit still goes through the safety net below before it is shown.
+   */
   const runAnalysis = useCallback(async () => {
     if (targetRoutine.length === 0 && targetGrowth.length === 0) {
       setErrorMsg('No routine or growth records available in the selected scope.');
@@ -542,31 +557,43 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
       setErrorMsg('Pick at least one job or write your own instruction.');
       return;
     }
-    const systemInstruction = buildOptimizeSystemInstruction({ presets: jobChoice.presets, custom: customText });
 
     setIsAnalyzing(true);
+    setHasAnalyzed(false);
     setErrorMsg(null);
     setApplySuccessMsg(null);
     setSummary(null);
+    setPlanInfo(null);
     setSuggestions([]);
     setNeedsInput([]);
 
     const routineById = new Map(targetRoutine.map((r) => [r.id, r]));
     const growthById = new Map(targetGrowth.map((g) => [g.id, g]));
 
-    // Chunk records so each Gemini call stays crisp and never truncates JSON
-    const batches: Array<{ routine: RoutineRecord[]; growth: GrowthRecord[] }> = [];
-    for (let i = 0; i < targetRoutine.length; i += BATCH_SIZE) {
-      batches.push({ routine: targetRoutine.slice(i, i + BATCH_SIZE), growth: [] });
-    }
-    for (let i = 0; i < targetGrowth.length; i += BATCH_SIZE) {
-      const slice = targetGrowth.slice(i, i + BATCH_SIZE);
-      if (batches.length > 0 && batches[batches.length - 1].routine.length + batches[batches.length - 1].growth.length + slice.length <= BATCH_SIZE) {
-        batches[batches.length - 1].growth.push(...slice);
-      } else {
-        batches.push({ routine: [], growth: slice });
-      }
-    }
+    const compactRoutine: OptimizeRow[] = targetRoutine.map((r) => ({
+      id: r.id,
+      date: getRoutineRecordDate(r),
+      time: normalizeRoutineTimeHHMM(r.time) || null,
+      emb_mL: r.emb_mL,
+      formula_mL: r.formula_mL,
+      feed_duration_min: r.feed_duration_min,
+      feeding_method: r.feeding_method,
+      diaper: r.diaper,
+      diaper_load: r['diaper load'],
+      stool: r.stool,
+      name: r.name,
+      remark: r.remark,
+    }));
+    const compactGrowth: OptimizeRow[] = targetGrowth.map((g) => ({
+      id: g.id,
+      date: getGrowthRecordDate(g),
+      time: normalizeRoutineTimeHHMM(g.time) || null,
+      daily_weight: g.daily_weight,
+      daily_length: g.daily_length,
+      temperature: g.temperature,
+      name: g.name,
+      remark: g.remark,
+    }));
 
     // Every batch sees the caregiver spellings of the whole selection, not only its own rows.
     const caregiverCounts = countCaregiverNames([
@@ -577,141 +604,164 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
     const collected = new Map<string, OptimizationSuggestion>();
     const gaps = new Map<string, NeedsInputItem>();
     const summaries: string[] = [];
+    let batchesDone = 0;
+    let firstBatchError: string | null = null;
+    let planned: number | null = null;
+
+    const byNewest = (a: { date: string; time: string }, b: { date: string; time: string }) =>
+      `${b.date}T${b.time || '00:00'}`.localeCompare(`${a.date}T${a.time || '00:00'}`);
+
+    const addGap = (gap: Record<string, unknown>) => {
+      const kind = gap.table === 'growth' ? 'growth' : gap.table === 'routine' ? 'routine' : null;
+      const id = Number(gap.id);
+      if (!kind) return;
+      const routineRow = kind === 'routine' ? routineById.get(id) : undefined;
+      const growthRow = kind === 'growth' ? growthById.get(id) : undefined;
+      const row = routineRow ?? growthRow;
+      if (!row) return;
+      const fields = Array.isArray(gap.fields)
+        ? Array.from(new Set(gap.fields.filter((f): f is string => typeof f === 'string' && f.trim() !== '')))
+        : [];
+      const key = `${kind}-${id}`;
+      const prev = gaps.get(key);
+      gaps.set(key, {
+        key,
+        kind,
+        id,
+        date: routineRow ? getRoutineRecordDate(routineRow) : getGrowthRecordDate(growthRow!),
+        time: normalizeRoutineTimeHHMM(row.time) || '',
+        fields: prev ? Array.from(new Set([...prev.fields, ...fields])) : fields,
+        reason: toNullableCleanText(gap.reason) || prev?.reason || 'Some details are missing',
+      });
+    };
+
+    const publish = () => {
+      setSuggestions((prev) => {
+        // Keep the parent's ticks on edits that were already shown.
+        const ticked = new Map(prev.map((p) => [p.key, p.selected]));
+        return Array.from(collected.values())
+          .map((s) => (ticked.has(s.key) ? { ...s, selected: ticked.get(s.key)! } : s))
+          .sort(byNewest);
+      });
+      setNeedsInput(Array.from(gaps.values()).sort(byNewest));
+      setHasAnalyzed(true);
+    };
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    let plan: PlannedRow[] | undefined;
 
     try {
-      for (let b = 0; b < batches.length; b += 1) {
-        const batch = batches[b];
-        setAnalysisProgress(
-          batches.length > 1
-            ? `Analyzing batch ${b + 1} of ${batches.length} with Gemini...`
-            : 'Analyzing records with Gemini...'
-        );
+      for (let round = 0; round < APP_CONFIG.ai.optimizeHistory.maxRounds; round += 1) {
+        setAnalysisProgress(round === 0 ? 'Step 1 of 2: Gemini is planning which records need work...' : 'Continuing with the rest...');
 
-        const compactRoutine = batch.routine.map((r) => ({
-          id: r.id,
-          date: getRoutineRecordDate(r),
-          time: normalizeRoutineTimeHHMM(r.time) || null,
-          emb_mL: r.emb_mL,
-          formula_mL: r.formula_mL,
-          feed_duration_min: r.feed_duration_min,
-          feeding_method: r.feeding_method,
-          diaper: r.diaper,
-          diaper_load: r['diaper load'],
-          stool: r.stool,
-          name: r.name,
-          remark: r.remark,
-        }));
-
-        const compactGrowth = batch.growth.map((g) => ({
-          id: g.id,
-          date: getGrowthRecordDate(g),
-          time: normalizeRoutineTimeHHMM(g.time) || null,
-          daily_weight: g.daily_weight,
-          daily_length: g.daily_length,
-          temperature: g.temperature,
-          name: g.name,
-          remark: g.remark,
-        }));
-
-        const prompt = buildOptimizePrompt({
-          routine: compactRoutine,
-          growth: compactGrowth,
-          caregiverCounts,
-        });
-
-        const response = await fetch(APP_CONFIG.ai.geminiEndpoint, {
+        // A follow-up round only carries the rows that are still waiting.
+        const waiting = plan ? new Set(plan.map((p) => `${p.table}-${p.id}`)) : null;
+        const response = await fetch(APP_CONFIG.ai.optimizeHistory.endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...(await siteAuthHeaders()) },
+          signal: controller.signal,
           body: JSON.stringify({
-            prompt,
-            systemInstruction,
-            responseMimeType: 'application/json',
-            responseSchema: OPTIMIZE_RESPONSE_SCHEMA,
-            thinkingLevel: APP_CONFIG.ai.optimizeHistory.thinkingLevel,
+            presets: jobChoice.presets,
+            custom: customText || undefined,
+            routine: waiting ? compactRoutine.filter((r) => waiting.has(`routine-${r.id}`)) : compactRoutine,
+            growth: waiting ? compactGrowth.filter((g) => waiting.has(`growth-${g.id}`)) : compactGrowth,
+            caregiverCounts,
+            plan,
           }),
         });
-
-        const data = (await response.json().catch(() => ({}))) as {
-          text?: string;
-          error?: string;
-        };
-
-        if (!response.ok || data.error) {
+        if (!response.ok || !response.body) {
+          const data = (await response.json().catch(() => ({}))) as { error?: string };
           throw new Error(data.error || `Gemini request failed (${response.status}).`);
         }
 
-        const rawText = (data.text ?? '').trim();
-        if (!rawText) continue;
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let remaining: PlannedRow[] | null = null;
+        let roundBatches = 0;
 
-        const parsed = JSON.parse(rawText) as {
-          summary?: string;
-          routineEdits?: Array<Record<string, unknown>>;
-          growthEdits?: Array<Record<string, unknown>>;
-          needsInput?: Array<Record<string, unknown>>;
-        };
-
-        if (typeof parsed.summary === 'string' && parsed.summary.trim()) {
-          summaries.push(parsed.summary.trim());
-        }
-
-        if (Array.isArray(parsed.routineEdits)) {
-          for (const edit of parsed.routineEdits) {
-            const suggestion = buildRoutineSuggestion(edit, routineById);
-            if (suggestion) collected.set(suggestion.key, suggestion);
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (value) buffer += decoder.decode(value, { stream: true });
+          if (done) buffer += '\n';
+          const { events, rest } = splitNdjson(buffer);
+          buffer = rest;
+          let changed = false;
+          for (const ev of events) {
+            if (ev.type === 'status') {
+              setAnalysisProgress(ev.message);
+            } else if (ev.type === 'plan') {
+              planned = ev.planned;
+              setPlanInfo(
+                ev.planned === 0
+                  ? `Gemini checked ${ev.total} records and found nothing to do.`
+                  : `Gemini picked ${ev.planned} of ${ev.total} records to work on, in ${ev.batches} batch${ev.batches === 1 ? '' : 'es'}.`
+              );
+              setAnalysisProgress(
+                ev.batches > 0 ? `Step 2 of 2: working on ${ev.planned} records...` : 'Finishing...'
+              );
+            } else if (ev.type === 'batch') {
+              roundBatches += 1;
+              batchesDone += 1;
+              if (ev.summary?.trim()) summaries.push(ev.summary.trim());
+              for (const edit of ev.routineEdits) {
+                const suggestion = buildRoutineSuggestion(edit, routineById);
+                if (suggestion) collected.set(suggestion.key, suggestion);
+              }
+              for (const edit of ev.growthEdits) {
+                const suggestion = buildGrowthSuggestion(edit, growthById);
+                if (suggestion) collected.set(suggestion.key, suggestion);
+              }
+              for (const gap of ev.needsInput) addGap(gap);
+              changed = true;
+              setAnalysisProgress(`Step 2 of 2: ${batchesDone} batch${batchesDone === 1 ? '' : 'es'} done, results below...`);
+            } else if (ev.type === 'batchError') {
+              roundBatches += 1;
+              firstBatchError ??= ev.message;
+            } else if (ev.type === 'remaining') {
+              remaining = ev.plan;
+            } else if (ev.type === 'error') {
+              throw new Error(ev.message);
+            }
           }
+          if (changed) publish();
+          if (done) break;
         }
 
-        if (Array.isArray(parsed.growthEdits)) {
-          for (const edit of parsed.growthEdits) {
-            const suggestion = buildGrowthSuggestion(edit, growthById);
-            if (suggestion) collected.set(suggestion.key, suggestion);
-          }
+        if (!remaining || remaining.length === 0) break;
+        if (roundBatches === 0) {
+          firstBatchError ??= 'Gemini ran out of time before finishing. Run it again for the rest.';
+          break;
         }
-
-        if (Array.isArray(parsed.needsInput)) {
-          for (const gap of parsed.needsInput) {
-            const kind = gap.table === 'growth' ? 'growth' : gap.table === 'routine' ? 'routine' : null;
-            const id = Number(gap.id);
-            if (!kind) continue;
-            const routineRow = kind === 'routine' ? routineById.get(id) : undefined;
-            const growthRow = kind === 'growth' ? growthById.get(id) : undefined;
-            if (!routineRow && !growthRow) continue;
-            const fields = Array.isArray(gap.fields)
-              ? Array.from(new Set(gap.fields.filter((f): f is string => typeof f === 'string' && f.trim() !== '')))
-              : [];
-            const key = `${kind}-${id}`;
-            const prev = gaps.get(key);
-            gaps.set(key, {
-              key,
-              kind,
-              id,
-              date: routineRow ? getRoutineRecordDate(routineRow) : getGrowthRecordDate(growthRow!),
-              time: normalizeRoutineTimeHHMM((routineRow ?? growthRow)!.time) || '',
-              fields: prev ? Array.from(new Set([...prev.fields, ...fields])) : fields,
-              reason: toNullableCleanText(gap.reason) || prev?.reason || 'Some details are missing',
-            });
-          }
-        }
+        plan = remaining;
       }
 
-      const byNewest = (a: { date: string; time: string }, b: { date: string; time: string }) =>
-        `${b.date}T${b.time || '00:00'}`.localeCompare(`${a.date}T${a.time || '00:00'}`);
-      const list = Array.from(collected.values()).sort(byNewest);
-      const gapList = Array.from(gaps.values()).sort(byNewest);
-
-      setSuggestions(list);
-      setNeedsInput(gapList);
+      const editCount = collected.size;
+      const gapCount = gaps.size;
       setSummary(
-        summaries.length > 0
+        summaries.length === 1
           ? summaries[0]
-          : list.length > 0 || gapList.length > 0
-            ? `Found ${list.length} record${list.length === 1 ? '' : 's'} to tidy and ${gapList.length} with missing details.`
-            : 'All checked records already look complete and consistent.'
+          : editCount > 0 || gapCount > 0
+            ? `Found ${editCount} record${editCount === 1 ? '' : 's'} to tidy and ${gapCount} with missing details.`
+            : planned === 0
+              ? 'All checked records already look complete and consistent.'
+              : 'No changes needed in the records Gemini looked at.'
       );
-      setHasAnalyzed(true);
+      if (firstBatchError) {
+        setErrorMsg(`Some records could not be checked: ${firstBatchError}`);
+      }
+      publish();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to analyze records with Gemini.');
+      if (controller.signal.aborted) {
+        setSummary('Stopped. Showing what Gemini found so far.');
+        publish();
+      } else {
+        setErrorMsg(err instanceof Error ? err.message : 'Unable to analyze records with Gemini.');
+        if (collected.size > 0 || gaps.size > 0) publish();
+      }
     } finally {
+      if (abortRef.current === controller) abortRef.current = null;
       setIsAnalyzing(false);
       setAnalysisProgress(null);
     }
@@ -795,8 +845,8 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
             </div>
             <button
               type="button"
-              onClick={onClose}
-              disabled={isAnalyzing || isApplying}
+              onClick={closeAndStop}
+              disabled={isApplying}
               className="bae-close p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer disabled:opacity-50"
             >
               <X className="w-5 h-5" />
@@ -845,12 +895,16 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
 
             <button
               type="button"
-              onClick={() => void runAnalysis()}
-              disabled={isAnalyzing || isApplying || !hasJob || (targetRoutine.length === 0 && targetGrowth.length === 0)}
-              className="px-3.5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:text-stone-950 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              onClick={() => (isAnalyzing ? stopAnalysis() : void runAnalysis())}
+              disabled={isApplying || (!isAnalyzing && (!hasJob || (targetRoutine.length === 0 && targetGrowth.length === 0)))}
+              className={`px-3.5 py-2 text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                isAnalyzing
+                  ? 'text-stone-700 dark:text-stone-200 bg-stone-200 hover:bg-stone-300 dark:bg-stone-700 dark:hover:bg-stone-600'
+                  : 'text-white bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:text-stone-950'
+              }`}
             >
               {isAnalyzing ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <Square className="w-3.5 h-3.5" />
               ) : hasAnalyzed ? (
                 <RefreshCw className="w-3.5 h-3.5" />
               ) : (
@@ -858,7 +912,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
               )}
               <span>
                 {isAnalyzing
-                  ? 'Analysing...'
+                  ? 'Stop'
                   : hasAnalyzed
                     ? 'Re-run Audit'
                     : `Scan ${targetRoutine.length + targetGrowth.length} Records`}
@@ -946,15 +1000,28 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
               </div>
             )}
 
-            {isAnalyzing && (
+            {isAnalyzing && !hasAnalyzed && (
               <div className="py-12 text-center space-y-2.5">
                 <Loader2 className="w-7 h-7 animate-spin text-emerald-600 dark:text-emerald-400 mx-auto" />
                 <div className="text-xs font-bold text-stone-800 dark:text-stone-200">
                   {analysisProgress || 'Analyzing records with Gemini...'}
                 </div>
                 <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                  Checking notes, fields, units and missing details.
+                  {planInfo || 'Gemini plans first, then works only on the records that need it. Results appear as they arrive.'}
                 </p>
+              </div>
+            )}
+
+            {isAnalyzing && hasAnalyzed && (
+              <div
+                role="status"
+                className="px-3.5 py-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/60 text-xs text-emerald-900 dark:text-emerald-200 flex items-center gap-2"
+              >
+                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                <span className="min-w-0">
+                  <span className="font-bold">{analysisProgress || 'Working...'}</span>
+                  {planInfo ? <span className="block text-[0.6875rem] opacity-80">{planInfo}</span> : null}
+                </span>
               </div>
             )}
 
@@ -972,8 +1039,11 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
               </div>
             )}
 
-            {!isAnalyzing && hasAnalyzed && (
+            {hasAnalyzed && (
               <>
+                {!isAnalyzing && planInfo && (
+                  <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">{planInfo}</p>
+                )}
                 {summary && (
                   <div className="px-3.5 py-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/70 dark:border-stone-700/70 text-xs text-stone-700 dark:text-stone-300">
                     <span className="font-bold text-stone-900 dark:text-white">Gemini Summary: </span>
@@ -1029,7 +1099,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
                   </div>
                 )}
 
-                {suggestions.length === 0 && needsInput.length > 0 ? null : suggestions.length === 0 ? (
+                {suggestions.length === 0 && (needsInput.length > 0 || isAnalyzing) ? null : suggestions.length === 0 ? (
                   <div className="py-10 text-center space-y-2">
                     <CheckCircle2 className="w-7 h-7 text-emerald-600 dark:text-emerald-400 mx-auto" />
                     <div className="text-xs font-bold text-stone-800 dark:text-stone-200">
@@ -1151,8 +1221,8 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={onClose}
-                disabled={isAnalyzing || isApplying}
+                onClick={closeAndStop}
+                disabled={isApplying}
                 className="px-3.5 py-2 text-xs font-semibold text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white rounded-xl transition-colors cursor-pointer disabled:opacity-50"
               >
                 Close
