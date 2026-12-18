@@ -289,12 +289,13 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
     openEdit(record);
   });
 
-  // Quick log "Sleep": start the timer, or open "Woke up" when it is already running.
+  // Quick log "Sleep" ('sleep-past'): always the form for a sleep that already ended.
+  // 'sleep' (the running sleep pill): start the timer, or open "Woke up" when it is already running.
   useQuickLogIntent(['sleep', 'sleep-past'], (kind) => {
     onActivate?.();
     cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    if (running) openWokeUp();
-    else if (kind === 'sleep-past') openPast();
+    if (kind === 'sleep-past') openPast();
+    else if (running) openWokeUp();
     else startTimer();
   });
 

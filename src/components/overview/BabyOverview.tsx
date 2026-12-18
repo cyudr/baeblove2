@@ -405,7 +405,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
       </section>
 
       {/* QUICK LOG: the same forms as the + button */}
-      <QuickLogRow kinds={['feed', 'diaper', 'sleep', 'latch']} onNavigate={p.onNavigateTab} />
+      <QuickLogRow kinds={['feed', 'diaper', 'sleep-past', 'latch']} onNavigate={p.onNavigateTab} />
       {/* Coming up: next dose allowed and next vaccines (round 3 review, P6) */}
       <GrowthNowStrip kinds={['medicine', 'immunisation']} onNavigate={p.onNavigateTab} />
 

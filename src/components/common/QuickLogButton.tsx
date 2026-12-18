@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, X, Sun, Scale, Thermometer, Sparkles } from 'lucide-react';
+import { Plus, X, Scale, Thermometer, Sparkles } from 'lucide-react';
 import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
 import type { LucideIcon } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { QUICK_LOG_TAB, requestQuickLog, type QuickLogKind } from '../../lib/quickLogIntent';
-import { readTimer } from '../../lib/sleepTimerStore';
 import { useLongPress } from '../../hooks/useLongPress';
 
 export interface QuickLogItem {
@@ -18,18 +17,16 @@ export interface QuickLogItem {
 /** Tile colour from the kind's shared style, so a kind looks the same in every tab. */
 const tone = (kind: DataKind) => DATA_KINDS[kind].solid;
 
-/** Everything the quick log can open, in menu order (Routine kinds first, in the Routine form's order). `sleepRunning` swaps Sleep for "Woke up". */
-export function getQuickLogItems(sleepRunning: boolean): QuickLogItem[] {
+/**
+ * Everything the quick log can open, in menu order (Routine kinds first, in the Routine form's order).
+ * Sleep logs a past sleep (owner, Dec 18 2026); the sleep timer stays on the Routine Sleep card.
+ */
+export function getQuickLogItems(): QuickLogItem[] {
   return [
     // Feed = milk and meals; the Routine form's Milk / Meal / Both switch picks the part.
     { kind: 'feed', label: 'Feed', icon: DATA_KINDS.feed.icon, tone: tone('feed') },
     { kind: 'diaper', label: 'Diaper', icon: DATA_KINDS.diaper.icon, tone: tone('diaper') },
-    {
-      kind: 'sleep',
-      label: sleepRunning ? 'Woke up' : 'Start sleep',
-      icon: sleepRunning ? Sun : DATA_KINDS.sleep.icon,
-      tone: tone('sleep'),
-    },
+    { kind: 'sleep-past', label: 'Sleep', icon: DATA_KINDS.sleep.icon, tone: tone('sleep') },
     { kind: 'bath', label: 'Bath', icon: DATA_KINDS.bath.icon, tone: tone('bath') },
     { kind: 'activity', label: 'Activity', icon: DATA_KINDS.activity.icon, tone: tone('activity') },
     { kind: 'medicine', label: 'Medicine', icon: DATA_KINDS.medicine.icon, tone: tone('medicine') },
@@ -97,15 +94,11 @@ function useLogTilesOnScreen(): boolean {
 export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate, onAskGemini }) => {
   const { activeProfile } = useApp();
   const [isOpen, setIsOpen] = useState(false);
-  const [sleepRunning, setSleepRunning] = useState(false);
   const tilesOnScreen = useLogTilesOnScreen();
 
   if (!activeProfile || activeProfile.type === 'fetal') return null;
 
-  const open = () => {
-    setSleepRunning(readTimer(activeProfile.id) !== null);
-    setIsOpen(true);
-  };
+  const open = () => setIsOpen(true);
 
   const choose = (kind: QuickLogKind) => {
     setIsOpen(false);
@@ -152,7 +145,7 @@ export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate, onAs
               </button>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {getQuickLogItems(sleepRunning).map((item) => {
+              {getQuickLogItems().map((item) => {
                 const Icon = item.icon;
                 return (
                   <button
@@ -213,9 +206,7 @@ const ROW_KIND: Partial<Record<QuickLogKind, DataKind>> = {
 
 /** A row of quick log tiles (Overview), styled like each tab's log tiles. Same forms as the + button. */
 export const QuickLogRow: React.FC<QuickLogRowProps> = ({ kinds, onNavigate }) => {
-  const { activeProfile } = useApp();
-  const sleepRunning = readTimer(activeProfile?.id) !== null;
-  const items = getQuickLogItems(sleepRunning).filter((i) => kinds.includes(i.kind));
+  const items = getQuickLogItems().filter((i) => kinds.includes(i.kind));
   return (
     <div data-log-tiles className="grid gap-2" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
       {items.map((item) => (
