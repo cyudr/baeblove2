@@ -18,6 +18,7 @@ import {
   type RunningActivity,
   type TimedActivityKind,
 } from '../../../lib/activityTimerStore';
+import { closeTimerDraft, type DraftEnd, type TimerDraft } from '../../../lib/timerDrafts';
 import { formatSleepMinutes, parseLocal } from '../../../utils/sleepSummary';
 import { activityKindOf, activitySpan, activityTitle } from '../../../utils/activitySummary';
 import { formatDayLabel, toYmd } from '../../../utils/dayLabel';
@@ -60,6 +61,8 @@ interface ActivityForm {
   remark: string;
   /** True when saving should stop the running timer. */
   fromTimer: boolean;
+  /** Unfinished timer draft this form completes (Activity card "Finish"). */
+  draftKey?: string | null;
   /** Diaper changed with this bath or activity (its own routine row, linked to this one). */
   diaper: LinkedDiaperDraft;
 }
@@ -70,7 +73,7 @@ const labelClass = 'min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:t
 
 const WORDS: Record<
   TimedActivityKind,
-  { one: string; start: string; stop: string; past: string; edit: string; save: string; started: string; none: string; missing: string }
+  { one: string; start: string; stop: string; past: string; edit: string; save: string; finish: string; started: string; none: string; missing: string }
 > = {
   bath: {
     one: 'bath',
@@ -79,6 +82,7 @@ const WORDS: Record<
     past: 'Log a past bath',
     edit: 'Edit bath',
     save: 'Save bath',
+    finish: 'Finish bath',
     started: 'Bath started at',
     none: 'No bath yet',
     missing:
@@ -91,6 +95,7 @@ const WORDS: Record<
     past: 'Log a past activity',
     edit: 'Edit activity',
     save: 'Save activity',
+    finish: 'Finish activity',
     started: 'Started at',
     none: 'Nothing yet',
     missing:
@@ -106,13 +111,21 @@ interface TimedActivityPanelProps {
   pastRequest: number;
   /** Bumped by a quick log request: opens the Done form when this timer is running. */
   stopRequest: number;
+  /** Activity card "Finish" on an unfinished draft of this sub tab: open the form filled from it. */
+  draftRequest?: { draft: TimerDraft; nonce: number } | null;
 }
 
 /**
  * Bath and Activity sub tabs of the Routine Activity card: a timer (shared with other devices like
  * the sleep timer), today's summary, and a form to log or edit a past session. Saved to `activities`.
  */
-export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({ kind, editRequest, pastRequest, stopRequest }) => {
+export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
+  kind,
+  editRequest,
+  pastRequest,
+  stopRequest,
+  draftRequest = null,
+}) => {
   const { activeProfile, activities } = useApp();
   const profileId = activeProfile?.id ?? '';
   const words = WORDS[kind];
@@ -211,11 +224,28 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({ kind, ed
     setError(null);
   };
 
-  const cancelTimer = () => {
+  /** Clears the running timer; `end` says what happens to its draft (default: discarded). */
+  const cancelTimer = (end?: DraftEnd) => {
     if (!profileId) return;
-    writeActivityTimer(profileId, kind, null);
+    writeActivityTimer(profileId, kind, null, end);
     setRunning(null);
     setEditingStart(false);
+  };
+
+  /** "Finish later": stop the timer now and keep the session as an unfinished draft. */
+  const finishLater = () => {
+    if (!form || !form.fromTimer) return;
+    const end = parseLocal(form.endDate, form.endTime) ?? Date.now();
+    cancelTimer({
+      status: 'stopped',
+      endedAtMs: end,
+      fields: {
+        activity: pickedName(form.choice, form.otherText),
+        caregiver: form.caregiver,
+        remark: form.remark,
+      },
+    });
+    setForm(null);
   };
 
   const changeStart = (hhmm: string) => {
@@ -314,6 +344,31 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({ kind, ed
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pastRequest]);
 
+  // Activity card "Finish" on an unfinished draft: the form, filled from it.
+  const handledDraft = useRef(draftRequest?.nonce ?? 0);
+  useEffect(() => {
+    if (!draftRequest || draftRequest.nonce === handledDraft.current || draftRequest.draft.form !== kind) return;
+    handledDraft.current = draftRequest.nonce;
+    const { draft } = draftRequest;
+    const f = draft.fields;
+    const start = new Date(draft.startedAtMs);
+    const end = new Date(draft.endedAtMs ?? Date.now());
+    openForm({
+      editingId: null,
+      startDate: toDateStr(start),
+      startTime: toTimeStr(start),
+      endDate: toDateStr(end),
+      endTime: toTimeStr(end),
+      ...splitName(typeof f.activity === 'string' ? f.activity.trim() : ''),
+      caregiver: typeof f.caregiver === 'string' ? f.caregiver : lastCaregiver,
+      remark: typeof f.remark === 'string' ? f.remark : '',
+      fromTimer: false,
+      draftKey: draft.key,
+      diaper: emptyLinkedDiaper(),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftRequest, kind]);
+
   const handledStop = useRef(stopRequest);
   useEffect(() => {
     if (stopRequest === handledStop.current) return;
@@ -366,7 +421,9 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({ kind, ed
       setError(res.error ?? `Could not save this ${words.one}.`);
       return;
     }
-    if (form.fromTimer) cancelTimer();
+    const saved: DraftEnd = { status: 'completed', recordTable: 'activities', recordId: res.record.id };
+    if (form.fromTimer) cancelTimer(saved);
+    if (form.draftKey) closeTimerDraft(form.draftKey, saved);
     const recordId = form.editingId ?? (res.record.id > 0 ? res.record.id : null);
     const diaperProblem =
       recordId !== null
@@ -474,7 +531,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({ kind, ed
           </div>
           <button
             type="button"
-            onClick={cancelTimer}
+            onClick={() => cancelTimer()}
             className="min-h-11 px-3 rounded-2xl text-xs font-bold text-stone-600 dark:text-stone-300 bg-stone-100 dark:bg-stone-800 cursor-pointer"
           >
             Cancel
@@ -592,7 +649,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({ kind, ed
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-lg font-bold text-stone-900 dark:text-white">
-                {form.editingId !== null ? words.edit : form.fromTimer ? words.save : words.past}
+                {form.editingId !== null ? words.edit : form.fromTimer ? words.save : form.draftKey ? words.finish : words.past}
               </h3>
               <button
                 type="button"
@@ -693,6 +750,15 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({ kind, ed
                 >
                   <Trash2 className="w-4 h-4" />
                   Delete
+                </button>
+              )}
+              {form.fromTimer && form.editingId === null && (
+                <button
+                  type="button"
+                  onClick={finishLater}
+                  className="min-h-11 px-3 rounded-2xl text-sm font-bold cursor-pointer bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200"
+                >
+                  Finish later
                 </button>
               )}
               <button
