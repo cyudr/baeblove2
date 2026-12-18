@@ -99,7 +99,11 @@ export const FeedFormulaExplainer: React.FC<{
             fewer than {benchmark} wet diapers in the last 24 hours adds up to {pct(out.maxBoostPct)}.
           </li>
         </ul>
-        <p>The result stays inside the per feed range and is rounded to 5 mL.</p>
+        <p>
+          The result stays within {pct(amt.maxChangePct)} of the usual feed and inside the per feed range, and is
+          rounded to 5 mL. A short or long day is caught up mainly by moving the time, not by one big or tiny
+          bottle.
+        </p>
         {next && (
           <div className="pt-1.5 border-t border-stone-200/70 dark:border-stone-700/60 space-y-1">
             <Row label="Usual feed" value={mlText(next.baseFeedMl)} />
@@ -131,7 +135,8 @@ export const FeedFormulaExplainer: React.FC<{
             hours;
           </li>
           <li>
-            after a stool logged since the last feed, {out.stoolPull.perLoadMin} minutes earlier per diaper load
+            after a stool logged on its own after the feed ended (a stool during the feed does not count),{' '}
+            {out.stoolPull.perLoadMin} minutes earlier per diaper load
             (up to {out.stoolPull.maxPullMin}), fading to nothing over {out.stoolPull.fadeHours} hours.
           </li>
         </ul>
