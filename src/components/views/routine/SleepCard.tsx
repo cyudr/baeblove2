@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Play, Square, Plus, X, Trash2, Pencil } from 'lucide-react';
+import { Play, Square, Plus, X, Trash2, Pencil, ArrowLeftRight } from 'lucide-react';
 import { confirmDelete } from '../../../lib/deleteConfirm';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
@@ -10,6 +10,7 @@ import { readTimers, writeTimer, type RunningSleep, type SleepType } from '../..
 import { requestQuickLog, useQuickLogIntent } from '../../../lib/quickLogIntent';
 import { RoutineLogToggle, ROUTINE_LOG_OPENS } from './RoutineLogToggle';
 import { formatSleepMinutes, getSleepSpans, parseLocal, summariseSleep } from '../../../utils/sleepSummary';
+import { formatHour12, sleepTypeAt } from '../../../utils/sleepType';
 
 const MINUTE = 60_000;
 
@@ -19,9 +20,16 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const toDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const toTimeStr = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-function defaultType(at: Date): SleepType {
-  const h = at.getHours();
-  return h >= APP_CONFIG.sleep.nightStartHour || h < APP_CONFIG.sleep.nightEndHour ? 'night' : 'nap';
+const defaultType = (at: Date): SleepType => sleepTypeAt(at);
+const typeHint = `Picked from the time: night ${formatHour12(APP_CONFIG.sleep.nightStartHour)} to ${formatHour12(APP_CONFIG.sleep.nightEndHour)}, nap otherwise. Tap to change.`;
+
+/**
+ * A new start time re-picks the type, unless the family already changed it by hand (the type no
+ * longer matches what the old start time would pick).
+ */
+function retype(current: SleepType, oldStartMs: number | null, newStartMs: number | null): SleepType {
+  if (oldStartMs === null || newStartMs === null || Number.isNaN(oldStartMs) || Number.isNaN(newStartMs)) return current;
+  return current === defaultType(new Date(oldStartMs)) ? defaultType(new Date(newStartMs)) : current;
 }
 
 /**
@@ -166,10 +174,33 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
     }
     setStartError(null);
     if (startMs === running.startMs) return;
-    const value: RunningSleep = { ...running, startMs };
+    const type = retype(running.type, running.startMs, startMs);
+    const value: RunningSleep = { ...running, startMs, type };
     writeTimer(profileId, value);
     setRunning(value);
     setNow(Date.now());
+  };
+
+  /** Tap on "Nap" / "Night sleep" while the timer runs switches the type. */
+  const toggleRunningType = () => {
+    if (!profileId || !running) return;
+    const value: RunningSleep = { ...running, type: running.type === 'night' ? 'nap' : 'night' };
+    writeTimer(profileId, value);
+    setRunning(value);
+  };
+
+  /** New start date/time in the form; a new sleep re-picks its type unless changed by hand. */
+  const setFormStart = (startDate: string, startTime: string) => {
+    if (!form) return;
+    const type =
+      form.editingId === null
+        ? retype(
+            form.type,
+            parseLocal(form.startDate, form.startTime),
+            parseLocal(startDate, startTime),
+          )
+        : form.type;
+    setForm({ ...form, startDate, startTime, type });
   };
 
   const openForm = (next: SleepForm) => {
@@ -337,7 +368,17 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1 text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">
-              <span>{running.type === 'night' ? 'Night sleep' : 'Nap'} since</span>
+              <button
+                type="button"
+                onClick={toggleRunningType}
+                aria-label={`${running.type === 'night' ? 'Night sleep' : 'Nap'}. Tap to switch to ${running.type === 'night' ? 'nap' : 'night sleep'}`}
+                title="Tap to switch between nap and night sleep"
+                className="min-h-8 px-1.5 -mx-0.5 rounded-lg inline-flex items-center gap-1 underline decoration-dotted underline-offset-2 cursor-pointer"
+              >
+                {running.type === 'night' ? 'Night sleep' : 'Nap'}
+                <ArrowLeftRight className="w-3 h-3" />
+              </button>
+              <span>since</span>
               <button
                   type="button"
                   onClick={() => setEditingStart((v) => !v)}
@@ -484,7 +525,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                 <input
                   type="date"
                   value={form.startDate}
-                  onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                  onChange={(e) => setFormStart(e.target.value, form.startTime)}
                   className={inputClass}
                 />
               </label>
@@ -493,7 +534,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                 <input
                   type="time"
                   value={form.startTime}
-                  onChange={(e) => setForm({ ...form, startTime: e.target.value })}
+                  onChange={(e) => setFormStart(form.startDate, e.target.value)}
                   className={inputClass}
                 />
               </label>
@@ -531,12 +572,16 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                     key={t.id}
                     type="button"
                     onClick={() => setForm({ ...form, type: t.id })}
+                    aria-pressed={form.type === t.id}
                     className={chipClass(form.type === t.id)}
                   >
                     {t.label}
                   </button>
                 ))}
               </div>
+              {form.editingId === null && (
+                <p className="mt-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">{typeHint}</p>
+              )}
             </div>
 
             <div>
