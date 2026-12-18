@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type React from 'react';
 
 /**
@@ -168,4 +168,30 @@ export function stripDays(first: string, last: string, max: number): string[] {
     d.setDate(d.getDate() - 1);
   }
   return out.reverse();
+}
+
+/**
+ * Width of `ref`'s element, followed with a ResizeObserver that moves to a new element when the
+ * chart swaps it (for example Daily to Weekly and back). 0 until measured.
+ */
+export function useLiveWidth(ref: React.MutableRefObject<HTMLElement | null>): number {
+  const [width, setWidth] = useState(0);
+  const observed = useRef<{ el: HTMLElement; ro: ResizeObserver | null } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (observed.current?.el === el) return;
+    observed.current?.ro?.disconnect();
+    observed.current = null;
+    if (!el) return;
+    const update = () => {
+      const w = el.clientWidth;
+      if (w > 0) setWidth((prev) => (Math.abs(prev - w) >= 1 ? w : prev));
+    };
+    update();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    ro?.observe(el);
+    observed.current = { el, ro };
+  });
+  useEffect(() => () => observed.current?.ro?.disconnect(), []);
+  return width;
 }

@@ -2,7 +2,7 @@ import { SUB_TAB_TRACK, subTabButton } from '../common/subTabStyles';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FeedPartSwitch } from '../common/FeedPartSwitch';
 import { RangeToggle, RhythmDatePicker, RhythmRangeContext, useRhythmDate } from '../views/routine/RhythmViews';
-import { stripDays, useTrendStrip } from '../../hooks/useTrendStrip';
+import { stripDays, useLiveWidth, useTrendStrip } from '../../hooks/useTrendStrip';
 import { useHistoryNeed } from '../../hooks/useHistoryNeed';
 import { chartRangeStart } from '../../lib/historyWindow';
 import type { FeedPart } from '../../lib/feedingStage';
@@ -519,6 +519,8 @@ interface SvgBoxPlotProps {
   activeKey: string | null;
   onHoverKey: (key: string | null) => void;
   onSelectKey: (key: string) => void;
+  /** Rhythms card: every week or month in one sideways strip, the span setting how many fit in view. */
+  strip?: RoutineStripSpec | null;
 }
 
 const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
@@ -537,6 +539,7 @@ const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
   activeKey,
   onHoverKey,
   onSelectKey,
+  strip: stripSpec = null,
 }) => {
   const routineChartCfg = APP_CONFIG.charts.responsive.routine;
   const { displayZoom } = useApp();
@@ -552,19 +555,22 @@ const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
   const padRight = 10;
   const plotHeight = svgHeight - padTop - padBottom;
 
-  const minSvgWidth = Math.max(
-    routineChartCfg.minBoxPlotWidthPx,
-    measuredWidth,
-    padLeft + padRight + periods.length * routineChartCfg.boxPlotMinColPx
-  );
-  const plotWidth = Math.max(120, minSvgWidth - padLeft - padRight);
-  const colStep = periods.length > 0 ? plotWidth / periods.length : plotWidth;
-  const boxWidth = Math.max(10, Math.min(26, colStep * 0.46));
+  const strip = useStripScroll(stripSpec, padLeft + padRight, containerRef);
+  const minSvgWidth = strip
+    ? padLeft + padRight + periods.length * strip.colW
+    : Math.max(
+        routineChartCfg.minBoxPlotWidthPx,
+        measuredWidth,
+        padLeft + padRight + periods.length * routineChartCfg.boxPlotMinColPx
+      );
+  const plotWidth = Math.max(strip ? 1 : 120, minSvgWidth - padLeft - padRight);
+  const colStep = strip ? strip.colW : periods.length > 0 ? plotWidth / periods.length : plotWidth;
+  const boxWidth = Math.max(strip ? 3 : 10, Math.min(26, colStep * 0.46));
   const labelStride = Math.max(1, Math.ceil(routineChartCfg.boxPlotMinLabelPx / Math.max(1, colStep)));
 
   useEffect(() => {
     const el = containerRef.current;
-    if (el) {
+    if (el && !strip) {
       el.scrollLeft = el.scrollWidth;
     }
   }, [periods.length, minSvgWidth]);
@@ -687,7 +693,11 @@ const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
       </svg>
 
       {/* Horizontally scrollable plot area */}
-      <div ref={containerRef} className="flex-1 min-w-0 overflow-x-auto pb-1">
+      <div
+        ref={containerRef}
+        {...(strip?.handlers ?? {})}
+        className={`flex-1 min-w-0 overflow-x-auto pb-1 ${strip ? 'overscroll-x-contain scrollbar-none select-none' : ''}`}
+      >
         <svg
           width={minSvgWidth}
           height={svgHeight}
@@ -783,7 +793,10 @@ const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
               onPointerLeave={(e) => {
                 if (e.pointerType === 'mouse') onHoverKey(null);
               }}
-              onClick={() => onSelectKey(period.key)}
+              onClick={() => {
+                if (strip?.dragged.current) return;
+                onSelectKey(period.key);
+              }}
             >
               {/* Hover column backdrop */}
               <rect
@@ -880,7 +893,7 @@ const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
               )}
 
               {/* X-axis period date label + week/month number below */}
-              {(idx % labelStride === 0 || idx === periods.length - 1 || isHovered) && (
+              {((periods.length - 1 - idx) % labelStride === 0 || isHovered) && (
                 <>
                   <text
                     x={cx}
@@ -1018,30 +1031,44 @@ interface FeedingVolumeTrendChartProps {
 
 
 /**
- * Daily Milk / Diapers / Gaps charts in the Rhythms card as one continuous strip of days (owner,
- * Dec 18 2026): every day from the birth date (or first log) to today, scrolling sideways, the
- * span pill setting how many fit in view (never narrower than `minColPx`) and the card's chosen
- * day at the right edge. Null outside the Rhythms card or when not daily: the chart keeps its window.
+ * Rhythms card charts as one continuous strip (owner, Dec 18 2026): every day, week or month
+ * from the birth date (or first log) to today sits side by side and scrolls sideways. The span
+ * pill (7D / 14D / 30D, 4W / 8W / 12W, 3M / 6M / 12M, All) sets how many fit in one width, and
+ * the period holding the card's chosen day sits at the right edge. Null outside the Rhythms card.
  */
-function useDailyStrip({
-  records,
-  birthDate,
-  span,
-  minColPx,
-  containerW,
-  scrollRef,
-  enabled,
-}: {
-  records: RoutineRecord[];
-  birthDate?: string | null;
-  span: DailySpanOption;
-  minColPx: number;
-  containerW: number;
-  scrollRef: React.MutableRefObject<HTMLDivElement | null>;
-  enabled: boolean;
-}) {
+interface RoutineStripSpec {
+  granularity: RoutineChartGranularity;
+  /** Period keys, oldest first: YYYY-MM-DD (day, or a week's Monday) or YYYY-MM (month). */
+  keys: string[];
+  /** How many periods fit in one width. */
+  inView: number;
+  /** Key of the period at the right edge, and how scrolling sets it. */
+  endKey: string;
+  setEndKey: (key: string) => void;
+  /** Index range [from, to] of the periods in one width, ending on the chosen one. */
+  windowFrom: number;
+  windowTo: number;
+  today: string;
+}
+
+const mondayOf = (ymd: string) => {
+  const d = new Date(`${ymd}T12:00`);
+  const day = d.getDay();
+  d.setDate(d.getDate() + (day === 0 ? -6 : 1 - day));
+  return formatLocalYMD(d);
+};
+const lastDayOfMonth = (ym: string) => {
+  const [y, m] = ym.split('-').map(Number);
+  return formatLocalYMD(new Date(y, m, 0, 12));
+};
+
+function useRoutineStripSpec(
+  records: RoutineRecord[],
+  birthDate: string | null | undefined,
+  granularity: RoutineChartGranularity,
+  span: number | 'all'
+): RoutineStripSpec | null {
   const rhythm = useRhythmDate();
-  const on = enabled && Boolean(rhythm);
   const today = formatLocalYMD(new Date());
   const cfg = APP_CONFIG.charts.trendStrip;
   const firstLogged = useMemo(() => {
@@ -1053,33 +1080,78 @@ function useDailyStrip({
     return first;
   }, [records]);
   const keys = useMemo(() => {
-    const atLeast = shiftLocalYMD(today, -(Math.max(cfg.minDays, span === 'all' ? 0 : span) - 1));
     const first = birthDate ?? firstLogged ?? today;
-    return stripDays(first < atLeast ? first : atLeast, today, cfg.maxDays);
-  }, [birthDate, firstLogged, today, span, cfg.minDays, cfg.maxDays]);
-  const colW = span === 'all' ? minColPx : Math.max(minColPx, containerW / span);
-  const end = rhythm?.[0] ?? today;
-  const strip = useTrendStrip({
+    const min = span === 'all' ? 1 : span;
+    if (granularity === 'daily') {
+      const atLeast = shiftLocalYMD(today, -(Math.max(cfg.minDays, min) - 1));
+      return stripDays(first < atLeast ? first : atLeast, today, cfg.maxDays);
+    }
+    const out: string[] = [];
+    if (granularity === 'weekly') {
+      const d = new Date(`${mondayOf(today)}T12:00`);
+      const stop = mondayOf(first);
+      while (out.length < cfg.maxWeeks && (out.length < min || formatLocalYMD(d) >= stop)) {
+        out.push(formatLocalYMD(d));
+        d.setDate(d.getDate() - 7);
+      }
+    } else {
+      const d = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, 1, 12);
+      const stop = first.slice(0, 7);
+      while (out.length < cfg.maxMonths) {
+        const key = formatLocalYMD(d).slice(0, 7);
+        if (out.length >= min && key < stop) break;
+        out.push(key);
+        d.setMonth(d.getMonth() - 1);
+      }
+    }
+    return out.reverse();
+  }, [birthDate, firstLogged, today, span, granularity, cfg.minDays, cfg.maxDays, cfg.maxWeeks, cfg.maxMonths]);
+  if (!rhythm) return null;
+  const [date, setDate] = rhythm;
+  const endKey = granularity === 'daily' ? date : granularity === 'weekly' ? mondayOf(date) : date.slice(0, 7);
+  const setEndKey = (key: string) => {
+    const d = granularity === 'daily' ? key : granularity === 'weekly' ? shiftLocalYMD(key, 6) : lastDayOfMonth(key);
+    setDate(d > today ? today : d);
+  };
+  const inView = span === 'all' ? keys.length : Math.max(1, span);
+  const found = keys.indexOf(endKey);
+  const endIdx = found >= 0 ? found : endKey > keys[keys.length - 1] ? keys.length - 1 : 0;
+  return {
+    granularity,
     keys,
+    inView,
+    endKey,
+    setEndKey,
+    windowFrom: Math.max(0, endIdx - inView + 1),
+    windowTo: endIdx,
+    today,
+  };
+}
+
+/**
+ * Scrolling for a strip spec, on the scroller `scrollRef`; `padX` is the plot's own side padding
+ * inside it. Null when there is no spec.
+ */
+function useStripScroll(
+  spec: RoutineStripSpec | null,
+  padX: number,
+  scrollRef: React.MutableRefObject<HTMLDivElement | null>
+) {
+  // Measured here, not by the chart: the scroller is a new element after Daily / Weekly switches.
+  const containerW = Math.max(0, useLiveWidth(scrollRef) - padX);
+  const colW = spec ? Math.max(1, containerW) / spec.inView : 1;
+  const cfg = APP_CONFIG.charts.trendStrip;
+  const scroll = useTrendStrip({
+    keys: spec?.keys ?? [],
     colW,
-    end,
-    setEnd: rhythm?.[1] ?? (() => {}),
-    smoothJumpMax: cfg.smoothJumpMaxDays,
-    enabled: on,
+    end: spec?.endKey ?? '',
+    setEnd: spec?.setEndKey ?? (() => {}),
+    smoothJumpMax: spec?.granularity === 'daily' ? cfg.smoothJumpMaxDays : cfg.smoothJumpMaxPeriods,
+    enabled: Boolean(spec) && containerW > 0,
     ref: scrollRef,
   });
-  if (!on) return null;
-  const endIdx = Math.max(0, keys.indexOf(end) >= 0 ? keys.indexOf(end) : keys.length - 1);
-  return {
-    keys,
-    colW,
-    today,
-    handlers: strip.handlers,
-    dragged: strip.dragged,
-    /** Index range [from, to] of the days the span covers, ending on the chosen day. */
-    windowFrom: span === 'all' ? 0 : Math.max(0, endIdx - span + 1),
-    windowTo: endIdx,
-  };
+  if (!spec) return null;
+  return { ...spec, colW, handlers: scroll.handlers, dragged: scroll.dragged };
 }
 
 export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = ({
@@ -1120,15 +1192,8 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
     });
   };
 
-  const strip = useDailyStrip({
-    records,
-    birthDate,
-    span: dailySpan,
-    minColPx: routineChartCfg.dailyBarMinColPx,
-    containerW: dailyContainerW,
-    scrollRef: dailyScrollRef,
-    enabled: granularity === 'daily',
-  });
+  const stripSpec = useRoutineStripSpec(records, birthDate, granularity, granularity === 'daily' ? dailySpan : granularity === 'weekly' ? weeklySpan : monthlySpan);
+  const strip = useStripScroll(granularity === 'daily' ? stripSpec : null, 0, dailyScrollRef);
   const dailySeries = useMemo(
     () =>
       granularity !== 'daily'
@@ -1143,14 +1208,20 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
   const windowSeries = strip ? dailySeries.slice(strip.windowFrom, strip.windowTo + 1) : dailySeries;
 
   const periodBuckets = useMemo(() => {
+    // Rhythms strip: every week or month up to today (the span sets the zoom, not the range).
+    const count = stripSpec && granularity !== 'daily' ? stripSpec.keys.length : null;
     if (granularity === 'weekly') {
-      return buildWeeklyRoutineBoxPlots(records, weeklySpan, endDate ?? focusDate);
+      return buildWeeklyRoutineBoxPlots(records, (count ?? weeklySpan) as WeeklySpanOption, count ? stripSpec!.today : endDate ?? focusDate);
     }
     if (granularity === 'monthly') {
-      return buildMonthlyRoutineBoxPlots(records, monthlySpan, endDate ?? focusDate);
+      return buildMonthlyRoutineBoxPlots(records, (count ?? monthlySpan) as MonthlySpanOption, count ? stripSpec!.today : endDate ?? focusDate);
     }
     return [];
-  }, [records, granularity, weeklySpan, monthlySpan, focusDate, endDate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [records, granularity, weeklySpan, monthlySpan, focusDate, endDate, stripSpec?.keys.length, stripSpec?.today]);
+  // The weeks or months in one width (in the strip: the ones ending on the chosen day).
+  const windowPeriods =
+    stripSpec && granularity !== 'daily' ? periodBuckets.slice(stripSpec.windowFrom, stripSpec.windowTo + 1) : periodBuckets;
 
   useEffect(() => {
     setHoveredKey(null);
@@ -1400,13 +1471,13 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
     if (granularity === 'daily') {
       return dailyAvgMl !== null ? `Average ${dailyAvgMl} mL a day` : 'Average —';
     }
-    const populated = periodBuckets.filter((p) => p.milkStats !== null);
+    const populated = windowPeriods.filter((p) => p.milkStats !== null);
     if (populated.length === 0) return 'No data';
     const avgMed = Math.round(
       populated.reduce((s, p) => s + (p.milkStats?.median ?? 0), 0) / populated.length
     );
     return `Median about ${avgMed} mL a day`;
-  }, [granularity, dailyAvgMl, periodBuckets]);
+  }, [granularity, dailyAvgMl, windowPeriods]);
 
   return (
     <div className="pt-3 border-t border-stone-100 dark:border-stone-800 space-y-2">
@@ -1669,7 +1740,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                     if (strip?.dragged.current) return;
                     handleToggleSelectKey(bucket.date);
                   }}
-                  className={`relative z-10 flex-1 min-w-[2.5rem] flex flex-col items-center rounded-lg px-0.5 transition-colors cursor-pointer ${
+                  className={`relative z-10 flex-1 ${strip ? 'min-w-0' : 'min-w-[2.5rem]'} flex flex-col items-center rounded-lg px-0.5 transition-colors cursor-pointer ${
                     isSelected ? 'bg-emerald-50/70 dark:bg-emerald-950/30' : ''
                   }`}
                 >
@@ -1770,6 +1841,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
       ) : (
         <SvgBoxPlot
           periods={periodBuckets}
+          strip={stripSpec}
           getStats={(p) => p.milkStats}
           getSubLabel={(p) =>
             (granularity === 'weekly'
@@ -1913,15 +1985,8 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
     });
   };
 
-  const strip = useDailyStrip({
-    records,
-    birthDate,
-    span: dailySpan,
-    minColPx: routineChartCfg.dailyDiaperMinColPx,
-    containerW: dailyContainerW,
-    scrollRef: dailyScrollRef,
-    enabled: granularity === 'daily',
-  });
+  const stripSpec = useRoutineStripSpec(records, birthDate, granularity, granularity === 'daily' ? dailySpan : granularity === 'weekly' ? weeklySpan : monthlySpan);
+  const strip = useStripScroll(granularity === 'daily' ? stripSpec : null, 0, dailyScrollRef);
   const dailySeries = useMemo(
     () =>
       granularity !== 'daily'
@@ -1936,14 +2001,20 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
   const windowSeries = strip ? dailySeries.slice(strip.windowFrom, strip.windowTo + 1) : dailySeries;
 
   const periodBuckets = useMemo(() => {
+    // Rhythms strip: every week or month up to today (the span sets the zoom, not the range).
+    const count = stripSpec && granularity !== 'daily' ? stripSpec.keys.length : null;
     if (granularity === 'weekly') {
-      return buildWeeklyRoutineBoxPlots(records, weeklySpan, endDate ?? focusDate);
+      return buildWeeklyRoutineBoxPlots(records, (count ?? weeklySpan) as WeeklySpanOption, count ? stripSpec!.today : endDate ?? focusDate);
     }
     if (granularity === 'monthly') {
-      return buildMonthlyRoutineBoxPlots(records, monthlySpan, endDate ?? focusDate);
+      return buildMonthlyRoutineBoxPlots(records, (count ?? monthlySpan) as MonthlySpanOption, count ? stripSpec!.today : endDate ?? focusDate);
     }
     return [];
-  }, [records, granularity, weeklySpan, monthlySpan, focusDate, endDate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [records, granularity, weeklySpan, monthlySpan, focusDate, endDate, stripSpec?.keys.length, stripSpec?.today]);
+  // The weeks or months in one width (in the strip: the ones ending on the chosen day).
+  const windowPeriods =
+    stripSpec && granularity !== 'daily' ? periodBuckets.slice(stripSpec.windowFrom, stripSpec.windowTo + 1) : periodBuckets;
 
   useEffect(() => {
     setHoveredKey(null);
@@ -2010,14 +2081,14 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
     if (granularity === 'daily') {
       return dailyAvgDiapers !== null ? `Average ${dailyAvgDiapers} a day` : 'Average —';
     }
-    const populated = periodBuckets.filter((p) => p.diaperStats !== null);
+    const populated = windowPeriods.filter((p) => p.diaperStats !== null);
     if (populated.length === 0) return 'No data';
     const avgMed =
       Math.round(
         (populated.reduce((s, p) => s + (p.diaperStats?.median ?? 0), 0) / populated.length) * 10
       ) / 10;
     return `Median about ${avgMed} a day`;
-  }, [granularity, dailyAvgDiapers, periodBuckets]);
+  }, [granularity, dailyAvgDiapers, windowPeriods]);
 
   return (
     <div className="flex flex-col justify-between h-full space-y-2">
@@ -2199,7 +2270,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
                     if (strip?.dragged.current) return;
                     handleToggleSelectKey(bucket.date);
                   }}
-                  className={`relative z-10 flex-1 min-w-[2.375rem] flex flex-col items-center rounded-lg px-0.5 transition-colors cursor-pointer ${
+                  className={`relative z-10 flex-1 ${strip ? 'min-w-0' : 'min-w-[2.375rem]'} flex flex-col items-center rounded-lg px-0.5 transition-colors cursor-pointer ${
                     isSelected ? 'bg-sky-50/70 dark:bg-sky-950/30' : ''
                   }`}
                 >
@@ -2272,6 +2343,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
       ) : (
         <SvgBoxPlot
           periods={periodBuckets}
+          strip={stripSpec}
           getStats={(p) => p.diaperStats}
           getSubLabel={(p) =>
             (granularity === 'weekly'
@@ -2382,15 +2454,13 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
   const routineChartCfg = APP_CONFIG.charts.responsive.routine;
   const padLeft = 6;
   const padRight = 10;
-  const strip = useDailyStrip({
+  const stripSpec = useRoutineStripSpec(
     records,
     birthDate,
-    span: dailySpan,
-    minColPx: routineChartCfg.intervalDailyMinColPx,
-    containerW: Math.max(0, containerWidth - padLeft - padRight),
-    scrollRef,
-    enabled: granularity === 'daily',
-  });
+    granularity,
+    granularity === 'daily' ? dailySpan : granularity === 'weekly' ? weeklySpan : monthlySpan
+  );
+  const strip = useStripScroll(stripSpec, padLeft + padRight, scrollRef);
   const dailySeries = useMemo(
     () =>
       granularity !== 'daily'
@@ -2402,17 +2472,23 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
     [records, granularity, dailySpan, focusDate, endDate, strip?.keys.length, strip?.today]
   );
   // The days the span covers (in the strip: the ones ending on the chosen day).
-  const windowSeries = strip ? dailySeries.slice(strip.windowFrom, strip.windowTo + 1) : dailySeries;
+  const windowSeries = strip && granularity === 'daily' ? dailySeries.slice(strip.windowFrom, strip.windowTo + 1) : dailySeries;
 
   const periodBuckets = useMemo(() => {
+    // Rhythms strip: every week or month up to today (the span sets the zoom, not the range).
+    const count = stripSpec && granularity !== 'daily' ? stripSpec.keys.length : null;
     if (granularity === 'weekly') {
-      return buildWeeklyRoutineIntervalBoxPlots(records, weeklySpan, endDate ?? focusDate);
+      return buildWeeklyRoutineIntervalBoxPlots(records, (count ?? weeklySpan) as WeeklySpanOption, count ? stripSpec!.today : endDate ?? focusDate);
     }
     if (granularity === 'monthly') {
-      return buildMonthlyRoutineIntervalBoxPlots(records, monthlySpan, endDate ?? focusDate);
+      return buildMonthlyRoutineIntervalBoxPlots(records, (count ?? monthlySpan) as MonthlySpanOption, count ? stripSpec!.today : endDate ?? focusDate);
     }
     return [];
-  }, [records, granularity, weeklySpan, monthlySpan, focusDate, endDate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [records, granularity, weeklySpan, monthlySpan, focusDate, endDate, stripSpec?.keys.length, stripSpec?.today]);
+  // The weeks or months in one width (in the strip: the ones ending on the chosen day).
+  const windowPeriods =
+    stripSpec && granularity !== 'daily' ? periodBuckets.slice(stripSpec.windowFrom, stripSpec.windowTo + 1) : periodBuckets;
 
   useEffect(() => {
     setHoveredKey(null);
@@ -2558,10 +2634,10 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
       }
       return parts.length > 0 ? parts.join(' · ') : 'No intervals yet';
     }
-    const feedMeds = periodBuckets
+    const feedMeds = windowPeriods
       .map((p) => p.feedStats?.median)
       .filter((v): v is number => typeof v === 'number');
-    const diaperMeds = periodBuckets
+    const diaperMeds = windowPeriods
       .map((p) => p.diaperStats?.median)
       .filter((v): v is number => typeof v === 'number');
     const parts: string[] = [];
@@ -2574,7 +2650,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
       parts.push(`diapers median ${formatHoursHm(avgMed)}`);
     }
     return parts.length > 0 ? parts.join(' · ') : 'No intervals yet';
-  }, [granularity, windowSeries, periodBuckets]);
+  }, [granularity, windowSeries, windowPeriods]);
 
   const hoveredDaily: DailyRoutineIntervalBucket | null = useMemo(() => {
     if (granularity !== 'daily' || !activeKey) return null;
@@ -3092,7 +3168,10 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                   onPointerLeave={(e) => {
                     if (e.pointerType === 'mouse') setHoveredKey(null);
                   }}
-                  onClick={() => handleToggleSelectKey(period.key)}
+                  onClick={() => {
+                    if (strip?.dragged.current) return;
+                    handleToggleSelectKey(period.key);
+                  }}
                 >
                   <rect
                     x={padLeft + idx * colStep + 2}
@@ -3147,7 +3226,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                     />
                   )}
 
-                  {(idx % xLabelStride === 0 || idx === periodBuckets.length - 1 || isSelected) && (
+                  {((periodBuckets.length - 1 - idx) % xLabelStride === 0 || isSelected) && (
                     <>
                       <text
                         x={cx}
