@@ -1,5 +1,6 @@
 import { APP_CONFIG } from '../appConfig';
 import { announceStorageChange, sharedSlotChanged } from './sharedState';
+import { timerDraftEnded, timerDraftProgress, type DraftEnd } from './timerDrafts';
 
 /**
  * Running sleep timer per profile, kept in localStorage so it survives refresh and a locked phone,
@@ -39,9 +40,21 @@ function storeTimer(profileId: string, value: RunningSleep | null) {
   }
 }
 
-export function writeTimer(profileId: string, value: RunningSleep | null) {
+/**
+ * Starts, changes or clears the timer on this device. Also keeps the run's draft record
+ * (timerDrafts.ts): `end` says why a cleared timer ended (saved, reset, finish later).
+ */
+export function writeTimer(profileId: string, value: RunningSleep | null, end: DraftEnd = { status: 'discarded' }) {
+  const before = readTimer(profileId);
   storeTimer(profileId, value);
   sharedSlotChanged(sleepSlotId(profileId));
+  if (value) {
+    if (!before || before.startMs !== value.startMs || before.type !== value.type) {
+      timerDraftProgress('sleep', profileId, { startedAtMs: value.startMs, state: value, fields: { type: value.type } });
+    }
+  } else if (before) {
+    timerDraftEnded('sleep', profileId, end);
+  }
 }
 
 /** Takes over the timer another device started, stopped or reset. */

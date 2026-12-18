@@ -11,6 +11,8 @@ import {
   type RunningActivity,
   type TimedActivityKind,
 } from '../lib/activityTimerStore';
+import { adoptRemoteFeedTimer, feedSlotId, parseFeedTimer, readFeedTimer, type FeedTimerState } from '../lib/feedTimerStore';
+import { startTimerDraftSync } from '../lib/timerDrafts';
 import {
   NURSING_SLOT_ID,
   adoptRemoteNursingState,
@@ -47,7 +49,7 @@ function readBottlePlan(): StoredBottlePlan | null {
 }
 
 /**
- * Mirrors the running sleep, bath and activity timers (of the open profile), the nursing timers and the milk stash
+ * Mirrors the running sleep, bath, activity and feed timers (of the open profile), the nursing timers and the milk stash
  * bottle plan to the database, so a second phone or another caregiver sees the same state.
  * Mounted once, near the top of the app.
  */
@@ -97,6 +99,25 @@ export function useSharedStateSync(activeProfile: ChildProfile | undefined): voi
     );
     return () => stops.forEach((stop) => stop());
   }, [profileId]);
+
+  // Feed stopwatch of the Routine feed form, per profile.
+  useEffect(() => {
+    if (!profileId) return;
+    return registerSharedSlot<FeedTimerState>({
+      id: feedSlotId(profileId),
+      table: tables.activeTimers,
+      profileId: getProfileNumericId(profileId),
+      timerType: 'feed',
+      read: () => readFeedTimer(profileId),
+      write: (value) => adoptRemoteFeedTimer(profileId, value),
+      toRow: (value) => ({ started_at: new Date(value.firstStartMs).toISOString(), state: value }),
+      fromRow: (row) => parseFeedTimer(row.state),
+      pushUntracked: true,
+    });
+  }, [profileId]);
+
+  // Draft records of every timer (timer_drafts): send changes made here, load the open ones.
+  useEffect(() => startTimerDraftSync(profileId), [profileId]);
 
   // Nursing timers and the bottle plan belong to the family, not to one profile.
   useEffect(() => {
