@@ -29,6 +29,8 @@ interface SliderNumberFieldProps {
   emptyIsZero?: boolean;
   /** Quick values shown as chips under the slider (for example common feed amounts). */
   suggestions?: readonly number[];
+  /** One of the suggestions to mark as the suggested next amount (shown first, outlined). */
+  highlight?: number | null;
   /** Extra content under the label row, above the slider (for example a timer). */
   children?: React.ReactNode;
   /** Called when the person changes the value themselves (slider, −/+, keyboard or chip). */
@@ -65,6 +67,7 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
   accentClassName = 'accent-emerald-600',
   emptyIsZero = false,
   suggestions,
+  highlight,
   children,
   onUserChange,
 }) => {
@@ -200,8 +203,12 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
       </div>
       {suggestions && suggestions.length > 0 && (
         <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label={`Quick ${label} amounts`}>
-          {suggestions.map((n) => {
+          {(highlight != null && suggestions.includes(highlight)
+            ? [highlight, ...suggestions.filter((n) => n !== highlight)]
+            : suggestions
+          ).map((n) => {
             const on = current !== null && Math.abs(current - n) < 1e-9;
+            const marked = highlight != null && n === highlight;
             return (
               <button
                 key={n}
@@ -211,10 +218,14 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
                 className={`min-h-[2.25rem] min-w-[3rem] px-3 rounded-full border text-xs font-semibold font-mono tabular-nums cursor-pointer ${
                   on
                     ? 'bg-stone-900 text-white border-stone-900 dark:bg-white dark:text-stone-900 dark:border-white'
-                    : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700'
+                    : marked
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-400 dark:border-emerald-600'
+                      : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700'
                 }`}
+                aria-label={marked ? `${fmt(n)}, suggested next feed` : undefined}
               >
                 {fmt(n)}
+                {marked && <span className="ml-1 font-sans font-bold">suggested</span>}
               </button>
             );
           })}
