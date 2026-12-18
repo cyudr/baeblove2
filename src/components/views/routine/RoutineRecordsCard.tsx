@@ -1,6 +1,7 @@
 import { OlderHistoryNote } from '../../common/OlderHistoryNote';
 import { deleteWithUndo, useIsPendingDelete } from '../../../lib/undoStore';
 import React, { useMemo, useState } from 'react';
+import { DraftRecords } from './DraftRecords';
 import { ChevronDown, Droplets, Pencil, Pill, Sparkles, Trash2 } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
@@ -553,6 +554,8 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
           />
         )}
       </div>
+
+      <DraftRecords profileId={activeProfile?.id} />
 
       {shown.length === 0 ? (
         <div className="px-6 pb-8 pt-4 text-center text-xs text-stone-500 dark:text-stone-400">{emptyText}</div>

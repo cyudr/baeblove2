@@ -44,6 +44,7 @@ import { TimeShortcuts } from '../common/TimeShortcuts';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { SliderNumberField, feedAmountRange, feedDurationRange } from '../common/SliderNumberField';
 import { FeedTimerControls, useFeedTimer } from './routine/FeedTimer';
+import { readFeedTimer } from '../../lib/feedTimerStore';
 import { feedQuickAmounts } from '../../utils/feedQuickAmounts';
 import { ActivityCard } from './routine/ActivityCard';
 import { MealsCard } from './routine/MealsCard';
@@ -1029,6 +1030,14 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     else {
       setRoutineDate(getCurrentDateStr());
       setRoutineTime(getCurrentTimeStr());
+    }
+    // A feed being timed started when its timer did: the form shows that time.
+    const timedFeed = mode === 'feed' || mode === 'both' ? readFeedTimer(activeProfile?.id) : null;
+    if (timedFeed) {
+      const at = new Date(timedFeed.firstStartMs);
+      const p2 = (n: number) => String(n).padStart(2, '0');
+      setRoutineDate(`${at.getFullYear()}-${p2(at.getMonth() + 1)}-${p2(at.getDate())}`);
+      setRoutineTime(`${p2(at.getHours())}:${p2(at.getMinutes())}`);
     }
     if (mode === 'feed' || mode === 'meal') clearDiaperFields();
     if (mode === 'diaper' || mode === 'meal') clearMilkFields();
