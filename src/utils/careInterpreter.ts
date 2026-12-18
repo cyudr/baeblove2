@@ -610,6 +610,11 @@ export interface DailyRoutineBucket {
   dirtyDiapers: number;
   mixedDiapers: number;
   totalDiapers: number;
+  /**
+   * Diapers with stool, by stool colour code ('Y', 'BR', ...). Key '' = stool with no colour
+   * logged. Wet-only diapers are not in here. Drives the stool colour stacks on the Diapers trend.
+   */
+  stoolByColour: Record<string, number>;
 }
 
 export const DEFAULT_MILK_FORMULA: MilkFormulaConfig = APP_CONFIG.feeding.defaultMilkFormula;
@@ -1006,6 +1011,7 @@ function emptyBucket(date: string): DailyRoutineBucket {
     dirtyDiapers: 0,
     mixedDiapers: 0,
     totalDiapers: 0,
+    stoolByColour: {},
   };
 }
 
@@ -1222,6 +1228,15 @@ export function buildDailyRoutineBucketMap(records: RoutineRecord[]): Map<string
       bucket.dirtyDiapers += 1;
       bucket.totalDiapers += 1;
       hasDiaper = true;
+    }
+
+    // Stool colour for the trend stacks: a logged colour always counts; a dirty or mixed
+    // diaper without one counts as "colour not logged".
+    if (hasDiaper) {
+      const stoolCode = parseStoolValue(r.stool).type;
+      if (stoolCode || hasStool || diaperKind === 'dirty' || diaperKind === 'mixed') {
+        bucket.stoolByColour[stoolCode] = (bucket.stoolByColour[stoolCode] ?? 0) + 1;
+      }
     }
 
     if (hasDiaper || bucketMap.has(dateKey)) {

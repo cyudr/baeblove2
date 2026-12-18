@@ -903,8 +903,9 @@ export const APP_CONFIG = {
     stoolWarningCodes: ['P', 'R', 'BL'] as string[],
     stoolWarningText: 'Pale, white, red or black stool: talk to your doctor soon.' as string,
     /**
-     * Fill colour of a dirty diaper dot on the Rhythms day timeline, by stool code. Dirty diapers
-     * with no colour logged keep the diaper colour. Every dot keeps an outline (red for pale, red or black
+     * Fill colour of a diaper dot on the Rhythms day timeline, by stool code. Any logged stool
+     * colour wins; a wet diaper is diaper blue; stool with no colour logged uses
+     * stoolUnknownChartColour. Every dot keeps an outline (red for pale, red or black
      * stool, which the doctor should hear about), so pale and black stay visible on light and dark cards.
      */
     stoolChartColours: {
@@ -917,6 +918,8 @@ export const APP_CONFIG = {
       R: '#dc2626',
       BL: '#0c0a09',
     } as Record<string, string>,
+    /** Rhythms day timeline fill for a dirty diaper with no stool colour logged. */
+    stoolUnknownChartColour: '#a8a29e' as string,
     /** Diaper load (x1, x2, ...) at which the Rhythms day timeline dot reaches full size. */
     chartFullSizeLoad: 4,
   },

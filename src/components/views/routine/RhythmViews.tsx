@@ -247,12 +247,14 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   // Diaper dot: size follows the load (x1 smallest, full size at chartFullSizeLoad); a dirty
   // diaper is filled with its stool colour when one was logged.
   const diaperShare = (load: number) => Math.min(1, load / Math.max(1, APP_CONFIG.diaper.chartFullSizeLoad));
+  // Any logged stool colour wins; a wet diaper is diaper blue; stool with no colour logged is grey.
   const diaperFill = (d: { dirty: boolean; stoolColour: string | null }) =>
-    d.dirty ? (d.stoolColour ?? DATA_KINDS.diaper.chart) : 'none';
+    d.stoolColour ?? (d.dirty ? APP_CONFIG.diaper.stoolUnknownChartColour : DATA_KINDS.diaper.chart);
+  const anyStoolNoColour = data.diapers.some((d) => d.dirty && !d.stoolColour);
   const dayStools = Array.from(
     new Map(
       data.diapers
-        .filter((d) => d.dirty && d.stoolColour && d.stool)
+        .filter((d) => d.stoolColour && d.stool)
         .map((d) => [d.stool, { colour: d.stoolColour as string, warning: d.stoolWarning, code: d.stoolCode }]),
     ),
   ).sort(([, a], [, b]) => stoolOrder(a.code) - stoolOrder(b.code));
@@ -318,8 +320,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         {
           label: d.what,
           value: d.load > 1 ? formatDiaperLoadText(d.load) : undefined,
-          colour: d.dirty && d.stoolColour ? d.stoolColour : DATA_KINDS.diaper.chart,
-          hollow: !d.dirty,
+          colour: diaperFill(d),
         },
         ...(d.stool && d.stool !== d.what
           ? [{ label: `Stool: ${d.stool}`, colour: d.stoolColour ?? undefined }]
@@ -588,12 +589,8 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
       <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">
         <span>Milk dot size = volume</span>
         <span className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full border" style={{ borderColor: DATA_KINDS.diaper.chart }} />
-          Wet
-        </span>
-        <span className="flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full" style={{ background: DATA_KINDS.diaper.chart }} />
-          Dirty
+          Wet
         </span>
         <span>Diaper dot size = load</span>
         {dayStools.map(([word, { colour, warning }]) => (
@@ -605,6 +602,15 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
             {word} stool
           </span>
         ))}
+        {anyStoolNoColour && (
+          <span className="flex items-center gap-1.5">
+            <span
+              className="w-2 h-2 rounded-full border"
+              style={{ background: APP_CONFIG.diaper.stoolUnknownChartColour, borderColor: DATA_KINDS.diaper.chart }}
+            />
+            Stool, colour not logged
+          </span>
+        )}
         {nowMin !== null && <span>Line = now</span>}
         <span>Tap a dot or bar for details</span>
       </div>
