@@ -13,6 +13,11 @@ interface MilkForecastPanelProps {
   targetMaxMl: number | null;
   /** all = whole body; top = totals only; bar = expected feeds (the Milk intake card's sideways strip). */
   part?: 'all' | 'top' | 'bar';
+  /** Per-feed target lines, shown like the other days so the card keeps its size (owner, Dec 18 2026). */
+  perFeedTargetMl?: number | null;
+  perFeedMinMl?: number | null;
+  perFeedMaxMl?: number | null;
+  feedsPerDay?: number;
 }
 
 /** Body of the Milk intake card when it shows tomorrow: logged feeds blended with the daily target. */
@@ -25,6 +30,10 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
   targetMinMl,
   targetMaxMl,
   part = 'all',
+  perFeedTargetMl = null,
+  perFeedMinMl = null,
+  perFeedMaxMl = null,
+  feedsPerDay,
 }) => {
   if (part === 'bar') {
     return <ForecastStripBar forecast={forecast} feeds={feeds} targetMl={targetMl} />;
@@ -48,17 +57,21 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
   return (
     <>
       <>
+      {/* Same lines as the other days: total, recommended, split and feeds, per-feed target */}
       <div className="flex flex-wrap items-baseline justify-between gap-2 mt-2">
-        <div>
-          <div className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
-            {forecast.totalMl}{' '}
-            <span className="text-base font-bold font-sans text-stone-400">mL</span>
-          </div>
+        <div className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
+          {forecast.totalMl}{' '}
+          <span className="text-base font-bold font-sans text-stone-400">mL</span>
         </div>
         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-xs font-mono tabular-nums text-stone-500 dark:text-stone-400">
           {targetMl !== null && targetMl > 0 && (
             <span>
               Recommended <strong className="text-stone-800 dark:text-stone-200">{targetMl} mL</strong>
+            </span>
+          )}
+          {targetMl !== null && targetMl > 0 && (
+            <span className="text-[0.6875rem] font-bold text-emerald-700 dark:text-emerald-400">
+              {Math.round((forecast.totalMl / targetMl) * 100)}%
             </span>
           )}
           {targetMinMl && targetMaxMl && (
@@ -71,15 +84,33 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
 
       <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-1 tabular-nums">
         EBM:{' '}
-        <strong className="font-mono text-emerald-700 dark:text-emerald-400">about {forecast.ebmMl} mL</strong>
+        <strong className="font-mono text-emerald-700 dark:text-emerald-400">{forecast.ebmMl} mL</strong>
         {' · '}
         Formula:{' '}
-        <strong className="font-mono text-amber-700 dark:text-amber-400">about {forecast.formulaMl} mL</strong>
+        <strong className="font-mono text-amber-700 dark:text-amber-400">{forecast.formulaMl} mL</strong>
         {' · '}
         <strong className="font-mono text-stone-700 dark:text-stone-200">{feedCount}</strong>{' '}
-        {feedCount === 1 ? 'feed' : 'feeds'} of about{' '}
-        <strong className="font-mono text-stone-700 dark:text-stone-200">{perFeedMl} mL</strong>
+        {feedCount === 1 ? 'feed' : 'feeds'}
       </div>
+
+      {perFeedTargetMl !== null && perFeedMinMl !== null && perFeedMaxMl !== null ? (
+        <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-2 tabular-nums">
+          Per-feed target:{' '}
+          <strong className="font-mono text-stone-800 dark:text-stone-200">{perFeedTargetMl} mL</strong>{' '}
+          <span className="text-stone-400">
+            ({perFeedMinMl}–{perFeedMaxMl} mL)
+          </span>
+          {feedsPerDay ? (
+            <span className="text-stone-400">
+              {' '}· for {feedsPerDay} feed{feedsPerDay === 1 ? '' : 's'}
+            </span>
+          ) : null}
+        </div>
+      ) : (
+        <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-2 tabular-nums">
+          Expected per feed: <strong className="font-mono text-stone-800 dark:text-stone-200">{perFeedMl} mL</strong>
+        </div>
+      )}
 
       </>
 

@@ -3524,6 +3524,10 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
             targetMl={milkTargets.estimatedTargetMl}
             targetMinMl={milkTargets.targetMinMl}
             targetMaxMl={milkTargets.targetMaxMl}
+            perFeedTargetMl={milkTargets.recommendedFeedMl}
+            perFeedMinMl={milkTargets.perFeedMinMl}
+            perFeedMaxMl={milkTargets.perFeedMaxMl}
+            feedsPerDay={feedsPerDay}
           />
         ) : (<>
         <div className="flex flex-wrap items-baseline justify-between gap-2 mt-2">
@@ -3978,6 +3982,29 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     milkDrag.current = null;
   };
 
+  // Tallest the totals block has been at this width: kept as its minimum height (owner, Dec 18 2026).
+  const milkTopInnerRef = useRef<HTMLDivElement | null>(null);
+  const [milkTopMinHeight, setMilkTopMinHeight] = useState(0);
+  useEffect(() => {
+    const el = milkTopInnerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let width = el.offsetWidth;
+    const ro = new ResizeObserver(() => {
+      const h = el.offsetHeight;
+      if (el.offsetWidth !== width) {
+        width = el.offsetWidth;
+        setMilkTopMinHeight(h);
+      } else {
+        setMilkTopMinHeight((prev) => (h > prev ? h : prev));
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [showMilk]);
+  useEffect(() => {
+    setMilkTopMinHeight(0);
+  }, [profile?.id]);
+
   // A short row of day marks under the header: where you are, tap one to go there.
   const rulerDates = useMemo(() => {
     const n = Math.min(stripCfg.rulerDays, milkDates.length);
@@ -4147,21 +4174,26 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
 
           {milkSuggestionSlot}
 
-          {/* Totals for the day the bar below mostly shows; they stay still while the bar scrolls */}
-          <MilkDayPanel
-            part="top"
-            activeMilkDate={visibleMilkDate}
-            focusDate={focusDate}
-            todayStr={todayStr}
-            forecastDate={forecastDate}
-            birthDate={birthDate}
-            routineInsights={routineInsights}
-            routineBucketMap={routineBucketMap}
-            resolveWeightForDate={resolveWeightForDate}
-            feedsPerDay={feedsPerDay}
-            resolvedNextFeed={resolvedNextFeed}
-            feedsLeftToday={feedsLeftToday}
-          />
+          {/* Totals for the day the bar below mostly shows; they stay still while the bar scrolls.
+              The box never shrinks while scrolling, so the bar strip below does not jump. */}
+          <div style={{ minHeight: milkTopMinHeight || undefined }}>
+            <div ref={milkTopInnerRef}>
+              <MilkDayPanel
+                part="top"
+                activeMilkDate={visibleMilkDate}
+                focusDate={focusDate}
+                todayStr={todayStr}
+                forecastDate={forecastDate}
+                birthDate={birthDate}
+                routineInsights={routineInsights}
+                routineBucketMap={routineBucketMap}
+                resolveWeightForDate={resolveWeightForDate}
+                feedsPerDay={feedsPerDay}
+                resolvedNextFeed={resolvedNextFeed}
+                feedsLeftToday={feedsLeftToday}
+              />
+            </div>
+          </div>
         </div>
 
         {/* Day marks and the sideways bar strip (owner, Dec 18 2026: only the bar scrolls) */}
