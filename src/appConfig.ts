@@ -1115,7 +1115,10 @@ export const APP_CONFIG = {
       /** Jumps (date selector, Today) further than this many days move at once instead of gliding. */
       smoothJumpMaxDays: 7,
     },
-    /** Rhythms 7 / 14 / 30 day charts as one continuous sideways strip of days (owner, Dec 18 2026). */
+    /**
+     * Rhythms charts as one continuous sideways strip (owner, Dec 18 2026). The span pill sets how
+     * many days, weeks or months fit in one width; the strip holds everything back to these limits.
+     */
     trendStrip: {
       /** Oldest day reachable by scrolling, counted back from today. */
       maxDays: 400,
@@ -1123,6 +1126,11 @@ export const APP_CONFIG = {
       minDays: 30,
       /** Date selector jumps further than this many days move at once instead of gliding. */
       smoothJumpMaxDays: 31,
+      /** Same for the Weekly and Monthly strips, in weeks or months. */
+      smoothJumpMaxPeriods: 12,
+      /** Oldest week and month reachable by scrolling in the Weekly and Monthly strips. */
+      maxWeeks: 160,
+      maxMonths: 48,
     },
     milkIntakeStrip: {
       /** Days drawn on each side of the day in view; the rest are empty placeholders until scrolled near. */
