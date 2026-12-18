@@ -502,3 +502,20 @@ export function resetExprTimer(end: DraftEnd = { status: 'discarded' }) {
     { pump: end }
   );
 }
+
+/** Is the latch or pump timer in use (running or paused, not yet saved or reset)? */
+export function isNursingDraftActive(form: 'latch' | 'pump', s: NursingTimerState = state): boolean {
+  return DRAFT_PARTS.find((p) => p.form === form)?.active(s) ?? false;
+}
+
+/** Seconds counted so far by the latch or pump timer (power pump included). */
+export function nursingDraftSeconds(form: 'latch' | 'pump', s: NursingTimerState = state): number {
+  return DRAFT_PARTS.find((p) => p.form === form)?.countedSec(s) ?? 0;
+}
+
+/** True while the latch or pump clock is ticking (not paused). */
+export function isNursingDraftRunning(form: 'latch' | 'pump', s: NursingTimerState = state): boolean {
+  return form === 'latch'
+    ? isClockRunning(s.latchLeft) || isClockRunning(s.latchRight)
+    : isClockRunning(s.exprTotal) || (s.power !== null && s.power.pausedAtMs == null);
+}

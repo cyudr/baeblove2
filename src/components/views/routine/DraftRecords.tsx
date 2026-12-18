@@ -6,12 +6,16 @@ import { readFeedTimer, feedElapsedMs } from '../../../lib/feedTimerStore';
 import { readTimer } from '../../../lib/sleepTimerStore';
 import { readActivityTimer } from '../../../lib/activityTimerStore';
 import { requestQuickLog } from '../../../lib/quickLogIntent';
-import { requestDraftFinish, useTimerDrafts, type DraftForm, type TimerDraft } from '../../../lib/timerDrafts';
+import { closeTimerDraft, requestDraftFinish, useTimerDrafts, type DraftForm, type TimerDraft } from '../../../lib/timerDrafts';
+import { isNursingDraftActive, isNursingDraftRunning, nursingDraftSeconds } from '../../../lib/nursingTimerStore';
+import { confirmDelete } from '../../../lib/deleteConfirm';
 import { formatDayLabel, toYmd } from '../../../utils/dayLabel';
 import { formatSleepMinutes } from '../../../utils/sleepSummary';
 
-/** Logs in progress (timer drafts) shown in the Routine Records card: timers of these forms, for the open profile. */
-const FORMS: DraftForm[] = ['feed', 'sleep', 'bath', 'activity'];
+/** Timers whose logs in progress show in the Routine Records card (per child). */
+export const ROUTINE_DRAFT_FORMS: DraftForm[] = ['feed', 'sleep', 'bath', 'activity'];
+/** Nursing timers (one set for the family): shown in the Nursing Records card. */
+export const NURSING_DRAFT_FORMS: DraftForm[] = ['latch', 'pump'];
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const clock = (ms: number) => {
@@ -19,7 +23,9 @@ const clock = (ms: number) => {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-function timerHere(form: DraftForm, profileId: string): boolean {
+function timerHere(form: DraftForm, profileId: string | undefined): boolean {
+  if (form === 'latch' || form === 'pump') return isNursingDraftActive(form);
+  if (!profileId) return false;
   if (form === 'feed') return readFeedTimer(profileId) !== null;
   if (form === 'sleep') return readTimer(profileId) !== null;
   if (form === 'bath' || form === 'activity') return readActivityTimer(profileId, form) !== null;
@@ -41,7 +47,12 @@ function title(d: TimerDraft): string {
  * running or paused timer, a "Finish later" log, or a timer that ended without a saved record.
  * Tapping one opens the form that completes it.
  */
-export const DraftRecords: React.FC<{ profileId: string | undefined }> = ({ profileId }) => {
+export const DraftRecords: React.FC<{
+  profileId: string | undefined;
+  forms?: DraftForm[];
+  /** Family timers (nursing): drafts without a profile. */
+  family?: boolean;
+}> = ({ profileId, forms = ROUTINE_DRAFT_FORMS, family = false }) => {
   const drafts = useTimerDrafts();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -50,14 +61,14 @@ export const DraftRecords: React.FC<{ profileId: string | undefined }> = ({ prof
   }, []);
 
   const open = useMemo(() => {
-    if (!profileId) return [];
-    const pid = getProfileNumericId(profileId);
+    if (!family && !profileId) return [];
+    const pid = family || !profileId ? null : getProfileNumericId(profileId);
     return drafts
-      .filter((d) => d.profileId === pid && FORMS.includes(d.form) && (d.status === 'running' || d.status === 'stopped'))
+      .filter((d) => d.profileId === pid && forms.includes(d.form) && (d.status === 'running' || d.status === 'stopped'))
       .sort((a, b) => b.startedAtMs - a.startedAtMs);
-  }, [drafts, profileId]);
+  }, [drafts, profileId, forms, family]);
 
-  if (!profileId || open.length === 0) return null;
+  if (open.length === 0) return null;
   const today = toYmd(new Date(now));
 
   const describe = (d: TimerDraft): { line: string; action: string; live: boolean; tag: string } => {
@@ -66,6 +77,11 @@ export const DraftRecords: React.FC<{ profileId: string | undefined }> = ({ prof
       return { line: `Stopped${end}, not saved yet`, action: 'Finish', live: false, tag: 'Unfinished' };
     }
     if (timerHere(d.form, profileId)) {
+      if (d.form === 'latch' || d.form === 'pump') {
+        const min = Math.floor(nursingDraftSeconds(d.form) / 60);
+        const state = isNursingDraftRunning(d.form) ? 'Timer running' : 'Timer paused';
+        return { line: `${state} · ${formatSleepMinutes(min)}`, action: 'Open', live: true, tag: 'In progress' };
+      }
       if (d.form === 'feed') {
         const t = readFeedTimer(profileId);
         const min = Math.floor(feedElapsedMs(t, now) / 60_000);
@@ -77,13 +93,22 @@ export const DraftRecords: React.FC<{ profileId: string | undefined }> = ({ prof
     const stale = now - d.updatedAtMs > APP_CONFIG.timerDrafts.orphanGraceMs;
     return {
       line: stale ? 'Timer stopped without a saved log' : 'Timer running on another phone',
-      action: stale ? 'Finish' : 'Open',
+      action: stale ? (d.form === 'latch' || d.form === 'pump' ? 'Clear' : 'Finish') : 'Open',
       live: !stale,
       tag: stale ? 'Unfinished' : 'In progress',
     };
   };
 
   const act = (d: TimerDraft, live: boolean) => {
+    if (d.form === 'latch' || d.form === 'pump') {
+      // The live timer holds the session; a timer gone elsewhere can only be cleared here.
+      if (live) requestQuickLog(d.form);
+      else
+        void confirmDelete(`unfinished ${d.form} timer`, `Started ${clock(d.startedAtMs)}`).then((ok) => {
+          if (ok) closeTimerDraft(d.key, { status: 'discarded' });
+        });
+      return;
+    }
     if (d.form === 'feed') requestQuickLog('feed');
     else if (live) requestQuickLog(d.form === 'sleep' ? 'sleep' : d.form === 'bath' ? 'bath' : 'activity');
     else requestDraftFinish(d);
