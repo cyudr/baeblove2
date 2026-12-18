@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { Plus, X, Sun, Scale, Thermometer, Sparkles } from 'lucide-react';
+import React, { useState } from 'react';
+import { Plus, X, Scale, Thermometer, Sparkles } from 'lucide-react';
 import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
 import type { LucideIcon } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { QUICK_LOG_TAB, requestQuickLog, type QuickLogKind } from '../../lib/quickLogIntent';
-import { readTimer } from '../../lib/sleepTimerStore';
 import { useLongPress } from '../../hooks/useLongPress';
 
 export interface QuickLogItem {
@@ -18,18 +17,16 @@ export interface QuickLogItem {
 /** Tile colour from the kind's shared style, so a kind looks the same in every tab. */
 const tone = (kind: DataKind) => DATA_KINDS[kind].solid;
 
-/** Everything the quick log can open, in menu order (Routine kinds first, in the Routine form's order). `sleepRunning` swaps Sleep for "Woke up". */
-export function getQuickLogItems(sleepRunning: boolean): QuickLogItem[] {
+/**
+ * Everything the quick log can open, in menu order (Routine kinds first, in the Routine form's order).
+ * Sleep logs a past sleep (owner, Dec 18 2026); the sleep timer stays on the Routine Sleep card.
+ */
+export function getQuickLogItems(): QuickLogItem[] {
   return [
     // Feed = milk and meals; the Routine form's Milk / Meal / Both switch picks the part.
     { kind: 'feed', label: 'Feed', icon: DATA_KINDS.feed.icon, tone: tone('feed') },
     { kind: 'diaper', label: 'Diaper', icon: DATA_KINDS.diaper.icon, tone: tone('diaper') },
-    {
-      kind: 'sleep',
-      label: sleepRunning ? 'Woke up' : 'Start sleep',
-      icon: sleepRunning ? Sun : DATA_KINDS.sleep.icon,
-      tone: tone('sleep'),
-    },
+    { kind: 'sleep-past', label: 'Sleep', icon: DATA_KINDS.sleep.icon, tone: tone('sleep') },
     { kind: 'bath', label: 'Bath', icon: DATA_KINDS.bath.icon, tone: tone('bath') },
     { kind: 'activity', label: 'Activity', icon: DATA_KINDS.activity.icon, tone: tone('activity') },
     { kind: 'medicine', label: 'Medicine', icon: DATA_KINDS.medicine.icon, tone: tone('medicine') },
@@ -53,59 +50,14 @@ interface QuickLogButtonProps {
   onAskGemini?: () => void;
 }
 
-/**
- * True while a tab's own log tiles (marked `data-log-tiles`) are on screen: the + button then
- * steps aside, since the tiles do the same job and it would cover them (round 3 review, U12).
- */
-function useLogTilesOnScreen(): boolean {
-  const [onScreen, setOnScreen] = useState(false);
-  useEffect(() => {
-    let frame = 0;
-    const check = () => {
-      frame = 0;
-      const vh = window.innerHeight;
-      const visible = Array.from(document.querySelectorAll<HTMLElement>('[data-log-tiles]')).some((el) => {
-        if (el.closest('.bae-overlay')) return false;
-        const r = el.getBoundingClientRect();
-        return r.height > 0 && r.bottom > 0 && r.top < vh;
-      });
-      setOnScreen(visible);
-    };
-    const schedule = () => {
-      if (!frame) frame = window.requestAnimationFrame(check);
-    };
-    check();
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
-    // Tab switches and folds change the page without scrolling: check soon after any tap,
-    // and every so often for anything else.
-    const onTap = () => window.setTimeout(schedule, 120);
-    document.addEventListener('click', onTap, true);
-    const id = window.setInterval(check, 800);
-    return () => {
-      window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
-      document.removeEventListener('click', onTap, true);
-      window.clearInterval(id);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, []);
-  return onScreen;
-}
-
 /** The + button in the same place on every tab (above the tab bar on phones). */
 export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate, onAskGemini }) => {
   const { activeProfile } = useApp();
   const [isOpen, setIsOpen] = useState(false);
-  const [sleepRunning, setSleepRunning] = useState(false);
-  const tilesOnScreen = useLogTilesOnScreen();
 
   if (!activeProfile || activeProfile.type === 'fetal') return null;
 
-  const open = () => {
-    setSleepRunning(readTimer(activeProfile.id) !== null);
-    setIsOpen(true);
-  };
+  const open = () => setIsOpen(true);
 
   const choose = (kind: QuickLogKind) => {
     setIsOpen(false);
@@ -119,11 +71,7 @@ export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate, onAs
         onClick={open}
         aria-label="Quick log"
         title="Quick log"
-        aria-hidden={tilesOnScreen || undefined}
-        tabIndex={tilesOnScreen ? -1 : undefined}
-        className={`fixed z-40 right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 md:right-6 w-14 h-14 rounded-full bg-stone-900 dark:bg-white text-white dark:text-stone-900 shadow-lg flex items-center justify-center cursor-pointer hover:scale-105 transition-[transform,opacity] ${
-          tilesOnScreen ? 'opacity-0 pointer-events-none scale-75' : 'opacity-100'
-        }`}
+        className="fixed z-40 right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 md:right-6 w-14 h-14 rounded-full bg-stone-900 dark:bg-white text-white dark:text-stone-900 shadow-lg flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
       >
         <Plus className="w-7 h-7" />
       </button>
@@ -152,7 +100,7 @@ export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate, onAs
               </button>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {getQuickLogItems(sleepRunning).map((item) => {
+              {getQuickLogItems().map((item) => {
                 const Icon = item.icon;
                 return (
                   <button
@@ -213,9 +161,7 @@ const ROW_KIND: Partial<Record<QuickLogKind, DataKind>> = {
 
 /** A row of quick log tiles (Overview), styled like each tab's log tiles. Same forms as the + button. */
 export const QuickLogRow: React.FC<QuickLogRowProps> = ({ kinds, onNavigate }) => {
-  const { activeProfile } = useApp();
-  const sleepRunning = readTimer(activeProfile?.id) !== null;
-  const items = getQuickLogItems(sleepRunning).filter((i) => kinds.includes(i.kind));
+  const items = getQuickLogItems().filter((i) => kinds.includes(i.kind));
   return (
     <div data-log-tiles className="grid gap-2" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
       {items.map((item) => (
