@@ -7,6 +7,7 @@ import { activityKindOf, activitySpan, activityTitle } from '../../../utils/acti
 import { DATA_KINDS, type DataKind } from '../../../lib/dataKinds';
 import { useElementWidth } from '../../../hooks/useElementWidth';
 import { timelineDotScale } from '../../../utils/timelineScale';
+import { stripDays, useTrendStrip } from '../../../hooks/useTrendStrip';
 import { formatSleepMinutes, getSleepSpans } from '../../../utils/sleepSummary';
 import {
   formatDiaperLoadText,
@@ -997,7 +998,12 @@ export const DailyBars: React.FC<{
   partLabels?: string[];
   /** How a part is written in the tooltip; defaults to `format`. */
   formatPart?: (part: number) => string;
-}> = ({ values, colours, format, ariaLabel, partLabels, formatPart = format }) => {
+  /**
+   * Rhythms card (owner, Dec 18 2026): `values` hold every day and scroll sideways as one strip,
+   * `days` of them in view, the right edge on `end`. Without it the bars fit the width.
+   */
+  strip?: { days: number; end: string; setEnd: (d: string) => void };
+}> = ({ values, colours, format, ariaLabel, partLabels, formatPart = format, strip }) => {
   const [ref, W] = useElementWidth<HTMLDivElement>(320);
   // Hover (mouse) or tap (touch) a day for a floating tooltip; tap again or outside to close.
   const [hoverDate, setHoverDate] = useState<string | null>(null);
@@ -1010,15 +1016,108 @@ export const DailyBars: React.FC<{
   const BOTTOM = 20;
   const totals = values.map((v) => v.parts.reduce((a, b) => a + b, 0));
   const max = Math.max(1, ...totals);
-  // Room for the top axis label (about 5.6 px per monospace character at 9 px).
-  const LEFT = Math.max(30, Math.ceil(format(max).length * 5.6) + 8);
   const plotH = H - TOP - BOTTOM;
-  const slot = (W - LEFT) / values.length;
+  const inView = strip ? Math.max(1, strip.days) : values.length;
+  const keys = useMemo(() => values.map((v) => v.date), [values]);
+  const endIdx = strip ? Math.max(0, keys.indexOf(strip.end) >= 0 ? keys.indexOf(strip.end) : keys.length - 1) : values.length - 1;
+  // Average of the logged days in view (in the strip: the `days` ending on the chosen day).
+  const windowTotals = totals.slice(Math.max(0, endIdx - inView + 1), endIdx + 1);
+  const logged = windowTotals.filter((t) => t > 0);
+  const avg = logged.length ? logged.reduce((a, b) => a + b, 0) / logged.length : null;
+  // Room for the axis labels (about 5.6 px per monospace character at 9 px).
+  const axisChars = Math.max(format(max).length, strip && avg !== null ? format(avg).length : 0);
+  const LEFT = Math.max(30, Math.ceil(axisChars * 5.6) + 8);
+  const slot = (W - LEFT) / inView;
   const barW = Math.max(2, Math.min(22, slot * 0.62));
   const y = (v: number) => TOP + plotH - (v / max) * plotH;
-  const logged = totals.filter((t) => t > 0);
-  const avg = logged.length ? logged.reduce((a, b) => a + b, 0) / logged.length : null;
-  const labelEvery = values.length > 10 ? 7 : 1;
+  const labelEvery = inView > 10 ? 7 : 1;
+  const scroller = useTrendStrip({
+    keys,
+    colW: slot,
+    end: strip?.end ?? keys[keys.length - 1] ?? '',
+    setEnd: strip?.setEnd ?? (() => {}),
+    smoothJumpMax: APP_CONFIG.charts.trendStrip.smoothJumpMaxDays,
+    enabled: Boolean(strip),
+  });
+  // Strip: bars start at 0 in their own scrolling svg; the axis stays still on the left.
+  const X0 = strip ? 0 : LEFT;
+  const plotW = strip ? slot * values.length : W;
+  const bars = (
+    <>
+      <line x1={X0} y1={y(0)} x2={plotW} y2={y(0)} strokeWidth="1" className="stroke-stone-200 dark:stroke-stone-700" />
+      {avg !== null && (
+        <>
+          <line x1={X0} y1={y(avg)} x2={plotW} y2={y(avg)} strokeWidth="1" strokeDasharray="4 3" className="stroke-stone-400 dark:stroke-stone-500" />
+          {!strip && (
+            <text x={W} y={y(avg) - 3} fontSize="9" textAnchor="end" className="fill-stone-600 dark:fill-stone-300 font-mono">
+              {`average ${format(avg)}`}
+            </text>
+          )}
+        </>
+      )}
+      {values.map((v, i) => {
+        const cx = X0 + slot * i + slot / 2;
+        let base = 0;
+        const active = activeDate === v.date;
+        return (
+          <g
+            key={v.date}
+            data-tip-key={v.date}
+            className="cursor-pointer"
+            onPointerEnter={(e) => {
+              if (e.pointerType === 'mouse' && !scroller.dragged.current) setHoverDate(v.date);
+            }}
+            onPointerLeave={(e) => {
+              if (e.pointerType === 'mouse') setHoverDate(null);
+            }}
+            onClick={() => {
+              if (scroller.dragged.current) return;
+              setPickDate((d) => (d === v.date ? null : v.date));
+            }}
+          >
+            {/* The whole day column is the tap target, not only the bar. */}
+            <rect
+              x={X0 + slot * i + 1}
+              y={TOP - 4}
+              width={Math.max(0, slot - 2)}
+              height={plotH + 8}
+              rx="4"
+              className={active ? 'fill-stone-100 dark:fill-stone-800' : 'fill-transparent'}
+            />
+            {v.parts.map((part, n) => {
+              if (part <= 0) return null;
+              const top = y(base + part);
+              const h = y(base) - top;
+              base += part;
+              return <rect key={n} x={cx - barW / 2} y={top} width={barW} height={Math.max(1, h)} rx="2" fill={colours[n].fill} opacity={colours[n].opacity} />;
+            })}
+            {(values.length - 1 - i) % labelEvery === 0 && (
+              <text x={cx} y={H - 5} fontSize="9" textAnchor="middle" className="fill-stone-500 dark:fill-stone-400 font-mono">
+                {inView > 10 ? formatChartDay(v.date) : new Date(`${v.date}T12:00`).toLocaleDateString('en-GB', { weekday: 'narrow' })}
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </>
+  );
+  // In the strip the average is named on the still axis, so scrolling never cuts it off.
+  const avgOnAxis = strip && avg !== null && Math.abs(y(avg) - y(max)) >= 10 && Math.abs(y(avg) - y(0)) >= 10;
+  const axis = (
+    <>
+      {avgOnAxis && (
+        <text x={LEFT - 4} y={y(avg!) + 3} fontSize="9" fontWeight="700" textAnchor="end" className="fill-stone-600 dark:fill-stone-300 font-mono">
+          {format(avg!)}
+        </text>
+      )}
+      <text x={LEFT - 4} y={y(max) + 3} fontSize="9" textAnchor="end" className="fill-stone-500 dark:fill-stone-400 font-mono">
+        {format(max)}
+      </text>
+      <text x={LEFT - 4} y={y(0) + 3} fontSize="9" textAnchor="end" className="fill-stone-500 dark:fill-stone-400 font-mono">
+        0
+      </text>
+    </>
+  );
   return (
     <ChartTipFrame
       activeKey={activeValue ? activeValue.date : null}
@@ -1045,68 +1144,53 @@ export const DailyBars: React.FC<{
       }
     >
     <div ref={ref} className="w-full min-w-0">
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block select-none" role="img" aria-label={ariaLabel}>
-        <line x1={LEFT} y1={y(0)} x2={W} y2={y(0)} strokeWidth="1" className="stroke-stone-200 dark:stroke-stone-700" />
-        <text x={LEFT - 4} y={y(max) + 3} fontSize="9" textAnchor="end" className="fill-stone-500 dark:fill-stone-400 font-mono">
-          {format(max)}
-        </text>
-        <text x={LEFT - 4} y={y(0) + 3} fontSize="9" textAnchor="end" className="fill-stone-500 dark:fill-stone-400 font-mono">
-          0
-        </text>
-        {avg !== null && (
-          <>
-            <line x1={LEFT} y1={y(avg)} x2={W} y2={y(avg)} strokeWidth="1" strokeDasharray="4 3" className="stroke-stone-400 dark:stroke-stone-500" />
-            <text x={W} y={y(avg) - 3} fontSize="9" textAnchor="end" className="fill-stone-600 dark:fill-stone-300 font-mono">
-              {`average ${format(avg)}`}
-            </text>
-          </>
-        )}
-        {values.map((v, i) => {
-          const cx = LEFT + slot * i + slot / 2;
-          let base = 0;
-          const active = activeDate === v.date;
-          return (
-            <g
-              key={v.date}
-              data-tip-key={v.date}
-              className="cursor-pointer"
-              onPointerEnter={(e) => {
-                if (e.pointerType === 'mouse') setHoverDate(v.date);
-              }}
-              onPointerLeave={(e) => {
-                if (e.pointerType === 'mouse') setHoverDate(null);
-              }}
-              onClick={() => setPickDate((d) => (d === v.date ? null : v.date))}
-            >
-              {/* The whole day column is the tap target, not only the bar. */}
-              <rect
-                x={LEFT + slot * i + 1}
-                y={TOP - 4}
-                width={Math.max(0, slot - 2)}
-                height={plotH + 8}
-                rx="4"
-                className={active ? 'fill-stone-100 dark:fill-stone-800' : 'fill-transparent'}
-              />
-              {v.parts.map((part, n) => {
-                if (part <= 0) return null;
-                const top = y(base + part);
-                const h = y(base) - top;
-                base += part;
-                return <rect key={n} x={cx - barW / 2} y={top} width={barW} height={Math.max(1, h)} rx="2" fill={colours[n].fill} opacity={colours[n].opacity} />;
-              })}
-              {(values.length - 1 - i) % labelEvery === 0 && (
-                <text x={cx} y={H - 5} fontSize="9" textAnchor="middle" className="fill-stone-500 dark:fill-stone-400 font-mono">
-                  {values.length > 10 ? formatChartDay(v.date) : new Date(`${v.date}T12:00`).toLocaleDateString('en-GB', { weekday: 'narrow' })}
-                </text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
+      {strip ? (
+        <div className="flex">
+          <svg width={LEFT} height={H} viewBox={`0 0 ${LEFT} ${H}`} className="block shrink-0 select-none" aria-hidden="true">
+            {axis}
+          </svg>
+          <div
+            ref={scroller.ref}
+            {...scroller.handlers}
+            role="group"
+            aria-label={`${ariaLabel}. Scroll sideways for other days.`}
+            className="relative overflow-x-auto overscroll-x-contain scrollbar-none select-none"
+            style={{ width: Math.max(0, W - LEFT) }}
+          >
+            <svg width={plotW} height={H} viewBox={`0 0 ${plotW} ${H}`} className="block select-none" role="img" aria-label={ariaLabel}>
+              {bars}
+            </svg>
+          </div>
+        </div>
+      ) : (
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block select-none" role="img" aria-label={ariaLabel}>
+          {axis}
+          {bars}
+        </svg>
+      )}
     </div>
     </ChartTipFrame>
   );
 };
+
+/**
+ * Days of a Rhythms trend strip: from the birth date (or the first logged day) to today. Null
+ * outside the Rhythms card, where the charts keep their fixed window.
+ */
+function useStripSetup(firstLogged: string | null, days: number) {
+  const ctx = React.useContext(RhythmRangeContext);
+  const shared = useRhythmDate();
+  const today = ymd(new Date());
+  const cfg = APP_CONFIG.charts.trendStrip;
+  const first = ctx?.min ?? firstLogged ?? today;
+  const atLeast = shiftYmd(today, -(Math.max(days, cfg.minDays) - 1));
+  const keys = useMemo(
+    () => stripDays(first < atLeast ? first : atLeast, today, cfg.maxDays),
+    [first, atLeast, today, cfg.maxDays]
+  );
+  if (!shared) return null;
+  return { keys, strip: { days, end: shared[0], setEnd: shared[1] } };
+}
 
 export const lastDays = (n: number, end: string = ymd(new Date())): string[] =>
   Array.from({ length: n }, (_, i) => shiftYmd(end, i - (n - 1)));
@@ -1116,27 +1200,40 @@ const avgOfLogged = (values: DayValue[]): number | null => {
   return totals.length ? totals.reduce((a, b) => a + b, 0) / totals.length : null;
 };
 const oneDecimal = (n: number) => String(Math.round(n * 10) / 10);
+/** Earliest YYYY-MM-DD among these, or null. */
+const firstDate = (list: Array<string | null | undefined>): string | null => {
+  let first: string | null = null;
+  for (const d of list) if (d && /^\d{4}-\d{2}-\d{2}/.test(d) && (!first || d.slice(0, 10) < first)) first = d.slice(0, 10);
+  return first;
+};
 
 export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
   const [days, setDays, sharedRange] = useRhythmDays();
   const end = useRhythmEnd();
-  const values = useMemo<DayValue[]>(() => {
-    const spans = getSleepSpans(sleep);
-    return lastDays(days, end).map((date) => {
-      const start = new Date(`${date}T00:00`).getTime();
-      const end = start + DAY_MS;
-      let nap = 0;
-      let night = 0;
-      for (const { record, span } of spans) {
-        const overlap = Math.min(span.end, end) - Math.max(span.start, start);
-        if (overlap <= 0) continue;
-        if (record.sleep_type === 'night') night += overlap / 3_600_000;
-        else nap += overlap / 3_600_000;
-      }
-      return { date, parts: [night, nap] };
-    });
-  }, [sleep, days, end]);
+  const spans = useMemo(() => getSleepSpans(sleep), [sleep]);
+  const valueFor = useMemo(
+    () =>
+      (date: string): DayValue => {
+        const start = new Date(`${date}T00:00`).getTime();
+        const stop = start + DAY_MS;
+        let nap = 0;
+        let night = 0;
+        for (const { record, span } of spans) {
+          const overlap = Math.min(span.end, stop) - Math.max(span.start, start);
+          if (overlap <= 0) continue;
+          if (record.sleep_type === 'night') night += overlap / 3_600_000;
+          else nap += overlap / 3_600_000;
+        }
+        return { date, parts: [night, nap] };
+      },
+    [spans]
+  );
+  const values = useMemo<DayValue[]>(() => lastDays(days, end).map(valueFor), [valueFor, days, end]);
+  const firstLogged = useMemo(() => firstDate(sleep.map((r) => r.date)), [sleep]);
+  const setup = useStripSetup(firstLogged, days);
+  const stripValues = useMemo(() => setup?.keys.map(valueFor) ?? null, [setup?.keys, valueFor]);
   const any = values.some((v) => v.parts[0] + v.parts[1] > 0);
+  const anyInStrip = Boolean(stripValues?.some((v) => v.parts[0] + v.parts[1] > 0));
   const avg = avgOfLogged(values);
   return (
     <TrendLayout
@@ -1152,9 +1249,10 @@ export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
       ]}
       note="Hours asleep per calendar day. A night sleep is split at midnight."
     >
-      {any ? (
+      {any || anyInStrip ? (
         <DailyBars
-          values={values}
+          values={stripValues ?? values}
+          strip={setup?.strip}
           colours={[
             { fill: DATA_KINDS.sleep.chart, opacity: 1 },
             { fill: DATA_KINDS.sleep.chart, opacity: 0.45 },
@@ -1164,7 +1262,8 @@ export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
           partLabels={['Night', 'Nap']}
           ariaLabel={`Sleep hours per day, last ${days} days`}
         />
-      ) : (
+      ) : null}
+      {!any && (
         <p className="text-xs text-stone-500 dark:text-stone-400">No sleep logged in the last {days} days.</p>
       )}
     </TrendLayout>
@@ -1175,17 +1274,22 @@ export const MealsTrend: React.FC<{ meals: MealRecord[] }> = ({ meals }) => {
   const [days, setDays, sharedRange] = useRhythmDays();
   const end = useRhythmEnd();
   const dates = useMemo(() => lastDays(days, end), [days, end]);
-  const values = useMemo<DayValue[]>(
-    () =>
-      dates.map((date) => {
-        const day = meals.filter((m) => m.date === date);
-        const first = day.filter((m) => m.first_time).length;
-        return { date, parts: [day.length - first, first] };
-      }),
-    [meals, dates]
-  );
+  const valueFor = useMemo(() => {
+    const byDate = new Map<string, MealRecord[]>();
+    for (const m of meals) if (m.date) byDate.set(m.date, [...(byDate.get(m.date) ?? []), m]);
+    return (date: string): DayValue => {
+      const day = byDate.get(date) ?? [];
+      const first = day.filter((m) => m.first_time).length;
+      return { date, parts: [day.length - first, first] };
+    };
+  }, [meals]);
+  const values = useMemo<DayValue[]>(() => dates.map(valueFor), [valueFor, dates]);
+  const firstLogged = useMemo(() => firstDate(meals.map((m) => m.date)), [meals]);
+  const setup = useStripSetup(firstLogged, days);
+  const stripValues = useMemo(() => setup?.keys.map(valueFor) ?? null, [setup?.keys, valueFor]);
   const newFoods = values.reduce((a, v) => a + v.parts[1], 0);
   const any = values.some((v) => v.parts[0] + v.parts[1] > 0);
+  const anyInStrip = Boolean(stripValues?.some((v) => v.parts[0] + v.parts[1] > 0));
   const avg = avgOfLogged(values);
   return (
     <TrendLayout
@@ -1201,9 +1305,10 @@ export const MealsTrend: React.FC<{ meals: MealRecord[] }> = ({ meals }) => {
       ]}
       note={`Meals per day. ${newFoods} new ${newFoods === 1 ? 'food' : 'foods'} tried in these ${days} days.`}
     >
-      {any ? (
+      {any || anyInStrip ? (
         <DailyBars
-          values={values}
+          values={stripValues ?? values}
+          strip={setup?.strip}
           colours={[
             { fill: DATA_KINDS.meal.chart, opacity: 0.45 },
             { fill: DATA_KINDS.meal.chart, opacity: 1 },
@@ -1212,7 +1317,8 @@ export const MealsTrend: React.FC<{ meals: MealRecord[] }> = ({ meals }) => {
           partLabels={['Meals', 'New foods']}
           ariaLabel={`Meals per day, last ${days} days`}
         />
-      ) : (
+      ) : null}
+      {!any && (
         <p className="text-xs text-stone-500 dark:text-stone-400">No meals logged in the last {days} days.</p>
       )}
     </TrendLayout>
@@ -1225,7 +1331,7 @@ export const MedicineTrend: React.FC<{ medicine: HealthRecord[] }> = ({ medicine
   const end = useRhythmEnd();
   const dates = useMemo(() => lastDays(days, end), [days, end]);
   const doses = useMemo(() => medicine.filter((h) => isMedicineDose(h) && h.date), [medicine]);
-  const { values, perMedicine } = useMemo(() => {
+  const { values, perMedicine, topKey } = useMemo(() => {
     const inRange = doses.filter((h) => h.date! >= dates[0] && h.date! <= dates[dates.length - 1]);
     const counts = new Map<string, { name: string; count: number }>();
     for (const h of inRange) {
@@ -1242,9 +1348,23 @@ export const MedicineTrend: React.FC<{ medicine: HealthRecord[] }> = ({ medicine
       const top = day.filter((h) => (h.medicine ?? '').trim().toLowerCase() === topKey).length;
       return { date, parts: [top, day.length - top] };
     });
-    return { values: vals, perMedicine: ranked.map(([, v]) => v) };
+    return { values: vals, perMedicine: ranked.map(([, v]) => v), topKey };
   }, [doses, dates]);
+  const firstLogged = useMemo(() => firstDate(doses.map((h) => h.date)), [doses]);
+  const setup = useStripSetup(firstLogged, days);
+  // The strip splits every day by the medicine given most in the days in view.
+  const stripValues = useMemo(() => {
+    if (!setup) return null;
+    const byDate = new Map<string, HealthRecord[]>();
+    for (const h of doses) byDate.set(h.date!, [...(byDate.get(h.date!) ?? []), h]);
+    return setup.keys.map((date): DayValue => {
+      const day = byDate.get(date) ?? [];
+      const top = day.filter((h) => (h.medicine ?? '').trim().toLowerCase() === topKey).length;
+      return { date, parts: [top, day.length - top] };
+    });
+  }, [setup?.keys, doses, topKey]);
   const any = values.some((v) => v.parts[0] + v.parts[1] > 0);
+  const anyInStrip = Boolean(stripValues?.some((v) => v.parts[0] + v.parts[1] > 0));
   const total = perMedicine.reduce((a, m) => a + m.count, 0);
   return (
     <TrendLayout
@@ -1268,9 +1388,10 @@ export const MedicineTrend: React.FC<{ medicine: HealthRecord[] }> = ({ medicine
           : 'Doses per day.'
       }
     >
-      {any ? (
+      {any || anyInStrip ? (
         <DailyBars
-          values={values}
+          values={stripValues ?? values}
+          strip={setup?.strip}
           colours={[
             { fill: DATA_KINDS.medicine.chart, opacity: 1 },
             { fill: DATA_KINDS.medicine.chart, opacity: 0.45 },
@@ -1279,7 +1400,8 @@ export const MedicineTrend: React.FC<{ medicine: HealthRecord[] }> = ({ medicine
           partLabels={perMedicine.length > 1 ? [perMedicine[0].name, 'Other medicines'] : [perMedicine[0]?.name || 'Doses', '']}
           ariaLabel={`Medicine doses per day, last ${days} days`}
         />
-      ) : (
+      ) : null}
+      {!any && (
         <p className="text-xs text-stone-500 dark:text-stone-400">No medicine doses logged in the last {days} days.</p>
       )}
     </TrendLayout>
