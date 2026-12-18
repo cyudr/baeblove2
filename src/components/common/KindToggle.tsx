@@ -24,7 +24,8 @@ interface KindToggleProps {
 
 /**
  * The kind toggle used at the top of log forms, chart cards and record cards: the same names,
- * order, icons and colours wherever a tab switches between kinds of data.
+ * order, icons and colours wherever a tab switches between kinds of data. Chips are 2rem tall
+ * (Dec 2026, owner: sub tab toggles took too much space).
  */
 export const KindToggle: React.FC<KindToggleProps> = ({ items, selected, onToggle, label, className = '', all, dense = false }) => (
   <div role="group" aria-label={label} className={`flex ${dense ? 'gap-1' : 'gap-1.5'} overflow-x-auto scrollbar-none ${className}`}>
@@ -33,7 +34,7 @@ export const KindToggle: React.FC<KindToggleProps> = ({ items, selected, onToggl
         type="button"
         aria-pressed={all.selected}
         onClick={all.onSelect}
-        className={`shrink-0 min-h-10 ${dense ? 'px-2.5' : 'px-3'} rounded-full text-xs font-bold border flex items-center ${dense ? 'gap-1' : 'gap-1.5'} transition-colors cursor-pointer ${
+        className={`shrink-0 min-h-8 ${dense ? 'px-2.5' : 'px-3'} rounded-full text-xs font-bold border flex items-center ${dense ? 'gap-1' : 'gap-1.5'} transition-colors cursor-pointer ${
           all.selected
             ? 'bg-stone-800 border-stone-800 text-white dark:bg-stone-100 dark:border-stone-100 dark:text-stone-900'
             : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
@@ -53,13 +54,13 @@ export const KindToggle: React.FC<KindToggleProps> = ({ items, selected, onToggl
           type="button"
           aria-pressed={on}
           onClick={() => onToggle(item.kind)}
-          className={`shrink-0 min-h-10 ${dense ? 'px-2.5' : 'px-3'} rounded-full text-xs font-bold border flex items-center ${dense ? 'gap-1' : 'gap-1.5'} transition-colors cursor-pointer ${
+          className={`shrink-0 min-h-8 ${dense ? 'px-2.5' : 'px-3'} rounded-full text-xs font-bold border flex items-center ${dense ? 'gap-1' : 'gap-1.5'} transition-colors cursor-pointer ${
             on
               ? style.solid
               : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
           }`}
         >
-          <Icon className="w-4 h-4" aria-hidden="true" />
+          <Icon className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{item.label ?? style.label}</span>
           {item.count !== undefined && <span className="font-mono opacity-80">{item.count}</span>}
         </button>

@@ -1,3 +1,4 @@
+import { SUB_TAB_TRACK, subTabButton } from '../common/subTabStyles';
 import { useHistoryNeed } from '../../hooks/useHistoryNeed';
 import { chartRangeStart } from '../../lib/historyWindow';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -659,7 +660,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
       <div
         role="group"
         aria-label="Trend metric"
-        className={`grid ${stashSlot ? 'grid-cols-3' : 'grid-cols-2'} gap-1 p-1 rounded-2xl bg-stone-100 dark:bg-stone-800`}
+        className={SUB_TAB_TRACK}
       >
         {(
           [
@@ -673,11 +674,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
             type="button"
             aria-pressed={metric === m.key}
             onClick={() => setMetric(m.key)}
-            className={`h-9 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-              metric === m.key
-                ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                : 'text-stone-500 dark:text-stone-400'
-            }`}
+            className={subTabButton(metric === m.key)}
           >
             {m.label}
           </button>

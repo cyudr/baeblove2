@@ -147,6 +147,7 @@ export const ActivityCard: React.FC = () => {
       <div hidden={!expanded}>
         <KindToggle
           label="Activity sub tabs"
+          dense
           items={TABS.map((t) => ({ kind: t }))}
           selected={[tab]}
           onToggle={(kind) => setTab(kind as ActivityTab)}
