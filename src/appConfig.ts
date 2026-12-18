@@ -940,6 +940,11 @@ export const APP_CONFIG = {
       R: '#dc2626',
       BL: '#0c0a09',
     } as Record<string, string>,
+    /**
+     * Wet diaper colour on the Rhythms card (day timeline dots and outlines, Diapers trend bars).
+     * Dodger blue (owner, Dec 18 2026: the old sky blue was too blue).
+     */
+    wetChartColour: '#1e90ff' as string,
     /** Rhythms day timeline fill for a dirty diaper with no stool colour logged. */
     stoolUnknownChartColour: '#a8a29e' as string,
     /** Diaper load (x1, x2, ...) at which the Rhythms day timeline dot reaches full size. */
@@ -1096,6 +1101,17 @@ export const APP_CONFIG = {
     },
 
     /** Milk intake card day strip: days side by side, scrolled sideways (owner, Dec 18 2026). */
+    /** Rhythms Day timeline as one continuous sideways strip of days (owner, Dec 18 2026). */
+    dayRhythmStrip: {
+      /** Days drawn on each side of the day in view; the rest are empty placeholders until scrolled near. */
+      renderNearbyDays: 2,
+      /** Oldest day reachable by scrolling, counted back from today. */
+      maxDays: 1100,
+      /** Days reachable before the first logged day when no birth date is known. */
+      minDays: 7,
+      /** Jumps (date selector, Today) further than this many days move at once instead of gliding. */
+      smoothJumpMaxDays: 7,
+    },
     milkIntakeStrip: {
       /** Days drawn on each side of the day in view; the rest are empty placeholders until scrolled near. */
       renderNearbyDays: 3,

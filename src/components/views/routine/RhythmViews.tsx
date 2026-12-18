@@ -1,6 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useHistoryNeed } from '../../../hooks/useHistoryNeed';
-import { useHorizontalSwipe } from '../../../hooks/useHorizontalSwipe';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../types';
 import type { RunningActivity, TimedActivityKind } from '../../../lib/activityTimerStore';
@@ -82,6 +81,246 @@ interface DayRhythmProps {
   alwaysShowMedicine?: boolean;
 }
 
+const LABEL_W = 52;
+const LANE_H = 30;
+const TRACK_H = 6;
+/** Row above the lanes that names each day of the strip. */
+const HEAD_H = 16;
+const TOP = HEAD_H + 4;
+const laneY = (i: number) => TOP + i * LANE_H + LANE_H / 2;
+
+type TipRow = React.ComponentProps<typeof ChartTipBody>['rows'][number];
+/** Something on the timeline that can be tapped, with where it sits (px in its day) and what its tooltip says. */
+type DayItem = { key: string; lane: LaneKind; x1: number; x2: number; title: string; rows: TipRow[] };
+type SleepSpanRow = { id: string; start: number; end: number; running: boolean; night: boolean };
+
+interface DayInputs {
+  routine: RoutineRecord[];
+  meals: MealRecord[];
+  medicine: HealthRecord[];
+  sleepSpans: SleepSpanRow[];
+  activities: ActivityRecord[];
+  runningBath: RunningActivity | null;
+  runningActivity: RunningActivity | null;
+}
+
+/** Everything logged on one day, in minutes from that day's midnight. */
+function buildDayData(date: string, inp: DayInputs) {
+  const dayStart = new Date(`${date}T00:00`).getTime();
+  const dayEnd = dayStart + DAY_MS;
+  const dayRoutine = inp.routine.filter((r) => getRoutineRecordDate(r) === date);
+  const feeds = dayRoutine
+    .filter(isFeed)
+    .map((r) => ({
+      id: r.id,
+      min: clockMin(r.time),
+      ml: (r.emb_mL ?? 0) + (r.formula_mL ?? 0),
+      ebm: r.emb_mL ?? 0,
+      formula: r.formula_mL ?? 0,
+      durationMin: r.feed_duration_min ?? 0,
+      time: (r.time ?? '').slice(0, 5),
+      by: r.name ?? '',
+      remark: r.remark ?? '',
+    }))
+    .filter((f): f is typeof f & { min: number } => f.min !== null);
+  const diapers = dayRoutine
+    .filter(isDiaper)
+    .map((r) => ({
+      id: r.id,
+      min: clockMin(r.time),
+      dirty: Boolean(r.stool) || /dirty|poo|stool|both|mixed/i.test(r.diaper ?? ''),
+      time: (r.time ?? '').slice(0, 5),
+      what: r.diaper || 'Stool',
+      stool: formatStoolWord(r.stool),
+      stoolCode: parseStoolValue(r.stool).type,
+      stoolColour: APP_CONFIG.diaper.stoolChartColours[parseStoolValue(r.stool).type] ?? null,
+      stoolWarning: isStoolWarning(r.stool),
+      load: parseDiaperLoadCount(r['diaper load'], 1),
+      by: r.name ?? '',
+      remark: r.remark ?? '',
+    }))
+    .filter((d): d is typeof d & { min: number } => d.min !== null);
+  const dayMeals = inp.meals
+    .filter((m) => m.date === date)
+    .map((m) => ({
+      id: m.id,
+      min: clockMin(m.time),
+      food: m.food ?? '',
+      amount: m.amount ?? '',
+      firstTime: Boolean(m.first_time),
+      reaction: m.reaction ?? '',
+      time: (m.time ?? '').slice(0, 5),
+      by: m.name ?? '',
+    }))
+    .filter((m): m is typeof m & { min: number } => m.min !== null);
+  const doses = inp.medicine
+    .filter((h) => isMedicineDose(h) && h.date === date)
+    .map((h) => ({
+      id: h.id,
+      min: clockMin(h.time),
+      time: (h.time ?? '').slice(0, 5),
+      name: (h.medicine ?? '').trim(),
+      dose: h.dose !== null && h.dose !== undefined ? `${h.dose} ${h.dose_unit ?? ''}`.trim() : '',
+    }))
+    .filter((d): d is typeof d & { min: number } => d.min !== null);
+  const now = Date.now();
+  const sleeps = inp.sleepSpans
+    .map((s) => ({ ...s, from: Math.max(s.start, dayStart), to: Math.min(s.end, dayEnd) }))
+    .filter((s) => s.to > s.from)
+    .map((s) => ({ ...s, fromMin: (s.from - dayStart) / 60_000, toMin: (s.to - dayStart) / 60_000 }));
+  const sleepMin = sleeps.reduce((a, s) => a + (s.toMin - s.fromMin), 0);
+  const totalMl = feeds.reduce((a, f) => a + f.ml, 0);
+  const barsFor = (kind: TimedActivityKind, running: RunningActivity | null) => {
+    const list = inp.activities
+      .filter((r) => activityKindOf(r) === kind)
+      .map((r) => ({ r, span: activitySpan(r) }))
+      .filter((x): x is { r: ActivityRecord; span: { start: number; end: number } } => x.span !== null)
+      .map(({ r, span }) => ({ id: String(r.id), start: span.start, end: span.end, running: false, what: activityTitle(r) }));
+    if (running) {
+      list.push({ id: 'running', start: running.startMs, end: now, running: true, what: running.activity || DATA_KINDS[kind].label });
+    }
+    return list
+      .map((s) => ({ ...s, from: Math.max(s.start, dayStart), to: Math.min(s.end, dayEnd) }))
+      .filter((s) => s.to > s.from)
+      .map((s) => ({ ...s, fromMin: (s.from - dayStart) / 60_000, toMin: (s.to - dayStart) / 60_000 }));
+  };
+  const baths = barsFor('bath', inp.runningBath);
+  const acts = barsFor('activity', inp.runningActivity);
+  const activityMin = acts.reduce((a, s) => a + (s.toMin - s.fromMin), 0);
+  return { feeds, diapers, dayMeals, doses, sleeps, sleepMin, totalMl, baths, acts, activityMin };
+}
+type DayData = ReturnType<typeof buildDayData>;
+
+// Diaper dot: size follows the load (x1 smallest, full size at chartFullSizeLoad); a dirty
+// diaper is filled with its stool colour when one was logged.
+const diaperShare = (load: number) => Math.min(1, load / Math.max(1, APP_CONFIG.diaper.chartFullSizeLoad));
+// Any logged stool colour wins; a wet diaper is dodger blue; stool with no colour logged is grey.
+const diaperFill = (d: { dirty: boolean; stoolColour: string | null }) =>
+  d.stoolColour ?? (d.dirty ? APP_CONFIG.diaper.stoolUnknownChartColour : APP_CONFIG.diaper.wetChartColour);
+const WET = APP_CONFIG.diaper.wetChartColour;
+
+function dayTotals(data: DayData): Record<LaneKind, string> {
+  return {
+    milk: data.feeds.length ? `${data.totalMl} mL (${data.feeds.length})` : '0',
+    meal: String(data.dayMeals.length),
+    diaper: String(data.diapers.length),
+    sleep: data.sleepMin > 0 ? formatSleepMinutes(data.sleepMin) : '0',
+    bath: String(data.baths.length),
+    activity: data.activityMin > 0 ? formatSleepMinutes(data.activityMin) : '0',
+    medicine: String(data.doses.length),
+  };
+}
+
+/** Tooltip items of one day; keys start with the day so a sleep across midnight stays apart. */
+function buildDayItems(date: string, data: DayData, x: (min: number) => number): DayItem[] {
+  const clockAt = (ms: number) => {
+    const d = new Date(ms);
+    const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const day = ymd(d);
+    return day === date ? hm : `${hm} (${day === shiftYmd(date, -1) ? 'day before' : day === shiftYmd(date, 1) ? 'next day' : formatChartDay(day)})`;
+  };
+  const extra = (by: string, remark: string): TipRow[] => [
+    ...(by ? [{ label: `Logged by ${by}` }] : []),
+    ...(remark ? [{ label: remark }] : []),
+  ];
+  const k = (s: string) => `${date}|${s}`;
+  const items: DayItem[] = [];
+  for (const f of data.feeds) {
+    const rows: TipRow[] = [];
+    if (f.ebm > 0) rows.push({ label: 'Breast milk', value: `${f.ebm} mL`, colour: DATA_KINDS.milk.chart });
+    if (f.formula > 0) rows.push({ label: 'Formula', value: `${f.formula} mL`, colour: DATA_KINDS.milk.chart, opacity: 0.5 });
+    if (f.durationMin > 0) rows.push({ label: 'Breastfeed', value: formatSleepMinutes(f.durationMin) });
+    if (rows.length === 0) rows.push({ label: 'Breastfeed' });
+    items.push({ key: k(`milk:${f.id}`), lane: 'milk', x1: x(f.min), x2: x(f.min), title: `${f.time} · ${DATA_KINDS.milk.label}`, rows: [...rows, ...extra(f.by, f.remark)] });
+  }
+  for (const m of data.dayMeals) {
+    items.push({
+      key: k(`meal:${m.id}`),
+      lane: 'meal',
+      x1: x(m.min),
+      x2: x(m.min),
+      title: `${m.time} · ${DATA_KINDS.meal.label}`,
+      rows: [
+        { label: m.food || DATA_KINDS.meal.label, value: m.amount || undefined, colour: DATA_KINDS.meal.chart },
+        ...(m.firstTime ? [{ label: 'First time trying this food' }] : []),
+        ...(m.reaction ? [{ label: `Reaction: ${m.reaction}` }] : []),
+        ...extra(m.by, ''),
+      ],
+    });
+  }
+  for (const d of data.diapers) {
+    items.push({
+      key: k(`diaper:${d.id}`),
+      lane: 'diaper',
+      x1: x(d.min),
+      x2: x(d.min),
+      title: `${d.time} · ${DATA_KINDS.diaper.label}`,
+      rows: [
+        { label: d.what, value: d.load > 1 ? formatDiaperLoadText(d.load) : undefined, colour: diaperFill(d) },
+        ...(d.stool && d.stool !== d.what ? [{ label: `Stool: ${d.stool}`, colour: d.stoolColour ?? undefined }] : []),
+        ...(d.stoolWarning ? [{ label: APP_CONFIG.diaper.stoolWarningText }] : []),
+        ...extra(d.by, d.remark),
+      ],
+    });
+  }
+  for (const d of data.doses) {
+    items.push({
+      key: k(`medicine:${d.id}`),
+      lane: 'medicine',
+      x1: x(d.min),
+      x2: x(d.min),
+      title: `${d.time} · ${DATA_KINDS.medicine.label}`,
+      rows: [{ label: d.name || DATA_KINDS.medicine.label, value: d.dose || undefined, colour: DATA_KINDS.medicine.chart }],
+    });
+  }
+  for (const s of data.sleeps) {
+    const whole = (s.end - s.start) / 60_000;
+    const onDay = s.toMin - s.fromMin;
+    items.push({
+      key: k(`sleep:${s.id}`),
+      lane: 'sleep',
+      x1: x(s.fromMin),
+      x2: x(s.toMin),
+      title: `${clockAt(s.start)} to ${s.running ? 'now' : clockAt(s.end)}`,
+      rows: [
+        {
+          label: s.night ? 'Night sleep' : 'Nap',
+          value: `${formatSleepMinutes(whole)}${s.running ? ' so far' : ''}`,
+          colour: DATA_KINDS.sleep.chart,
+          opacity: s.running ? 0.55 : 1,
+        },
+        ...(Math.round(onDay) < Math.round(whole) ? [{ label: 'On this day', value: formatSleepMinutes(onDay) }] : []),
+      ],
+    });
+  }
+  for (const kind of ['bath', 'activity'] as const) {
+    for (const s of kind === 'bath' ? data.baths : data.acts) {
+      items.push({
+        key: k(`${kind}:${s.id}`),
+        lane: kind,
+        x1: x(s.fromMin),
+        x2: x(s.toMin),
+        title: `${clockAt(s.start)} to ${s.running ? 'now' : clockAt(s.end)}`,
+        rows: [
+          {
+            label: s.what || DATA_KINDS[kind].label,
+            value: `${formatSleepMinutes((s.end - s.start) / 60_000)}${s.running ? ' so far' : ''}`,
+            colour: DATA_KINDS[kind].chart,
+            opacity: s.running ? 0.55 : 1,
+          },
+        ],
+      });
+    }
+  }
+  return items;
+}
+
+/**
+ * Day timeline (owner, Dec 18 2026): one continuous strip of days that scrolls sideways like the
+ * Milk intake bar. Lane names stay still on the left; each day is one card width, joined to the
+ * next at a midnight line with the day's name above it. The kind buttons and legend show the day
+ * that fills most of the strip, and in the Rhythms card that day is the card's chosen day.
+ */
 export const DayRhythm: React.FC<DayRhythmProps> = ({
   routine,
   meals,
@@ -94,28 +333,33 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   alwaysShowMedicine = false,
 }) => {
   const today = ymd(new Date());
+  const stripCfg = APP_CONFIG.charts.dayRhythmStrip;
   // Inside the Rhythms card the day comes from the card's date selector; elsewhere it has its own arrows.
   const shared = useRhythmDate();
+  const minDate = React.useContext(RhythmRangeContext)?.min ?? null;
   const [ownDate, setOwnDate] = useState(today);
   const [date, setDate] = shared ?? [ownDate, setOwnDate];
-  // An old day may be before the recent history loaded at start.
-  useHistoryNeed(date < today ? date : null);
+  const dateRef = useRef(date);
+  dateRef.current = date;
+  const setDateRef = useRef(setDate);
+  setDateRef.current = setDate;
+
+  // The day filling most of the strip; it follows scrolling and the chosen day.
+  const [visible, setVisible] = useState(date);
+  const visibleRef = useRef(visible);
+  // Older days may be before the recent history loaded at start.
+  useHistoryNeed(visible < today ? shiftYmd(visible, -stripCfg.renderNearbyDays) : null);
   const [focus, setFocus] = useState<LaneKind | null>(null);
   const [hoverKey, setHoverKey] = useState<string | null>(null);
   const [pickKey, setPickKey] = useState<string | null>(null);
   const activeKey = hoverKey ?? pickKey;
   const [ref, W] = useElementWidth<HTMLDivElement>(320);
-  // Swipe sideways to change day (round 3 review, P5): left = next day, right = previous day.
-  const swipe = useHorizontalSwipe(
-    () => {
-      if (date < today) setDate(shiftYmd(date, 1));
-    },
-    () => setDate(shiftYmd(date, -1))
-  );
+  const panelW = Math.max(120, W - LABEL_W);
+  const stripRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     setPickKey(null);
     setHoverKey(null);
-  }, [date]);
+  }, [visible]);
 
   const showMedicine = useMemo(() => alwaysShowMedicine || medicine.some(isMedicineDose), [alwaysShowMedicine, medicine]);
   const runningBath = runningActivities.bath ?? null;
@@ -134,256 +378,194 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     ...(showActivity ? (['activity'] as LaneKind[]) : []),
     ...(showMedicine ? (['medicine'] as LaneKind[]) : []),
   ];
-  const LABEL_W = 52;
-  const PAD_R = 6;
-  const LANE_H = 30;
-  const TRACK_H = 6;
-  const TOP = 6;
-  const trackW = Math.max(120, W - LABEL_W - PAD_R);
-  const x = (min: number) => LABEL_W + (min / DAY_MIN) * trackW;
-  const laneY = (i: number) => TOP + i * LANE_H + LANE_H / 2;
   const H = TOP + lanes.length * LANE_H + 18;
+  const x = (min: number) => (min / DAY_MIN) * panelW;
 
-  const data = useMemo(() => {
-    const dayStart = new Date(`${date}T00:00`).getTime();
-    const dayEnd = dayStart + DAY_MS;
-    const dayRoutine = routine.filter((r) => getRoutineRecordDate(r) === date);
-    const feeds = dayRoutine
-      .filter(isFeed)
-      .map((r) => ({
-        id: r.id,
-        min: clockMin(r.time),
-        ml: (r.emb_mL ?? 0) + (r.formula_mL ?? 0),
-        ebm: r.emb_mL ?? 0,
-        formula: r.formula_mL ?? 0,
-        durationMin: r.feed_duration_min ?? 0,
-        time: (r.time ?? '').slice(0, 5),
-        by: r.name ?? '',
-        remark: r.remark ?? '',
-      }))
-      .filter((f): f is typeof f & { min: number } => f.min !== null);
-    const diapers = dayRoutine
-      .filter(isDiaper)
-      .map((r) => ({
-        id: r.id,
-        min: clockMin(r.time),
-        dirty: Boolean(r.stool) || /dirty|poo|stool|both|mixed/i.test(r.diaper ?? ''),
-        time: (r.time ?? '').slice(0, 5),
-        what: r.diaper || 'Stool',
-        stool: formatStoolWord(r.stool),
-        stoolCode: parseStoolValue(r.stool).type,
-        stoolColour: APP_CONFIG.diaper.stoolChartColours[parseStoolValue(r.stool).type] ?? null,
-        stoolWarning: isStoolWarning(r.stool),
-        load: parseDiaperLoadCount(r['diaper load'], 1),
-        by: r.name ?? '',
-        remark: r.remark ?? '',
-      }))
-      .filter((d): d is typeof d & { min: number } => d.min !== null);
-    const dayMeals = meals
-      .filter((m) => m.date === date)
-      .map((m) => ({
-        id: m.id,
-        min: clockMin(m.time),
-        food: m.food ?? '',
-        amount: m.amount ?? '',
-        firstTime: Boolean(m.first_time),
-        reaction: m.reaction ?? '',
-        time: (m.time ?? '').slice(0, 5),
-        by: m.name ?? '',
-      }))
-      .filter((m): m is typeof m & { min: number } => m.min !== null);
-    const doses = medicine
-      .filter((h) => isMedicineDose(h) && h.date === date)
-      .map((h) => ({
-        id: h.id,
-        min: clockMin(h.time),
-        time: (h.time ?? '').slice(0, 5),
-        name: (h.medicine ?? '').trim(),
-        dose: h.dose !== null && h.dose !== undefined ? `${h.dose} ${h.dose_unit ?? ''}`.trim() : '',
-        what: [h.medicine ?? '', h.dose !== null && h.dose !== undefined ? `${h.dose} ${h.dose_unit ?? ''}`.trim() : ''].filter(Boolean).join(' '),
-      }))
-      .filter((d): d is typeof d & { min: number } => d.min !== null);
-    const now = Date.now();
-    const spans = getSleepSpans(sleep).map((s) => ({
+  // Days in the strip: from the birth date (or the first logged day) up to today.
+  const earliestLogged = useMemo(() => {
+    let first: string | null = null;
+    const see = (d: string | null | undefined) => {
+      if (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && (!first || d < first)) first = d;
+    };
+    for (const r of routine) see(getRoutineRecordDate(r));
+    for (const m of meals) see(m.date);
+    for (const h of medicine) if (isMedicineDose(h)) see(h.date);
+    return first as string | null;
+  }, [routine, meals, medicine]);
+  const dates = useMemo(() => {
+    let first = minDate ?? earliestLogged ?? today;
+    if (!minDate) {
+      const atLeast = shiftYmd(today, -(stripCfg.minDays - 1));
+      if (first > atLeast) first = atLeast;
+    }
+    if (date < first) first = date;
+    const floor = shiftYmd(today, -(stripCfg.maxDays - 1));
+    if (first < floor) first = floor;
+    if (first > today) first = today;
+    const out: string[] = [];
+    for (let d = first; d <= today && out.length < stripCfg.maxDays; d = shiftYmd(d, 1)) out.push(d);
+    return out;
+  }, [minDate, earliestLogged, today, date, stripCfg.minDays, stripCfg.maxDays]);
+  const visibleIdx = Math.max(0, dates.indexOf(visible));
+
+  const sleepSpans = useMemo(() => {
+    const spans: SleepSpanRow[] = getSleepSpans(sleep).map((s) => ({
       id: String(s.record.id),
       start: s.span.start,
       end: s.span.end,
       running: false,
       night: s.record.sleep_type === 'night',
     }));
-    if (runningSleep) spans.push({ id: 'running', start: runningSleep.startMs, end: now, running: true, night: runningSleep.type === 'night' });
-    const sleeps = spans
-      .map((s) => ({ ...s, from: Math.max(s.start, dayStart), to: Math.min(s.end, dayEnd) }))
-      .filter((s) => s.to > s.from)
-      .map((s) => ({ ...s, fromMin: (s.from - dayStart) / 60_000, toMin: (s.to - dayStart) / 60_000 }));
-    const sleepMin = sleeps.reduce((a, s) => a + (s.toMin - s.fromMin), 0);
-    const totalMl = feeds.reduce((a, f) => a + f.ml, 0);
-    const barsFor = (kind: TimedActivityKind, running: RunningActivity | null) => {
-      const list = activities
-        .filter((r) => activityKindOf(r) === kind)
-        .map((r) => ({ r, span: activitySpan(r) }))
-        .filter((x): x is { r: ActivityRecord; span: { start: number; end: number } } => x.span !== null)
-        .map(({ r, span }) => ({ id: String(r.id), start: span.start, end: span.end, running: false, what: activityTitle(r) }));
-      if (running) {
-        list.push({ id: 'running', start: running.startMs, end: now, running: true, what: running.activity || DATA_KINDS[kind].label });
-      }
-      return list
-        .map((s) => ({ ...s, from: Math.max(s.start, dayStart), to: Math.min(s.end, dayEnd) }))
-        .filter((s) => s.to > s.from)
-        .map((s) => ({ ...s, fromMin: (s.from - dayStart) / 60_000, toMin: (s.to - dayStart) / 60_000 }));
-    };
-    const baths = barsFor('bath', runningBath);
-    const acts = barsFor('activity', runningActivity);
-    const activityMin = acts.reduce((a, s) => a + (s.toMin - s.fromMin), 0);
-    return { feeds, diapers, dayMeals, doses, sleeps, sleepMin, totalMl, baths, acts, activityMin };
-  }, [routine, meals, sleep, medicine, runningSleep, activities, runningBath, runningActivity, date]);
+    if (runningSleep) spans.push({ id: 'running', start: runningSleep.startMs, end: Date.now(), running: true, night: runningSleep.type === 'night' });
+    return spans;
+  }, [sleep, runningSleep]);
 
-  const nowMin = date === today ? new Date().getHours() * 60 + new Date().getMinutes() : null;
-  const maxMl = Math.max(1, ...data.feeds.map((f) => f.ml));
-  const feedDots = timelineDotScale(trackW, TRACK_H, data.feeds.map((f) => x(f.min)));
-  const mealDots = timelineDotScale(trackW, TRACK_H, data.dayMeals.map((m) => x(m.min)));
-  // Diaper dots get the full size range (up to 1.5 times the bar) so the load is easy to read.
-  const diaperDots = timelineDotScale(trackW, TRACK_H, data.diapers.map((d) => x(d.min)), { maxR: TRACK_H * 1.5 });
-  // Diaper dot: size follows the load (x1 smallest, full size at chartFullSizeLoad); a dirty
-  // diaper is filled with its stool colour when one was logged.
-  const diaperShare = (load: number) => Math.min(1, load / Math.max(1, APP_CONFIG.diaper.chartFullSizeLoad));
-  // Any logged stool colour wins; a wet diaper is diaper blue; stool with no colour logged is grey.
-  const diaperFill = (d: { dirty: boolean; stoolColour: string | null }) =>
-    d.stoolColour ?? (d.dirty ? APP_CONFIG.diaper.stoolUnknownChartColour : DATA_KINDS.diaper.chart);
-  const anyStoolNoColour = data.diapers.some((d) => d.dirty && !d.stoolColour);
+  // Only the days near the one in view are drawn; the rest are empty spaces of the same width.
+  const models = useMemo(() => {
+    const inp: DayInputs = { routine, meals, medicine, sleepSpans, activities, runningBath, runningActivity };
+    const out = new Map<string, { data: DayData; items: DayItem[]; totals: Record<LaneKind, string> }>();
+    const from = Math.max(0, visibleIdx - stripCfg.renderNearbyDays);
+    const to = Math.min(dates.length - 1, visibleIdx + stripCfg.renderNearbyDays);
+    for (let i = from; i <= to; i += 1) {
+      const d = dates[i];
+      const data = buildDayData(d, inp);
+      out.set(d, { data, items: buildDayItems(d, data, (min) => (min / DAY_MIN) * panelW), totals: dayTotals(data) });
+    }
+    return out;
+  }, [routine, meals, medicine, sleepSpans, activities, runningBath, runningActivity, dates, visibleIdx, panelW, stripCfg.renderNearbyDays]);
+
+  const shown = models.get(visible) ?? models.get(dates[dates.length - 1]);
+  const shownData = shown?.data;
+  const totals = shown?.totals ?? dayTotals(buildDayData(visible, { routine: [], meals: [], medicine: [], sleepSpans: [], activities: [], runningBath: null, runningActivity: null }));
+  const anyStoolNoColour = Boolean(shownData?.diapers.some((d) => d.dirty && !d.stoolColour));
   const dayStools = Array.from(
     new Map(
-      data.diapers
+      (shownData?.diapers ?? [])
         .filter((d) => d.stoolColour && d.stool)
         .map((d) => [d.stool, { colour: d.stoolColour as string, warning: d.stoolWarning, code: d.stoolCode }]),
     ),
   ).sort(([, a], [, b]) => stoolOrder(a.code) - stoolOrder(b.code));
-  const doseDots = timelineDotScale(trackW, TRACK_H, data.doses.map((d) => x(d.min)));
+  const empty =
+    !shownData ||
+    shownData.feeds.length + shownData.diapers.length + shownData.dayMeals.length + shownData.sleeps.length + shownData.doses.length + shownData.baths.length + shownData.acts.length === 0;
   const faded = (k: LaneKind) => (focus !== null && focus !== k ? 0.25 : 1);
+  const activeItem = activeKey ? models.get(activeKey.split('|')[0])?.items.find((it) => it.key === activeKey) ?? null : null;
 
-  const totals: Record<LaneKind, string> = {
-    milk: data.feeds.length ? `${data.totalMl} mL (${data.feeds.length})` : '0',
-    meal: String(data.dayMeals.length),
-    diaper: String(data.diapers.length),
-    sleep: data.sleepMin > 0 ? formatSleepMinutes(data.sleepMin) : '0',
-    bath: String(data.baths.length),
-    activity: data.activityMin > 0 ? formatSleepMinutes(data.activityMin) : '0',
-    medicine: String(data.doses.length),
-  };
-  const empty = data.feeds.length + data.diapers.length + data.dayMeals.length + data.sleeps.length + data.doses.length + data.baths.length + data.acts.length === 0;
-
-  // Everything on the timeline that can be tapped, with where it sits and what its tooltip says.
-  type TipRow = React.ComponentProps<typeof ChartTipBody>['rows'][number];
-  type Item = { key: string; lane: LaneKind; x1: number; x2: number; title: string; rows: TipRow[] };
-  const clockAt = (ms: number) => {
-    const d = new Date(ms);
-    const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    const day = ymd(d);
-    return day === date ? hm : `${hm} (${day === shiftYmd(date, -1) ? 'day before' : day === shiftYmd(date, 1) ? 'next day' : formatChartDay(day)})`;
-  };
-  const extra = (by: string, remark: string): TipRow[] => [
-    ...(by ? [{ label: `Logged by ${by}` }] : []),
-    ...(remark ? [{ label: remark }] : []),
-  ];
-  const items: Item[] = [];
-  for (const f of data.feeds) {
-    const rows: TipRow[] = [];
-    if (f.ebm > 0) rows.push({ label: 'Breast milk', value: `${f.ebm} mL`, colour: DATA_KINDS.milk.chart });
-    if (f.formula > 0) rows.push({ label: 'Formula', value: `${f.formula} mL`, colour: DATA_KINDS.milk.chart, opacity: 0.5 });
-    if (f.durationMin > 0) rows.push({ label: 'Breastfeed', value: formatSleepMinutes(f.durationMin) });
-    if (rows.length === 0) rows.push({ label: 'Breastfeed' });
-    items.push({ key: `milk:${f.id}`, lane: 'milk', x1: x(f.min), x2: x(f.min), title: `${f.time} · ${DATA_KINDS.milk.label}`, rows: [...rows, ...extra(f.by, f.remark)] });
-  }
-  for (const m of data.dayMeals) {
-    items.push({
-      key: `meal:${m.id}`,
-      lane: 'meal',
-      x1: x(m.min),
-      x2: x(m.min),
-      title: `${m.time} · ${DATA_KINDS.meal.label}`,
-      rows: [
-        { label: m.food || DATA_KINDS.meal.label, value: m.amount || undefined, colour: DATA_KINDS.meal.chart },
-        ...(m.firstTime ? [{ label: 'First time trying this food' }] : []),
-        ...(m.reaction ? [{ label: `Reaction: ${m.reaction}` }] : []),
-        ...extra(m.by, ''),
-      ],
-    });
-  }
-  for (const d of data.diapers) {
-    items.push({
-      key: `diaper:${d.id}`,
-      lane: 'diaper',
-      x1: x(d.min),
-      x2: x(d.min),
-      title: `${d.time} · ${DATA_KINDS.diaper.label}`,
-      rows: [
-        {
-          label: d.what,
-          value: d.load > 1 ? formatDiaperLoadText(d.load) : undefined,
-          colour: diaperFill(d),
-        },
-        ...(d.stool && d.stool !== d.what
-          ? [{ label: `Stool: ${d.stool}`, colour: d.stoolColour ?? undefined }]
-          : []),
-        ...(d.stoolWarning ? [{ label: APP_CONFIG.diaper.stoolWarningText }] : []),
-        ...extra(d.by, d.remark),
-      ],
-    });
-  }
-  for (const d of data.doses) {
-    items.push({
-      key: `medicine:${d.id}`,
-      lane: 'medicine',
-      x1: x(d.min),
-      x2: x(d.min),
-      title: `${d.time} · ${DATA_KINDS.medicine.label}`,
-      rows: [{ label: d.name || DATA_KINDS.medicine.label, value: d.dose || undefined, colour: DATA_KINDS.medicine.chart }],
-    });
-  }
-  for (const s of data.sleeps) {
-    const whole = (s.end - s.start) / 60_000;
-    const onDay = s.toMin - s.fromMin;
-    items.push({
-      key: `sleep:${s.id}`,
-      lane: 'sleep',
-      x1: x(s.fromMin),
-      x2: x(s.toMin),
-      title: `${clockAt(s.start)} to ${s.running ? 'now' : clockAt(s.end)}`,
-      rows: [
-        {
-          label: s.night ? 'Night sleep' : 'Nap',
-          value: `${formatSleepMinutes(whole)}${s.running ? ' so far' : ''}`,
-          colour: DATA_KINDS.sleep.chart,
-          opacity: s.running ? 0.55 : 1,
-        },
-        ...(Math.round(onDay) < Math.round(whole) ? [{ label: 'On this day', value: formatSleepMinutes(onDay) }] : []),
-      ],
-    });
-  }
-  for (const k of ['bath', 'activity'] as const) {
-    for (const s of k === 'bath' ? data.baths : data.acts) {
-      items.push({
-        key: `${k}:${s.id}`,
-        lane: k,
-        x1: x(s.fromMin),
-        x2: x(s.toMin),
-        title: `${clockAt(s.start)} to ${s.running ? 'now' : clockAt(s.end)}`,
-        rows: [
-          {
-            label: s.what || DATA_KINDS[k].label,
-            value: `${formatSleepMinutes((s.end - s.start) / 60_000)}${s.running ? ' so far' : ''}`,
-            colour: DATA_KINDS[k].chart,
-            opacity: s.running ? 0.55 : 1,
-          },
-        ],
-      });
+  // --- Scrolling -----------------------------------------------------------------------------
+  // A glide to a chosen day: days passed on the way don't become the chosen day.
+  const targetRef = useRef<string | null>(null);
+  const scrollToDate = (d: string, smooth: boolean) => {
+    const strip = stripRef.current;
+    const idx = dates.indexOf(d);
+    const el = idx >= 0 ? (strip?.children[idx] as HTMLElement | undefined) : undefined;
+    if (!strip || !el) return;
+    const far = Math.abs(idx - dates.indexOf(visibleRef.current)) > stripCfg.smoothJumpMaxDays;
+    if (smooth && !far && typeof strip.scrollTo === 'function') {
+      targetRef.current = d;
+      strip.scrollTo({ left: el.offsetLeft, behavior: 'smooth' });
+    } else {
+      targetRef.current = null;
+      strip.scrollLeft = el.offsetLeft;
+      visibleRef.current = d;
+      setVisible(d);
     }
-  }
-  const activeItem = activeKey ? items.find((it) => it.key === activeKey) ?? null : null;
+  };
+  // The chosen day changed elsewhere (date selector, Today, arrows): bring it into view.
+  useLayoutEffect(() => {
+    if (date !== visibleRef.current) scrollToDate(date, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date]);
+  // Keep the same day in view when older days are added or the card changes width.
+  useLayoutEffect(() => {
+    scrollToDate(visibleRef.current, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dates[0], panelW, H]);
+  // A strip drawn while hidden (folded card, other tab) has no width yet: line it up once it shows.
+  const realignRef = useRef(() => {});
+  realignRef.current = () => scrollToDate(visibleRef.current, false);
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip || typeof ResizeObserver === 'undefined') return;
+    let width = strip.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (strip.clientWidth !== width) {
+        width = strip.clientWidth;
+        if (width > 0) realignRef.current();
+      }
+    });
+    ro.observe(strip);
+    return () => ro.disconnect();
+  }, []);
+
+  const scrollFrame = useRef<number | null>(null);
+  const handleScroll = () => {
+    if (scrollFrame.current !== null) return;
+    scrollFrame.current = requestAnimationFrame(() => {
+      scrollFrame.current = null;
+      const strip = stripRef.current;
+      if (!strip || strip.children.length === 0) return;
+      const width = (strip.children[0] as HTMLElement).offsetWidth || 1;
+      const v0 = strip.scrollLeft;
+      const v1 = v0 + strip.clientWidth;
+      const guess = Math.floor(v0 / width);
+      let best = -1;
+      let bestSeen = -1;
+      for (let i = Math.max(0, guess - 1); i <= Math.min(strip.children.length - 1, guess + 2); i += 1) {
+        const el = strip.children[i] as HTMLElement;
+        const seen = Math.min(el.offsetLeft + el.offsetWidth, v1) - Math.max(el.offsetLeft, v0);
+        if (seen > bestSeen) {
+          bestSeen = seen;
+          best = i;
+        }
+      }
+      const v = dates[best];
+      if (!v) return;
+      if (v !== visibleRef.current) {
+        visibleRef.current = v;
+        setVisible(v);
+      }
+      if (targetRef.current) {
+        if (v === targetRef.current) targetRef.current = null;
+        return;
+      }
+      if (v !== dateRef.current) setDateRef.current(v);
+    });
+  };
+  useEffect(
+    () => () => {
+      if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current);
+    },
+    []
+  );
+
+  // Mouse drag on laptops (touch and trackpads scroll natively). A drag is not a tap.
+  const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
+  const dragged = useRef(false);
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    targetRef.current = null;
+    dragged.current = false;
+    if (e.pointerType !== 'mouse' || e.button !== 0 || !stripRef.current) return;
+    drag.current = { x: e.clientX, left: stripRef.current.scrollLeft, moved: false };
+  };
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    const strip = stripRef.current;
+    if (!d || !strip) return;
+    const dx = e.clientX - d.x;
+    if (!d.moved && Math.abs(dx) < 5) return;
+    if (!d.moved) strip.setPointerCapture(e.pointerId);
+    d.moved = true;
+    dragged.current = true;
+    setHoverKey(null);
+    strip.scrollLeft = d.left - dx;
+  };
+  const handlePointerUp = () => {
+    drag.current = null;
+  };
 
   // Find the item nearest the finger or pointer, in the lane under it. Dots are small on a phone,
   // so a tap counts within `reach` pixels of a dot or bar.
-  const hitTest = (e: React.MouseEvent<SVGSVGElement>, reach: number): string | null => {
+  const hitTest = (e: React.MouseEvent<SVGSVGElement>, items: DayItem[], reach: number): string | null => {
     const box = e.currentTarget.getBoundingClientRect();
     const px = e.clientX - box.left;
     const py = e.clientY - box.top;
@@ -402,18 +584,193 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     return best;
   };
 
+  const renderDay = (d: string, i: number) => {
+    const model = models.get(d);
+    if (!model) return <div key={d} className="shrink-0" style={{ width: panelW, height: H }} aria-hidden="true" />;
+    const { data, items } = model;
+    const nowMin = d === today ? new Date().getHours() * 60 + new Date().getMinutes() : null;
+    const maxMl = Math.max(1, ...data.feeds.map((f) => f.ml));
+    const feedDots = timelineDotScale(panelW, TRACK_H, data.feeds.map((f) => x(f.min)));
+    const mealDots = timelineDotScale(panelW, TRACK_H, data.dayMeals.map((m) => x(m.min)));
+    // Diaper dots get the full size range (up to 1.5 times the bar) so the load is easy to read.
+    const diaperDots = timelineDotScale(panelW, TRACK_H, data.diapers.map((m) => x(m.min)), { maxR: TRACK_H * 1.5 });
+    const doseDots = timelineDotScale(panelW, TRACK_H, data.doses.map((m) => x(m.min)));
+    const active = activeItem && activeItem.key.startsWith(`${d}|`) ? activeItem : null;
+    const first = i === 0;
+    const last = d === today;
+    const laneBottom = TOP + lanes.length * LANE_H;
+    // Wrapped in a div: SVG elements have no offsetLeft, which the scrolling reads.
+    return (
+      <div key={d} className="shrink-0" style={{ width: panelW }}>
+      <svg
+        width={panelW}
+        height={H}
+        viewBox={`0 0 ${panelW} ${H}`}
+        className="block select-none cursor-pointer"
+        role="img"
+        aria-label={`${dayLabel(d, today)}: ${lanes.map((k) => `${DATA_KINDS[k].label} ${model.totals[k]}`).join(', ')}`}
+        onPointerMove={(e) => {
+          if (e.pointerType === 'mouse' && !drag.current?.moved) setHoverKey(hitTest(e, items, 10));
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType === 'mouse') setHoverKey(null);
+        }}
+        onClick={(e) => {
+          if (dragged.current) return;
+          const k = hitTest(e, items, 22);
+          setPickKey((prev) => (k === null || prev === k ? null : k));
+        }}
+      >
+        {/* Day name, at the midnight line where this day starts. */}
+        <text
+          x={4}
+          y={HEAD_H - 4}
+          fontSize="10"
+          fontWeight="700"
+          className={d === visible ? 'fill-stone-900 dark:fill-white' : 'fill-stone-500 dark:fill-stone-400'}
+        >
+          {dayLabel(d, today)}
+        </text>
+        {[6, 12, 18].map((h) => (
+          <line key={h} x1={x(h * 60)} y1={TOP} x2={x(h * 60)} y2={laneBottom} strokeWidth="1" className="stroke-stone-200 dark:stroke-stone-800" />
+        ))}
+        {[0, 6, 12, 18].map((h) => (
+          <text
+            key={h}
+            x={h === 0 ? 3 : x(h * 60)}
+            y={H - 4}
+            fontSize="10"
+            textAnchor={h === 0 ? 'start' : 'middle'}
+            className="fill-stone-500 dark:fill-stone-400 font-mono"
+          >
+            {`${h}:00`}
+          </text>
+        ))}
+        {lanes.map((k, li) => (
+          <g key={k} opacity={faded(k)}>
+            <line
+              x1={first ? TRACK_H / 2 : 0}
+              y1={laneY(li)}
+              x2={last ? panelW - TRACK_H / 2 : panelW}
+              y2={laneY(li)}
+              strokeWidth={TRACK_H}
+              strokeLinecap={first || last ? 'round' : 'butt'}
+              className="stroke-stone-100 dark:stroke-stone-800"
+            />
+            {k === 'milk' &&
+              data.feeds.map((f, n) => (
+                <circle key={f.id} data-tip-key={`${d}|milk:${f.id}`} cx={x(f.min)} cy={laneY(li)} r={feedDots.radius(f.ml / maxMl, n)} fill={DATA_KINDS.milk.chart} />
+              ))}
+            {k === 'meal' &&
+              data.dayMeals.map((m, n) => (
+                <circle
+                  key={m.id}
+                  data-tip-key={`${d}|meal:${m.id}`}
+                  cx={x(m.min)}
+                  cy={laneY(li)}
+                  r={mealDots.radius(0.6, n)}
+                  fill={DATA_KINDS.meal.chart}
+                  stroke={m.firstTime ? DATA_KINDS.meal.chart : 'none'}
+                  strokeWidth={m.firstTime ? 2 : 0}
+                  strokeOpacity="0.35"
+                />
+              ))}
+            {k === 'diaper' &&
+              data.diapers.map((m, n) => (
+                <circle
+                  key={m.id}
+                  data-tip-key={`${d}|diaper:${m.id}`}
+                  cx={x(m.min)}
+                  cy={laneY(li)}
+                  r={diaperDots.radius(diaperShare(m.load), n)}
+                  fill={diaperFill(m)}
+                  stroke={m.stoolWarning ? STOOL_WARNING_RING : WET}
+                  strokeWidth="1.5"
+                />
+              ))}
+            {k === 'medicine' &&
+              data.doses.map((m, n) => (
+                <circle key={m.id} data-tip-key={`${d}|medicine:${m.id}`} cx={x(m.min)} cy={laneY(li)} r={doseDots.radius(0.5, n)} fill={DATA_KINDS.medicine.chart} />
+              ))}
+            {k === 'sleep' &&
+              data.sleeps.map((s) => (
+                <rect
+                  key={s.id}
+                  data-tip-key={`${d}|sleep:${s.id}`}
+                  x={x(s.fromMin)}
+                  y={laneY(li) - TRACK_H}
+                  width={Math.max(2, x(s.toMin) - x(s.fromMin))}
+                  height={TRACK_H * 2}
+                  rx="3"
+                  fill={DATA_KINDS.sleep.chart}
+                  opacity={s.running ? 0.55 : 1}
+                />
+              ))}
+            {(k === 'bath' || k === 'activity') &&
+              (k === 'bath' ? data.baths : data.acts).map((s) => (
+                <rect
+                  key={s.id}
+                  data-tip-key={`${d}|${k}:${s.id}`}
+                  x={x(s.fromMin)}
+                  y={laneY(li) - TRACK_H}
+                  width={Math.max(3, x(s.toMin) - x(s.fromMin))}
+                  height={TRACK_H * 2}
+                  rx="3"
+                  fill={DATA_KINDS[k].chart}
+                  opacity={s.running ? 0.55 : 1}
+                />
+              ))}
+          </g>
+        ))}
+        {/* Midnight: where this day joins the day before. */}
+        {!first && <line x1={0.75} y1={2} x2={0.75} y2={laneBottom} strokeWidth="1.5" className="pointer-events-none stroke-stone-400 dark:stroke-stone-500" />}
+        {nowMin !== null && (
+          <line x1={x(nowMin)} y1={TOP - 2} x2={x(nowMin)} y2={laneBottom} strokeWidth="1.5" className="pointer-events-none stroke-stone-900 dark:stroke-white" />
+        )}
+        {/* Ring around the item whose tooltip is showing. */}
+        {active &&
+          (() => {
+            const li = lanes.indexOf(active.lane);
+            if (li < 0) return null;
+            const cy = laneY(li);
+            return active.x2 - active.x1 > 1 ? (
+              <rect
+                x={active.x1 - 3}
+                y={cy - TRACK_H - 3}
+                width={Math.max(8, active.x2 - active.x1 + 6)}
+                height={TRACK_H * 2 + 6}
+                rx="5"
+                fill="none"
+                strokeWidth="1.5"
+                className="pointer-events-none stroke-stone-900 dark:stroke-white"
+              />
+            ) : (
+              <circle cx={active.x1} cy={cy} r={TRACK_H + 4} fill="none" strokeWidth="1.5" className="pointer-events-none stroke-stone-900 dark:stroke-white" />
+            );
+          })()}
+      </svg>
+      </div>
+    );
+  };
+
   return (
-    <div className="flex flex-col gap-3 min-w-0" data-no-swipe-back {...swipe}>
+    <div className="flex flex-col gap-3 min-w-0" data-no-swipe-back>
       {!shared && (
         <div className="flex items-center justify-between gap-2">
-          <button type="button" onClick={() => setDate(shiftYmd(date, -1))} aria-label="Previous day" className={tinyBtn}>
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <div className="text-sm font-bold text-stone-900 dark:text-white">{dayLabel(date, today)}</div>
           <button
             type="button"
-            onClick={() => setDate(shiftYmd(date, 1))}
-            disabled={date >= today}
+            onClick={() => setDate(shiftYmd(visible, -1))}
+            disabled={visibleIdx <= 0}
+            aria-label="Previous day"
+            className={tinyBtn}
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <div className="text-sm font-bold text-stone-900 dark:text-white">{dayLabel(visible, today)}</div>
+          <button
+            type="button"
+            onClick={() => setDate(shiftYmd(visible, 1))}
+            disabled={visible >= today}
             aria-label="Next day"
             className={tinyBtn}
           >
@@ -422,7 +779,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         </div>
       )}
 
-      {/* Tap a kind to bring its lane forward; tap again to show all. */}
+      {/* Tap a kind to bring its lane forward; tap again to show all. Totals are for the day in view. */}
       <div className="flex flex-wrap gap-1.5">
         {lanes.map((k) => {
           const style = DATA_KINDS[k];
@@ -455,163 +812,59 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         }}
         tip={activeItem ? <ChartTipBody title={activeItem.title} rows={activeItem.rows} /> : null}
       >
-      <div ref={ref} className="w-full min-w-0">
-        <svg
-          width={W}
-          height={H}
-          viewBox={`0 0 ${W} ${H}`}
-          className="block select-none cursor-pointer"
-          role="img"
-          aria-label={`${dayLabel(date, today)}: ${lanes.map((k) => `${DATA_KINDS[k].label} ${totals[k]}`).join(', ')}`}
-          onPointerMove={(e) => {
-            if (e.pointerType === 'mouse') setHoverKey(hitTest(e, 10));
-          }}
-          onPointerLeave={(e) => {
-            if (e.pointerType === 'mouse') setHoverKey(null);
-          }}
-          onClick={(e) => {
-            const k = hitTest(e, 22);
-            setPickKey((prev) => (k === null || prev === k ? null : k));
-          }}
-        >
-          {[0, 6, 12, 18, 24].map((h) => (
-            <g key={h}>
-              <line x1={x(h * 60)} y1={TOP} x2={x(h * 60)} y2={TOP + lanes.length * LANE_H} strokeWidth="1" className="stroke-stone-200 dark:stroke-stone-800" />
-              <text
-                x={x(h * 60)}
-                y={H - 4}
-                fontSize="10"
-                textAnchor={h === 0 ? 'start' : h === 24 ? 'end' : 'middle'}
-                className="fill-stone-500 dark:fill-stone-400 font-mono"
-              >
-                {`${h}:00`}
-              </text>
-            </g>
-          ))}
-          {lanes.map((k, i) => (
-            <g key={k} opacity={faded(k)}>
-              <text x="0" y={laneY(i) + 3.5} fontSize="10" fontWeight="700" className="fill-stone-600 dark:fill-stone-300">
+        <div ref={ref} className="w-full min-w-0 flex">
+          {/* Lane names stay still while the days scroll. */}
+          <svg width={LABEL_W} height={H} viewBox={`0 0 ${LABEL_W} ${H}`} className="block shrink-0" aria-hidden="true">
+            {lanes.map((k, li) => (
+              <text key={k} x="0" y={laneY(li) + 3.5} fontSize="10" fontWeight="700" opacity={faded(k)} className="fill-stone-600 dark:fill-stone-300">
                 {DATA_KINDS[k].label}
               </text>
-              <line x1={x(0)} y1={laneY(i)} x2={x(DAY_MIN)} y2={laneY(i)} strokeWidth={TRACK_H} strokeLinecap="round" className="stroke-stone-100 dark:stroke-stone-800" />
-              {k === 'milk' &&
-                data.feeds.map((f, n) => (
-                  <circle key={f.id} data-tip-key={`milk:${f.id}`} cx={x(f.min)} cy={laneY(i)} r={feedDots.radius(f.ml / maxMl, n)} fill={DATA_KINDS.milk.chart} />
-                ))}
-              {k === 'meal' &&
-                data.dayMeals.map((m, n) => (
-                  <circle
-                    key={m.id}
-                    data-tip-key={`meal:${m.id}`}
-                    cx={x(m.min)}
-                    cy={laneY(i)}
-                    r={mealDots.radius(0.6, n)}
-                    fill={DATA_KINDS.meal.chart}
-                    stroke={m.firstTime ? DATA_KINDS.meal.chart : 'none'}
-                    strokeWidth={m.firstTime ? 2 : 0}
-                    strokeOpacity="0.35"
-                  />
-                ))}
-              {k === 'diaper' &&
-                data.diapers.map((d, n) => (
-                  <circle
-                    key={d.id}
-                    data-tip-key={`diaper:${d.id}`}
-                    cx={x(d.min)}
-                    cy={laneY(i)}
-                    r={diaperDots.radius(diaperShare(d.load), n)}
-                    fill={diaperFill(d)}
-                    stroke={d.stoolWarning ? STOOL_WARNING_RING : DATA_KINDS.diaper.chart}
-                    strokeWidth="1.5"
-                  />
-                ))}
-              {k === 'medicine' &&
-                data.doses.map((d, n) => (
-                  <circle key={d.id} data-tip-key={`medicine:${d.id}`} cx={x(d.min)} cy={laneY(i)} r={doseDots.radius(0.5, n)} fill={DATA_KINDS.medicine.chart} />
-                ))}
-              {k === 'sleep' &&
-                data.sleeps.map((s) => (
-                  <rect
-                    key={s.id}
-                    data-tip-key={`sleep:${s.id}`}
-                    x={x(s.fromMin)}
-                    y={laneY(i) - TRACK_H}
-                    width={Math.max(2, x(s.toMin) - x(s.fromMin))}
-                    height={TRACK_H * 2}
-                    rx="3"
-                    fill={DATA_KINDS.sleep.chart}
-                    opacity={s.running ? 0.55 : 1}
-                  />
-                ))}
-              {(k === 'bath' || k === 'activity') &&
-                (k === 'bath' ? data.baths : data.acts).map((s) => (
-                  <rect
-                    key={s.id}
-                    data-tip-key={`${k}:${s.id}`}
-                    x={x(s.fromMin)}
-                    y={laneY(i) - TRACK_H}
-                    width={Math.max(3, x(s.toMin) - x(s.fromMin))}
-                    height={TRACK_H * 2}
-                    rx="3"
-                    fill={DATA_KINDS[k].chart}
-                    opacity={s.running ? 0.55 : 1}
-                  />
-                ))}
-            </g>
-          ))}
-          {nowMin !== null && (
-            <line x1={x(nowMin)} y1={TOP - 2} x2={x(nowMin)} y2={TOP + lanes.length * LANE_H} strokeWidth="1.5" className="pointer-events-none stroke-stone-900 dark:stroke-white" />
-          )}
-          {/* Ring around the item whose tooltip is showing. */}
-          {activeItem && (() => {
-            const li = lanes.indexOf(activeItem.lane);
-            if (li < 0) return null;
-            const cy = laneY(li);
-            return activeItem.x2 - activeItem.x1 > 1 ? (
-              <rect
-                x={activeItem.x1 - 3}
-                y={cy - TRACK_H - 3}
-                width={Math.max(8, activeItem.x2 - activeItem.x1 + 6)}
-                height={TRACK_H * 2 + 6}
-                rx="5"
-                fill="none"
-                strokeWidth="1.5"
-                className="pointer-events-none stroke-stone-900 dark:stroke-white"
-              />
-            ) : (
-              <circle cx={activeItem.x1} cy={cy} r={TRACK_H + 4} fill="none" strokeWidth="1.5" className="pointer-events-none stroke-stone-900 dark:stroke-white" />
-            );
-          })()}
-        </svg>
-      </div>
+            ))}
+          </svg>
+          <div
+            ref={stripRef}
+            onScroll={handleScroll}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onWheel={() => {
+              targetRef.current = null;
+            }}
+            onTouchStart={() => {
+              targetRef.current = null;
+            }}
+            role="group"
+            aria-label="Day timeline. Scroll sideways for other days."
+            className="relative flex overflow-x-auto overscroll-x-contain scrollbar-none select-none"
+            style={{ width: panelW }}
+          >
+            {dates.map(renderDay)}
+          </div>
+        </div>
       </ChartTipFrame>
 
       <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">
         <span>Milk dot size = volume</span>
         <span className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full" style={{ background: DATA_KINDS.diaper.chart }} />
+          <span className="w-2 h-2 rounded-full" style={{ background: WET }} />
           Wet
         </span>
         <span>Diaper dot size = load</span>
         {dayStools.map(([word, { colour, warning }]) => (
           <span key={word} className="flex items-center gap-1.5">
-            <span
-              className="w-2 h-2 rounded-full border"
-              style={{ background: colour, borderColor: warning ? STOOL_WARNING_RING : DATA_KINDS.diaper.chart }}
-            />
+            <span className="w-2 h-2 rounded-full border" style={{ background: colour, borderColor: warning ? STOOL_WARNING_RING : WET }} />
             {word} stool
           </span>
         ))}
         {anyStoolNoColour && (
           <span className="flex items-center gap-1.5">
-            <span
-              className="w-2 h-2 rounded-full border"
-              style={{ background: APP_CONFIG.diaper.stoolUnknownChartColour, borderColor: DATA_KINDS.diaper.chart }}
-            />
+            <span className="w-2 h-2 rounded-full border" style={{ background: APP_CONFIG.diaper.stoolUnknownChartColour, borderColor: WET }} />
             Stool, colour not logged
           </span>
         )}
-        {nowMin !== null && <span>Line = now</span>}
+        {visible === today && <span>Line = now</span>}
+        <span>Scroll sideways for other days</span>
         <span>Tap a dot or bar for details</span>
       </div>
       {empty && <p className="text-xs text-stone-500 dark:text-stone-400">Nothing logged on this day.</p>}
@@ -642,6 +895,8 @@ export const RhythmRangeContext = React.createContext<{
   /** Day chosen with the Rhythms date selector (YYYY-MM-DD): the Day tab shows it, the charts end on it. */
   date?: string;
   setDate?: (d: string) => void;
+  /** Earliest day the Day timeline scrolls back to (the birth date). */
+  min?: string | null;
 } | null>(null);
 
 /** The Rhythms card's chosen day, or null outside the card. */
