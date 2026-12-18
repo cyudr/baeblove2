@@ -52,6 +52,7 @@ import { useCareTable, type CareTableState } from '../hooks/useCareTable';
 import { OFFLINE_SYNCED_EVENT } from '../lib/offlineQueue';
 import { sleepTable, activitiesTable, healthTable, mealsTable, immunisationsTable } from '../lib/extraCareTables';
 import { APP_CONFIG, type MilkFormulaConfig, type ScoopPrepRow } from '../appConfig';
+import { parseFeedTimer } from '../lib/feedTimerStore';
 import { getJSONCookie, setJSONCookie } from '../utils/cookieUtils';
 import { DEFAULT_FORMULA_SETTINGS } from '../data/formulaSources';
 import { setActiveGrowthStandard } from '../data/growthStandards';
@@ -1072,7 +1073,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.clearInterval(intervalId);
   }, [isSongPlaying, songPlayerSettings.sleepTimerMin]);
 
-  // Page Auto-Refresh scheduler (default 30 min; pauses while typing or playing music)
+  // Page Auto-Refresh scheduler (default 30 min; pauses while typing, playing music or timing a feed)
   useEffect(() => {
     if (!autoRefresh.enabled) {
       setNextAutoRefreshAt(null);
@@ -1105,12 +1106,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return false;
     };
 
+    // A feed being timed (running or paused in the feed form): a reload would close the form.
+    const isFeedTimerActive = (): boolean => {
+      try {
+        const raw = window.localStorage.getItem(APP_CONFIG.feedTimer.storageKey);
+        const all = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+        return Object.values(all).some((v) => parseFeedTimer(v) !== null);
+      } catch {
+        return false;
+      }
+    };
+
     const checkAndReload = () => {
       if (document.visibilityState !== 'visible') return;
       const now = Date.now();
       if (now < targetTimestamp) return;
-      if (isMediaActivelyPlaying()) {
-        // Never hard-reload while a song is playing; silently sync data instead
+      if (isMediaActivelyPlaying() || isFeedTimerActive()) {
+        // Never hard-reload while a song is playing or a feed is being timed; silently sync data instead
         if (now - lastSoftRefreshAt >= intervalMs) {
           lastSoftRefreshAt = now;
           void refreshAllDataRef.current?.();

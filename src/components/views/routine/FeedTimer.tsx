@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { feedElapsedMs, readFeedTimer, writeFeedTimer, type FeedTimerState } from '../../../lib/feedTimerStore';
-import type { DraftEnd } from '../../../lib/timerDrafts';
+import { useTimerDraftStatus, type DraftEnd } from '../../../lib/timerDrafts';
 
 /** Whole minutes for the feed duration field: any started minute counts as 1. */
 export function timerMinutes(elapsedMs: number): number {
@@ -11,6 +11,7 @@ export function timerMinutes(elapsedMs: number): number {
 }
 
 export interface FeedTimer {
+  profileId: string | undefined;
   elapsedMs: number;
   running: boolean;
   start: () => void;
@@ -110,7 +111,7 @@ export function useFeedTimer(
     if (timer) write(null);
   }, [timer, write]);
 
-  return { elapsedMs, running, start, pause, reset, takeOver };
+  return { profileId, elapsedMs, running, start, pause, reset, takeOver };
 }
 
 function clock(ms: number): string {
@@ -126,39 +127,56 @@ function clock(ms: number): string {
 export const FeedTimerControls: React.FC<{ timer: FeedTimer; onReset: () => void }> = ({ timer, onReset }) => {
   const { elapsedMs, running } = timer;
   const started = running || elapsedMs > 0;
+  const draft = useTimerDraftStatus('feed', timer.profileId);
   return (
-    <div className="mb-1.5 flex items-center gap-2">
-      <button
-        type="button"
-        onClick={running ? timer.pause : timer.start}
-        aria-label={running ? 'Pause the feed timer' : started ? 'Resume the feed timer' : 'Start the feed timer'}
-        className={`h-11 px-4 flex items-center gap-1.5 rounded-xl text-sm font-semibold cursor-pointer ${
-          running ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white'
-        }`}
-      >
-        {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-        {running ? 'Pause' : started ? 'Resume' : 'Start timer'}
-      </button>
-      <span
-        className={`flex-1 min-w-0 text-lg font-bold font-mono tabular-nums ${
-          running ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-500 dark:text-stone-400'
-        }`}
-        aria-live="off"
-      >
-        {started ? clock(elapsedMs) : <span className="text-xs font-medium">Times the feed and fills the minutes</span>}
-      </span>
-      {started && (
+    <div className="mb-1.5">
+      <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() => {
-            timer.reset();
-            onReset();
-          }}
-          aria-label="Reset the feed timer"
-          className="w-11 h-11 shrink-0 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
+          onClick={running ? timer.pause : timer.start}
+          aria-label={running ? 'Pause the feed timer' : started ? 'Resume the feed timer' : 'Start the feed timer'}
+          className={`h-11 px-4 flex items-center gap-1.5 rounded-xl text-sm font-semibold cursor-pointer ${
+            running ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white'
+          }`}
         >
-          <RotateCcw className="w-4 h-4" />
+          {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+          {running ? 'Pause' : started ? 'Resume' : 'Start timer'}
         </button>
+        <span
+          className={`flex-1 min-w-0 text-lg font-bold font-mono tabular-nums ${
+            running ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-500 dark:text-stone-400'
+          }`}
+          aria-live="off"
+        >
+          {started ? clock(elapsedMs) : <span className="text-xs font-medium">Times the feed and fills the minutes</span>}
+        </span>
+        {started && (
+          <button
+            type="button"
+            onClick={() => {
+              timer.reset();
+              onReset();
+            }}
+            aria-label="Reset the feed timer"
+            className="w-11 h-11 shrink-0 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+      {started && draft.state !== 'none' && (
+        <div
+          className={`mt-1 text-[0.6875rem] ${
+            draft.state === 'device' ? 'text-amber-700 dark:text-amber-300' : 'text-stone-500 dark:text-stone-400'
+          }`}
+          aria-live="polite"
+        >
+          {draft.state === 'saved'
+            ? 'Draft saved. The timer carries on after a refresh or on another phone.'
+            : draft.state === 'saving'
+              ? 'Saving draft…'
+              : `Draft not saved to the database yet. ${draft.message ?? ''}`}
+        </div>
       )}
     </div>
   );
