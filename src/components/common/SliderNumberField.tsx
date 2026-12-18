@@ -27,6 +27,12 @@ interface SliderNumberFieldProps {
   accentClassName?: string;
   /** Show '' as 0 (feed amounts) rather than a dash (measurements). */
   emptyIsZero?: boolean;
+  /** Quick values shown as chips under the slider (for example common feed amounts). */
+  suggestions?: readonly number[];
+  /** Extra content under the label row, above the slider (for example a timer). */
+  children?: React.ReactNode;
+  /** Called when the person changes the value themselves (slider, −/+, keyboard or chip). */
+  onUserChange?: () => void;
 }
 
 function decimalsOf(step: number): number {
@@ -58,6 +64,9 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
   labelClassName = 'text-stone-700 dark:text-stone-300',
   accentClassName = 'accent-emerald-600',
   emptyIsZero = false,
+  suggestions,
+  children,
+  onUserChange,
 }) => {
   const [typing, setTyping] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -88,6 +97,7 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
   const round = (n: number) => Number(n.toFixed(decimals));
   const emit = (n: number) => {
     const r = Math.max(0, round(n));
+    onUserChange?.();
     onChange(emptyIsZero && r === 0 ? '' : String(r));
   };
   // Empty field: the thumb waits at the last logged value (anchor); the first touch sets it.
@@ -111,7 +121,10 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
             step="any"
             autoFocus
             value={value}
-            onChange={(e) => onChange(e.target.value)}
+            onChange={(e) => {
+              onUserChange?.();
+              onChange(e.target.value);
+            }}
             onBlur={() => setTyping(false)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -138,6 +151,7 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
           </button>
         )}
       </div>
+      {children}
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -179,6 +193,28 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
         )}
         <span>{fmt(hi)}</span>
       </div>
+      {suggestions && suggestions.length > 0 && (
+        <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label={`Quick ${label} amounts`}>
+          {suggestions.map((n) => {
+            const on = current !== null && Math.abs(current - n) < 1e-9;
+            return (
+              <button
+                key={n}
+                type="button"
+                onClick={() => emit(n)}
+                aria-pressed={on}
+                className={`min-h-[2.25rem] min-w-[3rem] px-3 rounded-full border text-xs font-semibold font-mono tabular-nums cursor-pointer ${
+                  on
+                    ? 'bg-stone-900 text-white border-stone-900 dark:bg-white dark:text-stone-900 dark:border-white'
+                    : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700'
+                }`}
+              >
+                {fmt(n)}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };
@@ -193,4 +229,10 @@ export function feedAmountRange(recommendedMl?: number | null): SliderRange {
     step: cfg.stepMl,
     buttonStep: APP_CONFIG.feeding.quickStepMl,
   };
+}
+
+/** Feed duration slider: 0 to APP_CONFIG.feeding.durationSlider.maxMin, grows to fit longer feeds. */
+export function feedDurationRange(): SliderRange {
+  const cfg = APP_CONFIG.feeding.durationSlider;
+  return { min: 0, max: cfg.maxMin, step: cfg.stepMin };
 }
