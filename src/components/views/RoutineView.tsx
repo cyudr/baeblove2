@@ -211,8 +211,11 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const mealsOffered = feeding.meal;
   const mealsOnlyStage = !feeding.milk;
   const lastMealRecord = mealsOnlyStage ? mealSummary.sorted[0] ?? null : null;
+  // The feed form never times out while its feed timer is running or paused; the usual
+  // inactivity fold starts again once the timer is saved or reset.
+  const feedFormTimed = feedTimer.active && (logSheetMode === 'feed' || logSheetMode === 'both');
   const { resetAutoFoldTimer: resetRoutineAutoFold } = useAutoFoldTimer(
-    logSheetMode !== null,
+    logSheetMode !== null && !feedFormTimed,
     () => setLogSheetMode(null)
   );
 
