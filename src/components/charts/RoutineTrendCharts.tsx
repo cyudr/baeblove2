@@ -25,6 +25,7 @@ import {
   DEFAULT_MILK_FORMULA,
   FEED_SESSION_MERGE_GAP_MIN,
   isMilkTargetEligibleOnDate,
+  isStoolWarning,
   type BoxPlotStats,
   type DailyRoutineBucket,
   type DailyRoutineIntervalBucket,
@@ -42,6 +43,7 @@ import { formatChartDay, formatDateWords } from '../../utils/formatDate';
 import { computeMilkForecast, planForecastFeeds } from '../../utils/milkForecast';
 import { MilkForecastPanel } from './MilkForecastPanel';
 import { ChartTipFrame } from './ChartTip';
+import { DATA_KINDS } from '../../lib/dataKinds';
 
 const DAILY_SPANS = APP_CONFIG.charts.routineSpans.daily;
 const WEEKLY_SPANS = APP_CONFIG.charts.routineSpans.weekly;
@@ -1766,6 +1768,15 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
   );
 };
 
+// Stool colours on the Diapers trend, the same as the Rhythms Day timeline dots.
+// Stacked from the top in colour-code order; '' is stool with no colour logged.
+const STOOL_WARNING_RING = '#dc2626';
+const stoolStackOrder: string[] = [...APP_CONFIG.diaper.stoolTypeOptions.map((o) => o.code as string), ''];
+const stoolChartColour = (code: string) =>
+  APP_CONFIG.diaper.stoolChartColours[code] ?? APP_CONFIG.diaper.stoolUnknownChartColour;
+const stoolLegendWord = (code: string) =>
+  code ? `${APP_CONFIG.diaper.stoolTypeWords[code] ?? code} stool` : 'Stool, colour not logged';
+
 interface DiaperOutputTrendChartProps {
   records: RoutineRecord[];
   focusDate?: string;
@@ -1831,6 +1842,12 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
       dailyScrollRef.current.scrollLeft = dailyScrollRef.current.scrollWidth;
     }
   }, [granularity, dailySeries.length]);
+
+  /** Stool colours logged in the shown days, for the legend. */
+  const shownStoolCodes = useMemo(
+    () => stoolStackOrder.filter((code) => dailySeries.some((d) => (d.stoolByColour[code] ?? 0) > 0)),
+    [dailySeries]
+  );
 
   const dailyAvgDiapers = useMemo(() => {
     const liveTodayStr = formatLocalYMD(new Date());
@@ -1942,6 +1959,20 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
                 (Wet {hoveredDaily.wetDiapers}, Mixed {hoveredDaily.mixedDiapers}, Dirty{' '}
                 {hoveredDaily.dirtyDiapers})
               </span>
+              {stoolStackOrder
+                .filter((code) => (hoveredDaily.stoolByColour[code] ?? 0) > 0)
+                .map((code) => (
+                  <span key={code || 'none'} className="inline-flex items-center gap-1">
+                    <span
+                      className="w-2 h-2 rounded-xs"
+                      style={{
+                        background: stoolChartColour(code),
+                        ...(isStoolWarning(code) ? { boxShadow: `inset 0 0 0 1.5px ${STOOL_WARNING_RING}` } : {}),
+                      }}
+                    />
+                    {stoolLegendWord(code)} {hoveredDaily.stoolByColour[code]}
+                  </span>
+                ))}
             </>
           ) : (
             null
@@ -2013,14 +2044,13 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
             />
 
             {dailySeries.map((bucket, idx) => {
+              // Same colours as the Day timeline: wet is diaper blue, any stool shows its colour.
+              const stoolStacks = stoolStackOrder
+                .filter((code) => (bucket.stoolByColour[code] ?? 0) > 0)
+                .map((code) => ({ code, count: bucket.stoolByColour[code] }));
+              const stoolTotal = stoolStacks.reduce((sum, st) => sum + st.count, 0);
               const wetHeight = Math.round((bucket.wetDiapers / dailyAxisMax) * 100);
-              const mixedHeight = Math.round((bucket.mixedDiapers / dailyAxisMax) * 100);
-              const dirtyHeight = Math.round((bucket.dirtyDiapers / dailyAxisMax) * 100);
-              const otherDiapers = Math.max(
-                0,
-                bucket.totalDiapers -
-                  (bucket.wetDiapers + bucket.mixedDiapers + bucket.dirtyDiapers)
-              );
+              const otherDiapers = Math.max(0, bucket.totalDiapers - bucket.wetDiapers - stoolTotal);
               const otherHeight = Math.round((otherDiapers / dailyAxisMax) * 100);
               const dayLabel = formatChartDay(bucket.date);
               const dayBadge = getDayIndexLabel(bucket.date, birthDate);
@@ -2065,26 +2095,25 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
                   >
                     {otherHeight > 0 && (
                       <div
-                        className="w-full bg-stone-400 dark:bg-stone-500 transition-all"
+                        className="w-full bg-stone-300 dark:bg-stone-600 transition-all"
                         style={{ height: `${otherHeight}%` }}
                       />
                     )}
-                    {dirtyHeight > 0 && (
+                    {stoolStacks.map((st) => (
                       <div
-                        className="w-full bg-amber-400 dark:bg-amber-500 transition-all"
-                        style={{ height: `${dirtyHeight}%` }}
+                        key={st.code || 'none'}
+                        className="w-full transition-all"
+                        style={{
+                          height: `${Math.round((st.count / dailyAxisMax) * 100)}%`,
+                          background: stoolChartColour(st.code),
+                          ...(isStoolWarning(st.code) ? { boxShadow: `inset 0 0 0 1.5px ${STOOL_WARNING_RING}` } : {}),
+                        }}
                       />
-                    )}
-                    {mixedHeight > 0 && (
-                      <div
-                        className="w-full bg-emerald-500 dark:bg-emerald-400 transition-all"
-                        style={{ height: `${mixedHeight}%` }}
-                      />
-                    )}
+                    ))}
                     {wetHeight > 0 && (
                       <div
-                        className="w-full bg-sky-500 dark:bg-sky-400 transition-all"
-                        style={{ height: `${wetHeight}%` }}
+                        className="w-full transition-all"
+                        style={{ height: `${wetHeight}%`, background: DATA_KINDS.diaper.chart }}
                       />
                     )}
                   </div>
@@ -2141,19 +2170,23 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
       {/* Legend */}
       <div className="pt-2 border-t border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 text-[0.625rem] text-stone-500 dark:text-stone-400">
         {granularity === 'daily' ? (
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-xs bg-sky-500 dark:bg-sky-400" />
+              <span className="w-2 h-2 rounded-xs" style={{ background: DATA_KINDS.diaper.chart }} />
               Wet
             </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-xs bg-emerald-500 dark:bg-emerald-400" />
-              Mixed
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-xs bg-amber-400 dark:bg-amber-500" />
-              Dirty
-            </span>
+            {shownStoolCodes.map((code) => (
+              <span key={code || 'none'} className="inline-flex items-center gap-1">
+                <span
+                  className="w-2 h-2 rounded-xs"
+                  style={{
+                    background: stoolChartColour(code),
+                    ...(isStoolWarning(code) ? { boxShadow: `inset 0 0 0 1.5px ${STOOL_WARNING_RING}` } : {}),
+                  }}
+                />
+                {stoolLegendWord(code)}
+              </span>
+            ))}
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2.5">
@@ -3237,6 +3270,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
         dirtyDiapers: 0,
         mixedDiapers: 0,
         totalDiapers: 0,
+        stoolByColour: {},
       }
     );
   }, [activeMilkDate, focusDate, routineInsights.todayBucket, routineBucketMap]);
