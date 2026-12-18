@@ -307,6 +307,8 @@ export async function exportProfileBackupZip(
       'feeding_method',
       'remark',
       'name',
+      'linked_table',
+      'linked_id',
     ],
     scopedRoutine.map((r) => ({
       id: r.id,
@@ -323,6 +325,8 @@ export async function exportProfileBackupZip(
       feeding_method: r.feeding_method,
       remark: r.remark,
       name: r.name,
+      linked_table: r.linked_table ?? null,
+      linked_id: r.linked_id ?? null,
     }))
   );
 
