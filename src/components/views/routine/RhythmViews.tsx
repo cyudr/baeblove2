@@ -7,7 +7,7 @@ import { activityKindOf, activitySpan, activityTitle } from '../../../utils/acti
 import { DATA_KINDS, type DataKind } from '../../../lib/dataKinds';
 import { useElementWidth } from '../../../hooks/useElementWidth';
 import { timelineDotScale } from '../../../utils/timelineScale';
-import { stripDays, useTrendStrip } from '../../../hooks/useTrendStrip';
+import { stripDays, usePinchZoom, useTrendStrip } from '../../../hooks/useTrendStrip';
 import { formatSleepMinutes, getSleepSpans } from '../../../utils/sleepSummary';
 import {
   formatDiaperLoadText,
@@ -349,13 +349,21 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   const [visible, setVisible] = useState(date);
   const visibleRef = useRef(visible);
   // Older days may be before the recent history loaded at start.
-  useHistoryNeed(visible < today ? shiftYmd(visible, -stripCfg.renderNearbyDays) : null);
+  useHistoryNeed(visible < today ? shiftYmd(visible, -(stripCfg.renderNearbyDays + stripCfg.minZoomDays)) : null);
   const [focus, setFocus] = useState<LaneKind | null>(null);
   const [hoverKey, setHoverKey] = useState<string | null>(null);
   const [pickKey, setPickKey] = useState<string | null>(null);
   const activeKey = hoverKey ?? pickKey;
   const [ref, W] = useElementWidth<HTMLDivElement>(320);
-  const panelW = Math.max(120, W - LABEL_W);
+  const viewW = Math.max(120, W - LABEL_W);
+  // Pinch zoom (owner, Dec 18 2026): 1 = one day per width; out to a week, in to two hours.
+  const sharedZoom = useRhythmZoom();
+  const [ownZoom, setOwnZoom] = useState(1);
+  const [rawZoom, setZoom] = sharedZoom ?? [ownZoom, setOwnZoom];
+  const clampZoom = (z: number) => Math.min(stripCfg.maxZoom, Math.max(1 / stripCfg.minZoomDays, z));
+  const zoom = clampZoom(rawZoom);
+  const panelW = viewW * zoom;
+  const nearby = Math.max(stripCfg.renderNearbyDays, Math.ceil(1 / zoom) + 1);
   const stripRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     setPickKey(null);
@@ -425,15 +433,15 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   const models = useMemo(() => {
     const inp: DayInputs = { routine, meals, medicine, sleepSpans, activities, runningBath, runningActivity };
     const out = new Map<string, { data: DayData; items: DayItem[]; totals: Record<LaneKind, string> }>();
-    const from = Math.max(0, visibleIdx - stripCfg.renderNearbyDays);
-    const to = Math.min(dates.length - 1, visibleIdx + stripCfg.renderNearbyDays);
+    const from = Math.max(0, visibleIdx - nearby);
+    const to = Math.min(dates.length - 1, visibleIdx + nearby);
     for (let i = from; i <= to; i += 1) {
       const d = dates[i];
       const data = buildDayData(d, inp);
       out.set(d, { data, items: buildDayItems(d, data, (min) => (min / DAY_MIN) * panelW), totals: dayTotals(data) });
     }
     return out;
-  }, [routine, meals, medicine, sleepSpans, activities, runningBath, runningActivity, dates, visibleIdx, panelW, stripCfg.renderNearbyDays]);
+  }, [routine, meals, medicine, sleepSpans, activities, runningBath, runningActivity, dates, visibleIdx, panelW, nearby]);
 
   const shown = models.get(visible) ?? models.get(dates[dates.length - 1]);
   const shownData = shown?.data;
@@ -461,26 +469,42 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     const el = idx >= 0 ? (strip?.children[idx] as HTMLElement | undefined) : undefined;
     if (!strip || !el) return;
     const far = Math.abs(idx - dates.indexOf(visibleRef.current)) > stripCfg.smoothJumpMaxDays;
+    // The day's middle at the middle of the view (one day per width: the whole day).
+    const left = el.offsetLeft + el.offsetWidth / 2 - strip.clientWidth / 2;
     if (smooth && !far && typeof strip.scrollTo === 'function') {
       targetRef.current = d;
-      strip.scrollTo({ left: el.offsetLeft, behavior: 'smooth' });
+      strip.scrollTo({ left, behavior: 'smooth' });
     } else {
       targetRef.current = null;
-      strip.scrollLeft = el.offsetLeft;
+      strip.scrollLeft = left;
       visibleRef.current = d;
       setVisible(d);
+      centerRef.current = null;
     }
   };
+  // Where the middle of the view is, as a share of the strip, so a pinch zooms around it.
+  const centerRef = useRef<number | null>(null);
   // The chosen day changed elsewhere (date selector, Today, arrows): bring it into view.
   useLayoutEffect(() => {
     if (date !== visibleRef.current) scrollToDate(date, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date]);
-  // Keep the same day in view when older days are added or the card changes width.
+  // Keep the same day in view when older days are added.
   useLayoutEffect(() => {
     scrollToDate(visibleRef.current, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dates[0], panelW, H]);
+  }, [dates[0], H]);
+  // A pinch or a new card width keeps the same moment in the middle of the view.
+  useLayoutEffect(() => {
+    const strip = stripRef.current;
+    if (strip && centerRef.current !== null && strip.scrollWidth > 0) {
+      strip.scrollLeft = centerRef.current * strip.scrollWidth - strip.clientWidth / 2;
+    } else {
+      scrollToDate(visibleRef.current, false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panelW]);
+  usePinchZoom(stripRef, (f) => setZoom(clampZoom(zoom * f)));
   // A strip drawn while hidden (folded card, other tab) has no width yet: line it up once it shows.
   const realignRef = useRef(() => {});
   realignRef.current = () => scrollToDate(visibleRef.current, false);
@@ -505,20 +529,11 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
       scrollFrame.current = null;
       const strip = stripRef.current;
       if (!strip || strip.children.length === 0) return;
+      // The day under the middle of the view.
       const width = (strip.children[0] as HTMLElement).offsetWidth || 1;
-      const v0 = strip.scrollLeft;
-      const v1 = v0 + strip.clientWidth;
-      const guess = Math.floor(v0 / width);
-      let best = -1;
-      let bestSeen = -1;
-      for (let i = Math.max(0, guess - 1); i <= Math.min(strip.children.length - 1, guess + 2); i += 1) {
-        const el = strip.children[i] as HTMLElement;
-        const seen = Math.min(el.offsetLeft + el.offsetWidth, v1) - Math.max(el.offsetLeft, v0);
-        if (seen > bestSeen) {
-          bestSeen = seen;
-          best = i;
-        }
-      }
+      const mid = strip.scrollLeft + strip.clientWidth / 2;
+      centerRef.current = strip.scrollWidth > 0 ? mid / strip.scrollWidth : null;
+      const best = Math.min(strip.children.length - 1, Math.max(0, Math.floor(mid / width)));
       const v = dates[best];
       if (!v) return;
       if (v !== visibleRef.current) {
@@ -600,6 +615,9 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     const first = i === 0;
     const last = d === today;
     const laneBottom = TOP + lanes.length * LANE_H;
+    // Hour marks every 1, 2, 3, 6, 12 or 24 hours, whichever keeps them about 44 px apart.
+    const hourStep = [1, 2, 3, 6, 12, 24].find((st) => (st * panelW) / 24 >= 44) ?? 24;
+    const hourMarks = Array.from({ length: Math.ceil(24 / hourStep) }, (_, n) => n * hourStep);
     // Wrapped in a div: SVG elements have no offsetLeft, which the scrolling reads.
     return (
       <div key={d} className="shrink-0" style={{ width: panelW }}>
@@ -622,20 +640,34 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
           setPickKey((prev) => (k === null || prev === k ? null : k));
         }}
       >
-        {/* Day name, at the midnight line where this day starts. */}
-        <text
-          x={4}
-          y={HEAD_H - 4}
-          fontSize="10"
-          fontWeight="700"
-          className={d === visible ? 'fill-stone-900 dark:fill-white' : 'fill-stone-500 dark:fill-stone-400'}
-        >
-          {dayLabel(d, today)}
-        </text>
-        {[6, 12, 18].map((h) => (
-          <line key={h} x1={x(h * 60)} y1={TOP} x2={x(h * 60)} y2={laneBottom} strokeWidth="1" className="stroke-stone-200 dark:stroke-stone-800" />
-        ))}
-        {[0, 6, 12, 18].map((h) => (
+        {/* Today is marked (owner, Dec 18 2026): a soft band behind its lanes and its name in green. */}
+        {d === today && (
+          <rect x={0} y={0} width={panelW} height={laneBottom + 2} className="fill-emerald-500/8 dark:fill-emerald-400/10 pointer-events-none" />
+        )}
+        {/* Day name, at the midnight line where this day starts; shorter as the day narrows. */}
+        {panelW >= 34 && (
+          <text
+            x={4}
+            y={HEAD_H - 4}
+            fontSize="10"
+            fontWeight="700"
+            className={
+              d === today
+                ? 'fill-emerald-700 dark:fill-emerald-400'
+                : d === visible
+                  ? 'fill-stone-900 dark:fill-white'
+                  : 'fill-stone-500 dark:fill-stone-400'
+            }
+          >
+            {panelW >= 150 ? dayLabel(d, today) : d === today ? 'Today' : formatChartDay(d)}
+          </text>
+        )}
+        {hourMarks.map((h) =>
+          h === 0 ? null : (
+            <line key={h} x1={x(h * 60)} y1={TOP} x2={x(h * 60)} y2={laneBottom} strokeWidth="1" className="stroke-stone-200 dark:stroke-stone-800" />
+          )
+        )}
+        {hourMarks.map((h) => (
           <text
             key={h}
             x={h === 0 ? 3 : x(h * 60)}
@@ -838,7 +870,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
             role="group"
             aria-label="Day timeline. Scroll sideways for other days."
             className="relative flex overflow-x-auto overscroll-x-contain scrollbar-none select-none"
-            style={{ width: panelW }}
+            style={{ width: viewW }}
           >
             {dates.map(renderDay)}
           </div>
@@ -865,7 +897,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
           </span>
         )}
         {visible === today && <span>Line = now</span>}
-        <span>Scroll sideways for other days</span>
+        <span>Scroll sideways for other days, pinch to zoom</span>
         <span>Tap a dot or bar for details</span>
       </div>
       {empty && <p className="text-xs text-stone-500 dark:text-stone-400">Nothing logged on this day.</p>}
@@ -898,7 +930,30 @@ export const RhythmRangeContext = React.createContext<{
   setDate?: (d: string) => void;
   /** Earliest day the Day timeline scrolls back to (the birth date). */
   min?: string | null;
+  /**
+   * Sideways pinch zoom of the chart showing (owner, Dec 18 2026): 1 = as the span pill sets it,
+   * 2 = twice as wide. The card resets it when a span pill is tapped.
+   */
+  zoom?: number;
+  setZoom?: (z: number) => void;
 } | null>(null);
+
+/** The Rhythms card's pinch zoom for the chart showing, or null outside the card. */
+export function useRhythmZoom(): [number, (z: number) => void] | null {
+  const shared = React.useContext(RhythmRangeContext);
+  return shared?.setZoom ? [shared.zoom ?? 1, shared.setZoom] : null;
+}
+
+/** Days, weeks or months in one width after a pinch, and how a pinch factor changes the zoom. */
+export function zoomedInView(base: number, zoom: number, min: number, max: number) {
+  const clamp = (v: number) => Math.min(Math.max(min, max), Math.max(min, v));
+  const exact = clamp(base / Math.max(0.0001, zoom));
+  return {
+    exact,
+    /** Zoom after a pinch by `factor`, kept inside the limits. */
+    zoomFor: (factor: number) => base / clamp(exact / factor),
+  };
+}
 
 /** The Rhythms card's chosen day, or null outside the card. */
 export function useRhythmDate(): [string, (d: string) => void] | null {
@@ -1002,7 +1057,7 @@ export const DailyBars: React.FC<{
    * Rhythms card (owner, Dec 18 2026): `values` hold every day and scroll sideways as one strip,
    * `days` of them in view, the right edge on `end`. Without it the bars fit the width.
    */
-  strip?: { days: number; end: string; setEnd: (d: string) => void };
+  strip?: { days: number; end: string; setEnd: (d: string) => void; zoom?: number; setZoom?: (z: number) => void };
 }> = ({ values, colours, format, ariaLabel, partLabels, formatPart = format, strip }) => {
   const [ref, W] = useElementWidth<HTMLDivElement>(320);
   // Hover (mouse) or tap (touch) a day for a floating tooltip; tap again or outside to close.
@@ -1017,7 +1072,10 @@ export const DailyBars: React.FC<{
   const totals = values.map((v) => v.parts.reduce((a, b) => a + b, 0));
   const max = Math.max(1, ...totals);
   const plotH = H - TOP - BOTTOM;
-  const inView = strip ? Math.max(1, strip.days) : values.length;
+  // Pinch zoom (owner, Dec 18 2026): at least 3 days and at most every day in one width.
+  const zoomed = zoomedInView(strip ? Math.max(1, strip.days) : values.length, strip?.zoom ?? 1, 3, values.length);
+  const inViewExact = strip ? zoomed.exact : values.length;
+  const inView = Math.max(1, Math.round(inViewExact));
   const keys = useMemo(() => values.map((v) => v.date), [values]);
   const endIdx = strip ? Math.max(0, keys.indexOf(strip.end) >= 0 ? keys.indexOf(strip.end) : keys.length - 1) : values.length - 1;
   // Average of the logged days in view (in the strip: the `days` ending on the chosen day).
@@ -1027,10 +1085,11 @@ export const DailyBars: React.FC<{
   // Room for the axis labels (about 5.6 px per monospace character at 9 px).
   const axisChars = Math.max(format(max).length, strip && avg !== null ? format(avg).length : 0);
   const LEFT = Math.max(30, Math.ceil(axisChars * 5.6) + 8);
-  const slot = (W - LEFT) / inView;
+  const slot = (W - LEFT) / inViewExact;
   const barW = Math.max(2, Math.min(22, slot * 0.62));
   const y = (v: number) => TOP + plotH - (v / max) * plotH;
   const labelEvery = inView > 10 ? 7 : 1;
+  const todayYmd = ymd(new Date());
   const scroller = useTrendStrip({
     keys,
     colW: slot,
@@ -1039,6 +1098,7 @@ export const DailyBars: React.FC<{
     smoothJumpMax: APP_CONFIG.charts.trendStrip.smoothJumpMaxDays,
     enabled: Boolean(strip),
   });
+  usePinchZoom(scroller.ref, (f) => strip?.setZoom?.(zoomed.zoomFor(f)), Boolean(strip?.setZoom));
   // Strip: bars start at 0 in their own scrolling svg; the axis stays still on the left.
   const X0 = strip ? 0 : LEFT;
   const plotW = strip ? slot * values.length : W;
@@ -1075,14 +1135,20 @@ export const DailyBars: React.FC<{
               setPickDate((d) => (d === v.date ? null : v.date));
             }}
           >
-            {/* The whole day column is the tap target, not only the bar. */}
+            {/* The whole day column is the tap target, not only the bar. Today is tinted green. */}
             <rect
               x={X0 + slot * i + 1}
               y={TOP - 4}
               width={Math.max(0, slot - 2)}
               height={plotH + 8}
               rx="4"
-              className={active ? 'fill-stone-100 dark:fill-stone-800' : 'fill-transparent'}
+              className={
+                active
+                  ? 'fill-stone-100 dark:fill-stone-800'
+                  : v.date === todayYmd
+                    ? 'fill-emerald-500/10 dark:fill-emerald-400/12'
+                    : 'fill-transparent'
+              }
             />
             {v.parts.map((part, n) => {
               if (part <= 0) return null;
@@ -1091,10 +1157,16 @@ export const DailyBars: React.FC<{
               base += part;
               return <rect key={n} x={cx - barW / 2} y={top} width={barW} height={Math.max(1, h)} rx="2" fill={colours[n].fill} opacity={colours[n].opacity} />;
             })}
-            {(values.length - 1 - i) % labelEvery === 0 && (
-              <text x={cx} y={H - 5} fontSize="9" textAnchor="middle" className="fill-stone-500 dark:fill-stone-400 font-mono">
-                {inView > 10 ? formatChartDay(v.date) : new Date(`${v.date}T12:00`).toLocaleDateString('en-GB', { weekday: 'narrow' })}
+            {v.date === todayYmd ? (
+              <text x={cx} y={H - 5} fontSize="9" fontWeight="700" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-400 font-mono">
+                Today
               </text>
+            ) : (
+              (values.length - 1 - i) % labelEvery === 0 && (
+                <text x={cx} y={H - 5} fontSize="9" textAnchor="middle" className="fill-stone-500 dark:fill-stone-400 font-mono">
+                  {inView > 10 ? formatChartDay(v.date) : new Date(`${v.date}T12:00`).toLocaleDateString('en-GB', { weekday: 'narrow' })}
+                </text>
+              )
             )}
           </g>
         );
@@ -1188,8 +1260,9 @@ function useStripSetup(firstLogged: string | null, days: number) {
     () => stripDays(first < atLeast ? first : atLeast, today, cfg.maxDays),
     [first, atLeast, today, cfg.maxDays]
   );
+  const zoom = useRhythmZoom();
   if (!shared) return null;
-  return { keys, strip: { days, end: shared[0], setEnd: shared[1] } };
+  return { keys, strip: { days, end: shared[0], setEnd: shared[1], zoom: zoom?.[0], setZoom: zoom?.[1] } };
 }
 
 export const lastDays = (n: number, end: string = ymd(new Date())): string[] =>
