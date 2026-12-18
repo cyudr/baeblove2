@@ -47,6 +47,7 @@ import { computeMilkForecast, planForecastFeeds } from '../../utils/milkForecast
 import { MilkForecastPanel } from './MilkForecastPanel';
 import { ChartTipFrame } from './ChartTip';
 import { DATA_KINDS } from '../../lib/dataKinds';
+import { loggedByText } from '../../utils/caregiver';
 
 const DAILY_SPANS = APP_CONFIG.charts.routineSpans.daily;
 const WEEKLY_SPANS = APP_CONFIG.charts.routineSpans.weekly;
@@ -374,6 +375,33 @@ interface GranularityControlsProps {
   monthlySpan: MonthlySpanOption;
   onMonthlySpanChange: (next: MonthlySpanOption) => void;
 }
+
+// "Logged by" line under a trend chart tip: who logged the records of that day, week or month.
+const isFeedRow = (r: RoutineRecord) => (r.emb_mL ?? 0) > 0 || (r.formula_mL ?? 0) > 0 || (r.feed_duration_min ?? 0) > 0;
+const isDiaperRow = (r: RoutineRecord) => Boolean(r.diaper || r.stool);
+const recordInPeriod = (date: string, granularity: RoutineChartGranularity, key: string): boolean => {
+  if (granularity === 'daily') return date === key;
+  if (granularity === 'monthly') return date.startsWith(key);
+  return date >= key && date <= shiftYmdLocal(key, 6);
+};
+const shiftYmdLocal = (ymd: string, days: number): string => {
+  const d = new Date(`${ymd}T12:00:00`);
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const LoggedByTipLine: React.FC<{
+  records: RoutineRecord[];
+  periodKey: string | null | undefined;
+  granularity: RoutineChartGranularity;
+  kind: 'feed' | 'diaper' | 'both';
+}> = ({ records, periodKey, granularity, kind }) => {
+  if (!periodKey) return null;
+  const match = kind === 'feed' ? isFeedRow : kind === 'diaper' ? isDiaperRow : (r: RoutineRecord) => isFeedRow(r) || isDiaperRow(r);
+  const text = loggedByText(
+    records.filter((r) => match(r) && recordInPeriod(getRoutineRecordDate(r), granularity, periodKey)).map((r) => r.name)
+  );
+  return text ? <span className="basis-full font-sans text-stone-600 dark:text-stone-300">{text}</span> : null;
+};
 
 const ChartControls: React.FC<GranularityControlsProps> = ({
   granularity,
@@ -1606,6 +1634,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
         ) : (
           null
         )}
+        <LoggedByTipLine records={records} periodKey={granularity === 'daily' ? hoveredDaily?.date : hoveredPeriod?.key} granularity={granularity} kind="feed" />
           </div>
         }
       >
@@ -2207,6 +2236,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
         ) : (
           null
         )}
+        <LoggedByTipLine records={records} periodKey={granularity === 'daily' ? hoveredDaily?.date : hoveredPeriod?.key} granularity={granularity} kind="diaper" />
           </div>
         }
       >
@@ -2893,6 +2923,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
         ) : (
           null
         )}
+        <LoggedByTipLine records={records} periodKey={granularity === 'daily' ? hoveredDaily?.date : hoveredPeriod?.key} granularity={granularity} kind="both" />
           </div>
         }
       >
@@ -3552,7 +3583,10 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
         id: `actual-${idx}-${cleanTime}`,
         kind: 'actual',
         timeLabel: cleanTime,
-        tooltip: `Logged feed #${idx + 1} · ${cleanTime} (${vol} mL)`,
+        tooltip: (() => {
+          const by = loggedByText(entry.loggedBy ?? []);
+          return `Logged feed #${idx + 1} · ${cleanTime} (${vol} mL)${by ? ` · ${by}` : ''}`;
+        })(),
         anchorPct,
         isDue: false,
       });

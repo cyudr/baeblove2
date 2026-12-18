@@ -381,6 +381,7 @@ interface MiniWhoPoint {
   ageLabel: string;
   percentile: number | null;
   zScore: number | null;
+  loggedBy?: string | null;
 }
 
 interface MiniWhoScrubber {
@@ -462,6 +463,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
             ageLabel: `${m.gestationalWeeks}w ${m.gestationalDays}d`,
             percentile: null,
             zScore: null,
+            loggedBy: m.loggedBy ?? null,
           };
         })
         .filter((p): p is MiniWhoPoint => p !== null)
@@ -496,6 +498,7 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
           ageLabel,
           percentile: stats ? stats.percentile : null,
           zScore: stats ? stats.zScore : null,
+          loggedBy: m.loggedBy ?? null,
         };
       })
       .filter((p): p is MiniWhoPoint => p !== null)
@@ -955,7 +958,8 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
                 Logged: {formatMetricVal(hoveredPoint.rawVal)}
                 {hoveredPoint.percentile !== null ? ` (${hoveredPoint.percentile}%)` : ''}
               </span>
-              <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
+              <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 min-w-0 truncate whitespace-nowrap">
+                {hoveredPoint.loggedBy ? <span className="font-sans">By {hoveredPoint.loggedBy} · </span> : null}
                 {hoveredPoint.date}
               </span>
             </div>
@@ -1000,7 +1004,8 @@ export const MiniWhoMetricCard: React.FC<MiniWhoMetricCardProps> = ({
                       ? ` (${scrubberState.nearestMeasurement.percentile}%)`
                       : ''}
                   </span>
-                  <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
+                  <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 min-w-0 truncate whitespace-nowrap">
+                    {scrubberState.nearestMeasurement.loggedBy ? <span className="font-sans">By {scrubberState.nearestMeasurement.loggedBy} · </span> : null}
                     {scrubberState.nearestMeasurement.date}
                   </span>
                 </>
@@ -1379,6 +1384,7 @@ interface BmiPoint {
   zScore: number;
   lengthSource: 'pediatric' | 'growth';
   pairedWeightDate: string | null;
+  loggedBy?: string | null;
 }
 
 interface BmiScrubber {
@@ -1433,6 +1439,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
       lengthCm?: number;
       pairedWeightKg?: number;
       lengthSource?: 'pediatric' | 'growth';
+      loggedBy?: string | null;
     }
 
     const byDate = new Map<string, DayAggregate>();
@@ -1479,6 +1486,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
         entry.id = m.id;
         entry.lengthCm = m.lengthCm;
         entry.lengthSource = 'pediatric';
+        entry.loggedBy = m.loggedBy ?? null;
         if (hasW) {
           entry.pairedWeightKg = m.weightKg;
         }
@@ -1514,6 +1522,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
         entry.id = `growth-${g.id}`;
         entry.lengthCm = g.daily_length as number;
         entry.lengthSource = 'growth';
+        entry.loggedBy = g.name ?? null;
         if (hasW) {
           entry.pairedWeightKg = g.daily_weight as number;
         }
@@ -1579,6 +1588,7 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
         zScore,
         lengthSource: snap.lengthSource ?? 'growth',
         pairedWeightDate,
+        loggedBy: snap.loggedBy ?? null,
       });
     }
 
@@ -1950,7 +1960,8 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
               <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-sky-600 text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
                 Logged: {hoveredPoint.bmi.toFixed(1)} kg/m² ({hoveredPoint.percentile}%)
               </span>
-              <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
+              <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 min-w-0 truncate whitespace-nowrap">
+                {hoveredPoint.loggedBy ? <span className="font-sans">By {hoveredPoint.loggedBy} · </span> : null}
                 {hoveredPoint.date}
                 {hoveredPoint.pairedWeightDate ? ` (weight on ${formatDateWords(hoveredPoint.pairedWeightDate)})` : ''}
               </span>
@@ -1990,7 +2001,8 @@ export const MiniBmiCard: React.FC<MiniBmiCardProps> = ({
                     Logged: {scrubberState.nearestMeasurement.bmi.toFixed(1)} kg/m² (
                     {scrubberState.nearestMeasurement.percentile}%)
                   </span>
-                  <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
+                  <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 min-w-0 truncate whitespace-nowrap">
+                    {scrubberState.nearestMeasurement.loggedBy ? <span className="font-sans">By {scrubberState.nearestMeasurement.loggedBy} · </span> : null}
                     {scrubberState.nearestMeasurement.date}
                   </span>
                 </>
@@ -2351,6 +2363,7 @@ interface TempPoint {
   severity: 'low' | 'normal' | 'elevated' | 'fever';
   label: string;
   remark: string | null;
+  loggedBy?: string | null;
 }
 
 interface TempScrubber {
@@ -2401,6 +2414,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
         severity: cls.severity,
         label: cls.label,
         remark: g.remark,
+        loggedBy: g.name ?? null,
       });
     }
     return list.sort((a, b) => (a.ts !== b.ts ? a.ts - b.ts : a.id - b.id));
@@ -2720,6 +2734,7 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
               <span className="font-bold text-amber-950 dark:text-amber-200 truncate">
                 Recorded: {hoveredPoint.date}
                 {hoveredPoint.time ? ` · ${hoveredPoint.time}` : ''}
+                {hoveredPoint.loggedBy ? ` · By ${hoveredPoint.loggedBy}` : ''}
               </span>
               {latest && (
                 <button
@@ -2789,7 +2804,8 @@ export const MiniTemperatureCard: React.FC<MiniTemperatureCardProps> = ({ growth
                     Logged: {scrubberState.nearestReading.tempC.toFixed(1)}°C (
                     {scrubberState.nearestReading.label})
                   </span>
-                  <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
+                  <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 min-w-0 truncate whitespace-nowrap">
+                    {scrubberState.nearestReading.loggedBy ? <span className="font-sans">By {scrubberState.nearestReading.loggedBy} · </span> : null}
                     {scrubberState.nearestReading.date}
                     {scrubberState.nearestReading.time ? ` ${scrubberState.nearestReading.time}` : ''}
                   </span>
