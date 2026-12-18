@@ -1112,6 +1112,15 @@ export const APP_CONFIG = {
       /** Jumps (date selector, Today) further than this many days move at once instead of gliding. */
       smoothJumpMaxDays: 7,
     },
+    /** Rhythms 7 / 14 / 30 day charts as one continuous sideways strip of days (owner, Dec 18 2026). */
+    trendStrip: {
+      /** Oldest day reachable by scrolling, counted back from today. */
+      maxDays: 400,
+      /** Days in the strip at least, before the first logged day when no birth date is known. */
+      minDays: 30,
+      /** Date selector jumps further than this many days move at once instead of gliding. */
+      smoothJumpMaxDays: 31,
+    },
     milkIntakeStrip: {
       /** Days drawn on each side of the day in view; the rest are empty placeholders until scrolled near. */
       renderNearbyDays: 3,
