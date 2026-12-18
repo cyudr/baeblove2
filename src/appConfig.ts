@@ -1073,6 +1073,18 @@ export const APP_CONFIG = {
       insideVolumeMinWidthPct: 5.5,
     },
 
+    /** Milk intake card day strip: days side by side, scrolled sideways (owner, Dec 18 2026). */
+    milkIntakeStrip: {
+      /** Days drawn on each side of the day in view; the rest are empty placeholders until scrolled near. */
+      renderNearbyDays: 2,
+      /** Day marks in the small row under the card header. */
+      rulerDays: 15,
+      /** Oldest day reachable by scrolling, counted back from tomorrow. */
+      maxDays: 1100,
+      /** Jumps (Today, date picker, day marks) further than this many days move at once instead of gliding. */
+      smoothJumpMaxDays: 7,
+    },
+
     /** Dynamic fit-to-viewing-width SVG dimensions & label-stride thresholds across all chart suites. */
     responsive: {
       /** Minimum container width delta (px) before ResizeObserver updates state. */
