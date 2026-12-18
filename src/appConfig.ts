@@ -256,6 +256,8 @@ export const APP_CONFIG = {
       /** Shared device state (Dec 2026): running timers, bottle plan, Ask Gemini chat. */
       activeTimers: 'active_timers' as const,
       bottlePlans: 'bottle_plans' as const,
+      /** Draft record per timer run (Dec 2026): unfinished logs to complete later (src/lib/timerDrafts.ts). */
+      timerDrafts: 'timer_drafts' as const,
       aiMessages: 'ai_messages' as const,
     },
     /** Sharing running timers and the bottle plan between devices (src/lib/sharedState.ts). */
@@ -367,6 +369,27 @@ export const APP_CONFIG = {
    * Routine Activity card: Sleep, Bath and Activity sub tabs. Bath and activities are saved to the
    * `activities` table (kind 'bath' or 'activity'); their running timers are shared like sleep.
    */
+  /**
+   * Timer drafts (Dec 2026): every timer start creates an incomplete record in `timer_drafts`,
+   * kept up to date with the timer's progress and closed when the record is saved or the timer is
+   * reset. "Finish later" keeps a stopped draft that can be completed from the Activity card.
+   */
+  timerDrafts: {
+    /** localStorage key: drafts on this device, including changes not yet sent. */
+    storageKey: 'bae_timer_drafts_v1',
+    /** Wait this long after a change before sending, so quick taps send once. */
+    pushDelayMs: 800 as number,
+    /** A running draft whose timer is gone for this long (reset on an older app) shows as unfinished. */
+    orphanGraceMs: 2 * 60_000,
+    /** Most unfinished drafts loaded per profile. */
+    loadLimit: 50,
+  },
+
+  /** Feed stopwatch in the Routine feed form: per profile, on this device (mirrored to active_timers 'feed'). */
+  feedTimer: {
+    storageKey: 'bae_feed_timer_v1',
+  },
+
   activities: {
     /** Running bath / activity timers, per profile, on this device (mirrored to active_timers). */
     timerStorageKey: 'bae_activity_timer_v1',

@@ -94,6 +94,7 @@ import { deleteWithUndo, useIsPendingDelete } from '../../lib/undoStore';
 import { TimeShortcuts } from '../common/TimeShortcuts';
 import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
 import { isNextDueStale, nothingSinceLabel } from '../../utils/nextDue';
+import type { DraftEnd } from '../../lib/timerDrafts';
 
 /** Short chime + vibration for power pump step changes (silent if the browser blocks audio). */
 function playStepChime(soft = false) {
@@ -1175,8 +1176,9 @@ export const BreastfeedingView: React.FC = () => {
           }
         }
 
-        if (pendingTimerReset === 'latch') resetLatchTimer();
-        else if (pendingTimerReset === 'expression') resetExprTimer();
+        const savedDraft = { status: 'completed' as const, recordTable: 'nursing', recordId: savedSession?.id ?? null };
+        if (pendingTimerReset === 'latch') resetLatchTimer(savedDraft);
+        else if (pendingTimerReset === 'expression') resetExprTimer(savedDraft);
         setPendingTimerReset(null);
         resetSessionForm(true);
         setIsLogFormExpanded(false);
@@ -1199,8 +1201,8 @@ export const BreastfeedingView: React.FC = () => {
     storeToggleLatchSide(side, { date: getCurrentDateStr(), time: getCurrentTimeStr() });
   };
 
-  const resetLatchTimer = () => {
-    storeResetLatchTimer();
+  const resetLatchTimer = (end?: DraftEnd) => {
+    storeResetLatchTimer(end);
     setTimerNotice(null);
   };
 
@@ -1273,7 +1275,7 @@ export const BreastfeedingView: React.FC = () => {
             remark: `Latch (${formatSideLabel(side)})`,
           });
         }
-        resetLatchTimer();
+        resetLatchTimer({ status: 'completed', recordTable: 'nursing', recordId: res.session?.id ?? null });
         setTimerNotice(
           timerLatchAlsoLogRoutine
             ? `Saved ${totalMin}m latch session (${formatSideLabel(side)}) & logged to Routine.`
@@ -1292,8 +1294,8 @@ export const BreastfeedingView: React.FC = () => {
     storeToggleExprSide(side, { date: getCurrentDateStr(), time: getCurrentTimeStr() });
   };
 
-  const resetExprTimer = () => {
-    storeResetExprTimer();
+  const resetExprTimer = (end?: DraftEnd) => {
+    storeResetExprTimer(end);
     setExprQuickMl('');
     setTimerNotice(null);
   };
@@ -1380,7 +1382,7 @@ export const BreastfeedingView: React.FC = () => {
             await updateBreastfeedingSession(res.session.id, { stashItemId: stashRes.item.id });
           }
         }
-        resetExprTimer();
+        resetExprTimer({ status: 'completed', recordTable: 'nursing', recordId: res.session?.id ?? null });
         setTimerNotice(
           parsedMl > 0 && exprQuickStorage !== 'fed-fresh'
             ? `Saved a ${totalMin} min ${exprMethod === 'hand' ? 'hand expression' : 'pump'} (${parsedMl} mL) and added it to the ${formatStorageLocationLabel(exprQuickStorage).toLowerCase()} stash.`
@@ -2796,7 +2798,7 @@ export const BreastfeedingView: React.FC = () => {
           <button
             type="button"
             disabled={timerMode === 'latch' ? latchLeftSec + latchRightSec === 0 : exprSec === 0}
-            onClick={timerMode === 'latch' ? resetLatchTimer : resetExprTimer}
+            onClick={() => (timerMode === 'latch' ? resetLatchTimer() : resetExprTimer())}
             className="h-10 px-3.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-stone-700 dark:text-stone-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
           >
             Reset

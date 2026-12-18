@@ -7,6 +7,7 @@ import { CaregiverChips } from '../../common/CaregiverChips';
 import { useRecordEditIntent } from '../../../lib/recordEditIntent';
 import type { SleepRecord } from '../../../types';
 import { readTimers, writeTimer, type RunningSleep, type SleepType } from '../../../lib/sleepTimerStore';
+import { closeTimerDraft, type DraftEnd, type TimerDraft } from '../../../lib/timerDrafts';
 import { requestQuickLog, useQuickLogIntent } from '../../../lib/quickLogIntent';
 import { RoutineLogToggle, ROUTINE_LOG_OPENS } from './RoutineLogToggle';
 import { formatSleepMinutes, getSleepSpans, parseLocal, summariseSleep } from '../../../utils/sleepSummary';
@@ -73,6 +74,8 @@ interface SleepForm {
   remark: string;
   /** True when saving should stop the running timer. */
   fromTimer: boolean;
+  /** Unfinished timer draft this form completes (Activity card "Finish"). */
+  draftKey?: string | null;
   /** Diaper changed with this sleep (saved as its own routine row, linked to the sleep). */
   diaper: LinkedDiaperDraft;
 }
@@ -100,9 +103,11 @@ interface SleepCardProps {
   onActivate?: () => void;
   /** Bumped by the Activity card's "Log a past sleep" button. */
   pastRequest?: number;
+  /** Activity card "Finish" on an unfinished sleep draft: open the form filled from it. */
+  draftRequest?: { draft: TimerDraft; nonce: number } | null;
 }
 
-export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActivate, pastRequest = 0 }) => {
+export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActivate, pastRequest = 0, draftRequest = null }) => {
   const { activeProfile, sleep } = useApp();
   const profileId = activeProfile?.id ?? '';
 
@@ -162,11 +167,24 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
     setError(null);
   };
 
-  const cancelTimer = () => {
+  /** Clears the running timer; `end` says what happens to its draft (default: discarded). */
+  const cancelTimer = (end?: DraftEnd) => {
     if (!profileId) return;
-    writeTimer(profileId, null);
+    writeTimer(profileId, null, end);
     setRunning(null);
     setEditingStart(false);
+  };
+
+  /** "Finish later": stop the timer now and keep the sleep as an unfinished draft. */
+  const finishLater = () => {
+    if (!form || !form.fromTimer) return;
+    const end = parseLocal(form.endDate, form.endTime) ?? Date.now();
+    cancelTimer({
+      status: 'stopped',
+      endedAtMs: end,
+      fields: { type: form.type, place: form.place, caregiver: form.caregiver, remark: form.remark },
+    });
+    setForm(null);
   };
 
   /** Moves the start of the running sleep (timer started late); the clock keeps running. */
@@ -307,7 +325,9 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
       setError(res.error ?? 'Could not save this sleep.');
       return;
     }
-    if (form.fromTimer) cancelTimer();
+    const saved: DraftEnd = { status: 'completed', recordTable: 'sleep', recordId: res.record.id };
+    if (form.fromTimer) cancelTimer(saved);
+    if (form.draftKey) closeTimerDraft(form.draftKey, saved);
     const sleepId = form.editingId ?? (res.record.id > 0 ? res.record.id : null);
     const diaperProblem =
       sleepId !== null
@@ -347,6 +367,33 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
     openPast();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pastRequest]);
+
+  // Activity card "Finish" on an unfinished sleep: the form, filled from the draft.
+  const handledDraft = useRef(draftRequest?.nonce ?? 0);
+  useEffect(() => {
+    if (!draftRequest || draftRequest.nonce === handledDraft.current) return;
+    handledDraft.current = draftRequest.nonce;
+    const { draft } = draftRequest;
+    const f = draft.fields;
+    const start = new Date(draft.startedAtMs);
+    const end = new Date(draft.endedAtMs ?? Date.now());
+    const type = f.type === 'night' || f.type === 'nap' ? f.type : defaultType(start);
+    openForm({
+      editingId: null,
+      startDate: toDateStr(start),
+      startTime: toTimeStr(start),
+      endDate: toDateStr(end),
+      endTime: toTimeStr(end),
+      type,
+      place: typeof f.place === 'string' ? f.place : '',
+      caregiver: typeof f.caregiver === 'string' ? f.caregiver : recent[0]?.record.name ?? '',
+      remark: typeof f.remark === 'string' ? f.remark : '',
+      fromTimer: false,
+      draftKey: draft.key,
+      diaper: emptyLinkedDiaper(),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftRequest]);
 
   // Records card: edit a sleep in this card's form (the edit lock was already passed there).
   useRecordEditIntent('sleep', (record) => {
@@ -425,7 +472,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
           </div>
           <button
             type="button"
-            onClick={cancelTimer}
+            onClick={() => cancelTimer()}
             className="min-h-11 px-3 rounded-2xl text-xs font-bold text-stone-600 dark:text-stone-300 bg-stone-100 dark:bg-stone-800 cursor-pointer"
           >
             Cancel
@@ -524,7 +571,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-lg font-bold text-stone-900 dark:text-white">
-                {form.editingId !== null ? 'Edit sleep' : form.fromTimer ? 'Save sleep' : 'Log a past sleep'}
+                {form.editingId !== null ? 'Edit sleep' : form.fromTimer ? 'Save sleep' : form.draftKey ? 'Finish sleep' : 'Log a past sleep'}
               </h3>
               <button
                 type="button"
@@ -695,6 +742,15 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                 >
                   <Trash2 className="w-4 h-4" />
                   Delete
+                </button>
+              )}
+              {form.fromTimer && form.editingId === null && (
+                <button
+                  type="button"
+                  onClick={finishLater}
+                  className="min-h-11 px-3 rounded-2xl text-sm font-bold cursor-pointer bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200"
+                >
+                  Finish later
                 </button>
               )}
               <button

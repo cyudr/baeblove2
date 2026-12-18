@@ -1,5 +1,6 @@
 import { APP_CONFIG } from '../appConfig';
 import { announceStorageChange, sharedSlotChanged } from './sharedState';
+import { timerDraftEnded, timerDraftProgress, type DraftEnd } from './timerDrafts';
 
 /**
  * Running bath and activity timers per profile (Routine Activity card), kept in localStorage so they
@@ -48,9 +49,23 @@ function store(profileId: string, kind: TimedActivityKind, value: RunningActivit
   }
 }
 
-export function writeActivityTimer(profileId: string, kind: TimedActivityKind, value: RunningActivity | null) {
+/** Starts, changes or clears a timer on this device, and keeps its draft record (timerDrafts.ts). */
+export function writeActivityTimer(
+  profileId: string,
+  kind: TimedActivityKind,
+  value: RunningActivity | null,
+  end: DraftEnd = { status: 'discarded' }
+) {
+  const before = readActivityTimer(profileId, kind);
   store(profileId, kind, value);
   sharedSlotChanged(activitySlotId(profileId, kind));
+  if (value) {
+    if (!before || before.startMs !== value.startMs || before.activity !== value.activity) {
+      timerDraftProgress(kind, profileId, { startedAtMs: value.startMs, state: value, fields: { activity: value.activity } });
+    }
+  } else if (before) {
+    timerDraftEnded(kind, profileId, end);
+  }
 }
 
 /** Takes over the timer another device started, changed or stopped. */
