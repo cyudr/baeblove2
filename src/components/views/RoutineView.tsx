@@ -42,7 +42,9 @@ import { DiaperLoadControl } from '../common/DiaperLoadControl';
 import { FeedingMethodChips } from '../common/FeedingMethodSelect';
 import { TimeShortcuts } from '../common/TimeShortcuts';
 import { CaregiverChips } from '../common/CaregiverChips';
-import { SliderNumberField, feedAmountRange } from '../common/SliderNumberField';
+import { SliderNumberField, feedAmountRange, feedDurationRange } from '../common/SliderNumberField';
+import { FeedTimerControls, useFeedTimer } from './routine/FeedTimer';
+import { feedQuickAmounts } from '../../utils/feedQuickAmounts';
 import { ActivityCard } from './routine/ActivityCard';
 import { MealsCard } from './routine/MealsCard';
 import { MedicineCard } from './routine/MedicineCard';
@@ -173,6 +175,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const [stashItemId, setStashItemId] = useState<string>('');
   const [formulaMl, setFormulaMl] = useState<string>('');
   const [feedDurationMin, setFeedDurationMin] = useState<string>('');
+  // Feed stopwatch in the feed form; it fills the duration (minutes) while it runs.
+  const feedTimer = useFeedTimer(feedDurationMin, setFeedDurationMin);
   const [feedingMethod, setFeedingMethod] = useState<string>('');
   const [methodTouched, setMethodTouched] = useState<boolean>(false);
   const [diaper, setDiaper] = useState<string>('');
@@ -289,6 +293,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setFormulaMl(
       initialEditRecord.formula_mL !== null ? String(initialEditRecord.formula_mL) : ''
     );
+    feedTimer.takeOver();
     setFeedDurationMin(
       initialEditRecord.feed_duration_min !== null
         ? String(initialEditRecord.feed_duration_min)
@@ -327,6 +332,15 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     const last = profileRoutineRecords.find((r) => (r.emb_mL ?? 0) > 0 || (r.formula_mL ?? 0) > 0);
     return last ? { ebm: last.emb_mL || null, formula: last.formula_mL || null } : { ebm: null, formula: null };
   }, [profileRoutineRecords]);
+
+  // Quick amount chips: the EBM and formula amounts this child is fed most often.
+  const quickFeedMl = useMemo(
+    () => ({
+      ebm: feedQuickAmounts(profileRoutineRecords.map((r) => r.emb_mL)),
+      formula: feedQuickAmounts(profileRoutineRecords.map((r) => r.formula_mL)),
+    }),
+    [profileRoutineRecords],
+  );
 
   const profileGrowthRecords = useMemo(() => {
     if (!activeProfile) return growthRecords;
@@ -677,6 +691,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setEbmMl('');
     setFormulaMl('');
     setFeedDurationMin('');
+    feedTimer.reset();
     setFeedingMethod('');
     setMethodTouched(false);
     setDiaper('');
@@ -706,6 +721,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         ? String(latestRoutineRecord.formula_mL)
         : ''
     );
+    feedTimer.takeOver();
     setFeedDurationMin(
       latestRoutineRecord.feed_duration_min !== null
         ? String(latestRoutineRecord.feed_duration_min)
@@ -743,6 +759,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setRoutineTime(row.time ? row.time.slice(0, 5) : getCurrentTimeStr());
     setEbmMl(row.emb_mL !== null ? String(row.emb_mL) : '');
     setFormulaMl(row.formula_mL !== null ? String(row.formula_mL) : '');
+    feedTimer.takeOver();
     setFeedDurationMin(
       row.feed_duration_min !== null ? String(row.feed_duration_min) : ''
     );
@@ -963,6 +980,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setEbmMl('');
     setFormulaMl('');
     setFeedDurationMin('');
+    feedTimer.reset();
     setFeedingMethod('');
     setMethodTouched(false);
     setStashItemId('');
@@ -1595,6 +1613,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     labelClassName={f.text}
                     accentClassName={f.accent}
                     emptyIsZero
+                    suggestions={quickFeedMl[f.key]}
                   />
                 ))}
                 {editingRoutineId === null && feedableStash.length > 0 && (
@@ -1655,20 +1674,18 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     </span>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
-                    Duration (min)
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min="0"
-                      step="1"
-                      value={feedDurationMin}
-                      onChange={(e) => setFeedDurationMin(e.target.value)}
-                      placeholder="—"
-                      className="mt-1 w-full min-w-0 px-3 h-10 text-sm font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
-                    />
-                  </label>
+                <SliderNumberField
+                  label="Duration"
+                  unit="min"
+                  value={feedDurationMin}
+                  onChange={setFeedDurationMin}
+                  onUserChange={feedTimer.takeOver}
+                  range={feedDurationRange()}
+                  emptyIsZero
+                >
+                  <FeedTimerControls timer={feedTimer} onReset={() => setFeedDurationMin('')} />
+                </SliderNumberField>
+                <div>
                   <div className="min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
                     Method
                     <div className="mt-1">

@@ -543,6 +543,28 @@ export const APP_CONFIG = {
       upperMaxMl: 400,
     },
 
+    /**
+     * Quick amount chips under EBM and Formula in the feed form. The chips are the amounts
+     * logged most often in the last `lookbackFeeds` feeds that used that milk (rounded to
+     * `roundToMl`), shown smallest first. Fewer than `count` → filled from `defaultsMl`.
+     * Tapping a chip sets the amount; the slider, −/+ and keyboard still override it.
+     */
+    quickAmounts: {
+      count: 5,
+      lookbackFeeds: 40,
+      roundToMl: 5,
+      defaultsMl: [30, 60, 90, 120, 150],
+    },
+
+    /**
+     * Feed duration in the feed form: slider range (minutes) and the built-in timer.
+     * The slider grows to fit a longer typed or timed duration.
+     */
+    durationSlider: {
+      maxMin: 60,
+      stepMin: 1,
+    },
+
     /** Next-feed timing recommendation & rhythm-blending model parameters. */
     nextFeedPrediction: {
       /** Upper bound for valid inter-feed rhythm intervals (10 hours). */
