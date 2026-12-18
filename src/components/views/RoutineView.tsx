@@ -996,15 +996,14 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const sheetMilkOn = logSheetMode === 'feed' || logSheetMode === 'both';
   const sheetDiaperOn = logSheetMode === 'diaper' || logSheetMode === 'both';
   const sheetFeedOn = sheetMilkOn || mealOn;
-  // Medicine with the feed: course doses due with it (ticked on new feeds) and any added medicine.
-  // When editing a feed, the doses already saved with it are listed and their courses left out.
+  // Medicine with the feed: course doses due with it (never pre-ticked) and any added medicine.
+  // When editing a feed, the doses already saved with it can be changed or deleted, and their courses are left out.
   const feedDoseLinks = useFeedDoseLinks();
   const editingFeedDoses = useMemo(
     () => (editingRoutineId !== null ? feedDoseLinks.byFeed.get(`routine:${editingRoutineId}`) ?? [] : []),
     [editingRoutineId, feedDoseLinks]
   );
   const feedCourses = useFeedCourseDoses(routineDate, routineTime, logSheetMode !== null && sheetFeedOn, {
-    autoTick: editingRoutineId === null,
     alreadyLinked: editingFeedDoses,
   });
   const sheetKinds: DataKind[] = [

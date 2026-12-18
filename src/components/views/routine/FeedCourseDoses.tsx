@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Pill, Plus, X } from 'lucide-react';
+import { Pill, Plus, Trash2, X } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import type { HealthRecord, MedicineCourse } from '../../../types';
 import { DoseUnitPicker } from '../../common/DoseUnitPicker';
 import { SliderNumberField } from '../../common/SliderNumberField';
 import { doseSliderFor, formatDoseUnit } from '../../../lib/doseUnits';
+import { confirmDelete } from '../../../lib/deleteConfirm';
 import { getRoutineRecordDate, normalizeRoutineTimeHHMM } from '../../../utils/careInterpreter';
 import { doseFromCourse, sameMedicine } from '../../../lib/medicineCourses';
 import { dosesByFeed, feedKey, linkDosesToFeeds, type FeedRef, type FeedSlot } from '../../../lib/feedDoseLinks';
@@ -44,6 +45,21 @@ export interface FeedExtraDose {
   interval: string;
 }
 
+/** Changes typed for a dose already saved with the feed being edited (saved with the feed). */
+export interface LinkedDoseDraft {
+  medicine: string;
+  dose: string;
+  unit: string;
+  time: string;
+}
+
+const draftOf = (d: HealthRecord): LinkedDoseDraft => ({
+  medicine: d.medicine ?? '',
+  dose: d.dose !== null && d.dose !== undefined ? String(d.dose) : '',
+  unit: d.dose_unit ?? APP_CONFIG.medicine.doseUnits[0],
+  time: (d.time ?? '').slice(0, 5),
+});
+
 const isFeedRoutineRow = (r: { emb_mL: number | null; formula_mL: number | null; feed_duration_min: number | null }) =>
   (r.emb_mL ?? 0) > 0 || (r.formula_mL ?? 0) > 0 || (r.feed_duration_min ?? 0) > 0;
 
@@ -72,9 +88,11 @@ let extraSeq = 0;
 
 /**
  * The medicine part of the feed form. Courses tied to feeds that still have doses left on the
- * feed's day are listed; a due dose starts ticked when `autoTick` (new feeds). Other medicines can
- * be added by hand. Saving the feed logs the ticked and added doses to `health`, linked to the feed.
- * `alreadyLinked` = doses saved with the feed being edited (their courses are left out).
+ * feed's day are listed; nothing starts ticked (owner, Dec 18 2026: the caregiver ticks what was
+ * given), so `autoTick` is off unless asked for. Other medicines can be added by hand. Saving the
+ * feed logs the ticked and added doses to `health`, linked to the feed.
+ * `alreadyLinked` = doses saved with the feed being edited (their courses are left out); they can be
+ * changed in the form (saved with the feed) or deleted.
  */
 export function useFeedCourseDoses(
   date: string,
@@ -85,7 +103,8 @@ export function useFeedCourseDoses(
   const { activeMedicineCourses, health } = useApp();
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [extras, setExtras] = useState<FeedExtraDose[]>([]);
-  const autoTick = opts.autoTick ?? true;
+  const [linkedEdits, setLinkedEdits] = useState<Record<number, LinkedDoseDraft>>({});
+  const autoTick = opts.autoTick ?? false;
   const alreadyLinked = opts.alreadyLinked;
 
   const items = useMemo<FeedCourseItem[]>(() => {
@@ -138,10 +157,30 @@ export function useFeedCourseDoses(
   const reset = () => {
     setOverrides({});
     setExtras([]);
+    setLinkedEdits({});
   };
 
-  /** True when the form has an added medicine without a name (asked before the feed is saved). */
-  const hasUnnamedExtra = extras.some((x) => !x.medicine.trim() && x.dose.trim() !== '');
+  /** The form values for a dose already saved with the feed (typed changes, else the saved ones). */
+  const linkedDraft = (d: HealthRecord): LinkedDoseDraft => linkedEdits[d.id] ?? draftOf(d);
+  const updateLinked = (d: HealthRecord, patch: Partial<LinkedDoseDraft>) =>
+    setLinkedEdits((prev) => ({ ...prev, [d.id]: { ...(prev[d.id] ?? draftOf(d)), ...patch } }));
+  /** Deletes a dose saved with the feed, after the shared confirmation. Returns an error text or null. */
+  const removeLinked = async (d: HealthRecord): Promise<string | null> => {
+    if (!(await confirmDelete('medicine dose', doseLine(d)))) return null;
+    const res = await health.remove(d.id);
+    if (res.error) return res.error;
+    setLinkedEdits((prev) => {
+      const next = { ...prev };
+      delete next[d.id];
+      return next;
+    });
+    return null;
+  };
+
+  /** True when the form has a medicine without a name (asked before the feed is saved). */
+  const hasUnnamedExtra =
+    extras.some((x) => !x.medicine.trim() && x.dose.trim() !== '') ||
+    (alreadyLinked ?? []).some((d) => linkedEdits[d.id] && !linkedEdits[d.id].medicine.trim());
   /** Doses that will be saved with the feed (ticked courses and named added medicines). */
   const pendingCount = (enabled ? items.filter((it) => it.checked).length : 0) + extras.filter((x) => x.medicine.trim()).length;
 
@@ -179,6 +218,34 @@ export function useFeedCourseDoses(
         else setOverrides((prev) => ({ ...prev, [c.id]: false }));
       }
     }
+    for (const d of alreadyLinked ?? []) {
+      const draft = linkedEdits[d.id];
+      if (!draft) continue;
+      const before = draftOf(d);
+      const name = draft.medicine.trim();
+      if (!name) continue;
+      const dose = draft.dose.trim() !== '' && Number.isFinite(Number(draft.dose)) ? Number(draft.dose) : null;
+      const time = normalizeRoutineTimeHHMM(draft.time) || before.time;
+      const changed =
+        name !== before.medicine.trim() ||
+        draft.dose.trim() !== before.dose ||
+        (dose !== null && draft.unit.trim() !== before.unit) ||
+        time !== before.time;
+      if (!changed) continue;
+      const res = await health.edit(d.id, {
+        medicine: name,
+        dose,
+        dose_unit: dose !== null ? draft.unit.trim() || null : null,
+        ...(time ? { time } : {}),
+      });
+      if (!res.record) failed.push(`${name} (${res.error ?? 'not saved'})`);
+      else
+        setLinkedEdits((prev) => {
+          const next = { ...prev };
+          delete next[d.id];
+          return next;
+        });
+    }
     for (const x of extras) {
       const name = x.medicine.trim();
       if (!name) continue;
@@ -213,6 +280,9 @@ export function useFeedCourseDoses(
     updateExtra,
     removeExtra,
     knownMedicines,
+    linkedDraft,
+    updateLinked,
+    removeLinked,
     hasUnnamedExtra,
     pendingCount,
   };
@@ -270,6 +340,7 @@ export const FeedCourseDoses: React.FC<{
     else groups.push({ label, items: [it] });
   }
   const { activeMedicineCourses } = useApp();
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const addButton = (
     <button
       type="button"
@@ -291,21 +362,60 @@ export const FeedCourseDoses: React.FC<{
         Medicine with this feed
       </div>
       {alreadyLinked.length > 0 && (
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <div className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">Already logged with this feed</div>
-          <ul className="space-y-1">
-            {alreadyLinked.map((d) => (
-              <li
+          {alreadyLinked.map((d) => {
+            const draft = state.linkedDraft(d);
+            return (
+              <div
                 key={d.id}
-                className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-sm"
+                className="space-y-2 p-2.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700"
               >
-                <span className="font-semibold text-stone-900 dark:text-white break-words min-w-0">{doseLine(d)}</span>
-                <span className="font-mono text-xs text-stone-500 dark:text-stone-400 shrink-0">{(d.time ?? '').slice(0, 5)}</span>
-              </li>
-            ))}
-          </ul>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={draft.medicine}
+                    onChange={(e) => state.updateLinked(d, { medicine: e.target.value })}
+                    placeholder="Medicine name on the label"
+                    aria-label="Medicine name"
+                    className={inputClass}
+                  />
+                  <input
+                    type="time"
+                    value={draft.time}
+                    onChange={(e) => state.updateLinked(d, { time: e.target.value })}
+                    aria-label="Time the dose was given"
+                    className={`${inputClass.replace('w-full ', '')} w-28 shrink-0 font-mono`}
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const problem = await state.removeLinked(d);
+                      setRemoveError(problem ? `Could not delete this dose: ${problem}` : null);
+                    }}
+                    className="min-w-11 min-h-11 shrink-0 inline-flex items-center justify-center rounded-lg text-stone-400 hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer"
+                    aria-label="Delete this dose"
+                    title="Delete this dose"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+                <DoseUnitPicker value={draft.unit} onChange={(unit) => state.updateLinked(d, { unit })} />
+                <SliderNumberField
+                  label="Dose given"
+                  unit={draft.unit}
+                  value={draft.dose}
+                  onChange={(v) => state.updateLinked(d, { dose: v })}
+                  range={doseSliderFor(draft.unit)}
+                  labelClassName="text-stone-600 dark:text-stone-300"
+                  accentClassName="accent-rose-700"
+                />
+              </div>
+            );
+          })}
+          {removeError && <p className="text-[0.6875rem] font-semibold text-rose-700 dark:text-rose-300">{removeError}</p>}
           <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-            To change or delete one of these, tap it in Records.
+            Changes to these doses are saved when you save the feed.
           </p>
         </div>
       )}
