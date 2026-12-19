@@ -1,7 +1,7 @@
 # BaeLove — Data model and datapoint audit
 
-> **Status:** living document · **Audited against code:** 2026-12-14 (`main` @ `9b4db16`)
-> **Companion docs:** [`architecture.md`](architecture.md) §8.2 (persistence patterns), [`supabase/schema.sql`](supabase/schema.sql) (DDL, source of truth).
+> **Status:** living document · **Audited against code:** 2026-12-14 (`main` @ `9b4db16`); tables in §1–§2 re-checked against `supabase/schema.sql` and the storage code on 2026-12-19 (`main` @ `0591f88`): every column the app writes is created by `schema.sql`.
+> **Companion docs:** [`architecture.md`](architecture.md) §8.2 (persistence patterns); [`design.md`](design.md) (screens that log each field); [`supabase/schema.sql`](supabase/schema.sql) (DDL, source of truth) and [`supabase/README.md`](supabase/README.md) (how to apply it); [`INSTALL-AND-USE.md`](INSTALL-AND-USE.md) (setup and user guide).
 >
 > **Rules for editors (AI Studio, Claude, humans):**
 > 1. When you add, rename or move a logged field, update the matching table in §2–§4 in the same commit.
@@ -15,11 +15,15 @@
 | Tier | What | Shared across devices? | Code |
 | :--- | :--- | :--- | :--- |
 | **Supabase, relational tables** | `growth`, `routine`, `nursing`, `notes`, `songs`, `alarms`, `"appConfig"` | Yes (Realtime) | `src/lib/careTablesStorage.ts` |
-| **Supabase, newer relational tables (Dec 2026)** | `sleep`, `activities`, `health`, `meals`, `immunisations` (created by the owner with the setup SQL; the app shows a notice until they exist) | Yes (Realtime) | `src/lib/extraCareTables.ts`, `src/hooks/useCareTable.ts` |
-| **Supabase, `entries` envelope table** | Profiles, checkups, fetal scans, milestones, kick sessions, wishes, milk stash, legacy nursing sessions, app settings, all as JSON in `entries.payload` | Yes (Realtime) | `src/lib/entriesStorage.ts` |
-| **Browser `localStorage` + cookies** | Device preferences, caches of DB settings, local alarm schedule, Apple Shortcut config, site-unlock cookie | No (one browser) | `src/context/AppContext.tsx`, `src/utils/alarmTrigger.ts`, `src/utils/authConfig.ts` |
+| **Supabase, newer care tables (Dec 2026)** | `sleep`, `activities`, `health`, `meals`, `immunisations` (the app shows a notice until a table exists) | Yes (Realtime) | `src/lib/extraCareTables.ts`, `src/hooks/useCareTable.ts` |
+| **Supabase, shared device state (Dec 2026)** | `active_timers` (running timers), `timer_drafts` (one draft per timer run), `bottle_plans`, `ai_messages` | Yes (Realtime) | `src/lib/sharedState.ts`, `src/hooks/useSharedStateSync.ts`, `src/lib/timerDrafts.ts`, `src/lib/aiMessages.ts` |
+| **Supabase, server-only** | `push_subscriptions` (devices for web push); private schema `backup.row_history` (recycle bin) | No browser access | `api/push-*.ts`; triggers in `schema.sql` |
+| **Supabase Storage (private buckets)** | `photos` (Journal photos), `backups` (weekly automatic backups) | Through the server only | `api/photos.ts`, `api/_backup.ts` |
+| **Supabase Auth** | Email accounts (made by the owner) and the shared "family" user (made by the server) | Yes | `src/lib/authSession.ts`, `api/_familySession.ts` |
+| **Supabase, `entries` envelope table** | Profiles, checkups, fetal scans, milestones, kick sessions, wishes, milk stash, legacy nursing sessions, medicine courses, app settings, all as JSON in `entries.payload` | Yes (Realtime) | `src/lib/entriesStorage.ts` |
+| **Browser `localStorage` + cookies** | Device preferences, caches of DB settings, running timers (mirrored to `active_timers`), offline queue, local alarm schedule, Apple Shortcut config, site token and database session | No (one browser) | `src/context/AppContext.tsx`, `src/lib/*TimerStore.ts`, `src/lib/offlineQueue.ts`, `src/utils/alarmTrigger.ts`, `src/utils/authConfig.ts` |
 | **Browser `sessionStorage`** | Active tab and Settings page across auto-refresh | No (one tab) | `src/App.tsx` |
-| **Memory only (lost on refresh)** | Running timers (kick counter, sleep timer; the Nursing timer is in `localStorage`), Ask Gemini chat (now also saved to `ai_messages`) | No | `BreastfeedingView`, `FetalHubView`, `AppContext`, `AskGeminiModal` |
+| **Memory only (lost on refresh)** | Kick counter while counting, song sleep timer | No | `FetalHubView`, `AppContext` |
 
 Every relational table has `id bigint identity`, `created_at timestamptz default now()`, `name` (= **caregiver who logged it**, not a person's name), `remark` (free text) and `profile_id bigint` (the numeric `entries.id` of the profile row; see §6.1).
 
@@ -29,7 +33,7 @@ Every relational table has `id bigint identity`, `created_at timestamptz default
 
 Type = Postgres type in `schema.sql`. "App field" = TypeScript field in `src/types/index.ts`.
 
-### 2.1 `growth` — daily weight, length, temperature (Growth tab, Log measurement, Mass Import)
+### 2.1 `growth` — daily weight, length, temperature (Growth tab, Log measurement, Import many logs)
 
 | Column | Type | App field | Logged datapoint |
 | :--- | :--- | :--- | :--- |
@@ -44,7 +48,7 @@ Type = Postgres type in `schema.sql`. "App field" = TypeScript field in `src/typ
 
 Reads also accept legacy spellings `weight_kg`/`weight`, `length_cm`/`length`, `temp_c`/`temp`.
 
-### 2.2 `routine` — feeds and diapers (Routine tab, Nursing latch "also log feed" and stash use, Mass Import)
+### 2.2 `routine` — feeds and diapers (Routine tab, Nursing latch "also log feed" and stash use, Import many logs)
 
 | Column | Type | App field | Logged datapoint |
 | :--- | :--- | :--- | :--- |
@@ -272,7 +276,7 @@ Stages tab writes (`completed_milestone`, `love_note`, `kick_session`) wait for 
 
 ## 5. Proposal: database home for browser-only data
 
-**Proposal only, not in `schema.sql`.** Types follow the existing schema's conventions. Each row links to the profile the same way as the other care tables (`profile_id bigint`) unless noted.
+**Proposal only, not in `schema.sql`**, except where marked *Done*. *Done since (Dec 2026):* running timers and the Ask Gemini chat have database homes (`active_timers`, `ai_messages`, see §2.10, with columns that differ from the sketch below), and the site-unlock cookie is backed by a server-checked token and a database session (see §4). Types follow the existing schema's conventions. Each row links to the profile the same way as the other care tables (`profile_id bigint`) unless noted.
 
 | Local datapoint | Proposed table | Column | Type | Recommendation |
 | :--- | :--- | :--- | :--- | :--- |
@@ -392,7 +396,9 @@ Quoted camelCase and spaces (`"diaper load"`, `"emb_mL"`, `"profile name"`, `"se
 
 ### 6.9 Security (links to ADR-008)
 
-Add `household_id uuid` to every table (and the new ones above) and switch RLS from `using (true)` to `household_id = (auth.jwt() ->> 'household_id')::uuid`. The proposals above should include the column from the start so the later security change does not need another migration.
+*Done (Dec 2026):* the tables are closed to the public key; `sync_app_table_access()` in `schema.sql` gives them to signed-in sessions only (email sign-in, or the shared family session after the site password; see `supabase/README.md`).
+
+*Still a proposal:* every signed-in session sees every row. For more than one household, add `household_id uuid` to every table (and the new ones above) and switch RLS from `using (true)` to `household_id = (auth.jwt() ->> 'household_id')::uuid`. The proposals above should include the column from the start so the later security change does not need another migration.
 
 ### 6.10 Layering (owner's rule: config in `appConfig.ts`, connections in one place)
 
@@ -402,8 +408,8 @@ Add `household_id uuid` to every table (and the new ones above) and switch RLS f
 
 ### 6.11 Suggested order
 
-1. §6.6 indexes and §6.4 `jsonb` + `entry_type` (no app change needed).
-2. §5 `active_timers` and `alarms.next_trigger_at` (user-visible benefit).
+1. §6.4 `jsonb` + `entry_type` (no app change needed). §6.6 indexes: done.
+2. §5 `alarms.next_trigger_at` (user-visible benefit). `active_timers`: done.
 3. §6.1 `profiles` + §6.2/§6.3 settings tables.
 4. §6.4 stash / checkups / milestones tables.
 5. §6.5, §6.7, §6.8 clean-ups; §6.9 with Supabase Auth.
