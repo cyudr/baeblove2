@@ -168,4 +168,3 @@ export const LinkedDiaperFields: React.FC<LinkedDiaperFieldsProps> = ({ draft, o
   );
 };
 
-export const linkedDiaperIsSet = hasDiaper;

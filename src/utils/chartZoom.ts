@@ -242,18 +242,6 @@ export function buildNiceTicksWithStep(
   };
 }
 
-/**
- * Generates clean, evenly spaced axis ticks strictly inside [min, max].
- */
-export function buildNiceTicks(
-  min: number,
-  max: number,
-  candidateSteps: number[],
-  maxTicks = 8
-): number[] {
-  return buildNiceTicksWithStep(min, max, candidateSteps, maxTicks).ticks;
-}
-
 export function formatCompactNumber(val: number, maxDecimals = 1): string {
   const fixed = val.toFixed(maxDecimals);
   return fixed.replace(/\.0+$/, '').replace(/(\.\d*[1-9])0+$/, '$1');

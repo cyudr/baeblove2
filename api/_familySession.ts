@@ -92,11 +92,6 @@ async function prepareUser(s: Settings): Promise<string | null> {
   return 'The family sign-in could not be created.';
 }
 
-export function familySessionAvailable(): boolean {
-  const s = settings();
-  return Boolean(s.url && s.serviceKey && s.publicKey && s.email);
-}
-
 export async function getFamilySession(): Promise<FamilySessionResult> {
   const s = settings();
   if (!s.url || !s.publicKey) return { ok: false, reason: 'The database address or public key is not set.' };

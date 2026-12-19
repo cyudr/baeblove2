@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import * as XLSX from 'xlsx';
 import type { ChildProfile } from '../types';
-import { getAllProfileNumericIds, getProfileNumericId } from '../lib/entriesStorage';
+import { getAllProfileNumericIds } from '../lib/entriesStorage';
 
 /**
  * Reads the files the app exports (backup .zip of spreadsheets, backup .json, single
@@ -1199,6 +1199,3 @@ export function formatValue(def: ImportTableDef, field: string, value: unknown):
   if (typeof v === 'object') return JSON.stringify(v);
   return String(v);
 }
-
-/** Numeric id the bigint `profile_id` columns use for a profile. */
-export const numericProfileIdFor = (profileId: string) => String(getProfileNumericId(profileId));
