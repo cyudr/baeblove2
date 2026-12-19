@@ -11,6 +11,8 @@ export type SleepType = 'nap' | 'night';
 export interface RunningSleep {
   startMs: number;
   type: SleepType;
+  /** Where baby is sleeping, picked on the Sleep sub tab while the timer runs (owner ask Dec 19 2026). */
+  place?: string;
 }
 
 export function readTimers(): Record<string, RunningSleep> {
@@ -51,8 +53,10 @@ export function writeTimer(profileId: string, value: RunningSleep | null, end: D
   // Same-page listeners (the floating Asleep pill, the Activity card) update at once.
   announceStorageChange(APP_CONFIG.sleep.timerStorageKey);
   if (value) {
-    if (!before || before.startMs !== value.startMs || before.type !== value.type) {
-      timerDraftProgress('sleep', profileId, { startedAtMs: value.startMs, state: value, fields: { type: value.type } });
+    if (!before || before.startMs !== value.startMs || before.type !== value.type || before.place !== value.place) {
+      const fields: Record<string, string> = { type: value.type };
+      if (value.place !== undefined) fields.place = value.place;
+      timerDraftProgress('sleep', profileId, { startedAtMs: value.startMs, state: value, fields });
     }
   } else if (before) {
     timerDraftEnded('sleep', profileId, end);
