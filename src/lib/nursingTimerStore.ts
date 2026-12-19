@@ -311,12 +311,6 @@ export function adoptRemoteNursingPart(form: NursingTimerForm, raw: Record<strin
 const pick = (raw: Record<string, unknown>, keys: string[]) =>
   Object.fromEntries(keys.filter((k) => k in raw).map((k) => [k, raw[k]]));
 
-/** True when no clock has counted anything and nothing runs: there is nothing to share. */
-export function isNursingTimerIdle(s: NursingTimerState = state): boolean {
-  const clocks = [s.latchLeft, s.latchRight, s.exprLeft, s.exprRight, s.exprTotal];
-  return s.power === null && clocks.every((c) => c.accumMs === 0 && c.runningSince === null);
-}
-
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
     if (e.key !== APP_CONFIG.breastfeeding.timerStorageKey) return;
@@ -357,15 +351,6 @@ const start = (clock: TimerClock, now: number): TimerClock =>
 
 const pause = (clock: TimerClock, now: number): TimerClock =>
   clock.runningSince === null ? clock : { accumMs: clockMs(clock, now), runningSince: null };
-
-export function isAnyNursingTimerRunning(s: NursingTimerState = state): boolean {
-  return (
-    isClockRunning(s.latchLeft) ||
-    isClockRunning(s.latchRight) ||
-    isClockRunning(s.exprTotal) ||
-    s.power !== null
-  );
-}
 
 /** Latch: one side at a time. Tapping the running side pauses it; tapping the other side switches. */
 export function toggleLatchSide(side: 'left' | 'right', startedAt: TimerStart) {
