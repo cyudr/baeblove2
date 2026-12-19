@@ -351,7 +351,7 @@ create table if not exists public.active_timers (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   profile_id bigint,
-  timer_type varchar,     -- sleep / bath / activity / nursing
+  timer_type varchar,     -- sleep / bath / activity / feed / latch / pump (nursing: older combined row)
   started_at timestamptz, -- when the timer first started
   state jsonb,            -- the timer's clocks, exactly as the app keeps them
   name varchar,           -- caregiver who started it

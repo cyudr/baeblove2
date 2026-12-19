@@ -207,8 +207,14 @@ function persist() {
   }
 }
 
-/** Name of the nursing timers in sharedState.ts (one set for the family, not per profile). */
-export const NURSING_SLOT_ID = 'nursing';
+/**
+ * The latch and the pump timers in sharedState.ts: one `active_timers` row each (timer_type
+ * 'latch' / 'pump', no profile: they belong to the family), so a change to one on a phone never
+ * overwrites the other. Until Dec 2026 both shared one row (timer_type 'nursing'), which is no
+ * longer read.
+ */
+export type NursingTimerForm = 'latch' | 'pump';
+export const nursingSlotId = (form: NursingTimerForm) => `nursing:${form}`;
 
 /** Draft record per timer run (timerDrafts.ts): the latch and the pump timers each have their own. */
 interface DraftPart {
@@ -275,26 +281,40 @@ function commit(next: NursingTimerState, ends: Partial<Record<DraftForm, DraftEn
   state = next;
   persist();
   listeners.forEach((l) => l());
-  sharedSlotChanged(NURSING_SLOT_ID);
+  DRAFT_PARTS.forEach((p) => {
+    if (JSON.stringify(p.part(prev)) !== JSON.stringify(p.part(next))) sharedSlotChanged(nursingSlotId(p.form as NursingTimerForm));
+  });
   trackDrafts(prev, next, ends);
 }
 
-/** True when no clock has counted anything and nothing runs: there is nothing to share. */
-export function isNursingTimerIdle(s: NursingTimerState = state): boolean {
-  const clocks = [s.latchLeft, s.latchRight, s.exprLeft, s.exprRight, s.exprTotal];
-  return s.power === null && clocks.every((c) => c.accumMs === 0 && c.runningSince === null);
+/** One timer's own fields (latch or pump), or null while that timer is not in use. */
+export function getNursingTimerPart(form: NursingTimerForm, s: NursingTimerState = state): Record<string, unknown> | null {
+  const p = DRAFT_PARTS.find((x) => x.form === form);
+  return p && p.active(s) ? p.part(s) : null;
 }
 
-/** Takes over the timers as another device left them (null: saved or reset there). */
-export function adoptRemoteNursingState(raw: unknown) {
+/** Takes over one timer (latch or pump) as another device left it (null: saved or reset there); the other stays as it is. */
+export function adoptRemoteNursingPart(form: NursingTimerForm, raw: Record<string, unknown> | null) {
+  const p = DRAFT_PARTS.find((x) => x.form === form);
+  if (!p) return;
+  const idle = p.part(emptyState());
+  const merged = { ...state, ...idle, ...(raw ? pick(raw, Object.keys(idle)) : {}) };
   try {
-    if (raw === null) window.localStorage.removeItem(APP_CONFIG.breastfeeding.timerStorageKey);
-    else window.localStorage.setItem(APP_CONFIG.breastfeeding.timerStorageKey, JSON.stringify(raw));
+    window.localStorage.setItem(APP_CONFIG.breastfeeding.timerStorageKey, JSON.stringify(merged));
   } catch {
     return;
   }
   state = load();
   listeners.forEach((l) => l());
+}
+
+const pick = (raw: Record<string, unknown>, keys: string[]) =>
+  Object.fromEntries(keys.filter((k) => k in raw).map((k) => [k, raw[k]]));
+
+/** True when no clock has counted anything and nothing runs: there is nothing to share. */
+export function isNursingTimerIdle(s: NursingTimerState = state): boolean {
+  const clocks = [s.latchLeft, s.latchRight, s.exprLeft, s.exprRight, s.exprTotal];
+  return s.power === null && clocks.every((c) => c.accumMs === 0 && c.runningSince === null);
 }
 
 if (typeof window !== 'undefined') {

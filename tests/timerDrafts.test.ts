@@ -168,4 +168,36 @@ describe('timer drafts', () => {
     expect(byForm('latch', null)).toMatchObject({ status: 'completed', recordId: 'n1' });
     expect(byForm('feed', 101)).toMatchObject({ status: 'running', durationSec: 60 });
   });
+
+  it('shares the latch and pump timers as separate rows: one never overwrites the other', async () => {
+    const nursing = await import('../src/lib/nursingTimerStore');
+    nursing.resetLatchTimer();
+    nursing.resetExprTimer();
+    memory.delete('bae_shared_sync_v1');
+    nursing.toggleLatchSide('left', { date: '2026-12-19', time: '10:00' });
+    const changed = () => Object.keys(JSON.parse(memory.get('bae_shared_sync_v1') ?? '{}')).sort();
+    expect(changed()).toEqual(['nursing:latch']);
+    expect(nursing.getNursingTimerPart('pump')).toBeNull();
+
+    // Another phone starts the pump: the latch running here is kept.
+    const latchBefore = nursing.getNursingTimerPart('latch');
+    const remotePump = {
+      exprLeft: { accumMs: 0, runningSince: 5_000 },
+      exprRight: { accumMs: 0, runningSince: 5_000 },
+      exprTotal: { accumMs: 0, runningSince: 5_000 },
+      exprStartedAt: { date: '2026-12-19', time: '10:01' },
+      power: null,
+      exprWasPower: false,
+      // A stray latch field in the row is ignored.
+      latchLeft: { accumMs: 0, runningSince: null },
+    };
+    nursing.adoptRemoteNursingPart('pump', remotePump);
+    expect(nursing.getNursingTimerPart('latch')).toEqual(latchBefore);
+    expect(nursing.getNursingTimerPart('pump')).toMatchObject({ exprStartedAt: { date: '2026-12-19', time: '10:01' } });
+
+    // The other phone saves its pump: only the pump clears here.
+    nursing.adoptRemoteNursingPart('pump', null);
+    expect(nursing.getNursingTimerPart('pump')).toBeNull();
+    expect(nursing.getNursingTimerPart('latch')).toEqual(latchBefore);
+  });
 });

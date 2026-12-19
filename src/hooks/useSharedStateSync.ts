@@ -14,11 +14,10 @@ import {
 import { adoptRemoteFeedTimer, feedSlotId, parseFeedTimer, readFeedTimer, type FeedTimerState } from '../lib/feedTimerStore';
 import { startTimerDraftSync } from '../lib/timerDrafts';
 import {
-  NURSING_SLOT_ID,
-  adoptRemoteNursingState,
-  getNursingTimerState,
-  isNursingTimerIdle,
-  type NursingTimerState,
+  adoptRemoteNursingPart,
+  getNursingTimerPart,
+  nursingSlotId,
+  type NursingTimerForm,
 } from '../lib/nursingTimerStore';
 
 export const BOTTLE_PLAN_SLOT_ID = 'bottle-plan';
@@ -121,17 +120,21 @@ export function useSharedStateSync(activeProfile: ChildProfile | undefined): voi
 
   // Nursing timers and the bottle plan belong to the family, not to one profile.
   useEffect(() => {
-    const stopNursing = registerSharedSlot<NursingTimerState>({
-      id: NURSING_SLOT_ID,
-      table: tables.activeTimers,
-      profileId: null,
-      timerType: 'nursing',
-      read: () => (isNursingTimerIdle() ? null : getNursingTimerState()),
-      write: (value) => adoptRemoteNursingState(value),
-      toRow: (value) => ({ state: value }),
-      fromRow: (row) => (row.state && typeof row.state === 'object' ? (row.state as NursingTimerState) : null),
-      pushUntracked: true,
-    });
+    // Latch and pump: one row each, so a change to one never overwrites the other.
+    const nursingForms: NursingTimerForm[] = ['latch', 'pump'];
+    const stopNursing = nursingForms.map((form) =>
+      registerSharedSlot<Record<string, unknown>>({
+        id: nursingSlotId(form),
+        table: tables.activeTimers,
+        profileId: null,
+        timerType: form,
+        read: () => getNursingTimerPart(form),
+        write: (value) => adoptRemoteNursingPart(form, value),
+        toRow: (value) => ({ state: value }),
+        fromRow: (row) => (row.state && typeof row.state === 'object' ? (row.state as Record<string, unknown>) : null),
+        pushUntracked: true,
+      })
+    );
     const stopPlan = registerSharedSlot<StoredBottlePlan>({
       id: BOTTLE_PLAN_SLOT_ID,
       table: tables.bottlePlans,
@@ -168,7 +171,7 @@ export function useSharedStateSync(activeProfile: ChildProfile | undefined): voi
       pushUntracked: false,
     });
     return () => {
-      stopNursing();
+      stopNursing.forEach((stop) => stop());
       stopPlan();
     };
   }, []);
