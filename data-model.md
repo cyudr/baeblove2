@@ -51,7 +51,7 @@ Reads also accept legacy spellings `weight_kg`/`weight`, `length_cm`/`length`, `
 | `date`, `time` | `date`, `time` | same | When the feed/diaper happened. |
 | `"emb_mL"` | `numeric(10,1)` (was `integer` until the Dec 2026 SQL, `schema.sql` section 6) | `emb_mL` | Expressed breast milk fed, mL, one decimal (column name has the historical `emb` typo). |
 | `"formula_mL"` | `numeric(10,1)` (was `integer`) | `formula_mL` | Formula fed, mL, one decimal. |
-| `feed_duration_min` | `integer` | `feed_duration_min` | Feed duration, minutes. |
+| `feed_duration_min` | `integer` | `feed_duration_min` | How long the feed took, minutes. Never means breastfeeding by itself: only `feeding_method` = `latch` (or a Nursing latch session) makes a feed a breastfeed (owner, 19 Dec 2026). |
 | `feeding_method` | `varchar` | `feeding_method` | `bottle` / `latch` / `cup` / `stringe` (`APP_CONFIG.feeding.methodOptions`; free text allowed). |
 | `diaper` | `varchar` | `diaper` | Free text; presets `Wet` / `Dirty` / `Mixed`, classified by `classifyDiaperValue`. |
 | `"diaper load"` | `smallint` | `'diaper load'` | Load multiplier (x1, x2 …). Column name has a space. |

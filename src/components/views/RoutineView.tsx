@@ -1996,11 +1996,11 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           aria-labelledby="milk-formula-modal-title"
         >
           <div
-            className="bae-panel w-full max-w-xl bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden flex flex-col"
+            className="bae-panel w-full max-w-xl h-[min(100%,46rem)] bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header */}
-            <div className="px-5 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between gap-3">
+            {/* Modal Header: the card keeps one height on both tabs; only the body below the tabs scrolls */}
+            <div className="shrink-0 px-5 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
                   <Calculator className="w-4 h-4" />
@@ -2027,7 +2027,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               </button>
             </div>
 
-            <div className="px-5 pt-3">
+            <div className="shrink-0 px-5 pt-3">
               <div className={SUB_TAB_TRACK} role="tablist" aria-label="Milk intake formula sections">
                 {(
                   [
@@ -2050,7 +2050,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             </div>
 
             {formulaTab === 'how' && (
-              <div className="p-5 overflow-y-auto">
+              <div className="flex-1 min-h-0 p-5 overflow-y-auto overscroll-contain">
                 <FeedFormulaExplainer
                   insights={routineInsights}
                   next={nextFeedRecommendation}
@@ -2062,7 +2062,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
             {/* Modal Body */}
             {formulaTab === 'settings' && (<>
-            <div className="p-5 space-y-5 overflow-y-auto">
+            <div className="flex-1 min-h-0 p-5 space-y-5 overflow-y-auto overscroll-contain">
               {/* Current Baby Weight Basis */}
               <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200/80 dark:border-stone-700/70 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -2321,7 +2321,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             </div>
 
             {/* Modal Footer */}
-            <div className="px-5 py-3.5 border-t border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 bg-stone-50/70 dark:bg-stone-900/80">
+            <div className="shrink-0 px-5 py-3.5 border-t border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 bg-stone-50/70 dark:bg-stone-900/80">
               <button
                 type="button"
                 onClick={() => void resetMilkFormula()}
