@@ -203,9 +203,10 @@ function buildDayData(date: string, inp: DayInputs) {
 }
 type DayData = ReturnType<typeof buildDayData>;
 
-// Diaper dot: size follows the load (x1 smallest, full size at chartFullSizeLoad); a dirty
+// Diaper dot: size follows the load (x1 = smallest dot, full size at chartFullSizeLoad); a dirty
 // diaper is filled with its stool colour when one was logged.
-const diaperShare = (load: number) => Math.min(1, load / Math.max(1, APP_CONFIG.diaper.chartFullSizeLoad));
+const diaperShare = (load: number) =>
+  Math.min(1, Math.max(0, (load - 1) / Math.max(1, APP_CONFIG.diaper.chartFullSizeLoad - 1)));
 // Any logged stool colour wins; a wet diaper is dodger blue; stool with no colour logged is grey.
 const diaperFill = (d: { dirty: boolean; stoolColour: string | null }) =>
   d.stoolColour ?? (d.dirty ? APP_CONFIG.diaper.stoolUnknownChartColour : APP_CONFIG.diaper.wetChartColour);
@@ -762,14 +763,16 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
                 />
               ))}
             {k === 'diaper' &&
-              data.diapers.map((m, n) => (
-                shapes.set(`${d}|diaper:${m.id}`, { kind: 'dot', cx: x(m.min), r: diaperDots.radius(diaperShare(m.load), n) + 0.75 }),
+              // Diaper dots keep their load size even when changes sit close together (they may
+              // overlap, never shrink to look alike); bigger loads are drawn first so smaller stay on top.
+              [...data.diapers].sort((a, b) => b.load - a.load).map((m) => (
+                shapes.set(`${d}|diaper:${m.id}`, { kind: 'dot', cx: x(m.min), r: diaperDots.size(diaperShare(m.load)) + 0.75 }),
                 <circle
                   key={m.id}
                   data-tip-key={`${d}|diaper:${m.id}`}
                   cx={x(m.min)}
                   cy={laneY(li)}
-                  r={diaperDots.radius(diaperShare(m.load), n)}
+                  r={diaperDots.size(diaperShare(m.load))}
                   fill={diaperFill(m)}
                   stroke={m.stoolWarning ? STOOL_WARNING_RING : WET}
                   strokeWidth="1.5"
