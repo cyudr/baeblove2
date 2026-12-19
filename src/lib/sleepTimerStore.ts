@@ -48,6 +48,8 @@ export function writeTimer(profileId: string, value: RunningSleep | null, end: D
   const before = readTimer(profileId);
   storeTimer(profileId, value);
   sharedSlotChanged(sleepSlotId(profileId));
+  // Same-page listeners (the floating Asleep pill, the Activity card) update at once.
+  announceStorageChange(APP_CONFIG.sleep.timerStorageKey);
   if (value) {
     if (!before || before.startMs !== value.startMs || before.type !== value.type) {
       timerDraftProgress('sleep', profileId, { startedAtMs: value.startMs, state: value, fields: { type: value.type } });

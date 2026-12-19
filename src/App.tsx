@@ -390,7 +390,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
           </ErrorBoundary>
         )}
         {activeTab !== 'breastfeeding' && <NursingTimerPill onOpen={() => navigateToTab('breastfeeding')} />}
-        {activeTab !== 'routine' && <SleepTimerPill onNavigate={navigateToTab} />}
+        <SleepTimerPill onNavigate={navigateToTab} />
         <UndoToast />
         <DeleteConfirmModal />
 

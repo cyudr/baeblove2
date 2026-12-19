@@ -7,8 +7,9 @@ import { formatSleepMinutes } from '../../utils/sleepSummary';
 import { startQuickLog } from './QuickLogButton';
 
 /**
- * "Asleep" pill on every tab except Routine while a sleep timer runs, like the nursing timer
- * pill (round 3 review, P7). One tap opens Routine's "Woke up" form.
+ * "Asleep" pill on every tab, Routine included, while a sleep timer runs, like the nursing timer
+ * pill (round 3 review, P7). One tap opens Routine's "Woke up" form (on Routine it unfolds the
+ * Activity card on Sleep and scrolls to it).
  */
 export const SleepTimerPill: React.FC<{ onNavigate: (tab: string) => void }> = ({ onNavigate }) => {
   const { activeProfile } = useApp();
