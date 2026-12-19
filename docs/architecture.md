@@ -2,7 +2,7 @@
 
 > **Status:** living document · **Last verified against code:** 2026-12-19 (`main` @ `0591f88`)
 > **Structure:** [arc42](https://arc42.org) sections, [C4 model](https://c4model.com) diagrams (Mermaid), [ADR](https://adr.github.io)-style decision log.
-> **Companion docs:** [`design.md`](design.md) covers product, UX and the visual design system; [`data-model.md`](data-model.md) lists every logged datapoint, where it is stored, and proposed data-structure improvements; [`README.md`](README.md) is the setup and user guide (§2.6 explains how the schema is applied).
+> **Companion docs:** [`design.md`](design.md) covers product, UX and the visual design system; [`data-model.md`](data-model.md) lists every logged datapoint, where it is stored, and proposed data-structure improvements; [`README.md`](../README.md) is the setup and user guide (§2.6 explains how the schema is applied).
 >
 > **Rules for editors (AI Studio, Claude, humans):**
 > 1. Describe what the code *does today*. Planned work goes in §11 (Risks & technical debt) or §9 (decisions with status *Proposed*), never in the present-tense sections.
@@ -43,7 +43,7 @@ BaeLove is a companion web app for parents and caregivers across pregnancy, the 
 | Technical | Single-page app built with Vite; no server-rendered pages. Browser talks to Supabase directly with the public key **plus a signed-in session** (email sign-in or the family session from `/api/login`); the public key alone reaches no table. |
 | Technical | Server code must run in **two hosts** unchanged: Vercel serverless functions (production) and the Express server in AI Studio's Cloud Run preview. Handlers therefore use plain Node `IncomingMessage` / `ServerResponse`. |
 | Technical | Vercel request body limit is ~4.5 MB per function call (Express allows 15 MB, so the effective limit is Vercel's). |
-| Organisational | `main` is production and auto-deploys to Vercel; AI Studio commits to `main`, Claude uses `claude/*` branches and PRs; lockfile `bun.lock`. Full rules: [`AGENTS.md`](AGENTS.md). |
+| Organisational | `main` is production and auto-deploys to Vercel; AI Studio commits to `main`, Claude uses `claude/*` branches and PRs; lockfile `bun.lock`. Full rules: [`AGENTS.md`](../AGENTS.md). |
 | Organisational | All environment variables live in Vercel (source of truth). Local dev pulls them with `vercel env pull .env.local`. `.env.example` lists names only. |
 | Conventions | DB changes are made in `supabase/schema.sql` idempotently (`if not exists`); never drop/rename a populated column without the owner's approval. |
 
@@ -253,7 +253,7 @@ flowchart LR
   aistudio -. "preview" .-> cloudrun["AI Studio Cloud Run<br/>(server.ts)"]
 ```
 
-Every environment variable, which code reads it and whether it ends up in the public bundle: [`README.md`](README.md) §3.3.
+Every environment variable, which code reads it and whether it ends up in the public bundle: [`README.md`](../README.md) §3.3.
 
 Names with one-line notes are in `.env.example`. `src/` reads env vars by name only (`AGENTS.md` rule 2), so Vite inlines only the public variables. `/api/health` and `/api/diagnostics` require the site password token when a password is set.
 

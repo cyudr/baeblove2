@@ -38,9 +38,9 @@ AI agents: read [`AGENTS.md`](AGENTS.md) first.
 | File | What it covers |
 | :--- | :--- |
 | `README.md` (this file) | Part 1: install (Supabase, Vercel, push, backups, local dev, how the database is managed in 2.6). Part 2: how to use each tab. |
-| [`architecture.md`](architecture.md) | System structure, runtime, deployment, security, decisions (ADRs), risks. |
-| [`design.md`](design.md) | Product, screens, design tokens, components, accessibility. |
-| [`data-model.md`](data-model.md) | Every logged datapoint: Supabase table/column or browser key, type, and proposed data-structure improvements. |
+| [`docs/architecture.md`](docs/architecture.md) | System structure, runtime, deployment, security, decisions (ADRs), risks. |
+| [`docs/design.md`](docs/design.md) | Product, screens, design tokens, components, accessibility. |
+| [`docs/data-model.md`](docs/data-model.md) | Every logged datapoint: Supabase table/column or browser key, type, and proposed data-structure improvements. |
 | [`AGENTS.md`](AGENTS.md) / [`CLAUDE.md`](CLAUDE.md) | Rules for the AI tools that edit this repo, and how code flows from AI Studio and Claude through GitHub to Vercel. |
 
 ---
@@ -132,7 +132,7 @@ Journal photos and the weekly automatic backups are kept in two private storage 
 `supabase/schema.sql` is the single source of truth for the database. Every statement uses
 `if not exists` or a guarded `do` block, so the whole file can be re-run at any time. It was
 tested on a fresh Postgres 16 database and re-run on top of itself. What each table and column
-holds, and proposed (not yet applied) changes, are in [`data-model.md`](data-model.md); proposals
+holds, and proposed (not yet applied) changes, are in [`docs/data-model.md`](docs/data-model.md); proposals
 there are not in `schema.sql` until the owner approves them.
 
 | File in `supabase/` | What | When to run |
@@ -218,7 +218,7 @@ every visitor downloads; everything else stays on the server.
 | Variable | Read by | Exposure | Purpose |
 | :--- | :--- | :--- | :--- |
 | `VITE_SUPABASE_URL` | `src/lib/supabase.ts`, `api/_push.ts` | **Public** (bundled) | Supabase project URL, normalised to its origin. |
-| `VITE_SUPABASE_PUB_KEY` / `VITE_SUPABASE_ANON_KEY` | `src/lib/supabase.ts`, `api/_familySession.ts` | **Public** (bundled) | Publishable/anon key. Reaches no table on its own (`architecture.md` §8.5). |
+| `VITE_SUPABASE_PUB_KEY` / `VITE_SUPABASE_ANON_KEY` | `src/lib/supabase.ts`, `api/_familySession.ts` | **Public** (bundled) | Publishable/anon key. Reaches no table on its own (`docs/architecture.md` §8.5). |
 | `SUPABASE_SERVICE_ROLE_KEY` | `api/_push.ts` (photos, backups, push, family session) | Server only | Service role key. Without it the site-password path gets no database session. |
 | `baepass_Key` | `vite.config.ts` → `__BAEPASS_KEY__` | **Public** (bundled) | `1` turns on the site password screen. |
 | `bae_Key*` | `api/_siteAuth.ts` | Server only | Site passwords, checked by `/api/login`. `vite.config.ts` keeps them out of the bundle. |

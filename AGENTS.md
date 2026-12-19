@@ -25,6 +25,9 @@ data in Supabase.
 
 ## Layout (don't move these)
 
+The only markdown files at the top level are `README.md`, `AGENTS.md` and `CLAUDE.md`. Specs live in
+`docs/`. Add to an existing doc rather than creating a new `.md` file.
+
 | Path | What | Owned by |
 | --- | --- | --- |
 | `src/` | React SPA. `src/appConfig.ts` is the single source of config. | AI Studio + Claude |
@@ -37,8 +40,8 @@ data in Supabase.
 | `supabase/push-schedule.sql` | Optional push-reminder job, run once by hand with the owner's values. | Claude |
 | `tests/` | Vitest unit tests (`npx vitest run`), run in CI on every pull request. | AI Studio + Claude |
 | `README.md` | Start here, setup guide (Supabase, Vercel, push, backups, local dev, database reference) and user guide per tab. Update it when setup steps, env vars or a tab's main features change. | AI Studio + Claude |
-| `architecture.md`, `design.md` | Living specs, maintained by AI Studio. | AI Studio (Claude: edit only when the owner asks) |
-| `data-model.md` | Datapoint audit: where every logged field is stored, plus proposed data-structure changes. | AI Studio + Claude |
+| `docs/architecture.md`, `docs/design.md` | Living specs, maintained by AI Studio. | AI Studio (Claude: edit only when the owner asks) |
+| `docs/data-model.md` | Datapoint audit: where every logged field is stored, plus proposed data-structure changes. | AI Studio + Claude |
 | `vercel.json`, `AGENTS.md`, `CLAUDE.md`, `.env.example` | Deploy + tooling config. | Claude (AI Studio: leave as is) |
 
 ## Rules for all agents
@@ -59,7 +62,7 @@ data in Supabase.
    (`create table if not exists`, `add column if not exists`). Never drop or rename a
    column that holds data without the owner asking. Keep table names in
    `APP_CONFIG.storage.tables`. When you add, move or rename a logged field (DB column,
-   `entries` payload field or browser storage key), update `data-model.md` in the same change.
+   `entries` payload field or browser storage key), update `docs/data-model.md` in the same change.
 5. **API endpoints:** one file per route in `api/`, default-export
    `handler(req, res)` using plain Node `IncomingMessage`/`ServerResponse` (works on both
    Vercel and Express). Register new routes in `server.ts` too, so AI Studio previews work.
