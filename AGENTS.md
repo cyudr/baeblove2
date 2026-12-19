@@ -34,6 +34,9 @@ data in Supabase.
 | `metadata.json` | AI Studio app manifest. | AI Studio only |
 | `public/assets/aistudio/` | Images uploaded through AI Studio. | AI Studio only |
 | `supabase/schema.sql` | Idempotent DB schema. See `supabase/README.md`. | AI Studio + Claude |
+| `supabase/push-schedule.sql` | Optional push-reminder job, run once by hand with the owner's values. | Claude |
+| `tests/` | Vitest unit tests (`npx vitest run`), run in CI on every pull request. | AI Studio + Claude |
+| `INSTALL-AND-USE.md` | Setup guide (Supabase, Vercel, push, backups, local dev) and user guide per tab. Update it when setup steps, env vars or a tab's main features change. | AI Studio + Claude |
 | `architecture.md`, `design.md` | Living specs, maintained by AI Studio. | AI Studio (Claude: edit only when the owner asks) |
 | `data-model.md` | Datapoint audit: where every logged field is stored, plus proposed data-structure changes. | AI Studio + Claude |
 | `vercel.json`, `AGENTS.md`, `CLAUDE.md`, `README.md`, `.env.example` | Deploy + tooling config. | Claude (AI Studio: leave as is) |
@@ -50,7 +53,8 @@ data in Supabase.
      included, into the public JS bundle.
    - Never commit real values. `.env.example` lists names only; values live in Vercel.
 3. **Env var changes:** when you add or rename a variable, update `.env.example` (name +
-   one-line comment) in the same change, and tell the owner to add it in Vercel.
+   one-line comment) and the variables table in `INSTALL-AND-USE.md` in the same change, and
+   tell the owner to add it in Vercel.
 4. **Database changes:** edit `supabase/schema.sql` in an idempotent way
    (`create table if not exists`, `add column if not exists`). Never drop or rename a
    column that holds data without the owner asking. Keep table names in
@@ -60,7 +64,8 @@ data in Supabase.
    `handler(req, res)` using plain Node `IncomingMessage`/`ServerResponse` (works on both
    Vercel and Express). Register new routes in `server.ts` too, so AI Studio previews work.
    Vercel caps request bodies at ~4.5 MB.
-6. **Must build:** `npm run lint` (tsc) and `npm run build` must pass.
+6. **Must build:** `bun run lint` (tsc), `bun run test` (Vitest) and `bun run build` must pass.
+   CI (`.github/workflows/ci.yml`) runs all three on every pull request.
 7. **Sizes scale with the device.** `src/utils/deviceScale.ts` detects the device and
    viewport and sets `--bae-device-scale`, which multiplies the root font size (tuned in
    `APP_CONFIG.ui.viewport.deviceScale`). Write sizes in rem: Tailwind's scale
