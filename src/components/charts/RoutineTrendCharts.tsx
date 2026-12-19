@@ -52,6 +52,7 @@ import { applyMilkPlanEdits, planTimeMs, type MilkPlanEdit } from '../../utils/m
 import { ChartTipFrame } from './ChartTip';
 import { DATA_KINDS } from '../../lib/dataKinds';
 import { loggedByText } from '../../utils/caregiver';
+import { ageDaysOnDate, computeDailyMilkRange } from '../../utils/milkTargets';
 
 const DAILY_SPANS = APP_CONFIG.charts.routineSpans.daily;
 const WEEKLY_SPANS = APP_CONFIG.charts.routineSpans.weekly;
@@ -333,6 +334,19 @@ function getPeriodEligibleMilkDates(
   return candidateDates.filter((d) => isMilkTargetEligibleOnDate(d, birthDate));
 }
 
+/** Where the target rate sits between the min and max rate, 0–100 (50 when unknown). */
+function milkTargetPct(
+  minRate: number | null | undefined,
+  maxRate: number | null | undefined,
+  targetRate: number | null | undefined
+): number {
+  if (!minRate || !maxRate || !targetRate) return DEFAULT_MILK_FORMULA.targetRangePct;
+  const lo = Math.min(minRate, maxRate);
+  const hi = Math.max(minRate, maxRate);
+  if (hi <= lo) return DEFAULT_MILK_FORMULA.targetRangePct;
+  return Math.min(100, Math.max(0, ((targetRate - lo) / (hi - lo)) * 100));
+}
+
 function computePeriodRecommendedMl(
   granularity: 'weekly' | 'monthly',
   periodKey: string,
@@ -359,12 +373,19 @@ function computePeriodRecommendedMl(
   if (weights.length === 0) return null;
   const avgWeightKg =
     Math.round((weights.reduce((sum, w) => sum + w, 0) / weights.length) * 1000) / 1000;
+  // Same rules as the daily target (cap, toddler range), at the age on the period's last day.
+  const range = computeDailyMilkRange({
+    weightKg: avgWeightKg,
+    ageDays: ageDaysOnDate(eligibleDates[eligibleDates.length - 1], birthDate),
+    minRateMlPerKg: minRateMlPerKg ?? effectiveRateMlPerKg,
+    maxRateMlPerKg: maxRateMlPerKg ?? effectiveRateMlPerKg,
+    targetPct: milkTargetPct(minRateMlPerKg, maxRateMlPerKg, effectiveRateMlPerKg),
+  });
+  if (!range) return null;
   return {
-    targetMl: Math.round(avgWeightKg * effectiveRateMlPerKg),
-    minMl:
-      minRateMlPerKg && minRateMlPerKg > 0 ? Math.round(avgWeightKg * minRateMlPerKg) : null,
-    maxMl:
-      maxRateMlPerKg && maxRateMlPerKg > 0 ? Math.round(avgWeightKg * maxRateMlPerKg) : null,
+    targetMl: range.targetMl,
+    minMl: minRateMlPerKg && minRateMlPerKg > 0 ? range.minMl : null,
+    maxMl: maxRateMlPerKg && maxRateMlPerKg > 0 ? range.maxMl : null,
     avgWeightKg,
   };
 }
@@ -1305,17 +1326,21 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
       }
       if (resolveWeightForDate && effectiveTargetMlPerKg && effectiveTargetMlPerKg > 0) {
         const resolved = resolveWeightForDate(bucket.date);
-        if (resolved && resolved.weightKg > 0) {
+        const range =
+          resolved && resolved.weightKg > 0
+            ? computeDailyMilkRange({
+                weightKg: resolved.weightKg,
+                ageDays: ageDaysOnDate(bucket.date, birthDate),
+                minRateMlPerKg: minRateMlPerKg ?? effectiveTargetMlPerKg,
+                maxRateMlPerKg: maxRateMlPerKg ?? effectiveTargetMlPerKg,
+                targetPct: milkTargetPct(minRateMlPerKg, maxRateMlPerKg, effectiveTargetMlPerKg),
+              })
+            : null;
+        if (resolved && range) {
           return {
-            targetMl: Math.round(resolved.weightKg * effectiveTargetMlPerKg),
-            minMl:
-              minRateMlPerKg && minRateMlPerKg > 0
-                ? Math.round(resolved.weightKg * minRateMlPerKg)
-                : null,
-            maxMl:
-              maxRateMlPerKg && maxRateMlPerKg > 0
-                ? Math.round(resolved.weightKg * maxRateMlPerKg)
-                : null,
+            targetMl: range.targetMl,
+            minMl: minRateMlPerKg && minRateMlPerKg > 0 ? range.minMl : null,
+            maxMl: maxRateMlPerKg && maxRateMlPerKg > 0 ? range.maxMl : null,
             weightKg: resolved.weightKg,
             isExactWeight: resolved.isExact,
           };
@@ -3527,35 +3552,32 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
       Number.isFinite(feedsPerDay) && feedsPerDay > 0
         ? feedsPerDay
         : DEFAULT_MILK_FORMULA.feedsPerDay;
-    const effectiveRateMlPerKg =
-      routineInsights.effectiveTargetMlPerKg ??
-      (routineInsights.minRateMlPerKg + routineInsights.maxRateMlPerKg) / 2;
-    // Same rules as today's target: the daily cap, and the flat toddler range when it applies.
-    const cap = APP_CONFIG.feeding.maxDailyMilkMl;
-    const ageCfg = APP_CONFIG.feeding.ageBands;
-    const ageDays = birthDate
-      ? Math.round((new Date(`${activeMilkDate}T12:00:00`).getTime() - new Date(`${birthDate}T12:00:00`).getTime()) / 86_400_000)
-      : null;
-    const toddler =
-      routineInsights.dailyTargetSource === 'toddler' ||
-      (ageDays !== null &&
-        ageDays / 30.44 >= ageCfg.toddlerFromMonths &&
-        routineInsights.minRateMlPerKg === DEFAULT_MILK_FORMULA.minMlPerKg &&
-        routineInsights.maxRateMlPerKg === DEFAULT_MILK_FORMULA.maxMlPerKg);
-    const pct =
-      routineInsights.maxRateMlPerKg > routineInsights.minRateMlPerKg
-        ? (effectiveRateMlPerKg - routineInsights.minRateMlPerKg) /
-          (routineInsights.maxRateMlPerKg - routineInsights.minRateMlPerKg)
-        : 0.5;
-    const targetMinMl = toddler
-      ? ageCfg.toddlerDailyMinMl
-      : Math.round(Math.min(cap, resolvedWeight.weightKg * routineInsights.minRateMlPerKg));
-    const targetMaxMl = toddler
-      ? ageCfg.toddlerDailyMaxMl
-      : Math.round(Math.min(cap, resolvedWeight.weightKg * routineInsights.maxRateMlPerKg));
-    const estimatedTargetMl = toddler
-      ? Math.round(targetMinMl + pct * (targetMaxMl - targetMinMl))
-      : Math.round(Math.min(cap, resolvedWeight.weightKg * effectiveRateMlPerKg));
+    // Same rules as today's target (daily cap, toddler range): src/utils/milkTargets.ts.
+    const range = computeDailyMilkRange({
+      weightKg: resolvedWeight.weightKg,
+      ageDays: ageDaysOnDate(activeMilkDate, birthDate),
+      minRateMlPerKg: routineInsights.minRateMlPerKg,
+      maxRateMlPerKg: routineInsights.maxRateMlPerKg,
+      targetPct: milkTargetPct(
+        routineInsights.minRateMlPerKg,
+        routineInsights.maxRateMlPerKg,
+        routineInsights.effectiveTargetMlPerKg
+      ),
+    });
+    if (!range) {
+      return {
+        eligible: true,
+        estimatedTargetMl: null,
+        targetMinMl: null,
+        targetMaxMl: null,
+        recommendedFeedMl: null,
+        perFeedMinMl: null,
+        perFeedMaxMl: null,
+      };
+    }
+    const targetMinMl = range.minMl;
+    const targetMaxMl = range.maxMl;
+    const estimatedTargetMl = range.targetMl;
     return {
       eligible: true,
       estimatedTargetMl,

@@ -2045,7 +2045,12 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
             {formulaTab === 'how' && (
               <div className="p-5 overflow-y-auto">
-                <FeedFormulaExplainer insights={routineInsights} next={nextFeedRecommendation} />
+                <FeedFormulaExplainer
+                  insights={routineInsights}
+                  next={nextFeedRecommendation}
+                  weightKg={currentWeightKg}
+                  targetPct={milkFormulaConfig.targetRangePct}
+                />
               </div>
             )}
 
@@ -2188,7 +2193,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     <span>Daily Min = Weight × x</span>
                     <span className="font-bold text-stone-900 dark:text-white">
                       {currentWeightKg !== null && routineInsights.targetMinMl !== null
-                        ? `${UnitConverter.formatKgValue(currentWeightKg)} × ${lowFormulaRate} = ${routineInsights.targetMinMl} mL`
+                        ? `${UnitConverter.formatKgValue(currentWeightKg)} × ${lowFormulaRate} = ${routineInsights.dailyTargetCapped ? `${Math.round(currentWeightKg * lowFormulaRate)} → ` : ''}${routineInsights.targetMinMl} mL`
                         : `${lowFormulaRate} mL/kg`}
                     </span>
                   </div>
@@ -2196,7 +2201,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     <span>Daily Max = Weight × y</span>
                     <span className="font-bold text-stone-900 dark:text-white">
                       {currentWeightKg !== null && routineInsights.targetMaxMl !== null
-                        ? `${UnitConverter.formatKgValue(currentWeightKg)} × ${highFormulaRate} = ${routineInsights.targetMaxMl} mL`
+                        ? `${UnitConverter.formatKgValue(currentWeightKg)} × ${highFormulaRate} = ${routineInsights.dailyTargetCapped ? `${Math.round(currentWeightKg * highFormulaRate)} → ` : ''}${routineInsights.targetMaxMl} mL`
                         : `${highFormulaRate} mL/kg`}
                     </span>
                   </div>
@@ -2204,7 +2209,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     <span>Daily Target = Weight × [x + z% × (y − x)]</span>
                     <span className="font-bold text-emerald-800 dark:text-emerald-300">
                       {currentWeightKg !== null && routineInsights.estimatedTargetMl !== null
-                        ? `${UnitConverter.formatKgValue(currentWeightKg)} × ${routineInsights.effectiveTargetMlPerKg} = ${routineInsights.estimatedTargetMl} mL`
+                        ? `${UnitConverter.formatKgValue(currentWeightKg)} × ${routineInsights.effectiveTargetMlPerKg} = ${routineInsights.dailyTargetCapped ? `${Math.round(currentWeightKg * (routineInsights.effectiveTargetMlPerKg ?? 0))} → ` : ''}${routineInsights.estimatedTargetMl} mL`
                         : `${routineInsights.effectiveTargetMlPerKg} mL/kg`}
                     </span>
                   </div>
@@ -2217,6 +2222,11 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                         : `÷ ${routineInsights.feedsPerDay} feeds`}
                     </span>
                   </div>
+                  {routineInsights.dailyTargetCapped && (
+                    <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                      Weight × {highFormulaRate} mL/kg is over {APP_CONFIG.feeding.maxDailyMilkMl} mL a day, which babies rarely need, so min, target and max are scaled down together to keep the max at {APP_CONFIG.feeding.maxDailyMilkMl} mL.
+                    </div>
+                  )}
                   {routineInsights.dailyTargetSource === 'toddler' && (
                     <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                       From 12 months milk sits beside meals, so the daily target is {routineInsights.targetMinMl}–{routineInsights.targetMaxMl} mL instead of weight × mL/kg. Change the mL/kg range above to use weight again.

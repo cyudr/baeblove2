@@ -56,8 +56,11 @@ describe('next feed suggestion (src/utils/careInterpreter.ts)', () => {
 
   it('caps the weight-based daily milk target', () => {
     const r = interpretRoutineTable([], 12, { minMlPerKg: 150, maxMlPerKg: 200, feedsPerDay: 5, targetRangePct: 50 });
-    expect(r.estimatedTargetMl).toBe(950);
+    // The whole range is scaled to the cap, so min < target < max (not all three at 950).
     expect(r.targetMaxMl).toBe(950);
+    expect(r.targetMinMl).toBe(713);
+    expect(r.estimatedTargetMl).toBe(831);
+    expect(r.dailyTargetCapped).toBe(true);
   });
 
   it('does not bring the next feed forward on a day with a breastfeed', () => {
@@ -145,7 +148,8 @@ describe('feed amount by age and by the baby (src/utils/careInterpreter.ts)', ()
     }
     const r = interpretRoutineTable(recs, 5, { ...defaults, feedsPerDay: 7 }, ymdOffset(-60));
     expect(r.feedsPerDay).toBe(7);
-    expect(r.targetFeedMl).toBe(125);
+    // 5 kg × 150–200 mL/kg passes the 950 mL cap: range 713–950, target 831 mL ÷ 7 feeds.
+    expect(r.targetFeedMl).toBe(119);
     expect(r.recommendedFeedSource).toBe('own');
     expect(r.recommendedFeedMl).toBe(115);
 
