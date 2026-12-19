@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { Suspense, useState, useEffect, useMemo } from 'react';
 import { InstallAppButton } from '../common/InstallAppButton';
 import { BabyOverview } from '../overview/BabyOverview';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
@@ -52,18 +52,7 @@ import {
 } from '../modals/CardDetailPopupModal';
 import { GraduateFetalModal } from '../modals/GraduateFetalModal';
 import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
-import { InteractiveGrowthChart } from '../charts/InteractiveGrowthChart';
-import { FetalBiometricsChart } from '../charts/FetalBiometricsChart';
-import {
-  MiniWhoMetricCard,
-  MiniBmiCard,
-  MiniTemperatureCard,
-} from '../charts/GrowthSecondaryCharts';
-import {
-  FeedingVolumeTrendChart,
-  DiaperOutputTrendChart,
-  RoutineIntervalTrendChart,
-} from '../charts/RoutineTrendCharts';
+import { lazyView } from '../../utils/lazyView';
 import {
   buildDailyRoutineIntervalSummary,
   buildDailyWeightResolver,
@@ -89,6 +78,24 @@ import {
   FITTED_VALUE_CARD_LABEL,
 } from '../../utils/growthSmoothing';
 import confetti from 'canvas-confetti';
+
+// The charts only show inside the detail pop-ups, so their (large) files are loaded when a
+// pop-up first needs one, not with the first screen. lazyView also fetches them quietly once
+// the app is idle, so they open at once and work without a connection.
+const InteractiveGrowthChart = lazyView(() => import('../charts/InteractiveGrowthChart').then((m) => m.InteractiveGrowthChart));
+const FetalBiometricsChart = lazyView(() => import('../charts/FetalBiometricsChart').then((m) => m.FetalBiometricsChart));
+const MiniWhoMetricCard = lazyView(() => import('../charts/GrowthSecondaryCharts').then((m) => m.MiniWhoMetricCard));
+const MiniBmiCard = lazyView(() => import('../charts/GrowthSecondaryCharts').then((m) => m.MiniBmiCard));
+const MiniTemperatureCard = lazyView(() => import('../charts/GrowthSecondaryCharts').then((m) => m.MiniTemperatureCard));
+const FeedingVolumeTrendChart = lazyView(() => import('../charts/RoutineTrendCharts').then((m) => m.FeedingVolumeTrendChart));
+const DiaperOutputTrendChart = lazyView(() => import('../charts/RoutineTrendCharts').then((m) => m.DiaperOutputTrendChart));
+const RoutineIntervalTrendChart = lazyView(() => import('../charts/RoutineTrendCharts').then((m) => m.RoutineIntervalTrendChart));
+
+const chartLoading = (
+  <div role="status" className="py-10 text-center text-xs text-stone-500 dark:text-stone-400">
+    Loading chart…
+  </div>
+);
 
 interface GrowthDashboardViewProps {
   onOpenLogModal: () => void;
@@ -1507,6 +1514,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
         unitSystem={unitSystem}
         chartContent={(() => {
           if (!isPopupOpen || !popupChartKind) return undefined;
+          const chart = (() => {
           const focusDate = routineInsights.todayBucket.date;
           const targetCadenceHours =
             routineInsights.feedsPerDay > 0
@@ -1658,6 +1666,8 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
             default:
               return undefined;
           }
+          })();
+          return chart ? <Suspense fallback={chartLoading}>{chart}</Suspense> : undefined;
         })()}
         data={{
           weightKg: resolvedWeightKg,

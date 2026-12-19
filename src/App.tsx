@@ -27,11 +27,6 @@ import { SleepTimerPill } from './components/common/SleepTimerPill';
 import { UndoToast } from './components/common/UndoToast';
 import { DeleteConfirmModal } from './components/modals/DeleteConfirmModal';
 import type { SettingsSubTab } from './components/views/SettingsAndProfilesView';
-import { LogMeasurementModal } from './components/modals/LogMeasurementModal';
-import { ProfileModal } from './components/modals/ProfileModal';
-import { AddMilestoneModal } from './components/modals/AddMilestoneModal';
-import { AddLoveNoteModal } from './components/modals/AddLoveNoteModal';
-import { FormulaSourceModal } from './components/modals/FormulaSourceModal';
 import { GlobalSongPlayer } from './components/common/GlobalSongPlayer';
 import { AlarmModalManager } from './components/common/AlarmModalManager';
 import { PullToRefresh } from './components/common/PullToRefresh';
@@ -55,6 +50,12 @@ const GrowthTabView = lazyView(() => import('./components/views/GrowthTabView').
 const RoutineView = lazyView(() => import('./components/views/RoutineView').then((m) => m.RoutineView));
 const BreastfeedingView = lazyView(() => import('./components/views/BreastfeedingView').then((m) => m.BreastfeedingView));
 const SettingsAndProfilesView = lazyView(() => import('./components/views/SettingsAndProfilesView').then((m) => m.SettingsAndProfilesView));
+// Pop-ups that are closed at start: downloaded when first opened (and quietly when idle).
+const LogMeasurementModal = lazyView(() => import('./components/modals/LogMeasurementModal').then((m) => m.LogMeasurementModal));
+const ProfileModal = lazyView(() => import('./components/modals/ProfileModal').then((m) => m.ProfileModal));
+const AddMilestoneModal = lazyView(() => import('./components/modals/AddMilestoneModal').then((m) => m.AddMilestoneModal));
+const AddLoveNoteModal = lazyView(() => import('./components/modals/AddLoveNoteModal').then((m) => m.AddLoveNoteModal));
+const FormulaSourceModal = lazyView(() => import('./components/modals/FormulaSourceModal').then((m) => m.FormulaSourceModal));
 const AskGeminiModal = lazyView(() => import('./components/modals/AskGeminiModal').then((m) => m.AskGeminiModal));
 const ExportReportModal = lazyView(() => import('./components/modals/ExportReportModal').then((m) => m.ExportReportModal));
 
@@ -190,6 +191,17 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
   const [isCustomMilestoneModalOpen, setIsCustomMilestoneModalOpen] = useState(false);
   const [isLoveNoteModalOpen, setIsLoveNoteModalOpen] = useState(false);
   const [isFormulaModalOpen, setIsFormulaModalOpen] = useState(false);
+  // Each of these pop-ups is mounted from its first opening on (their files load on demand).
+  const logModalUsed = useRef(false);
+  if (isLogModalOpen) logModalUsed.current = true;
+  const profileModalUsed = useRef(false);
+  if (isProfileModalOpen) profileModalUsed.current = true;
+  const milestoneModalUsed = useRef(false);
+  if (isCustomMilestoneModalOpen) milestoneModalUsed.current = true;
+  const loveNoteModalUsed = useRef(false);
+  if (isLoveNoteModalOpen) loveNoteModalUsed.current = true;
+  const formulaModalUsed = useRef(false);
+  if (isFormulaModalOpen) formulaModalUsed.current = true;
   const [loveNoteStageLabel, setLoveNoteStageLabel] = useState('Today');
 
   useEffect(() => {
@@ -456,27 +468,35 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
       <MobileTabBar activeTab={activeTab} setActiveTab={navigateToTab} />
 
       {/* Modals */}
-      <LogMeasurementModal
-        isOpen={isLogModalOpen}
-        onClose={() => {
-          setIsLogModalOpen(false);
-          setEditingBabyMeasurement(null);
-          setEditingFetalMeasurement(null);
-        }}
-        onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
-        editingBabyMeasurement={editingBabyMeasurement}
-        editingFetalMeasurement={editingFetalMeasurement}
-        onNavigateTab={navigateToTab}
-      />
+      {logModalUsed.current && (
+        <Suspense fallback={null}>
+          <LogMeasurementModal
+            isOpen={isLogModalOpen}
+            onClose={() => {
+              setIsLogModalOpen(false);
+              setEditingBabyMeasurement(null);
+              setEditingFetalMeasurement(null);
+            }}
+            onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
+            editingBabyMeasurement={editingBabyMeasurement}
+            editingFetalMeasurement={editingFetalMeasurement}
+            onNavigateTab={navigateToTab}
+          />
+        </Suspense>
+      )}
 
-      <ProfileModal
-        isOpen={isProfileModalOpen}
-        onClose={() => {
-          setIsProfileModalOpen(false);
-          setEditingProfile(undefined);
-        }}
-        editingProfile={editingProfile}
-      />
+      {profileModalUsed.current && (
+        <Suspense fallback={null}>
+          <ProfileModal
+            isOpen={isProfileModalOpen}
+            onClose={() => {
+              setIsProfileModalOpen(false);
+              setEditingProfile(undefined);
+            }}
+            editingProfile={editingProfile}
+          />
+        </Suspense>
+      )}
 
       {exportUsed.current && (
         <Suspense fallback={null}>
@@ -489,21 +509,33 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
         </Suspense>
       )}
 
-      <AddMilestoneModal
-        isOpen={isCustomMilestoneModalOpen}
-        onClose={() => setIsCustomMilestoneModalOpen(false)}
-      />
+      {milestoneModalUsed.current && (
+        <Suspense fallback={null}>
+          <AddMilestoneModal
+            isOpen={isCustomMilestoneModalOpen}
+            onClose={() => setIsCustomMilestoneModalOpen(false)}
+          />
+        </Suspense>
+      )}
 
-      <AddLoveNoteModal
-        isOpen={isLoveNoteModalOpen}
-        onClose={() => setIsLoveNoteModalOpen(false)}
-        defaultStageLabel={loveNoteStageLabel}
-      />
+      {loveNoteModalUsed.current && (
+        <Suspense fallback={null}>
+          <AddLoveNoteModal
+            isOpen={isLoveNoteModalOpen}
+            onClose={() => setIsLoveNoteModalOpen(false)}
+            defaultStageLabel={loveNoteStageLabel}
+          />
+        </Suspense>
+      )}
 
-      <FormulaSourceModal
-        isOpen={isFormulaModalOpen}
-        onClose={() => setIsFormulaModalOpen(false)}
-      />
+      {formulaModalUsed.current && (
+        <Suspense fallback={null}>
+          <FormulaSourceModal
+            isOpen={isFormulaModalOpen}
+            onClose={() => setIsFormulaModalOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Persistent Global Song / Lullaby Player */}
       <GlobalSongPlayer />
