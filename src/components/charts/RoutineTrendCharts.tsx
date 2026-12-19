@@ -48,7 +48,15 @@ import { computeMilkForecast, planForecastFeeds } from '../../utils/milkForecast
 import { MilkForecastPanel } from './MilkForecastPanel';
 import { useMilkPlanEdits } from '../../lib/milkPlanEdits';
 import { LoggedFeedPicker, PlannedFeedModal } from './MilkBarEditModals';
-import { applyMilkPlanEdits, planTimeMs, type MilkPlanEdit } from '../../utils/milkPlan';
+import {
+  applyMilkPlanEdits,
+  computeProjectedFeedPlan,
+  countFeedsLeftToday,
+  planTimeMs,
+  planTodayFeeds,
+  type MilkPlanEdit,
+  type ProjectedFeedSegment,
+} from '../../utils/milkPlan';
 import { ChartTipFrame } from './ChartTip';
 import { useRhythmEdit, type RhythmEditTarget } from './RhythmEdit';
 import { DATA_KINDS } from '../../lib/dataKinds';
@@ -99,65 +107,6 @@ function computeLoggedFeedBoundariesMl(
     }
   }
   return boundaries;
-}
-
-interface ProjectedFeedSegment {
-  startMl: number;
-  endMl: number;
-  volumeMl: number;
-}
-
-function computeProjectedFeedPlan(
-  currentTotalMl: number,
-  targetMl: number | null,
-  recommendedFeedMl: number | null,
-  /** Most feeds that still fit in the day (null: no limit). */
-  maxFeeds: number | null = null,
-  /** Largest sensible single feed (mL); a slice never goes above it. */
-  maxPerFeedMl: number | null = null
-): {
-  projectedEndMl: number;
-  boundariesMl: number[];
-  projectedFeedCount: number;
-  segments: ProjectedFeedSegment[];
-} {
-  if (
-    targetMl === null ||
-    !Number.isFinite(targetMl) ||
-    targetMl <= currentTotalMl + 1 ||
-    recommendedFeedMl === null ||
-    !Number.isFinite(recommendedFeedMl) ||
-    recommendedFeedMl <= 0
-  ) {
-    return { projectedEndMl: currentTotalMl, boundariesMl: [], projectedFeedCount: 0, segments: [] };
-  }
-
-  const step = Math.max(10, recommendedFeedMl);
-  const { maxProjectedSlices, projectedRemainderAbsorbRatio } = APP_CONFIG.feeding.nextFeedPrediction;
-  const startTotal = Math.max(0, currentTotalMl);
-  const remainingMl = targetMl - startTotal;
-  // Feeds needed at the suggested amount (a small last remainder is folded into the last feed),
-  // limited to the feeds that still fit in the day. Every projected feed gets an equal share,
-  // but never more than one large feed: then the day is projected to end below target.
-  let count = Math.max(1, Math.ceil(remainingMl / step - (projectedRemainderAbsorbRatio - 1)));
-  count = Math.min(count, maxProjectedSlices);
-  if (maxFeeds !== null) count = Math.min(count, Math.max(0, Math.floor(maxFeeds)));
-  if (count <= 0) {
-    return { projectedEndMl: currentTotalMl, boundariesMl: [], projectedFeedCount: 0, segments: [] };
-  }
-  let perFeed = remainingMl / count;
-  if (maxPerFeedMl !== null && maxPerFeedMl > 0) perFeed = Math.min(perFeed, maxPerFeedMl);
-  const boundariesMl: number[] = [];
-  const segments: ProjectedFeedSegment[] = [];
-  let cursor = startTotal;
-  for (let i = 0; i < count; i++) {
-    const startMl = cursor;
-    cursor += perFeed;
-    if (i < count - 1) boundariesMl.push(cursor);
-    segments.push({ startMl, endMl: cursor, volumeMl: Math.round(perFeed) });
-  }
-
-  return { projectedEndMl: cursor, boundariesMl, projectedFeedCount: count, segments };
 }
 
 function formatLocalHHMM(dateObj: Date): string {
@@ -3630,76 +3579,52 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
       : null;
   const gapMl = targetMl !== null && targetMl > 0 ? targetMl - totalMl : null;
   const showProjectedForMilkDay = activeMilkDate === todayStr;
-  const autoProjectedPlan = useMemo(
+  // Today's remaining feeds, worked out like the Next feed card's (src/utils/milkPlan.ts), so the two match.
+  const todayPlan = useMemo(
     () =>
       showProjectedForMilkDay
-        ? computeProjectedFeedPlan(
+        ? planTodayFeeds({
+            rec: resolvedNextFeed,
+            todayYmd: activeMilkDate,
             totalMl,
             targetMl,
-            milkTargets.recommendedFeedMl,
-            feedsLeftToday,
-            milkTargets.perFeedMaxMl
-          )
-        : { projectedEndMl: totalMl, boundariesMl: [], projectedFeedCount: 0, segments: [] },
-    [showProjectedForMilkDay, totalMl, targetMl, milkTargets.recommendedFeedMl, milkTargets.perFeedMaxMl, feedsLeftToday]
-  );
-
-  // Last feed logged on this day (local ms): planned feeds changed by hand count only after it.
-  const lastLoggedFeedMs = useMemo(() => {
-    let last: number | null = null;
-    const times = [
-      ...(milkBucket.feedEntries ?? []).map((e) => e.time),
-      ...(milkBucket.breastfeedEntries ?? []).map((e) => e.time),
-    ];
-    for (const t of times) {
-      const ms = t ? planTimeMs(activeMilkDate, t) : null;
-      if (ms !== null && (last === null || ms > last)) last = ms;
-    }
-    return last;
-  }, [milkBucket.feedEntries, milkBucket.breastfeedEntries, activeMilkDate]);
-  const earliestPlanMs =
-    lastLoggedFeedMs !== null ? lastLoggedFeedMs + FEED_SESSION_MERGE_GAP_MIN * 60_000 : null;
-  // Hand changes still ahead (a change near a feed logged since is taken as that feed).
-  const activePlanEdits = useMemo(
-    () =>
-      showProjectedForMilkDay
-        ? (planEdits ?? []).filter((e) => {
-            const ms = planTimeMs(activeMilkDate, e.time);
-            return ms !== null && (earliestPlanMs === null || ms > earliestPlanMs);
+            recommendedFeedMl: milkTargets.recommendedFeedMl,
+            perFeedMaxMl: milkTargets.perFeedMaxMl,
+            loggedTimes: [
+              ...(milkBucket.feedEntries ?? []).map((e) => e.time),
+              ...(milkBucket.breastfeedEntries ?? []).map((e) => e.time),
+            ],
+            edits: planEdits ?? [],
           })
-        : [],
-    [showProjectedForMilkDay, planEdits, activeMilkDate, earliestPlanMs]
+        : null,
+    [showProjectedForMilkDay, resolvedNextFeed, activeMilkDate, totalMl, targetMl, milkTargets.recommendedFeedMl, milkTargets.perFeedMaxMl, milkBucket.feedEntries, milkBucket.breastfeedEntries, planEdits]
   );
+  const earliestPlanMs = todayPlan?.earliestPlanMs ?? null;
 
-  // Today's remaining feeds: the suggested ones with the hand changes (tap a projected slice).
   const projectedBarPlan = useMemo((): ProjectedBarPlan => {
-    const firstMs = resolvedNextFeed?.recommendedTimestampMs ?? null;
-    if (!showProjectedForMilkDay || !resolvedNextFeed || firstMs === null) {
-      return { ...autoProjectedPlan, segments: autoProjectedPlan.segments.map((seg) => ({ ...seg, atMs: null, edited: false })) };
+    if (!todayPlan) return { projectedEndMl: totalMl, boundariesMl: [], projectedFeedCount: 0, segments: [] };
+    if (!resolvedNextFeed) {
+      // No next feed suggestion: amounts only, without times (cannot be changed by hand).
+      const auto = computeProjectedFeedPlan(
+        totalMl,
+        targetMl,
+        milkTargets.recommendedFeedMl,
+        feedsLeftToday,
+        milkTargets.perFeedMaxMl
+      );
+      return { ...auto, segments: auto.segments.map((seg) => ({ ...seg, atMs: null, edited: false })) };
     }
-    const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, resolvedNextFeed.subsequentIntervalMin) * 60_000;
-    const suggested = autoProjectedPlan.segments.map((seg, idx) => ({ atMs: firstMs + idx * stepMs, volumeMl: seg.volumeMl }));
-    const planned = applyMilkPlanEdits(
-      suggested,
-      activePlanEdits,
-      activeMilkDate,
-      Math.max(0, autoProjectedPlan.projectedEndMl - totalMl),
-      {
-        replaceWithinMin: APP_CONFIG.feeding.milkPlanEdits.replaceWithinMin,
-        maxPerFeedMl: milkTargets.perFeedMaxMl,
-      }
-    );
     const segments: ProjectedBarPlan['segments'] = [];
     const boundariesMl: number[] = [];
     let cursor = Math.max(0, totalMl);
-    planned.forEach((slot, idx) => {
+    todayPlan.slots.forEach((slot, idx) => {
       const startMl = cursor;
       cursor += slot.volumeMl;
-      if (idx < planned.length - 1) boundariesMl.push(cursor);
+      if (idx < todayPlan.slots.length - 1) boundariesMl.push(cursor);
       segments.push({ startMl, endMl: cursor, volumeMl: slot.volumeMl, atMs: slot.atMs, edited: slot.edited });
     });
     return { projectedEndMl: cursor, boundariesMl, projectedFeedCount: segments.length, segments };
-  }, [showProjectedForMilkDay, resolvedNextFeed, autoProjectedPlan, activePlanEdits, activeMilkDate, totalMl, milkTargets.perFeedMaxMl]);
+  }, [todayPlan, resolvedNextFeed, totalMl, targetMl, milkTargets.recommendedFeedMl, milkTargets.perFeedMaxMl, feedsLeftToday]);
 
   // Planned feeds changed by hand can go past the target: the bar then makes room for them.
   const progressScaleMax =
@@ -4661,15 +4586,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   ]);
 
   // Remaining feeds are projected only on today, and only those that still fit before midnight.
-  const feedsLeftToday = useMemo(() => {
-    if (!resolvedNextFeed) return null;
-    const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, resolvedNextFeed.subsequentIntervalMin) * 60_000;
-    const [y, m, d] = todayStr.split('-').map((n) => parseInt(n, 10));
-    const endMs = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime();
-    let n = 0;
-    for (let ts = resolvedNextFeed.recommendedTimestampMs; ts < endMs && n < 48; ts += stepMs) n += 1;
-    return n;
-  }, [resolvedNextFeed, todayStr]);
+  const feedsLeftToday = useMemo(() => countFeedsLeftToday(resolvedNextFeed, todayStr), [resolvedNextFeed, todayStr]);
 
   return (
     <div className={part === 'all' ? 'grid grid-cols-1 lg:grid-cols-2 gap-3.5' : undefined}>

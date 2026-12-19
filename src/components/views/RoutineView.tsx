@@ -67,6 +67,8 @@ import { FeedCourseDoses, useFeedCourseDoses, useFeedDoseLinks } from './routine
 import { FeedingStagePicker } from '../common/FeedingStagePicker';
 import { FeedPartSwitch } from '../common/FeedPartSwitch';
 import { RoutineSummaryAndChartsGrid } from '../charts/RoutineTrendCharts';
+import { useMilkPlanEdits } from '../../lib/milkPlanEdits';
+import { applyPlanToNextFeed, planTodayFeeds } from '../../utils/milkPlan';
 import type { RoutineRecord } from '../../types';
 import {
   findActiveDbAlarmForCategory,
@@ -543,7 +545,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     [allFeedCalcRecords, currentWeightKg, milkFormulaConfig, activeProfile]
   );
 
-  const nextFeedRecommendation = useMemo(
+  // The suggestion alone (formula explainer, the Milk intake card works the plan out itself).
+  const suggestedNextFeed = useMemo(
     () =>
       computeNextFeedRecommendation(
         allFeedCalcRecords,
@@ -568,6 +571,26 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       nowTick,
     ]
   );
+
+  // The next feed with today's plan applied: a planned feed changed by hand on the Milk intake
+  // bar overrides the suggestion, so this card and the bar always match (owner, Dec 19 2026).
+  const milkPlanEdits = useMilkPlanEdits(activeProfile?.id);
+  const nextFeedRecommendation = useMemo(() => {
+    const todayYmd = getCurrentDateStr();
+    const bucket = routineInsights.todayBucket;
+    if (!suggestedNextFeed || bucket.date !== todayYmd) return suggestedNextFeed;
+    const plan = planTodayFeeds({
+      rec: suggestedNextFeed,
+      todayYmd,
+      totalMl: bucket.totalMl,
+      targetMl: routineInsights.estimatedTargetMl,
+      recommendedFeedMl: routineInsights.recommendedFeedMl,
+      perFeedMaxMl: routineInsights.perFeedMaxMl,
+      loggedTimes: [...bucket.feedEntries.map((e) => e.time), ...bucket.breastfeedEntries.map((e) => e.time)],
+      edits: milkPlanEdits[todayYmd] ?? [],
+    });
+    return applyPlanToNextFeed(suggestedNextFeed, plan, nowTick);
+  }, [suggestedNextFeed, routineInsights, milkPlanEdits, nowTick]);
 
   // The next feed's own amount (adjusts to what is left today and the last feed), else the usual amount.
   const nextFeedAmountMl = nextFeedRecommendation?.recommendedMl ?? routineInsights.recommendedFeedMl;
@@ -1338,7 +1361,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                           ? nextFeedRecommendation.recommendedTime
                           : `${formatDateWords(nextFeedRecommendation.recommendedDate)} ${nextFeedRecommendation.recommendedTime}`}
                     </span>
-                    {nextFeedRecommendation.gapFromLastLabel && (
+                    {'planned' in nextFeedRecommendation && nextFeedRecommendation.planned ? (
+                      <span className="text-xs font-semibold text-sky-700 dark:text-sky-300">(your plan)</span>
+                    ) : nextFeedRecommendation.gapFromLastLabel && (
                       <span className="text-xs font-mono text-stone-500 dark:text-stone-400">
                         ({nextFeedRecommendation.gapFromLastLabel})
                       </span>
@@ -1535,7 +1560,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           growthRecords={profileGrowthRecords}
           babyMeasurements={activeBabyMeasurements}
           feedsPerDay={routineInsights.feedsPerDay}
-          nextFeedRecommendation={nextFeedRecommendation}
+          nextFeedRecommendation={suggestedNextFeed}
           feedParts={{ milk: feeding.milk, meal: feeding.meal }}
           milkSuggestionSlot={
             activeProfile?.type !== 'fetal' ? (
@@ -1948,7 +1973,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         growthRecords={profileGrowthRecords}
         babyMeasurements={activeBabyMeasurements}
         feedsPerDay={routineInsights.feedsPerDay}
-        nextFeedRecommendation={nextFeedRecommendation}
+        nextFeedRecommendation={suggestedNextFeed}
         daySlot={
           activeProfile?.type !== 'fetal' ? (
             <DayRhythm
@@ -2053,7 +2078,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               <div className="flex-1 min-h-0 p-5 overflow-y-auto overscroll-contain">
                 <FeedFormulaExplainer
                   insights={routineInsights}
-                  next={nextFeedRecommendation}
+                  next={suggestedNextFeed}
                   weightKg={currentWeightKg}
                   targetPct={milkFormulaConfig.targetRangePct}
                 />

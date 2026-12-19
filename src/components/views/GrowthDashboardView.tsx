@@ -1,4 +1,6 @@
 import React, { Suspense, useState, useEffect, useMemo } from 'react';
+import { useMilkPlanEdits } from '../../lib/milkPlanEdits';
+import { applyPlanToNextFeed, getLocalTodayYmd, planTodayFeeds } from '../../utils/milkPlan';
 import { InstallAppButton } from '../common/InstallAppButton';
 import { BabyOverview } from '../overview/BabyOverview';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
@@ -172,6 +174,8 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
   const [popupType, setPopupType] = useState<PopupCardType | null>(null);
   const [popupChartKind, setPopupChartKind] = useState<OverviewPopupChartKind>(null);
   const [isPopupOpen, setIsPopupOpen] = useState(false);
+  // Planned feeds changed by hand on the Routine Milk intake bar override the next feed here too.
+  const milkPlanEdits = useMilkPlanEdits(activeProfile?.id);
   const [selectedMilestoneItem, setSelectedMilestoneItem] = useState<MilestoneItem | undefined>(
     undefined
   );
@@ -534,7 +538,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     activeMilkFormulaConfig,
     isBaby ? activeProfile.dateOfEvent : null
   );
-  const nextFeedRec = computeNextFeedRecommendation(
+  const suggestedNextFeedRec = computeNextFeedRecommendation(
     feedCalcRecords,
     routineInsights.recommendedFeedMl,
     routineInsights.feedsPerDay,
@@ -546,6 +550,27 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
       perFeedMaxMl: routineInsights.perFeedMaxMl,
     }
   );
+  const overviewTodayYmd = getLocalTodayYmd();
+  const nextFeedRec =
+    routineInsights.todayBucket.date === overviewTodayYmd
+      ? applyPlanToNextFeed(
+          suggestedNextFeedRec,
+          planTodayFeeds({
+            rec: suggestedNextFeedRec,
+            todayYmd: overviewTodayYmd,
+            totalMl: routineInsights.todayBucket.totalMl,
+            targetMl: routineInsights.estimatedTargetMl,
+            recommendedFeedMl: routineInsights.recommendedFeedMl,
+            perFeedMaxMl: routineInsights.perFeedMaxMl,
+            loggedTimes: [
+              ...routineInsights.todayBucket.feedEntries.map((e) => e.time),
+              ...routineInsights.todayBucket.breastfeedEntries.map((e) => e.time),
+            ],
+            edits: milkPlanEdits[overviewTodayYmd] ?? [],
+          }),
+          Date.now()
+        )
+      : suggestedNextFeedRec;
   const lastDiaperSummary = computeLastDiaperSummary(profileRoutineRecords);
   const intervalSummary = buildDailyRoutineIntervalSummary(feedCalcRecords);
   const focusIntervalBucket = intervalSummary.dailyMap.get(routineInsights.todayBucket.date);

@@ -47,3 +47,52 @@ describe('applyMilkPlanEdits', () => {
     expect(out).toHaveLength(3);
   });
 });
+
+import { applyPlanToNextFeed, planTodayFeeds } from '../src/utils/milkPlan';
+import type { NextFeedRecommendation } from '../src/utils/careInterpreter';
+
+describe('the Next feed card and the Milk intake bar use one plan', () => {
+  const rec = {
+    recommendedTimestampMs: at('12:00'),
+    recommendedTime: '12:00',
+    recommendedDate: day,
+    isToday: true,
+    isTomorrow: false,
+    isDue: false,
+    subsequentIntervalMin: 180,
+    recommendedMl: 110,
+  } as unknown as NextFeedRecommendation;
+  const base = {
+    rec,
+    todayYmd: day,
+    totalMl: 300,
+    targetMl: 600,
+    recommendedFeedMl: 100,
+    perFeedMaxMl: 150,
+    loggedTimes: ['06:00', '09:00'],
+  };
+
+  it('first planned feed is the suggestion when nothing was changed', () => {
+    const plan = planTodayFeeds({ ...base, edits: [] });
+    expect(plan.slots[0]).toMatchObject({ atMs: at('12:00'), volumeMl: 110, edited: false });
+    expect(applyPlanToNextFeed(rec, plan, at('10:00'))).toBe(rec);
+  });
+
+  it('a changed next feed overrides the suggestion on the card', () => {
+    const plan = planTodayFeeds({ ...base, edits: [{ time: '12:30', ml: 140 }] });
+    expect(plan.slots[0]).toMatchObject({ atMs: at('12:30'), volumeMl: 140, edited: true });
+    const next = applyPlanToNextFeed(rec, plan, at('10:00'));
+    expect(next).toMatchObject({ recommendedTime: '12:30', recommendedMl: 140, planned: true, isDue: false });
+  });
+
+  it('skipping the next feed moves the card to the following planned feed', () => {
+    const plan = planTodayFeeds({ ...base, edits: [{ time: '12:00', ml: 0 }] });
+    const next = applyPlanToNextFeed(rec, plan, at('10:00'));
+    expect(next?.recommendedTime).toBe('15:00');
+  });
+
+  it('a change within an hour of a feed logged since is taken as that feed', () => {
+    const plan = planTodayFeeds({ ...base, loggedTimes: ['06:00', '12:10'], edits: [{ time: '12:30', ml: 140 }] });
+    expect(plan.activeEdits).toHaveLength(0);
+  });
+});
