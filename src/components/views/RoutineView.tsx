@@ -1525,6 +1525,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       {feeding.milk && (
         <RoutineSummaryAndChartsGrid
           part="milk"
+          onEditFeedRecord={requestEditRoutine}
           records={feedCalcRecords}
           routineInsights={routineInsights}
           profile={activeProfile}

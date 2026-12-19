@@ -18,6 +18,8 @@ interface MilkForecastPanelProps {
   perFeedMinMl?: number | null;
   perFeedMaxMl?: number | null;
   feedsPerDay?: number;
+  /** Tap a feed on the strip bar to change it (Milk intake card). */
+  onPickFeed?: (feed: ForecastFeed) => void;
 }
 
 /** Body of the Milk intake card when it shows tomorrow: logged feeds blended with the daily target. */
@@ -34,9 +36,10 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
   perFeedMinMl = null,
   perFeedMaxMl = null,
   feedsPerDay,
+  onPickFeed,
 }) => {
   if (part === 'bar') {
-    return <ForecastStripBar forecast={forecast} feeds={feeds} targetMl={targetMl} />;
+    return <ForecastStripBar forecast={forecast} feeds={feeds} targetMl={targetMl} onPickFeed={onPickFeed} />;
   }
 
   if (!forecast) {
@@ -192,6 +195,8 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
 };
 
 const TIME_TICK = 'pointer-events-none absolute -translate-x-1/2 w-px h-1 bg-sky-500/70 dark:bg-sky-300/80';
+/** Feeds changed by hand: underlined time, so they stand out from the suggested ones. */
+const EDITED_TEXT = 'underline decoration-dotted underline-offset-2';
 const TIME_TEXT =
   'absolute -translate-x-1/2 text-[0.5625rem] leading-none font-mono tabular-nums whitespace-nowrap font-bold text-sky-700 dark:text-sky-300';
 
@@ -199,11 +204,12 @@ const TIME_TEXT =
  * Tomorrow's piece of the Milk intake card's sideways bar strip. Same layout and height as the other
  * days' bars (owner, Dec 18 2026): day name and gap above, feed times above and below, mL inside, legend.
  */
-const ForecastStripBar: React.FC<{ forecast: MilkForecast | null; feeds: ForecastFeed[]; targetMl: number | null }> = ({
-  forecast,
-  feeds,
-  targetMl,
-}) => {
+const ForecastStripBar: React.FC<{
+  forecast: MilkForecast | null;
+  feeds: ForecastFeed[];
+  targetMl: number | null;
+  onPickFeed?: (feed: ForecastFeed) => void;
+}> = ({ forecast, feeds, targetMl, onPickFeed }) => {
   const totalMl = forecast?.totalMl ?? 0;
   const scale = Math.max(1, targetMl ?? 0, totalMl);
   const ebmPct = forecast && totalMl > 0 ? Math.round((forecast.ebmMl / totalMl) * 100) : 0;
@@ -232,11 +238,25 @@ const ForecastStripBar: React.FC<{ forecast: MilkForecast | null; feeds: Forecas
         ) : null}
       </div>
 
+      <div className="relative">
+        {/* Tap a feed (its time, slice or amount) to change the plan */}
+        {onPickFeed &&
+          slices.map((s) => (
+            <button
+              key={`p-${s.i}`}
+              type="button"
+              onClick={() => onPickFeed(s)}
+              aria-label={`Change the planned feed at ${s.time}, ${s.volumeMl} mL`}
+              title={`${s.edited ? 'Planned' : 'Expected'} feed ${s.time} (${s.volumeMl} mL). Tap to change.`}
+              style={{ left: `${s.left}%`, width: `${s.width}%` }}
+              className="absolute inset-y-0 z-30 cursor-pointer touch-manipulation rounded-md hover:bg-sky-500/10 focus-visible:outline-2 focus-visible:outline-sky-500"
+            />
+          ))}
       <div className="space-y-0.5">
         <div className="relative w-full h-[1.125rem] select-none" aria-hidden="true">
           {top.map((s) => (
             <React.Fragment key={`t-${s.i}`}>
-              <span style={{ left: `${s.mid}%` }} className={`${TIME_TEXT} bottom-1.5`}>{s.time}</span>
+              <span style={{ left: `${s.mid}%` }} className={`${TIME_TEXT} bottom-1.5 ${s.edited ? EDITED_TEXT : ''}`}>{s.time}</span>
               <span style={{ left: `${s.mid}%` }} className={`${TIME_TICK} bottom-0`} />
             </React.Fragment>
           ))}
@@ -274,10 +294,11 @@ const ForecastStripBar: React.FC<{ forecast: MilkForecast | null; feeds: Forecas
           {bottom.map((s) => (
             <React.Fragment key={`b-${s.i}`}>
               <span style={{ left: `${s.mid}%` }} className={`${TIME_TICK} top-0`} />
-              <span style={{ left: `${s.mid}%` }} className={`${TIME_TEXT} top-1.5`}>{s.time}</span>
+              <span style={{ left: `${s.mid}%` }} className={`${TIME_TEXT} top-1.5 ${s.edited ? EDITED_TEXT : ''}`}>{s.time}</span>
             </React.Fragment>
           ))}
         </div>
+      </div>
       </div>
 
       <div className="flex flex-nowrap items-center gap-2.5 overflow-hidden whitespace-nowrap pl-2.5 pr-3 text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">

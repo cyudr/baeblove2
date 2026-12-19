@@ -595,6 +595,8 @@ export interface DailyFeedEntry {
   totalMl: number;
   /** Caregivers who logged the feeds in this session ("Logged by" in the bar tip). */
   loggedBy?: string[];
+  /** Routine row ids merged into this feed (tap a Milk intake bar slice to edit them). */
+  recordIds?: number[];
 }
 
 export interface DailyRoutineBucket {
@@ -1052,6 +1054,8 @@ export interface ClusteredFeedSession {
   hasBreastfeed: boolean;
   /** Caregiver name of each record merged into the session (empty names left out). */
   loggedBy?: string[];
+  /** Ids of the routine rows merged into the session, oldest first. */
+  recordIds: number[];
 }
 
 function formatLocalHHMMFromDate(date: Date): string {
@@ -1108,6 +1112,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
         totalMl,
         durationMin,
         recordCount: 1,
+        recordIds: [r.id],
         hasBreastfeed: totalMl <= 0 && durationMin > 0,
         ...((r.name ?? '').trim() ? { loggedBy: [(r.name ?? '').trim()] } : {}),
         sortKey: `9999999999999999|${dateKey}|${fallbackTime || '99:99'}|${r.created_at || ''}|${String(r.id).padStart(10, '0')}`,
@@ -1139,6 +1144,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
         totalMl: roundMl(ev.ebmMl + ev.formulaMl),
         durationMin: ev.durationMin,
         recordCount: 1,
+        recordIds: [ev.id],
         hasBreastfeed: ev.ebmMl + ev.formulaMl <= 0 && ev.durationMin > 0,
         ...(ev.name ? { loggedBy: [ev.name] } : {}),
         sortKey: `${String(ev.ts).padStart(16, '0')}|${String(ev.id).padStart(10, '0')}`,
@@ -1150,6 +1156,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
       current.totalMl = roundMl(current.totalMl + ev.ebmMl + ev.formulaMl);
       current.durationMin += ev.durationMin;
       current.recordCount += 1;
+      current.recordIds.push(ev.id);
       if (ev.ebmMl + ev.formulaMl <= 0 && ev.durationMin > 0) current.hasBreastfeed = true;
       if (ev.name) current.loggedBy = [...(current.loggedBy ?? []), ev.name];
       current.lastRawMs = ev.ts;
@@ -1282,6 +1289,7 @@ export function buildDailyRoutineBucketMap(records: RoutineRecord[]): Map<string
         formulaMl: session.formulaMl,
         totalMl: session.totalMl,
         ...(session.loggedBy ? { loggedBy: session.loggedBy } : {}),
+        recordIds: session.recordIds,
       });
     }
     if (session.durationMin > 0) {

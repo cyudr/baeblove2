@@ -655,6 +655,18 @@ export const APP_CONFIG = {
     },
 
     /**
+     * Planned feeds changed by hand on the Milk intake bar (tap a projected slice, Dec 2026).
+     * A changed feed keeps its time and amount; the other projected feeds share what is left.
+     */
+    milkPlanEdits: {
+      storageKey: 'bae_milk_plan_edits_v1',
+      /** Changes for days older than this many days before today are dropped. */
+      keepDays: 2,
+      /** A suggested feed this close (minutes) to a changed one is replaced by it. */
+      replaceWithinMin: 90,
+    },
+
+    /**
      * Next-day forecast on the Milk intake card (tap the next-day arrow past today).
      * Built only from logged feeds: the average of the most recent days with milk logged.
      */
