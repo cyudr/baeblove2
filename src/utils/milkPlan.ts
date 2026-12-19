@@ -139,6 +139,76 @@ export function countFeedsLeftToday(rec: NextFeedRecommendation | null, todayYmd
   return n;
 }
 
+/**
+ * Like applyMilkPlanEdits, but the first suggested feed (the next feed suggestion) keeps its own
+ * amount when no change by hand replaces it; the other suggested feeds share what is left.
+ */
+function applyEditsKeepingFirst(
+  suggested: Array<{ atMs: number; volumeMl: number }>,
+  edits: MilkPlanEdit[],
+  dateYmd: string,
+  totalMl: number,
+  opts: { replaceWithinMin: number; maxPerFeedMl?: number | null; roundTo?: number }
+): PlannedFeedSlot[] {
+  const fixed = edits
+    .map((e) => ({ atMs: planTimeMs(dateYmd, e.time), ml: Math.max(0, Number(e.ml) || 0) }))
+    .filter((e): e is { atMs: number; ml: number } => e.atMs !== null);
+  if (fixed.length === 0) return suggested.map((s) => ({ ...s, edited: false }));
+  const windowMs = Math.max(0, opts.replaceWithinMin) * 60_000;
+  const isKept = (s: { atMs: number }) => fixed.every((f) => Math.abs(f.atMs - s.atMs) >= windowMs);
+  const first = suggested[0] && isKept(suggested[0]) ? suggested[0] : null;
+  const rest = suggested.slice(1).filter(isKept);
+  const fixedMl = fixed.reduce((sum, f) => sum + f.ml, 0);
+  const roundTo = opts.roundTo && opts.roundTo > 0 ? opts.roundTo : 1;
+  let share = rest.length > 0 ? Math.max(0, totalMl - fixedMl - (first?.volumeMl ?? 0)) / rest.length : 0;
+  if (opts.maxPerFeedMl && opts.maxPerFeedMl > 0) share = Math.min(share, opts.maxPerFeedMl);
+  share = Math.round(share / roundTo) * roundTo;
+  const slots: PlannedFeedSlot[] = [
+    ...fixed.filter((f) => f.ml > 0).map((f) => ({ atMs: f.atMs, volumeMl: f.ml, edited: true })),
+    ...(first ? [{ ...first, edited: false }] : []),
+    ...(share > 0 ? rest.map((s) => ({ atMs: s.atMs, volumeMl: share, edited: false })) : []),
+  ];
+  return slots.sort((a, b) => a.atMs - b.atMs);
+}
+
+/**
+ * A day's feeds from the next feed suggestion on, before the day's first feed is logged: the
+ * suggestion first (its time and amount), then the rest of "feeds per day" from the milk formula
+ * settings, spaced at the suggestion's interval (closer when they would not fit before midnight),
+ * sharing what is left of totalMl (owner, Dec 19 2026).
+ */
+export function spreadDayFeedsFromNextFeed(args: {
+  recMs: number;
+  recMl: number;
+  dateYmd: string;
+  feedCount: number;
+  totalMl: number;
+  intervalMin: number;
+  maxPerFeedMl?: number | null;
+  roundTo?: number;
+}): Array<{ atMs: number; volumeMl: number }> {
+  const n = Math.max(1, Math.round(args.feedCount));
+  const [y, m, d] = args.dateYmd.split('-').map((v) => parseInt(v, 10));
+  const endMs = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime();
+  const fitMs = Math.floor((endMs - args.recMs) / n / 60_000) * 60_000;
+  const stepMs = Math.max(
+    FEED_SESSION_MERGE_GAP_MIN * 60_000,
+    Math.min(Math.max(FEED_SESSION_MERGE_GAP_MIN, args.intervalMin) * 60_000, fitMs)
+  );
+  const roundTo = args.roundTo && args.roundTo > 0 ? args.roundTo : 1;
+  let rest = n > 1 ? Math.max(0, args.totalMl - args.recMl) / (n - 1) : 0;
+  if (args.maxPerFeedMl && args.maxPerFeedMl > 0) rest = Math.min(rest, args.maxPerFeedMl);
+  rest = Math.round(rest / roundTo) * roundTo;
+  const feeds: Array<{ atMs: number; volumeMl: number }> = [];
+  for (let i = 0; i < n; i++) {
+    const atMs = args.recMs + i * stepMs;
+    if (atMs >= endMs) break;
+    if (i > 0 && rest <= 0) break;
+    feeds.push({ atMs, volumeMl: i === 0 ? args.recMl : rest });
+  }
+  return feeds;
+}
+
 export interface TodayFeedPlan {
   /** Today's remaining planned feeds in time order (changes by hand included). */
   slots: PlannedFeedSlot[];
@@ -167,6 +237,8 @@ export function planTodayFeeds(args: {
   loggedTimes: string[];
   /** Today's changes by hand. */
   edits: MilkPlanEdit[];
+  /** "Feeds per day" from the milk formula settings: the day's plan until its first feed is logged. */
+  feedsPerDay?: number | null;
 }): TodayFeedPlan {
   let lastLoggedMs: number | null = null;
   for (const t of args.loggedTimes) {
@@ -199,6 +271,33 @@ export function planTodayFeeds(args: {
       n = 1;
     }
   }
+  const replaceWithinMin = APP_CONFIG.feeding.milkPlanEdits.replaceWithinMin;
+  // No feed logged yet today: the day follows "feeds per day" from the milk formula settings,
+  // and adjusts only once the day's first feed is logged (owner, Dec 19 2026).
+  const recMl = rec.recommendedMl ?? args.recommendedFeedMl ?? 0;
+  if (
+    lastLoggedMs === null &&
+    rec.recommendedDate === args.todayYmd &&
+    args.feedsPerDay && args.feedsPerDay > 0 &&
+    recMl > 0 &&
+    args.targetMl !== null && args.targetMl > 0
+  ) {
+    const dayGoal = Math.max(recMl, args.targetMl - Math.max(0, args.totalMl));
+    const suggested = spreadDayFeedsFromNextFeed({
+      recMs: rec.recommendedTimestampMs,
+      recMl,
+      dateYmd: args.todayYmd,
+      feedCount: args.feedsPerDay,
+      totalMl: dayGoal,
+      intervalMin: rec.subsequentIntervalMin,
+      maxPerFeedMl: args.perFeedMaxMl,
+    });
+    const slots = applyEditsKeepingFirst(suggested, activeEdits, args.todayYmd, dayGoal, {
+      replaceWithinMin,
+      maxPerFeedMl: args.perFeedMaxMl,
+    });
+    return { slots, goalMl: dayGoal, activeEdits, earliestPlanMs };
+  }
   const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, rec.subsequentIntervalMin) * 60_000;
   // The first suggested feed is the next feed suggestion's own amount; the rest share what is left.
   const firstMl =
@@ -210,7 +309,7 @@ export function planTodayFeeds(args: {
     volumeMl: idx === 0 ? Math.round(firstMl) : Math.round(restMl),
   }));
   const slots = applyMilkPlanEdits(suggested, activeEdits, args.todayYmd, goalMl, {
-    replaceWithinMin: APP_CONFIG.feeding.milkPlanEdits.replaceWithinMin,
+    replaceWithinMin,
     maxPerFeedMl: args.perFeedMaxMl,
   });
   return { slots, goalMl, activeEdits, earliestPlanMs };
@@ -263,10 +362,10 @@ export function getLocalTodayYmd(now: Date = new Date()): string {
 }
 
 /**
- * The next day's planned feeds when the next feed suggestion falls on that day (after midnight):
- * the first one is the suggestion itself (its time and amount), usual feeds before it or near it
- * give way, and the rest share what is left of the forecast total. Changes made by hand still
- * override. Used by the forecast bar and the Next feed card, so they match (owner, Dec 19 2026).
+ * The next day's planned feeds. When the next feed suggestion falls on that day (after midnight),
+ * the first one is the suggestion itself (its time and amount), then the rest of "feeds per day"
+ * from the milk formula settings share what is left of the forecast total; otherwise the usual
+ * feed times. Changes made by hand still override. Used by the forecast bar and the Next feed card, so they match (owner, Dec 19 2026).
  */
 export function planNextDayFeeds(
   usual: Array<{ time: string; volumeMl: number }>,
@@ -274,37 +373,39 @@ export function planNextDayFeeds(
   edits: MilkPlanEdit[],
   dateYmd: string,
   totalMl: number,
-  opts: { maxPerFeedMl?: number | null; roundTo?: number }
+  opts: { maxPerFeedMl?: number | null; roundTo?: number; feedsPerDay?: number | null }
 ): PlannedFeedSlot[] {
   const replaceWithinMin = APP_CONFIG.feeding.milkPlanEdits.replaceWithinMin;
-  let suggested = usual
+  const recOnDay = rec && rec.recommendedDate === dateYmd && rec.recommendedMl !== null && rec.recommendedMl > 0;
+  const recMs = recOnDay ? planTimeMs(dateYmd, rec.recommendedTime.slice(0, 5)) : null;
+  if (rec && recMs !== null) {
+    // The next feed first, then the rest of "feeds per day" (milk formula settings): the day
+    // keeps that many feeds until its first feed is logged (owner, Dec 19 2026).
+    const feedCount = opts.feedsPerDay && opts.feedsPerDay > 0 ? opts.feedsPerDay : Math.max(1, usual.length);
+    const suggested = spreadDayFeedsFromNextFeed({
+      recMs,
+      recMl: rec.recommendedMl as number,
+      dateYmd,
+      feedCount,
+      totalMl,
+      intervalMin: rec.subsequentIntervalMin,
+      maxPerFeedMl: opts.maxPerFeedMl,
+      roundTo: opts.roundTo,
+    });
+    return applyEditsKeepingFirst(suggested, edits, dateYmd, totalMl, {
+      replaceWithinMin,
+      maxPerFeedMl: opts.maxPerFeedMl,
+      roundTo: opts.roundTo,
+    });
+  }
+  const suggested = usual
     .map((f) => ({ atMs: planTimeMs(dateYmd, f.time), volumeMl: f.volumeMl }))
     .filter((f): f is { atMs: number; volumeMl: number } => f.atMs !== null);
-  const recOnDay = rec && rec.recommendedDate === dateYmd && rec.recommendedMl !== null && rec.recommendedMl > 0;
-  const recTime = recOnDay ? rec.recommendedTime.slice(0, 5) : null;
-  const recMs = recTime ? planTimeMs(dateYmd, recTime) : null;
-  const all: MilkPlanEdit[] = [...edits];
-  if (rec && recMs !== null && recTime) {
-    suggested = suggested.filter((f) => f.atMs >= recMs + replaceWithinMin * 60_000);
-    // A change made by hand near the suggested next feed wins over it.
-    const userNear = edits.some((e) => {
-      const ms = planTimeMs(dateYmd, e.time);
-      return ms !== null && Math.abs(ms - recMs) < replaceWithinMin * 60_000;
-    });
-    if (!userNear) all.push({ time: recTime, ml: rec.recommendedMl as number });
-  }
-  if (all.length === 0) return suggested.map((f) => ({ ...f, edited: false }));
-  const slots = applyMilkPlanEdits(suggested, all, dateYmd, totalMl, {
+  return applyMilkPlanEdits(suggested, edits, dateYmd, totalMl, {
     replaceWithinMin,
     maxPerFeedMl: opts.maxPerFeedMl,
     roundTo: opts.roundTo,
   });
-  // The suggested next feed is not a change made by hand.
-  return slots.map((s) =>
-    recMs !== null && s.atMs === recMs && !edits.some((e) => planTimeMs(dateYmd, e.time) === recMs)
-      ? { ...s, edited: false }
-      : s
-  );
 }
 
 /** Adds one day to YYYY-MM-DD. */
@@ -325,6 +426,7 @@ export function planForNextFeed(args: Parameters<typeof planTodayFeeds>[0] & { n
   if (rec.recommendedDate !== tomorrow) return today;
   const slots = planNextDayFeeds([], rec, args.nextDayEdits, tomorrow, rec.recommendedMl ?? 0, {
     maxPerFeedMl: args.perFeedMaxMl,
+    feedsPerDay: 1,
   });
   return { ...today, slots };
 }

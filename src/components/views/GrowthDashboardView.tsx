@@ -568,6 +568,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
             ],
             edits: milkPlanEdits[overviewTodayYmd] ?? [],
       nextDayEdits: milkPlanEdits[nextDayYmd(overviewTodayYmd)] ?? [],
+      feedsPerDay: routineInsights.feedsPerDay,
           }),
           Date.now()
         )
