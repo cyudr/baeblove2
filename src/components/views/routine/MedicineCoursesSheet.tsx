@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pencil, Plus, Square, Trash2, X } from 'lucide-react';
+import { ChevronDown, History, Pencil, Plus, Square, Trash2, X } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import type { MedicineCourse, MedicineFeedTiming } from '../../../types';
@@ -10,6 +10,8 @@ import { doseSliderFor } from '../../../lib/doseUnits';
 import { deleteWithUndo, useIsPendingDelete } from '../../../lib/undoStore';
 import {
   addDays,
+  courseDoseRecords,
+  courseLastDay,
   daysBetween,
   describeCourseDay,
   describeFeedTiming,
@@ -18,8 +20,10 @@ import {
   describeSchedule,
   formatCourseDose,
   isCourseEnded,
+  pastCourses,
   toDateStr,
 } from '../../../lib/medicineCourses';
+import { formatDateWords } from '../../../utils/formatDate';
 
 const COURSE = APP_CONFIG.medicine.courses;
 const FEED_TIMINGS: MedicineFeedTiming[] = ['none', 'with', 'relative'];
@@ -115,13 +119,16 @@ interface Props {
  * entry_type 'medicine_course'). Doses, times and waiting times are what the parent enters.
  */
 export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines, startWith }) => {
-  const { activeMedicineCourses, saveMedicineCourse, deleteMedicineCourse } = useApp();
+  const { activeMedicineCourses, saveMedicineCourse, deleteMedicineCourse, health } = useApp();
   const isPending = useIsPendingDelete();
   const [form, setForm] = useState<CourseForm | null>(() =>
     startWith === 'new' ? emptyForm() : startWith ? formFromCourse(startWith) : null
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  /** "Past courses" view: every ended course with the doses logged while it ran. */
+  const [showPast, setShowPast] = useState(false);
+  const [openDoses, setOpenDoses] = useState<string | null>(null);
   const today = toDateStr(new Date());
 
   const visible = activeMedicineCourses.filter((c) => !isPending(`medicine-course:${c.id}`));
@@ -135,6 +142,7 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
       }),
     [visible, today]
   );
+  const past = useMemo(() => pastCourses(visible, today), [visible, today]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -253,6 +261,81 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
     </li>
   );
 
+  const pastRow = (c: MedicineCourse) => {
+    const doses = courseDoseRecords(c, health.activeRecords, today);
+    const last = courseLastDay(c);
+    const open = openDoses === c.id;
+    return (
+      <li
+        key={c.id}
+        className="rounded-2xl border p-3 space-y-2 bg-stone-50 dark:bg-stone-800/60 border-stone-200 dark:border-stone-700"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-stone-900 dark:text-white break-words">
+              {c.medicine}
+              {formatCourseDose(c) ? <span className="font-semibold"> · {formatCourseDose(c)}</span> : null}
+            </div>
+            <div className="text-[0.6875rem] text-stone-600 dark:text-stone-300">
+              {formatDateWords(c.startDate)}
+              {last && last !== c.startDate ? ` to ${formatDateWords(last)}` : ''}
+              {last ? ` (${Math.max(1, daysBetween(c.startDate, last) + 1)} ${daysBetween(c.startDate, last) === 0 ? 'day' : 'days'})` : ''}
+              {c.stoppedAt ? ', ended early' : ''}
+            </div>
+            <div className="text-[0.6875rem] text-stone-600 dark:text-stone-300">{describeSchedule(c)}</div>
+            {c.remark && <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 break-words">{c.remark}</div>}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setForm(formFromCourse(c));
+            }}
+            aria-label={`Edit ${c.medicine} course`}
+            className="w-10 h-10 shrink-0 rounded-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
+          >
+            <Pencil className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setOpenDoses(open ? null : c.id)}
+            disabled={doses.length === 0}
+            aria-expanded={open}
+            className="min-h-10 px-3 rounded-xl text-xs font-bold text-stone-800 dark:text-stone-100 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 flex items-center gap-1 cursor-pointer disabled:opacity-60 disabled:cursor-default"
+          >
+            {doses.length === 0 ? 'No doses logged' : `${doses.length} ${doses.length === 1 ? 'dose' : 'doses'} logged`}
+            {doses.length > 0 && <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />}
+          </button>
+          <button
+            type="button"
+            onClick={() => void restart(c)}
+            className="min-h-10 px-3 rounded-xl text-xs font-bold text-stone-800 dark:text-stone-100 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 cursor-pointer"
+          >
+            Start again
+          </button>
+        </div>
+        {open && doses.length > 0 && (
+          <ul className="divide-y divide-stone-200 dark:divide-stone-700 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700">
+            {doses.map((r) => (
+              <li key={r.id} className="px-3 py-2 flex items-baseline justify-between gap-2 text-xs">
+                <span className="text-stone-800 dark:text-stone-100">
+                  {formatDateWords(r.date)}
+                  {r.time ? <span className="font-mono tabular-nums"> {r.time.slice(0, 5)}</span> : null}
+                </span>
+                <span className="font-semibold text-stone-900 dark:text-white text-right">
+                  {formatCourseDose({ dose: r.dose, doseUnit: r.dose_unit }) || 'Given'}
+                  {r.name ? <span className="font-normal text-stone-500 dark:text-stone-400"> · {r.name}</span> : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </li>
+    );
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 bae-overlay bg-stone-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center"
@@ -267,19 +350,38 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
       >
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-lg font-bold text-stone-900 dark:text-white">
-            {form ? (form.id ? 'Edit course' : 'New course') : 'Medicine courses'}
+            {form ? (form.id ? 'Edit course' : 'New course') : showPast ? 'Past courses' : 'Medicine courses'}
           </h3>
           <button
             type="button"
-            onClick={form ? () => setForm(null) : onClose}
-            aria-label={form ? 'Back to courses' : 'Close'}
+            onClick={form ? () => setForm(null) : showPast ? () => setShowPast(false) : onClose}
+            aria-label={form || showPast ? 'Back to courses' : 'Close'}
             className="bae-close w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {!form && (
+        {!form && showPast && (
+          <>
+            <p className="text-xs text-stone-600 dark:text-stone-300">
+              Every course that has ended, most recent first. Tap the doses line to see each dose logged while the
+              course ran.
+            </p>
+            {past.length === 0 ? (
+              <p className="text-xs text-stone-500 dark:text-stone-400">No past courses yet.</p>
+            ) : (
+              <ul className="space-y-2">{past.map(pastRow)}</ul>
+            )}
+            {error && (
+              <div className="px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-800 dark:text-rose-200">
+                {error}
+              </div>
+            )}
+          </>
+        )}
+
+        {!form && !showPast && (
           <>
             <p className="text-xs text-stone-600 dark:text-stone-300">
               Register each medicine your doctor or pharmacist gave, with its dose and schedule. The dose form
@@ -305,6 +407,19 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
                 <div className={labelClass}>Ended</div>
                 <ul className="space-y-2">{ended.map((c) => courseRow(c, true))}</ul>
               </div>
+            )}
+            {past.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setShowPast(true);
+                }}
+                className="w-full min-h-11 rounded-2xl text-sm font-bold text-stone-800 dark:text-stone-100 bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <History className="w-4 h-4" />
+                Past courses ({past.length})
+              </button>
             )}
             {error && (
               <div className="px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-800 dark:text-rose-200">

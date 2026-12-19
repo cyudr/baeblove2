@@ -195,3 +195,35 @@ export function doseFromCourse(c: MedicineCourse) {
     remark: c.remark ?? '',
   };
 }
+
+/** Last day the course ran (YYYY-MM-DD): the day before it was stopped, its last day, or null while open-ended. */
+export function courseLastDay(c: MedicineCourse): string | null {
+  const stopped = c.stoppedAt ? addDays(c.stoppedAt.slice(0, 10), -1) : null;
+  if (stopped && c.endDate) return stopped < c.endDate ? stopped : c.endDate;
+  return stopped ?? c.endDate ?? null;
+}
+
+/**
+ * Doses of this course's medicine logged while it ran (start date to last day, inclusive),
+ * newest first. Doses are matched by medicine name, as the course rows on the card do.
+ */
+export function courseDoseRecords(c: MedicineCourse, records: HealthRecord[], today: string): HealthRecord[] {
+  const last = courseLastDay(c) ?? today;
+  return records
+    .filter(
+      (r) =>
+        (r.kind ?? 'medicine') === 'medicine' &&
+        sameMedicine(r.medicine, c.medicine) &&
+        !!r.date &&
+        r.date >= c.startDate &&
+        r.date <= last
+    )
+    .sort((a, b) => `${b.date} ${b.time ?? ''}`.localeCompare(`${a.date} ${a.time ?? ''}`));
+}
+
+/** Ended courses, most recently ended first. */
+export function pastCourses(courses: MedicineCourse[], today: string): MedicineCourse[] {
+  return courses
+    .filter((c) => isCourseEnded(c, today))
+    .sort((a, b) => (courseLastDay(b) ?? b.startDate).localeCompare(courseLastDay(a) ?? a.startDate));
+}
