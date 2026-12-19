@@ -68,7 +68,7 @@ import { FeedingStagePicker } from '../common/FeedingStagePicker';
 import { FeedPartSwitch } from '../common/FeedPartSwitch';
 import { RoutineSummaryAndChartsGrid } from '../charts/RoutineTrendCharts';
 import { useMilkPlanEdits } from '../../lib/milkPlanEdits';
-import { applyPlanToNextFeed, planTodayFeeds } from '../../utils/milkPlan';
+import { applyPlanToNextFeed, nextDayYmd, planForNextFeed } from '../../utils/milkPlan';
 import type { RoutineRecord } from '../../types';
 import {
   findActiveDbAlarmForCategory,
@@ -579,7 +579,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     const todayYmd = getCurrentDateStr();
     const bucket = routineInsights.todayBucket;
     if (!suggestedNextFeed || bucket.date !== todayYmd) return suggestedNextFeed;
-    const plan = planTodayFeeds({
+    const plan = planForNextFeed({
       rec: suggestedNextFeed,
       todayYmd,
       totalMl: bucket.totalMl,
@@ -588,6 +588,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       perFeedMaxMl: routineInsights.perFeedMaxMl,
       loggedTimes: [...bucket.feedEntries.map((e) => e.time), ...bucket.breastfeedEntries.map((e) => e.time)],
       edits: milkPlanEdits[todayYmd] ?? [],
+      nextDayEdits: milkPlanEdits[nextDayYmd(todayYmd)] ?? [],
     });
     return applyPlanToNextFeed(suggestedNextFeed, plan, nowTick);
   }, [suggestedNextFeed, routineInsights, milkPlanEdits, nowTick]);

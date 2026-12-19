@@ -187,8 +187,18 @@ export function planTodayFeeds(args: {
     countFeedsLeftToday(rec, args.todayYmd),
     args.perFeedMaxMl
   );
-  const goalMl = Math.max(0, auto.projectedEndMl - args.totalMl);
-  const n = auto.segments.length;
+  let goalMl = Math.max(0, auto.projectedEndMl - args.totalMl);
+  let n = auto.segments.length;
+  // The next feed is still today but the day's total is already reached: the bar still shows that
+  // one feed, so it matches the Next feed card (owner, Dec 19 2026).
+  if (n === 0 && rec.recommendedDate === args.todayYmd) {
+    const ml = rec.recommendedMl ?? args.recommendedFeedMl ?? 0;
+    if (ml > 0) {
+      auto.segments.push({ startMl: args.totalMl, endMl: args.totalMl + ml, volumeMl: ml });
+      goalMl = ml;
+      n = 1;
+    }
+  }
   const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, rec.subsequentIntervalMin) * 60_000;
   // The first suggested feed is the next feed suggestion's own amount; the rest share what is left.
   const firstMl =
@@ -250,4 +260,71 @@ export function applyPlanToNextFeed(
 export function getLocalTodayYmd(now: Date = new Date()): string {
   const pad = (v: number) => String(v).padStart(2, '0');
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/**
+ * The next day's planned feeds when the next feed suggestion falls on that day (after midnight):
+ * the first one is the suggestion itself (its time and amount), usual feeds before it or near it
+ * give way, and the rest share what is left of the forecast total. Changes made by hand still
+ * override. Used by the forecast bar and the Next feed card, so they match (owner, Dec 19 2026).
+ */
+export function planNextDayFeeds(
+  usual: Array<{ time: string; volumeMl: number }>,
+  rec: NextFeedRecommendation | null,
+  edits: MilkPlanEdit[],
+  dateYmd: string,
+  totalMl: number,
+  opts: { maxPerFeedMl?: number | null; roundTo?: number }
+): PlannedFeedSlot[] {
+  const replaceWithinMin = APP_CONFIG.feeding.milkPlanEdits.replaceWithinMin;
+  let suggested = usual
+    .map((f) => ({ atMs: planTimeMs(dateYmd, f.time), volumeMl: f.volumeMl }))
+    .filter((f): f is { atMs: number; volumeMl: number } => f.atMs !== null);
+  const recOnDay = rec && rec.recommendedDate === dateYmd && rec.recommendedMl !== null && rec.recommendedMl > 0;
+  const recTime = recOnDay ? rec.recommendedTime.slice(0, 5) : null;
+  const recMs = recTime ? planTimeMs(dateYmd, recTime) : null;
+  const all: MilkPlanEdit[] = [...edits];
+  if (rec && recMs !== null && recTime) {
+    suggested = suggested.filter((f) => f.atMs >= recMs + replaceWithinMin * 60_000);
+    // A change made by hand near the suggested next feed wins over it.
+    const userNear = edits.some((e) => {
+      const ms = planTimeMs(dateYmd, e.time);
+      return ms !== null && Math.abs(ms - recMs) < replaceWithinMin * 60_000;
+    });
+    if (!userNear) all.push({ time: recTime, ml: rec.recommendedMl as number });
+  }
+  if (all.length === 0) return suggested.map((f) => ({ ...f, edited: false }));
+  const slots = applyMilkPlanEdits(suggested, all, dateYmd, totalMl, {
+    replaceWithinMin,
+    maxPerFeedMl: opts.maxPerFeedMl,
+    roundTo: opts.roundTo,
+  });
+  // The suggested next feed is not a change made by hand.
+  return slots.map((s) =>
+    recMs !== null && s.atMs === recMs && !edits.some((e) => planTimeMs(dateYmd, e.time) === recMs)
+      ? { ...s, edited: false }
+      : s
+  );
+}
+
+/** Adds one day to YYYY-MM-DD. */
+export function nextDayYmd(ymd: string): string {
+  const [y, m, d] = ymd.split('-').map((n) => parseInt(n, 10));
+  return getLocalTodayYmd(new Date(y, m - 1, d + 1));
+}
+
+/**
+ * The plan to apply to the Next feed card: today's when the next feed is today, else the next
+ * day's (only the next feed and the changes by hand on that day matter for the card).
+ */
+export function planForNextFeed(args: Parameters<typeof planTodayFeeds>[0] & { nextDayEdits: MilkPlanEdit[] }): TodayFeedPlan {
+  const today = planTodayFeeds(args);
+  const rec = args.rec;
+  if (today.slots.length > 0 || !rec) return today;
+  const tomorrow = nextDayYmd(args.todayYmd);
+  if (rec.recommendedDate !== tomorrow) return today;
+  const slots = planNextDayFeeds([], rec, args.nextDayEdits, tomorrow, rec.recommendedMl ?? 0, {
+    maxPerFeedMl: args.perFeedMaxMl,
+  });
+  return { ...today, slots };
 }
