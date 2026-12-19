@@ -43,9 +43,8 @@ BaeLove is a companion web app for parents and caregivers across pregnancy, the 
 | Technical | Single-page app built with Vite; no server-rendered pages. Browser talks to Supabase directly with the public key **plus a signed-in session** (email sign-in or the family session from `/api/login`); the public key alone reaches no table. |
 | Technical | Server code must run in **two hosts** unchanged: Vercel serverless functions (production) and the Express server in AI Studio's Cloud Run preview. Handlers therefore use plain Node `IncomingMessage` / `ServerResponse`. |
 | Technical | Vercel request body limit is ~4.5 MB per function call (Express allows 15 MB, so the effective limit is Vercel's). |
-| Organisational | `main` is production: every push to `main` auto-deploys to Vercel. AI Studio commits to `main`; Claude uses `claude/*` branches + PRs. |
+| Organisational | `main` is production and auto-deploys to Vercel; AI Studio commits to `main`, Claude uses `claude/*` branches and PRs; lockfile `bun.lock`. Full rules: [`AGENTS.md`](AGENTS.md). |
 | Organisational | All environment variables live in Vercel (source of truth). Local dev pulls them with `vercel env pull .env.local`. `.env.example` lists names only. |
-| Organisational | Lockfile is `bun.lock`. `npm install` needs `--legacy-peer-deps`. |
 | Conventions | DB changes are made in `supabase/schema.sql` idempotently (`if not exists`); never drop/rename a populated column without the owner's approval. |
 
 ---
@@ -164,7 +163,7 @@ flowchart TB
 | Module | Responsibility | Key files |
 | :--- | :--- | :--- |
 | **Shell** | Mounts the app, password gate / email sign-in gate, active tab (persisted in `sessionStorage`), app-level modals, desktop `Navbar` and mobile `MobileTabBar`, the floating quick log (+) button, offline banner, undo toast. | `src/main.tsx`, `src/App.tsx`, `components/layout/*`, `components/auth/PasswordGate.tsx`, `components/auth/SignInGate.tsx`, `components/common/QuickLogButton.tsx` |
-| **Views** | One component per tab: `dashboard` → `GrowthDashboardView` (baby profiles render `overview/BabyOverview`), `charts` → `GrowthTabView` (+ `views/growth/*`: log toggle, Now strip, Vaccines card), `routine` → `RoutineView` (+ `views/routine/*`: feed timer and dose fields, Activity card with Sleep / Bath / Activity sub tabs and unfinished drafts, Meals, Medicine and courses, Rhythms, Records), `breastfeeding` → `BreastfeedingView` (+ `views/nursing/*`: power pump, stash planner, batch bar, trend), `stages-milestones` → `StagesAndMilestonesView` (This stage, Milestones → `FetalHubView` or `MilestonesView`, Journal), `settings` → `SettingsAndProfilesView` (pages Family, Data and History → `HistoryLogsView`, Reports & backup, Reminders → `AlarmsSettingsTab`, Lullabies → `SongListSettingsTab`, Display & units, Privacy & lock; `views/settings/*`: account, automatic backup, site diagnostics and database check). | `components/views/*` |
+| **Views** | One component per tab: `dashboard` → `GrowthDashboardView` (babies: `overview/BabyOverview`), `charts` → `GrowthTabView` (+ `views/growth/*`), `routine` → `RoutineView` (+ `views/routine/*`), `breastfeeding` → `BreastfeedingView` (+ `views/nursing/*`), `stages-milestones` → `StagesAndMilestonesView`, `settings` → `SettingsAndProfilesView` (+ `views/settings/*`). What each screen shows: [`design.md`](design.md) §3. | `components/views/*` |
 | **Charts** | Hand-built SVG charts sized by `useChartContainerWidth` (ResizeObserver). No chart library. Routine Rhythms and Milk intake are sideways-scrolling day strips (`useTrendStrip`); chart tips (`ChartTip`) show who logged a point and open its record for editing (`RhythmEdit`). | `components/charts/*`, `hooks/useChartContainerWidth.ts`, `hooks/useTrendStrip.ts`, `utils/chartZoom.ts` |
 | **Global store** | Single React context: loads the core tables, subscribes to Realtime, optimistic CRUD, per-profile config, theme scheduler, preferences cache, auto-refresh, song player state. | `context/AppContext.tsx` (~4.1k lines) |
 | **Care table hooks** | Newer tables (`sleep`, `activities`, `meals`, `health`, `immunisations`) are loaded per screen through one generic table factory and hook, with Realtime. | `lib/extraCareTables.ts`, `hooks/useCareTable.ts` |
@@ -254,22 +253,9 @@ flowchart LR
   aistudio -. "preview" .-> cloudrun["AI Studio Cloud Run<br/>(server.ts)"]
 ```
 
-| Variable | Read by | Exposure | Purpose |
-| :--- | :--- | :--- | :--- |
-| `VITE_SUPABASE_URL` | `src/lib/supabase.ts`, `api/_push.ts` | **Public** (bundled) | Supabase project URL, normalised to its origin. |
-| `VITE_SUPABASE_PUB_KEY` / `VITE_SUPABASE_ANON_KEY` | `src/lib/supabase.ts`, `api/_familySession.ts` | **Public** (bundled) | Publishable/anon key. Reaches no table on its own (§8.5). |
-| `SUPABASE_SERVICE_ROLE_KEY` | `api/_push.ts` (photos, backups, push, family session) | Server only | Service role key. Without it the site-password path gets no database session. |
-| `baepass_Key` | `vite.config.ts` → `__BAEPASS_KEY__` | **Public** (bundled) | `1` turns on the site password screen. |
-| `bae_Key*` | `api/_siteAuth.ts` | Server only | Site passwords, checked by `/api/login`. `vite.config.ts` keeps them out of the bundle. |
-| `VITE_REQUIRE_SIGN_IN` | `src/` | **Public** (bundled) | `1` shows the email sign-in screen. |
-| `VITE_GEMINI_KEY_FREE`, `VITE_GEMINI_KEY`, `GEMINI_API_KEY` | `api/_geminiKeys.ts` | Server only *(despite the prefix)* | Gemini keys. |
-| `GEMINI_MODEL` | `api/gemini.ts`, `api/health.ts` | Server only | Default model id. |
-| `VITE_VAPID_PUBLIC_KEY` | `src/lib/pushClient.ts`, `api/_push.ts` | **Public** (bundled) | Web push public key. |
-| `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | `api/_push.ts` | Server only | Web push signing key and contact. |
-| `PUSH_CRON_SECRET`, `PUSH_TIMEZONE` | `api/push-run.ts`, `api/backup-run.ts` | Server only | Scheduler secret; time zone for reminder times. |
-| `APP_URL`, `DISABLE_HMR`, `PORT` | AI Studio / `server.ts` / `vite.config.ts` | Server/build | AI Studio runtime settings. |
+Every environment variable, which code reads it and whether it ends up in the public bundle: [`README.md`](README.md) §3.3.
 
-Names with one-line notes are in `.env.example`; setup steps in `README.md` §3. `src/` reads env vars by name only (`AGENTS.md` rule 2), so Vite inlines only the public variables above. `/api/health` and `/api/diagnostics` require the site password token when a password is set.
+Names with one-line notes are in `.env.example`. `src/` reads env vars by name only (`AGENTS.md` rule 2), so Vite inlines only the public variables. `/api/health` and `/api/diagnostics` require the site password token when a password is set.
 
 Database changes are never deployed: the owner runs `supabase/schema.sql` (additive, idempotent) in the Supabase SQL Editor. CI (`.github/workflows/ci.yml`) runs type check, unit tests and build on every pull request.
 
@@ -312,14 +298,14 @@ A **profile** is either `fetal` (pregnancy) or `baby`. A fetal profile can *grad
 
 ### 8.2 Persistence model
 
-Three storage patterns coexist (full audit: [`data-model.md`](data-model.md) §2–§4):
+Four storage patterns coexist. Every table, column, JSON field and browser key, with types and naming quirks, is in [`data-model.md`](data-model.md); the DDL is `supabase/schema.sql`.
 
-1. **Polymorphic envelope — `public.entries`.** One row per object, `payload` (JSON) = `{ __entry_key, __entry_type, data }`. `id` is a deterministic 52-bit FNV-1a hash of `__entry_key`, so the same logical object always maps to the same row. Holds profiles (picked icon also in `entries.icon`), checkups (`baby_measurement`), fetal scans, completed milestones, kick sessions, wishes (`love_note`), milk stash items (`milk_stash_item:<id>`), legacy nursing sessions (`breastfeeding_session`, read/edit/delete only), and **app-wide** settings (`setting:<key>`: `units`, `formula_settings`, `active_profile`, `breastfeeding_schedule`, `breastfeeding_freshness`, `song_player_settings`, `alarm_preferences`; `theme` is written by backup restore but never read). `entries.profile_id` is **text** (the profile's logical id; `''` for settings). The entry type exists only inside the JSON.
-2. **Relational care tables** — `growth`, `routine`, `notes`, `nursing`, `songs`, `alarms`, `"appConfig"`, and since Dec 2026 `sleep`, `activities`, `meals`, `health`, `immunisations` and the shared-state tables `active_timers`, `timer_drafts`, `bottle_plans`, `ai_messages`. Typed columns, identity `bigint` ids. `profile_id` is **bigint** and holds the profile's numeric `entries.id` (bridged by `resolveNumericProfileId` in `careTablesStorage.ts`; reads accept several candidate ids via `getAllProfileNumericIds`). `"appConfig"` rows are **per profile** and discriminated by `remark`: `milk_formula_config`, `scoop_prep_row`, `growth_formula_config`, `alarm_settings`.
-3. **Browser storage** — device preferences and caches in `localStorage` + cookie (`bae_preferences_v1`), running timers (mirrored to `active_timers`), the offline queue, the alarm ringing schedule (`baelove_scheduled_alarms_v1`), Apple Shortcut config, the site token and database session, and the active tab in `sessionStorage`. Only the kick counter while counting and the song sleep timer are memory-only.
-4. **Server-only stores** — `push_subscriptions`, the recycle bin `backup.row_history`, and the private Storage buckets `photos` and `backups`.
+1. **Polymorphic envelope `public.entries`:** one JSON row per object (profiles, checkups, scans, milestones, wishes, milk stash, medicine courses, app-wide `setting:*` rows). `id` is a deterministic hash of the logical key; `profile_id` is **text**. See `data-model.md` §3.
+2. **Relational care tables** (`growth`, `routine`, `nursing`, `sleep`, `activities`, `meals`, `health`, `immunisations`, `notes`, `songs`, `alarms`, `"appConfig"`, and the shared-state tables): typed columns, `profile_id` **bigint** = the profile's numeric `entries.id`, bridged by `resolveNumericProfileId` in `careTablesStorage.ts`. See `data-model.md` §2.
+3. **Browser storage:** device preferences, caches, running timers (mirrored to `active_timers`), the offline queue, the alarm ringing schedule, the site token and session. See `data-model.md` §4.
+4. **Server-only stores:** `push_subscriptions`, the recycle bin `backup.row_history`, private Storage buckets `photos` and `backups`.
 
-All app tables have `replica identity full`, are in the `supabase_realtime` publication, and have an index on `profile_id` (busy tables also `(profile_id, date desc, time desc)`); logging tables have a unique `client_id`. The full column list is in `supabase/schema.sql`; naming quirks are in Appendix A. Proposed improvements (profiles table, splitting `"appConfig"`, typed tables for the stash and checkups, timestamps, indexes, constraints, DB homes for local data) are in `data-model.md` §5–§6.
+All app tables have `replica identity full`, are in the `supabase_realtime` publication and are indexed on `profile_id`; logging tables have a unique `client_id`. Proposed improvements are in `data-model.md` §5–§6 (ADR-009).
 
 ### 8.3 Configuration model
 
@@ -385,7 +371,7 @@ The same handler file runs as a Vercel function and under Express (`server.ts`) 
 Early features stored JSON in `entries`; high-volume or query-heavy data (growth, routine, nursing, alarms, songs, config) moved to typed tables. Consequence: two id schemes (text logical id vs numeric `entries.id`) bridged in code; new high-volume features should get their own table.
 
 **ADR-005 — Single global React context.** *Accepted.*
-Simplest shared state for AI-generated code. Consequence: `AppContext.tsx` is ~3.8k lines and any state change re-renders all consumers; splitting by domain is a candidate refactor (§11, T3).
+Simplest shared state for AI-generated code. Consequence: `AppContext.tsx` is ~4.1k lines and any state change re-renders all consumers; splitting by domain is a candidate refactor (§11, T3).
 
 **ADR-006 — One config object (`APP_CONFIG`).** *Accepted.*
 Keeps thresholds and copy consistent across views and lets non-developers tune behaviour in one place.
@@ -452,31 +438,3 @@ The audit in `data-model.md` found duplicated settings, a hash-bridged profile i
 | LMS | WHO's Box-Cox (L), median (M), coefficient of variation (S) parameters used to compute z-scores. |
 | Smoothed / fitted weight | Weight after smoothing in z-space; used as the anchor for targets and projections. |
 | Envelope | The `{ __entry_key, __entry_type, data }` JSON shape in `entries.payload`. |
-
----
-
-## Appendix A — Data dictionary (naming quirks only)
-
-Full DDL: `supabase/schema.sql`. Every datapoint: [`data-model.md`](data-model.md). Domain types: `src/types/index.ts`. Mapping code: `src/lib/careTablesStorage.ts`, `src/lib/entriesStorage.ts`. This table lists only where app names and DB names differ or need care.
-
-| DB column | App field | Note |
-| :--- | :--- | :--- |
-| `*.name` | `loggedBy` / caregiver | Every care table uses `name` for the caregiver, not a person's name. |
-| `*.remark` | `notes` / `remark` | Free text. In `"appConfig"` it is the **row-kind discriminator** instead. |
-| `*.profile_id` (bigint) | `profileId` (string) | Numeric `entries.id` of the profile row; bridged by `resolveNumericProfileId`. `null` on `songs` = shared song. |
-| `entries.profile_id` (text) | `profileId` | Logical profile id; `''` for global settings. |
-| `entries."profile name"` | `profile_name` | Column name contains a space. |
-| `entries.icon` | `avatarIcon` | Profile rows only; preset id or `auto`. Wins over the payload copy. |
-| `routine."emb_mL"` | EBM volume | Spelled `emb`, not `ebm`. Quoted, mixed case. |
-| `routine."diaper load"` | diaper load multiplier | Column name contains a space. |
-| `routine.feeding_method` | method | Values from `APP_CONFIG.feeding.methodOptions`. |
-| `nursing."sessionType"`, `"durationMin"`, `"volumeMl"`, … | same | camelCase columns must be double-quoted in SQL. |
-| `nursing."stashItemId"` | `stashItemId` | Links to a `milk_stash_item:<id>` envelope in `entries`. |
-| `nursing.*Min` | numbers | `smallint`: minutes rounded on write; exact seconds in `"durationSec"`, `"leftDurationSec"`, `"rightDurationSec"`. |
-| `nursing.*Ml`, `routine."emb_mL"`, `"formula_mL"` | mL | `numeric(10,1)`: one decimal (Dec 2026). |
-| `routine.linked_table` / `linked_id` | diaper link | A diaper logged with a sleep, bath or activity points to that row. |
-| `health.feed_table` / `feed_id` | dose link | A medicine dose given with a feed points to that `routine` or `meals` row. |
-| `*.client_id` | — | Random UUID per new row, unique; stops duplicate saves. Old rows are empty. |
-| `songs."songURL"` | `songURL` | `text` (older DBs may have `json`; both read). |
-| `"appConfig"` | — | Table name is camelCase and must be quoted. |
-| `alarms.alarm_time` | `HH:MM` | Stored as `time` (`HH:MM:00`). |

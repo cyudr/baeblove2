@@ -12,7 +12,7 @@
 
 ## 1. Product overview
 
-**BaeLove** helps parents and caregivers through pregnancy, the newborn months and toddlerhood. **Current focus: newborn and toddler.**
+Product goals and scope: [`architecture.md`](architecture.md) §1. **Current focus: newborn and toddler.** This section covers who uses the app and the design principles.
 
 ### 1.1 Users and jobs-to-be-done
 
