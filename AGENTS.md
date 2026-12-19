@@ -2,7 +2,7 @@
 
 This repo is edited by **two AI tools**: Google AI Studio (Gemini, "Build" mode) and
 Claude Code. Both commit to the same GitHub repo. These rules keep them from
-breaking each other's work. Human-readable setup lives in `README.md`.
+breaking each other's work. Human-readable setup and the user guide live in `README.md`.
 
 ## Pipeline
 
@@ -33,13 +33,13 @@ data in Supabase.
 | `vite.config.ts` | Keep the `DISABLE_HMR` block; AI Studio needs it. | AI Studio |
 | `metadata.json` | AI Studio app manifest. | AI Studio only |
 | `public/assets/aistudio/` | Images uploaded through AI Studio. | AI Studio only |
-| `supabase/schema.sql` | Idempotent DB schema. See `INSTALL-AND-USE.md` §2.6. | AI Studio + Claude |
+| `supabase/schema.sql` | Idempotent DB schema. See `README.md` §2.6. | AI Studio + Claude |
 | `supabase/push-schedule.sql` | Optional push-reminder job, run once by hand with the owner's values. | Claude |
 | `tests/` | Vitest unit tests (`npx vitest run`), run in CI on every pull request. | AI Studio + Claude |
-| `INSTALL-AND-USE.md` | Setup guide (Supabase, Vercel, push, backups, local dev) and user guide per tab. Update it when setup steps, env vars or a tab's main features change. | AI Studio + Claude |
+| `README.md` | Start here, setup guide (Supabase, Vercel, push, backups, local dev, database reference) and user guide per tab. Update it when setup steps, env vars or a tab's main features change. | AI Studio + Claude |
 | `architecture.md`, `design.md` | Living specs, maintained by AI Studio. | AI Studio (Claude: edit only when the owner asks) |
 | `data-model.md` | Datapoint audit: where every logged field is stored, plus proposed data-structure changes. | AI Studio + Claude |
-| `vercel.json`, `AGENTS.md`, `CLAUDE.md`, `README.md`, `.env.example` | Deploy + tooling config. | Claude (AI Studio: leave as is) |
+| `vercel.json`, `AGENTS.md`, `CLAUDE.md`, `.env.example` | Deploy + tooling config. | Claude (AI Studio: leave as is) |
 
 ## Rules for all agents
 
@@ -53,7 +53,7 @@ data in Supabase.
      included, into the public JS bundle.
    - Never commit real values. `.env.example` lists names only; values live in Vercel.
 3. **Env var changes:** when you add or rename a variable, update `.env.example` (name +
-   one-line comment) and the variables table in `INSTALL-AND-USE.md` in the same change, and
+   one-line comment) and the variables table in `README.md` in the same change, and
    tell the owner to add it in Vercel.
 4. **Database changes:** edit `supabase/schema.sql` in an idempotent way
    (`create table if not exists`, `add column if not exists`). Never drop or rename a

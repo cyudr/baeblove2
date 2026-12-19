@@ -6,7 +6,7 @@
 -- every statement is additive and idempotent (create ... if not exists, add column if not
 -- exists, guarded do-blocks). It never drops, renames or rewrites existing data.
 -- Run it again whenever an app update says the database needs a new table or column.
--- Setup guide: INSTALL-AND-USE.md. What every column holds: data-model.md.
+-- Setup guide: README.md. What every column holds: data-model.md.
 --
 -- Contents
 --   1-8   Core tables: entries, growth, routine, notes, nursing, songs, "appConfig", alarms
