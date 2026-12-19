@@ -70,7 +70,7 @@ export function useSharedStateSync(activeProfile: ChildProfile | undefined): voi
       fromRow: (row) => {
         const s = row.state as Partial<RunningSleep> | null;
         return s && typeof s.startMs === 'number' && (s.type === 'nap' || s.type === 'night')
-          ? { startMs: s.startMs, type: s.type }
+          ? { startMs: s.startMs, type: s.type, ...(typeof s.place === 'string' ? { place: s.place } : {}) }
           : null;
       },
       pushUntracked: true,
