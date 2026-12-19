@@ -28,9 +28,9 @@ export interface DailyMilkRange {
  * uses this, so the card, the trend charts and the summary always agree.
  *
  * - Weight based: weight × mL/kg for min and max, target at targetPct between them.
- * - Daily cap (feeding.maxDailyMilkMl): when weight × max rate passes the cap, the whole range is
- *   scaled down so the max equals the cap and min and target keep their place below it. Capping
- *   each number on its own made min, target and max all equal the cap for heavier babies.
+ * - Daily cap (feeding.maxDailyMilkMl): the range stays weight × mL/kg; only the target is held at
+ *   the cap (and the minimum never above the target). Owner, Dec 19 2026: the range must match
+ *   150–200 × weight; scaling the whole range down (PR 207) did not.
  * - From feeding.ageBands.toddlerFromMonths a flat range replaces mL per kg, unless the mL per kg
  *   range was changed in the settings.
  */
@@ -59,15 +59,16 @@ export function computeDailyMilkRange(input: DailyMilkRangeInput): DailyMilkRang
   const rawMinMl = weightKg * lowRate;
   const rawMaxMl = weightKg * highRate;
   const cap = APP_CONFIG.feeding.maxDailyMilkMl;
-  const scale = rawMaxMl > cap ? cap / rawMaxMl : 1;
-  const minMl = Math.round(rawMinMl * scale);
-  const maxMl = Math.round(rawMaxMl * scale);
+  // The range is plain weight × mL/kg (owner, Dec 19 2026: it must match 150–200 × weight). Only the
+  // target is held at the daily cap; the minimum never sits above the target.
+  const rawTargetMl = rawMinMl + pct * (rawMaxMl - rawMinMl);
+  const targetMl = Math.round(Math.min(rawTargetMl, cap));
   return {
-    minMl,
-    maxMl,
-    targetMl: Math.round((rawMinMl + pct * (rawMaxMl - rawMinMl)) * scale),
+    minMl: Math.min(Math.round(rawMinMl), targetMl),
+    maxMl: Math.round(rawMaxMl),
+    targetMl,
     source: 'weight',
-    capped: scale < 1,
+    capped: rawTargetMl > cap,
   };
 }
 

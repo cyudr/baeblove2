@@ -16,13 +16,18 @@ describe('computeDailyMilkRange', () => {
     });
   });
 
-  it('keeps min below target below max for heavier babies (cap scales the whole range)', () => {
-    const r = computeDailyMilkRange({ ...base, weightKg: 7 })!;
-    expect(r.maxMl).toBe(cap);
-    expect(r.minMl).toBe(Math.round(cap * 0.75));
-    expect(r.minMl).toBeLessThan(r.targetMl);
-    expect(r.targetMl).toBeLessThan(r.maxMl);
+  it('keeps the range at weight × mL/kg and holds only the target at the cap', () => {
+    const r = computeDailyMilkRange({ ...base, weightKg: 5.5 })!;
+    expect([r.minMl, r.maxMl]).toEqual([825, 1100]);
+    expect(r.targetMl).toBe(cap);
     expect(r.capped).toBe(true);
+  });
+
+  it('never puts the minimum above the capped target', () => {
+    const r = computeDailyMilkRange({ ...base, weightKg: 7 })!;
+    expect(r.maxMl).toBe(1400);
+    expect(r.targetMl).toBe(cap);
+    expect(r.minMl).toBe(cap);
   });
 
   it('accepts the rates in either order', () => {

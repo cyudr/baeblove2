@@ -2195,7 +2195,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     <span>Daily Min = Weight × x</span>
                     <span className="font-bold text-stone-900 dark:text-white">
                       {currentWeightKg !== null && routineInsights.targetMinMl !== null
-                        ? `${UnitConverter.formatKgValue(currentWeightKg)} × ${lowFormulaRate} = ${routineInsights.dailyTargetCapped ? `${Math.round(currentWeightKg * lowFormulaRate)} → ` : ''}${routineInsights.targetMinMl} mL`
+                        ? `${UnitConverter.formatKgValue(currentWeightKg)} × ${lowFormulaRate} = ${Math.round(currentWeightKg * lowFormulaRate) !== routineInsights.targetMinMl ? `${Math.round(currentWeightKg * lowFormulaRate)} → ` : ''}${routineInsights.targetMinMl} mL`
                         : `${lowFormulaRate} mL/kg`}
                     </span>
                   </div>
@@ -2203,7 +2203,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     <span>Daily Max = Weight × y</span>
                     <span className="font-bold text-stone-900 dark:text-white">
                       {currentWeightKg !== null && routineInsights.targetMaxMl !== null
-                        ? `${UnitConverter.formatKgValue(currentWeightKg)} × ${highFormulaRate} = ${routineInsights.dailyTargetCapped ? `${Math.round(currentWeightKg * highFormulaRate)} → ` : ''}${routineInsights.targetMaxMl} mL`
+                        ? `${UnitConverter.formatKgValue(currentWeightKg)} × ${highFormulaRate} = ${routineInsights.targetMaxMl} mL`
                         : `${highFormulaRate} mL/kg`}
                     </span>
                   </div>
@@ -2226,7 +2226,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   </div>
                   {routineInsights.dailyTargetCapped && (
                     <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                      Weight × {highFormulaRate} mL/kg is over {APP_CONFIG.feeding.maxDailyMilkMl} mL a day, which babies rarely need, so min, target and max are scaled down together to keep the max at {APP_CONFIG.feeding.maxDailyMilkMl} mL.
+                      The target works out over {APP_CONFIG.feeding.maxDailyMilkMl} mL a day, which babies rarely need, so it is held at {APP_CONFIG.feeding.maxDailyMilkMl} mL. The range stays weight × mL/kg.
                     </div>
                   )}
                   {routineInsights.dailyTargetSource === 'toddler' && (
