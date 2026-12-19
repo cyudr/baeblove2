@@ -1006,7 +1006,7 @@ export const APP_CONFIG = {
     wetChartColour: '#1e90ff' as string,
     /** Rhythms day timeline fill for a dirty diaper with no stool colour logged. */
     stoolUnknownChartColour: '#a8a29e' as string,
-    /** Diaper load (x1, x2, ...) at which the Rhythms day timeline dot reaches full size. */
+    /** Diaper load (x1, x2, ...) at which the Rhythms day timeline dot reaches full size; x1 is the smallest dot. */
     chartFullSizeLoad: 4,
   },
 
