@@ -47,7 +47,7 @@ export function describeEditTarget(t: RhythmEditTarget): { time: string; kind: D
       const milk = [
         row.emb_mL ? `Breast milk ${formatMl(row.emb_mL)} mL` : '',
         row.formula_mL ? `Formula ${formatMl(row.formula_mL)} mL` : '',
-        row.feed_duration_min ? `Breastfeed ${row.feed_duration_min} min` : '',
+        row.feed_duration_min ? `${row.feed_duration_min} min` : '',
       ].filter(Boolean);
       const diaper = row.diaper || row.stool ? `Diaper: ${row.diaper || 'stool'}` : '';
       const kind: DataKind = milk.length ? 'milk' : 'diaper';
