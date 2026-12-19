@@ -33,7 +33,7 @@ data in Supabase.
 | `vite.config.ts` | Keep the `DISABLE_HMR` block; AI Studio needs it. | AI Studio |
 | `metadata.json` | AI Studio app manifest. | AI Studio only |
 | `public/assets/aistudio/` | Images uploaded through AI Studio. | AI Studio only |
-| `supabase/schema.sql` | Idempotent DB schema. See `supabase/README.md`. | AI Studio + Claude |
+| `supabase/schema.sql` | Idempotent DB schema. See `INSTALL-AND-USE.md` §2.6. | AI Studio + Claude |
 | `supabase/push-schedule.sql` | Optional push-reminder job, run once by hand with the owner's values. | Claude |
 | `tests/` | Vitest unit tests (`npx vitest run`), run in CI on every pull request. | AI Studio + Claude |
 | `INSTALL-AND-USE.md` | Setup guide (Supabase, Vercel, push, backups, local dev) and user guide per tab. Update it when setup steps, env vars or a tab's main features change. | AI Studio + Claude |
