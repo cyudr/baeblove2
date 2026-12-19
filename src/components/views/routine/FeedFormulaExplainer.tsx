@@ -1,6 +1,6 @@
 import React from 'react';
 import { APP_CONFIG } from '../../../appConfig';
-import type { NextFeedRecommendation, RoutineInterpretation } from '../../../utils/careInterpreter';
+import { explainFeedAmount, type NextFeedRecommendation, type RoutineInterpretation } from '../../../utils/careInterpreter';
 
 /**
  * "How it works" sub tab of the Milk Intake Formula & Configuration pop-up: the daily target,
@@ -26,16 +26,61 @@ const Row: React.FC<{ label: React.ReactNode; value?: React.ReactNode }> = ({ la
   </div>
 );
 
+/** An equation, set in a maths style: one line per step. */
+const Eq: React.FC<{ lines: React.ReactNode[] }> = ({ lines }) => (
+  <div className="rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 px-3 py-2 font-serif italic text-[0.8125rem] leading-relaxed text-stone-900 dark:text-stone-100 overflow-x-auto">
+    {lines.map((l, k) => (
+      <div key={k} className="break-words">
+        {l}
+      </div>
+    ))}
+  </div>
+);
+
+/** A worked example: the equation again with your baby's numbers in it. */
+const Example: React.FC<{ title?: string; lines: React.ReactNode[] }> = ({ title = "With your baby's numbers", lines }) => (
+  <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/50 px-3 py-2 space-y-0.5">
+    <div className="text-[0.625rem] font-bold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">{title}</div>
+    {lines.map((l, k) => (
+      <div key={k} className="font-mono text-[0.6875rem] tabular-nums text-stone-800 dark:text-stone-200 break-words">
+        {l}
+      </div>
+    ))}
+  </div>
+);
+
+const sub = (t: string) => <sub className="not-italic text-[0.625rem]">{t}</sub>;
+const r1 = (n: number) => String(Math.round(n * 10) / 10);
+const r3 = (n: number) => String(Math.round(n * 1000) / 1000);
+/** " − 2.6" or " + 2.6": a term with its own sign. */
+const term = (n: number, minus = false) => {
+  const v = minus ? -n : n;
+  return `${v < 0 ? '−' : '+'} ${r1(Math.abs(v))}`;
+};
+
 export const FeedFormulaExplainer: React.FC<{
   insights: RoutineInterpretation;
   next: NextFeedRecommendation | null;
-}> = ({ insights, next }) => {
+  /** Weight the daily range is worked out from (kg), for the worked example. */
+  weightKg?: number | null;
+  /** Where the target sits in the range (0–100). */
+  targetPct?: number | null;
+}> = ({ insights, next, weightKg = null, targetPct = null }) => {
   const f = APP_CONFIG.feeding;
   const amt = f.nextFeedAmount;
   const pred = f.nextFeedPrediction;
   const out = f.outputSignal;
   const benchmark = APP_CONFIG.diaper.dailyWetHydrationBenchmark;
   const mlText = (n: number | null | undefined) => (typeof n === 'number' ? `${n} mL` : '—');
+  const N = insights.feedsPerDay;
+  const cap = f.maxDailyMilkMl;
+  const lowRate = Math.min(insights.minRateMlPerKg, insights.maxRateMlPerKg);
+  const highRate = Math.max(insights.minRateMlPerKg, insights.maxRateMlPerKg);
+  const W = typeof weightKg === 'number' && weightKg > 0 ? weightKg : null;
+  const p = typeof targetPct === 'number' ? targetPct / 100 : null;
+  const scale = W !== null ? Math.min(1, cap / (W * highRate)) : null;
+  const steps = next?.amountInputs ? explainFeedAmount(next.amountInputs) : null;
+  const ai = next?.amountInputs ?? null;
 
   return (
     <div className="space-y-4">
@@ -47,6 +92,35 @@ export const FeedFormulaExplainer: React.FC<{
           {f.ageBands.toddlerFromMonths} months, milk sits beside meals, so the target becomes{' '}
           {f.ageBands.toddlerDailyMinMl}–{f.ageBands.toddlerDailyMaxMl} mL unless you changed the mL per kg.
         </p>
+        <Eq
+          lines={[
+            <>s = min(1, C ÷ (W × r{sub('max')}))</>,
+            <>Min = s × W × r{sub('min')}, Max = s × W × r{sub('max')}</>,
+            <>Target = s × W × [r{sub('min')} + p × (r{sub('max')} − r{sub('min')})]</>,
+            <>Per feed range = Min ÷ N … Max ÷ N</>,
+          ]}
+        />
+        <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+          W = weight (kg), r{sub('min')} and r{sub('max')} = mL per kg per day, p = target percentage ÷ 100, C ={' '}
+          {cap} mL daily cap, s = scale (1 unless the cap is reached), N = feeds a day.
+        </p>
+        {insights.dailyTargetSource === 'weight' && W !== null && scale !== null && p !== null && (
+          <Example
+            lines={[
+              <>s = min(1, {cap} ÷ ({r1(W)} × {highRate})) = min(1, {cap} ÷ {Math.round(W * highRate)}) = {r3(scale)}</>,
+              <>Min = {r3(scale)} × {r1(W)} × {lowRate} = {Math.round(scale * W * lowRate)} mL</>,
+              <>Max = {r3(scale)} × {r1(W)} × {highRate} = {Math.round(scale * W * highRate)} mL</>,
+              <>
+                Target = {r3(scale)} × {r1(W)} × [{lowRate} + {r1(p)} × ({highRate} − {lowRate})] ={' '}
+                {Math.round(scale * W * (lowRate + p * (highRate - lowRate)))} mL
+              </>,
+              <>
+                Per feed = {insights.targetMinMl ?? '—'} ÷ {N} … {insights.targetMaxMl ?? '—'} ÷ {N} ={' '}
+                {insights.perFeedMinMl ?? '—'}–{insights.perFeedMaxMl ?? '—'} mL
+              </>,
+            ]}
+          />
+        )}
         <Row label="Daily range" value={insights.targetMinMl !== null && insights.targetMaxMl !== null ? `${insights.targetMinMl}–${insights.targetMaxMl} mL` : '—'} />
         <Row label="Daily target" value={mlText(insights.estimatedTargetMl)} />
         <Row label="Feeds a day (your setting, always used as set)" value={insights.feedsPerDay} />
@@ -66,6 +140,21 @@ export const FeedFormulaExplainer: React.FC<{
           {f.ownFeedAmount.minFeeds} feeds), kept inside the per feed range. Feeds with a breastfeed are left
           out, since they have no millilitres. With too few feeds, the per feed target is used instead.
         </p>
+        <Eq
+          lines={[
+            <>U = clamp(median(bottle feeds, last {f.ownFeedAmount.lookbackDays} days), Min ÷ N, Max ÷ N)</>,
+          ]}
+        />
+        {insights.ownMedianFeedMl !== null && insights.recommendedFeedMl !== null && (
+          <Example
+            lines={[
+              <>
+                U = clamp({insights.ownMedianFeedMl}, {insights.perFeedMinMl ?? '—'}, {insights.perFeedMaxMl ?? '—'}) ={' '}
+                {insights.recommendedFeedMl} mL
+              </>,
+            ]}
+          />
+        )}
         <Row
           label={insights.recommendedFeedSource === 'own' ? 'Usual feed (your baby)' : 'Usual feed (target share)'}
           value={mlText(insights.recommendedFeedMl)}
@@ -106,6 +195,61 @@ export const FeedFormulaExplainer: React.FC<{
           rounded to 5 mL. A short or long day is caught up mainly by moving the time, not by one big or tiny
           bottle.
         </p>
+        <Eq
+          lines={[
+            <>A{sub('0')} = ({amt.usualWeight} U + {amt.todayWeight} P{sub('day')} + {amt.rollingWeight} P{sub('24h')}) ÷ (sum of the weights used)</>,
+            <>P{sub('day')} = (T − logged today) ÷ F{sub('left')}</>,
+            <>P{sub('24h')} = T ÷ N + G{sub('24h')} ÷ (N × b)</>,
+            <>A{sub('1')} = A{sub('0')} − {amt.yesterdayCarry} Y ÷ N + {amt.lastFeedWeight} (U − L)</>,
+            <>A{sub('2')} = A{sub('1')} × (1 + d)</>,
+            <>A = round{sub('5')}(clamp(A{sub('2')}, max({1 - amt.maxChangePct} U, Min ÷ N), min({1 + amt.maxChangePct} U, Max ÷ N)))</>,
+          ]}
+        />
+        <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+          T = daily target, F{sub('left')} = feeds that still fit before midnight, G{sub('24h')} = target × b − milk
+          in the last 24 hours, b = share of feeds that were bottles, Y = yesterday's total − target, L = last feed,
+          d = diaper boost (0 to {out.maxBoostPct}), round{sub('5')} = to the nearest 5 mL.
+        </p>
+        {ai && steps && (
+          <Example
+            lines={[
+              <>
+                A{sub('0')} = ({amt.usualWeight}×{r1(ai.usualMl)}
+                {ai.dayPaceMl !== null ? ` + ${amt.todayWeight}×${r1(ai.dayPaceMl)}` : ''}
+                {ai.rollingPaceMl !== null ? ` + ${amt.rollingWeight}×${r1(ai.rollingPaceMl)}` : ''}) ÷{' '}
+                {r1(amt.usualWeight + (ai.dayPaceMl !== null ? amt.todayWeight : 0) + (ai.rollingPaceMl !== null ? amt.rollingWeight : 0))}{' '}
+                = {r1(steps.blendMl)} mL
+              </>,
+              <>
+                A{sub('1')} = {r1(steps.blendMl)} {term(steps.yesterdayMl, true)} {term(steps.lastFeedMl)} ={' '}
+                {r1(steps.blendMl - steps.yesterdayMl + steps.lastFeedMl)} mL
+              </>,
+              <>
+                A{sub('2')} = A{sub('1')} × (1 + {r3(ai.outputBoostPct ?? 0)}) = {r1(steps.boostedMl)} mL
+              </>,
+              <>
+                A = round{sub('5')}(clamp({r1(steps.boostedMl)}, {r1(steps.lowMl)}, {r1(steps.highMl)})) = {steps.finalMl} mL
+              </>,
+            ]}
+          />
+        )}
+        {ai && (
+          <Example
+            title="What if"
+            lines={[
+              <>
+                Last feed 30 mL smaller: A{sub('1')} + {amt.lastFeedWeight} × 30 = +{r1(amt.lastFeedWeight * 30)} mL
+              </>,
+              <>
+                Yesterday 200 mL under target: A{sub('1')} + {amt.yesterdayCarry} × 200 ÷ {N} = +{r1((amt.yesterdayCarry * 200) / N)} mL
+              </>,
+              <>
+                Either way the feed stays between {r1(ai.usualMl * (1 - amt.maxChangePct))} and{' '}
+                {r1(ai.usualMl * (1 + amt.maxChangePct))} mL ({pct(amt.maxChangePct)} of {r1(ai.usualMl)})
+              </>,
+            ]}
+          />
+        )}
         {next && (
           <div className="pt-1.5 border-t border-stone-200/70 dark:border-stone-700/60 space-y-1">
             <Row label="Usual feed" value={mlText(next.baseFeedMl)} />
@@ -150,6 +294,38 @@ export const FeedFormulaExplainer: React.FC<{
           forward to catch up (a stool counts half). In the first {pred.newbornDays} days no gap is longer than{' '}
           {pred.newbornMaxGapMin / 60} hours. Logs within 30 minutes of each other count as one feed.
         </p>
+        <Eq
+          lines={[
+            <>R = {pred.timeOfDayMedianWeight} m{sub('now')} + {r1(1 - pred.timeOfDayMedianWeight)} m{sub('all')}</>,
+            <>k = clamp(m{sub('now')} ÷ m{sub('all')}, 0.4, 2.5)</>,
+            <>g = {pred.rhythmWeightHighSamples} R + {r1(1 - pred.rhythmWeightHighSamples)} × (1440 ÷ N) × k</>,
+            <>Δ = clamp(Δ{sub('pace')} + Δ{sub('last')} + Δ{sub('diapers')} + Δ{sub('stool')}, {pred.minAdjustmentMin}, +{pred.maxAdjustmentMin})</>,
+            <>Next feed = last feed + g + Δ</>,
+          ]}
+        />
+        <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+          m{sub('now')} = middle gap of feeds that started at this time of day, m{sub('all')} = middle gap of all
+          recent feeds; each gap counts 0.5{' '}
+          <sup>(age in days ÷ {pred.recencyHalfLifeDays})</sup>. Times in minutes. With too few gaps at this time
+          of day, R = m{sub('all')} and k = 1.
+        </p>
+        {next && (
+          <Example
+            lines={[
+              <>
+                g = {r1(next.rhythmWeight)}×{next.rhythmIntervalMin} + {r1(1 - next.rhythmWeight)}×
+                {next.cadenceIntervalMin}×{r1(next.dayShapeRatio)} ≈ {next.baselineIntervalMin} min ({next.baselineIntervalLabel})
+              </>,
+              <>
+                Δ = {signed(next.gapAdjustmentMin)} min
+              </>,
+              <>
+                Next = {next.lastFeedTime} + {next.baselineIntervalMin} {next.gapAdjustmentMin < 0 ? '−' : '+'}{' '}
+                {Math.abs(next.gapAdjustmentMin)} min = {next.recommendedTime}
+              </>,
+            ]}
+          />
+        )}
         {next && (
           <div className="pt-1.5 border-t border-stone-200/70 dark:border-stone-700/60 space-y-1">
             <Row label="Your baby's rhythm" value={next.rhythmIntervalLabel} />
@@ -167,6 +343,12 @@ export const FeedFormulaExplainer: React.FC<{
           feeds a day, the last 24 hours, and where today is heading. That amount × feeds a day is the total,
           never above {f.maxDailyMilkMl} mL. Times are when your baby usually fed on recent days.
         </p>
+        <Eq
+          lines={[
+            <>F = A with P{sub('day')} = T ÷ N, Y = (today's projected total − T), no last feed</>,
+            <>Tomorrow = N × min(F, ⌊C ÷ N ÷ 5⌋ × 5)</>,
+          ]}
+        />
       </Section>
     </div>
   );

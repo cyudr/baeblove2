@@ -2044,7 +2044,12 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
             {formulaTab === 'how' && (
               <div className="p-5 overflow-y-auto">
-                <FeedFormulaExplainer insights={routineInsights} next={nextFeedRecommendation} />
+                <FeedFormulaExplainer
+                  insights={routineInsights}
+                  next={nextFeedRecommendation}
+                  weightKg={currentWeightKg}
+                  targetPct={milkFormulaConfig.targetRangePct}
+                />
               </div>
             )}
 

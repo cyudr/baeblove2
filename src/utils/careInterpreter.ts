@@ -1977,6 +1977,12 @@ export interface NextFeedRecommendation {
   projectedDayTotalMl: number | null;
   /** Diaper output signal (wet diapers in 24 hours, time since stool) used for the amount and timing. */
   output: OutputSignal;
+  /** The inputs the next feed amount was worked out from (for the How it works example). */
+  amountInputs: FeedAmountInputs | null;
+  /** This time of day's gap ÷ the baby's usual gap (1 = same, above 1 = longer, as at night). */
+  dayShapeRatio: number;
+  /** Share of the baby's own rhythm in the blended gap (the rest is the setting's shaped gap). */
+  rhythmWeight: number;
 }
 
 function parseRoutineRecordLocalTimestamp(record: RoutineRecord): number | null {
@@ -2157,23 +2163,53 @@ export function computeOutputSignal(
  * the moving 24 hour pace; minus part of the previous day's surplus (plus part of its
  * shortfall) per feed; plus the last feed nudge. Kept in [minMl, maxMl], rounded to 5 mL.
  */
-export function blendFeedAmount(i: FeedAmountInputs): number {
+export interface FeedAmountSteps {
+  /** Weighted mix of the usual feed, today's pace and the 24 hour pace. */
+  blendMl: number;
+  /** Taken off for yesterday over target (negative adds for under). */
+  yesterdayMl: number;
+  /** Added for a last feed smaller than usual (negative for bigger). */
+  lastFeedMl: number;
+  /** After the diaper boost. */
+  boostedMl: number;
+  /** Lower and upper limits applied (usual ± maxChangePct and the per feed range). */
+  lowMl: number;
+  highMl: number;
+  /** Final amount, rounded to 5 mL. */
+  finalMl: number;
+}
+
+/** The steps of blendFeedAmount, for the How it works example (same numbers, same order). */
+export function explainFeedAmount(i: FeedAmountInputs): FeedAmountSteps {
   const cfg = APP_CONFIG.feeding.nextFeedAmount;
   const parts: Array<{ ml: number; weight: number }> = [{ ml: i.usualMl, weight: cfg.usualWeight }];
   if (i.dayPaceMl !== null) parts.push({ ml: i.dayPaceMl, weight: cfg.todayWeight });
   if (i.rollingPaceMl !== null) parts.push({ ml: i.rollingPaceMl, weight: cfg.rollingWeight });
   const weightSum = parts.reduce((sum, pt) => sum + pt.weight, 0);
-  let amount = parts.reduce((sum, pt) => sum + pt.ml * pt.weight, 0) / Math.max(0.0001, weightSum);
-  if (i.previousDayDiffMl !== null && i.feedsPerDay > 0) amount -= (cfg.yesterdayCarry * i.previousDayDiffMl) / i.feedsPerDay;
-  if (i.lastFeedMl !== null) amount += cfg.lastFeedWeight * (i.usualMl - i.lastFeedMl);
+  const blendMl = parts.reduce((sum, pt) => sum + pt.ml * pt.weight, 0) / Math.max(0.0001, weightSum);
+  const yesterdayMl =
+    i.previousDayDiffMl !== null && i.feedsPerDay > 0 ? (cfg.yesterdayCarry * i.previousDayDiffMl) / i.feedsPerDay : 0;
+  const lastFeedMl = i.lastFeedMl !== null ? cfg.lastFeedWeight * (i.usualMl - i.lastFeedMl) : 0;
+  let amount = blendMl - yesterdayMl + lastFeedMl;
   if (i.outputBoostPct && i.outputBoostPct > 0) amount *= 1 + i.outputBoostPct;
+  const boostedMl = amount;
   // The same shortfall shows in today's pace, the last 24 hours and yesterday: keep the feed near
   // the usual amount and let the timing do the catching up.
-  amount = Math.min(i.usualMl * (1 + cfg.maxChangePct), Math.max(i.usualMl * (1 - cfg.maxChangePct), amount));
   const lo = i.minMl ?? i.usualMl * 0.75;
   const hi = i.maxMl ?? i.usualMl * 1.25;
+  const lowMl = Math.max(i.usualMl * (1 - cfg.maxChangePct), Math.min(lo, hi));
+  const highMl = Math.min(i.usualMl * (1 + cfg.maxChangePct), Math.max(lo, hi));
+  amount = Math.min(i.usualMl * (1 + cfg.maxChangePct), Math.max(i.usualMl * (1 - cfg.maxChangePct), amount));
   amount = Math.min(Math.max(lo, hi), Math.max(Math.min(lo, hi), amount));
-  return Math.round(amount / 5) * 5;
+  return { blendMl, yesterdayMl, lastFeedMl, boostedMl, lowMl, highMl, finalMl: Math.round(amount / 5) * 5 };
+}
+
+/**
+ * One feed amount calculation shared by the next feed suggestion and tomorrow's forecast
+ * (APP_CONFIG.feeding.nextFeedAmount); the steps are in explainFeedAmount.
+ */
+export function blendFeedAmount(i: FeedAmountInputs): number {
+  return explainFeedAmount(i).finalMl;
 }
 
 export interface NextFeedTargetGapContext {
@@ -2432,6 +2468,7 @@ export function computeNextFeedRecommendation(
   let rolling24Ml: number | null = null;
   let rollingPaceMl: number | null = null;
   let projectedDayTotalMl: number | null = null;
+  let amountInputs: FeedAmountInputs | null = null;
   if (recommendedFeedMl !== null && recommendedFeedMl > 0) {
     const nextDayKey = formatLocalDateYMD(new Date(nextFeedMs));
     const daySessions = sessions.filter((s) => s.dateKey === nextDayKey);
@@ -2454,7 +2491,7 @@ export function computeNextFeedRecommendation(
         yesterdayDiffMl = Math.round(ySessions.reduce((sum, s) => sum + s.totalMl, 0) - dailyTargetMl);
       }
     }
-    nextAmountMl = blendFeedAmount({
+    amountInputs = {
       usualMl: recommendedFeedMl,
       dayPaceMl,
       rollingPaceMl,
@@ -2464,7 +2501,8 @@ export function computeNextFeedRecommendation(
       minMl: targetGapContext?.perFeedMinMl ?? null,
       maxMl: targetGapContext?.perFeedMaxMl ?? null,
       outputBoostPct: output.boostPct,
-    });
+    };
+    nextAmountMl = blendFeedAmount(amountInputs);
     // Where the day is heading: logged so far plus the feeds that still fit at this amount.
     if (!breastfedThatDay) projectedDayTotalMl = Math.round(dayLoggedMl + nextAmountMl * feedsLeftToday);
   }
@@ -2537,6 +2575,9 @@ export function computeNextFeedRecommendation(
     rollingPaceMl,
     projectedDayTotalMl,
     output,
+    amountInputs,
+    dayShapeRatio,
+    rhythmWeight,
   };
 }
 
