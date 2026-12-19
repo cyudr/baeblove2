@@ -17,6 +17,58 @@ const MAX_DURATION_MS = 700;
 /** Horizontal travel must be at least this many times the vertical travel. */
 const MIN_HORIZONTAL_RATIO = 2;
 const CLOSE_CHECK_DELAY_MS = 60;
+/** Finger travel before the back arrow starts to show. */
+const SHOW_AFTER_PX = 12;
+
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Android-style back arrow (owner, Dec 19 2026): a round bubble with a back chevron slides in from
+ * the left edge at the finger's height while swiping right, and turns solid once letting go would
+ * go back. Plain DOM, so it costs no React renders while the finger moves.
+ */
+function createBackIndicator() {
+  const el = document.createElement('div');
+  el.setAttribute('aria-hidden', 'true');
+  el.className = 'bae-back-arrow';
+  el.innerHTML =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>';
+  document.body.appendChild(el);
+  let y = 0;
+  return {
+    /** progress 0..1 toward the go-back distance. */
+    update(progress: number, fingerY: number) {
+      y = fingerY;
+      const p = Math.min(1, Math.max(0, progress));
+      const eased = 1 - (1 - p) * (1 - p);
+      el.style.top = `${y}px`;
+      // From hidden past the edge to a little in from it, then a small push past the line.
+      el.style.transform = `translate(${-100 + eased * 135}%, -50%) scale(${p >= 1 ? 1.08 : 0.85 + 0.15 * eased})`;
+      el.style.opacity = String(Math.min(1, p * 1.6));
+      el.classList.toggle('bae-back-arrow--ready', p >= 1);
+    },
+    /** Slide back out; `went` = the back step happened, so it fades as it leaves. */
+    release(went: boolean) {
+      el.classList.add('bae-back-arrow--release');
+      el.style.transform = went ? 'translate(60%, -50%) scale(1.08)' : 'translate(-100%, -50%) scale(0.85)';
+      el.style.opacity = '0';
+      window.setTimeout(() => el.remove(), 260);
+    },
+  };
+}
+
+/** The new screen eases in from the left, like Android's back transition. */
+function playBackTransition() {
+  if (prefersReducedMotion()) return;
+  const main = document.querySelector('main');
+  if (!(main instanceof HTMLElement)) return;
+  main.classList.remove('bae-back-in');
+  // Restart the animation if two backs come quickly.
+  void main.offsetWidth;
+  main.classList.add('bae-back-in');
+  window.setTimeout(() => main.classList.remove('bae-back-in'), 320);
+}
 
 function startsInIgnoredArea(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
@@ -109,6 +161,11 @@ export function useSwipeBack(onBack: () => void) {
 
   useEffect(() => {
     let start: { x: number; y: number; t: number } | null = null;
+    let arrow: ReturnType<typeof createBackIndicator> | null = null;
+    const dropArrow = (went = false) => {
+      arrow?.release(went);
+      arrow = null;
+    };
 
     const handleTouchStart = (e: TouchEvent) => {
       if (e.touches.length !== 1 || startsInIgnoredArea(e.target)) {
@@ -121,7 +178,20 @@ export function useSwipeBack(onBack: () => void) {
 
     const handleTouchMove = (e: TouchEvent) => {
       // A second finger means pinch-zoom, not a back swipe.
-      if (e.touches.length > 1) start = null;
+      if (e.touches.length > 1) {
+        start = null;
+        dropArrow();
+        return;
+      }
+      if (!start || prefersReducedMotion()) return;
+      const touch = e.touches[0];
+      const dx = touch.clientX - start.x;
+      const dy = Math.abs(touch.clientY - start.y);
+      const sideways = dx > SHOW_AFTER_PX && dx >= dy * MIN_HORIZONTAL_RATIO;
+      if (!arrow && !sideways) return;
+      if (!arrow) arrow = createBackIndicator();
+      // Shrinks back if the finger turns around or the swipe drifts vertical.
+      arrow.update(sideways ? dx / MIN_DISTANCE_PX : 0, touch.clientY);
     };
 
     const handleTouchEnd = (e: TouchEvent) => {
@@ -132,20 +202,30 @@ export function useSwipeBack(onBack: () => void) {
       const elapsed = Date.now() - start.t;
       start = null;
 
-      if (dx < MIN_DISTANCE_PX || dx < dy * MIN_HORIZONTAL_RATIO || elapsed > MAX_DURATION_MS) return;
-      // Don't hijack a drag that was selecting text.
-      if (window.getSelection()?.toString()) return;
+      if (
+        dx < MIN_DISTANCE_PX ||
+        dx < dy * MIN_HORIZONTAL_RATIO ||
+        elapsed > MAX_DURATION_MS ||
+        // Don't hijack a drag that was selecting text.
+        window.getSelection()?.toString()
+      ) {
+        dropArrow();
+        return;
+      }
+      dropArrow(true);
 
       const overlay = findTopOverlay();
       if (overlay) {
         closeOverlay(overlay);
       } else {
         onBackRef.current();
+        playBackTransition();
       }
     };
 
     const handleTouchCancel = () => {
       start = null;
+      dropArrow();
     };
 
     document.addEventListener('touchstart', handleTouchStart, { passive: true });
@@ -157,6 +237,7 @@ export function useSwipeBack(onBack: () => void) {
       document.removeEventListener('touchmove', handleTouchMove);
       document.removeEventListener('touchend', handleTouchEnd);
       document.removeEventListener('touchcancel', handleTouchCancel);
+      dropArrow();
     };
   }, []);
 }

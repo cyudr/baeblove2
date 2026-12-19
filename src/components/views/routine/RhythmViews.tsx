@@ -611,7 +611,12 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
 
   // Find the item nearest the finger or pointer, in the lane under it. Dots are small on a phone,
   // so a tap counts within `reach` pixels of a dot or bar.
-  const hitTest = (e: React.MouseEvent<SVGSVGElement>, items: DayItem[], reach: number): string | null => {
+  // Marks near midnight spill over the day line, so the days on either side are searched too.
+  const hitTest = (e: React.MouseEvent<SVGSVGElement>, day: string, reach: number): string | null => {
+    const items: DayItem[] = [];
+    for (const [nd, off] of [[day, 0], [shiftYmd(day, -1), -panelW], [shiftYmd(day, 1), panelW]] as const) {
+      for (const it of models.get(nd)?.items ?? []) items.push(off ? { ...it, x1: it.x1 + off, x2: it.x2 + off } : it);
+    }
     const box = e.currentTarget.getBoundingClientRect();
     const px = e.clientX - box.left;
     const py = e.clientY - box.top;
@@ -633,7 +638,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   const renderDay = (d: string, i: number) => {
     const model = models.get(d);
     if (!model) return <div key={d} className="shrink-0" style={{ width: panelW, height: H }} aria-hidden="true" />;
-    const { data, items } = model;
+    const { data } = model;
     const nowMin = d === today ? new Date().getHours() * 60 + new Date().getMinutes() : null;
     const maxMl = Math.max(1, ...data.feeds.map((f) => f.ml));
     const feedDots = timelineDotScale(panelW, TRACK_H, data.feeds.map((f) => x(f.min)));
@@ -652,7 +657,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     const hourMarks = Array.from({ length: Math.ceil(24 / hourStep) }, (_, n) => n * hourStep);
     // Wrapped in a div: SVG elements have no offsetLeft, which the scrolling reads.
     return (
-      <div key={d} className="shrink-0" style={{ width: panelW }}>
+      <div key={d} className="relative shrink-0" style={{ width: panelW }}>
       <svg
         width={panelW}
         height={H}
@@ -661,14 +666,14 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         role="img"
         aria-label={`${dayLabel(d, today)}: ${lanes.map((k) => `${DATA_KINDS[k].label} ${model.totals[k]}`).join(', ')}`}
         onPointerMove={(e) => {
-          if (e.pointerType === 'mouse' && !drag.current?.moved) setHoverKey(hitTest(e, items, 10));
+          if (e.pointerType === 'mouse' && !drag.current?.moved) setHoverKey(hitTest(e, d, 10));
         }}
         onPointerLeave={(e) => {
           if (e.pointerType === 'mouse') setHoverKey(null);
         }}
         onClick={(e) => {
           if (dragged.current) return;
-          const k = hitTest(e, items, 22);
+          const k = hitTest(e, d, 22);
           setPickKey((prev) => (k === null || prev === k ? null : k));
         }}
       >
@@ -709,16 +714,33 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
           </text>
         ))}
         {lanes.map((k, li) => (
+          <line
+            key={k}
+            opacity={faded(k)}
+            x1={first ? TRACK_H / 2 : 0}
+            y1={laneY(li)}
+            x2={last ? panelW - TRACK_H / 2 : panelW}
+            y2={laneY(li)}
+            strokeWidth={TRACK_H}
+            strokeLinecap={first || last ? 'round' : 'butt'}
+            className="stroke-stone-100 dark:stroke-stone-800"
+          />
+        ))}
+        {/* Midnight: where this day joins the day before. Marks near it are drawn over it. */}
+        {!first && <line x1={0.75} y1={2} x2={0.75} y2={laneBottom} strokeWidth="1.5" className="pointer-events-none stroke-stone-400 dark:stroke-stone-500" />}
+      </svg>
+      {/* Marks sit on a layer above every day's background and may spill over midnight, so the days
+          read as one strip (owner, Dec 19 2026). Taps go to the background layer below. */}
+      <svg
+        width={panelW}
+        height={H}
+        viewBox={`0 0 ${panelW} ${H}`}
+        overflow="visible"
+        className="absolute inset-0 z-[1] overflow-visible pointer-events-none"
+        aria-hidden="true"
+      >
+        {lanes.map((k, li) => (
           <g key={k} opacity={faded(k)}>
-            <line
-              x1={first ? TRACK_H / 2 : 0}
-              y1={laneY(li)}
-              x2={last ? panelW - TRACK_H / 2 : panelW}
-              y2={laneY(li)}
-              strokeWidth={TRACK_H}
-              strokeLinecap={first || last ? 'round' : 'butt'}
-              className="stroke-stone-100 dark:stroke-stone-800"
-            />
             {k === 'milk' &&
               data.feeds.map((f, n) => {
                   // Owner (Dec 19 2026): a feed with a duration stretches over it; its area shows the amount.
@@ -815,8 +837,6 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
               ))}
           </g>
         ))}
-        {/* Midnight: where this day joins the day before. */}
-        {!first && <line x1={0.75} y1={2} x2={0.75} y2={laneBottom} strokeWidth="1.5" className="pointer-events-none stroke-stone-400 dark:stroke-stone-500" />}
         {/* Now line: red, with a dot on top and "Now" in the day name row (owner, Dec 18 2026). */}
         {nowMin !== null && (
           <g className="pointer-events-none">
@@ -958,7 +978,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
             }}
             role="group"
             aria-label="Day timeline. Scroll sideways for other days."
-            className="relative flex overflow-x-auto overscroll-x-contain scrollbar-none select-none"
+            className="relative isolate flex overflow-x-auto overscroll-x-contain scrollbar-none select-none"
             style={{ width: viewW }}
           >
             {dates.map(renderDay)}
