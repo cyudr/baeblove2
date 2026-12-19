@@ -1,7 +1,7 @@
 # BaeLove — Data model and datapoint audit
 
 > **Status:** living document · **Audited against code:** 2026-12-14 (`main` @ `9b4db16`); tables in §1–§2 re-checked against `supabase/schema.sql` and the storage code on 2026-12-19 (`main` @ `0591f88`): every column the app writes is created by `schema.sql`.
-> **Companion docs:** [`architecture.md`](architecture.md) §8.2 (persistence patterns); [`design.md`](design.md) (screens that log each field); [`supabase/schema.sql`](supabase/schema.sql) (DDL, source of truth) and [`supabase/README.md`](supabase/README.md) (how to apply it); [`INSTALL-AND-USE.md`](INSTALL-AND-USE.md) (setup and user guide).
+> **Companion docs:** [`architecture.md`](architecture.md) §8.2 (persistence patterns); [`design.md`](design.md) (screens that log each field); [`supabase/schema.sql`](supabase/schema.sql) (DDL, source of truth) and [`INSTALL-AND-USE.md`](INSTALL-AND-USE.md) (setup and user guide; §2.6 explains how the schema is applied).
 >
 > **Rules for editors (AI Studio, Claude, humans):**
 > 1. When you add, rename or move a logged field, update the matching table in §2–§4 in the same commit.
@@ -396,7 +396,7 @@ Quoted camelCase and spaces (`"diaper load"`, `"emb_mL"`, `"profile name"`, `"se
 
 ### 6.9 Security (links to ADR-008)
 
-*Done (Dec 2026):* the tables are closed to the public key; `sync_app_table_access()` in `schema.sql` gives them to signed-in sessions only (email sign-in, or the shared family session after the site password; see `supabase/README.md`).
+*Done (Dec 2026):* the tables are closed to the public key; `sync_app_table_access()` in `schema.sql` gives them to signed-in sessions only (email sign-in, or the shared family session after the site password; see `INSTALL-AND-USE.md` §2.6).
 
 *Still a proposal:* every signed-in session sees every row. For more than one household, add `household_id uuid` to every table (and the new ones above) and switch RLS from `using (true)` to `household_id = (auth.jwt() ->> 'household_id')::uuid`. The proposals above should include the column from the start so the later security change does not need another migration.
 

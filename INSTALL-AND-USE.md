@@ -1,7 +1,7 @@
 # How to install and use BaeLove
 
 > **Status:** living document · **Last checked against code:** 2026-12-19 (`main` @ `0591f88`)
-> **Companion docs:** [`README.md`](README.md) (short start), [`architecture.md`](architecture.md), [`design.md`](design.md), [`data-model.md`](data-model.md), [`supabase/README.md`](supabase/README.md).
+> **Companion docs:** [`README.md`](README.md) (short start), [`architecture.md`](architecture.md), [`design.md`](design.md), [`data-model.md`](data-model.md).
 > **Rule for editors:** update this guide in the same change when setup steps, environment variables or a tab's main features change (`AGENTS.md` rule 3).
 
 BaeLove is a web app for logging and following a baby's care: feeds, diapers, sleep, nursing,
@@ -100,6 +100,47 @@ Both need the **Email** provider, which is on by default
 
 Journal photos and the weekly automatic backups are kept in two private storage buckets,
 `photos` and `backups`. The app's server creates them the first time they are needed.
+
+### 2.6 How the database is managed (reference)
+
+`supabase/schema.sql` is the single source of truth for the database. Every statement uses
+`if not exists` or a guarded `do` block, so the whole file can be re-run at any time. It was
+tested on a fresh Postgres 16 database and re-run on top of itself. What each table and column
+holds, and proposed (not yet applied) changes, are in [`data-model.md`](data-model.md); proposals
+there are not in `schema.sql` until the owner approves them.
+
+| File in `supabase/` | What | When to run |
+| :--- | :--- | :--- |
+| `schema.sql` | Every table, column, index, access rule, Realtime setting and the recycle bin. | First setup, and after any update that changes it. Always the whole file. |
+| `push-schedule.sql` | Optional every-minute job (`pg_cron` + `pg_net`) that calls `/api/push-run`. Two placeholders: your app address and `PUSH_CRON_SECRET`. | Once, after the push variables are in Vercel (section 4). |
+
+Deploys never change the database. When a pull request adds a table or column, run the file
+again; until then the app keeps working and leaves the new field out.
+
+Not created by SQL: the private storage buckets `photos` and `backups` (made by `api/photos.ts`
+and `api/_backup.ts`) and the shared "family" sign-in user (`api/_familySession.ts`). The server
+creates each the first time it is needed.
+
+There is deliberately no `supabase/migrations/` folder: Google AI Studio edits `schema.sql`
+directly, and a second schema source would drift. If the project later adopts the Supabase CLI,
+generate the first migration from the live database at that point.
+
+**Who can reach the data.** The public key on its own reaches no table:
+`sync_app_table_access()` in `schema.sql` gives every app table to signed-in sessions
+(`authenticated`) only. A device gets a session through the site password (`/api/login`, which
+needs `SUPABASE_SERVICE_ROLE_KEY` on the server) or through email sign-in (2.4). Site diagnostics
+shows "Family database sign-in" and "Database sign-in on this device". To reopen the tables to the
+public key in an emergency, run `close-database-undo.sql` (kept with the owner's December 2026
+audit files, not in this repository) in the SQL Editor.
+
+**Recycle bin.** Part 4 of `schema.sql` copies every row to the private table
+`backup.row_history` before it is edited or deleted (all public tables except
+`push_subscriptions` and `active_timers`). Only the SQL Editor can read it. Example:
+
+```sql
+select changed_at, operation, old_row from backup.row_history
+where table_name = 'routine' order by changed_at desc limit 20;
+```
 
 ## 3. Put the app online with Vercel
 

@@ -2,7 +2,7 @@
 
 > **Status:** living document · **Last verified against code:** 2026-12-19 (`main` @ `0591f88`)
 > **Structure:** [arc42](https://arc42.org) sections, [C4 model](https://c4model.com) diagrams (Mermaid), [ADR](https://adr.github.io)-style decision log.
-> **Companion docs:** [`design.md`](design.md) covers product, UX and the visual design system; [`data-model.md`](data-model.md) lists every logged datapoint, where it is stored, and proposed data-structure improvements; [`INSTALL-AND-USE.md`](INSTALL-AND-USE.md) is the setup and user guide; [`supabase/README.md`](supabase/README.md) explains how the schema is applied.
+> **Companion docs:** [`design.md`](design.md) covers product, UX and the visual design system; [`data-model.md`](data-model.md) lists every logged datapoint, where it is stored, and proposed data-structure improvements; [`INSTALL-AND-USE.md`](INSTALL-AND-USE.md) is the setup and user guide (§2.6 explains how the schema is applied).
 >
 > **Rules for editors (AI Studio, Claude, humans):**
 > 1. Describe what the code *does today*. Planned work goes in §11 (Risks & technical debt) or §9 (decisions with status *Proposed*), never in the present-tense sections.

@@ -23,7 +23,7 @@ each tab). The short version:
    install it on your phone ([guide §7](INSTALL-AND-USE.md#7-first-start)).
 
 To work on the code locally: `bun install`, `npx vercel env pull .env.local`, `bun run dev`
-(see [Local development](#local-development)).
+(see [guide §6](INSTALL-AND-USE.md#6-run-it-on-your-own-computer-developers)).
 
 When an update changes `supabase/schema.sql`, run the whole file again in the SQL Editor. It only
 adds what is missing and never deletes or changes existing data.
@@ -34,44 +34,8 @@ AI agents: read [`AGENTS.md`](AGENTS.md) first.
 
 | File | What it covers |
 | :--- | :--- |
-| [`INSTALL-AND-USE.md`](INSTALL-AND-USE.md) | Install (Supabase, Vercel, push, backups, local dev) and a user guide per tab. |
+| [`INSTALL-AND-USE.md`](INSTALL-AND-USE.md) | Install (Supabase, Vercel, push, backups, local dev), how the database is managed (§2.6), and a user guide per tab. |
 | [`architecture.md`](architecture.md) | System structure, runtime, deployment, security, decisions (ADRs), risks. |
 | [`design.md`](design.md) | Product, screens, design tokens, components, accessibility. |
 | [`data-model.md`](data-model.md) | Every logged datapoint: Supabase table/column or browser key, type, and proposed data-structure improvements. |
-| [`supabase/README.md`](supabase/README.md) | How to apply `schema.sql`, who can reach the data, the recycle bin. |
-| [`AGENTS.md`](AGENTS.md) / [`CLAUDE.md`](CLAUDE.md) | Rules for the AI tools that edit this repo. |
-
-## How code flows
-
-```
-Google AI Studio ─┐
-                  ├─► GitHub main ─► Vercel (auto-deploys every push to main)
-Claude Code (PRs) ┘                     │
-                                        └─ browser ⇄ Supabase (Postgres + Realtime)
-```
-
-- **Google AI Studio** syncs to this repo through its GitHub button and commits to `main`.
-- **Claude Code** works on `claude/*` branches and opens pull requests; Vercel builds a
-  preview for each PR.
-- **Vercel** is the source of truth for environment variables.
-- **Supabase** schema lives in [`supabase/schema.sql`](supabase/schema.sql). Deploys never change
-  the database: the owner runs that file by hand in the Supabase SQL Editor (it is additive and
-  safe to re-run).
-
-## Environment variables
-
-Names and meanings are in [`.env.example`](.env.example). Values are set in
-Vercel → Project → Settings → Environment Variables (Production **and** Preview), and
-mirrored into AI Studio → Settings → Secrets so AI Studio previews work.
-
-## Local development
-
-```bash
-bun install                     # lockfile is bun.lock
-npx vercel link                 # once, pick the existing project
-npx vercel env pull .env.local  # fetch env vars from Vercel (git-ignored)
-bun run dev                     # http://localhost:3000 (Express + Vite + /api routes)
-```
-
-Checks (the same run on every pull request, `.github/workflows/ci.yml`):
-`bun run lint` (TypeScript), `bun run test` (Vitest, `tests/`) and `bun run build`.
+| [`AGENTS.md`](AGENTS.md) / [`CLAUDE.md`](CLAUDE.md) | Rules for the AI tools that edit this repo, and how code flows from AI Studio and Claude through GitHub to Vercel. |
