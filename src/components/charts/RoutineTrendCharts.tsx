@@ -49,8 +49,8 @@ import { MilkForecastPanel } from './MilkForecastPanel';
 import { useMilkPlanEdits } from '../../lib/milkPlanEdits';
 import { LoggedFeedPicker, PlannedFeedModal } from './MilkBarEditModals';
 import {
-  applyMilkPlanEdits,
   computeProjectedFeedPlan,
+  planNextDayFeeds,
   countFeedsLeftToday,
   planTimeMs,
   planTodayFeeds,
@@ -3857,15 +3857,13 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
   );
 
   // The forecast day's feeds with the hand changes (tap a forecast slice); totals follow them.
+  // The forecast day's feeds: the next feed suggestion first when it falls on this day, then the
+  // usual feeds; changes by hand override. Totals follow them (src/utils/milkPlan.ts).
   const plannedForecast = useMemo(() => {
-    if (!milkForecast || !planEdits || planEdits.length === 0 || !isForecastDay) {
-      return { forecast: milkForecast, feeds: forecastPlan.feeds };
-    }
-    const suggested = forecastPlan.feeds
-      .map((f) => ({ atMs: planTimeMs(activeMilkDate, f.time), volumeMl: f.volumeMl }))
-      .filter((f): f is { atMs: number; volumeMl: number } => f.atMs !== null);
-    const planned = applyMilkPlanEdits(suggested, planEdits, activeMilkDate, milkForecast.totalMl, {
-      replaceWithinMin: APP_CONFIG.feeding.milkPlanEdits.replaceWithinMin,
+    if (!milkForecast || !isForecastDay) return { forecast: milkForecast, feeds: forecastPlan.feeds };
+    const recOnDay = resolvedNextFeed?.recommendedDate === activeMilkDate;
+    if (!recOnDay && (!planEdits || planEdits.length === 0)) return { forecast: milkForecast, feeds: forecastPlan.feeds };
+    const planned = planNextDayFeeds(forecastPlan.feeds, resolvedNextFeed, planEdits ?? [], activeMilkDate, milkForecast.totalMl, {
       maxPerFeedMl: routineInsights.perFeedMaxMl,
       roundTo: 5,
     });
@@ -3877,7 +3875,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
       forecast: { ...milkForecast, totalMl, ebmMl, formulaMl: Math.max(0, totalMl - ebmMl), feedCount: feeds.length },
       feeds,
     };
-  }, [milkForecast, planEdits, isForecastDay, forecastPlan.feeds, activeMilkDate, routineInsights.perFeedMaxMl]);
+  }, [milkForecast, planEdits, isForecastDay, forecastPlan.feeds, activeMilkDate, routineInsights.perFeedMaxMl, resolvedNextFeed]);
 
   if (part === 'bar' && isForecastDay) {
     return (

@@ -1,6 +1,6 @@
 import React, { Suspense, useState, useEffect, useMemo } from 'react';
 import { useMilkPlanEdits } from '../../lib/milkPlanEdits';
-import { applyPlanToNextFeed, getLocalTodayYmd, planTodayFeeds } from '../../utils/milkPlan';
+import { applyPlanToNextFeed, getLocalTodayYmd, nextDayYmd, planForNextFeed } from '../../utils/milkPlan';
 import { InstallAppButton } from '../common/InstallAppButton';
 import { BabyOverview } from '../overview/BabyOverview';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
@@ -555,7 +555,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     routineInsights.todayBucket.date === overviewTodayYmd
       ? applyPlanToNextFeed(
           suggestedNextFeedRec,
-          planTodayFeeds({
+          planForNextFeed({
             rec: suggestedNextFeedRec,
             todayYmd: overviewTodayYmd,
             totalMl: routineInsights.todayBucket.totalMl,
@@ -567,6 +567,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
               ...routineInsights.todayBucket.breastfeedEntries.map((e) => e.time),
             ],
             edits: milkPlanEdits[overviewTodayYmd] ?? [],
+      nextDayEdits: milkPlanEdits[nextDayYmd(overviewTodayYmd)] ?? [],
           }),
           Date.now()
         )

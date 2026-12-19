@@ -117,3 +117,48 @@ describe('planned next feed keeps the gap from the last feed', () => {
     expect(next?.gapFromLastLabel).toMatch(/^3 h 30 min gap$/);
   });
 });
+
+import { planForNextFeed, planNextDayFeeds } from '../src/utils/milkPlan';
+
+describe('the projection starts with the Next feed card', () => {
+  const tomorrow = '2026-12-20';
+  const atT = (hhmm: string) => planTimeMs(tomorrow, hhmm) as number;
+  const rec = {
+    recommendedTimestampMs: atT('01:35'),
+    recommendedTime: '01:35',
+    recommendedDate: tomorrow,
+    subsequentIntervalMin: 210,
+    recommendedMl: 80,
+    lastFeedDate: day,
+    lastFeedTime: '22:00',
+  } as unknown as NextFeedRecommendation;
+  const usual = ['02:00', '05:30', '09:00', '12:30', '16:00', '19:30'].map((time) => ({ time, volumeMl: 85 }));
+
+  it('tomorrow starts with the next feed after midnight', () => {
+    const slots = planNextDayFeeds(usual, rec, [], tomorrow, 510, { roundTo: 5 });
+    expect(slots[0]).toMatchObject({ atMs: atT('01:35'), volumeMl: 80, edited: false });
+    expect(slots.some((s) => s.atMs === atT('02:00'))).toBe(false);
+  });
+
+  it('a change by hand near the next feed still wins', () => {
+    const slots = planNextDayFeeds(usual, rec, [{ time: '01:50', ml: 100 }], tomorrow, 510, { roundTo: 5 });
+    expect(slots[0]).toMatchObject({ atMs: atT('01:50'), volumeMl: 100, edited: true });
+  });
+
+  it('the card follows a change on tomorrow when the next feed is after midnight', () => {
+    const plan = planForNextFeed({
+      rec, todayYmd: day, totalMl: 600, targetMl: 560, recommendedFeedMl: 90, perFeedMaxMl: 110,
+      loggedTimes: ['22:00'], edits: [], nextDayEdits: [{ time: '01:50', ml: 100 }],
+    });
+    expect(applyPlanToNextFeed(rec, plan, at('23:00'))).toMatchObject({ recommendedTime: '01:50', recommendedMl: 100 });
+  });
+
+  it('today keeps the next feed on the bar even when the day total is reached', () => {
+    const todayRec = { ...rec, recommendedTimestampMs: at('22:30'), recommendedTime: '22:30', recommendedDate: day } as NextFeedRecommendation;
+    const plan = planTodayFeeds({
+      rec: todayRec, todayYmd: day, totalMl: 600, targetMl: 560, recommendedFeedMl: 90, perFeedMaxMl: 110,
+      loggedTimes: ['19:30'], edits: [],
+    });
+    expect(plan.slots).toEqual([{ atMs: at('22:30'), volumeMl: 80, edited: false }]);
+  });
+});
