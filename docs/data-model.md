@@ -1,7 +1,7 @@
 # BaeLove — Data model and datapoint audit
 
 > **Status:** living document · **Audited against code:** 2026-12-14 (`main` @ `9b4db16`); tables in §1–§2 re-checked against `supabase/schema.sql` and the storage code on 2026-12-19 (`main` @ `0591f88`): every column the app writes is created by `schema.sql`.
-> **Companion docs:** [`architecture.md`](architecture.md) §8.2 (persistence patterns, short); [`design.md`](design.md) (screens that log each field); [`supabase/schema.sql`](supabase/schema.sql) (DDL, source of truth) and [`README.md`](README.md) (setup and user guide; §2.6 explains how the schema is applied).
+> **Companion docs:** [`architecture.md`](architecture.md) §8.2 (persistence patterns, short); [`design.md`](design.md) (screens that log each field); [`supabase/schema.sql`](../supabase/schema.sql) (DDL, source of truth) and [`README.md`](../README.md) (setup and user guide; §2.6 explains how the schema is applied).
 >
 > **Rules for editors (AI Studio, Claude, humans):**
 > 1. When you add, rename or move a logged field, update the matching table in §2–§4 in the same commit.

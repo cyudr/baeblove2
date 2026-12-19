@@ -1,7 +1,7 @@
 # BaeLove — Product & Design System
 
 > **Status:** living document · **Last verified against code:** 2026-12-19 (`main` @ `0591f88`)
-> **Companion docs:** [`architecture.md`](architecture.md) covers system structure and persistence; [`data-model.md`](data-model.md) lists every datapoint a screen logs and where it is stored; [`README.md`](README.md) is the user guide.
+> **Companion docs:** [`architecture.md`](architecture.md) covers system structure and persistence; [`data-model.md`](data-model.md) lists every datapoint a screen logs and where it is stored; [`README.md`](../README.md) is the user guide.
 >
 > **Rules for editors (AI Studio, Claude, humans):**
 > 1. §4 (tokens) and §5 (components) are the contract for UI code. New UI must use these tokens and recipes; if you need a new one, add it here in the same commit.
