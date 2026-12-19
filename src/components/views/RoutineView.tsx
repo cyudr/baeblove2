@@ -1005,7 +1005,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           const problem = (await saveMeal()).error;
           if (problem) {
             // The milk or diaper part is saved: keep only the meal open so a retry cannot double it.
-            clearMilkFields();
+            // A feed still being timed (this save had no milk) carries on.
+            clearMilkFields(!savedMilk);
             clearDiaperFields();
             setLogSheetMode('meal');
             setRoutineError(`Saved, except the meal. ${problem}`);
@@ -1022,7 +1023,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         if (medProblem) {
           if (editingRoutineId === null) {
             // The feed is saved: clear it so a retry cannot double it, and keep the message open.
-            clearMilkFields();
+            // A feed still being timed (this save had no milk) carries on.
+            clearMilkFields(!savedMilk);
             clearDiaperFields();
             setMealOn(false);
           }
