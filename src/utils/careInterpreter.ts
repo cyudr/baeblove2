@@ -594,6 +594,8 @@ export interface DailyFeedEntry {
   ebmMl: number;
   formulaMl: number;
   totalMl: number;
+  /** How long the feed took, in minutes (0 when not logged). Feed marks stretch over it. */
+  durationMin?: number;
   /** Caregivers who logged the feeds in this session ("Logged by" in the bar tip). */
   loggedBy?: string[];
   /** Routine row ids merged into this feed (tap a Milk intake bar slice to edit them). */
@@ -611,6 +613,8 @@ export interface DailyRoutineBucket {
   breastfeedCount: number;
   breastfeedMin: number;
   breastfeedEntries: { sortKey: string; time: string; durationMin: number }[];
+  /** Feeds logged with only how long they took (no millilitres, not a latch): amount not known. */
+  unmeasuredFeedEntries?: { sortKey: string; time: string; durationMin: number }[];
   totalDurationMin: number;
   avgDurationMin: number | null;
   wetDiapers: number;
@@ -776,8 +780,8 @@ function parsePositiveMetric(value: number | string | null | undefined): number 
 /**
  * Auto-detect default feeding method from feeding inputs:
  * - EBM (mL) or Formula (mL) detected -> "bottle"
- * - Only Feed Duration (min) detected -> "latch"
- * - Otherwise -> ""
+ * - Otherwise -> "" (a duration alone is how long the feed took, not a sign of breastfeeding;
+ *   only a method the user picks, or a Nursing latch session, makes a feed a breastfeed)
  */
 export function detectDefaultFeedingMethod(params: {
   ebmMl?: number | string | null;
@@ -786,10 +790,8 @@ export function detectDefaultFeedingMethod(params: {
 }): FeedingMethodValue | '' {
   const hasEbm = parsePositiveMetric(params.ebmMl) > 0;
   const hasFormula = parsePositiveMetric(params.formulaMl) > 0;
-  const hasDuration = parsePositiveMetric(params.feedDurationMin) > 0;
 
   if (hasEbm || hasFormula) return 'bottle';
-  if (hasDuration) return 'latch';
   return '';
 }
 
@@ -1053,8 +1055,12 @@ export interface ClusteredFeedSession {
   durationMin: number;
   recordCount: number;
   sortKey: string;
-  /** True when the session holds a breastfeed (a log with minutes and no millilitres). */
+  /** True when the session holds a breastfeed: a record whose feeding method is latch (picked
+   *  in the form, or a Nursing latch session). A duration alone never makes a breastfeed. */
   hasBreastfeed: boolean;
+  /** True when the session holds a feed with minutes but no millilitres (amount not known):
+   *  a breastfeed, or a feed logged with only how long it took. Amount maths leaves these out. */
+  hasUnmeasuredFeed: boolean;
   /** Caregiver name of each record merged into the session (empty names left out). */
   loggedBy?: string[];
   /** Ids of the routine rows merged into the session, oldest first. */
@@ -1075,6 +1081,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
     ebmMl: number;
     formulaMl: number;
     durationMin: number;
+    isLatch: boolean;
     createdAt: string;
     id: number;
     name: string;
@@ -1090,6 +1097,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
     const totalMl = roundMl(ebmMl + formulaMl);
     if (totalMl <= 0 && durationMin <= 0) continue;
 
+    const isLatch = normalizeFeedingMethod(r.feeding_method) === 'latch';
     const ts = parseRoutineRecordLocalTimestamp(r);
     if (ts !== null) {
       timedEvents.push({
@@ -1097,6 +1105,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
         ebmMl,
         formulaMl,
         durationMin,
+        isLatch,
         createdAt: r.created_at || '',
         id: r.id,
         name: (r.name ?? '').trim(),
@@ -1116,7 +1125,8 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
         durationMin,
         recordCount: 1,
         recordIds: [r.id],
-        hasBreastfeed: totalMl <= 0 && durationMin > 0,
+        hasBreastfeed: isLatch,
+        hasUnmeasuredFeed: totalMl <= 0 && durationMin > 0,
         ...((r.name ?? '').trim() ? { loggedBy: [(r.name ?? '').trim()] } : {}),
         sortKey: `9999999999999999|${dateKey}|${fallbackTime || '99:99'}|${r.created_at || ''}|${String(r.id).padStart(10, '0')}`,
       });
@@ -1148,7 +1158,8 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
         durationMin: ev.durationMin,
         recordCount: 1,
         recordIds: [ev.id],
-        hasBreastfeed: ev.ebmMl + ev.formulaMl <= 0 && ev.durationMin > 0,
+        hasBreastfeed: ev.isLatch,
+        hasUnmeasuredFeed: ev.ebmMl + ev.formulaMl <= 0 && ev.durationMin > 0,
         ...(ev.name ? { loggedBy: [ev.name] } : {}),
         sortKey: `${String(ev.ts).padStart(16, '0')}|${String(ev.id).padStart(10, '0')}`,
       });
@@ -1160,7 +1171,8 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
       current.durationMin += ev.durationMin;
       current.recordCount += 1;
       current.recordIds.push(ev.id);
-      if (ev.ebmMl + ev.formulaMl <= 0 && ev.durationMin > 0) current.hasBreastfeed = true;
+      if (ev.isLatch) current.hasBreastfeed = true;
+      if (ev.ebmMl + ev.formulaMl <= 0 && ev.durationMin > 0) current.hasUnmeasuredFeed = true;
       if (ev.name) current.loggedBy = [...(current.loggedBy ?? []), ev.name];
       current.lastRawMs = ev.ts;
     }
@@ -1275,7 +1287,15 @@ export function buildDailyRoutineBucketMap(records: RoutineRecord[]): Map<string
     bucket.totalMl = roundMl(bucket.totalMl + session.totalMl);
     bucket.feedCount += 1;
 
-    if (session.totalMl <= 0 && session.durationMin > 0) {
+    // Only a latch feed is a breastfeed; a duration alone is just how long a feed took.
+    if (!session.hasBreastfeed && session.totalMl <= 0 && session.durationMin > 0) {
+      (bucket.unmeasuredFeedEntries ??= []).push({
+        sortKey: session.sortKey,
+        time: session.time,
+        durationMin: session.durationMin,
+      });
+    }
+    if (session.hasBreastfeed && session.totalMl <= 0 && session.durationMin > 0) {
       bucket.breastfeedCount += 1;
       bucket.breastfeedMin += session.durationMin;
       bucket.breastfeedEntries.push({
@@ -1291,6 +1311,7 @@ export function buildDailyRoutineBucketMap(records: RoutineRecord[]): Map<string
         ebmMl: session.ebmMl,
         formulaMl: session.formulaMl,
         totalMl: session.totalMl,
+        durationMin: session.durationMin,
         ...(session.loggedBy ? { loggedBy: session.loggedBy } : {}),
         recordIds: session.recordIds,
       });
@@ -1742,8 +1763,8 @@ export function interpretRoutineTable(
     todayBucket.totalMl > 0 ? Math.round((todayBucket.ebmMl / todayBucket.totalMl) * 100) : 0;
   const formulaSharePct =
     todayBucket.totalMl > 0 ? 100 - ebmSharePct : 0;
-  // Average over bottle feeds only: breastfeeds have no millilitres.
-  const bottleFeedCount = todayBucket.feedCount - todayBucket.breastfeedCount;
+  // Average over feeds with millilitres only: breastfeeds and duration-only feeds have none.
+  const bottleFeedCount = todayBucket.feedEntries.length;
   const avgMlPerFeed =
     bottleFeedCount > 0 && todayBucket.totalMl > 0
       ? Math.round(todayBucket.totalMl / bottleFeedCount)
@@ -1800,7 +1821,7 @@ export function interpretRoutineTable(
     new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - ownCfg.lookbackDays, 12)
   );
   const ownAmounts = allSessions
-    .filter((sn) => !sn.hasBreastfeed && sn.totalMl > 0 && sn.dateKey >= ownFromDate && sn.dateKey < todayStr)
+    .filter((sn) => !sn.hasUnmeasuredFeed && sn.totalMl > 0 && sn.dateKey >= ownFromDate && sn.dateKey < todayStr)
     .map((sn) => sn.totalMl)
     .sort((a, b) => a - b);
   const ownMedianMl =
@@ -2371,7 +2392,7 @@ export function computeNextFeedRecommendation(
   // feeding only the bottle share of the target is compared with the bottle millilitres.
   const windowStartMs = latestSessionMs - 24 * 3_600_000;
   const windowSessions = sessions.filter((s) => s.startMs > windowStartMs);
-  const windowBottleSessions = windowSessions.filter((s) => !s.hasBreastfeed && s.totalMl > 0);
+  const windowBottleSessions = windowSessions.filter((s) => !s.hasUnmeasuredFeed && s.totalMl > 0);
   const windowBottleMl = windowBottleSessions.reduce((sum, s) => sum + s.totalMl, 0);
   const bottleShare = windowSessions.length > 0 ? windowBottleSessions.length / windowSessions.length : 0;
   // Only judge a full window: the oldest logged feed must reach back at least 20 hours.
@@ -2412,7 +2433,7 @@ export function computeNextFeedRecommendation(
 
   let rawLastFeedAdjMin = 0;
   if (
-    !latestSession.hasBreastfeed &&
+    !latestSession.hasUnmeasuredFeed &&
     latestSession.totalMl > 0 &&
     recommendedFeedMl !== null &&
     recommendedFeedMl > 0
@@ -2480,7 +2501,7 @@ export function computeNextFeedRecommendation(
   if (recommendedFeedMl !== null && recommendedFeedMl > 0) {
     const nextDayKey = formatLocalDateYMD(new Date(nextFeedMs));
     const daySessions = sessions.filter((s) => s.dateKey === nextDayKey);
-    const breastfedThatDay = daySessions.some((s) => s.hasBreastfeed);
+    const breastfedThatDay = daySessions.some((s) => s.hasUnmeasuredFeed);
     const dayLoggedMl = daySessions.reduce((sum, s) => sum + s.totalMl, 0);
     let dayPaceMl: number | null = null;
     if (dailyTargetMl !== null) {
@@ -2495,7 +2516,7 @@ export function computeNextFeedRecommendation(
       const nd = new Date(nextFeedMs);
       const yKey = formatLocalDateYMD(new Date(nd.getFullYear(), nd.getMonth(), nd.getDate() - 1, 12));
       const ySessions = sessions.filter((s) => s.dateKey === yKey);
-      if (ySessions.length > 0 && !ySessions.some((s) => s.hasBreastfeed)) {
+      if (ySessions.length > 0 && !ySessions.some((s) => s.hasUnmeasuredFeed)) {
         yesterdayDiffMl = Math.round(ySessions.reduce((sum, s) => sum + s.totalMl, 0) - dailyTargetMl);
       }
     }
@@ -2505,7 +2526,7 @@ export function computeNextFeedRecommendation(
       rollingPaceMl,
       previousDayDiffMl: yesterdayDiffMl,
       feedsPerDay: safeFeedsPerDay,
-      lastFeedMl: !latestSession.hasBreastfeed && latestSession.totalMl > 0 ? latestSession.totalMl : null,
+      lastFeedMl: !latestSession.hasUnmeasuredFeed && latestSession.totalMl > 0 ? latestSession.totalMl : null,
       minMl: targetGapContext?.perFeedMinMl ?? null,
       maxMl: targetGapContext?.perFeedMaxMl ?? null,
       outputBoostPct: output.boostPct,

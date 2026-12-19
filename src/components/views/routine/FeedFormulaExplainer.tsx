@@ -136,8 +136,8 @@ export const FeedFormulaExplainer: React.FC<{
       <Section title="2. Usual feed">
         <p>
           The middle value of bottle feeds over the last {f.ownFeedAmount.lookbackDays} days (at least{' '}
-          {f.ownFeedAmount.minFeeds} feeds), kept inside the per feed range. Feeds with a breastfeed are left
-          out, since they have no millilitres. With too few feeds, the per feed target is used instead.
+          {f.ownFeedAmount.minFeeds} feeds), kept inside the per feed range. Feeds with no millilitres
+          logged (a breastfeed, or a feed with only how long it took) are left out. With too few feeds, the per feed target is used instead.
         </p>
         <Eq
           lines={[

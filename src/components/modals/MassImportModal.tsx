@@ -180,7 +180,7 @@ const MASS_IMPORT_ROUTINE_ITEM_SCHEMA = {
     feedingMethod: {
       type: 'STRING',
       nullable: true,
-      description: 'Feeding method: "bottle", "latch", "cup", or "stringe". Default "bottle" when ebmMl/formulaMl is present, or "latch" when only feedDurationMin is present.',
+      description: 'Feeding method: "bottle", "latch", "cup", or "stringe". Default "bottle" when ebmMl/formulaMl is present. feedDurationMin is only how long the feed took: never infer "latch" from it; use "latch" only when the source says breastfeeding or latching.',
     },
     diaper: { type: 'STRING', nullable: true, description: 'Wet, Dirty, Mixed, or custom' },
     diaperLoad: {
@@ -243,7 +243,7 @@ function buildMassImportGeminiPayload(params: {
     '- ebmMl: integer milliliters of Expressed Breast Milk (EBM / breast milk / BM / pumped milk). Convert fl oz via 1 oz = 29.57 mL rounded to integer. Null if absent.',
     '- formulaMl: integer milliliters of infant formula (FM / formula). Convert fl oz to mL if needed. Null if absent.',
     '- feedDurationMin: integer minutes of feeding duration. Null if absent.',
-    '- feedingMethod: feeding method ("bottle", "latch", "cup", or "stringe"). Use "bottle" by default when ebmMl or formulaMl is present, or "latch" when only feedDurationMin is present (no milk volume). Null if not a feed.',
+    '- feedingMethod: feeding method ("bottle", "latch", "cup", or "stringe"). Use "bottle" by default when ebmMl or formulaMl is present. feedDurationMin is only how long the feed took: never infer "latch" from it; use "latch" only when the source says breastfeeding or latching. Null if not stated and no milk volume.',
     '- diaper: normalize to "Wet", "Dirty", or "Mixed" when clearly matching (pee/urine -> "Wet", poop/stool/BM -> "Dirty", both -> "Mixed"), or keep a concise custom label. Null if absent.',
     '- stool: baby stool color code ONLY using the legend M (Meconium), G (Greenish), GY (Greenish Yellow), Y (Yellow). Output ONLY the code ("M", "G", "GY", or "Y") with NO x1/x2/1x/2x behind it. Null if absent.',
     '- diaperLoad: multiplier/count formatted as "x1", "x2", "x3", "x4", etc. If a log writes "y x2", "m x4", "GY 3x", put the color code ("Y", "M", "GY") in stool and the multiplier ("x2", "x4", "x3") in diaperLoad. Use "x1" if diaper or stool is present with no explicit multiplier, or null if neither diaper nor stool is logged.',
