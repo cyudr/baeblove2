@@ -1,5 +1,5 @@
 import { APP_CONFIG } from '../appConfig';
-import { FEED_SESSION_MERGE_GAP_MIN, type NextFeedRecommendation } from './careInterpreter';
+import { FEED_SESSION_MERGE_GAP_MIN, formatDurationHm, type NextFeedRecommendation } from './careInterpreter';
 
 /**
  * Planned feeds on the Milk intake bar with the changes made by hand (tap a projected slice).
@@ -235,6 +235,13 @@ export function applyPlanToNextFeed(
     isTomorrow: ymd > todayYmd,
     isDue: first.atMs <= nowMs,
     recommendedMl: Math.round(first.volumeMl * 10) / 10,
+    // Gap from the last feed to the planned feed, shown like the suggestion's (owner, Dec 19 2026).
+    gapFromLastLabel: (() => {
+      const lastMs = planTimeMs(rec.lastFeedDate, rec.lastFeedTime);
+      if (lastMs === null) return null;
+      const gapMin = Math.round((first.atMs - lastMs) / 60_000);
+      return gapMin >= 1 && gapMin <= 48 * 60 ? `${formatDurationHm(gapMin)} gap` : null;
+    })(),
     planned: first.edited || !sameTime,
   };
 }

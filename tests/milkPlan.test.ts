@@ -96,3 +96,24 @@ describe('the Next feed card and the Milk intake bar use one plan', () => {
     expect(plan.activeEdits).toHaveLength(0);
   });
 });
+
+describe('planned next feed keeps the gap from the last feed', () => {
+  it('shows the gap to the planned time', () => {
+    const rec = {
+      recommendedTimestampMs: at('12:00'),
+      recommendedTime: '12:00',
+      recommendedDate: day,
+      subsequentIntervalMin: 180,
+      recommendedMl: 110,
+      lastFeedDate: day,
+      lastFeedTime: '09:00',
+      gapFromLastLabel: '3 h gap',
+    } as unknown as NextFeedRecommendation;
+    const plan = planTodayFeeds({
+      rec, todayYmd: day, totalMl: 300, targetMl: 600, recommendedFeedMl: 100, perFeedMaxMl: 150,
+      loggedTimes: ['09:00'], edits: [{ time: '12:30', ml: 140 }],
+    });
+    const next = applyPlanToNextFeed(rec, plan, at('10:00'));
+    expect(next?.gapFromLastLabel).toMatch(/^3 h 30 min gap$/);
+  });
+});
