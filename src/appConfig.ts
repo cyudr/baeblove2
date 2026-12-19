@@ -475,10 +475,10 @@ export const APP_CONFIG = {
      */
     nextDueStaleHours: 12 as number,
     /**
-     * Upper limit (mL) for the weight-based daily milk target and its range. Babies rarely need
-     * more than about 950 mL (32 oz) of milk a day, whatever their weight.
+     * Cap (mL) for the weight-based daily milk min, target and max: a value the formula puts above
+     * it is held at it; nothing is raised from below (owner, Dec 19 2026: cap 1200, no floor).
      */
-    maxDailyMilkMl: 950 as number,
+    maxDailyMilkMl: 1200 as number,
     /**
      * From toddlerFromMonths a flat daily milk range replaces mL per kg (milk then sits beside
      * meals), unless the mL per kg range was changed in the milk formula settings.

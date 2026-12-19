@@ -673,7 +673,7 @@ export interface RoutineInterpretation {
   targetFeedMl: number | null;
   /** 'toddler': flat daily range by age instead of weight × mL per kg. */
   dailyTargetSource: 'weight' | 'toddler';
-  /** True when the weight-based range was scaled down to the daily cap (feeding.maxDailyMilkMl). */
+  /** True when the daily min, target or max was held at the daily cap (feeding.maxDailyMilkMl). */
   dailyTargetCapped: boolean;
   /** Median of recent bottle-only feeds (mL), before clamping; null with too few feeds. */
   ownMedianFeedMl: number | null;
