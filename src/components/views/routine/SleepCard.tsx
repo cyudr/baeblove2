@@ -558,15 +558,10 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
         </div>
       )}
 
-      <div className="flex items-start gap-2">
-        <div className="shrink-0 pt-2 text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">Where</div>
-        <div className="min-w-0 flex-1">
-          <SleepPlaceChips
-            value={running ? running.place ?? '' : nextPlace}
-            onChange={changePanelPlace}
-            singleRow
-          />
-        </div>
+      {/* Same layout as "Kind of bath" / "What to start" on the Bath and Activity sub tabs. */}
+      <div>
+        <div className={`${labelClass} mb-1`}>Where</div>
+        <SleepPlaceChips value={running ? running.place ?? '' : nextPlace} onChange={changePanelPlace} />
       </div>
 
       {running && (
@@ -754,18 +749,13 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
  * Sleep place chips (APP_CONFIG.sleep.places) plus "Other" with a typed place.
  * Used in the sleep form and on the Sleep panel (timer). Tapping the picked chip clears it.
  */
-const SleepPlaceChips: React.FC<{ value: string; onChange: (place: string) => void; singleRow?: boolean }> = ({
-  value,
-  onChange,
-  singleRow = false,
-}) => {
+const SleepPlaceChips: React.FC<{ value: string; onChange: (place: string) => void }> = ({ value, onChange }) => {
   /** "Other" picked: the typed box shows even while it is empty. */
   const [otherOpen, setOtherOpen] = useState(false);
   const showOther = otherOpen || (!!value && !APP_CONFIG.sleep.places.includes(value));
-  const chip = (active: boolean) => `${chipClass(active)}${singleRow ? ' shrink-0' : ''}`;
   return (
     <>
-      <div className={singleRow ? 'flex gap-1.5 overflow-x-auto pb-0.5' : 'flex flex-wrap gap-1.5'}>
+      <div className="flex flex-wrap gap-1.5">
         {APP_CONFIG.sleep.places.map((p) => (
           <button
             key={p}
@@ -775,7 +765,7 @@ const SleepPlaceChips: React.FC<{ value: string; onChange: (place: string) => vo
               setOtherOpen(false);
               onChange(value === p ? '' : p);
             }}
-            className={chip(!showOther && value === p)}
+            className={chipClass(!showOther && value === p)}
           >
             {p}
           </button>
@@ -787,7 +777,7 @@ const SleepPlaceChips: React.FC<{ value: string; onChange: (place: string) => vo
             setOtherOpen(!showOther);
             onChange('');
           }}
-          className={chip(showOther)}
+          className={chipClass(showOther)}
         >
           Other
         </button>
