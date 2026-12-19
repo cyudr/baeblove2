@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useHistoryNeed } from '../../../hooks/useHistoryNeed';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../types';
@@ -22,6 +22,7 @@ import { APP_CONFIG } from '../../../appConfig';
 import type { RunningSleep } from '../../../lib/sleepTimerStore';
 import { formatChartDay, formatDateWords } from '../../../utils/formatDate';
 import { ChartTipBody, ChartTipFrame } from '../../charts/ChartTip';
+import { isEditableTarget, useRhythmEdit, type RhythmEditTarget } from '../../charts/RhythmEdit';
 import { loggedByText } from '../../../utils/caregiver';
 import { roundMl } from '../../../utils/mlAmount';
 
@@ -95,8 +96,8 @@ const laneY = (i: number) => TOP + i * LANE_H + LANE_H / 2;
 
 type TipRow = React.ComponentProps<typeof ChartTipBody>['rows'][number];
 /** Something on the timeline that can be tapped, with where it sits (px in its day) and what its tooltip says. */
-type DayItem = { key: string; lane: LaneKind; x1: number; x2: number; title: string; rows: TipRow[] };
-type SleepSpanRow = { id: string; start: number; end: number; running: boolean; night: boolean; by?: string };
+type DayItem = { key: string; lane: LaneKind; x1: number; x2: number; title: string; rows: TipRow[]; target?: RhythmEditTarget };
+type SleepSpanRow = { id: string; start: number; end: number; running: boolean; night: boolean; by?: string; record?: SleepRecord };
 
 interface DayInputs {
   routine: RoutineRecord[];
@@ -127,6 +128,7 @@ function buildDayData(date: string, inp: DayInputs) {
       time: (r.time ?? '').slice(0, 5),
       by: r.name ?? '',
       remark: r.remark ?? '',
+      row: r,
     }))
     .filter((f): f is typeof f & { min: number } => f.min !== null);
   const diapers = dayRoutine
@@ -144,6 +146,7 @@ function buildDayData(date: string, inp: DayInputs) {
       load: parseDiaperLoadCount(r['diaper load'], 1),
       by: r.name ?? '',
       remark: r.remark ?? '',
+      row: r,
     }))
     .filter((d): d is typeof d & { min: number } => d.min !== null);
   const dayMeals = inp.meals
@@ -157,6 +160,7 @@ function buildDayData(date: string, inp: DayInputs) {
       reaction: m.reaction ?? '',
       time: (m.time ?? '').slice(0, 5),
       by: m.name ?? '',
+      row: m,
     }))
     .filter((m): m is typeof m & { min: number } => m.min !== null);
   const doses = inp.medicine
@@ -168,6 +172,7 @@ function buildDayData(date: string, inp: DayInputs) {
       name: (h.medicine ?? '').trim(),
       dose: h.dose !== null && h.dose !== undefined ? `${h.dose} ${h.dose_unit ?? ''}`.trim() : '',
       by: h.name ?? '',
+      row: h,
     }))
     .filter((d): d is typeof d & { min: number } => d.min !== null);
   const now = Date.now();
@@ -182,9 +187,9 @@ function buildDayData(date: string, inp: DayInputs) {
       .filter((r) => activityKindOf(r) === kind)
       .map((r) => ({ r, span: activitySpan(r) }))
       .filter((x): x is { r: ActivityRecord; span: { start: number; end: number } } => x.span !== null)
-      .map(({ r, span }) => ({ id: String(r.id), start: span.start, end: span.end, running: false, what: activityTitle(r), by: r.name ?? '' }));
+      .map(({ r, span }) => ({ id: String(r.id), start: span.start, end: span.end, running: false, what: activityTitle(r), by: r.name ?? '', record: r as ActivityRecord | undefined }));
     if (running) {
-      list.push({ id: 'running', start: running.startMs, end: now, running: true, what: running.activity || DATA_KINDS[kind].label, by: '' });
+      list.push({ id: 'running', start: running.startMs, end: now, running: true, what: running.activity || DATA_KINDS[kind].label, by: '', record: undefined });
     }
     return list
       .map((s) => ({ ...s, from: Math.max(s.start, dayStart), to: Math.min(s.end, dayEnd) }))
@@ -240,7 +245,7 @@ function buildDayItems(date: string, data: DayData, x: (min: number) => number):
     if (rows.length === 0) rows.push({ label: f.latch ? 'Breastfeed' : 'Feed' });
     // A feed with a duration is drawn from its start to its end, so the tip covers all of it.
     const endMin = f.durationMin > 0 ? Math.min(DAY_MIN, f.min + f.durationMin) : f.min;
-    items.push({ key: k(`milk:${f.id}`), lane: 'milk', x1: x(f.min), x2: x(endMin), title: `${f.time} · ${DATA_KINDS.milk.label}`, rows: [...rows, ...extra(f.by, f.remark)] });
+    items.push({ key: k(`milk:${f.id}`), lane: 'milk', x1: x(f.min), x2: x(endMin), title: `${f.time} · ${DATA_KINDS.milk.label}`, rows: [...rows, ...extra(f.by, f.remark)], target: { kind: 'routine', record: f.row } });
   }
   for (const m of data.dayMeals) {
     items.push({
@@ -255,6 +260,7 @@ function buildDayItems(date: string, data: DayData, x: (min: number) => number):
         ...(m.reaction ? [{ label: `Reaction: ${m.reaction}` }] : []),
         ...extra(m.by, ''),
       ],
+      target: { kind: 'meal', record: m.row },
     });
   }
   for (const d of data.diapers) {
@@ -270,6 +276,7 @@ function buildDayItems(date: string, data: DayData, x: (min: number) => number):
         ...(d.stoolWarning ? [{ label: APP_CONFIG.diaper.stoolWarningText }] : []),
         ...extra(d.by, d.remark),
       ],
+      target: { kind: 'routine', record: d.row },
     });
   }
   for (const d of data.doses) {
@@ -280,6 +287,7 @@ function buildDayItems(date: string, data: DayData, x: (min: number) => number):
       x2: x(d.min),
       title: `${d.time} · ${DATA_KINDS.medicine.label}`,
       rows: [{ label: d.name || DATA_KINDS.medicine.label, value: d.dose || undefined, colour: DATA_KINDS.medicine.chart }, ...extra(d.by, '')],
+      target: { kind: 'medicine', record: d.row },
     });
   }
   for (const s of data.sleeps) {
@@ -301,6 +309,7 @@ function buildDayItems(date: string, data: DayData, x: (min: number) => number):
         ...(Math.round(onDay) < Math.round(whole) ? [{ label: 'On this day', value: formatSleepMinutes(onDay) }] : []),
         ...extra(s.by ?? '', ''),
       ],
+      target: s.record ? { kind: 'sleep', record: s.record } : undefined,
     });
   }
   for (const kind of ['bath', 'activity'] as const) {
@@ -320,6 +329,7 @@ function buildDayItems(date: string, data: DayData, x: (min: number) => number):
           },
           ...extra(s.by, ''),
         ],
+        target: s.record ? { kind: 'activity', record: s.record } : undefined,
       });
     }
   }
@@ -367,6 +377,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   // Older days may be before the recent history loaded at start.
   useHistoryNeed(visible < today ? shiftYmd(visible, -(stripCfg.renderNearbyDays + stripCfg.minZoomDays)) : null);
   const [focus, setFocus] = useState<LaneKind | null>(null);
+  const rhythmEdit = useRhythmEdit();
   const [hoverKey, setHoverKey] = useState<string | null>(null);
   const [pickKey, setPickKey] = useState<string | null>(null);
   const activeKey = hoverKey ?? pickKey;
@@ -441,6 +452,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
       running: false,
       night: s.record.sleep_type === 'night',
       by: s.record.name ?? '',
+      record: s.record,
     }));
     if (runningSleep) spans.push({ id: 'running', start: runningSleep.startMs, end: Date.now(), running: true, night: runningSleep.type === 'night' });
     return spans;
@@ -894,6 +906,15 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
           setHoverKey(null);
         }}
         tip={activeItem ? <ChartTipBody title={activeItem.title} rows={activeItem.rows} /> : null}
+        action={
+          rhythmEdit && activeItem?.target && isEditableTarget(activeItem.target)
+            ? {
+                label: 'Edit',
+                ariaLabel: `Edit ${activeItem.title}`,
+                onClick: () => rhythmEdit.edit([activeItem.target!]),
+              }
+            : null
+        }
       >
         <div ref={ref} className="w-full min-w-0 flex">
           {/* Lane names stay still while the days scroll. */}
@@ -948,7 +969,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         )}
         {visible === today && <span>Red line = now</span>}
         <span>Scroll sideways for other days, pinch to zoom</span>
-        <span>Tap a dot or bar for details</span>
+        <span>{rhythmEdit ? 'Tap a dot or bar for details and Edit' : 'Tap a dot or bar for details'}</span>
       </div>
       {empty && <p className="text-xs text-stone-500 dark:text-stone-400">Nothing logged on this day.</p>}
     </div>
@@ -1096,6 +1117,21 @@ export const TrendLayout: React.FC<{
   </div>
 );
 
+/** Tip button for a day column: "Edit" for one record, "Edit a record (n)" when it holds several. */
+export function editAction(
+  api: ReturnType<typeof useRhythmEdit>,
+  targets: RhythmEditTarget[],
+  pickTitle?: string
+): { label: string; ariaLabel: string; onClick: () => void } | null {
+  const list = targets.filter(isEditableTarget);
+  if (!api || list.length === 0) return null;
+  return {
+    label: list.length === 1 ? 'Edit' : `Edit (${list.length})`,
+    ariaLabel: list.length === 1 ? 'Edit this record' : `Choose one of ${list.length} records to edit`,
+    onClick: () => api.edit(list, pickTitle),
+  };
+}
+
 export const DailyBars: React.FC<{
   values: DayValue[];
   colours: Array<{ fill: string; opacity: number }>;
@@ -1110,7 +1146,12 @@ export const DailyBars: React.FC<{
    * `days` of them in view, the right edge on `end`. Without it the bars fit the width.
    */
   strip?: { days: number; end: string; setEnd: (d: string) => void; zoom?: number; setZoom?: (z: number) => void };
-}> = ({ values, colours, format, ariaLabel, partLabels, formatPart = format, strip }) => {
+  /** Records counted on a day, offered by the tip's Edit button (Rhythms card only). */
+  editTargets?: (date: string) => RhythmEditTarget[];
+  /** Picker title when a day holds several records, for example "Which sleep to edit?". */
+  editPickTitle?: string;
+}> = ({ values, colours, format, ariaLabel, partLabels, formatPart = format, strip, editTargets, editPickTitle }) => {
+  const rhythmEdit = useRhythmEdit();
   const [ref, W] = useElementWidth<HTMLDivElement>(320);
   // Hover (mouse) or tap (touch) a day for a floating tooltip; tap again or outside to close.
   const [hoverDate, setHoverDate] = useState<string | null>(null);
@@ -1249,6 +1290,7 @@ export const DailyBars: React.FC<{
         setPickDate(null);
         setHoverDate(null);
       }}
+      action={editAction(rhythmEdit, activeValue && editTargets ? editTargets(activeValue.date) : [], editPickTitle)}
       tip={
         activeValue ? (
           <ChartTipBody
@@ -1366,6 +1408,16 @@ export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
   const any = values.some((v) => v.parts[0] + v.parts[1] > 0);
   const anyInStrip = Boolean(stripValues?.some((v) => v.parts[0] + v.parts[1] > 0));
   const avg = avgOfLogged(values);
+  const editTargets = useCallback(
+    (date: string): RhythmEditTarget[] => {
+      const start = new Date(`${date}T00:00`).getTime();
+      const stop = start + DAY_MS;
+      return spans
+        .filter(({ span }) => Math.min(span.end, stop) - Math.max(span.start, start) > 0)
+        .map(({ record }) => ({ kind: 'sleep', record }));
+    },
+    [spans]
+  );
   return (
     <TrendLayout
       days={days}
@@ -1392,6 +1444,8 @@ export const SleepTrend: React.FC<{ sleep: SleepRecord[] }> = ({ sleep }) => {
           formatPart={(h) => formatSleepMinutes(h * 60)}
           partLabels={['Night', 'Nap']}
           ariaLabel={`Sleep hours per day, last ${days} days`}
+          editTargets={editTargets}
+          editPickTitle="Which sleep to edit?"
         />
       ) : null}
       {!any && (
@@ -1414,6 +1468,10 @@ export const MealsTrend: React.FC<{ meals: MealRecord[] }> = ({ meals }) => {
       return { date, parts: [day.length - first, first], by: day.map((m) => m.name) };
     };
   }, [meals]);
+  const editTargets = useCallback(
+    (date: string): RhythmEditTarget[] => meals.filter((m) => m.date === date).map((record) => ({ kind: 'meal', record })),
+    [meals]
+  );
   const values = useMemo<DayValue[]>(() => dates.map(valueFor), [valueFor, dates]);
   const firstLogged = useMemo(() => firstDate(meals.map((m) => m.date)), [meals]);
   const setup = useStripSetup(firstLogged, days);
@@ -1447,6 +1505,8 @@ export const MealsTrend: React.FC<{ meals: MealRecord[] }> = ({ meals }) => {
           format={oneDecimal}
           partLabels={['Meals', 'New foods']}
           ariaLabel={`Meals per day, last ${days} days`}
+          editTargets={editTargets}
+          editPickTitle="Which meal to edit?"
         />
       ) : null}
       {!any && (
@@ -1482,6 +1542,10 @@ export const MedicineTrend: React.FC<{ medicine: HealthRecord[] }> = ({ medicine
     return { values: vals, perMedicine: ranked.map(([, v]) => v), topKey };
   }, [doses, dates]);
   const firstLogged = useMemo(() => firstDate(doses.map((h) => h.date)), [doses]);
+  const editTargets = useCallback(
+    (date: string): RhythmEditTarget[] => doses.filter((h) => h.date === date).map((record) => ({ kind: 'medicine', record })),
+    [doses]
+  );
   const setup = useStripSetup(firstLogged, days);
   // The strip splits every day by the medicine given most in the days in view.
   const stripValues = useMemo(() => {
@@ -1530,6 +1594,8 @@ export const MedicineTrend: React.FC<{ medicine: HealthRecord[] }> = ({ medicine
           format={oneDecimal}
           partLabels={perMedicine.length > 1 ? [perMedicine[0].name, 'Other medicines'] : [perMedicine[0]?.name || 'Doses', '']}
           ariaLabel={`Medicine doses per day, last ${days} days`}
+          editTargets={editTargets}
+          editPickTitle="Which dose to edit?"
         />
       ) : null}
       {!any && (
