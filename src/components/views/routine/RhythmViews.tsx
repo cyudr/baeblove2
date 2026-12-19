@@ -1126,7 +1126,7 @@ export function editAction(
   const list = targets.filter(isEditableTarget);
   if (!api || list.length === 0) return null;
   return {
-    label: list.length === 1 ? 'Edit' : `Edit a record (${list.length})`,
+    label: list.length === 1 ? 'Edit' : `Edit (${list.length})`,
     ariaLabel: list.length === 1 ? 'Edit this record' : `Choose one of ${list.length} records to edit`,
     onClick: () => api.edit(list, pickTitle),
   };

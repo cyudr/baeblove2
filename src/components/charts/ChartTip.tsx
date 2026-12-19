@@ -122,7 +122,7 @@ export const ChartTipFrame: React.FC<{
           ref={tipRef}
           role="status"
           aria-live="polite"
-          className="absolute z-40 pointer-events-none w-max max-w-[min(15rem,100%)] rounded-xl border border-stone-200 dark:border-stone-700 bg-white/95 dark:bg-stone-900/95 backdrop-blur-xs shadow-lg px-2.5 py-2 text-[0.6875rem] leading-snug text-stone-600 dark:text-stone-300"
+          className={`absolute z-40 pointer-events-none w-max max-w-[min(15rem,100%)] ${action ? 'pr-9' : ''} rounded-xl border border-stone-200 dark:border-stone-700 bg-white/95 dark:bg-stone-900/95 backdrop-blur-xs shadow-lg px-2.5 py-2 text-[0.6875rem] leading-snug text-stone-600 dark:text-stone-300`}
           style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: 'hidden' }}
         >
           {tip}
@@ -135,10 +135,10 @@ export const ChartTipFrame: React.FC<{
                 dismissRef.current?.();
               }}
               aria-label={action.ariaLabel ?? action.label}
-              className="pointer-events-auto mt-2 w-full min-h-9 px-3 rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 text-xs font-bold text-stone-800 dark:text-stone-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              title={action.label}
+              className="pointer-events-auto absolute top-1 right-1 w-7 h-7 rounded-lg flex items-center justify-center text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
             >
               <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-              {action.label}
             </button>
           )}
         </div>
