@@ -589,6 +589,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       loggedTimes: [...bucket.feedEntries.map((e) => e.time), ...bucket.breastfeedEntries.map((e) => e.time)],
       edits: milkPlanEdits[todayYmd] ?? [],
       nextDayEdits: milkPlanEdits[nextDayYmd(todayYmd)] ?? [],
+      feedsPerDay: routineInsights.feedsPerDay,
     });
     return applyPlanToNextFeed(suggestedNextFeed, plan, nowTick);
   }, [suggestedNextFeed, routineInsights, milkPlanEdits, nowTick]);

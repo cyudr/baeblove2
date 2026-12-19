@@ -162,3 +162,47 @@ describe('the projection starts with the Next feed card', () => {
     expect(plan.slots).toEqual([{ atMs: at('22:30'), volumeMl: 80, edited: false }]);
   });
 });
+
+describe('feeds per day from the milk formula settings', () => {
+  const tomorrow = '2026-12-20';
+  const atT = (hhmm: string) => planTimeMs(tomorrow, hhmm) as number;
+  const rec = {
+    recommendedTimestampMs: atT('01:35'),
+    recommendedTime: '01:35',
+    recommendedDate: tomorrow,
+    subsequentIntervalMin: 210,
+    recommendedMl: 80,
+    lastFeedDate: day,
+    lastFeedTime: '22:00',
+  } as unknown as NextFeedRecommendation;
+  const usual = ['02:00', '05:30', '09:00', '12:30', '16:00'].map((time) => ({ time, volumeMl: 85 }));
+
+  it('tomorrow plans exactly feeds per day, the next feed first', () => {
+    const slots = planNextDayFeeds(usual, rec, [], tomorrow, 580, { roundTo: 5, feedsPerDay: 7 });
+    expect(slots).toHaveLength(7);
+    expect(slots[0]).toMatchObject({ atMs: atT('01:35'), volumeMl: 80, edited: false });
+    expect(slots[1].atMs - slots[0].atMs).toBe(192 * 60_000);
+    expect(slots.slice(1).every((s) => s.volumeMl === 85)).toBe(true);
+  });
+
+  it('today before its first feed keeps feeds per day', () => {
+    const plan = planTodayFeeds({
+      rec, todayYmd: tomorrow, totalMl: 0, targetMl: 560, recommendedFeedMl: 90, perFeedMaxMl: 120,
+      loggedTimes: [], edits: [], feedsPerDay: 6,
+    });
+    expect(plan.slots).toHaveLength(6);
+    expect(plan.slots[0]).toMatchObject({ atMs: atT('01:35'), volumeMl: 80 });
+  });
+
+  it('after the first feed of the day the plan adjusts as before', () => {
+    const plan = planTodayFeeds({
+      rec, todayYmd: tomorrow, totalMl: 90, targetMl: 560, recommendedFeedMl: 90, perFeedMaxMl: 120,
+      loggedTimes: ['00:10'], edits: [], feedsPerDay: 6,
+    });
+    const fallback = planTodayFeeds({
+      rec, todayYmd: tomorrow, totalMl: 90, targetMl: 560, recommendedFeedMl: 90, perFeedMaxMl: 120,
+      loggedTimes: ['00:10'], edits: [],
+    });
+    expect(plan.slots).toEqual(fallback.slots);
+  });
+});

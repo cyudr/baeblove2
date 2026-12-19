@@ -3595,9 +3595,10 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
               ...(milkBucket.breastfeedEntries ?? []).map((e) => e.time),
             ],
             edits: planEdits ?? [],
+            feedsPerDay,
           })
         : null,
-    [showProjectedForMilkDay, resolvedNextFeed, activeMilkDate, totalMl, targetMl, milkTargets.recommendedFeedMl, milkTargets.perFeedMaxMl, milkBucket.feedEntries, milkBucket.breastfeedEntries, planEdits]
+    [showProjectedForMilkDay, resolvedNextFeed, activeMilkDate, totalMl, targetMl, milkTargets.recommendedFeedMl, milkTargets.perFeedMaxMl, milkBucket.feedEntries, milkBucket.breastfeedEntries, planEdits, feedsPerDay]
   );
   const earliestPlanMs = todayPlan?.earliestPlanMs ?? null;
 
@@ -3866,6 +3867,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
     const planned = planNextDayFeeds(forecastPlan.feeds, resolvedNextFeed, planEdits ?? [], activeMilkDate, milkForecast.totalMl, {
       maxPerFeedMl: routineInsights.perFeedMaxMl,
       roundTo: 5,
+      feedsPerDay: milkForecast.feedCount,
     });
     const feeds = planned.map((p) => ({ time: formatLocalHHMM(new Date(p.atMs)), volumeMl: p.volumeMl, edited: p.edited }));
     const totalMl = Math.round(feeds.reduce((sum, f) => sum + f.volumeMl, 0));
