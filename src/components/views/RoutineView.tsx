@@ -1361,12 +1361,13 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                           ? nextFeedRecommendation.recommendedTime
                           : `${formatDateWords(nextFeedRecommendation.recommendedDate)} ${nextFeedRecommendation.recommendedTime}`}
                     </span>
-                    {'planned' in nextFeedRecommendation && nextFeedRecommendation.planned ? (
-                      <span className="text-xs font-semibold text-sky-700 dark:text-sky-300">(your plan)</span>
-                    ) : nextFeedRecommendation.gapFromLastLabel && (
+                    {nextFeedRecommendation.gapFromLastLabel && (
                       <span className="text-xs font-mono text-stone-500 dark:text-stone-400">
                         ({nextFeedRecommendation.gapFromLastLabel})
                       </span>
+                    )}
+                    {'planned' in nextFeedRecommendation && Boolean(nextFeedRecommendation.planned) && (
+                      <span className="text-xs font-semibold text-sky-700 dark:text-sky-300">your plan</span>
                     )}
                   </div>
                 ) : (

@@ -2043,7 +2043,7 @@ function parseRoutineRecordLocalTimestamp(record: RoutineRecord): number | null 
   return Number.isFinite(ms) ? ms : null;
 }
 
-function formatDurationHm(totalMinutes: number): string {
+export function formatDurationHm(totalMinutes: number): string {
   const safe = Math.max(0, Math.round(totalMinutes));
   const h = Math.floor(safe / 60);
   const m = safe % 60;
