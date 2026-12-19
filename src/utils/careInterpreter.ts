@@ -29,6 +29,7 @@ import {
   DEFAULT_GROWTH_FORMULA_CONFIG,
 } from './growthSmoothing';
 import { roundMl } from './mlAmount';
+import { computeDailyMilkRange } from './milkTargets';
 
 export type {
   DailySpanOption,
@@ -670,6 +671,8 @@ export interface RoutineInterpretation {
   targetFeedMl: number | null;
   /** 'toddler': flat daily range by age instead of weight × mL per kg. */
   dailyTargetSource: 'weight' | 'toddler';
+  /** True when the weight-based range was scaled down to the daily cap (feeding.maxDailyMilkMl). */
+  dailyTargetCapped: boolean;
   /** Median of recent bottle-only feeds (mL), before clamping; null with too few feeds. */
   ownMedianFeedMl: number | null;
   /** Feeds a day from the milk formula settings, used for the per-feed amount and timing cadence. */
@@ -1748,8 +1751,6 @@ export function interpretRoutineTable(
     : DEFAULT_MILK_FORMULA.maxMlPerKg;
   const lowRate = Math.min(rawMin, rawMax);
   const highRate = Math.max(rawMin, rawMax);
-  const ageMonths = focusAgeDays !== null && focusAgeDays >= 0 ? focusAgeDays / 30.44 : null;
-  const ageCfg = APP_CONFIG.feeding.ageBands;
   // Feeds a day is the number in the milk formula settings, as set (6 included). The dynamic part
   // is the next feed's amount and time (computeNextFeedRecommendation), not this count.
   const feedsPerDay =
@@ -1766,32 +1767,19 @@ export function interpretRoutineTable(
     Math.round((lowRate + (clampedZ / 100) * (highRate - lowRate)) * 10) / 10;
 
   const canComputeMilkTargets = hasValidWeight && milkTargetEligible;
-  // Weight-based targets keep growing with weight, but daily milk does not: cap them.
-  const dailyCapMl = APP_CONFIG.feeding.maxDailyMilkMl;
-  const capMl = (ml: number) => Math.round(Math.min(ml, dailyCapMl));
-  // From the toddler age (12 months) milk sits beside meals: a flat daily range replaces
-  // mL per kg, unless the mL per kg range was changed in the settings.
-  const userSetRates =
-    lowRate !== DEFAULT_MILK_FORMULA.minMlPerKg || highRate !== DEFAULT_MILK_FORMULA.maxMlPerKg;
-  const toddlerRange =
-    !userSetRates && ageMonths !== null && ageMonths >= ageCfg.toddlerFromMonths
-      ? { min: ageCfg.toddlerDailyMinMl, max: ageCfg.toddlerDailyMaxMl }
-      : null;
-  const targetMinMl = canComputeMilkTargets
-    ? toddlerRange
-      ? toddlerRange.min
-      : capMl((latestWeightKg as number) * lowRate)
+  // Shared rules (daily cap, toddler range): src/utils/milkTargets.ts.
+  const dailyRange = canComputeMilkTargets
+    ? computeDailyMilkRange({
+        weightKg: latestWeightKg as number,
+        ageDays: focusAgeDays,
+        minRateMlPerKg: lowRate,
+        maxRateMlPerKg: highRate,
+        targetPct: clampedZ,
+      })
     : null;
-  const targetMaxMl = canComputeMilkTargets
-    ? toddlerRange
-      ? toddlerRange.max
-      : capMl((latestWeightKg as number) * highRate)
-    : null;
-  const estimatedTargetMl = canComputeMilkTargets
-    ? toddlerRange
-      ? Math.round(toddlerRange.min + (clampedZ / 100) * (toddlerRange.max - toddlerRange.min))
-      : capMl((latestWeightKg as number) * (lowRate + (clampedZ / 100) * (highRate - lowRate)))
-    : null;
+  const targetMinMl = dailyRange ? dailyRange.minMl : null;
+  const targetMaxMl = dailyRange ? dailyRange.maxMl : null;
+  const estimatedTargetMl = dailyRange ? dailyRange.targetMl : null;
 
   const perFeedMinMl = targetMinMl !== null ? Math.round(targetMinMl / feedsPerDay) : null;
   const perFeedMaxMl = targetMaxMl !== null ? Math.round(targetMaxMl / feedsPerDay) : null;
@@ -1926,7 +1914,8 @@ export function interpretRoutineTable(
     recommendedFeedMl,
     recommendedFeedSource,
     targetFeedMl,
-    dailyTargetSource: toddlerRange ? 'toddler' : 'weight',
+    dailyTargetSource: dailyRange?.source === 'toddler' ? 'toddler' : 'weight',
+    dailyTargetCapped: dailyRange?.capped ?? false,
     ownMedianFeedMl: ownMedianMl,
     feedsPerDay,
     targetProgressPct,
