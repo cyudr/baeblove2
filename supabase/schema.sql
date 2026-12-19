@@ -1,5 +1,32 @@
--- Supabase Postgres schema for "entries", "growth", and "routine" tables.
--- Run this SQL in your Supabase SQL Editor if any table or realtime publication is not yet enabled.
+-- ============================================================================
+-- BaeLove: Supabase Postgres schema (single source of truth for the database)
+-- ============================================================================
+-- How to run: Supabase Dashboard -> SQL Editor -> New query -> paste ALL of this file -> Run.
+-- Works on a new, empty project and on the live database. Safe to run again at any time:
+-- every statement is additive and idempotent (create ... if not exists, add column if not
+-- exists, guarded do-blocks). It never drops, renames or rewrites existing data.
+-- Run it again whenever an app update says the database needs a new table or column.
+-- Setup guide: INSTALL-AND-USE.md. What every column holds: data-model.md.
+--
+-- Contents
+--   1-8   Core tables: entries, growth, routine, notes, nursing, songs, "appConfig", alarms
+--         (plus older columns added by a guarded block: songs.volume, alarms."alarmVolume",
+--         "appConfig" growth smoothing columns)
+--   9-12  Care tables: sleep, activities, meals, health, immunisations
+--   D1-D3 Shared device state: active_timers, timer_drafts, bottle_plans, ai_messages
+--   N4    push_subscriptions (server only) and alarms.push_sent_at
+--   Access: grants, Realtime and row level security for signed-in sessions only
+--         (sync_app_table_access(); the public key alone reaches no table)
+--   4     Private recycle bin: backup.row_history, filled by the keep_old_row triggers
+--   5     Indexes and client_id (duplicate-safe saves)
+--   6     One-decimal milk amounts (numeric(10,1)); skipped once applied
+--
+-- Not in this file:
+--   * supabase/push-schedule.sql: optional every-minute job for push reminders (needs your
+--     app address and secret, so it is run separately).
+--   * Storage buckets "photos" and "backups": the app's server creates them when first needed.
+--   * The shared "family" sign-in user: created by api/_familySession.ts when first needed.
+-- ============================================================================
 
 -- 1. Core app state table: "entries"
 -- `"profile name"` stores the profile/baby name; `name` stores the person logging the entry.
@@ -529,7 +556,7 @@ end $$;
 
 revoke all on function public.sync_app_table_access() from public, anon, authenticated;
 
--- 3. Apply immediately to all existing tables (appConfig, ebmStore, entries, growth, notes, nursing, routine, songs, etc.)
+-- 3. Apply immediately to every table that exists in public (all the tables above, and any older ones).
 select public.sync_app_table_access();
 
 -- 4. Private recycle bin (Dec 2026). Every edited or deleted row is first copied to
