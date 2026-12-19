@@ -6,7 +6,7 @@ import { getPushConfig } from './_push.ts';
  *
  * The site password is shared by the family, so the server signs those devices in to the
  * database as one shared "family" user of Supabase Auth. With that session the database can
- * later be closed to everyone who holds only the public key (see INSTALL-AND-USE.md §2.6).
+ * later be closed to everyone who holds only the public key (see README.md §2.6).
  *
  * No extra setting: the user is created by this file with SUPABASE_SERVICE_ROLE_KEY the first
  * time it is needed, and its password is derived from that key, so it exists nowhere else and

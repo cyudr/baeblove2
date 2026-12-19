@@ -2,7 +2,7 @@
 
 > **Status:** living document · **Last verified against code:** 2026-12-19 (`main` @ `0591f88`)
 > **Structure:** [arc42](https://arc42.org) sections, [C4 model](https://c4model.com) diagrams (Mermaid), [ADR](https://adr.github.io)-style decision log.
-> **Companion docs:** [`design.md`](design.md) covers product, UX and the visual design system; [`data-model.md`](data-model.md) lists every logged datapoint, where it is stored, and proposed data-structure improvements; [`INSTALL-AND-USE.md`](INSTALL-AND-USE.md) is the setup and user guide (§2.6 explains how the schema is applied).
+> **Companion docs:** [`design.md`](design.md) covers product, UX and the visual design system; [`data-model.md`](data-model.md) lists every logged datapoint, where it is stored, and proposed data-structure improvements; [`README.md`](README.md) is the setup and user guide (§2.6 explains how the schema is applied).
 >
 > **Rules for editors (AI Studio, Claude, humans):**
 > 1. Describe what the code *does today*. Planned work goes in §11 (Risks & technical debt) or §9 (decisions with status *Proposed*), never in the present-tense sections.
@@ -139,7 +139,7 @@ flowchart TB
 | **Production (Vercel)** | Vercel CDN serves `dist/` | Each `api/<name>.ts` (no leading `_`) is a Vercel serverless function | Push to `main` → `vite build`. `server.ts` is **not used**. |
 | **Vercel preview** | Same as production | Same | Push to any other branch (e.g. `claude/*`). |
 | **AI Studio preview (Cloud Run)** | `server.ts` (Express) serves `dist/` in production mode, or Vite middleware in dev | `server.ts` lazily imports every route file in `api/` | `npm run dev` (`tsx server.ts`). Port from `--port`, `PORT`, or 3000. |
-| **Local dev** | Same as AI Studio | Same | `vercel env pull .env.local`, then `bun run dev`. Full steps: `INSTALL-AND-USE.md` §6. |
+| **Local dev** | Same as AI Studio | Same | `vercel env pull .env.local`, then `bun run dev`. Full steps: `README.md` §6. |
 
 `vercel.json` pins the Vite framework preset, `dist` output, an SPA rewrite that skips `/api/` and `/assets/`, security headers (`noindex`, `nosniff`, `DENY` framing), a 60 s limit for `api/optimize-history.ts`, and the weekly backup cron. `public/sw.js` is the service worker (app shell cache, offline reads, push display).
 
@@ -269,7 +269,7 @@ flowchart LR
 | `PUSH_CRON_SECRET`, `PUSH_TIMEZONE` | `api/push-run.ts`, `api/backup-run.ts` | Server only | Scheduler secret; time zone for reminder times. |
 | `APP_URL`, `DISABLE_HMR`, `PORT` | AI Studio / `server.ts` / `vite.config.ts` | Server/build | AI Studio runtime settings. |
 
-Names with one-line notes are in `.env.example`; setup steps in `INSTALL-AND-USE.md` §3. `src/` reads env vars by name only (`AGENTS.md` rule 2), so Vite inlines only the public variables above. `/api/health` and `/api/diagnostics` require the site password token when a password is set.
+Names with one-line notes are in `.env.example`; setup steps in `README.md` §3. `src/` reads env vars by name only (`AGENTS.md` rule 2), so Vite inlines only the public variables above. `/api/health` and `/api/diagnostics` require the site password token when a password is set.
 
 Database changes are never deployed: the owner runs `supabase/schema.sql` (additive, idempotent) in the Supabase SQL Editor. CI (`.github/workflows/ci.yml`) runs type check, unit tests and build on every pull request.
 
