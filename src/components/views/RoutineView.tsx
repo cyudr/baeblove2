@@ -59,6 +59,7 @@ import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
 import { MealFields, emptyMealDraft, mealDraftToPayload, type MealDraft } from './routine/MealFields';
 import { summariseMeals } from '../../utils/mealSummary';
 import { DayRhythm, MealsTrend, MedicineTrend, SleepTrend } from './routine/RhythmViews';
+import { RhythmEditProvider } from '../charts/RhythmEdit';
 import { readTimer } from '../../lib/sleepTimerStore';
 import { readActivityTimer } from '../../lib/activityTimerStore';
 import { FEEDING_STAGES, useFeedingStage, type FeedPart } from '../../lib/feedingStage';
@@ -1937,7 +1938,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         </div>
       )}
 
-      {/* Rhythms: day timeline and Daily / Weekly / Monthly charts (the Milk intake card sits under the sleep timer) */}
+      {/* Rhythms: day timeline and Daily / Weekly / Monthly charts (the Milk intake card sits under the sleep timer).
+          Tap a dot or day, then Edit in its tip to open that record's form. */}
+      <RhythmEditProvider onEditRoutine={requestEditRoutine}>
       <RoutineSummaryAndChartsGrid
         records={feedCalcRecords}
         routineInsights={routineInsights}
@@ -1970,6 +1973,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         medicineSlot={activeProfile?.type !== 'fetal' ? <MedicineTrend medicine={health.activeRecords} /> : undefined}
         part="rhythms"
       />
+      </RhythmEditProvider>
 
       {/* Records: milk feeds, meals, diapers, sleep and medicine in one list with the kind toggle */}
       <RoutineRecordsCard

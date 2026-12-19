@@ -1,7 +1,7 @@
 import { SUB_TAB_TRACK, subTabButton } from '../common/subTabStyles';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FeedPartSwitch } from '../common/FeedPartSwitch';
-import { RangeToggle, RhythmDatePicker, RhythmRangeContext, useRhythmDate, useRhythmZoom, zoomedInView } from '../views/routine/RhythmViews';
+import { RangeToggle, RhythmDatePicker, editAction, RhythmRangeContext, useRhythmDate, useRhythmZoom, zoomedInView } from '../views/routine/RhythmViews';
 import { stripDays, useLiveWidth, usePinchZoom, useTrendStrip } from '../../hooks/useTrendStrip';
 import { useHistoryNeed } from '../../hooks/useHistoryNeed';
 import { chartRangeStart } from '../../lib/historyWindow';
@@ -50,6 +50,7 @@ import { useMilkPlanEdits } from '../../lib/milkPlanEdits';
 import { LoggedFeedPicker, PlannedFeedModal } from './MilkBarEditModals';
 import { applyMilkPlanEdits, planTimeMs, type MilkPlanEdit } from '../../utils/milkPlan';
 import { ChartTipFrame } from './ChartTip';
+import { useRhythmEdit, type RhythmEditTarget } from './RhythmEdit';
 import { DATA_KINDS } from '../../lib/dataKinds';
 import { loggedByText } from '../../utils/caregiver';
 import { ageDaysOnDate, computeDailyMilkRange } from '../../utils/milkTargets';
@@ -414,6 +415,11 @@ const shiftYmdLocal = (ymd: string, days: number): string => {
   d.setDate(d.getDate() + days);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+/** Routine rows logged on a day that match, for the Edit button of a daily chart tip. */
+function dayRoutineTargets(records: RoutineRecord[], date: string, match: (r: RoutineRecord) => boolean): RhythmEditTarget[] {
+  return records.filter((r) => getRoutineRecordDate(r) === date && match(r)).map((record) => ({ kind: 'routine', record }));
+}
+
 const LoggedByTipLine: React.FC<{
   records: RoutineRecord[];
   periodKey: string | null | undefined;
@@ -1250,6 +1256,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
   const controls = sharedControls ?? localControls;
   const { granularity, dailySpan, weeklySpan, monthlySpan } = controls;
   const { displayZoom } = useApp();
+  const rhythmEdit = useRhythmEdit();
   const figureScale = getFigureZoomScale(displayZoom);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -1585,6 +1592,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
 
       <ChartTipFrame
         activeKey={activeKey}
+        action={editAction(rhythmEdit, hoveredDaily ? dayRoutineTargets(records, hoveredDaily.date, isFeedRow) : [], 'Which feed to edit?')}
         onDismiss={() => {
           setSelectedKey(null);
           setHoveredKey(null);
@@ -2048,6 +2056,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
   sharedControls,
 }) => {
   const { displayZoom } = useApp();
+  const rhythmEdit = useRhythmEdit();
   const figureScale = getFigureZoomScale(displayZoom);
   const localControls = useChartControlState();
   const controls = sharedControls ?? localControls;
@@ -2201,6 +2210,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
 
       <ChartTipFrame
         activeKey={activeKey}
+        action={editAction(rhythmEdit, hoveredDaily ? dayRoutineTargets(records, hoveredDaily.date, isDiaperRow) : [], 'Which diaper to edit?')}
         onDismiss={() => {
           setSelectedKey(null);
           setHoveredKey(null);
@@ -2518,6 +2528,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
   sharedControls,
 }) => {
   const { displayZoom } = useApp();
+  const rhythmEdit = useRhythmEdit();
   const figureScale = getFigureZoomScale(displayZoom);
   const localControls = useChartControlState();
   const controls = sharedControls ?? localControls;
@@ -2917,6 +2928,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
 
       <ChartTipFrame
         activeKey={activeKey}
+        action={editAction(rhythmEdit, hoveredDaily ? dayRoutineTargets(records, hoveredDaily.date, (r: RoutineRecord) => (showFeeds && isFeedRow(r)) || (showDiapers && isDiaperRow(r))) : [], 'Which record to edit?')}
         onDismiss={() => {
           setSelectedKey(null);
           setHoveredKey(null);

@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Pencil } from 'lucide-react';
 
 /**
  * Floating tooltip for the Routine Rhythms charts (Dec 2026).
@@ -28,8 +29,13 @@ export const ChartTipFrame: React.FC<{
   /** Called on a tap outside the chart or on Escape. */
   onDismiss?: () => void;
   className?: string;
+  /**
+   * Button under the tip (owner, Dec 19 2026: edit records from the Rhythms charts). Only this
+   * button takes taps; the rest of the tip still lets taps fall through to the chart.
+   */
+  action?: { label: string; ariaLabel?: string; onClick: () => void } | null;
   children: React.ReactNode;
-}> = ({ activeKey, tip, placement = 'side', onDismiss, className, children }) => {
+}> = ({ activeKey, tip, placement = 'side', onDismiss, className, action, children }) => {
   const frameRef = useRef<HTMLDivElement | null>(null);
   const tipRef = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
@@ -120,6 +126,21 @@ export const ChartTipFrame: React.FC<{
           style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: 'hidden' }}
         >
           {tip}
+          {action && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                action.onClick();
+                dismissRef.current?.();
+              }}
+              aria-label={action.ariaLabel ?? action.label}
+              className="pointer-events-auto mt-2 w-full min-h-9 px-3 rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 text-xs font-bold text-stone-800 dark:text-stone-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+              {action.label}
+            </button>
+          )}
         </div>
       )}
     </div>
