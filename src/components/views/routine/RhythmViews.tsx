@@ -6,7 +6,7 @@ import type { RunningActivity, TimedActivityKind } from '../../../lib/activityTi
 import { activityKindOf, activitySpan, activityTitle } from '../../../utils/activitySummary';
 import { DATA_KINDS, type DataKind } from '../../../lib/dataKinds';
 import { useElementWidth } from '../../../hooks/useElementWidth';
-import { timelineDotScale } from '../../../utils/timelineScale';
+import { feedMark, timelineDotScale } from '../../../utils/timelineScale';
 import { stripDays, usePinchZoom, useTrendStrip } from '../../../hooks/useTrendStrip';
 import { formatSleepMinutes, getSleepSpans } from '../../../utils/sleepSummary';
 import {
@@ -14,6 +14,7 @@ import {
   formatStoolWord,
   getRoutineRecordDate,
   isStoolWarning,
+  normalizeFeedingMethod,
   parseDiaperLoadCount,
   parseStoolValue,
 } from '../../../utils/careInterpreter';
@@ -121,6 +122,8 @@ function buildDayData(date: string, inp: DayInputs) {
       ebm: r.emb_mL ?? 0,
       formula: r.formula_mL ?? 0,
       durationMin: r.feed_duration_min ?? 0,
+      // Only a latch feed is a breastfeed; a duration alone is how long the feed took.
+      latch: normalizeFeedingMethod(r.feeding_method) === 'latch',
       time: (r.time ?? '').slice(0, 5),
       by: r.name ?? '',
       remark: r.remark ?? '',
@@ -233,9 +236,11 @@ function buildDayItems(date: string, data: DayData, x: (min: number) => number):
     const rows: TipRow[] = [];
     if (f.ebm > 0) rows.push({ label: 'Breast milk', value: `${f.ebm} mL`, colour: DATA_KINDS.milk.chart });
     if (f.formula > 0) rows.push({ label: 'Formula', value: `${f.formula} mL`, colour: DATA_KINDS.milk.chart, opacity: 0.5 });
-    if (f.durationMin > 0) rows.push({ label: 'Breastfeed', value: formatSleepMinutes(f.durationMin) });
-    if (rows.length === 0) rows.push({ label: 'Breastfeed' });
-    items.push({ key: k(`milk:${f.id}`), lane: 'milk', x1: x(f.min), x2: x(f.min), title: `${f.time} · ${DATA_KINDS.milk.label}`, rows: [...rows, ...extra(f.by, f.remark)] });
+    if (f.durationMin > 0) rows.push({ label: f.latch ? 'Breastfeed' : 'Duration', value: formatSleepMinutes(f.durationMin) });
+    if (rows.length === 0) rows.push({ label: f.latch ? 'Breastfeed' : 'Feed' });
+    // A feed with a duration is drawn from its start to its end, so the tip covers all of it.
+    const endMin = f.durationMin > 0 ? Math.min(DAY_MIN, f.min + f.durationMin) : f.min;
+    items.push({ key: k(`milk:${f.id}`), lane: 'milk', x1: x(f.min), x2: x(endMin), title: `${f.time} · ${DATA_KINDS.milk.label}`, rows: [...rows, ...extra(f.by, f.remark)] });
   }
   for (const m of data.dayMeals) {
     items.push({
@@ -700,9 +705,28 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
               className="stroke-stone-100 dark:stroke-stone-800"
             />
             {k === 'milk' &&
-              data.feeds.map((f, n) => (
-                <circle key={f.id} data-tip-key={`${d}|milk:${f.id}`} cx={x(f.min)} cy={laneY(li)} r={feedDots.radius(f.ml / maxMl, n)} fill={DATA_KINDS.milk.chart} />
-              ))}
+              data.feeds.map((f, n) => {
+                  // Owner (Dec 19 2026): a feed with a duration stretches over it; its area shows the amount.
+                  const mark = feedMark(
+                    x(f.min),
+                    x(Math.min(DAY_MIN, f.min + Math.max(0, f.durationMin))),
+                    feedDots.size(f.ml / maxMl)
+                  );
+                  return mark.kind === 'pill' ? (
+                    <rect
+                      key={f.id}
+                      data-tip-key={`${d}|milk:${f.id}`}
+                      x={mark.x}
+                      y={laneY(li) - mark.height / 2}
+                      width={mark.width}
+                      height={mark.height}
+                      rx={mark.height / 2}
+                      fill={DATA_KINDS.milk.chart}
+                    />
+                  ) : (
+                    <circle key={f.id} data-tip-key={`${d}|milk:${f.id}`} cx={mark.cx} cy={laneY(li)} r={feedDots.radius(f.ml / maxMl, n)} fill={DATA_KINDS.milk.chart} />
+                  );
+              })}
             {k === 'meal' &&
               data.dayMeals.map((m, n) => (
                 <circle

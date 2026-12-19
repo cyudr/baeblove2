@@ -8,7 +8,7 @@ import { QuickLogRow, startQuickLog } from '../common/QuickLogButton';
 import { GrowthNowStrip } from '../views/growth/GrowthNowStrip';
 import { OverviewHubCards } from './OverviewHubCards';
 import { OverviewToday } from './OverviewToday';
-import { timelineDotScale } from '../../utils/timelineScale';
+import { feedMark, timelineDotScale } from '../../utils/timelineScale';
 import { useElementWidth } from '../../hooks/useElementWidth';
 import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
 import { isNextDueStale, nothingSinceLabel } from '../../utils/nextDue';
@@ -127,12 +127,20 @@ const FeedStrip: React.FC<{
   const breastfeeds = bucket.breastfeedEntries
     .map((b) => ({ ...b, min: parseClockMinutes(b.time) }))
     .filter((b): b is typeof b & { min: number } => b.min !== null);
+  // Feeds logged with only their duration: amount not known, drawn as an outline.
+  const unmeasured = (bucket.unmeasuredFeedEntries ?? [])
+    .map((u) => ({ ...u, min: parseClockMinutes(u.time) }))
+    .filter((u): u is typeof u & { min: number } => u.min !== null);
   const maxMl = Math.max(1, ...feeds.map((f) => f.totalMl));
   const x = (min: number) => 8 + (min / MINUTES_PER_DAY) * (W - 16);
   const labelTimes = [0, 360, 720, 1080, 1440];
   // Dots follow the timeline's width and stay clear of their neighbours (feeds, then breastfeeds).
   const TRACK_H = 6;
-  const dots = timelineDotScale(W - 16, TRACK_H, [...feeds.map((f) => x(f.min)), ...breastfeeds.map((b) => x(b.min))]);
+  const dots = timelineDotScale(W - 16, TRACK_H, [
+    ...feeds.map((f) => x(f.min)),
+    ...breastfeeds.map((b) => x(b.min)),
+    ...unmeasured.map((u) => x(u.min)),
+  ]);
   // Exact-time label under each feed. Labels go into stacked rows so they never overlap.
   const LABEL_FONT = 9;
   const LABEL_ROW_H = 11;
@@ -141,7 +149,7 @@ const FeedStrip: React.FC<{
   // The projected next feed gets a label too, in the marker's colour.
   const projected =
     nextMin !== null && nextTime ? [{ sortKey: 'next-feed', time: nextTime, min: nextMin, projected: true }] : [];
-  const feedLabels = [...feeds.map((f) => ({ ...f, projected: false })), ...breastfeeds.map((b) => ({ ...b, projected: false })), ...projected]
+  const feedLabels = [...feeds.map((f) => ({ ...f, projected: false })), ...breastfeeds.map((b) => ({ ...b, projected: false })), ...unmeasured.map((u) => ({ ...u, projected: false })), ...projected]
     .sort((a, b) => a.min - b.min)
     .map((f) => {
       const w = labelW(f.time);
@@ -160,13 +168,26 @@ const FeedStrip: React.FC<{
   const H = axisY + 4;
   return (
     <div ref={ref} className="w-full">
-    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="img" aria-label={`Feeds: ${[...feeds.map((f) => `${f.time} ${f.totalMl} mL`), ...breastfeeds.map((b) => `${b.time} breastfeed ${b.durationMin} min`)].join(', ') || 'none'}`}>
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="img" aria-label={`Feeds: ${[...feeds.map((f) => `${f.time} ${f.totalMl} mL`), ...breastfeeds.map((b) => `${b.time} breastfeed ${b.durationMin} min`), ...unmeasured.map((u) => `${u.time} feed ${u.durationMin} min`)].join(', ') || 'none'}`}>
       <line x1="8" y1="34" x2={W - 8} y2="34" strokeWidth={TRACK_H} strokeLinecap="round" className="stroke-stone-200 dark:stroke-stone-700" />
       {nowMin !== null && (
         <line x1="8" y1="34" x2={x(nowMin)} y2="34" strokeWidth={TRACK_H} strokeLinecap="round" className="stroke-emerald-100 dark:stroke-emerald-900" />
       )}
       {feeds.map((f, i) => {
         const rad = dots.radius(f.totalMl / maxMl, i);
+        // Owner (Dec 19 2026): a feed with a duration stretches over it; its area shows the amount.
+        const mark = feedMark(x(f.min), x(Math.min(MINUTES_PER_DAY, f.min + (f.durationMin ?? 0))), dots.size(f.totalMl / maxMl));
+        if (mark.kind === 'pill') {
+          return (
+            <rect
+              key={f.sortKey}
+              x={mark.x} y={34 - mark.height / 2} width={mark.width} height={mark.height} rx={mark.height / 2}
+              className={f.ebmMl >= f.formulaMl ? 'fill-emerald-500' : 'fill-amber-500'}
+            >
+              <title>{`${f.time} · ${f.totalMl} mL · ${f.durationMin} min`}</title>
+            </rect>
+          );
+        }
         return (
           <circle
             key={f.sortKey}
@@ -177,7 +198,21 @@ const FeedStrip: React.FC<{
           </circle>
         );
       })}
-      {breastfeeds.map((b, i) => (
+      {breastfeeds.map((b, i) => {
+        const mark = feedMark(x(b.min), x(Math.min(MINUTES_PER_DAY, b.min + b.durationMin)), dots.size(0.6));
+        if (mark.kind === 'pill') {
+          return (
+            <rect
+              key={`bf-${b.sortKey}`}
+              x={mark.x} y={34 - mark.height / 2} width={mark.width} height={mark.height} rx={mark.height / 2}
+              strokeWidth="2"
+              className="fill-white dark:fill-stone-900 stroke-rose-500"
+            >
+              <title>{`${b.time} · breastfeed ${b.durationMin} min`}</title>
+            </rect>
+          );
+        }
+        return (
         <circle
           key={`bf-${b.sortKey}`}
           cx={x(b.min)} cy="34" r={dots.radius(0.6, feeds.length + i)}
@@ -186,7 +221,31 @@ const FeedStrip: React.FC<{
         >
           <title>{`${b.time} · breastfeed ${b.durationMin} min`}</title>
         </circle>
-      ))}
+        );
+      })}
+      {unmeasured.map((u, i) => {
+        const mark = feedMark(x(u.min), x(Math.min(MINUTES_PER_DAY, u.min + u.durationMin)), dots.size(0.5));
+        const tip = `${u.time} · feed, ${u.durationMin} min, amount not logged`;
+        return mark.kind === 'pill' ? (
+          <rect
+            key={`un-${u.sortKey}`}
+            x={mark.x} y={34 - mark.height / 2} width={mark.width} height={mark.height} rx={mark.height / 2}
+            strokeWidth="2"
+            className="fill-white dark:fill-stone-900 stroke-emerald-500"
+          >
+            <title>{tip}</title>
+          </rect>
+        ) : (
+          <circle
+            key={`un-${u.sortKey}`}
+            cx={mark.cx} cy="34" r={dots.radius(0.5, feeds.length + breastfeeds.length + i)}
+            strokeWidth="2"
+            className="fill-white dark:fill-stone-900 stroke-emerald-500"
+          >
+            <title>{tip}</title>
+          </circle>
+        );
+      })}
       {nextMin !== null && (
         <circle cx={x(nextMin)} cy="34" r={dots.maxR + 1.5} fill="none" strokeWidth="1.5" strokeDasharray="3 3" className="stroke-emerald-500" />
       )}
@@ -472,7 +531,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
               aria-label="Open Routine tab"
               className="text-left cursor-pointer rounded-2xl -m-1 p-1 flex flex-col gap-2.5 hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors"
             >
-              {bucket.feedEntries.length > 0 || bucket.breastfeedEntries.length > 0 || nowMin !== null ? (
+              {bucket.feedEntries.length > 0 || bucket.breastfeedEntries.length > 0 || (bucket.unmeasuredFeedEntries?.length ?? 0) > 0 || nowMin !== null ? (
                 <>
                   <FeedStrip bucket={bucket} nowMin={nowMin} nextMin={nextMin} nextTime={p.nextFeed?.recommendedTime ?? null} />
                   <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-stone-500 dark:text-stone-400">
@@ -480,6 +539,12 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                     <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-500" />Mostly formula</span>
                     {bucket.breastfeedEntries.length > 0 && (
                       <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full border-2 border-rose-500" />Breastfeed</span>
+                    )}
+                    {(bucket.unmeasuredFeedEntries?.length ?? 0) > 0 && (
+                      <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full border-2 border-emerald-500" />Amount not logged</span>
+                    )}
+                    {bucket.feedEntries.some((f) => (f.durationMin ?? 0) > 0) && (
+                      <span className="flex items-center gap-1.5"><span className="w-4 h-1.5 rounded-full bg-emerald-500" />Longer = feed took longer</span>
                     )}
                     {nextMin !== null && (
                       <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full border border-dashed border-emerald-500" />Next (expected)</span>
