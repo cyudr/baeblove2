@@ -2,6 +2,7 @@ import { OlderHistoryNote } from '../../common/OlderHistoryNote';
 import { deleteWithUndo, useIsPendingDelete } from '../../../lib/undoStore';
 import React, { useMemo, useState } from 'react';
 import { DraftRecords } from './DraftRecords';
+import { RecordsFoldHeader } from '../../common/RecordsFoldHeader';
 import { ChevronDown, Droplets, Pencil, Pill, Sparkles, Trash2 } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
@@ -140,6 +141,8 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
   const [chosenFeedPart, setFeedPart] = useState<FeedPart>('both');
   const feedPart: FeedPart = feedParts.milk && feedParts.meal ? chosenFeedPart : feedParts.meal ? 'meal' : 'milk';
   const [expanded, setExpanded] = useState(false);
+  // The card opens folded (owner's rule for long cards); the title row toggles it.
+  const [open, setOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [pendingEdit, setPendingEdit] = useState<RoutineEditTarget | null>(null);
   const foldedLimit = APP_CONFIG.ui.foldedLogPreviewCount;
@@ -313,6 +316,9 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     const t = feed.kind === 'routine' ? normalizeRoutineTimeHHMM(feed.row.time) : hhmm(feed.row.time);
     return t ? `With the ${t} ${feed.kind === 'meal' ? 'meal' : 'feed'}` : 'With a feed';
   };
+  const todayCount = listed.filter((it) => it.date === today).length;
+  const foldedSummary =
+    todayCount > 0 ? `${todayCount} ${todayCount === 1 ? 'record' : 'records'} today` : listed.length > 0 ? 'Nothing logged today' : 'Nothing logged yet';
   const visible = expanded ? shown : shown.slice(0, foldedLimit);
   const canExpand = shown.length > foldedLimit;
 
@@ -524,14 +530,14 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-      <div className="px-4 pt-4 pb-3 flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Records</h3>
-          {loggers.length > 1 && (
-            <CaregiverFilter loggers={loggers} value={loggerFilter} onChange={onLoggerFilterChange} label="Filter records by caregiver" />
-          )}
-        </div>
+    <div data-fold-card={open ? 'open' : 'folded'} className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+      <RecordsFoldHeader open={open} onToggle={() => setOpen((v) => !v)} summary={foldedSummary}>
+        {loggers.length > 1 && (
+          <CaregiverFilter loggers={loggers} value={loggerFilter} onChange={onLoggerFilterChange} label="Filter records by caregiver" />
+        )}
+      </RecordsFoldHeader>
+      {open && (
+      <div className="px-4 pb-3 flex flex-col gap-3">
         <KindToggle
           label="Show records of"
           className="flex-wrap"
@@ -555,10 +561,11 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
           />
         )}
       </div>
+      )}
 
       <DraftRecords profileId={activeProfile?.id} />
 
-      {shown.length === 0 ? (
+      {open && (shown.length === 0 ? (
         <div className="px-6 pb-8 pt-4 text-center text-xs text-stone-500 dark:text-stone-400">{emptyText}</div>
       ) : (
         <div className="border-t border-stone-100 dark:border-stone-800">
@@ -658,9 +665,9 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
             );
           })}
         </div>
-      )}
+      ))}
 
-      {canExpand && (
+      {open && canExpand && (
         <button
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
@@ -672,7 +679,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
         </button>
       )}
 
-      <OlderHistoryNote className="mx-4 mb-4" />
+      {open && <OlderHistoryNote className="mx-4 mb-4" />}
       <EditAuthModal
         isOpen={Boolean(pendingEdit)}
         title={pendingEdit?.kind === 'sleep' ? 'Confirm Edit Sleep' : pendingEdit?.kind === 'activity' ? 'Confirm Edit Activity' : pendingEdit?.kind === 'medicine' ? 'Confirm Edit Dose' : 'Confirm Edit Meal'}

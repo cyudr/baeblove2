@@ -96,6 +96,7 @@ import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
 import { isNextDueStale, nothingSinceLabel } from '../../utils/nextDue';
 import type { DraftEnd } from '../../lib/timerDrafts';
 import { DraftRecords, NURSING_DRAFT_FORMS } from './routine/DraftRecords';
+import { RecordsFoldHeader } from '../common/RecordsFoldHeader';
 import { formatMl, parseMl, roundMl } from '../../utils/mlAmount';
 
 /** Short chime + vibration for power pump step changes (silent if the browser blocks audio). */
@@ -1907,6 +1908,8 @@ export const BreastfeedingView: React.FC = () => {
   // History list (Growth-tab style): caregiver filter on top of the type filter, newest first
   const [historyLoggerFilter, setHistoryLoggerFilter] = useState<string[]>([]);
   const [isSessionTableExpanded, setIsSessionTableExpanded] = useState<boolean>(false);
+  // The Records card opens folded; its title row toggles it.
+  const [isRecordsOpen, setIsRecordsOpen] = useState<boolean>(false);
   const loggerFilteredSessions = useMemo(
     () =>
       historyLoggerFilter.length === 0
@@ -3888,6 +3891,7 @@ export const BreastfeedingView: React.FC = () => {
           stash: stashEvents.length,
         };
         const total = nursingRecords.length;
+        const recordsToday = nursingRecords.filter((r) => r.date === getCurrentDateStr()).length;
         const canExpand = total > foldedLogLimit;
         // Several kinds can be picked; kept in the toggle's order. Empty shows all.
         const pickFilter = (next: SessionFilterMode[]) => {
@@ -3895,10 +3899,18 @@ export const BreastfeedingView: React.FC = () => {
           setIsSessionTableExpanded(false);
         };
         return (
-          <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-            <div className="px-4 pt-4 pb-3 flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Records</h3>
+          <div data-fold-card={isRecordsOpen ? 'open' : 'folded'} className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+            <RecordsFoldHeader
+              open={isRecordsOpen}
+              onToggle={() => setIsRecordsOpen((v) => !v)}
+              summary={
+                recordsToday > 0
+                  ? `${recordsToday} ${recordsToday === 1 ? 'record' : 'records'} today`
+                  : total > 0
+                    ? 'Nothing logged today'
+                    : 'Nothing logged yet'
+              }
+            >
                 {availableLoggers.length > 1 && (
                   <CaregiverFilter
                     loggers={availableLoggers}
@@ -3910,7 +3922,9 @@ export const BreastfeedingView: React.FC = () => {
                     label="Filter sessions by caregiver"
                   />
                 )}
-              </div>
+            </RecordsFoldHeader>
+            {isRecordsOpen && (
+            <div className="px-4 pb-3 flex flex-col gap-3">
               <KindToggle
                 label="Show records of"
                 className="flex-wrap"
@@ -3927,10 +3941,11 @@ export const BreastfeedingView: React.FC = () => {
                 all={{ selected: sessionFilter.length === 0, onSelect: () => pickFilter([]), count: counts.latch + counts.expression + stashEvents.filter((e) => !(e.kind === 'stored' && e.item.sourceSessionId)).length }}
               />
             </div>
+            )}
 
             <DraftRecords profileId={activeProfile?.id} forms={NURSING_DRAFT_FORMS} family />
 
-            {total === 0 ? (
+            {isRecordsOpen && (total === 0 ? (
               <div className="px-6 pb-8 pt-4 text-center text-xs text-stone-500 dark:text-stone-400">
                 {sessionFilter.length > 1
                   ? 'Nothing of these kinds logged yet.'
@@ -4114,9 +4129,9 @@ export const BreastfeedingView: React.FC = () => {
                   );
                 })}
               </ul>
-            )}
+            ))}
 
-            {canExpand && (
+            {isRecordsOpen && canExpand && (
               <button
                 type="button"
                 onClick={() => setIsSessionTableExpanded((prev) => !prev)}
@@ -4129,7 +4144,7 @@ export const BreastfeedingView: React.FC = () => {
                 />
               </button>
             )}
-            <OlderHistoryNote className="m-3" />
+            {isRecordsOpen && <OlderHistoryNote className="m-3" />}
           </div>
         );
       })()}
