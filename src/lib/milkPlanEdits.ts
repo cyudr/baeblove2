@@ -1,10 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import { APP_CONFIG } from '../appConfig';
 import type { MilkPlanEdit } from '../utils/milkPlan';
+import { sharedSlotChanged } from './sharedState';
 
 /**
  * Hand changes to the planned feeds on the Milk intake bar (today's remaining feeds and the
- * next-day forecast), per profile and day. Kept in localStorage on this device only.
+ * next-day forecast), per profile and day. Kept in localStorage (works offline) and shared with
+ * the family's other devices through `active_timers` (timer_type 'milk_plan', one row per
+ * profile, `state` = the days' changes), see hooks/useSharedStateSync.ts.
  */
 type Stored = Record<string, Record<string, MilkPlanEdit[]>>;
 
@@ -33,6 +36,42 @@ function readAll(): Stored {
     cache = {};
   }
   return cache;
+}
+
+/** Shared-state slot id of a profile's plan changes. */
+export function milkPlanSlotId(profileId: string): string {
+  return `milk-plan:${profileId}`;
+}
+
+type DayEdits = Record<string, MilkPlanEdit[]>;
+
+/** A profile's changes as shared with other devices; null when there are none. */
+export function readProfilePlan(profileId: string): DayEdits | null {
+  const days = readAll()[profileId];
+  return days && Object.keys(days).length > 0 ? days : null;
+}
+
+/** Checks a plan that came from the database. */
+export function parseProfilePlan(raw: unknown): DayEdits | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const days: DayEdits = {};
+  for (const [d, list] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !Array.isArray(list)) continue;
+    const edits = list
+      .map((e) => (e && typeof e === 'object' ? (e as Record<string, unknown>) : null))
+      .filter((e): e is Record<string, unknown> => e !== null && typeof e.time === 'string' && Number.isFinite(Number(e.ml)))
+      .map((e) => ({ time: String(e.time).slice(0, 5), ml: Number(e.ml) }));
+    if (edits.length > 0) days[d] = edits;
+  }
+  return Object.keys(days).length > 0 ? days : null;
+}
+
+/** Takes over a profile's plan from another device (does not send it back). */
+export function adoptRemotePlan(profileId: string, value: DayEdits | null) {
+  const next: Stored = { ...readAll() };
+  if (value) next[profileId] = value;
+  else delete next[profileId];
+  writeAll(next);
 }
 
 function writeAll(next: Stored) {
@@ -65,6 +104,7 @@ function setDayEdits(profileId: string, dateYmd: string, edits: MilkPlanEdit[]) 
   if (Object.keys(days).length > 0) next[profileId] = days;
   else delete next[profileId];
   writeAll(next);
+  sharedSlotChanged(milkPlanSlotId(profileId));
 }
 
 /**

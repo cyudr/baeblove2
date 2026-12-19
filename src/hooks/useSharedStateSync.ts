@@ -13,6 +13,7 @@ import {
 } from '../lib/activityTimerStore';
 import { adoptRemoteFeedTimer, feedSlotId, parseFeedTimer, readFeedTimer, type FeedTimerState } from '../lib/feedTimerStore';
 import { startTimerDraftSync } from '../lib/timerDrafts';
+import { adoptRemotePlan, milkPlanSlotId, parseProfilePlan, readProfilePlan } from '../lib/milkPlanEdits';
 import {
   adoptRemoteNursingPart,
   getNursingTimerPart,
@@ -111,6 +112,23 @@ export function useSharedStateSync(activeProfile: ChildProfile | undefined): voi
       write: (value) => adoptRemoteFeedTimer(profileId, value),
       toRow: (value) => ({ started_at: new Date(value.firstStartMs).toISOString(), state: value }),
       fromRow: (row) => parseFeedTimer(row.state),
+      pushUntracked: true,
+    });
+  }, [profileId]);
+
+  // Planned feeds changed by hand on the Milk intake bar, per profile (owner, Dec 19 2026: keep them in the database).
+  useEffect(() => {
+    if (!profileId) return;
+    return registerSharedSlot<ReturnType<typeof readProfilePlan> & object>({
+      id: milkPlanSlotId(profileId),
+      table: tables.activeTimers,
+      profileId: getProfileNumericId(profileId),
+      timerType: 'milk_plan',
+      read: () => readProfilePlan(profileId),
+      write: (value) => adoptRemotePlan(profileId, value),
+      toRow: (value) => ({ state: value }),
+      fromRow: (row) => parseProfilePlan(row.state),
+      // Changes made before sharing existed are sent once.
       pushUntracked: true,
     });
   }, [profileId]);
