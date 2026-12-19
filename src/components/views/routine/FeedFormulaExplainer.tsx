@@ -42,10 +42,12 @@ export const FeedFormulaExplainer: React.FC<{
       <Section title="1. Daily target">
         <p>
           Your baby's weight × the mL per kg from Settings gives a daily range. The target sits inside it at the
-          percentage you chose. It never goes above {f.maxDailyMilkMl} mL a day. From{' '}
+          percentage you chose. The range never goes above {f.maxDailyMilkMl} mL a day: when the weight would pass it,
+          the whole range is scaled down together, so the minimum stays below the target and the maximum. From{' '}
           {f.ageBands.toddlerFromMonths} months, milk sits beside meals, so the target becomes{' '}
           {f.ageBands.toddlerDailyMinMl}–{f.ageBands.toddlerDailyMaxMl} mL unless you changed the mL per kg.
         </p>
+        <Row label="Daily range" value={insights.targetMinMl !== null && insights.targetMaxMl !== null ? `${insights.targetMinMl}–${insights.targetMaxMl} mL` : '—'} />
         <Row label="Daily target" value={mlText(insights.estimatedTargetMl)} />
         <Row label="Feeds a day (your setting, always used as set)" value={insights.feedsPerDay} />
         <Row

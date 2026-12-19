@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { computeDailyMilkRange } from '../../utils/milkTargets';
 import { useApp } from '../../context/AppContext';
 import {
   FORMULA_CATALOG,
@@ -305,26 +306,20 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
   const babySandboxAgeDays = parsedBabyAge * DAYS_PER_MONTH;
   const isSandboxMilkTargetEligible = babySandboxAgeDays >= MIN_MILK_TARGET_AGE_DAYS;
 
-  const milkMinMl =
-    isBaby &&
-    isSandboxMilkTargetEligible &&
-    Number.isFinite(parsedBabyWeight) &&
-    parsedBabyWeight > 0
-      ? Math.round(parsedBabyWeight * activeMilkFormulaConfig.minMlPerKg)
+  // Same rules as the Routine tab (daily cap, toddler range): src/utils/milkTargets.ts.
+  const sandboxMilkRange =
+    isBaby && isSandboxMilkTargetEligible
+      ? computeDailyMilkRange({
+          weightKg: parsedBabyWeight,
+          ageDays: Number.isFinite(babySandboxAgeDays) ? babySandboxAgeDays : null,
+          minRateMlPerKg: activeMilkFormulaConfig.minMlPerKg,
+          maxRateMlPerKg: activeMilkFormulaConfig.maxMlPerKg,
+          targetPct: activeMilkFormulaConfig.targetRangePct,
+        })
       : null;
-  const milkMaxMl =
-    isBaby &&
-    isSandboxMilkTargetEligible &&
-    Number.isFinite(parsedBabyWeight) &&
-    parsedBabyWeight > 0
-      ? Math.round(parsedBabyWeight * activeMilkFormulaConfig.maxMlPerKg)
-      : null;
-  const milkTargetMl =
-    milkMinMl !== null && milkMaxMl !== null
-      ? Math.round(
-          milkMinMl + (milkMaxMl - milkMinMl) * (activeMilkFormulaConfig.targetRangePct / 100)
-        )
-      : null;
+  const milkMinMl = sandboxMilkRange ? sandboxMilkRange.minMl : null;
+  const milkMaxMl = sandboxMilkRange ? sandboxMilkRange.maxMl : null;
+  const milkTargetMl = sandboxMilkRange ? sandboxMilkRange.targetMl : null;
   const milkPerFeedMl =
     milkTargetMl !== null
       ? Math.round(milkTargetMl / activeMilkFormulaConfig.feedsPerDay)
