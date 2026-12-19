@@ -1,5 +1,5 @@
 import { SUB_TAB_TRACK, subTabButton } from '../common/subTabStyles';
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FeedPartSwitch } from '../common/FeedPartSwitch';
 import { RangeToggle, RhythmDatePicker, RhythmRangeContext, useRhythmDate, useRhythmZoom, zoomedInView } from '../views/routine/RhythmViews';
 import { stripDays, useLiveWidth, usePinchZoom, useTrendStrip } from '../../hooks/useTrendStrip';
@@ -30,6 +30,7 @@ import {
   isMilkTargetEligibleOnDate,
   isStoolWarning,
   type BoxPlotStats,
+  type DailyFeedEntry,
   type DailyRoutineBucket,
   type DailyRoutineIntervalBucket,
   type DailySpanOption,
@@ -45,6 +46,9 @@ import {
 import { formatChartDay, formatDateWords } from '../../utils/formatDate';
 import { computeMilkForecast, planForecastFeeds } from '../../utils/milkForecast';
 import { MilkForecastPanel } from './MilkForecastPanel';
+import { useMilkPlanEdits } from '../../lib/milkPlanEdits';
+import { LoggedFeedPicker, PlannedFeedModal } from './MilkBarEditModals';
+import { applyMilkPlanEdits, planTimeMs, type MilkPlanEdit } from '../../utils/milkPlan';
 import { ChartTipFrame } from './ChartTip';
 import { DATA_KINDS } from '../../lib/dataKinds';
 import { loggedByText } from '../../utils/caregiver';
@@ -3434,7 +3438,32 @@ interface MilkDayPanelProps {
   part: 'top' | 'bar';
   /** Bars join into one strip across the days; only the oldest day's bar rounds its left end. */
   roundLeft?: boolean;
+  /** Hand changes to this day's planned feeds (today and the forecast day only). */
+  planEdits?: MilkPlanEdit[];
+  /** Tap a logged slice of the bar: edit that feed. */
+  onPickLoggedFeed?: (entry: DailyFeedEntry) => void;
+  /** Tap a planned slice of the bar: change that planned feed. */
+  onPickPlannedFeed?: (pick: PlannedFeedPick) => void;
 }
+
+/** A planned feed tapped on the Milk intake bar. */
+export interface PlannedFeedPick {
+  date: string;
+  time: string;
+  volumeMl: number;
+  edited: boolean;
+  /** Planned feeds must come after this time (HH:MM) on the day; null = any time. */
+  afterTime: string | null;
+  /** True on the next-day forecast. */
+  forecast: boolean;
+}
+
+type ProjectedBarPlan = {
+  projectedEndMl: number;
+  boundariesMl: number[];
+  projectedFeedCount: number;
+  segments: Array<ProjectedFeedSegment & { atMs: number | null; edited: boolean }>;
+};
 
 /** One day of the Milk intake card. The card lays these side by side in a sideways scroller. */
 const MilkDayPanel = React.memo(function MilkDayPanel({
@@ -3451,6 +3480,9 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
   feedsLeftToday,
   part,
   roundLeft = false,
+  planEdits,
+  onPickLoggedFeed,
+  onPickPlannedFeed,
 }: MilkDayPanelProps) {
   // Per-day Milk Intake bucket & weight-resolved target calculations for activeMilkDate
   const milkBucket = useMemo<DailyRoutineBucket>(() => {
@@ -3585,28 +3617,8 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
       ? Math.min(200, Math.round((totalMl / targetMl) * 100))
       : null;
   const gapMl = targetMl !== null && targetMl > 0 ? targetMl - totalMl : null;
-  const progressScaleMax =
-    targetMl !== null && targetMl > 0 ? Math.max(targetMl, totalMl) : Math.max(1, totalMl);
-  const ebmBarPct =
-    targetMl !== null && targetMl > 0
-      ? Math.min(100, (ebmMl / progressScaleMax) * 100)
-      : milkEbmSharePct;
-  const formulaBarPct =
-    targetMl !== null && targetMl > 0
-      ? Math.min(Math.max(0, 100 - ebmBarPct), (formulaMl / progressScaleMax) * 100)
-      : milkFormulaSharePct;
-  const targetMarkerPct =
-    targetMl !== null && targetMl > 0 && totalMl > targetMl
-      ? Math.round((targetMl / progressScaleMax) * 100)
-      : null;
-
-  const loggedBarBoundariesMl = useMemo(
-    () => computeLoggedFeedBoundariesMl(milkBucket.feedEntries, totalMl),
-    [milkBucket.feedEntries, totalMl]
-  );
-
   const showProjectedForMilkDay = activeMilkDate === todayStr;
-  const projectedBarPlan = useMemo(
+  const autoProjectedPlan = useMemo(
     () =>
       showProjectedForMilkDay
         ? computeProjectedFeedPlan(
@@ -3620,6 +3632,87 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
     [showProjectedForMilkDay, totalMl, targetMl, milkTargets.recommendedFeedMl, milkTargets.perFeedMaxMl, feedsLeftToday]
   );
 
+  // Last feed logged on this day (local ms): planned feeds changed by hand count only after it.
+  const lastLoggedFeedMs = useMemo(() => {
+    let last: number | null = null;
+    const times = [
+      ...(milkBucket.feedEntries ?? []).map((e) => e.time),
+      ...(milkBucket.breastfeedEntries ?? []).map((e) => e.time),
+    ];
+    for (const t of times) {
+      const ms = t ? planTimeMs(activeMilkDate, t) : null;
+      if (ms !== null && (last === null || ms > last)) last = ms;
+    }
+    return last;
+  }, [milkBucket.feedEntries, milkBucket.breastfeedEntries, activeMilkDate]);
+  const earliestPlanMs =
+    lastLoggedFeedMs !== null ? lastLoggedFeedMs + FEED_SESSION_MERGE_GAP_MIN * 60_000 : null;
+  // Hand changes still ahead (a change near a feed logged since is taken as that feed).
+  const activePlanEdits = useMemo(
+    () =>
+      showProjectedForMilkDay
+        ? (planEdits ?? []).filter((e) => {
+            const ms = planTimeMs(activeMilkDate, e.time);
+            return ms !== null && (earliestPlanMs === null || ms > earliestPlanMs);
+          })
+        : [],
+    [showProjectedForMilkDay, planEdits, activeMilkDate, earliestPlanMs]
+  );
+
+  // Today's remaining feeds: the suggested ones with the hand changes (tap a projected slice).
+  const projectedBarPlan = useMemo((): ProjectedBarPlan => {
+    const firstMs = resolvedNextFeed?.recommendedTimestampMs ?? null;
+    if (!showProjectedForMilkDay || !resolvedNextFeed || firstMs === null) {
+      return { ...autoProjectedPlan, segments: autoProjectedPlan.segments.map((seg) => ({ ...seg, atMs: null, edited: false })) };
+    }
+    const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, resolvedNextFeed.subsequentIntervalMin) * 60_000;
+    const suggested = autoProjectedPlan.segments.map((seg, idx) => ({ atMs: firstMs + idx * stepMs, volumeMl: seg.volumeMl }));
+    const planned = applyMilkPlanEdits(
+      suggested,
+      activePlanEdits,
+      activeMilkDate,
+      Math.max(0, autoProjectedPlan.projectedEndMl - totalMl),
+      {
+        replaceWithinMin: APP_CONFIG.feeding.milkPlanEdits.replaceWithinMin,
+        maxPerFeedMl: milkTargets.perFeedMaxMl,
+      }
+    );
+    const segments: ProjectedBarPlan['segments'] = [];
+    const boundariesMl: number[] = [];
+    let cursor = Math.max(0, totalMl);
+    planned.forEach((slot, idx) => {
+      const startMl = cursor;
+      cursor += slot.volumeMl;
+      if (idx < planned.length - 1) boundariesMl.push(cursor);
+      segments.push({ startMl, endMl: cursor, volumeMl: slot.volumeMl, atMs: slot.atMs, edited: slot.edited });
+    });
+    return { projectedEndMl: cursor, boundariesMl, projectedFeedCount: segments.length, segments };
+  }, [showProjectedForMilkDay, resolvedNextFeed, autoProjectedPlan, activePlanEdits, activeMilkDate, totalMl, milkTargets.perFeedMaxMl]);
+
+  // Planned feeds changed by hand can go past the target: the bar then makes room for them.
+  const progressScaleMax =
+    targetMl !== null && targetMl > 0
+      ? Math.max(targetMl, totalMl, projectedBarPlan.projectedEndMl)
+      : Math.max(1, totalMl);
+  const ebmBarPct =
+    targetMl !== null && targetMl > 0
+      ? Math.min(100, (ebmMl / progressScaleMax) * 100)
+      : milkEbmSharePct;
+  const formulaBarPct =
+    targetMl !== null && targetMl > 0
+      ? Math.min(Math.max(0, 100 - ebmBarPct), (formulaMl / progressScaleMax) * 100)
+      : milkFormulaSharePct;
+  const targetMarkerPct =
+    targetMl !== null && targetMl > 0 && progressScaleMax > targetMl
+      ? Math.round((targetMl / progressScaleMax) * 100)
+      : null;
+
+  const loggedBarBoundariesMl = useMemo(
+    () => computeLoggedFeedBoundariesMl(milkBucket.feedEntries, totalMl),
+    [milkBucket.feedEntries, totalMl]
+  );
+
+
   const barFeedTimeMarkers = useMemo(() => {
     interface BarTimeMarker {
       id: string;
@@ -3629,6 +3722,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
       anchorPct: number;
       row: 'top' | 'bottom';
       isDue: boolean;
+      edited?: boolean;
     }
 
     const raw: Array<Omit<BarTimeMarker, 'row'>> = [];
@@ -3665,14 +3759,14 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
       resolvedNextFeed !== null;
 
     if (canShowProjectedTimes && resolvedNextFeed) {
-      const firstMs = resolvedNextFeed.recommendedTimestampMs;
-      const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, resolvedNextFeed.subsequentIntervalMin) * 60_000;
-
       projectedBarPlan.segments.forEach((seg, idx) => {
-        const tsMs = idx === 0 ? firstMs : firstMs + idx * stepMs;
-        const d = new Date(tsMs);
+        if (seg.atMs === null) return;
+        const d = new Date(seg.atMs);
         const dateYmd = formatLocalYMD(d);
-        const hhmm = idx === 0 ? resolvedNextFeed.recommendedTime : formatLocalHHMM(d);
+        const hhmm =
+          !seg.edited && seg.atMs === resolvedNextFeed.recommendedTimestampMs
+            ? resolvedNextFeed.recommendedTime
+            : formatLocalHHMM(d);
         const crossesNextDay = dateYmd > activeMilkDate;
         const anchorPct = Math.max(
           1,
@@ -3682,9 +3776,10 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
           id: `proj-${idx}-${hhmm}`,
           kind: 'projected',
           timeLabel: hhmm,
-          tooltip: `Projected feed #${idx + 1} · ${crossesNextDay ? `${formatDateWords(dateYmd)} ` : ''}${hhmm} (~${seg.volumeMl} mL)`,
+          tooltip: `${seg.edited ? 'Planned' : 'Projected'} feed #${idx + 1} · ${crossesNextDay ? `${formatDateWords(dateYmd)} ` : ''}${hhmm} (~${seg.volumeMl} mL)`,
           anchorPct,
-          isDue: idx === 0 && resolvedNextFeed.isDue,
+          isDue: !seg.edited && seg.atMs === resolvedNextFeed.recommendedTimestampMs && resolvedNextFeed.isDue,
+          edited: seg.edited,
         });
       });
     }
@@ -3730,6 +3825,8 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
     const segs: Array<{
       id: string;
       kind: 'actual' | 'projected';
+      /** Index in feedEntries (actual) or projectedBarPlan.segments (projected). */
+      index: number;
       volumeMl: number;
       leftPct: number;
       widthPct: number;
@@ -3748,6 +3845,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
       segs.push({
         id: `vol-actual-${idx}`,
         kind: 'actual',
+        index: idx,
         volumeMl: Math.round(vol),
         leftPct,
         widthPct,
@@ -3761,6 +3859,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
       segs.push({
         id: `vol-proj-${idx}`,
         kind: 'projected',
+        index: idx,
         volumeMl: Math.round(seg.volumeMl),
         leftPct,
         widthPct,
@@ -3820,13 +3919,49 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
     [milkForecast, resolvedNextFeed]
   );
 
+  // The forecast day's feeds with the hand changes (tap a forecast slice); totals follow them.
+  const plannedForecast = useMemo(() => {
+    if (!milkForecast || !planEdits || planEdits.length === 0 || !isForecastDay) {
+      return { forecast: milkForecast, feeds: forecastPlan.feeds };
+    }
+    const suggested = forecastPlan.feeds
+      .map((f) => ({ atMs: planTimeMs(activeMilkDate, f.time), volumeMl: f.volumeMl }))
+      .filter((f): f is { atMs: number; volumeMl: number } => f.atMs !== null);
+    const planned = applyMilkPlanEdits(suggested, planEdits, activeMilkDate, milkForecast.totalMl, {
+      replaceWithinMin: APP_CONFIG.feeding.milkPlanEdits.replaceWithinMin,
+      maxPerFeedMl: routineInsights.perFeedMaxMl,
+      roundTo: 5,
+    });
+    const feeds = planned.map((p) => ({ time: formatLocalHHMM(new Date(p.atMs)), volumeMl: p.volumeMl, edited: p.edited }));
+    const totalMl = Math.round(feeds.reduce((sum, f) => sum + f.volumeMl, 0));
+    const ebmShare = milkForecast.totalMl > 0 ? milkForecast.ebmMl / milkForecast.totalMl : 0;
+    const ebmMl = Math.round(totalMl * ebmShare);
+    return {
+      forecast: { ...milkForecast, totalMl, ebmMl, formulaMl: Math.max(0, totalMl - ebmMl), feedCount: feeds.length },
+      feeds,
+    };
+  }, [milkForecast, planEdits, isForecastDay, forecastPlan.feeds, activeMilkDate, routineInsights.perFeedMaxMl]);
+
   if (part === 'bar' && isForecastDay) {
     return (
       <MilkForecastPanel
         part="bar"
-        forecast={milkForecast}
-        feeds={forecastPlan.feeds}
-        feedCount={forecastPlan.feedCount}
+        forecast={plannedForecast.forecast}
+        feeds={plannedForecast.feeds}
+        feedCount={plannedForecast.feeds.length || forecastPlan.feedCount}
+        onPickFeed={
+          onPickPlannedFeed && plannedForecast.forecast
+            ? (f) =>
+                onPickPlannedFeed({
+                  date: activeMilkDate,
+                  time: f.time,
+                  volumeMl: f.volumeMl,
+                  edited: Boolean(f.edited),
+                  afterTime: null,
+                  forecast: true,
+                })
+            : undefined
+        }
         perFeedMl={forecastPlan.perFeedMl}
         targetMl={milkTargets.estimatedTargetMl}
         targetMinMl={milkTargets.targetMinMl}
@@ -3842,9 +3977,9 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
         {isForecastDay ? (
           <MilkForecastPanel
             part="top"
-            forecast={milkForecast}
-            feeds={forecastPlan.feeds}
-            feedCount={forecastPlan.feedCount}
+            forecast={plannedForecast.forecast}
+            feeds={plannedForecast.feeds}
+            feedCount={plannedForecast.feeds.length || forecastPlan.feedCount}
             perFeedMl={forecastPlan.perFeedMl}
             targetMl={milkTargets.estimatedTargetMl}
             targetMinMl={milkTargets.targetMinMl}
@@ -3956,6 +4091,50 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
         </div>
 
         {/* Horizontal Intake Bar with Alternating Up/Down Actual & Projected Feed Time Labels */}
+        <div className="relative">
+        {/* Tap a slice (or its time) to edit that logged feed or change that planned feed */}
+        {part === 'bar' &&
+          barVolumeSegments.map((seg) => {
+            if (seg.widthPct <= 0) return null;
+            if (seg.kind === 'actual') {
+              const entry = (milkBucket.feedEntries ?? [])[seg.index];
+              if (!entry || !onPickLoggedFeed || !(entry.recordIds ?? []).some((id) => id > 0)) return null;
+              return (
+                <button
+                  key={`tap-${seg.id}`}
+                  type="button"
+                  onClick={() => onPickLoggedFeed(entry)}
+                  aria-label={`Edit the feed logged at ${entry.time.slice(0, 5)}, ${entry.totalMl} mL`}
+                  title={`Feed ${entry.time.slice(0, 5)} (${entry.totalMl} mL). Tap to edit.`}
+                  style={{ left: `${seg.leftPct}%`, width: `${seg.widthPct}%` }}
+                  className="absolute inset-y-0 z-30 cursor-pointer touch-manipulation rounded-md hover:bg-stone-900/5 dark:hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-emerald-500"
+                />
+              );
+            }
+            const planned = projectedBarPlan.segments[seg.index];
+            if (!planned || planned.atMs === null || !onPickPlannedFeed) return null;
+            const hhmm = formatLocalHHMM(new Date(planned.atMs));
+            return (
+              <button
+                key={`tap-${seg.id}`}
+                type="button"
+                onClick={() =>
+                  onPickPlannedFeed({
+                    date: activeMilkDate,
+                    time: hhmm,
+                    volumeMl: planned.volumeMl,
+                    edited: planned.edited,
+                    afterTime: earliestPlanMs !== null ? formatLocalHHMM(new Date(earliestPlanMs)) : null,
+                    forecast: false,
+                  })
+                }
+                aria-label={`Change the planned feed at ${hhmm}, ${planned.volumeMl} mL`}
+                title={`${planned.edited ? 'Planned' : 'Projected'} feed ${hhmm} (${planned.volumeMl} mL). Tap to change.`}
+                style={{ left: `${seg.leftPct}%`, width: `${seg.widthPct}%` }}
+                className="absolute inset-y-0 z-30 cursor-pointer touch-manipulation rounded-md hover:bg-sky-500/10 focus-visible:outline-2 focus-visible:outline-sky-500"
+              />
+            );
+          })}
         <div className="space-y-0.5">
           {/* Always kept in the strip so every day's bar sits at the same height and they join */}
           {(topBarMarkers.length > 0 || part === 'bar') && (
@@ -3965,7 +4144,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
                   <span
                     title={m.tooltip}
                     style={{ left: `${m.labelPct}%` }}
-                    className={`absolute bottom-1.5 -translate-x-1/2 text-[0.5625rem] leading-none font-mono tabular-nums whitespace-nowrap ${
+                    className={`absolute bottom-1.5 -translate-x-1/2 text-[0.5625rem] leading-none font-mono tabular-nums whitespace-nowrap ${m.edited ? 'underline decoration-dotted underline-offset-2 ' : ''}${
                       m.kind === 'actual'
                         ? 'font-semibold text-black dark:text-stone-100'
                         : m.isDue
@@ -4096,7 +4275,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
                   <span
                     title={m.tooltip}
                     style={{ left: `${m.labelPct}%` }}
-                    className={`absolute top-1.5 -translate-x-1/2 text-[0.5625rem] leading-none font-mono tabular-nums whitespace-nowrap ${
+                    className={`absolute top-1.5 -translate-x-1/2 text-[0.5625rem] leading-none font-mono tabular-nums whitespace-nowrap ${m.edited ? 'underline decoration-dotted underline-offset-2 ' : ''}${
                       m.kind === 'actual'
                         ? 'font-semibold text-black dark:text-stone-100'
                         : m.isDue
@@ -4110,6 +4289,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
               ))}
             </div>
           )}
+        </div>
         </div>
 
         {/* One line, so every day in the strip has the same height (owner, Dec 18 2026) */}
@@ -4162,6 +4342,8 @@ interface RoutineSummaryAndChartsGridProps {
    * The Routine tab draws the Milk intake card under the sleep timer and Rhythms further down.
    */
   part?: 'all' | 'milk' | 'rhythms';
+  /** Tap a logged slice of the Milk intake bar: open that feed log for editing. */
+  onEditFeedRecord?: (row: RoutineRecord) => void;
 }
 
 export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridProps> = ({
@@ -4179,8 +4361,29 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   medicineSlot,
   feedParts,
   part = 'all',
+  onEditFeedRecord,
 }) => {
   const showMilk = feedParts?.milk ?? true;
+  // Tap the Milk intake bar: logged slices open the feed log, planned slices change the plan.
+  const planEditsByDay = useMilkPlanEdits(profile?.id);
+  const [plannedPick, setPlannedPick] = useState<PlannedFeedPick | null>(null);
+  const [loggedPickRows, setLoggedPickRows] = useState<RoutineRecord[] | null>(null);
+  const recordsRef = useRef(records);
+  recordsRef.current = records;
+  const onEditFeedRef = useRef(onEditFeedRecord);
+  onEditFeedRef.current = onEditFeedRecord;
+  const handlePickLoggedFeed = useCallback((entry: DailyFeedEntry) => {
+    const ids = new Set((entry.recordIds ?? []).filter((id) => id > 0));
+    const rows = recordsRef.current
+      .filter((r) => ids.has(r.id))
+      .sort((a, b) => `${a.date ?? ''} ${a.time ?? ''}`.localeCompare(`${b.date ?? ''} ${b.time ?? ''}`) || a.id - b.id);
+    if (rows.length === 0 || !onEditFeedRef.current) return;
+    if (rows.length === 1) onEditFeedRef.current(rows[0]);
+    else setLoggedPickRows(rows);
+  }, []);
+  const handlePickPlannedFeed = useCallback((pick: PlannedFeedPick) => setPlannedPick(pick), []);
+  const closePlannedPick = useCallback(() => setPlannedPick(null), []);
+  const closeLoggedPick = useCallback(() => setLoggedPickRows(null), []);
   const showMeals = Boolean(mealsSlot) && (feedParts?.meal ?? true);
   const [feedView, setFeedView] = useState<FeedPart>('both');
   const feedShowsMilk = showMilk && (!showMeals || feedView !== 'meal');
@@ -4303,8 +4506,17 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     drag.moved = true;
     strip.scrollLeft = drag.left - dx;
   };
+  const milkDragEndedAt = useRef(0);
   const handleMilkPointerUp = () => {
+    if (milkDrag.current?.moved) milkDragEndedAt.current = Date.now();
     milkDrag.current = null;
+  };
+  // A mouse drag through the strip ends with a click: it must not open a feed.
+  const handleMilkClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (Date.now() - milkDragEndedAt.current < 300) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
   };
 
   // Tallest the totals block has been at this width: kept as its minimum height (owner, Dec 18 2026).
@@ -4519,6 +4731,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             <div ref={milkTopInnerRef}>
               <MilkDayPanel
                 part="top"
+                planEdits={planEditsByDay[visibleMilkDate]}
                 activeMilkDate={visibleMilkDate}
                 focusDate={focusDate}
                 todayStr={todayStr}
@@ -4575,8 +4788,9 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             onPointerMove={handleMilkPointerMove}
             onPointerUp={handleMilkPointerUp}
             onPointerCancel={handleMilkPointerUp}
+            onClickCapture={handleMilkClickCapture}
             role="group"
-            aria-label="Milk intake by day. Scroll sideways for other days."
+            aria-label="Milk intake by day. Scroll sideways for other days. Tap a feed to edit it."
             className="relative flex overflow-x-auto overscroll-x-contain scrollbar-none px-5 select-none"
           >
             {milkDates.map((d, i) => (
@@ -4596,6 +4810,9 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                   <MilkDayPanel
                     part="bar"
                     roundLeft={i === 0}
+                    planEdits={planEditsByDay[d]}
+                    onPickLoggedFeed={onEditFeedRecord ? handlePickLoggedFeed : undefined}
+                    onPickPlannedFeed={profile?.id ? handlePickPlannedFeed : undefined}
                     activeMilkDate={d}
                     focusDate={focusDate}
                     todayStr={todayStr}
@@ -4617,6 +4834,26 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
         </div>
         </div>
       </div>
+      )}
+
+      {plannedPick && profile?.id && (
+        <PlannedFeedModal
+          pick={plannedPick}
+          profileId={profile.id}
+          dayHasEdits={(planEditsByDay[plannedPick.date] ?? []).length > 0}
+          recommendedFeedMl={routineInsights.recommendedFeedMl}
+          onClose={closePlannedPick}
+        />
+      )}
+      {loggedPickRows && (
+        <LoggedFeedPicker
+          rows={loggedPickRows}
+          onClose={closeLoggedPick}
+          onPick={(row) => {
+            setLoggedPickRows(null);
+            onEditFeedRef.current?.(row);
+          }}
+        />
       )}
 
       {/* Rhythms: one card, one control row, Milk / Diapers / Gaps tabs */}

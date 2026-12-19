@@ -33,6 +33,8 @@ export interface MilkForecast {
 export interface ForecastFeed {
   time: string;
   volumeMl: number;
+  /** Set by hand on the Milk intake bar (see utils/milkPlan.ts). */
+  edited?: boolean;
 }
 
 function shiftYmd(ymd: string, deltaDays: number): string {
