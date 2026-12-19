@@ -212,6 +212,24 @@ Add them in **Vercel → Project → Settings → Environment Variables**, for *
 
 Despite the `VITE_` in their names, the Gemini keys are secrets: only the server reads them.
 
+**For developers: which code reads each variable.** "Public" means Vite puts it in the JavaScript
+every visitor downloads; everything else stays on the server.
+
+| Variable | Read by | Exposure | Purpose |
+| :--- | :--- | :--- | :--- |
+| `VITE_SUPABASE_URL` | `src/lib/supabase.ts`, `api/_push.ts` | **Public** (bundled) | Supabase project URL, normalised to its origin. |
+| `VITE_SUPABASE_PUB_KEY` / `VITE_SUPABASE_ANON_KEY` | `src/lib/supabase.ts`, `api/_familySession.ts` | **Public** (bundled) | Publishable/anon key. Reaches no table on its own (`architecture.md` §8.5). |
+| `SUPABASE_SERVICE_ROLE_KEY` | `api/_push.ts` (photos, backups, push, family session) | Server only | Service role key. Without it the site-password path gets no database session. |
+| `baepass_Key` | `vite.config.ts` → `__BAEPASS_KEY__` | **Public** (bundled) | `1` turns on the site password screen. |
+| `bae_Key*` | `api/_siteAuth.ts` | Server only | Site passwords, checked by `/api/login`. `vite.config.ts` keeps them out of the bundle. |
+| `VITE_REQUIRE_SIGN_IN` | `src/` | **Public** (bundled) | `1` shows the email sign-in screen. |
+| `VITE_GEMINI_KEY_FREE`, `VITE_GEMINI_KEY`, `GEMINI_API_KEY` | `api/_geminiKeys.ts` | Server only *(despite the prefix)* | Gemini keys. |
+| `GEMINI_MODEL` | `api/gemini.ts`, `api/health.ts` | Server only | Default model id. |
+| `VITE_VAPID_PUBLIC_KEY` | `src/lib/pushClient.ts`, `api/_push.ts` | **Public** (bundled) | Web push public key. |
+| `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | `api/_push.ts` | Server only | Web push signing key and contact. |
+| `PUSH_CRON_SECRET`, `PUSH_TIMEZONE` | `api/push-run.ts`, `api/backup-run.ts` | Server only | Scheduler secret; time zone for reminder times. |
+| `APP_URL`, `DISABLE_HMR`, `PORT` | AI Studio / `server.ts` / `vite.config.ts` | Server/build | AI Studio runtime settings. |
+
 After adding or changing a variable, redeploy: **Deployments → … on the latest → Redeploy**.
 
 ### 3.4 Check it works
