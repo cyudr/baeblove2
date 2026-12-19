@@ -120,10 +120,8 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
   const [isSaving, setIsSaving] = useState(false);
   const [editingStart, setEditingStart] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
-  /** "Other" place picked: the typed box shows even while it is empty. */
-  const [otherPlaceOpen, setOtherPlaceOpen] = useState(false);
-  const showOtherPlace =
-    otherPlaceOpen || (!!form?.place && !APP_CONFIG.sleep.places.includes(form.place));
+  /** Place picked on the panel before the timer starts; the timer then carries it. */
+  const [nextPlace, setNextPlace] = useState<string>(APP_CONFIG.sleep.defaultPlace);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const saveLinkedDiaper = useSaveLinkedDiaper();
 
@@ -161,7 +159,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
 
   const startTimer = () => {
     if (!profileId) return;
-    const value: RunningSleep = { startMs: Date.now(), type: defaultType(new Date()) };
+    const value: RunningSleep = { startMs: Date.now(), type: defaultType(new Date()), place: nextPlace };
     writeTimer(profileId, value);
     setRunning(value);
     setError(null);
@@ -216,6 +214,17 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
     setRunning(value);
   };
 
+  /** "Where" on the panel: changes the running sleep, or the place the next one starts with. */
+  const changePanelPlace = (place: string) => {
+    if (running && profileId) {
+      const value: RunningSleep = { ...running, place };
+      writeTimer(profileId, value);
+      setRunning(value);
+    } else {
+      setNextPlace(place);
+    }
+  };
+
   /** New start date/time in the form; a new sleep re-picks its type unless changed by hand. */
   const setFormStart = (startDate: string, startTime: string) => {
     if (!form) return;
@@ -232,7 +241,6 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
 
   const openForm = (next: SleepForm) => {
     setError(null);
-    setOtherPlaceOpen(false);
     setForm(next);
   };
 
@@ -247,7 +255,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
       endDate: toDateStr(end),
       endTime: toTimeStr(end),
       type: running.type,
-      place: APP_CONFIG.sleep.defaultPlace,
+      place: running.place ?? APP_CONFIG.sleep.defaultPlace,
       caregiver: recent[0]?.record.name ?? '',
       remark: '',
       fromTimer: true,
@@ -550,6 +558,17 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
         </div>
       )}
 
+      <div className="flex items-start gap-2">
+        <div className="shrink-0 pt-2 text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">Where</div>
+        <div className="min-w-0 flex-1">
+          <SleepPlaceChips
+            value={running ? running.place ?? '' : nextPlace}
+            onChange={changePanelPlace}
+            singleRow
+          />
+        </div>
+      </div>
+
       {running && (
         <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
           Today so far: <span className="font-mono tabular-nums">{formatSleepMinutes(today.totalMin)}</span>
@@ -662,45 +681,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
 
             <div>
               <div className={`${labelClass} mb-1`}>Where</div>
-              <div className="flex flex-wrap gap-1.5">
-                {APP_CONFIG.sleep.places.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    aria-pressed={!showOtherPlace && form.place === p}
-                    onClick={() => {
-                      setOtherPlaceOpen(false);
-                      setForm({ ...form, place: form.place === p ? '' : p });
-                    }}
-                    className={chipClass(!showOtherPlace && form.place === p)}
-                  >
-                    {p}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  aria-pressed={showOtherPlace}
-                  onClick={() => {
-                    setOtherPlaceOpen(!showOtherPlace);
-                    setForm({ ...form, place: '' });
-                  }}
-                  className={chipClass(showOtherPlace)}
-                >
-                  Other
-                </button>
-              </div>
-              {showOtherPlace && (
-                <input
-                  type="text"
-                  value={form.place}
-                  autoFocus
-                  maxLength={APP_CONFIG.sleep.placeMaxLength}
-                  onChange={(e) => setForm({ ...form, place: e.target.value })}
-                  placeholder="Where did baby sleep"
-                  aria-label="Other sleep place"
-                  className={`${inputClass} mt-2`.replace('mt-1 ', '')}
-                />
-              )}
+              <SleepPlaceChips value={form.place} onChange={(place) => setForm({ ...form, place })} />
             </div>
 
             <LinkedDiaperFields
@@ -766,5 +747,63 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
       )}
 
     </div>
+  );
+};
+
+/**
+ * Sleep place chips (APP_CONFIG.sleep.places) plus "Other" with a typed place.
+ * Used in the sleep form and on the Sleep panel (timer). Tapping the picked chip clears it.
+ */
+const SleepPlaceChips: React.FC<{ value: string; onChange: (place: string) => void; singleRow?: boolean }> = ({
+  value,
+  onChange,
+  singleRow = false,
+}) => {
+  /** "Other" picked: the typed box shows even while it is empty. */
+  const [otherOpen, setOtherOpen] = useState(false);
+  const showOther = otherOpen || (!!value && !APP_CONFIG.sleep.places.includes(value));
+  const chip = (active: boolean) => `${chipClass(active)}${singleRow ? ' shrink-0' : ''}`;
+  return (
+    <>
+      <div className={singleRow ? 'flex gap-1.5 overflow-x-auto pb-0.5' : 'flex flex-wrap gap-1.5'}>
+        {APP_CONFIG.sleep.places.map((p) => (
+          <button
+            key={p}
+            type="button"
+            aria-pressed={!showOther && value === p}
+            onClick={() => {
+              setOtherOpen(false);
+              onChange(value === p ? '' : p);
+            }}
+            className={chip(!showOther && value === p)}
+          >
+            {p}
+          </button>
+        ))}
+        <button
+          type="button"
+          aria-pressed={showOther}
+          onClick={() => {
+            setOtherOpen(!showOther);
+            onChange('');
+          }}
+          className={chip(showOther)}
+        >
+          Other
+        </button>
+      </div>
+      {showOther && (
+        <input
+          type="text"
+          value={value}
+          autoFocus
+          maxLength={APP_CONFIG.sleep.placeMaxLength}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="Where did baby sleep"
+          aria-label="Other sleep place"
+          className={`${inputClass} mt-2`.replace('mt-1 ', '')}
+        />
+      )}
+    </>
   );
 };
