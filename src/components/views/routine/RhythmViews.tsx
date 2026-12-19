@@ -641,6 +641,8 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     const diaperDots = timelineDotScale(panelW, TRACK_H, data.diapers.map((m) => x(m.min)), { maxR: TRACK_H * 1.5 });
     const doseDots = timelineDotScale(panelW, TRACK_H, data.doses.map((m) => x(m.min)));
     const active = activeItem && activeItem.key.startsWith(`${d}|`) ? activeItem : null;
+    // What each mark looks like as drawn, so the ring of the tapped one fits around it exactly.
+    const shapes = new Map<string, { kind: 'dot'; cx: number; r: number } | { kind: 'bar'; x: number; w: number; h: number; rx: number }>();
     const first = i === 0;
     const last = d === today;
     const laneBottom = TOP + lanes.length * LANE_H;
@@ -724,6 +726,11 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
                     x(Math.min(DAY_MIN, f.min + Math.max(0, f.durationMin))),
                     feedDots.size(f.ml / maxMl)
                   );
+                  const fr = feedDots.radius(f.ml / maxMl, n);
+                  shapes.set(
+                    `${d}|milk:${f.id}`,
+                    mark.kind === 'pill' ? { kind: 'bar', x: mark.x, w: mark.width, h: mark.height, rx: mark.height / 2 } : { kind: 'dot', cx: mark.cx, r: fr }
+                  );
                   return mark.kind === 'pill' ? (
                     <rect
                       key={f.id}
@@ -736,11 +743,12 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
                       fill={DATA_KINDS.milk.chart}
                     />
                   ) : (
-                    <circle key={f.id} data-tip-key={`${d}|milk:${f.id}`} cx={mark.cx} cy={laneY(li)} r={feedDots.radius(f.ml / maxMl, n)} fill={DATA_KINDS.milk.chart} />
+                    <circle key={f.id} data-tip-key={`${d}|milk:${f.id}`} cx={mark.cx} cy={laneY(li)} r={fr} fill={DATA_KINDS.milk.chart} />
                   );
               })}
             {k === 'meal' &&
               data.dayMeals.map((m, n) => (
+                shapes.set(`${d}|meal:${m.id}`, { kind: 'dot', cx: x(m.min), r: mealDots.radius(0.6, n) + (m.firstTime ? 1 : 0) }),
                 <circle
                   key={m.id}
                   data-tip-key={`${d}|meal:${m.id}`}
@@ -755,6 +763,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
               ))}
             {k === 'diaper' &&
               data.diapers.map((m, n) => (
+                shapes.set(`${d}|diaper:${m.id}`, { kind: 'dot', cx: x(m.min), r: diaperDots.radius(diaperShare(m.load), n) + 0.75 }),
                 <circle
                   key={m.id}
                   data-tip-key={`${d}|diaper:${m.id}`}
@@ -768,10 +777,12 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
               ))}
             {k === 'medicine' &&
               data.doses.map((m, n) => (
+                shapes.set(`${d}|medicine:${m.id}`, { kind: 'dot', cx: x(m.min), r: doseDots.radius(0.5, n) }),
                 <circle key={m.id} data-tip-key={`${d}|medicine:${m.id}`} cx={x(m.min)} cy={laneY(li)} r={doseDots.radius(0.5, n)} fill={DATA_KINDS.medicine.chart} />
               ))}
             {k === 'sleep' &&
               data.sleeps.map((s) => (
+                shapes.set(`${d}|sleep:${s.id}`, { kind: 'bar', x: x(s.fromMin), w: Math.max(2, x(s.toMin) - x(s.fromMin)), h: TRACK_H * 2, rx: 3 }),
                 <rect
                   key={s.id}
                   data-tip-key={`${d}|sleep:${s.id}`}
@@ -786,6 +797,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
               ))}
             {(k === 'bath' || k === 'activity') &&
               (k === 'bath' ? data.baths : data.acts).map((s) => (
+                shapes.set(`${d}|${k}:${s.id}`, { kind: 'bar', x: x(s.fromMin), w: Math.max(3, x(s.toMin) - x(s.fromMin)), h: TRACK_H * 2, rx: 3 }),
                 <rect
                   key={s.id}
                   data-tip-key={`${d}|${k}:${s.id}`}
@@ -828,19 +840,22 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
             const li = lanes.indexOf(active.lane);
             if (li < 0) return null;
             const cy = laneY(li);
-            return active.x2 - active.x1 > 1 ? (
+            const shape = shapes.get(active.key);
+            if (!shape) return null;
+            const GAP = 2.5;
+            return shape.kind === 'bar' ? (
               <rect
-                x={active.x1 - 3}
-                y={cy - TRACK_H - 3}
-                width={Math.max(8, active.x2 - active.x1 + 6)}
-                height={TRACK_H * 2 + 6}
-                rx="5"
+                x={shape.x - GAP}
+                y={cy - shape.h / 2 - GAP}
+                width={shape.w + GAP * 2}
+                height={shape.h + GAP * 2}
+                rx={shape.rx + GAP}
                 fill="none"
                 strokeWidth="1.5"
                 className="pointer-events-none stroke-stone-900 dark:stroke-white"
               />
             ) : (
-              <circle cx={active.x1} cy={cy} r={TRACK_H + 4} fill="none" strokeWidth="1.5" className="pointer-events-none stroke-stone-900 dark:stroke-white" />
+              <circle cx={shape.cx} cy={cy} r={shape.r + GAP} fill="none" strokeWidth="1.5" className="pointer-events-none stroke-stone-900 dark:stroke-white" />
             );
           })()}
       </svg>
