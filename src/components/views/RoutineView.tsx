@@ -2203,7 +2203,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     <span>Daily Max = Weight × y</span>
                     <span className="font-bold text-stone-900 dark:text-white">
                       {currentWeightKg !== null && routineInsights.targetMaxMl !== null
-                        ? `${UnitConverter.formatKgValue(currentWeightKg)} × ${highFormulaRate} = ${routineInsights.targetMaxMl} mL`
+                        ? `${UnitConverter.formatKgValue(currentWeightKg)} × ${highFormulaRate} = ${Math.round(currentWeightKg * highFormulaRate) !== routineInsights.targetMaxMl ? `${Math.round(currentWeightKg * highFormulaRate)} → ` : ''}${routineInsights.targetMaxMl} mL`
                         : `${highFormulaRate} mL/kg`}
                     </span>
                   </div>
@@ -2226,7 +2226,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   </div>
                   {routineInsights.dailyTargetCapped && (
                     <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                      The target works out over {APP_CONFIG.feeding.maxDailyMilkMl} mL a day, which babies rarely need, so it is held at {APP_CONFIG.feeding.maxDailyMilkMl} mL. The range stays weight × mL/kg.
+                      The formula goes over {APP_CONFIG.feeding.maxDailyMilkMl} mL a day here, so that value is held at the {APP_CONFIG.feeding.maxDailyMilkMl} mL cap (shown with →).
                     </div>
                   )}
                   {routineInsights.dailyTargetSource === 'toddler' && (

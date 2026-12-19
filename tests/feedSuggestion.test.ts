@@ -54,12 +54,12 @@ describe('next feed suggestion (src/utils/careInterpreter.ts)', () => {
     expect(b.recommendedMl!).toBeLessThanOrEqual(150);
   });
 
-  it('caps the weight-based daily milk target', () => {
+  it('keeps the weight-based daily milk range inside 700–1200 mL', () => {
     const r = interpretRoutineTable([], 12, { minMlPerKg: 150, maxMlPerKg: 200, feedsPerDay: 5, targetRangePct: 50 });
-    // The range stays 12 kg × 150–200 = 1800–2400; only the target is held at 950 (min not above it).
-    expect(r.targetMaxMl).toBe(2400);
-    expect(r.targetMinMl).toBe(950);
-    expect(r.estimatedTargetMl).toBe(950);
+    // 12 kg × 150–200 = 1800–2400, so min, target and max are all held at 1200.
+    expect(r.targetMaxMl).toBe(1200);
+    expect(r.targetMinMl).toBe(1200);
+    expect(r.estimatedTargetMl).toBe(1200);
     expect(r.dailyTargetCapped).toBe(true);
   });
 

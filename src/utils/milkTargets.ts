@@ -19,7 +19,7 @@ export interface DailyMilkRange {
   maxMl: number;
   targetMl: number;
   source: 'weight' | 'toddler';
-  /** True when the weight-based range was scaled down to stay under the daily cap. */
+  /** True when the min, target or max was held at the daily cap. */
   capped: boolean;
 }
 
@@ -28,9 +28,9 @@ export interface DailyMilkRange {
  * uses this, so the card, the trend charts and the summary always agree.
  *
  * - Weight based: weight × mL/kg for min and max, target at targetPct between them.
- * - Daily cap (feeding.maxDailyMilkMl): the range stays weight × mL/kg; only the target is held at
- *   the cap (and the minimum never above the target). Owner, Dec 19 2026: the range must match
- *   150–200 × weight; scaling the whole range down (PR 207) did not.
+ * - Daily cap (feeding.maxDailyMilkMl, 1200 mL): a min, target or max above it is held at it.
+ *   Owner, Dec 19 2026: the range must match 150–200 × weight, capped only when it reaches 1200;
+ *   scaling the whole range down (PR 207) did not.
  * - From feeding.ageBands.toddlerFromMonths a flat range replaces mL per kg, unless the mL per kg
  *   range was changed in the settings.
  */
@@ -58,17 +58,20 @@ export function computeDailyMilkRange(input: DailyMilkRangeInput): DailyMilkRang
 
   const rawMinMl = weightKg * lowRate;
   const rawMaxMl = weightKg * highRate;
-  const cap = APP_CONFIG.feeding.maxDailyMilkMl;
-  // The range is plain weight × mL/kg (owner, Dec 19 2026: it must match 150–200 × weight). Only the
-  // target is held at the daily cap; the minimum never sits above the target.
   const rawTargetMl = rawMinMl + pct * (rawMaxMl - rawMinMl);
-  const targetMl = Math.round(Math.min(rawTargetMl, cap));
+  // Owner, Dec 19 2026: plain weight × mL/kg; a min, target or max the formula puts over the cap
+  // (1200 mL) is held at the cap. Nothing is raised from below.
+  const cap = APP_CONFIG.feeding.maxDailyMilkMl;
+  const clamp = (v: number) => Math.round(Math.min(cap, v));
+  const minMl = clamp(rawMinMl);
+  const maxMl = clamp(rawMaxMl);
+  const targetMl = clamp(rawTargetMl);
   return {
-    minMl: Math.min(Math.round(rawMinMl), targetMl),
-    maxMl: Math.round(rawMaxMl),
+    minMl,
+    maxMl,
     targetMl,
     source: 'weight',
-    capped: rawTargetMl > cap,
+    capped: minMl !== Math.round(rawMinMl) || maxMl !== Math.round(rawMaxMl) || targetMl !== Math.round(rawTargetMl),
   };
 }
 

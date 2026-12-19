@@ -74,6 +74,7 @@ export const FeedFormulaExplainer: React.FC<{
   const mlText = (n: number | null | undefined) => (typeof n === 'number' ? `${n} mL` : '—');
   const N = insights.feedsPerDay;
   const cap = f.maxDailyMilkMl;
+  const lim = (v: number) => Math.round(Math.min(cap, v));
   const lowRate = Math.min(insights.minRateMlPerKg, insights.maxRateMlPerKg);
   const highRate = Math.max(insights.minRateMlPerKg, insights.maxRateMlPerKg);
   const W = typeof weightKg === 'number' && weightKg > 0 ? weightKg : null;
@@ -86,30 +87,31 @@ export const FeedFormulaExplainer: React.FC<{
       <Section title="1. Daily target">
         <p>
           Your baby's weight × the mL per kg from Settings gives a daily range. The target sits inside it at the
-          percentage you chose. The range is always weight × mL per kg; only the target is held at{' '}
-          {f.maxDailyMilkMl} mL a day, and the minimum never sits above the target. From{' '}
+          percentage you chose. If the formula puts the min, target or max over {cap} mL a day, that value
+          is held at {cap} mL. From{' '}
           {f.ageBands.toddlerFromMonths} months, milk sits beside meals, so the target becomes{' '}
           {f.ageBands.toddlerDailyMinMl}–{f.ageBands.toddlerDailyMaxMl} mL unless you changed the mL per kg.
         </p>
         <Eq
           lines={[
-            <>Min = W × r{sub('min')}, Max = W × r{sub('max')}</>,
-            <>Target = min(C, W × [r{sub('min')} + p × (r{sub('max')} − r{sub('min')})])</>,
+            <>L(x) = min(C, x)</>,
+            <>Min = L(W × r{sub('min')}), Max = L(W × r{sub('max')})</>,
+            <>Target = L(W × [r{sub('min')} + p × (r{sub('max')} − r{sub('min')})])</>,
             <>Per feed range = Min ÷ N … Max ÷ N</>,
           ]}
         />
         <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
           W = weight (kg), r{sub('min')} and r{sub('max')} = mL per kg per day, p = target percentage ÷ 100, C ={' '}
-          {cap} mL daily cap, N = feeds a day. If the target is held at C, the minimum is too when it would pass it.
+          {cap} mL daily cap, N = feeds a day.
         </p>
         {insights.dailyTargetSource === 'weight' && W !== null && p !== null && (
           <Example
             lines={[
-              <>Min = {r1(W)} × {lowRate} = {Math.round(W * lowRate)} mL{insights.targetMinMl !== null && insights.targetMinMl !== Math.round(W * lowRate) ? ` → ${insights.targetMinMl} mL` : ''}</>,
-              <>Max = {r1(W)} × {highRate} = {Math.round(W * highRate)} mL</>,
+              <>Min = L({r1(W)} × {lowRate}) = L({Math.round(W * lowRate)}) = {lim(W * lowRate)} mL</>,
+              <>Max = L({r1(W)} × {highRate}) = L({Math.round(W * highRate)}) = {lim(W * highRate)} mL</>,
               <>
-                Target = min({cap}, {r1(W)} × [{lowRate} + {r1(p)} × ({highRate} − {lowRate})]) = min({cap},{' '}
-                {Math.round(W * (lowRate + p * (highRate - lowRate)))}) = {Math.min(cap, Math.round(W * (lowRate + p * (highRate - lowRate))))} mL
+                Target = L({r1(W)} × [{lowRate} + {r1(p)} × ({highRate} − {lowRate})]) = L(
+                {Math.round(W * (lowRate + p * (highRate - lowRate)))}) = {lim(W * (lowRate + p * (highRate - lowRate)))} mL
               </>,
               <>
                 Per feed = {insights.targetMinMl ?? '—'} ÷ {N} … {insights.targetMaxMl ?? '—'} ÷ {N} ={' '}
