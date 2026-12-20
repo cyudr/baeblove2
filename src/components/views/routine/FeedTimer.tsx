@@ -16,12 +16,19 @@ export interface FeedTimer {
   active: boolean;
   elapsedMs: number;
   running: boolean;
+  /** When the timed feed started (ms), or null when no feed is timed. */
+  firstStartMs: number | null;
   start: () => void;
   pause: () => void;
   /** Clears the timer. `end` says why: the feed was saved (draft completed) or it was reset. */
   reset: (end?: DraftEnd) => void;
-  /** The person set the duration by hand: stop the timer there (Start continues from it). */
+  /** Another record's minutes go into the duration field: a timer that is not timing a feed lets go of it. */
   takeOver: () => void;
+  /**
+   * The person set the duration by hand while a feed is timed: the timer jumps to those minutes and
+   * keeps going (or stays paused), so the feed stays in progress. Without a timed feed it does nothing.
+   */
+  setMinutes: (value: string) => void;
 }
 
 /**
@@ -121,10 +128,33 @@ export function useFeedTimer(
     if (timer) write(null);
   }, [timer, write]);
 
-  return { profileId, active: timer !== null, elapsedMs, running, start, pause, reset, takeOver };
+  const setMinutes = useCallback(
+    (value: string) => {
+      if (!timer) return;
+      const typed = parseFloat(value);
+      const baseMs = Number.isFinite(typed) && typed > 0 ? Math.round(typed * 60000) : 0;
+      lastWritten.current = value;
+      if (timer.startedAt !== null) {
+        const t = Date.now();
+        setNow(t);
+        // Running: carries on from the minutes set, so the feed started that long ago.
+        write({ startedAt: t, baseMs, firstStartMs: t - baseMs });
+      } else if (baseMs > 0) {
+        write({ ...timer, baseMs });
+      } else {
+        // Paused at zero is the same as never started: the timer is cleared.
+        lastWritten.current = null;
+        write(null);
+      }
+    },
+    [timer, write]
+  );
+
+  return { profileId, active: timer !== null, elapsedMs, running, firstStartMs: timer?.firstStartMs ?? null, start, pause, reset, takeOver, setMinutes };
 }
 
-function clock(ms: number): string {
+/** Stopwatch text: 4:05, or 1:04:05 past an hour. */
+export function clock(ms: number): string {
   const s = Math.floor(ms / 1000);
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);

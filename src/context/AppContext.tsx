@@ -1121,8 +1121,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (document.visibilityState !== 'visible') return;
       const now = Date.now();
       if (now < targetTimestamp) return;
-      if (isMediaActivelyPlaying() || isFeedTimerActive()) {
-        // Never hard-reload while a song is playing or a feed is being timed; silently sync data instead
+      // A log form is open (it closes itself after a while of no use): a reload would lose what was entered.
+      const isLogFormOpen = document.querySelector('[data-bae-open-form]') !== null;
+      if (isMediaActivelyPlaying() || isFeedTimerActive() || isLogFormOpen) {
+        // Never hard-reload while a song is playing, a feed is being timed or a log form is open; silently sync data instead
         if (now - lastSoftRefreshAt >= intervalMs) {
           lastSoftRefreshAt = now;
           void refreshAllDataRef.current?.();
