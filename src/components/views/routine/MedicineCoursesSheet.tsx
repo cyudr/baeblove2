@@ -47,6 +47,8 @@ interface CourseForm {
   unit: string;
   /** '' = only when needed */
   timesPerDay: string;
+  /** Only when needed: most doses in 24 hours, '' = no limit. */
+  maxPer24h: string;
   useTimes: boolean;
   times: string[];
   interval: string;
@@ -70,6 +72,7 @@ function emptyForm(): CourseForm {
     dose: '',
     unit: APP_CONFIG.medicine.doseUnits[0],
     timesPerDay: '1',
+    maxPer24h: '',
     useTimes: false,
     times: [],
     interval: '',
@@ -88,6 +91,7 @@ function formFromCourse(c: MedicineCourse): CourseForm {
     dose: c.dose !== null && c.dose !== undefined ? String(c.dose) : '',
     unit: c.doseUnit ?? APP_CONFIG.medicine.doseUnits[0],
     timesPerDay: c.asNeeded ? '' : String(c.timesPerDay || 1),
+    maxPer24h: c.asNeeded && c.maxPer24h ? String(c.maxPer24h) : '',
     useTimes: Boolean(c.times?.length),
     times: c.times ?? [],
     interval: c.intervalHours ? String(c.intervalHours) : '',
@@ -171,6 +175,7 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
       times,
       intervalHours: interval,
       asNeeded,
+      maxPer24h: asNeeded && form.maxPer24h !== '' ? Number(form.maxPer24h) : null,
       feedTiming: form.feedTiming,
       feedOffsetMin: form.feedTiming === 'relative' ? form.window[0] : null,
       feedOffsetMaxMin: form.feedTiming === 'relative' ? form.window[1] : null,
@@ -491,6 +496,35 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
                 </button>
               </div>
             </div>
+
+            {form.timesPerDay === '' && (
+              <div>
+                <div className={`${labelClass} mb-1`}>At most in 24 hours</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {COURSE.asNeededMaxChoices.map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setForm({ ...form, maxPer24h: String(n) })}
+                      className={chipClass(form.maxPer24h === String(n))}
+                    >
+                      {n === 1 ? 'Once' : `${n} times`}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, maxPer24h: '' })}
+                    className={chipClass(form.maxPer24h === '')}
+                  >
+                    No limit
+                  </button>
+                </div>
+                <p className="mt-1.5 text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                  Give it only when needed. The card counts the doses in the last 24 hours and shows when the next one
+                  is allowed, from this limit and the wait between doses.
+                </p>
+              </div>
+            )}
 
             {form.timesPerDay !== '' && (
               <div className="space-y-1.5">

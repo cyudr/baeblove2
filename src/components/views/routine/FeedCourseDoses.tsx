@@ -307,6 +307,7 @@ function statusText(it: FeedCourseItem): string {
     parts.push(`allowed from ${toTimeStr(new Date(s.nextAllowedMs))}`);
   } else if (s.nextPlanned && !it.due) parts.push(`next at ${s.nextPlanned}`);
   if (it.course.asNeeded) parts.push('only when needed');
+  if (s.maxPer24h !== null) parts.push(`${s.givenLast24h} of up to ${s.maxPer24h} in 24 hours`);
   return parts.join(', ');
 }
 

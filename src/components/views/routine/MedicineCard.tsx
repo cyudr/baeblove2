@@ -11,6 +11,7 @@ import { MedicineCoursesSheet } from './MedicineCoursesSheet';
 import { DoseUnitPicker } from '../../common/DoseUnitPicker';
 import { doseSliderFor, formatDoseUnit } from '../../../lib/doseUnits';
 import {
+  courseDoseWarning,
   courseStatus,
   describeFeedTiming,
   describeCourseDay,
@@ -181,6 +182,17 @@ export const MedicineCard: React.FC = () => {
     return `${running} ${running === 1 ? 'course' : 'courses'} running${due > 0 ? `, ${due} due now` : ''}`;
   }, [activeMedicineCourses.length, todaysCourses, health.activeRecords, now]);
 
+
+  /** Warning when the dose in the form breaks its course's waiting time or 24-hour limit. */
+  const formWarning = useMemo(() => {
+    if (!form || !form.medicine.trim() || !form.date) return null;
+    const course = activeMedicineCourses.find((c) => isCourseOnDay(c, form.date) && sameMedicine(c.medicine, form.medicine));
+    if (!course) return null;
+    const at = new Date(`${form.date}T${(form.time || '00:00').slice(0, 5)}`).getTime();
+    if (!Number.isFinite(at)) return null;
+    const others = health.activeRecords.filter((r) => r.id !== form.editingId);
+    return courseDoseWarning(course, others, at);
+  }, [form, activeMedicineCourses, health.activeRecords]);
 
   /** Courses running on the dose form's date (chips that fill in the form). */
   const formCourses = useMemo(
@@ -458,6 +470,18 @@ export const MedicineCard: React.FC = () => {
                         {done ? 'All given today' : `${st.given} of ${st.planned} given today`}
                       </div>
                     )}
+                    {st.maxPer24h !== null && (
+                      <div
+                        className={`font-bold ${
+                          st.givenLast24h >= st.maxPer24h ? 'text-amber-800 dark:text-amber-200' : 'text-stone-800 dark:text-stone-100'
+                        }`}
+                      >
+                        {st.givenLast24h} of up to {st.maxPer24h} in 24 hours
+                      </div>
+                    )}
+                    {c.asNeeded && !waiting && (
+                      <div className="font-semibold text-emerald-700 dark:text-emerald-300">Can be given now if needed</div>
+                    )}
                     {st.planned === null && st.lastMs !== null && (
                       <div className="text-stone-600 dark:text-stone-300">
                         Last at <span className="font-mono tabular-nums">{formatWhen(st.lastMs, now)}</span>
@@ -660,6 +684,12 @@ export const MedicineCard: React.FC = () => {
               </label>
             </div>
             <TimeShortcuts onPick={(d, t) => setForm({ ...form, date: d, time: t })} />
+
+            {formWarning && (
+              <p role="status" className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 px-3 py-2 text-xs font-semibold text-amber-900 dark:text-amber-100">
+                {formWarning}
+              </p>
+            )}
 
             {form.editingId === null && formCourses.length > 0 && (
               <div>
