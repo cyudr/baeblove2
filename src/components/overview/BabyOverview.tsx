@@ -411,26 +411,27 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
             </svg>
             )}
           </button>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold text-emerald-200">{greetingFor(now.getHours())}</div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight break-words">{p.name}</h1>
           </div>
-          <div className="ml-auto text-right shrink-0">
+          {/* As wide as the Day number (w-min); the caption wraps under it so the name keeps its room. */}
+          <div className="ml-auto text-right shrink-0 w-min min-w-[5.5rem]">
             {p.ageDays !== null && (
-              <div className="text-xl font-bold font-mono tabular-nums">Day {p.ageDays}</div>
+              <div className="text-xl font-bold font-mono tabular-nums whitespace-nowrap">Day {p.ageDays}</div>
             )}
             {p.onSaveCaption ? (
               <button
                 type="button"
                 onClick={() => setCaptionEditOpen(true)}
-                className="block ml-auto max-w-[9rem] sm:max-w-[14rem] text-xs text-emerald-200 text-right break-words hover:text-white cursor-pointer"
+                className="block w-full text-xs leading-snug text-emerald-200 text-right break-words hover:text-white cursor-pointer"
                 aria-label={`${captionText}. Tap to change these words`}
                 title="Tap to change these words"
               >
                 {captionText}
               </button>
             ) : (
-              <div className="max-w-[9rem] sm:max-w-[14rem] text-xs text-emerald-200 break-words">{captionText}</div>
+              <div className="text-xs leading-snug text-emerald-200 break-words">{captionText}</div>
             )}
           </div>
         </div>
