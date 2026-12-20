@@ -668,6 +668,8 @@ export const APP_CONFIG = {
       keepDays: 2,
       /** A suggested feed this close (minutes) to a changed one is replaced by it. */
       replaceWithinMin: 90,
+      /** A projected feed is never planned below this share of the usual feed (no tiny leftovers). */
+      minShareRatio: 0.5,
     },
 
     /**
