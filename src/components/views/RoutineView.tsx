@@ -43,7 +43,7 @@ import { FeedingMethodChips } from '../common/FeedingMethodSelect';
 import { TimeShortcuts } from '../common/TimeShortcuts';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { SliderNumberField, feedAmountRange, feedDurationRange } from '../common/SliderNumberField';
-import { FeedTimerControls, useFeedTimer } from './routine/FeedTimer';
+import { FeedTimerControls, clock, useFeedTimer } from './routine/FeedTimer';
 import { readFeedTimer } from '../../lib/feedTimerStore';
 import { FeedFormulaExplainer } from './routine/FeedFormulaExplainer';
 import { SUB_TAB_TRACK, subTabButton } from '../common/subTabStyles';
@@ -93,6 +93,8 @@ import {
   AlarmClock,
   Beaker,
   ChevronRight,
+  Pause,
+  Play,
 } from 'lucide-react';
 import {
   getLocalTodayDateStr as getCurrentDateStr,
@@ -1418,7 +1420,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors"
           title={statusTitle}
         >
-          {!mealsOnlyStage && (nextFeedRecommendation || routineInsights.recommendedFeedMl !== null) && (
+          {!mealsOnlyStage && (feedingNow || nextFeedRecommendation || routineInsights.recommendedFeedMl !== null) && (
             <div className="flex items-center gap-3">
               <NextFeedArea
                 {...(canOpenNextFeed
@@ -1446,12 +1448,22 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   <button
                     type="button"
                     onClick={openRunningFeedSheet}
-                    aria-label="Open the feed in progress"
+                    aria-label={`Feed in progress, ${Math.floor(feedTimer.elapsedMs / 60_000)} minutes${feedTimer.running ? '' : ', paused'}. Tap to open the feed`}
                     className="flex flex-wrap items-baseline gap-x-2 text-left cursor-pointer rounded-xl -mx-1 px-1 hover:bg-sky-50 dark:hover:bg-sky-950/40 transition-colors"
                   >
-                    <span className="text-3xl font-black text-sky-900 dark:text-sky-200">Feeding now</span>
-                    <span className="text-xs font-mono text-stone-500 dark:text-stone-400">
-                      ({Math.floor(feedTimer.elapsedMs / 60_000)} min{feedTimer.running ? '' : ', paused'})
+                    <span
+                      className={`text-3xl font-black font-mono tabular-nums ${
+                        feedTimer.running ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-500 dark:text-stone-400'
+                      }`}
+                    >
+                      {clock(feedTimer.elapsedMs)}
+                    </span>
+                    <span
+                      className={`text-xs font-bold ${
+                        feedTimer.running ? 'text-sky-900 dark:text-sky-200' : 'text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
+                      {feedTimer.running ? 'Feeding now' : 'Paused'}
                     </span>
                     <span className="text-xs font-semibold text-sky-700 dark:text-sky-300">Tap to open</span>
                   </button>
@@ -1494,6 +1506,36 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     Log a feed to estimate the next one.
                   </div>
                 )}
+                {feedingNow ? (
+                  <div className="text-xs text-stone-600 dark:text-stone-300 tabular-nums">
+                    {feedTimer.firstStartMs !== null && (
+                      <span>
+                        Started{' '}
+                        {new Date(feedTimer.firstStartMs).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          hour12: false,
+                        })}
+                      </span>
+                    )}
+                    {(() => {
+                      const entered = (parseMl(ebmMl) ?? 0) + (parseMl(formulaMl) ?? 0);
+                      const target = routineInsights.recommendedFeedMl;
+                      if (entered <= 0 && target === null) return null;
+                      return (
+                        <span>
+                          {feedTimer.firstStartMs !== null && ' · '}
+                          {entered > 0 ? (
+                            <strong className="font-mono text-emerald-700 dark:text-emerald-400">{formatMl(entered)} mL</strong>
+                          ) : (
+                            'no amount yet'
+                          )}
+                          {target !== null && <span> of about {target} mL</span>}
+                        </span>
+                      );
+                    })()}
+                  </div>
+                ) : (
                 <div className="text-xs text-stone-600 dark:text-stone-300 tabular-nums">
                   {nextFeedCountdown && <span>{nextFeedCountdown}</span>}
                   {nextFeedCountdown && nextFeedAmountMl !== null && <span> · </span>}
@@ -1506,7 +1548,21 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     </span>
                   )}
                 </div>
+                )}
               </NextFeedArea>
+              {feedingNow && (
+                <button
+                  type="button"
+                  onClick={feedTimer.running ? feedTimer.pause : feedTimer.start}
+                  aria-label={feedTimer.running ? 'Pause the feed timer' : 'Resume the feed timer'}
+                  className={`h-12 px-3.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer text-white ${
+                    feedTimer.running ? 'bg-amber-500' : 'bg-emerald-600'
+                  }`}
+                >
+                  {feedTimer.running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                  <span>{feedTimer.running ? 'Pause' : 'Resume'}</span>
+                </button>
+              )}
               {nextFeedRecommendation && !nextFeedStale && !feedingNow && (
                 <button
                   type="button"
@@ -1755,6 +1811,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={sheetTitle}
+          // The page never auto-refreshes while this form is open (it would lose what was entered).
+          data-bae-open-form=""
         >
           <form
             onSubmit={handleSaveRoutine}
@@ -1959,8 +2017,13 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   label="Duration"
                   unit="min"
                   value={feedDurationMin}
-                  onChange={setFeedDurationMin}
-                  onUserChange={feedTimer.takeOver}
+                  onChange={(v) => {
+                    setFeedDurationMin(v);
+                    // Minutes set by hand on the timed feed: the timer moves there and the feed stays
+                    // in progress (it used to end the timer, and the page could then auto-refresh and
+                    // lose the amounts). Editing another record never touches the timer.
+                    if (editingRoutineId === null) feedTimer.setMinutes(v);
+                  }}
                   range={feedDurationRange()}
                   emptyIsZero
                 >
