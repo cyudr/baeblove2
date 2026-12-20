@@ -49,6 +49,7 @@ import { KindToggle } from '../common/KindToggle';
 import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
 import { requestRecordEdit } from '../../lib/recordEditIntent';
 import { formatDayLabel } from '../../utils/dayLabel';
+import { RecordsFoldHeader } from '../common/RecordsFoldHeader';
 import {
   Scale,
   Ruler,
@@ -190,6 +191,8 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   const [chartMetric, setChartMetric] = useState<GrowthTileMetric>('weight');
   const [historyFilter, setHistoryFilter] = useState<HistoryKind[]>([]);
   const [isHistoryExpanded, setIsHistoryExpanded] = useState(false);
+  // The Records card opens folded; its title row toggles it.
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const logFormRef = useRef<HTMLFormElement | null>(null);
 
   const [loggerFilter, setLoggerFilter] = useState<string[]>([]);
@@ -1336,14 +1339,22 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           setIsHistoryExpanded(false);
         };
         return (
-          <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-            <div className="px-4 pt-4 pb-3 flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Records</h3>
-                {availableLoggers.length > 1 && (
-                  <CaregiverFilter loggers={availableLoggers} value={loggerFilter} onChange={setLoggerFilter} label="Filter records by caregiver" />
-                )}
-              </div>
+          <div data-fold-card={isHistoryOpen ? 'open' : 'folded'} className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+            <RecordsFoldHeader
+              open={isHistoryOpen}
+              onToggle={() => setIsHistoryOpen((v) => !v)}
+              summary={
+                total > 0
+                  ? `${total} ${total === 1 ? 'record' : 'records'}, latest ${formatDayLabel(historyRows[0].sortKey.slice(0, 10)).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())}`
+                  : 'Nothing logged yet'
+              }
+            >
+              {availableLoggers.length > 1 && (
+                <CaregiverFilter loggers={availableLoggers} value={loggerFilter} onChange={setLoggerFilter} label="Filter records by caregiver" />
+              )}
+            </RecordsFoldHeader>
+            {isHistoryOpen && (
+            <div className="px-4 pb-3 flex flex-col gap-3">
               <KindToggle
                 label="Show records of"
                 className="flex-wrap"
@@ -1360,8 +1371,9 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 }}
               />
             </div>
+            )}
 
-            {total === 0 ? (
+            {isHistoryOpen && (total === 0 ? (
               <div className="px-6 pb-8 pt-4 text-center text-xs text-stone-500 dark:text-stone-400">
                 {historyFilter.length > 1
                   ? 'Nothing of these kinds logged yet.'
@@ -1564,9 +1576,9 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                   </section>
                 ))}
               </div>
-            )}
+            ))}
 
-            {canExpand && (
+            {isHistoryOpen && canExpand && (
               <button
                 type="button"
                 onClick={() => setIsHistoryExpanded((prev) => !prev)}
