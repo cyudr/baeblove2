@@ -429,6 +429,8 @@ export const APP_CONFIG = {
     /** Registered courses (Medicine card → Courses). */
     courses: {
       timesPerDayMax: 12,
+      /** "Only when needed": choices for the most doses in any 24 hours (the parent can also pick no limit). */
+      asNeededMaxChoices: [1, 2, 3, 4, 5, 6] as number[],
       /** Feed form: a feed-tied course counts as due when its next planned time is within this many minutes after the feed. */
       dueAheadMinutes: 90,
       /** How long ended courses stay listed under "Ended". */

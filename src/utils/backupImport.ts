@@ -532,6 +532,7 @@ export const IMPORT_TABLES: ImportTableDef[] = [
       times: 'text',
       intervalHours: 'num',
       asNeeded: 'bool',
+      maxPer24h: 'int',
       feedTiming: 'text',
       feedOffsetMin: 'int',
       feedOffsetMaxMin: 'int',

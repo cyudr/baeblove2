@@ -745,8 +745,10 @@ export interface MedicineCourse {
   times?: string[];
   /** Hours to wait between doses, optional; copied to each logged dose. */
   intervalHours?: number | null;
-  /** Only when needed (no daily count). */
+  /** Only when needed (no daily count, never "due"). */
   asNeeded?: boolean;
+  /** Only when needed: most doses allowed in any 24 hours (rolling), optional. */
+  maxPer24h?: number | null;
   feedTiming: MedicineFeedTiming;
   /**
    * 'relative': window from `feedOffsetMin` to `feedOffsetMaxMin` minutes, negative = before the

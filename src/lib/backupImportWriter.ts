@@ -436,6 +436,7 @@ function buildEntryRow(
         times: (str(v.times) ?? '').split(/[\s,]+/).filter((t) => /^\d{1,2}:\d{2}$/.test(t)),
         intervalHours: num(v.intervalHours),
         asNeeded: v.asNeeded === true,
+        maxPer24h: v.asNeeded === true ? num(v.maxPer24h) : null,
         feedTiming: ['none', 'with', 'relative', 'before', 'after'].includes(timing ?? '') ? timing : 'none',
         feedOffsetMin: num(v.feedOffsetMin),
         feedOffsetMaxMin: num(v.feedOffsetMaxMin),

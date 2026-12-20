@@ -52,11 +52,20 @@ export function formatCourseDose(c: Pick<MedicineCourse, 'dose' | 'doseUnit'>): 
   return `${c.dose} ${unit}`.trim();
 }
 
-/** "2 times a day at 08:00 and 20:00", "Only when needed", "Every 6 hours" style line. */
+/** Most doses in any 24 hours for an "only when needed" course, or null for no limit. */
+export function courseMaxPer24h(c: Pick<MedicineCourse, 'asNeeded' | 'maxPer24h'>): number | null {
+  if (!c.asNeeded) return null;
+  const n = Number(c.maxPer24h);
+  return Number.isFinite(n) && n >= 1 ? Math.round(n) : null;
+}
+
+/** "2 times a day at 08:00, 20:00", "Only when needed, up to 4 times in 24 hours, at least 6 hours apart". */
 export function describeSchedule(c: MedicineCourse): string {
   let text = c.asNeeded ? 'Only when needed' : c.timesPerDay === 1 ? 'Once a day' : `${c.timesPerDay} times a day`;
   const times = (c.times ?? []).filter(Boolean);
   if (!c.asNeeded && times.length) text += ` at ${times.join(', ')}`;
+  const max = courseMaxPer24h(c);
+  if (max !== null) text += `, up to ${max === 1 ? 'once' : `${max} times`} in 24 hours`;
   if (c.intervalHours) text += `, at least ${c.intervalHours} hours apart`;
   return text;
 }
@@ -79,9 +88,16 @@ export interface CourseDayStatus {
   remaining: number | null;
   /** Planned time of the next dose today (HH:MM), when times were entered. */
   nextPlanned: string | null;
-  /** Earliest time the next dose is allowed (last dose + waiting time). */
+  /**
+   * Earliest time the next dose is allowed: last dose + waiting time and, for an "only when
+   * needed" course with a 24-hour limit, when the oldest dose counted against the limit turns 24 hours old.
+   */
   nextAllowedMs: number | null;
   lastMs: number | null;
+  /** "Only when needed" limit: most doses in any 24 hours, or null. */
+  maxPer24h: number | null;
+  /** Doses logged in the 24 hours up to `atMs`. */
+  givenLast24h: number;
 }
 
 /** Status of a course on the day of `atMs`, counting the doses logged that day up to `atMs`. */
@@ -98,8 +114,32 @@ export function courseStatus(c: MedicineCourse, doses: HealthRecord[], atMs: num
   const times = (c.times ?? []).filter(Boolean).sort();
   const nextPlanned = remaining ? times[given] ?? null : null;
   const lastMs = mine[0]?.ms ?? null;
-  const nextAllowedMs = lastMs !== null && c.intervalHours ? lastMs + c.intervalHours * HOUR : null;
-  return { given, planned, remaining, nextPlanned, nextAllowedMs, lastMs };
+  let nextAllowedMs = lastMs !== null && c.intervalHours ? lastMs + c.intervalHours * HOUR : null;
+  const maxPer24h = courseMaxPer24h(c);
+  const recent = mine.filter((d) => d.ms > atMs - 24 * HOUR);
+  if (maxPer24h !== null && recent.length >= maxPer24h) {
+    // The limit frees up when the max-th newest dose is 24 hours old.
+    const freeMs = recent[maxPer24h - 1].ms + 24 * HOUR;
+    nextAllowedMs = nextAllowedMs === null ? freeMs : Math.max(nextAllowedMs, freeMs);
+  }
+  return { given, planned, remaining, nextPlanned, nextAllowedMs, lastMs, maxPer24h, givenLast24h: recent.length };
+}
+
+/**
+ * Warning for a dose of this course logged at `atMs`, from what the parent entered on the course:
+ * too soon after the last dose, or over the 24-hour limit. Null when it fits.
+ * `doses` should leave out the dose being edited.
+ */
+export function courseDoseWarning(c: MedicineCourse, doses: HealthRecord[], atMs: number): string | null {
+  const s = courseStatus(c, doses, atMs);
+  if (s.maxPer24h !== null && s.givenLast24h >= s.maxPer24h) {
+    const when = s.nextAllowedMs !== null ? ` The next is allowed at ${toTimeStr(new Date(s.nextAllowedMs))}.` : '';
+    return `${s.givenLast24h} ${s.givenLast24h === 1 ? 'dose' : 'doses'} already given in the 24 hours before this time; the course allows up to ${s.maxPer24h}.${when}`;
+  }
+  if (s.nextAllowedMs !== null && s.nextAllowedMs > atMs + 5 * 60_000 && s.lastMs !== null && s.lastMs <= atMs) {
+    return `Less than ${c.intervalHours} hours after the last dose. The next is allowed at ${toTimeStr(new Date(s.nextAllowedMs))}.`;
+  }
+  return null;
 }
 
 /**
