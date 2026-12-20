@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
 import { APP_CONFIG } from '../../appConfig';
 import { formatProfileAge } from '../../utils/stageTimeline';
@@ -66,7 +66,8 @@ import { FEEDING_STAGES, useFeedingStage, type FeedPart } from '../../lib/feedin
 import { FeedCourseDoses, useFeedCourseDoses, useFeedDoseLinks } from './routine/FeedCourseDoses';
 import { FeedingStagePicker } from '../common/FeedingStagePicker';
 import { FeedPartSwitch } from '../common/FeedPartSwitch';
-import { RoutineSummaryAndChartsGrid } from '../charts/RoutineTrendCharts';
+import { RoutineSummaryAndChartsGrid, type PlannedFeedPick } from '../charts/RoutineTrendCharts';
+import { PlannedFeedModal } from '../charts/MilkBarEditModals';
 import { useMilkPlanEdits } from '../../lib/milkPlanEdits';
 import { applyPlanToNextFeed, nextDayYmd, planForNextFeed } from '../../utils/milkPlan';
 import type { RoutineRecord } from '../../types';
@@ -91,6 +92,7 @@ import {
   Clock,
   AlarmClock,
   Beaker,
+  ChevronRight,
 } from 'lucide-react';
 import {
   getLocalTodayDateStr as getCurrentDateStr,
@@ -575,11 +577,11 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   // The next feed with today's plan applied: a planned feed changed by hand on the Milk intake
   // bar overrides the suggestion, so this card and the bar always match (owner, Dec 19 2026).
   const milkPlanEdits = useMilkPlanEdits(activeProfile?.id);
-  const nextFeedRecommendation = useMemo(() => {
+  const nextFeedPlan = useMemo(() => {
     const todayYmd = getCurrentDateStr();
     const bucket = routineInsights.todayBucket;
-    if (!suggestedNextFeed || bucket.date !== todayYmd) return suggestedNextFeed;
-    const plan = planForNextFeed({
+    if (!suggestedNextFeed || bucket.date !== todayYmd) return null;
+    return planForNextFeed({
       rec: suggestedNextFeed,
       todayYmd,
       totalMl: bucket.totalMl,
@@ -591,8 +593,38 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       nextDayEdits: milkPlanEdits[nextDayYmd(todayYmd)] ?? [],
       feedsPerDay: routineInsights.feedsPerDay,
     });
-    return applyPlanToNextFeed(suggestedNextFeed, plan, nowTick);
+    // nowTick: the day can roll over while the screen stays open.
   }, [suggestedNextFeed, routineInsights, milkPlanEdits, nowTick]);
+  const nextFeedRecommendation = useMemo(
+    () => (nextFeedPlan ? applyPlanToNextFeed(suggestedNextFeed, nextFeedPlan, nowTick) : suggestedNextFeed),
+    [suggestedNextFeed, nextFeedPlan, nowTick]
+  );
+
+  // Tap the Next feed area on the header card: the same planned feed pop-up as the next feed's
+  // slice on the Milk intake bar (change its time and amount, skip it, or go back to the suggestion).
+  const nextFeedPick = useMemo((): PlannedFeedPick | null => {
+    const first = nextFeedPlan?.slots[0];
+    if (!first) return null;
+    const d = new Date(first.atMs);
+    const pad = (v: number) => String(v).padStart(2, '0');
+    const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const forecast = date !== getCurrentDateStr();
+    const earliest = nextFeedPlan.earliestPlanMs;
+    return {
+      date,
+      time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+      volumeMl: first.volumeMl,
+      edited: first.edited,
+      afterTime:
+        !forecast && earliest !== null
+          ? `${pad(new Date(earliest).getHours())}:${pad(new Date(earliest).getMinutes())}`
+          : null,
+      forecast,
+      feedNumber: first.feedNumber,
+    };
+  }, [nextFeedPlan]);
+  const [nextFeedPickOpen, setNextFeedPickOpen] = useState<PlannedFeedPick | null>(null);
+  const closeNextFeedPick = useCallback(() => setNextFeedPickOpen(null), []);
 
   // The next feed's own amount (adjusts to what is left today and the last feed), else the usual amount.
   const nextFeedAmountMl = nextFeedRecommendation?.recommendedMl ?? routineInsights.recommendedFeedMl;
@@ -1256,6 +1288,10 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
   const lastEntrySummary = latestRoutineRecord ? describeRoutineRow(latestRoutineRecord) : '';
 
+  // The Next feed area opens the planned feed pop-up (not while a feed is timed or logging paused).
+  const canOpenNextFeed = Boolean(nextFeedPick && activeProfile?.id && nextFeedRecommendation && !nextFeedStale && !feedingNow);
+  const NextFeedArea = canOpenNextFeed ? 'button' : 'div';
+
 
   const statusTitle =
                   [
@@ -1347,7 +1383,17 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         >
           {!mealsOnlyStage && (nextFeedRecommendation || routineInsights.recommendedFeedMl !== null) && (
             <div className="flex items-center gap-3">
-              <div className="min-w-0 flex-1">
+              <NextFeedArea
+                {...(canOpenNextFeed
+                  ? {
+                      type: 'button' as const,
+                      onClick: () => setNextFeedPickOpen(nextFeedPick),
+                      'aria-label': `Next feed at ${nextFeedPick?.time ?? ''}, tap to change it`,
+                      className:
+                        'min-w-0 flex-1 text-left cursor-pointer rounded-2xl -m-1.5 p-1.5 hover:bg-sky-50 dark:hover:bg-sky-950/40 transition-colors',
+                    }
+                  : { className: 'min-w-0 flex-1' })}
+              >
                 <div
                   className={`flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-wide ${
                     nextFeedRecommendation?.isDue && !nextFeedStale && !feedingNow
@@ -1357,6 +1403,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 >
                   <Clock className="w-3.5 h-3.5 shrink-0" />
                   {feedingNow ? 'Feed in progress' : 'Next feed'}
+                  {canOpenNextFeed && <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-70" aria-hidden="true" />}
                 </div>
                 {feedingNow ? (
                   <button
@@ -1422,7 +1469,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     </span>
                   )}
                 </div>
-              </div>
+              </NextFeedArea>
               {nextFeedRecommendation && !nextFeedStale && !feedingNow && (
                 <button
                   type="button"
@@ -2447,6 +2494,16 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         onClose={() => setIsAskGeminiOpen(false)}
         focus="routine"
       />
+
+      {nextFeedPickOpen && activeProfile?.id && (
+        <PlannedFeedModal
+          pick={nextFeedPickOpen}
+          profileId={activeProfile.id}
+          dayHasEdits={(milkPlanEdits[nextFeedPickOpen.date] ?? []).length > 0}
+          recommendedFeedMl={routineInsights.recommendedFeedMl}
+          onClose={closeNextFeedPick}
+        />
+      )}
     </div>
   );
 };
