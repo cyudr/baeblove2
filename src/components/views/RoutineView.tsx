@@ -658,10 +658,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     );
     if (!targetDate) return;
     const babyLabel = activeProfile?.name ? ` — ${activeProfile.name}` : '';
-    const volumeNote =
-      routineInsights.recommendedFeedMl !== null
-        ? `Target: ${routineInsights.recommendedFeedMl} mL`
-        : 'Scheduled next feed';
+    // The next feed's own amount (what the Next feed card shows), else the usual feed.
+    const alarmMl = nextFeedRecommendation.recommendedMl ?? routineInsights.recommendedFeedMl;
+    const volumeNote = alarmMl !== null ? `About ${alarmMl} mL` : 'Scheduled next feed';
     openAlarmPrompt({
       category: 'feed',
       title: `Next Feed${babyLabel}`,
@@ -1336,8 +1335,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                         ]
                           .filter(Boolean)
                           .join(' · ')
-                      : routineInsights.recommendedFeedMl !== null
-                        ? `Recommended target: ${routineInsights.recommendedFeedMl} mL/feed (${routineInsights.feedsPerDay}/day — log a feed to estimate next feed time)`
+                      : routineInsights.targetFeedMl !== null
+                        ? `Per-feed target: ${routineInsights.targetFeedMl} mL (${routineInsights.feedsPerDay} a day). Log a feed to estimate the next feed time.`
                         : null,
                     lastDiaperSummary
                       ? `Last diaper: ${formatRecentDate(lastDiaperSummary.lastDiaperDate)} ${lastDiaperSummary.lastDiaperTime} · ${[

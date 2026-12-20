@@ -3480,6 +3480,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
         targetMinMl: routineInsights.targetMinMl,
         targetMaxMl: routineInsights.targetMaxMl,
         recommendedFeedMl: routineInsights.recommendedFeedMl,
+        targetFeedMl: routineInsights.targetFeedMl,
         perFeedMinMl: routineInsights.perFeedMinMl,
         perFeedMaxMl: routineInsights.perFeedMaxMl,
       };
@@ -3493,6 +3494,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
         targetMinMl: null,
         targetMaxMl: null,
         recommendedFeedMl: null,
+        targetFeedMl: null,
         perFeedMinMl: null,
         perFeedMaxMl: null,
       };
@@ -3506,6 +3508,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
         targetMinMl: null,
         targetMaxMl: null,
         recommendedFeedMl: null,
+        targetFeedMl: null,
         perFeedMinMl: null,
         perFeedMaxMl: null,
       };
@@ -3534,6 +3537,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
         targetMinMl: null,
         targetMaxMl: null,
         recommendedFeedMl: null,
+        targetFeedMl: null,
         perFeedMinMl: null,
         perFeedMaxMl: null,
       };
@@ -3547,6 +3551,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
       targetMinMl,
       targetMaxMl,
       recommendedFeedMl: Math.round(estimatedTargetMl / safeFeeds),
+      targetFeedMl: Math.round(estimatedTargetMl / safeFeeds),
       perFeedMinMl: Math.round(targetMinMl / safeFeeds),
       perFeedMaxMl: Math.round(targetMaxMl / safeFeeds),
     };
@@ -3924,7 +3929,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
             targetMl={milkTargets.estimatedTargetMl}
             targetMinMl={milkTargets.targetMinMl}
             targetMaxMl={milkTargets.targetMaxMl}
-            perFeedTargetMl={milkTargets.recommendedFeedMl}
+            perFeedTargetMl={milkTargets.targetFeedMl}
             perFeedMinMl={milkTargets.perFeedMinMl}
             perFeedMaxMl={milkTargets.perFeedMaxMl}
             feedsPerDay={feedsPerDay}
@@ -3981,13 +3986,15 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
           )}
         </div>
 
-        {milkTargets.recommendedFeedMl !== null &&
+        {/* Per-feed target = daily target ÷ feeds a day, so the feeds add up to the target (owner,
+            Dec 20 2026). The usual feed (baby's own median) is a separate number, in How it works. */}
+        {milkTargets.targetFeedMl !== null &&
           milkTargets.perFeedMinMl !== null &&
           milkTargets.perFeedMaxMl !== null && (
             <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-2 tabular-nums">
               Per-feed target:{' '}
               <strong className="font-mono text-stone-800 dark:text-stone-200">
-                {milkTargets.recommendedFeedMl} mL
+                {milkTargets.targetFeedMl} mL
               </strong>{' '}
               <span className="text-stone-400">
                 ({milkTargets.perFeedMinMl}–{milkTargets.perFeedMaxMl} mL)

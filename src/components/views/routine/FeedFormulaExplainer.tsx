@@ -124,6 +124,7 @@ export const FeedFormulaExplainer: React.FC<{
         <Row label="Daily range" value={insights.targetMinMl !== null && insights.targetMaxMl !== null ? `${insights.targetMinMl}–${insights.targetMaxMl} mL` : '—'} />
         <Row label="Daily target" value={mlText(insights.estimatedTargetMl)} />
         <Row label="Feeds a day (your setting, always used as set)" value={insights.feedsPerDay} />
+        <Row label="Per-feed target (daily target ÷ feeds a day)" value={mlText(insights.targetFeedMl)} />
         <Row
           label="Per feed range (daily range ÷ feeds a day)"
           value={
@@ -136,7 +137,9 @@ export const FeedFormulaExplainer: React.FC<{
 
       <Section title="2. Usual feed">
         <p>
-          The middle value of bottle feeds over the last {f.ownFeedAmount.lookbackDays} days (at least{' '}
+          What your baby usually drinks in one feed, used to size the next feed. It is not the per-feed target:
+          the per-feed target is the daily target ÷ feeds a day, so your feeds a day add up to the target. The
+          usual feed is the middle value of bottle feeds over the last {f.ownFeedAmount.lookbackDays} days (at least{' '}
           {f.ownFeedAmount.minFeeds} feeds), kept inside the per feed range. Feeds with no millilitres
           logged (a breastfeed, or a feed with only how long it took) are left out. With too few feeds, the per feed target is used instead.
         </p>
