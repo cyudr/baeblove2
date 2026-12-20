@@ -2,7 +2,7 @@ import { OlderHistoryNote } from '../../common/OlderHistoryNote';
 import { deleteWithUndo, useIsPendingDelete } from '../../../lib/undoStore';
 import React, { useMemo, useState } from 'react';
 import { DraftRecords } from './DraftRecords';
-import { RecordsFoldHeader } from '../../common/RecordsFoldHeader';
+import { DayFoldHeading, UnfoldAllButton, useDayFolds } from '../../common/RecordDayFold';
 import { ChevronDown, Droplets, Pencil, Pill, Sparkles, Trash2 } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
@@ -141,11 +141,10 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
   const [chosenFeedPart, setFeedPart] = useState<FeedPart>('both');
   const feedPart: FeedPart = feedParts.milk && feedParts.meal ? chosenFeedPart : feedParts.meal ? 'meal' : 'milk';
   const [expanded, setExpanded] = useState(false);
-  // The card opens folded (owner's rule for long cards); the title row toggles it.
-  const [open, setOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [pendingEdit, setPendingEdit] = useState<RoutineEditTarget | null>(null);
-  const foldedLimit = APP_CONFIG.ui.foldedLogPreviewCount;
+  const dayLimit = APP_CONFIG.ui.foldedRecordDaysCount;
+  const dayFolds = useDayFolds();
   const today = toYmd(new Date());
 
   const loggers = useMemo(() => {
@@ -316,19 +315,15 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     const t = feed.kind === 'routine' ? normalizeRoutineTimeHHMM(feed.row.time) : hhmm(feed.row.time);
     return t ? `With the ${t} ${feed.kind === 'meal' ? 'meal' : 'feed'}` : 'With a feed';
   };
-  const todayCount = listed.filter((it) => it.date === today).length;
-  const foldedSummary =
-    todayCount > 0 ? `${todayCount} ${todayCount === 1 ? 'record' : 'records'} today` : listed.length > 0 ? 'Nothing logged today' : 'Nothing logged yet';
-  const visible = expanded ? shown : shown.slice(0, foldedLimit);
-  const canExpand = shown.length > foldedLimit;
-
-  // Group the visible rows by day, newest day first.
-  const groups: Array<{ date: string; rows: RecordItem[] }> = [];
-  for (const it of visible) {
-    const last = groups[groups.length - 1];
+  // Group the rows by day, newest day first; the latest days are listed, each folded until tapped.
+  const allGroups: Array<{ date: string; rows: RecordItem[] }> = [];
+  for (const it of shown) {
+    const last = allGroups[allGroups.length - 1];
     if (last && last.date === it.date) last.rows.push(it);
-    else groups.push({ date: it.date, rows: [it] });
+    else allGroups.push({ date: it.date, rows: [it] });
   }
+  const groups = expanded ? allGroups : allGroups.slice(0, dayLimit);
+  const canExpand = allGroups.length > dayLimit;
 
   const toggleKinds: ToggleKind[] = ['feed', 'diaper', 'sleep', 'bath', 'activity', 'medicine'];
   const toggleLabels: Record<ToggleKind, string> = {
@@ -530,14 +525,17 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
   };
 
   return (
-    <div data-fold-card={open ? 'open' : 'folded'} className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-      <RecordsFoldHeader open={open} onToggle={() => setOpen((v) => !v)} summary={foldedSummary}>
-        {loggers.length > 1 && (
-          <CaregiverFilter loggers={loggers} value={loggerFilter} onChange={onLoggerFilterChange} label="Filter records by caregiver" />
-        )}
-      </RecordsFoldHeader>
-      {open && (
-      <div className="px-4 pb-3 flex flex-col gap-3">
+    <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+      <div className="px-4 pt-4 pb-3 flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Records</h3>
+          <div className="flex items-center gap-1.5">
+            {shown.length > 0 && <UnfoldAllButton folds={dayFolds} />}
+            {loggers.length > 1 && (
+              <CaregiverFilter loggers={loggers} value={loggerFilter} onChange={onLoggerFilterChange} label="Filter records by caregiver" />
+            )}
+          </div>
+        </div>
         <KindToggle
           label="Show records of"
           className="flex-wrap"
@@ -561,11 +559,10 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
           />
         )}
       </div>
-      )}
 
       <DraftRecords profileId={activeProfile?.id} />
 
-      {open && (shown.length === 0 ? (
+      {shown.length === 0 ? (
         <div className="px-6 pb-8 pt-4 text-center text-xs text-stone-500 dark:text-stone-400">{emptyText}</div>
       ) : (
         <div className="border-t border-stone-100 dark:border-stone-800">
@@ -576,15 +573,15 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
               activeProfile?.type === 'baby' ? formatAgeFromBirthDate(activeProfile.dateOfEvent, g.date) : null;
             return (
               <section key={g.date} aria-label={formatDayLabel(g.date, today)}>
-                <div className="px-4 py-2 bg-stone-50/80 dark:bg-stone-800/50 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                  <div className="flex items-baseline gap-1.5 min-w-0">
-                    <span className="text-xs font-bold text-stone-900 dark:text-white">{formatDayLabel(g.date, today)}</span>
-                    {ageLabel && <span className="text-[0.6875rem] font-semibold text-emerald-800 dark:text-emerald-300">{ageLabel}</span>}
-                  </div>
-                  {totalsText && (
-                    <span className="text-[0.6875rem] font-mono text-stone-600 dark:text-stone-300">{totalsText}</span>
-                  )}
-                </div>
+                <DayFoldHeading
+                  label={formatDayLabel(g.date, today)}
+                  ageLabel={ageLabel}
+                  totals={totalsText}
+                  count={g.rows.length}
+                  open={dayFolds.isOpen(g.date)}
+                  onToggle={() => dayFolds.toggle(g.date)}
+                />
+                {dayFolds.isOpen(g.date) && (
                 <ul className="divide-y divide-stone-100 dark:divide-stone-800">
                   {g.rows.map((it) => {
                     const d = describe(it);
@@ -661,25 +658,26 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
                     );
                   })}
                 </ul>
+                )}
               </section>
             );
           })}
         </div>
-      ))}
+      )}
 
-      {open && canExpand && (
+      {canExpand && (
         <button
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
           aria-expanded={expanded}
           className="w-full px-5 py-3 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
         >
-          <span>{expanded ? `Show latest ${foldedLimit}` : `Show all ${shown.length}`}</span>
+          <span>{expanded ? `Show latest ${dayLimit} days` : `Show all ${allGroups.length} days`}</span>
           <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
         </button>
       )}
 
-      {open && <OlderHistoryNote className="mx-4 mb-4" />}
+      <OlderHistoryNote className="mx-4 mb-4" />
       <EditAuthModal
         isOpen={Boolean(pendingEdit)}
         title={pendingEdit?.kind === 'sleep' ? 'Confirm Edit Sleep' : pendingEdit?.kind === 'activity' ? 'Confirm Edit Activity' : pendingEdit?.kind === 'medicine' ? 'Confirm Edit Dose' : 'Confirm Edit Meal'}
