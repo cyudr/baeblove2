@@ -1,4 +1,4 @@
-/* BaebLove service worker: keeps the app's own files so it opens without a connection.
+/* baeblove service worker: keeps the app's own files so it opens without a connection.
    Data is not handled here; see src/lib/offlineQueue.ts. Cache name mirrors
    APP_CONFIG.storage.offline.shellCacheName. */
 const SHELL = 'bae-shell-v1';
@@ -115,7 +115,7 @@ self.addEventListener('push', (event) => {
     data = { body: event.data ? event.data.text() : '' };
   }
   event.waitUntil(
-    self.registration.showNotification(data.title || 'BaebLove reminder', {
+    self.registration.showNotification(data.title || 'baeblove reminder', {
       body: data.body || '',
       tag: data.tag || 'baelove-reminder',
       icon: '/icons/icon-192.png',

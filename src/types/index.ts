@@ -736,7 +736,7 @@ export type MedicineFeedTiming = 'none' | 'with' | 'relative' | 'before' | 'afte
 
 /**
  * A registered medicine course for one child (row in `entries`, entry_type 'medicine_course').
- * Everything is what the parent enters from the label or the doctor; BaebLove suggests nothing.
+ * Everything is what the parent enters from the label or the doctor; baeblove suggests nothing.
  * Doses given are still logged as `health` rows (kind 'medicine') with the same medicine name.
  */
 export interface MedicineCourse {
