@@ -25,11 +25,11 @@ export const PushReminderToggle: React.FC = () => {
   };
 
   const text: Record<Exclude<PushStatus, 'not-configured'>, string> = {
-    on: 'On for this device. Reminders arrive even when BaebLove is closed.',
-    off: 'Off for this device. Turn on to get reminders when BaebLove is closed.',
-    blocked: 'Notifications are blocked for BaebLove in this browser. Allow them in the browser settings first.',
+    on: 'On for this device. Reminders arrive even when baeblove is closed.',
+    off: 'Off for this device. Turn on to get reminders when baeblove is closed.',
+    blocked: 'Notifications are blocked for baeblove in this browser. Allow them in the browser settings first.',
     unsupported:
-      'This browser cannot receive them. On iPhone or iPad, add BaebLove to the Home Screen and open it from there.',
+      'This browser cannot receive them. On iPhone or iPad, add baeblove to the Home Screen and open it from there.',
   };
 
   return (

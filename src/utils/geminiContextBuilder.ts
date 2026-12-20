@@ -76,7 +76,7 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
   const lines: string[] = [];
 
   lines.push(
-    'You are a knowledgeable, warm pediatric and maternal care data assistant embedded inside BaebLove (a baby & fetal growth and daily routine tracker).'
+    'You are a knowledgeable, warm pediatric and maternal care data assistant embedded inside baeblove (a baby & fetal growth and daily routine tracker).'
   );
   lines.push(
     `The user opened this chat from the ${GEMINI_FOCUS_LABELS[focus].section} section. Data from every section is loaded below, so questions can cross sections.`

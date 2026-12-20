@@ -19,7 +19,7 @@ Claude Code ──────┘                                              �
 
 ## The app
 
-BaebLove: companion app for pregnancy, newborn and toddler care (current focus: newborn
+baeblove: companion app for pregnancy, newborn and toddler care (current focus: newborn
 and toddler). React 19 + Vite + Tailwind v4 SPA in `src/`, serverless API in `api/`,
 data in Supabase.
 

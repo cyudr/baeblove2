@@ -94,7 +94,7 @@ export async function runBackup(): Promise<BackupResult> {
 
   const createdAt = new Date().toISOString();
   const file = `baelove-backup-${createdAt.slice(0, 10)}.json.gz`;
-  const bytes = gzipSync(Buffer.from(JSON.stringify({ app: 'BaebLove', createdAt, tables })));
+  const bytes = gzipSync(Buffer.from(JSON.stringify({ app: 'baeblove', createdAt, tables })));
   const storage = db.storage;
   const put = () => storage.from(BACKUP_BUCKET).upload(file, bytes, { contentType: 'application/gzip', upsert: true });
   let saved = await put();

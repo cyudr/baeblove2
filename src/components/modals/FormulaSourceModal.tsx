@@ -971,7 +971,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
                     The percentile charts printed in Singapore&apos;s Child Health Booklet, from the Anthropometric Study on Pre-School Children in Singapore (2000, National Healthcare Group Polyclinics): weight, height/length, head circumference and BMI for boys and girls, with the 3rd, 10th, 25th, 50th, 75th, 90th and 97th percentiles.
                   </p>
                   <p>
-                    The booklet prints charts, not tables. BaebLove reads each curve from the booklet PDF at every month (exactly as drawn), then fits L, M and S to the seven curves for each month so percentiles and z-scores between the lines follow the booklet. The fit matches every printed curve to within 0.01 kg or cm.
+                    The booklet prints charts, not tables. baeblove reads each curve from the booklet PDF at every month (exactly as drawn), then fits L, M and S to the seven curves for each month so percentiles and z-scores between the lines follow the booklet. The fit matches every printed curve to within 0.01 kg or cm.
                   </p>
                   <p>
                     <a

@@ -1,4 +1,4 @@
-# BaebLove — Product & Design System
+# baeblove — Product & Design System
 
 > **Status:** living document · **Last verified against code:** 2026-12-19 (`main` @ `0591f88`)
 > **Companion docs:** [`architecture.md`](architecture.md) covers system structure and persistence; [`data-model.md`](data-model.md) lists every datapoint a screen logs and where it is stored; [`README.md`](../README.md) is the user guide.
@@ -134,7 +134,7 @@ The app uses **Tailwind CSS v4 default tokens directly** (the `@theme` block in 
 
 Each accent has one meaning. Use 50/100 for tinted backgrounds, 200 for tinted borders, 600–700 for text and solid fills in light mode, 300–400 for text in dark mode, 950/30–40 for tinted backgrounds in dark mode.
 
-| Accent | Meaning in BaebLove | Examples |
+| Accent | Meaning in baeblove | Examples |
 | :--- | :--- | :--- |
 | **Emerald** | Growth, milk intake, success, fresh stash, primary "save" | Weight, intake bar, Save buttons. |
 | **Sky** | Hydration, diapers, hand expression, informational focus | Diaper charts, focus rings on inputs. |
@@ -296,6 +296,6 @@ Target: **WCAG 2.2 AA**.
 | D2 | Very small text (below `0.6875rem`) in dense charts and tables. | Raise to ≥ `text-[0.6875rem]` when touching those components. |
 | D3 | Modal accessibility inconsistent (see §9). Layout is shared (`bae-*` classes); behaviour is not. | Extract one shared `Modal` component implementing the §5 recipe and a11y rules. |
 | D4 | No `prefers-reduced-motion` handling. | Add `motion-reduce:` variants to spinners/pulses. |
-| D5 | Product name: "BaebLove" in the app, `index.html` and the web manifest; `metadata.json` (AI Studio) still says "Sprout & Bloom". | `metadata.json` is AI Studio's file: change it there if the owner wants. |
+| D5 | Product name: "baeblove" in the app, `index.html` and the web manifest; `metadata.json` (AI Studio) still says "Sprout & Bloom". | `metadata.json` is AI Studio's file: change it there if the owner wants. |
 | D6 | Button recipes vary slightly (`font-semibold` vs `font-bold`, with/without shadow). | Converge on §5 recipes, ideally via a shared `Button` component. |
 | D7 | ~100 `text-stone-500` usages without a `dark:` variant (low contrast in dark mode). | Add `dark:text-stone-400` when touching those components. |
