@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
 import { APP_CONFIG } from '../../appConfig';
 import { formatProfileAge } from '../../utils/stageTimeline';
@@ -1155,8 +1155,35 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const chooseFeedPart = (part: FeedPart) =>
     applySheetParts(part !== 'meal', part !== 'milk', sheetDiaperOn);
   /** Feed opens with the stage's part: milk, or meal once the baby has meals only. */
-  const openFeedSheet = (part: Exclude<FeedPart, 'both'> = feeding.defaultPart) =>
-    openLogSheet(part === 'meal' ? 'meal' : 'feed');
+  const openFeedSheet = (part: Exclude<FeedPart, 'both'> = feeding.defaultPart) => {
+    // A feed timer is running or paused: Feed reopens that feed's form instead of a blank one.
+    if (part !== 'meal' && feedTimer.active && editingRoutineId === null) openRunningFeedSheet();
+    else openLogSheet(part === 'meal' ? 'meal' : 'feed');
+  };
+
+  // The last kind of feed form the running feed timer was in (Milk, or Milk + Diaper).
+  const timedSheetModeRef = useRef<'feed' | 'both'>('feed');
+  useEffect(() => {
+    if (editingRoutineId === null && (logSheetMode === 'feed' || logSheetMode === 'both')) {
+      timedSheetModeRef.current = logSheetMode;
+    }
+  }, [logSheetMode, editingRoutineId]);
+  /** A feed is being timed: reopen its form as it was left (fields kept), at the time the timer started. */
+  const openRunningFeedSheet = () => {
+    if (editingRoutineId !== null) {
+      openLogSheet('feed');
+      return;
+    }
+    const timedFeed = readFeedTimer(activeProfile?.id);
+    if (timedFeed) {
+      const at = new Date(timedFeed.firstStartMs);
+      const p2 = (n: number) => String(n).padStart(2, '0');
+      setRoutineDate(`${at.getFullYear()}-${p2(at.getMonth() + 1)}-${p2(at.getDate())}`);
+      setRoutineTime(`${p2(at.getHours())}:${p2(at.getMinutes())}`);
+    }
+    setRoutineError(null);
+    setLogSheetMode(timedSheetModeRef.current);
+  };
 
   // Quick log from any tab: Feed, Diaper or Meal opens this tab's log sheet.
   useQuickLogIntent(['feed', 'diaper', 'meal'], (kind) => {
@@ -1332,12 +1359,18 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   {feedingNow ? 'Feed in progress' : 'Next feed'}
                 </div>
                 {feedingNow ? (
-                  <div className="flex flex-wrap items-baseline gap-x-2">
+                  <button
+                    type="button"
+                    onClick={openRunningFeedSheet}
+                    aria-label="Open the feed in progress"
+                    className="flex flex-wrap items-baseline gap-x-2 text-left cursor-pointer rounded-xl -mx-1 px-1 hover:bg-sky-50 dark:hover:bg-sky-950/40 transition-colors"
+                  >
                     <span className="text-3xl font-black text-sky-900 dark:text-sky-200">Feeding now</span>
                     <span className="text-xs font-mono text-stone-500 dark:text-stone-400">
                       ({Math.floor(feedTimer.elapsedMs / 60_000)} min{feedTimer.running ? '' : ', paused'})
                     </span>
-                  </div>
+                    <span className="text-xs font-semibold text-sky-700 dark:text-sky-300">Tap to open</span>
+                  </button>
                 ) : nextFeedRecommendation && nextFeedStale ? (
                   <div className="text-sm font-bold text-stone-800 dark:text-stone-100 mt-0.5">
                     {nothingSinceLabel('feed', nextFeedRecommendation.lastFeedDate, nextFeedRecommendation.lastFeedTime)}.
