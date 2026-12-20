@@ -354,7 +354,8 @@ Daily care.
   Sleep in the + menu) starts a sleep, or opens Woke up while one runs; log a past sleep with
   **Log an activity**.
 - **Next feed:** suggested amount and time, learnt from the baby's own rhythm, weight and recent
-  diapers.
+  diapers. Tap it to change its time or amount, or skip it (the same pop-up as the next feed on
+  the Milk intake bar).
 - **Milk intake:** today's total against the target range (weight × mL per kg per day), a
   sideways-scrolling timeline of past days and tomorrow's plan. Tap a feed to edit it; tap a
   planned feed to change or skip it. The formula behind the numbers is in the **How it works**
