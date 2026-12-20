@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { computeNetWeight } from '../../utils/growthScale';
+import { useClothesWeight } from '../../hooks/useClothesWeight';
 import { SliderNumberField, feedAmountRange } from '../common/SliderNumberField';
 import { Droplets, Scale, X } from 'lucide-react';
 import { CaregiverChips } from '../common/CaregiverChips';
@@ -44,7 +45,9 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
   // Growth fields
   // Scale reading and clothes; the saved weight is raw − clothes (Dec 2026).
   const [rawWeight, setRawWeight] = useState('');
-  const [clothesWeight, setClothesWeight] = useState('');
+  // Clothes typed in grams by default (kg on request); clothesWeight is always kg text.
+  const clothes = useClothesWeight();
+  const clothesWeight = clothes.kgText;
   const { netWeight, scaleError } = computeNetWeight(rawWeight, clothesWeight);
   const [dailyLength, setDailyLength] = useState('');
   const [temperature, setTemperature] = useState('');
@@ -73,10 +76,10 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
       setLoggedBy(growthRecord.name ?? '');
       const raw = growthRecord.raw_weight ?? growthRecord.daily_weight;
       setRawWeight(raw !== null ? String(raw) : '');
-      setClothesWeight(
+      clothes.setFromKg(
         growthRecord.raw_weight !== null && growthRecord.clothes_weight !== null
-          ? String(growthRecord.clothes_weight)
-          : ''
+          ? growthRecord.clothes_weight
+          : null
       );
       setDailyLength(growthRecord.daily_length !== null ? String(growthRecord.daily_length) : '');
       setTemperature(growthRecord.temperature !== null ? String(growthRecord.temperature) : '');
@@ -312,16 +315,29 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    Clothes weight (kg)
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label
+                      htmlFor="edit-clothes-weight"
+                      className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300"
+                    >
+                      Clothes weight ({clothes.unit})
+                    </label>
+                    <button
+                      type="button"
+                      onClick={clothes.toggleUnit}
+                      className="text-[0.6875rem] font-semibold text-amber-700 dark:text-amber-300 cursor-pointer"
+                    >
+                      Use {clothes.unit === 'g' ? 'kg' : 'g'}
+                    </button>
+                  </div>
                   <input
+                    id="edit-clothes-weight"
                     type="number" inputMode="decimal"
-                    step="0.001"
+                    step={clothes.unit === 'g' ? '1' : '0.001'}
                     min="0"
-                    value={clothesWeight}
-                    onChange={(e) => setClothesWeight(e.target.value)}
-                    placeholder="e.g. 0.150"
+                    value={clothes.input}
+                    onChange={(e) => clothes.setInput(e.target.value)}
+                    placeholder={clothes.unit === 'g' ? 'e.g. 150' : 'e.g. 0.150'}
                     className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-amber-500"
                   />
                 </div>

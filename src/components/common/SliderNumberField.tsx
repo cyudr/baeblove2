@@ -35,6 +35,10 @@ interface SliderNumberFieldProps {
   children?: React.ReactNode;
   /** Called when the person changes the value themselves (slider, −/+, keyboard or chip). */
   onUserChange?: () => void;
+  /** Two rows instead of three: smaller boxes, no min/max row; "last …" moves into the label row. */
+  compact?: boolean;
+  /** Extra content at the right end of the label row (compact layouts). */
+  labelExtra?: React.ReactNode;
 }
 
 function decimalsOf(step: number): number {
@@ -70,6 +74,8 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
   highlight,
   children,
   onUserChange,
+  compact = false,
+  labelExtra,
 }) => {
   const [typing, setTyping] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -108,13 +114,18 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
   const sliderValue = current ?? anchor ?? (emptyIsZero ? 0 : (lo + hi) / 2);
   const buttonStep = range.buttonStep ?? range.step;
   const fmt = (n: number) => n.toFixed(decimals);
+  const waitingHint = waiting && anchor !== null ? `last ${fmt(anchor)}` : null;
 
   return (
     <div className="min-w-0">
       <div className="flex items-center justify-between gap-2 mb-1">
         <span className={`text-xs font-semibold ${labelClassName}`}>
           {label} ({unit})
+          {compact && waitingHint && (
+            <span className="ml-1.5 font-normal text-[0.625rem] text-stone-400 font-mono">{waitingHint}</span>
+          )}
         </span>
+        {labelExtra && <span className="ml-auto min-w-0">{labelExtra}</span>}
         {typing ? (
           <input
             ref={inputRef}
@@ -142,14 +153,14 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
             }}
             placeholder={emptyIsZero ? '0' : ''}
             aria-label={`${label} (${unit})`}
-            className="w-32 h-11 px-2 text-center text-lg font-bold font-mono bg-stone-50 dark:bg-stone-800 border border-emerald-500 text-stone-900 dark:text-white rounded-xl focus:outline-hidden"
+            className={`${compact ? 'w-28 h-9' : 'w-32 h-11'} px-2 text-center text-lg font-bold font-mono bg-stone-50 dark:bg-stone-800 border border-emerald-500 text-stone-900 dark:text-white rounded-xl focus:outline-hidden`}
           />
         ) : (
           <button
             type="button"
             onClick={() => setTyping(true)}
             aria-label={`Type ${label} with the keyboard`}
-            className="h-11 min-w-[7rem] px-3 flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-white cursor-pointer"
+            className={`${compact ? 'h-9 min-w-[6rem]' : 'h-11 min-w-[7rem]'} px-3 flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-white cursor-pointer`}
           >
             <span className="text-lg font-bold font-mono tabular-nums">
               {current !== null ? value : waiting ? '–' : '0'}
@@ -165,7 +176,7 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
           type="button"
           onClick={() => emit(waiting ? sliderValue : (current ?? 0) - buttonStep)}
           aria-label={`Less ${label}`}
-          className="w-11 h-11 shrink-0 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
+          className={`${compact ? 'w-9 h-9' : 'w-11 h-11'} shrink-0 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer`}
         >
           <Minus className="w-4 h-4" />
         </button>
@@ -181,17 +192,18 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
           }}
           aria-label={label}
           aria-valuetext={current !== null ? `${value} ${unit}` : 'not entered'}
-          className={`flex-1 min-w-0 h-11 cursor-pointer ${accentClassName} ${waiting ? 'opacity-60' : ''}`}
+          className={`flex-1 min-w-0 ${compact ? 'h-9' : 'h-11'} cursor-pointer ${accentClassName} ${waiting ? 'opacity-60' : ''}`}
         />
         <button
           type="button"
           onClick={() => emit(waiting ? sliderValue : (current ?? 0) + buttonStep)}
           aria-label={`More ${label}`}
-          className="w-11 h-11 shrink-0 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
+          className={`${compact ? 'w-9 h-9' : 'w-11 h-11'} shrink-0 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer`}
         >
           <Plus className="w-4 h-4" />
         </button>
       </div>
+      {!compact && (
       <div className="flex justify-between px-[3.25rem] text-[0.625rem] font-mono text-stone-400 tabular-nums">
         <span>{fmt(lo)}</span>
         {waiting && anchor !== null && (
@@ -201,6 +213,7 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
         )}
         <span>{fmt(hi)}</span>
       </div>
+      )}
       {suggestions && suggestions.length > 0 && (
         <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label={`Quick ${label} amounts`}>
           {(highlight != null && suggestions.includes(highlight)
