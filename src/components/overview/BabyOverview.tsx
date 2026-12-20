@@ -12,6 +12,7 @@ import { OverviewCaptionModal } from './OverviewCaptionModal';
 import { formatOverviewCaption } from '../../lib/overviewCaption';
 import { feedMark, timelineDotScale } from '../../utils/timelineScale';
 import { useElementWidth } from '../../hooks/useElementWidth';
+import { useInstallPrompt } from '../../hooks/useInstallPrompt';
 import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
 import { isNextDueStale, nothingSinceLabel } from '../../utils/nextDue';
 
@@ -339,6 +340,9 @@ const WeightSparkline: React.FC<{ points: SmoothedWeightPoint[]; showFitted: boo
 export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
   const now = new Date();
   const [captionEditOpen, setCaptionEditOpen] = useState(false);
+  // The Install app pill sits in the hero's top right corner; while it shows, the row starts below it.
+  const { mode: installMode } = useInstallPrompt();
+  const reserveInstallRoom = Boolean(p.heroSlot) && installMode !== null;
   const captionText = formatOverviewCaption(p.caption, p.ageLabel);
   const nowMin = p.isTodayBucket ? now.getHours() * 60 + now.getMinutes() : null;
   const nextMin =
@@ -394,7 +398,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
         className="relative rounded-3xl bg-emerald-900 dark:bg-emerald-950 text-emerald-50 p-5 sm:p-6 shadow-xs space-y-4"
       >
         {p.heroSlot}
-        <div className="flex items-center gap-3 pr-20 sm:pr-0">
+        <div className={`flex items-center gap-3 ${reserveInstallRoom ? 'pt-6 sm:pt-0 sm:pr-28' : ''}`}>
           <button
             type="button"
             onClick={p.onOpenStage}
@@ -415,8 +419,8 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
             <div className="text-xs font-semibold text-emerald-200">{greetingFor(now.getHours())}</div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight break-words">{p.name}</h1>
           </div>
-          {/* As wide as the Day number (w-min); the caption wraps under it so the name keeps its room. */}
-          <div className="ml-auto text-right shrink-0 w-min min-w-[5.5rem]">
+          {/* Uses the free room on the right, up to half the row, so the name keeps its room too. */}
+          <div className="ml-auto text-right shrink-0 max-w-[50%] min-w-[5.5rem]">
             {p.ageDays !== null && (
               <div className="text-xl font-bold font-mono tabular-nums whitespace-nowrap">Day {p.ageDays}</div>
             )}
@@ -424,14 +428,14 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
               <button
                 type="button"
                 onClick={() => setCaptionEditOpen(true)}
-                className="block w-full text-xs leading-snug text-emerald-200 text-right break-words hover:text-white cursor-pointer"
+                className="block w-full text-xs leading-snug text-emerald-200 text-right text-balance break-words hover:text-white cursor-pointer"
                 aria-label={`${captionText}. Tap to change these words`}
                 title="Tap to change these words"
               >
                 {captionText}
               </button>
             ) : (
-              <div className="text-xs leading-snug text-emerald-200 break-words">{captionText}</div>
+              <div className="text-xs leading-snug text-emerald-200 text-balance break-words">{captionText}</div>
             )}
           </div>
         </div>
