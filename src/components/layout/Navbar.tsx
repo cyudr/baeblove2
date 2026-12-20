@@ -226,18 +226,18 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={() => setActiveTab('dashboard')}
             className="flex items-center gap-2 cursor-pointer text-left hover:opacity-90 transition-opacity shrink-0"
-            title="BaeLove Home"
+            title="BaebLove Home"
           >
             <img
               src="/favicon.svg"
-              alt="BaeLove"
+              alt="BaebLove"
               width={32}
               height={32}
               className="block w-8 h-8 rounded-xl shadow-xs shrink-0"
             />
             {showBrandTitle && (
               <span className="font-black text-stone-900 dark:text-white tracking-tight text-sm leading-none whitespace-nowrap">
-                BaeLove
+                BaebLove
               </span>
             )}
           </button>

@@ -364,7 +364,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
         </div>
         <div className="space-y-1.5">
           <h1 className="text-xl sm:text-2xl font-bold text-stone-900 dark:text-white">
-            Welcome to BaeLove
+            Welcome to BaebLove
           </h1>
           <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400 max-w-lg mx-auto">
             Add a baby or pregnancy profile to unlock personalized WHO growth curves, daily routine insights, stages, and milestones.

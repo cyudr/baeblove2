@@ -328,7 +328,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
               </ul>
               <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                 Every child develops at their own pace. The checklist is from the CDC; stage names and notes are
-                BaeLove&apos;s own, not from a health source.
+                BaebLove&apos;s own, not from a health source.
               </p>
             </div>
           )

@@ -118,7 +118,7 @@ function chipClass(active: boolean) {
 /**
  * Routine tab medicine card: log a dose, see when the next dose is allowed (from the waiting
  * time the parent enters) and set a reminder for it. Saved to the `health` table (kind 'medicine').
- * BaeLove never suggests a dose or a waiting time.
+ * BaebLove never suggests a dose or a waiting time.
  */
 export const MedicineCard: React.FC = () => {
   const { activeProfile, health, addAlarmRecord, alarmPreferences, alarmRecords, activeMedicineCourses } = useApp();
@@ -299,7 +299,7 @@ export const MedicineCard: React.FC = () => {
     }
     if (interval !== null && !res.record.interval_hours) {
       setNotice(
-        'The dose was saved, but the waiting time was not: the health table in Supabase has no interval_hours column yet. Run the one-line SQL from the BaeLove setup notes once, then edit this dose.'
+        'The dose was saved, but the waiting time was not: the health table in Supabase has no interval_hours column yet. Run the one-line SQL from the BaebLove setup notes once, then edit this dose.'
       );
     }
     setForm(null);

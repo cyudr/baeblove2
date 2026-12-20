@@ -171,7 +171,7 @@ export default async function handler(req: ApiRequest, res: ServerResponse): Pro
       });
       if (!mark.ok) continue;
       const payload = JSON.stringify({
-        title: alarm.alarm_label || 'BaeLove reminder',
+        title: alarm.alarm_label || 'BaebLove reminder',
         body: [alarm.alarm_time?.slice(0, 5), alarm.remark].filter(Boolean).join(' · '),
         tag: `alarm-${alarm.id}`,
         url: '/',

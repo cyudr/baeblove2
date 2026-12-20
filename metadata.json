@@ -1,5 +1,5 @@
 {
-  "name": "BaeLove",
+  "name": "BaebLove",
   "description": "Companion for newborn and toddler care: growth, feeding, sleep and milestones.",
   "requestFramePermissions": ["camera"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

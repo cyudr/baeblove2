@@ -1,7 +1,7 @@
 import React from 'react';
 
 /**
- * Original illustrated profile icons, drawn for BaeLove (no third-party art).
+ * Original illustrated profile icons, drawn for BaebLove (no third-party art).
  * Every icon is a 64×64 tile: a soft pastel rounded square with a flat,
  * outline-free character on it, sharing one face kit (eyes, cheeks, smile).
  * Keys match the preset ids in src/data/profileIcons.ts.

@@ -1,4 +1,4 @@
-# BaeLove
+# BaebLove
 
 Companion app for pregnancy, newborn and toddler care (current focus: newborn and toddler).
 A web app for logging and following a baby's care: feeds, diapers, sleep, nursing, growth,
@@ -313,7 +313,7 @@ under **AI Studio → Settings → Secrets**.
 
 ### 7.1 Install it on your phone
 
-BaeLove works in any browser, but it is nicer as an installed app (full screen, own icon):
+BaebLove works in any browser, but it is nicer as an installed app (full screen, own icon):
 
 - **Android / Chrome, and computers:** tap **Install app** at the top right of the Overview, or
   use the browser menu → *Install app*.
