@@ -60,7 +60,11 @@ export function parseProfilePlan(raw: unknown): DayEdits | null {
     const edits = list
       .map((e) => (e && typeof e === 'object' ? (e as Record<string, unknown>) : null))
       .filter((e): e is Record<string, unknown> => e !== null && typeof e.time === 'string' && Number.isFinite(Number(e.ml)))
-      .map((e) => ({ time: String(e.time).slice(0, 5), ml: Number(e.ml) }));
+      .map((e) => ({
+        time: String(e.time).slice(0, 5),
+        ml: Number(e.ml),
+        ...(Number.isFinite(Number(e.savedAt)) && Number(e.savedAt) > 0 ? { savedAt: Number(e.savedAt) } : {}),
+      }));
     if (edits.length > 0) days[d] = edits;
   }
   return Object.keys(days).length > 0 ? days : null;
@@ -119,7 +123,7 @@ export function saveMilkPlanEdit(
 ) {
   const current = readAll()[profileId]?.[dateYmd] ?? [];
   const rest = current.filter((e) => e.time !== edit.time && e.time !== replaceTime);
-  setDayEdits(profileId, dateYmd, [...rest, edit]);
+  setDayEdits(profileId, dateYmd, [...rest, { ...edit, savedAt: edit.savedAt ?? Date.now() }]);
 }
 
 /** Takes one change back, so the suggested feeds fill that time again. */

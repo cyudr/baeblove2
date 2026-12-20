@@ -11,6 +11,8 @@ import { FEED_SESSION_MERGE_GAP_MIN, formatDurationHm, type NextFeedRecommendati
 export interface MilkPlanEdit {
   time: string;
   ml: number;
+  /** When the change was saved (ms). A feed logged before its time, after it was saved, uses it up. */
+  savedAt?: number;
 }
 
 export interface PlannedFeedSlot {
@@ -246,9 +248,21 @@ export function planTodayFeeds(args: {
     if (ms !== null && (lastLoggedMs === null || ms > lastLoggedMs)) lastLoggedMs = ms;
   }
   const earliestPlanMs = lastLoggedMs !== null ? lastLoggedMs + FEED_SESSION_MERGE_GAP_MIN * 60_000 : null;
+  const loggedMs = args.loggedTimes
+    .map((t) => (t ? planTimeMs(args.todayYmd, t) : null))
+    .filter((ms): ms is number => ms !== null);
+  const useUpMs = APP_CONFIG.feeding.milkPlanEdits.replaceWithinMin * 60_000;
+  const savedSlackMs = FEED_SESSION_MERGE_GAP_MIN * 60_000;
   const activeEdits = args.edits.filter((e) => {
     const ms = planTimeMs(args.todayYmd, e.time);
-    return ms !== null && (earliestPlanMs === null || ms > earliestPlanMs);
+    if (ms === null || (earliestPlanMs !== null && ms <= earliestPlanMs)) return false;
+    // A feed logged a little before a planned feed (after the plan was saved) is that feed: the
+    // plan is used up and the suggestion takes over again from the logged feed (owner, Dec 20 2026).
+    // A log's time is when the feed started, often entered a while later, hence the slack.
+    const usedUp = loggedMs.some(
+      (l) => l <= ms && ms - l < useUpMs && (e.savedAt === undefined || e.savedAt <= l + savedSlackMs)
+    );
+    return !usedUp;
   });
   const rec = args.rec;
   if (!rec) return { slots: [], goalMl: 0, activeEdits, earliestPlanMs };
