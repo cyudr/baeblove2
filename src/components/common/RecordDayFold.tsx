@@ -1,9 +1,12 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ChevronDown, ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
+import { APP_CONFIG } from '../../appConfig';
+import { toYmd } from '../../utils/dayLabel';
 
 /**
  * Day folding for the Records cards (Routine, Growth, Nursing): the card itself stays open,
- * each day inside it opens folded, and one button unfolds or folds every day.
+ * today opens showing its latest few rows, every other day opens folded, and one button
+ * unfolds or folds every day.
  */
 export interface DayFolds {
   isOpen: (date: string) => boolean;
@@ -11,13 +14,29 @@ export interface DayFolds {
   /** True once "Unfold all" was pressed (new days then open too). */
   allOpen: boolean;
   setAll: (open: boolean) => void;
+  /** How many of a day's rows to show: the latest few for today until "Show all", otherwise every row. */
+  rowLimit: (date: string) => number;
+  /** True while today lists every row. */
+  todayAll: boolean;
+  toggleTodayAll: () => void;
+  today: string;
 }
 
-export function useDayFolds(): DayFolds {
-  // Every day follows `allOpen`, except the days the user toggled by hand since.
+export function useDayFolds(today: string = toYmd(new Date())): DayFolds {
+  // Today starts open and the other days folded; "Unfold all" opens every day. The days the
+  // user toggled by hand since are the exceptions.
   const [allOpen, setAllOpen] = useState(false);
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(() => new Set());
-  const isOpen = useCallback((date: string) => allOpen !== flipped.has(date), [allOpen, flipped]);
+  const [todayAll, setTodayAll] = useState(false);
+  const isOpen = useCallback(
+    (date: string) => (allOpen || date === today) !== flipped.has(date),
+    [allOpen, flipped, today]
+  );
+  const rowLimit = useCallback(
+    (date: string) => (date === today && !allOpen && !todayAll ? APP_CONFIG.ui.foldedLogPreviewCount : Infinity),
+    [today, allOpen, todayAll]
+  );
+  const toggleTodayAll = useCallback(() => setTodayAll((v) => !v), []);
   const toggle = useCallback((date: string) => {
     setFlipped((prev) => {
       const next = new Set(prev);
@@ -26,11 +45,18 @@ export function useDayFolds(): DayFolds {
       return next;
     });
   }, []);
-  const setAll = useCallback((open: boolean) => {
-    setAllOpen(open);
-    setFlipped(new Set());
-  }, []);
-  return useMemo(() => ({ isOpen, toggle, allOpen, setAll }), [isOpen, toggle, allOpen, setAll]);
+  const setAll = useCallback(
+    (open: boolean) => {
+      setAllOpen(open);
+      // "Fold all" folds today too; "Unfold all" leaves no exception.
+      setFlipped(open ? new Set() : new Set([today]));
+    },
+    [today]
+  );
+  return useMemo(
+    () => ({ isOpen, toggle, allOpen, setAll, rowLimit, todayAll, toggleTodayAll, today }),
+    [isOpen, toggle, allOpen, setAll, rowLimit, todayAll, toggleTodayAll, today]
+  );
 }
 
 /** The rows of the newest `days` days (rows are sorted newest first). */
@@ -95,6 +121,23 @@ export const UnfoldAllButton: React.FC<{ folds: DayFolds }> = ({ folds }) => {
     >
       <Icon className="w-3.5 h-3.5" />
       {folds.allOpen ? 'Fold all' : 'Unfold all'}
+    </button>
+  );
+};
+
+/** Under today's rows: "Show all N today" while only the latest few are listed, then "Show latest 5". */
+export const TodayShowAllButton: React.FC<{ folds: DayFolds; date: string; count: number }> = ({ folds, date, count }) => {
+  const limit = APP_CONFIG.ui.foldedLogPreviewCount;
+  if (date !== folds.today || folds.allOpen || count <= limit) return null;
+  return (
+    <button
+      type="button"
+      onClick={folds.toggleTodayAll}
+      aria-expanded={folds.todayAll}
+      className="w-full min-h-11 px-5 py-2 border-t border-stone-100 dark:border-stone-800 text-xs font-bold text-emerald-800 dark:text-emerald-300 hover:bg-stone-50 dark:hover:bg-stone-800/60 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+    >
+      <span>{folds.todayAll ? `Show latest ${limit}` : `Show all ${count} today`}</span>
+      <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${folds.todayAll ? 'rotate-180' : ''}`} />
     </button>
   );
 };

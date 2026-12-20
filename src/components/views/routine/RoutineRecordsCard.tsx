@@ -2,7 +2,7 @@ import { OlderHistoryNote } from '../../common/OlderHistoryNote';
 import { deleteWithUndo, useIsPendingDelete } from '../../../lib/undoStore';
 import React, { useMemo, useState } from 'react';
 import { DraftRecords } from './DraftRecords';
-import { DayFoldHeading, UnfoldAllButton, useDayFolds } from '../../common/RecordDayFold';
+import { DayFoldHeading, TodayShowAllButton, UnfoldAllButton, useDayFolds } from '../../common/RecordDayFold';
 import { ChevronDown, Droplets, Pencil, Pill, Sparkles, Trash2 } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
@@ -583,7 +583,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
                 />
                 {dayFolds.isOpen(g.date) && (
                 <ul className="divide-y divide-stone-100 dark:divide-stone-800">
-                  {g.rows.map((it) => {
+                  {g.rows.slice(0, dayFolds.rowLimit(g.date)).map((it) => {
                     const d = describe(it);
                     const style = DATA_KINDS[d.kind];
                     const Icon = d.firstTime ? Sparkles : style.icon;
@@ -659,6 +659,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
                   })}
                 </ul>
                 )}
+                {dayFolds.isOpen(g.date) && <TodayShowAllButton folds={dayFolds} date={g.date} count={g.rows.length} />}
               </section>
             );
           })}

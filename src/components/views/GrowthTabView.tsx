@@ -49,7 +49,7 @@ import { KindToggle } from '../common/KindToggle';
 import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
 import { requestRecordEdit } from '../../lib/recordEditIntent';
 import { formatDayLabel } from '../../utils/dayLabel';
-import { DayFoldHeading, UnfoldAllButton, countDays, limitToDays, useDayFolds } from '../common/RecordDayFold';
+import { DayFoldHeading, TodayShowAllButton, UnfoldAllButton, countDays, limitToDays, useDayFolds } from '../common/RecordDayFold';
 import {
   Scale,
   Ruler,
@@ -1394,7 +1394,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                     />
                     {historyDayFolds.isOpen(g.date) && (
                     <ul className="divide-y divide-stone-100 dark:divide-stone-800">
-                {g.rows.map((item) => {
+                {g.rows.slice(0, historyDayFolds.rowLimit(g.date)).map((item) => {
                   if (item.kind === 'daily') {
                     const row = item.row;
                     const recordDateStr = getGrowthRecordDate(row);
@@ -1574,6 +1574,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
 
                     </ul>
                     )}
+                    {historyDayFolds.isOpen(g.date) && <TodayShowAllButton folds={historyDayFolds} date={g.date} count={g.rows.length} />}
                   </section>
                 ))}
               </div>
