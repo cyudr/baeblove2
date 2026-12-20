@@ -166,6 +166,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     formulaSettings,
     theme,
     activeBreastfeedingSessions,
+    updateProfile,
   } = useApp();
 
   const isDark = theme === 'dark';
@@ -822,6 +823,10 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
             name={activeProfile.name}
             ageLabel={currentBabyAgeLabel}
             ageDays={currentBabyAgeDays}
+            caption={activeProfile.overviewCaption}
+            onSaveCaption={(value) => {
+              void updateProfile(activeProfile.id, { overviewCaption: value });
+            }}
             unitSystem={unitSystem}
             heroSlot={<InstallAppButton className="absolute top-3 right-3 z-20" />}
             icon={<ProfileIcon profile={activeProfile} className="w-13 h-13" />}

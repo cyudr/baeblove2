@@ -145,6 +145,17 @@ export const APP_CONFIG = {
       },
     },
 
+    /**
+     * Words under the Day number on the Overview header card. Each child can change them
+     * (tap the words); saved on the profile (`entries` payload `overviewCaption`).
+     * `{age}` is replaced by the child's age in words, for example "3 months 26 days".
+     */
+    overviewCaption: {
+      ageToken: '{age}' as string,
+      defaultTemplate: '{age} of loving you' as string,
+      maxLength: 80,
+    },
+
     /** Preset emojis & defaults for the Love Notes modal. */
     loveNotes: {
       emojiOptions: ['💖', '🌟', '✨', '🌱', '🧸', '🌈', '🥑', '🌙', '☀️', '🦋'] as const,
