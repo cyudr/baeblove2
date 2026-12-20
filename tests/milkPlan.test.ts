@@ -194,16 +194,13 @@ describe('feeds per day from the milk formula settings', () => {
     expect(plan.slots[0]).toMatchObject({ atMs: atT('01:35'), volumeMl: 80 });
   });
 
-  it('after the first feed of the day the plan adjusts as before', () => {
+  it('after the first feed the rest of feeds per day are still planned (Dec 21 2026)', () => {
     const plan = planTodayFeeds({
       rec, todayYmd: tomorrow, totalMl: 90, targetMl: 560, recommendedFeedMl: 90, perFeedMaxMl: 120,
       loggedTimes: ['00:10'], edits: [], feedsPerDay: 6,
     });
-    const fallback = planTodayFeeds({
-      rec, todayYmd: tomorrow, totalMl: 90, targetMl: 560, recommendedFeedMl: 90, perFeedMaxMl: 120,
-      loggedTimes: ['00:10'], edits: [],
-    });
-    expect(plan.slots).toEqual(fallback.slots);
+    expect(plan.slots).toHaveLength(5);
+    expect(plan.slots[0]).toMatchObject({ atMs: atT('01:35'), volumeMl: 80, feedNumber: 2 });
   });
 });
 
@@ -285,12 +282,13 @@ describe('audit: planned feeds by feed number (Dec 20 2026)', () => {
 
   it('skipping feed 5 leaves feed 6 at its own time', () => {
     const plan = planTodayFeeds({ ...base, totalMl: 500, edits: [{ time: '20:53', ml: 0, seq: 5 }] });
-    expect(plan.slots[0]).toMatchObject({ atMs: t('23:53'), edited: false, feedNumber: 5 });
+    // Feed 6 keeps its own time (two feeds left fit before midnight 93 minutes apart) and number.
+    expect(plan.slots[0]).toMatchObject({ atMs: t('22:26'), edited: false, feedNumber: 6 });
   });
 
   it('moving feed 5 an hour earlier moves feed 6 an hour earlier too', () => {
     const plan = planTodayFeeds({ ...base, totalMl: 500, edits: [{ time: '19:53', ml: 150, seq: 5 }] });
-    expect(plan.slots.map((s) => s.atMs)).toEqual([t('19:53'), t('22:53')]);
+    expect(plan.slots.map((s) => s.atMs)).toEqual([t('19:53'), t('21:26')]);
     expect(plan.slots[1].volumeMl).toBeGreaterThanOrEqual(80);
   });
 
@@ -309,5 +307,22 @@ describe('new day leans on 24 hours ÷ feeds a day', () => {
     const r = { subsequentIntervalMin: 180 } as unknown as NextFeedRecommendation;
     // 0.7 × 240 + 0.3 × 180 = 222 → 220 (5 min steps)
     expect(newDayIntervalMin(r, 6)).toBe(220);
+  });
+});
+
+describe('a long learned gap after the first feed (Dec 21 2026)', () => {
+  const d = '2026-12-21';
+  const t = (h: string) => planTimeMs(d, h) as number;
+  it('still plans feeds per day, closer together so they fit before midnight', () => {
+    const rec = {
+      recommendedTimestampMs: t('09:00'), recommendedTime: '09:00', recommendedDate: d,
+      subsequentIntervalMin: 300, recommendedMl: 160, lastFeedDate: d, lastFeedTime: '04:30',
+    } as unknown as NextFeedRecommendation;
+    const plan = planTodayFeeds({
+      rec, todayYmd: d, totalMl: 160, targetMl: 968, recommendedFeedMl: 138, perFeedMaxMl: 184,
+      loggedTimes: ['04:30'], edits: [], feedsPerDay: 6,
+    });
+    expect(plan.slots.map((s) => s.atMs)).toEqual(['09:00', '12:00', '15:00', '18:00', '21:00'].map(t));
+    expect(plan.slots.map((s) => s.feedNumber)).toEqual([2, 3, 4, 5, 6]);
   });
 });
