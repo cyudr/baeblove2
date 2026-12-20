@@ -1,5 +1,5 @@
 -- ============================================================================
--- BaebLove: Supabase Postgres schema (single source of truth for the database)
+-- baeblove: Supabase Postgres schema (single source of truth for the database)
 -- ============================================================================
 -- How to run: Supabase Dashboard -> SQL Editor -> New query -> paste ALL of this file -> Run.
 -- Works on a new, empty project and on the live database. Safe to run again at any time:

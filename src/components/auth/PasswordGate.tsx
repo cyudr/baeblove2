@@ -60,7 +60,7 @@ export const PasswordGate: React.FC<PasswordGateProps> = ({ onAuthenticated }) =
             <span>Protected Access Portal</span>
           </div>
           <h1 className="text-2xl font-black text-stone-900 dark:text-white tracking-tight">
-            BaebLove Portal
+            baeblove Portal
           </h1>
           <p className="text-xs text-stone-500 dark:text-stone-400 max-w-xs mx-auto leading-relaxed">
             This private growth tracker and maternal health journal is protected by a site access key.

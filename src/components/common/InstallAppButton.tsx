@@ -24,7 +24,7 @@ export function InstallAppButton({ className = '' }: { className?: string }) {
       <button
         type="button"
         onClick={() => setShowHelp((v) => !v)}
-        title="Install BaebLove on this device"
+        title="Install baeblove on this device"
         className="px-2.5 py-1 text-[0.6875rem] font-bold rounded-full bg-white/85 hover:bg-white dark:bg-stone-800/85 dark:hover:bg-stone-800 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 shadow-2xs transition-colors flex items-center gap-1 whitespace-nowrap cursor-pointer"
       >
         <Download className="w-3.5 h-3.5" />
@@ -34,11 +34,11 @@ export function InstallAppButton({ className = '' }: { className?: string }) {
       {showHelp && (
         <div
           role="dialog"
-          aria-label="Install BaebLove"
+          aria-label="Install baeblove"
           className="absolute right-0 top-full mt-2 w-60 rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 p-3 shadow-lg text-xs text-stone-700 dark:text-stone-200 space-y-2 z-30"
         >
           <div className="flex items-center justify-between">
-            <span className="font-bold text-stone-900 dark:text-white">{mode === 'ios' ? 'Add to Home Screen' : 'Install BaebLove'}</span>
+            <span className="font-bold text-stone-900 dark:text-white">{mode === 'ios' ? 'Add to Home Screen' : 'Install baeblove'}</span>
             <button
               type="button"
               onClick={() => setShowHelp(false)}

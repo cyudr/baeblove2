@@ -1,4 +1,4 @@
-# BaebLove — Architecture
+# baeblove — Architecture
 
 > **Status:** living document · **Last verified against code:** 2026-12-19 (`main` @ `0591f88`)
 > **Structure:** [arc42](https://arc42.org) sections, [C4 model](https://c4model.com) diagrams (Mermaid), [ADR](https://adr.github.io)-style decision log.
@@ -13,7 +13,7 @@
 
 ## 1. Introduction and goals
 
-BaebLove is a companion web app for parents and caregivers across pregnancy, the newborn period and toddlerhood. **The current development focus is newborn and toddler care.** It combines fast daily logging (feeds and meals, diapers, sleep, bath and activities, medicine, weight, temperature, vaccines, nursing, milk stash) with clinically grounded analytics (WHO 2006 and Singapore growth standards, smoothed weight trends, milk-intake targets, next-feed suggestions, fetal biometry) and household helpers (care alarms with web push, shared running timers, lullaby player, AI assistant).
+baeblove is a companion web app for parents and caregivers across pregnancy, the newborn period and toddlerhood. **The current development focus is newborn and toddler care.** It combines fast daily logging (feeds and meals, diapers, sleep, bath and activities, medicine, weight, temperature, vaccines, nursing, milk stash) with clinically grounded analytics (WHO 2006 and Singapore growth standards, smoothed weight trends, milk-intake targets, next-feed suggestions, fetal biometry) and household helpers (care alarms with web push, shared running timers, lullaby player, AI assistant).
 
 ### 1.1 Top quality goals
 
@@ -56,8 +56,8 @@ BaebLove is a companion web app for parents and caregivers across pregnancy, the
 ```mermaid
 flowchart LR
   caregiver(["Caregiver<br/>(parent, partner, family)"])
-  subgraph bae["BaebLove"]
-    app["BaebLove web app<br/>React SPA + serverless API"]
+  subgraph bae["baeblove"]
+    app["baeblove web app<br/>React SPA + serverless API"]
   end
   supa[("Supabase<br/>Postgres + Realtime")]
   gemini["Google Gemini API"]
@@ -419,7 +419,7 @@ The audit in `data-model.md` found duplicated settings, a hash-bridged profile i
 | T1 | Few automated tests. | UI regressions caught only by manual checks. | Partly done: Vitest unit tests for the core logic in `tests/`, run in CI. No UI or end-to-end tests yet. |
 | T2 | Unused code: `GrowthVelocityCard`, `MilestoneRadarProgress`, `useViewportArea`; unused deps `motion`, `autoprefixer`; half-wired handlers in `FetalHubView`, `MilestonesView`. | Noise for both AI editors. | Listed in PR #2; owner to decide. |
 | T3 | Very large files: `BreastfeedingView.tsx` (~4.7k), `AppContext.tsx` (~4.1k), `careInterpreter.ts` (~3k), `careTablesStorage.ts` (~2.9k), `RoutineView.tsx` (~2.4k lines). | Hard to edit safely. | Split by domain when touched. |
-| T4 | Product name mismatch: `metadata.json` (AI Studio) says "Sprout & Bloom" and `package.json` name is `react-example`; the app, `index.html` and the manifest say "BaebLove". | Minor confusion. | Owner to decide. |
+| T4 | Product name mismatch: `metadata.json` (AI Studio) says "Sprout & Bloom" and `package.json` name is `react-example`; the app, `index.html` and the manifest say "baeblove". | Minor confusion. | Owner to decide. |
 
 ---
 

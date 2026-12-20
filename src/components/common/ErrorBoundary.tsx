@@ -2,7 +2,7 @@ import React from 'react';
 import { AlertTriangle, RotateCw } from 'lucide-react';
 
 interface ErrorBoundaryProps {
-  /** What failed, in the user's words: "Routine", "BaebLove". */
+  /** What failed, in the user's words: "Routine", "baeblove". */
   area: string;
   /** Full screen (nothing else is left to show) instead of a card inside the page. */
   fullScreen?: boolean;
