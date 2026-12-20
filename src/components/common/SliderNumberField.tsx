@@ -35,7 +35,10 @@ interface SliderNumberFieldProps {
   children?: React.ReactNode;
   /** Called when the person changes the value themselves (slider, −/+, keyboard or chip). */
   onUserChange?: () => void;
-  /** Two rows instead of three: smaller boxes, no min/max row; "last …" moves into the label row. */
+  /**
+   * Two rows instead of three: smaller boxes, no min/max row; "last …" moves into the label row.
+   * Default since the owner asked for shorter forms (Dec 2026); pass false for the old layout.
+   */
   compact?: boolean;
   /** Extra content at the right end of the label row (compact layouts). */
   labelExtra?: React.ReactNode;
@@ -74,7 +77,7 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
   highlight,
   children,
   onUserChange,
-  compact = false,
+  compact = true,
   labelExtra,
 }) => {
   const [typing, setTyping] = useState(false);

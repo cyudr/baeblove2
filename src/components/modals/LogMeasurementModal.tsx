@@ -14,6 +14,7 @@ import {
   BookOpen,
   AlarmClock,
   Volume2,
+  Plus,
 } from 'lucide-react';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { SliderNumberField } from '../common/SliderNumberField';
@@ -142,6 +143,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
   const [lengthInput, setLengthInput] = useState<string>(''); // cm or inches
   const [hcInput, setHcInput] = useState<string>(''); // cm or inches
   const [temperatureInput, setTemperatureInput] = useState<string>(''); // °C
+  const [showTempField, setShowTempField] = useState(false);
   const [loggedByInput, setLoggedByInput] = useState<string>('');
   const [pediatricianVisit, setPediatricianVisit] = useState(true);
   const [notes, setNotes] = useState('');
@@ -204,6 +206,8 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
           : ''
       );
       setTemperatureInput('');
+      setShowTempField(false);
+    setShowTempField(false);
       setLoggedByInput(editingBabyMeasurement.loggedBy || '');
       setPediatricianVisit(Boolean(editingBabyMeasurement.pediatricianVisit));
       setNotes(editingBabyMeasurement.notes || '');
@@ -263,6 +267,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
     setLengthInput('');
     setHcInput('');
     setTemperatureInput('');
+    setShowTempField(false);
     setLoggedByInput('');
     setPediatricianVisit(true);
     setEfwInput('');
@@ -762,6 +767,16 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                   />
                 </div>
 
+                {/* Age sits beside the date to save a row (owner asked for shorter forms, Dec 2026). */}
+                {activeProfile.type === 'baby' && (
+                  <div className="min-w-0 flex flex-col justify-end pb-2 text-xs text-stone-600 dark:text-stone-300">
+                    <span>Age on this date</span>
+                    <strong className="text-stone-900 dark:text-white">
+                      {formatAgeFromBirthDate(activeProfile.dateOfEvent, date) || `${ageMonths} months`}
+                    </strong>
+                  </div>
+                )}
+
                 <div className="min-w-0 col-span-2">
                   <div className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
                     Caregiver
@@ -773,14 +788,6 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
               {/* BABY SPECIFIC FIELDS */}
               {activeProfile.type === 'baby' && (
                 <>
-              {/* Age is worked out from the date, not typed (round 3 review, U23). */}
-              <p className="text-xs text-stone-600 dark:text-stone-300">
-                Age on this date:{' '}
-                <strong className="text-stone-900 dark:text-white">
-                  {formatAgeFromBirthDate(activeProfile.dateOfEvent, date) || `${ageMonths} months`}
-                </strong>
-              </p>
-
               {/* Row 3: Weight & Length / Height (sliders centred on the last record; tap the number to type) */}
               <div>
                 <div className="space-y-3">
@@ -851,13 +858,24 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                       : { ...GS.imperial.headIn, centre: toInches(lastMeasured.headCm) }
                   }
                 />
-                <SliderNumberField
-                  label="Temperature, optional"
-                  unit="°C"
-                  value={temperatureInput}
-                  onChange={setTemperatureInput}
-                  range={{ ...GS.temperatureC, centre: lastMeasured.tempC }}
-                />
+                {/* Temperature opens from a chip; it is rarely taken at a visit (Dec 2026). */}
+                {showTempField || temperatureInput.trim() !== '' ? (
+                  <SliderNumberField
+                    label="Temperature, optional"
+                    unit="°C"
+                    value={temperatureInput}
+                    onChange={setTemperatureInput}
+                    range={{ ...GS.temperatureC, centre: lastMeasured.tempC }}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowTempField(true)}
+                    className="min-h-8 px-3 rounded-full border border-dashed border-stone-300 dark:border-stone-600 text-xs font-semibold text-stone-600 dark:text-stone-300 inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Temperature
+                  </button>
+                )}
               </div>
 
               {/* Checkup flag */}
