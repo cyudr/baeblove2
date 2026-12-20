@@ -41,6 +41,8 @@ export interface ChildProfile {
   prenatalSnapshot?: PrenatalSnapshot; // Quick summary snapshot of the in-womb journey
   /** Milk only, milk and meals, or meals only. Unset = follows age (src/lib/feedingStage.ts). */
   feedingStage?: FeedingStage;
+  /** Words under the Day number on the Overview header; `{age}` = age in words. Unset = APP_CONFIG default. */
+  overviewCaption?: string;
   /** Archived = hidden from the app but nothing is deleted; can be restored in Settings. */
   archived?: boolean;
   archivedAt?: string;

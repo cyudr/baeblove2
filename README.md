@@ -343,7 +343,8 @@ The round **+** button at the bottom right logs anything from any tab.
 ### Overview
 Today at a glance: the next feed (amount and time), milk so far against the daily target, the
 latest weight, the next medicine dose allowed, a timeline of today's feeds, diapers and sleep,
-and small cards that open each tab.
+and small cards that open each tab. Tap the words under the day number (by default "3 months 26
+days of loving you") to write your own; `{age}` stands for the age. Each child keeps their own words.
 
 ### Routine
 Daily care.

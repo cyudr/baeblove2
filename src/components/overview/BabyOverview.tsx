@@ -8,6 +8,8 @@ import { QuickLogRow, startQuickLog } from '../common/QuickLogButton';
 import { GrowthNowStrip } from '../views/growth/GrowthNowStrip';
 import { OverviewHubCards } from './OverviewHubCards';
 import { OverviewToday } from './OverviewToday';
+import { OverviewCaptionModal } from './OverviewCaptionModal';
+import { formatOverviewCaption } from '../../lib/overviewCaption';
 import { feedMark, timelineDotScale } from '../../utils/timelineScale';
 import { useElementWidth } from '../../hooks/useElementWidth';
 import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
@@ -27,6 +29,10 @@ export interface BabyOverviewProps {
   name: string;
   ageLabel: string;
   ageDays: number | null;
+  /** The child's own words under the Day number (`{age}` = age in words); unset = default. */
+  caption?: string;
+  /** Saves new words (undefined = back to the default). Without it the words can't be edited. */
+  onSaveCaption?: (value: string | undefined) => void;
   unitSystem: 'metric' | 'imperial';
   heroSlot?: React.ReactNode;
   /** The profile's chosen icon, shown in the hero emblem (falls back to the line drawing). */
@@ -332,6 +338,8 @@ const WeightSparkline: React.FC<{ points: SmoothedWeightPoint[]; showFitted: boo
 // ---------------------------------------------------------------------------
 export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
   const now = new Date();
+  const [captionEditOpen, setCaptionEditOpen] = useState(false);
+  const captionText = formatOverviewCaption(p.caption, p.ageLabel);
   const nowMin = p.isTodayBucket ? now.getHours() * 60 + now.getMinutes() : null;
   const nextMin =
     p.isTodayBucket && p.nextFeed && p.nextFeed.isToday ? parseClockMinutes(p.nextFeed.recommendedTime) : null;
@@ -411,7 +419,19 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
             {p.ageDays !== null && (
               <div className="text-xl font-bold font-mono tabular-nums">Day {p.ageDays}</div>
             )}
-            <div className="text-xs text-emerald-200">{p.ageLabel}</div>
+            {p.onSaveCaption ? (
+              <button
+                type="button"
+                onClick={() => setCaptionEditOpen(true)}
+                className="block ml-auto max-w-[9rem] sm:max-w-[14rem] text-xs text-emerald-200 text-right break-words hover:text-white cursor-pointer"
+                aria-label={`${captionText}. Tap to change these words`}
+                title="Tap to change these words"
+              >
+                {captionText}
+              </button>
+            ) : (
+              <div className="max-w-[9rem] sm:max-w-[14rem] text-xs text-emerald-200 break-words">{captionText}</div>
+            )}
           </div>
         </div>
 
@@ -632,6 +652,16 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
 
       {/* HUB: one small card per area, each opens its tab */}
       <OverviewHubCards bucket={bucket} isTodayBucket={p.isTodayBucket} onNavigateTab={p.onNavigateTab} />
+
+      {p.onSaveCaption && (
+        <OverviewCaptionModal
+          isOpen={captionEditOpen}
+          saved={p.caption}
+          ageLabel={p.ageLabel}
+          onClose={() => setCaptionEditOpen(false)}
+          onSave={p.onSaveCaption}
+        />
+      )}
     </div>
   );
 };
