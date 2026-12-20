@@ -984,7 +984,6 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 centre: lastDaily.weight !== null ? lastDaily.weight + (lastClothesKg ?? 0) : null,
               }}
               accentClassName="accent-amber-600"
-              compact
             />
             <StepperNumberField
               label="Clothes"
@@ -1024,7 +1023,6 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 onChange={setDailyLength}
                 range={{ ...APP_CONFIG.growthLogSliders.metric.lengthCm, centre: lastDaily.length }}
                 accentClassName="accent-amber-600"
-                compact
               />
             </div>
           )}
@@ -1038,7 +1036,6 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 onChange={setTemperature}
                 range={{ ...APP_CONFIG.growthLogSliders.temperatureC, centre: lastDaily.temp }}
                 accentClassName="accent-amber-600"
-                compact
                 labelExtra={
                   liveTempPreview ? (
                     <span

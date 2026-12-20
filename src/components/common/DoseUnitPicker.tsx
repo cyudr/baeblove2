@@ -3,7 +3,7 @@ import { APP_CONFIG } from '../../appConfig';
 import { isPresetUnit } from '../../lib/doseUnits';
 
 const chip = (active: boolean) =>
-  `min-h-9 px-3 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+  `min-h-9 px-2.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
     active
       ? 'bg-rose-700 border-rose-700 text-white'
       : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
@@ -19,7 +19,7 @@ export const DoseUnitPicker: React.FC<{ value: string; onChange: (unit: string) 
   return (
     <div>
       <div className="min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">Unit</div>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-1">
         {APP_CONFIG.medicine.doseUnits.map((u) => (
           <button
             key={u}

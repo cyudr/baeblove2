@@ -668,10 +668,16 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                     {t.label}
                   </button>
                 ))}
+                {/* Hint on the chip row to save a line (shorter forms, Dec 2026); full text on hover. */}
+                {form.editingId === null && (
+                  <span
+                    className="self-center text-[0.6875rem] text-stone-500 dark:text-stone-400"
+                    title={typeHint}
+                  >
+                    Set by the time, tap to change
+                  </span>
+                )}
               </div>
-              {form.editingId === null && (
-                <p className="mt-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">{typeHint}</p>
-              )}
             </div>
 
             <div>
@@ -693,12 +699,12 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
             </div>
 
             <label className={`${labelClass} block`}>
-              Remark
+              <span className="sr-only">Remark</span>
               <input
                 type="text"
                 value={form.remark}
                 onChange={(e) => setForm({ ...form, remark: e.target.value })}
-                placeholder="Optional"
+                placeholder="Remark (optional)"
                 className={inputClass}
               />
             </label>

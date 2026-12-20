@@ -759,22 +759,22 @@ export const MedicineCard: React.FC = () => {
             />
 
             <div>
-              <div className={`${labelClass} mb-1`}>Wait before the next dose</div>
+              <div className={`${labelClass} mb-1`}>Wait before the next dose (hours)</div>
               <div className="flex flex-wrap gap-1.5">
                 {APP_CONFIG.medicine.intervalHourChoices.map((h) => (
                   <button
                     key={h}
                     type="button"
                     onClick={() => setForm({ ...form, interval: form.interval === String(h) ? '' : String(h) })}
-                    className={chipClass(form.interval === String(h))}
+                    aria-label={`${h} hours`}
+                    className={`${chipClass(form.interval === String(h))} min-w-[2.75rem]`}
                   >
-                    {h} hours
+                    {h}
                   </button>
                 ))}
               </div>
               <p className="mt-1.5 text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                Use the dose and waiting time on the label or from your doctor or pharmacist. BaeLove only
-                keeps track; it does not suggest doses.
+                Dose and wait come from the label or your doctor.
               </p>
             </div>
 
@@ -784,12 +784,12 @@ export const MedicineCard: React.FC = () => {
             </div>
 
             <label className={`${labelClass} block`}>
-              Remark
+              <span className="sr-only">Remark</span>
               <input
                 type="text"
                 value={form.remark}
                 onChange={(e) => setForm({ ...form, remark: e.target.value })}
-                placeholder="Optional, for example the reason"
+                placeholder="Remark (optional), for example the reason"
                 className={inputClass}
               />
             </label>
