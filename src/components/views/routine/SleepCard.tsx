@@ -101,7 +101,7 @@ interface SleepCardProps {
   embedded?: boolean;
   /** Called when a quick log or a Records edit needs this panel (the Activity card shows the Sleep sub tab). */
   onActivate?: () => void;
-  /** Bumped by the Activity card's "Log a past sleep" button. */
+  /** Bumped by the Activity card's "Log an activity" button while the Sleep sub tab is open. */
   pastRequest?: number;
   /** Activity card "Finish" on an unfinished sleep draft: open the form filled from it. */
   draftRequest?: { draft: TimerDraft; nonce: number } | null;
@@ -367,7 +367,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
     setForm(null);
   };
 
-  // The Activity card's header button: same as this card's own "Log a past sleep".
+  // The Activity card's "Log an activity" header button: same as this card's own "Log a past sleep".
   const handledPast = useRef(pastRequest);
   useEffect(() => {
     if (pastRequest === handledPast.current) return;
@@ -428,7 +428,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
           : 'scroll-mt-24 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors'
       }
     >
-      {/* Inside the Activity card, "Log a past sleep" sits in that card's header. */}
+      {/* Inside the Activity card, the header's "Log an activity" button does this. */}
       <div className={embedded ? 'hidden' : 'flex items-center justify-between gap-2'}>
         <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Sleep</h3>
         <button

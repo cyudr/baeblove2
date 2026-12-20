@@ -157,7 +157,8 @@ export const ActivityCard: React.FC = () => {
           className={`min-h-9 px-3 rounded-full text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0 ${DATA_KINDS[tab].solid}`}
         >
           <Plus className="w-3.5 h-3.5" />
-          {tab === 'sleep' ? 'Log a past sleep' : tab === 'bath' ? 'Log a past bath' : 'Log a past activity'}
+          {/* One label for the whole card (owner, Dec 20 2026); it opens the log form of the open sub tab. */}
+          Log an activity
         </button>
       </div>
       <div hidden={!expanded}>

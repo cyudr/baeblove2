@@ -107,7 +107,7 @@ interface TimedActivityPanelProps {
   kind: TimedActivityKind;
   /** A record to open in the edit form (from Records or Settings History); `nonce` repeats a request. */
   editRequest: { record: ActivityRecord; nonce: number } | null;
-  /** Bumped by the Activity card's "Log a past ..." button while this sub tab is open. */
+  /** Bumped by the Activity card's "Log an activity" button while this sub tab is open. */
   pastRequest: number;
   /** Bumped by a quick log request: opens the Done form when this timer is running. */
   stopRequest: number;
