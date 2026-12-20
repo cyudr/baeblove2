@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Pill, Plus, Trash2, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, Pill, Plus, Trash2, X } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import type { HealthRecord, MedicineCourse } from '../../../types';
@@ -342,6 +342,13 @@ export const FeedCourseDoses: React.FC<{
   }
   const { activeMedicineCourses } = useApp();
   const [removeError, setRemoveError] = useState<string | null>(null);
+  // Folded by default (owner, Dec 20 2026); opens when a medicine is added by hand.
+  const [open, setOpen] = useState(false);
+  const extrasSeen = useRef(extras.length);
+  useEffect(() => {
+    if (extras.length > extrasSeen.current) setOpen(true);
+    extrasSeen.current = extras.length;
+  }, [extras.length]);
   const addButton = (
     <button
       type="button"
@@ -354,14 +361,41 @@ export const FeedCourseDoses: React.FC<{
   );
   // Nothing to tick or list yet: only the button, so the feed form stays short.
   if (items.length === 0 && extras.length === 0 && alreadyLinked.length === 0) return addButton;
+  const dueNames = items.filter((it) => it.due).map((it) => it.course.medicine);
+  const tickedCount = items.filter((it) => it.checked).length;
+  const foldedSummary =
+    [
+      dueNames.length > 0 ? `${dueNames.join(', ')} due` : '',
+      tickedCount > 0 ? `${tickedCount} ticked` : '',
+      extras.length > 0 ? `${extras.length} added` : '',
+      alreadyLinked.length > 0 ? `${alreadyLinked.length} already logged` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ') || `${items.length} ${items.length === 1 ? 'medicine' : 'medicines'} today, none due`;
   const inputClass =
     'w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-rose-500';
   return (
-    <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/20 p-3 space-y-2">
-      <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-800 dark:text-rose-200">
-        <Pill className="w-3.5 h-3.5" />
-        Medicine with this feed
-      </div>
+    <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/20 px-3 py-1 space-y-2">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="w-full min-h-11 flex items-center justify-between gap-2 text-left cursor-pointer"
+      >
+        <span className="min-w-0">
+          <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-800 dark:text-rose-200">
+            <Pill className="w-3.5 h-3.5" />
+            Medicine with this feed
+          </span>
+          {!open && (
+            <span className="block text-xs text-stone-500 dark:text-stone-400 truncate">{foldedSummary}</span>
+          )}
+        </span>
+        <ChevronDown
+          className={`w-4 h-4 shrink-0 text-rose-700/70 dark:text-rose-300/70 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+      {open && (<div className="space-y-2 pb-2">
       {alreadyLinked.length > 0 && (
         <div className="space-y-1.5">
           <div className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">Already logged with this feed</div>
@@ -534,6 +568,7 @@ export const FeedCourseDoses: React.FC<{
         Ticked and added doses are saved with this feed and shown under it in Records. An added medicine is
         logged at the feed time.
       </p>
+      </div>)}
     </div>
   );
 };

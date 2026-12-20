@@ -349,7 +349,9 @@ days of loving you") to write your own; `{age}` stands for the age. Each child k
 ### Routine
 Daily care.
 - **Log tiles:** Feed, Diaper, Sleep, Medicine. A feed can be Milk, Meal or Both; the form can
-  also log a diaper change and any medicine given with the feed. Repeat last and Edit last sit
+  also log a diaper change and any medicine given with the feed (folded until you open it). The
+  **EBM / Formula / Both** tabs in the milk part show one amount or both; a new feed opens on what
+  the last milk feed had, and a hidden amount is not saved. Repeat last and Edit last sit
   under the tiles. On Routine, every Sleep button (the tile, the Sleep chip in a log form and
   Sleep in the + menu) starts a sleep, or opens Woke up while one runs; log a past sleep with
   **Log an activity**.
