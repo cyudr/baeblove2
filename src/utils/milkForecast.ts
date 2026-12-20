@@ -35,6 +35,8 @@ export interface ForecastFeed {
   volumeMl: number;
   /** Set by hand on the Milk intake bar (see utils/milkPlan.ts). */
   edited?: boolean;
+  /** Which feed of the day it is (1 = first), when known. */
+  feedNumber?: number;
 }
 
 function shiftYmd(ymd: string, deltaDays: number): string {

@@ -3876,7 +3876,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
       roundTo: 5,
       feedsPerDay: milkForecast.feedCount,
     });
-    const feeds = planned.map((p) => ({ time: formatLocalHHMM(new Date(p.atMs)), volumeMl: p.volumeMl, edited: p.edited }));
+    const feeds = planned.map((p) => ({ time: formatLocalHHMM(new Date(p.atMs)), volumeMl: p.volumeMl, edited: p.edited, feedNumber: p.feedNumber }));
     const totalMl = Math.round(feeds.reduce((sum, f) => sum + f.volumeMl, 0));
     const ebmShare = milkForecast.totalMl > 0 ? milkForecast.ebmMl / milkForecast.totalMl : 0;
     const ebmMl = Math.round(totalMl * ebmShare);
@@ -3903,7 +3903,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
                   edited: Boolean(f.edited),
                   afterTime: null,
                   forecast: true,
-                  feedNumber: plannedForecast.feeds.indexOf(f) + 1 || undefined,
+                  feedNumber: f.feedNumber ?? (plannedForecast.feeds.indexOf(f) + 1 || undefined),
                 })
             : undefined
         }
