@@ -96,7 +96,7 @@ import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
 import { isNextDueStale, nothingSinceLabel } from '../../utils/nextDue';
 import type { DraftEnd } from '../../lib/timerDrafts';
 import { DraftRecords, NURSING_DRAFT_FORMS } from './routine/DraftRecords';
-import { DayFoldHeading, UnfoldAllButton, countDays, limitToDays, useDayFolds } from '../common/RecordDayFold';
+import { DayFoldHeading, TodayShowAllButton, UnfoldAllButton, countDays, limitToDays, useDayFolds } from '../common/RecordDayFold';
 import { formatMl, parseMl, roundMl } from '../../utils/mlAmount';
 
 /** Short chime + vibration for power pump step changes (silent if the browser blocks audio). */
@@ -3993,6 +3993,19 @@ export const BreastfeedingView: React.FC = () => {
                   if (!recordDayFolds.isOpen(rec.date)) {
                     return startsDay ? <React.Fragment key={rec.key}>{dayHeader}</React.Fragment> : null;
                   }
+                  // Today lists its latest few rows until "Show all"; the button sits under the last listed row.
+                  const dayRows = nursingRecords.filter((r) => r.date === rec.date);
+                  const dayPos = dayRows.indexOf(rec);
+                  const dayShown = Math.min(dayRows.length, recordDayFolds.rowLimit(rec.date));
+                  if (dayPos >= dayShown) return null;
+                  const dayMore = dayPos === dayShown - 1 &&
+                    rec.date === recordDayFolds.today &&
+                    !recordDayFolds.allOpen &&
+                    dayRows.length > foldedLogLimit && (
+                    <li>
+                      <TodayShowAllButton folds={recordDayFolds} date={rec.date} count={dayRows.length} />
+                    </li>
+                  );
                   if (rec.type === 'stash') {
                     const e = rec.e;
                     return (
@@ -4037,7 +4050,8 @@ export const BreastfeedingView: React.FC = () => {
                             </button>
                           </div>
                         </li>
-                      </React.Fragment>
+                      {dayMore}
+                    </React.Fragment>
                     );
                   }
                   const s = rec.s;
@@ -4125,6 +4139,7 @@ export const BreastfeedingView: React.FC = () => {
                         )}
                       </div>
                     </li>
+                    {dayMore}
                     </React.Fragment>
                   );
                 })}
