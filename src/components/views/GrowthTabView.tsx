@@ -70,6 +70,7 @@ import {
 } from 'lucide-react';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { SliderNumberField } from '../common/SliderNumberField';
+import { computeNetWeight } from '../../utils/growthScale';
 import { formatPercentile } from '../../utils/formatNumber';
 import { withDeleteConfirm } from '../../lib/deleteConfirm';
 
@@ -200,7 +201,20 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   const [growthDate, setGrowthDate] = useState<string>(getCurrentDateStr);
   const [growthTime, setGrowthTime] = useState<string>(getCurrentTimeStr);
   const [loggedBy, setLoggedBy] = useState<string>('');
-  const [dailyWeight, setDailyWeight] = useState<string>('');
+  // Weigh-in: scale reading and clothes weight; the saved weight is scale − clothes (Dec 2026).
+  const [rawWeight, setRawWeight] = useState<string>('');
+  const [clothesWeight, setClothesWeight] = useState<string>('');
+  const { netWeight, scaleError } = useMemo(
+    () => computeNetWeight(rawWeight, clothesWeight),
+    [rawWeight, clothesWeight]
+  );
+  const dailyWeight = netWeight !== null ? String(netWeight) : '';
+  /** Fills the scale and clothes fields from a saved row (older rows only have the weight). */
+  const setScaleFromRecord = (row: GrowthRecord | null) => {
+    const raw = row?.raw_weight ?? row?.daily_weight ?? null;
+    setRawWeight(raw !== null ? String(raw) : '');
+    setClothesWeight(row && row.raw_weight !== null && row.clothes_weight !== null ? String(row.clothes_weight) : '');
+  };
   const [dailyLength, setDailyLength] = useState<string>('');
   const [temperature, setTemperature] = useState<string>('');
   const [growthRemark, setGrowthRemark] = useState<string>('');
@@ -263,9 +277,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     setGrowthDate(getGrowthRecordDate(initialEditRecord));
     setGrowthTime(initialEditRecord.time ? initialEditRecord.time.slice(0, 5) : '');
     setLoggedBy(initialEditRecord.name ?? '');
-    setDailyWeight(
-      initialEditRecord.daily_weight !== null ? String(initialEditRecord.daily_weight) : ''
-    );
+    setScaleFromRecord(initialEditRecord);
     setDailyLength(
       initialEditRecord.daily_length !== null ? String(initialEditRecord.daily_length) : ''
     );
@@ -289,6 +301,14 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
 
   // Latest weight, length and temperature (daily weigh-ins and checkups, newest first by date):
   // the log sliders wait there ("last ..., tap to use").
+  // Last clothes weight logged, to centre the clothes slider (same outfit is common).
+  const lastClothesKg = useMemo(() => {
+    for (const g of profileGrowthRecords) {
+      if (g.raw_weight !== null && g.clothes_weight !== null && g.clothes_weight > 0) return g.clothes_weight;
+    }
+    return null;
+  }, [profileGrowthRecords]);
+
   const lastDaily = useMemo(() => {
     type Row = { at: string; weight?: number | null; length?: number | null; temp?: number | null };
     const rows: Row[] = [
@@ -524,7 +544,8 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     setGrowthDate(getCurrentDateStr());
     setGrowthTime(getCurrentTimeStr());
     if (!preserveLogger) setLoggedBy('');
-    setDailyWeight('');
+    setRawWeight('');
+    setClothesWeight('');
     setDailyLength('');
     setTemperature('');
     setGrowthRemark('');
@@ -538,9 +559,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     setGrowthDate(getCurrentDateStr());
     setGrowthTime(getCurrentTimeStr());
     setLoggedBy(latestGrowthRecord.name ?? '');
-    setDailyWeight(
-      latestGrowthRecord.daily_weight !== null ? String(latestGrowthRecord.daily_weight) : ''
-    );
+    setScaleFromRecord(latestGrowthRecord);
     setDailyLength(
       latestGrowthRecord.daily_length !== null ? String(latestGrowthRecord.daily_length) : ''
     );
@@ -559,7 +578,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     setGrowthDate(getGrowthRecordDate(row));
     setGrowthTime(row.time ? row.time.slice(0, 5) : '');
     setLoggedBy(row.name ?? '');
-    setDailyWeight(row.daily_weight !== null ? String(row.daily_weight) : '');
+    setScaleFromRecord(row);
     setDailyLength(row.daily_length !== null ? String(row.daily_length) : '');
     setTemperature(row.temperature !== null ? String(row.temperature) : '');
     setGrowthRemark(row.remark ?? '');
@@ -612,7 +631,13 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     e.preventDefault();
     setGrowthError(null);
 
-    const parsedWeight = dailyWeight.trim() !== '' ? parseFloat(dailyWeight) : null;
+    if (scaleError) {
+      setGrowthError(scaleError);
+      return;
+    }
+    const parsedWeight = netWeight;
+    const parsedRaw = rawWeight.trim() !== '' ? parseFloat(rawWeight) : null;
+    const parsedClothes = clothesWeight.trim() !== '' ? parseFloat(clothesWeight) : null;
     const parsedLength = dailyLength.trim() !== '' ? parseFloat(dailyLength) : null;
     const parsedTemp = temperature.trim() !== '' ? parseFloat(temperature) : null;
 
@@ -633,6 +658,9 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
         date: growthDate || null,
         time: growthTime || null,
         daily_weight: parsedWeight,
+        raw_weight: parsedRaw,
+        // Clothes left empty = weighed bare (0 kg), so the saved row always explains the weight.
+        clothes_weight: parsedRaw !== null ? (parsedClothes ?? 0) : null,
         daily_length: parsedLength,
         temperature: parsedTemp,
         remark: growthRemark.trim() || null,
@@ -935,13 +963,41 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           {/* Sliders centred on the last record; tap the number to type (Dec 2026). */}
           <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-2">
             <SliderNumberField
-              label="Weight"
+              label="Raw weight"
               unit="kg"
-              value={dailyWeight}
-              onChange={setDailyWeight}
-              range={{ ...APP_CONFIG.growthLogSliders.daily.weightKg, centre: lastDaily.weight }}
+              value={rawWeight}
+              onChange={setRawWeight}
+              range={{
+                ...APP_CONFIG.growthLogSliders.daily.weightKg,
+                centre: lastDaily.weight !== null ? lastDaily.weight + (lastClothesKg ?? 0) : null,
+              }}
               accentClassName="accent-amber-600"
             />
+          </div>
+
+          <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-2">
+            <SliderNumberField
+              label="Clothes weight"
+              unit="kg"
+              value={clothesWeight}
+              onChange={setClothesWeight}
+              range={{ ...APP_CONFIG.growthLogSliders.daily.clothesKg, centre: lastClothesKg }}
+              accentClassName="accent-amber-600"
+            />
+            <p
+              className={`mt-1 text-[0.6875rem] ${
+                scaleError ? 'text-rose-600 dark:text-rose-400' : 'text-stone-500 dark:text-stone-400'
+              }`}
+              aria-live="polite"
+            >
+              {scaleError
+                ? scaleError
+                : netWeight !== null
+                ? `Weight saved: ${netWeight.toFixed(3)} kg (raw ${parseFloat(rawWeight).toFixed(3)} − clothes ${(
+                    parseFloat(clothesWeight) || 0
+                  ).toFixed(3)})`
+                : 'Weight saved = raw weight − clothes weight. Leave clothes empty if weighed bare.'}
+            </p>
           </div>
 
           <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-2">

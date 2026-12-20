@@ -1099,6 +1099,8 @@ export const APP_CONFIG = {
     /** Daily weigh-in on the Growth tab (1 g steps, owner asked Dec 2026). */
     daily: {
       weightKg: { min: 1.5, max: 20, step: 0.001, halfRange: 0.5 },
+      /** Clothes worn on the scale; subtracted from the scale reading (Dec 2026). */
+      clothesKg: { min: 0, max: 1, step: 0.001, buttonStep: 0.01, halfRange: 0.2 },
     },
     metric: {
       weightKg: { min: 1.5, max: 20, step: 0.001, halfRange: 1 },
