@@ -49,7 +49,7 @@ import { KindToggle } from '../common/KindToggle';
 import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
 import { requestRecordEdit } from '../../lib/recordEditIntent';
 import { formatDayLabel } from '../../utils/dayLabel';
-import { RecordsFoldHeader } from '../common/RecordsFoldHeader';
+import { DayFoldHeading, UnfoldAllButton, countDays, limitToDays, useDayFolds } from '../common/RecordDayFold';
 import {
   Scale,
   Ruler,
@@ -191,8 +191,6 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   const [chartMetric, setChartMetric] = useState<GrowthTileMetric>('weight');
   const [historyFilter, setHistoryFilter] = useState<HistoryKind[]>([]);
   const [isHistoryExpanded, setIsHistoryExpanded] = useState(false);
-  // The Records card opens folded; its title row toggles it.
-  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const logFormRef = useRef<HTMLFormElement | null>(null);
 
   const [loggerFilter, setLoggerFilter] = useState<string[]>([]);
@@ -223,6 +221,9 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   const [isDailyGrowthExpanded, setIsDailyGrowthExpanded] = useState(false);
 
   const foldedLogLimit = APP_CONFIG.ui.foldedLogPreviewCount;
+  // Records card: the latest days are listed, each folded until tapped.
+  const recordDayLimit = APP_CONFIG.ui.foldedRecordDaysCount;
+  const historyDayFolds = useDayFolds();
 
   useEffect(() => {
     setLoggerFilter([]);
@@ -392,8 +393,8 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   }, [isBaby, historyFilter, filteredGrowth, activeBabyMeasurements, historyImmunisations]);
 
   const visibleHistoryRows = useMemo(
-    () => (isHistoryExpanded ? historyRows : historyRows.slice(0, foldedLogLimit)),
-    [historyRows, isHistoryExpanded, foldedLogLimit]
+    () => (isHistoryExpanded ? historyRows : limitToDays(historyRows, (r) => r.sortKey.slice(0, 10), recordDayLimit)),
+    [historyRows, isHistoryExpanded, recordDayLimit]
   );
 
   // Records grouped by day like Routine (harmonisation H7): the day and age sit in the band above the rows.
@@ -1332,29 +1333,25 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           immunisation: historyImmunisations.length,
         };
         const total = historyRows.length;
-        const canExpand = total > foldedLogLimit;
+        const totalDays = countDays(historyRows, (r) => r.sortKey.slice(0, 10));
+        const canExpand = totalDays > recordDayLimit;
         // Several kinds can be picked; kept in the toggle's order. Empty shows all.
         const pickFilter = (next: HistoryKind[]) => {
           setHistoryFilter(HISTORY_TOGGLE.map((t) => t.id).filter((id) => next.includes(id)));
           setIsHistoryExpanded(false);
         };
         return (
-          <div data-fold-card={isHistoryOpen ? 'open' : 'folded'} className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-            <RecordsFoldHeader
-              open={isHistoryOpen}
-              onToggle={() => setIsHistoryOpen((v) => !v)}
-              summary={
-                total > 0
-                  ? `${total} ${total === 1 ? 'record' : 'records'}, latest ${formatDayLabel(historyRows[0].sortKey.slice(0, 10)).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())}`
-                  : 'Nothing logged yet'
-              }
-            >
-              {availableLoggers.length > 1 && (
-                <CaregiverFilter loggers={availableLoggers} value={loggerFilter} onChange={setLoggerFilter} label="Filter records by caregiver" />
-              )}
-            </RecordsFoldHeader>
-            {isHistoryOpen && (
-            <div className="px-4 pb-3 flex flex-col gap-3">
+          <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+            <div className="px-4 pt-4 pb-3 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Records</h3>
+                <div className="flex items-center gap-1.5">
+                  {total > 0 && <UnfoldAllButton folds={historyDayFolds} />}
+                  {availableLoggers.length > 1 && (
+                    <CaregiverFilter loggers={availableLoggers} value={loggerFilter} onChange={setLoggerFilter} label="Filter records by caregiver" />
+                  )}
+                </div>
+              </div>
               <KindToggle
                 label="Show records of"
                 className="flex-wrap"
@@ -1371,9 +1368,8 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 }}
               />
             </div>
-            )}
 
-            {isHistoryOpen && (total === 0 ? (
+            {total === 0 ? (
               <div className="px-6 pb-8 pt-4 text-center text-xs text-stone-500 dark:text-stone-400">
                 {historyFilter.length > 1
                   ? 'Nothing of these kinds logged yet.'
@@ -1389,10 +1385,14 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               <div className="border-t border-stone-100 dark:border-stone-800">
                 {historyDayGroups.map((g) => (
                   <section key={g.date} aria-label={formatDayLabel(g.date)}>
-                    <div className="px-4 py-2 bg-stone-50/80 dark:bg-stone-800/50 flex items-baseline gap-1.5">
-                      <span className="text-xs font-bold text-stone-900 dark:text-white">{formatDayLabel(g.date)}</span>
-                      {g.ageLabel && <span className="text-[0.6875rem] font-semibold text-emerald-800 dark:text-emerald-300">{g.ageLabel}</span>}
-                    </div>
+                    <DayFoldHeading
+                      label={formatDayLabel(g.date)}
+                      ageLabel={g.ageLabel}
+                      count={g.rows.length}
+                      open={historyDayFolds.isOpen(g.date)}
+                      onToggle={() => historyDayFolds.toggle(g.date)}
+                    />
+                    {historyDayFolds.isOpen(g.date) && (
                     <ul className="divide-y divide-stone-100 dark:divide-stone-800">
                 {g.rows.map((item) => {
                   if (item.kind === 'daily') {
@@ -1573,19 +1573,20 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 })}
 
                     </ul>
+                    )}
                   </section>
                 ))}
               </div>
-            ))}
+            )}
 
-            {isHistoryOpen && canExpand && (
+            {canExpand && (
               <button
                 type="button"
                 onClick={() => setIsHistoryExpanded((prev) => !prev)}
                 aria-expanded={isHistoryExpanded}
                 className="w-full px-5 py-3 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
-                <span>{isHistoryExpanded ? `Show latest ${foldedLogLimit}` : `Show all ${total}`}</span>
+                <span>{isHistoryExpanded ? `Show latest ${recordDayLimit} days` : `Show all ${totalDays} days`}</span>
                 <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isHistoryExpanded ? 'rotate-180' : ''}`} />
               </button>
             )}

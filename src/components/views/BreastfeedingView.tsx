@@ -96,7 +96,7 @@ import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
 import { isNextDueStale, nothingSinceLabel } from '../../utils/nextDue';
 import type { DraftEnd } from '../../lib/timerDrafts';
 import { DraftRecords, NURSING_DRAFT_FORMS } from './routine/DraftRecords';
-import { RecordsFoldHeader } from '../common/RecordsFoldHeader';
+import { DayFoldHeading, UnfoldAllButton, countDays, limitToDays, useDayFolds } from '../common/RecordDayFold';
 import { formatMl, parseMl, roundMl } from '../../utils/mlAmount';
 
 /** Short chime + vibration for power pump step changes (silent if the browser blocks audio). */
@@ -1908,8 +1908,9 @@ export const BreastfeedingView: React.FC = () => {
   // History list (Growth-tab style): caregiver filter on top of the type filter, newest first
   const [historyLoggerFilter, setHistoryLoggerFilter] = useState<string[]>([]);
   const [isSessionTableExpanded, setIsSessionTableExpanded] = useState<boolean>(false);
-  // The Records card opens folded; its title row toggles it.
-  const [isRecordsOpen, setIsRecordsOpen] = useState<boolean>(false);
+  // Records card: the latest days are listed, each folded until tapped.
+  const recordDayLimit = APP_CONFIG.ui.foldedRecordDaysCount;
+  const recordDayFolds = useDayFolds();
   const loggerFilteredSessions = useMemo(
     () =>
       historyLoggerFilter.length === 0
@@ -3891,26 +3892,20 @@ export const BreastfeedingView: React.FC = () => {
           stash: stashEvents.length,
         };
         const total = nursingRecords.length;
-        const recordsToday = nursingRecords.filter((r) => r.date === getCurrentDateStr()).length;
-        const canExpand = total > foldedLogLimit;
+        const totalDays = countDays(nursingRecords, (r) => r.date);
+        const canExpand = totalDays > recordDayLimit;
         // Several kinds can be picked; kept in the toggle's order. Empty shows all.
         const pickFilter = (next: SessionFilterMode[]) => {
           setSessionFilter(NURSING_RECORD_TOGGLE.map((t) => t.id).filter((id) => next.includes(id)));
           setIsSessionTableExpanded(false);
         };
         return (
-          <div data-fold-card={isRecordsOpen ? 'open' : 'folded'} className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-            <RecordsFoldHeader
-              open={isRecordsOpen}
-              onToggle={() => setIsRecordsOpen((v) => !v)}
-              summary={
-                recordsToday > 0
-                  ? `${recordsToday} ${recordsToday === 1 ? 'record' : 'records'} today`
-                  : total > 0
-                    ? 'Nothing logged today'
-                    : 'Nothing logged yet'
-              }
-            >
+          <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+            <div className="px-4 pt-4 pb-3 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Records</h3>
+                <div className="flex items-center gap-1.5">
+                {total > 0 && <UnfoldAllButton folds={recordDayFolds} />}
                 {availableLoggers.length > 1 && (
                   <CaregiverFilter
                     loggers={availableLoggers}
@@ -3922,9 +3917,8 @@ export const BreastfeedingView: React.FC = () => {
                     label="Filter sessions by caregiver"
                   />
                 )}
-            </RecordsFoldHeader>
-            {isRecordsOpen && (
-            <div className="px-4 pb-3 flex flex-col gap-3">
+                </div>
+              </div>
               <KindToggle
                 label="Show records of"
                 className="flex-wrap"
@@ -3941,11 +3935,10 @@ export const BreastfeedingView: React.FC = () => {
                 all={{ selected: sessionFilter.length === 0, onSelect: () => pickFilter([]), count: counts.latch + counts.expression + stashEvents.filter((e) => !(e.kind === 'stored' && e.item.sourceSessionId)).length }}
               />
             </div>
-            )}
 
             <DraftRecords profileId={activeProfile?.id} forms={NURSING_DRAFT_FORMS} family />
 
-            {isRecordsOpen && (total === 0 ? (
+            {total === 0 ? (
               <div className="px-6 pb-8 pt-4 text-center text-xs text-stone-500 dark:text-stone-400">
                 {sessionFilter.length > 1
                   ? 'Nothing of these kinds logged yet.'
@@ -3959,7 +3952,7 @@ export const BreastfeedingView: React.FC = () => {
               </div>
             ) : (
               <ul className="divide-y divide-stone-100 dark:divide-stone-800 border-t border-stone-100 dark:border-stone-800">
-                {(isSessionTableExpanded ? nursingRecords : nursingRecords.slice(0, foldedLogLimit)).map((rec, idx, shown) => {
+                {(isSessionTableExpanded ? nursingRecords : limitToDays(nursingRecords, (r) => r.date, recordDayLimit)).map((rec, idx, shown) => {
                   const startsDay = idx === 0 || shown[idx - 1].date !== rec.date;
                   // Same day heading as Routine and Growth records: day, age, totals (round 3 review, U15).
                   const dayHeader = startsDay && (() => {
@@ -3984,15 +3977,22 @@ export const BreastfeedingView: React.FC = () => {
                     const age =
                       activeProfile?.type === 'baby' ? formatAgeFromBirthDate(activeProfile.dateOfEvent, rec.date) : null;
                     return (
-                      <li className="px-4 py-2 bg-stone-50/80 dark:bg-stone-800/50 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                        <span className="flex items-baseline gap-1.5 min-w-0">
-                          <span className="text-xs font-bold text-stone-900 dark:text-white">{formatDayLabel(rec.date)}</span>
-                          {age && <span className="text-[0.6875rem] font-semibold text-emerald-800 dark:text-emerald-300">{age}</span>}
-                        </span>
-                        {totals && <span className="text-[0.6875rem] font-mono text-stone-600 dark:text-stone-300">{totals}</span>}
+                      <li>
+                        <DayFoldHeading
+                          label={formatDayLabel(rec.date)}
+                          ageLabel={age}
+                          totals={totals}
+                          count={nursingRecords.filter((r) => r.date === rec.date).length}
+                          open={recordDayFolds.isOpen(rec.date)}
+                          onToggle={() => recordDayFolds.toggle(rec.date)}
+                        />
                       </li>
                     );
                   })();
+                  // A folded day shows its heading only.
+                  if (!recordDayFolds.isOpen(rec.date)) {
+                    return startsDay ? <React.Fragment key={rec.key}>{dayHeader}</React.Fragment> : null;
+                  }
                   if (rec.type === 'stash') {
                     const e = rec.e;
                     return (
@@ -4129,22 +4129,22 @@ export const BreastfeedingView: React.FC = () => {
                   );
                 })}
               </ul>
-            ))}
+            )}
 
-            {isRecordsOpen && canExpand && (
+            {canExpand && (
               <button
                 type="button"
                 onClick={() => setIsSessionTableExpanded((prev) => !prev)}
                 aria-expanded={isSessionTableExpanded}
                 className="w-full px-5 py-3 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
-                <span>{isSessionTableExpanded ? `Show latest ${foldedLogLimit}` : `Show all ${total}`}</span>
+                <span>{isSessionTableExpanded ? `Show latest ${recordDayLimit} days` : `Show all ${totalDays} days`}</span>
                 <ChevronDown
                   className={`w-3.5 h-3.5 transition-transform duration-200 ${isSessionTableExpanded ? 'rotate-180' : ''}`}
                 />
               </button>
             )}
-            {isRecordsOpen && <OlderHistoryNote className="m-3" />}
+            <OlderHistoryNote className="m-3" />
           </div>
         );
       })()}
