@@ -452,7 +452,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
       </main>
 
       {/* Quick log: the same + button on every tab */}
-      <QuickLogButton onNavigate={navigateToTab} onAskGemini={() => setIsAskGeminiOpen(true)} />
+      <QuickLogButton onNavigate={navigateToTab} activeTab={activeTab} onAskGemini={() => setIsAskGeminiOpen(true)} />
       <OfflineBanner />
       {askGeminiUsed.current && (
         <Suspense fallback={null}>

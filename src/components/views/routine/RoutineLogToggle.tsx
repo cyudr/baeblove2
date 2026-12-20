@@ -11,11 +11,15 @@ export type RoutineLogKind = Extract<DataKind, 'feed' | 'diaper' | 'sleep' | 'me
 
 export const ROUTINE_LOG_KINDS: RoutineLogKind[] = ['feed', 'diaper', 'sleep', 'medicine'];
 
-/** The quick log request that opens each kind's own form. */
+/**
+ * The quick log request that opens each kind's own form. Sleep starts the sleep timer (or opens
+ * "Woke up" while one runs), like the Routine Sleep tile (owner, Dec 20 2026); a past sleep is
+ * logged from the Activity card's "Log an activity" button.
+ */
 export const ROUTINE_LOG_OPENS: Record<RoutineLogKind, QuickLogKind> = {
   feed: 'feed',
   diaper: 'diaper',
-  sleep: 'sleep-past',
+  sleep: 'sleep',
   medicine: 'medicine',
 };
 

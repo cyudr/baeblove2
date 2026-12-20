@@ -349,7 +349,9 @@ and small cards that open each tab.
 Daily care.
 - **Log tiles:** Feed, Diaper, Sleep, Medicine. A feed can be Milk, Meal or Both; the form can
   also log a diaper change and any medicine given with the feed. Repeat last and Edit last sit
-  under the tiles.
+  under the tiles. On Routine, every Sleep button (the tile, the Sleep chip in a log form and
+  Sleep in the + menu) starts a sleep, or opens Woke up while one runs; log a past sleep with
+  **Log an activity**.
 - **Next feed:** suggested amount and time, learnt from the baby's own rhythm, weight and recent
   diapers.
 - **Milk intake:** today's total against the target range (weight × mL per kg per day), a

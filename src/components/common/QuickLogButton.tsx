@@ -46,6 +46,8 @@ export function startQuickLog(kind: QuickLogKind, navigate: (tab: string) => voi
 
 interface QuickLogButtonProps {
   onNavigate: (tab: string) => void;
+  /** Tab on screen. On Routine, Sleep starts the sleep timer instead of logging a past sleep. */
+  activeTab?: string;
   /** Opens Ask Gemini for the tab on screen; the row is hidden when not given. */
   onAskGemini?: () => void;
 }
@@ -91,7 +93,7 @@ function useLogTilesOnScreen(): boolean {
 }
 
 /** The + button in the same place on every tab (above the tab bar on phones). */
-export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate, onAskGemini }) => {
+export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate, activeTab, onAskGemini }) => {
   const { activeProfile } = useApp();
   const [isOpen, setIsOpen] = useState(false);
   const tilesOnScreen = useLogTilesOnScreen();
@@ -102,7 +104,8 @@ export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate, onAs
 
   const choose = (kind: QuickLogKind) => {
     setIsOpen(false);
-    startQuickLog(kind, onNavigate);
+    // On the Routine tab, Sleep starts a sleep (or opens "Woke up" while one runs), like its Sleep tile (owner, Dec 20 2026).
+    startQuickLog(kind === 'sleep-past' && activeTab === 'routine' ? 'sleep' : kind, onNavigate);
   };
 
   return (
