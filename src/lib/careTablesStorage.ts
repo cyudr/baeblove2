@@ -182,6 +182,8 @@ function normalizeGrowthRow(raw: Record<string, unknown>): GrowthRecord {
     date: raw.date !== null && raw.date !== undefined ? toNullableText(String(raw.date)) : null,
     time: raw.time !== null && raw.time !== undefined ? toNullableText(String(raw.time)) : null,
     daily_weight: toNullablePositiveOrFiniteFloat(rawWeight),
+    raw_weight: toNullablePositiveOrFiniteFloat(raw.raw_weight),
+    clothes_weight: toNullablePositiveOrFiniteFloat(raw.clothes_weight),
     daily_length: toNullablePositiveOrFiniteFloat(rawLength),
     temperature: toNullablePositiveOrFiniteFloat(rawTemp),
     remark: raw.remark !== null && raw.remark !== undefined ? String(raw.remark) : null,
@@ -355,6 +357,39 @@ export async function fetchGrowthRecords(): Promise<GrowthRecord[] | null> {
   return sortByDateTimeDesc(rows.map(normalizeGrowthRow));
 }
 
+/** Optional `growth` columns added Dec 2026 (scale reading and clothes); older databases lack them. */
+const GROWTH_SCALE_COLUMNS = ['raw_weight', 'clothes_weight'] as const;
+
+function growthScalePayload(input: NewGrowthRecordInput): Record<string, number | null> {
+  const out: Record<string, number | null> = {};
+  if ('raw_weight' in input) out.raw_weight = toNullableFloat(input.raw_weight);
+  if ('clothes_weight' in input) out.clothes_weight = toNullableFloat(input.clothes_weight);
+  return out;
+}
+
+/** Text kept in the remark when the scale columns are missing, e.g. "Scale 5.320 kg, clothes 0.150 kg". */
+export function growthScaleRemarkNote(raw: number | null, clothes: number | null): string {
+  if (raw === null) return '';
+  return `Scale ${raw.toFixed(3)} kg, clothes ${(clothes ?? 0).toFixed(3)} kg`;
+}
+
+/**
+ * Drops the scale columns from a growth payload. When `noteInRemark`, the scale reading and
+ * clothes weight are added to the remark so nothing typed is lost until the SQL is run.
+ */
+function withoutGrowthScale(payload: Record<string, unknown>, noteInRemark: boolean): Record<string, unknown> {
+  const out = { ...payload };
+  const raw = typeof out.raw_weight === 'number' ? out.raw_weight : null;
+  const clothes = typeof out.clothes_weight === 'number' ? out.clothes_weight : null;
+  for (const col of GROWTH_SCALE_COLUMNS) delete out[col];
+  const note = growthScaleRemarkNote(raw, clothes);
+  if (noteInRemark && note) {
+    const remark = typeof out.remark === 'string' ? out.remark.trim() : '';
+    out.remark = remark ? `${remark} (${note})` : note;
+  }
+  return out;
+}
+
 function buildGrowthPayload(input: NewGrowthRecordInput, nonNullProfileId = false) {
   const numericProfileId = resolveNumericProfileId(input.profile_id);
   return {
@@ -366,22 +401,28 @@ function buildGrowthPayload(input: NewGrowthRecordInput, nonNullProfileId = fals
     temperature: toNullableFloat(input.temperature),
     remark: toNullableText(input.remark),
     name: toNullableText(input.name),
+    ...growthScalePayload(input),
   };
 }
 
 export async function insertGrowthRecord(
   input: NewGrowthRecordInput
 ): Promise<{ record: GrowthRecord | null; error?: string }> {
-  const payload = buildGrowthPayload(input, false);
+  let payload: Record<string, unknown> = buildGrowthPayload(input, false);
 
   if (!supabase) {
     return { record: null, error: MISSING_SUPABASE_ERROR };
   }
 
-  const firstAttempt = await supabase
+  let firstAttempt = await supabase
     .from(GROWTH_TABLE)
     .insert([payload])
     .select('*');
+  // Database without the raw_weight / clothes_weight columns yet (see withoutGrowthScale).
+  if (isMissingColumnError(firstAttempt.error) && GROWTH_SCALE_COLUMNS.some((c) => c in payload)) {
+    payload = withoutGrowthScale(payload, true);
+    firstAttempt = await supabase.from(GROWTH_TABLE).insert([payload]).select('*');
+  }
 
   const firstRow = Array.isArray(firstAttempt.data)
     ? (firstAttempt.data[0] as Record<string, unknown> | undefined)
@@ -396,7 +437,10 @@ export async function insertGrowthRecord(
     const needsNonNullProfile = isNotNullColumnError(firstAttempt.error, 'profile_id');
     const needsExplicitId =
       isNotNullColumnError(firstAttempt.error, 'id') || !needsNonNullProfile;
-    const retryPayload = buildGrowthPayload(input, needsNonNullProfile || payload.profile_id === null);
+    const fullRetry = buildGrowthPayload(input, needsNonNullProfile || payload.profile_id === null);
+    const retryPayload = GROWTH_SCALE_COLUMNS.some((c) => c in payload)
+      ? fullRetry
+      : withoutGrowthScale(fullRetry, true);
     const retryRowInput = needsExplicitId
       ? { id: nextFallbackId(), ...retryPayload }
       : retryPayload;
@@ -524,16 +568,26 @@ export async function updateGrowthRecord(
   if ('temperature' in updates) payload.temperature = toNullableFloat(updates.temperature);
   if ('remark' in updates) payload.remark = toNullableText(updates.remark);
   if ('name' in updates) payload.name = toNullableText(updates.name);
+  Object.assign(payload, growthScalePayload(updates));
 
   if (!supabase) {
     return { record: null, error: MISSING_SUPABASE_ERROR };
   }
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from(GROWTH_TABLE)
     .update(payload)
     .eq('id', id)
     .select('*');
+  // Database without the raw_weight / clothes_weight columns yet: save the weight and keep
+  // the scale reading in the remark, so nothing typed is lost.
+  if (isMissingColumnError(error) && GROWTH_SCALE_COLUMNS.some((c) => c in payload)) {
+    ({ data, error } = await supabase
+      .from(GROWTH_TABLE)
+      .update(withoutGrowthScale(payload, 'remark' in updates))
+      .eq('id', id)
+      .select('*'));
+  }
 
   if (error) {
     const msg = formatSupabaseError(error, GROWTH_TABLE);

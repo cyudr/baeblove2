@@ -66,6 +66,10 @@ create table if not exists public.growth (
 alter table public.growth add column if not exists date date;
 alter table public.growth add column if not exists time time;
 alter table public.growth add column if not exists remark text;
+-- Weigh-in with clothes on (Dec 2026): scale reading and clothes weight, both kg.
+-- daily_weight stays the baby's weight (raw_weight - clothes_weight). Older rows keep these empty.
+alter table public.growth add column if not exists raw_weight real;
+alter table public.growth add column if not exists clothes_weight real;
 create index if not exists growth_profile_id_idx on public.growth (profile_id);
 
 -- 3. Daily feeding & diaper routine table: "routine"

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { computeNetWeight } from '../../utils/growthScale';
 import { SliderNumberField, feedAmountRange } from '../common/SliderNumberField';
 import { Droplets, Scale, X } from 'lucide-react';
 import { CaregiverChips } from '../common/CaregiverChips';
@@ -41,7 +42,10 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
   const [remark, setRemark] = useState('');
 
   // Growth fields
-  const [dailyWeight, setDailyWeight] = useState('');
+  // Scale reading and clothes; the saved weight is raw − clothes (Dec 2026).
+  const [rawWeight, setRawWeight] = useState('');
+  const [clothesWeight, setClothesWeight] = useState('');
+  const { netWeight, scaleError } = computeNetWeight(rawWeight, clothesWeight);
   const [dailyLength, setDailyLength] = useState('');
   const [temperature, setTemperature] = useState('');
 
@@ -67,7 +71,13 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
       setDate(getGrowthRecordDate(growthRecord));
       setTime(growthRecord.time ? growthRecord.time.slice(0, 5) : '');
       setLoggedBy(growthRecord.name ?? '');
-      setDailyWeight(growthRecord.daily_weight !== null ? String(growthRecord.daily_weight) : '');
+      const raw = growthRecord.raw_weight ?? growthRecord.daily_weight;
+      setRawWeight(raw !== null ? String(raw) : '');
+      setClothesWeight(
+        growthRecord.raw_weight !== null && growthRecord.clothes_weight !== null
+          ? String(growthRecord.clothes_weight)
+          : ''
+      );
       setDailyLength(growthRecord.daily_length !== null ? String(growthRecord.daily_length) : '');
       setTemperature(growthRecord.temperature !== null ? String(growthRecord.temperature) : '');
       setRemark(growthRecord.remark ?? '');
@@ -124,7 +134,13 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
 
     try {
       if (growthRecord) {
-        const parsedWeight = dailyWeight.trim() !== '' ? parseFloat(dailyWeight) : null;
+        if (scaleError) {
+          setErrorMsg(scaleError);
+          return;
+        }
+        const parsedWeight = netWeight;
+        const parsedRaw = rawWeight.trim() !== '' ? parseFloat(rawWeight) : null;
+        const parsedClothes = clothesWeight.trim() !== '' ? parseFloat(clothesWeight) : null;
         const parsedLength = dailyLength.trim() !== '' ? parseFloat(dailyLength) : null;
         const parsedTemp = temperature.trim() !== '' ? parseFloat(temperature) : null;
 
@@ -142,6 +158,8 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
           date: date || null,
           time: time || null,
           daily_weight: parsedWeight,
+          raw_weight: parsedRaw,
+          clothes_weight: parsedRaw !== null ? (parsedClothes ?? 0) : null,
           daily_length: parsedLength,
           temperature: parsedTemp,
           name: loggedBy.trim() || null,
@@ -278,21 +296,47 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-                    Weight (kg)
+                    Raw weight, scale (kg)
                   </label>
                   <input
                     type="number" inputMode="decimal"
                     step="0.001"
                     min="0"
-                    value={dailyWeight}
-                    onChange={(e) => setDailyWeight(e.target.value)}
-                    placeholder="e.g. 6.455"
+                    value={rawWeight}
+                    onChange={(e) => setRawWeight(e.target.value)}
+                    placeholder="e.g. 6.605"
                     className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-amber-500"
                   />
                 </div>
+                <div>
+                  <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
+                    Clothes weight (kg)
+                  </label>
+                  <input
+                    type="number" inputMode="decimal"
+                    step="0.001"
+                    min="0"
+                    value={clothesWeight}
+                    onChange={(e) => setClothesWeight(e.target.value)}
+                    placeholder="e.g. 0.150"
+                    className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-amber-500"
+                  />
+                </div>
+                <p
+                  className={`sm:col-span-2 -mt-1 text-[0.6875rem] ${
+                    scaleError ? 'text-rose-600 dark:text-rose-400' : 'text-stone-500 dark:text-stone-400'
+                  }`}
+                  aria-live="polite"
+                >
+                  {scaleError
+                    ? scaleError
+                    : netWeight !== null
+                    ? `Weight saved: ${netWeight.toFixed(3)} kg (raw − clothes)`
+                    : 'Weight saved = raw weight − clothes weight. Leave clothes empty if weighed bare.'}
+                </p>
                 <div>
                   <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
                     Daily Length (cm)

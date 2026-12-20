@@ -73,6 +73,8 @@ export const IMPORT_TABLES: ImportTableDef[] = [
       date: 'date',
       time: 'time',
       daily_weight: 'num',
+      raw_weight: 'num',
+      clothes_weight: 'num',
       daily_length: 'num',
       temperature: 'num',
       remark: 'text',
@@ -80,6 +82,8 @@ export const IMPORT_TABLES: ImportTableDef[] = [
     },
     aliases: {
       daily_weight: ['weight', 'weightkg', 'dailyweightkg'],
+      raw_weight: ['rawweight', 'rawweightkg', 'scaleweight', 'scaleweightkg'],
+      clothes_weight: ['clothesweight', 'clothesweightkg', 'clothes', 'clotheskg'],
       daily_length: ['length', 'lengthcm', 'height', 'heightcm', 'dailylengthcm'],
       temperature: ['temp', 'temperaturec', 'tempc'],
       name: CAREGIVER_ALIASES,

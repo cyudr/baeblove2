@@ -171,6 +171,10 @@ export interface GrowthRecord {
   date: string | null;
   time: string | null;
   daily_weight: number | null;
+  /** Scale reading with clothes on, kg. `daily_weight` = raw_weight − clothes_weight (Dec 2026). */
+  raw_weight: number | null;
+  /** Weight of the clothes worn on the scale, kg (0 = weighed bare). */
+  clothes_weight: number | null;
   daily_length: number | null;
   temperature: number | null;
   remark: string | null;
@@ -182,6 +186,8 @@ export interface NewGrowthRecordInput {
   date?: string | null;
   time?: string | null;
   daily_weight?: number | null;
+  raw_weight?: number | null;
+  clothes_weight?: number | null;
   daily_length?: number | null;
   temperature?: number | null;
   remark?: string | null;

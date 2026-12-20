@@ -39,7 +39,9 @@ Type = Postgres type in `schema.sql`. "App field" = TypeScript field in `src/typ
 | :--- | :--- | :--- | :--- |
 | `date` | `date` | `date` | Day of the reading (local date). |
 | `time` | `time` | `time` | Time of the reading. |
-| `daily_weight` | `real` | `daily_weight` | Weight in **kg**. |
+| `daily_weight` | `real` | `daily_weight` | Baby's weight in **kg**. From the weigh-in form it is `raw_weight − clothes_weight` (rounded to the gram). |
+| `raw_weight` | `real` | `raw_weight` | Scale reading with clothes on, **kg** (added Dec 2026 with `add column if not exists`; older rows empty). |
+| `clothes_weight` | `real` | `clothes_weight` | Weight of the clothes worn on the scale, **kg**; `0` when the clothes field was left empty (weighed bare). Added Dec 2026. Until both columns exist the app saves the weight and writes "Scale … kg, clothes … kg" into `remark` instead. |
 | `daily_length` | `real` | `daily_length` | Length in **cm**. |
 | `temperature` | `real` | `temperature` | Body temperature in **°C**. |
 | `name` | `varchar` | `name` | Caregiver. |

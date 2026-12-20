@@ -3175,6 +3175,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                   date: 'date' in updates ? (updates.date ?? null) : r.date,
                   time: 'time' in updates ? (updates.time ?? null) : r.time,
                   daily_weight: 'daily_weight' in updates ? (updates.daily_weight ?? null) : r.daily_weight,
+                  raw_weight: 'raw_weight' in updates ? (updates.raw_weight ?? null) : r.raw_weight,
+                  clothes_weight: 'clothes_weight' in updates ? (updates.clothes_weight ?? null) : r.clothes_weight,
                   daily_length: 'daily_length' in updates ? (updates.daily_length ?? null) : r.daily_length,
                   temperature: 'temperature' in updates ? (updates.temperature ?? null) : r.temperature,
                   remark: 'remark' in updates ? (updates.remark ?? null) : r.remark,

@@ -272,7 +272,7 @@ export async function exportProfileBackupZip(
     'growth.xlsx',
     'public.growth',
     'growth',
-    ['id', 'created_at', 'profile_id', 'date', 'time', 'daily_weight', 'daily_length', 'temperature', 'remark', 'name'],
+    ['id', 'created_at', 'profile_id', 'date', 'time', 'daily_weight', 'raw_weight', 'clothes_weight', 'daily_length', 'temperature', 'remark', 'name'],
     scopedGrowth.map((r) => ({
       id: r.id,
       created_at: r.created_at,
@@ -280,6 +280,8 @@ export async function exportProfileBackupZip(
       date: r.date,
       time: r.time,
       daily_weight: r.daily_weight,
+      raw_weight: r.raw_weight,
+      clothes_weight: r.clothes_weight,
       daily_length: r.daily_length,
       temperature: r.temperature,
       remark: r.remark,
