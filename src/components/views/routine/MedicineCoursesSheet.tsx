@@ -658,7 +658,7 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
             </label>
 
             <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-              Use the dose and schedule from the label or from your doctor or pharmacist. BaeLove only keeps
+              Use the dose and schedule from the label or from your doctor or pharmacist. BaebLove only keeps
               track; it does not suggest doses.
             </p>
 

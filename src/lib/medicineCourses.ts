@@ -4,7 +4,7 @@ import { formatDoseUnit } from './doseUnits';
 
 /**
  * Medicine courses: what is due today, worked out only from what the parent entered
- * (doses per day, planned times, waiting time). BaeLove never suggests a dose or a schedule.
+ * (doses per day, planned times, waiting time). BaebLove never suggests a dose or a schedule.
  */
 
 const HOUR = 3_600_000;

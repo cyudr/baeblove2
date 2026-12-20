@@ -16,7 +16,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <ErrorBoundary area="BaeLove" fullScreen>
+  <ErrorBoundary area="BaebLove" fullScreen>
     <App />
   </ErrorBoundary>
 );

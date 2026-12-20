@@ -920,7 +920,7 @@ function readJsonBackup(text: string, fileName: string, result: ParsedImport) {
     result.notes.push({ source: fileName, text: `${def.label}: ${rowsText(rows.length)}`, kind: 'read' });
     return;
   }
-  if (!data || typeof data !== 'object') throw new Error('This is not a BaeLove backup file.');
+  if (!data || typeof data !== 'object') throw new Error('This is not a BaebLove backup file.');
   const obj = data as Record<string, unknown>;
   if (Array.isArray(obj.profiles)) addProfiles(result.profiles, obj.profiles);
 
@@ -946,7 +946,7 @@ function readJsonBackup(text: string, fileName: string, result: ParsedImport) {
     result.notes.push({ source: fileName, text: 'Settings in this backup are not imported', kind: 'skipped' });
   }
   if (matched === 0 && !Array.isArray(obj.profiles)) {
-    throw new Error('This file has no BaeLove logs in it.');
+    throw new Error('This file has no BaebLove logs in it.');
   }
 }
 

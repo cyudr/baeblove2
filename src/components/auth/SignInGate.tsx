@@ -76,7 +76,7 @@ export const SignInGate: React.FC<SignInGateProps> = ({ onSitePassword }) => {
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-linear-to-tr from-amber-500 via-rose-500 to-emerald-500 text-white shadow-md mx-auto mb-1">
             <ShieldCheck className="w-7 h-7" />
           </div>
-          <h1 className="text-2xl font-bold text-stone-900 dark:text-white tracking-tight">Sign in to BaeLove</h1>
+          <h1 className="text-2xl font-bold text-stone-900 dark:text-white tracking-tight">Sign in to BaebLove</h1>
           <p className="text-xs text-stone-500 dark:text-stone-400 max-w-xs mx-auto leading-relaxed">
             Use the email and password the site owner gave you.
           </p>

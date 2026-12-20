@@ -1,4 +1,4 @@
--- BaeLove: the every-minute check for web push reminders (optional).
+-- BaebLove: the every-minute check for web push reminders (optional).
 -- See README.md, section 4. Not part of schema.sql, because it needs your own values.
 --
 -- Run it in the Supabase SQL Editor AFTER the push keys are in Vercel and the app is redeployed.
