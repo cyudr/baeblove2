@@ -13,6 +13,12 @@ export interface MilkPlanEdit {
   ml: number;
   /** When the change was saved (ms). A feed logged before its time, after it was saved, uses it up. */
   savedAt?: number;
+  /**
+   * Which feed of the day this is (1 = the day's first feed). Once that many feeds are logged
+   * that day, the change is used up and the logged feeds count instead (owner, Dec 20 2026).
+   * Older changes without it are matched by time.
+   */
+  seq?: number;
 }
 
 export interface PlannedFeedSlot {
@@ -21,6 +27,28 @@ export interface PlannedFeedSlot {
   volumeMl: number;
   /** True when this feed was set by hand. */
   edited: boolean;
+  /** Which feed of the day it is (1 = the day's first feed), when known. */
+  feedNumber?: number;
+}
+
+/** Feeds logged on a day, top-ups within the session merge gap counted once. */
+export function countLoggedFeeds(dateYmd: string, loggedTimes: string[]): number {
+  const ms = loggedTimes
+    .map((t) => (t ? planTimeMs(dateYmd, t) : null))
+    .filter((v): v is number => v !== null)
+    .sort((a, b) => a - b);
+  let n = 0;
+  let prev: number | null = null;
+  for (const v of ms) {
+    if (prev === null || v - prev > FEED_SESSION_MERGE_GAP_MIN * 60_000) n += 1;
+    prev = v;
+  }
+  return n;
+}
+
+/** Numbers a day's planned feeds in order, after the feeds already logged. */
+export function numberPlannedFeeds(slots: PlannedFeedSlot[], loggedCount: number): PlannedFeedSlot[] {
+  return slots.map((s, i) => ({ ...s, feedNumber: loggedCount + i + 1 }));
 }
 
 /** Local ms of HH:MM on a YYYY-MM-DD day, or null when either is not valid. */
@@ -228,7 +256,12 @@ export interface TodayFeedPlan {
  * amount); the others share what is left of the day. A change made by hand on the bar overrides
  * the suggestion: it keeps its time and amount, and the suggested feeds near it give way.
  */
-export function planTodayFeeds(args: {
+export function planTodayFeeds(args: Parameters<typeof planTodayFeedsUnnumbered>[0]): TodayFeedPlan {
+  const plan = planTodayFeedsUnnumbered(args);
+  return { ...plan, slots: numberPlannedFeeds(plan.slots, countLoggedFeeds(args.todayYmd, args.loggedTimes)) };
+}
+
+function planTodayFeedsUnnumbered(args: {
   rec: NextFeedRecommendation | null;
   todayYmd: string;
   totalMl: number;
@@ -253,9 +286,16 @@ export function planTodayFeeds(args: {
     .filter((ms): ms is number => ms !== null);
   const useUpMs = APP_CONFIG.feeding.milkPlanEdits.replaceWithinMin * 60_000;
   const savedSlackMs = FEED_SESSION_MERGE_GAP_MIN * 60_000;
+  const loggedCount = countLoggedFeeds(args.todayYmd, args.loggedTimes);
   const activeEdits = args.edits.filter((e) => {
     const ms = planTimeMs(args.todayYmd, e.time);
-    if (ms === null || (earliestPlanMs !== null && ms <= earliestPlanMs)) return false;
+    if (ms === null) return false;
+    // Changes for a numbered feed: used up once that many feeds are logged; until then they stay
+    // unless their time is already past the last feed logged (owner, Dec 20 2026).
+    if (typeof e.seq === 'number' && e.seq > 0) {
+      return e.seq > loggedCount && (lastLoggedMs === null || ms > lastLoggedMs);
+    }
+    if (earliestPlanMs !== null && ms <= earliestPlanMs) return false;
     // A feed logged a little before a planned feed (after the plan was saved) is that feed: the
     // plan is used up and the suggestion takes over again from the logged feed (owner, Dec 20 2026).
     // A log's time is when the feed started, often entered a while later, hence the slack.
@@ -442,5 +482,5 @@ export function planForNextFeed(args: Parameters<typeof planTodayFeeds>[0] & { n
     maxPerFeedMl: args.perFeedMaxMl,
     feedsPerDay: 1,
   });
-  return { ...today, slots };
+  return { ...today, slots: numberPlannedFeeds(slots, 0) };
 }
