@@ -103,6 +103,7 @@ import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
 import { isNextDueStale, nothingSinceLabel } from '../../utils/nextDue';
 import { formatDayLabel } from '../../utils/dayLabel';
 import { formatMl, parseMl, roundMl } from '../../utils/mlAmount';
+import { MILK_PARTS, milkPartFor, showsMilk, type MilkPart } from '../../utils/milkPart';
 
 const DIAPER_PRESETS = APP_CONFIG.diaper.presets;
 
@@ -183,6 +184,10 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   /** Stash bag an EBM bottle is taken from ('' = not from the stash). New feeds only. */
   const [stashItemId, setStashItemId] = useState<string>('');
   const [formulaMl, setFormulaMl] = useState<string>('');
+  /** EBM / Formula / Both sub tab in the feed form; `null` = follow the last milk feed. */
+  const [milkPartChoice, setMilkPartChoice] = useState<MilkPart | null>(null);
+  /** Amount typed in a field the sub tab hid; it comes back when that field is shown again. */
+  const hiddenMilkRef = useRef<{ ebm: string; formula: string }>({ ebm: '', formula: '' });
   const [feedDurationMin, setFeedDurationMin] = useState<string>('');
   const [feedingMethod, setFeedingMethod] = useState<string>('');
   const [methodTouched, setMethodTouched] = useState<boolean>(false);
@@ -312,6 +317,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setFormulaMl(
       initialEditRecord.formula_mL !== null ? String(initialEditRecord.formula_mL) : ''
     );
+    setMilkPartChoice(milkPartFor(initialEditRecord.emb_mL, initialEditRecord.formula_mL));
+    hiddenMilkRef.current = { ebm: '', formula: '' };
     // Editing another record: a feed being timed carries on in the background.
     if (!feedTimer.active) feedTimer.takeOver();
     setFeedDurationMin(
@@ -361,6 +368,29 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     }),
     [profileRoutineRecords],
   );
+
+  // EBM / Formula / Both: a new feed opens on what the last milk feed had.
+  const milkPart: MilkPart = milkPartChoice ?? milkPartFor(lastFeedMl.ebm, lastFeedMl.formula) ?? 'both';
+  const chooseMilkPart = (part: MilkPart) => {
+    setMilkPartChoice(part);
+    const fields = [
+      { key: 'ebm' as const, value: ebmMl, set: setEbmMl },
+      { key: 'formula' as const, value: formulaMl, set: setFormulaMl },
+    ];
+    for (const f of fields) {
+      if (!showsMilk(part, f.key)) {
+        // A hidden field is not saved: keep its amount aside and empty it.
+        if (f.value.trim()) {
+          hiddenMilkRef.current[f.key] = f.value;
+          f.set('');
+        }
+        if (f.key === 'ebm') setStashItemId('');
+      } else if (!f.value.trim() && hiddenMilkRef.current[f.key]) {
+        f.set(hiddenMilkRef.current[f.key]);
+        hiddenMilkRef.current[f.key] = '';
+      }
+    }
+  };
 
   const profileGrowthRecords = useMemo(() => {
     if (!activeProfile) return growthRecords;
@@ -767,6 +797,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setRoutineTime(getCurrentTimeStr());
     setEbmMl('');
     setFormulaMl('');
+    setMilkPartChoice(null);
+    hiddenMilkRef.current = { ebm: '', formula: '' };
     if (!(keepFeedTimer && feedTimer.active)) {
       setFeedDurationMin('');
       feedTimer.reset();
@@ -800,6 +832,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         ? String(latestRoutineRecord.formula_mL)
         : ''
     );
+    setMilkPartChoice(milkPartFor(latestRoutineRecord.emb_mL, latestRoutineRecord.formula_mL));
+    hiddenMilkRef.current = { ebm: '', formula: '' };
     // A feed being timed keeps its own minutes; otherwise take the last feed's.
     if (!feedTimer.active) {
       feedTimer.takeOver();
@@ -841,6 +875,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setRoutineTime(row.time ? row.time.slice(0, 5) : getCurrentTimeStr());
     setEbmMl(row.emb_mL !== null ? String(row.emb_mL) : '');
     setFormulaMl(row.formula_mL !== null ? String(row.formula_mL) : '');
+    setMilkPartChoice(milkPartFor(row.emb_mL, row.formula_mL));
+    hiddenMilkRef.current = { ebm: '', formula: '' };
     // Editing another record: a feed being timed carries on in the background.
     if (!feedTimer.active) feedTimer.takeOver();
     setFeedDurationMin(
@@ -1100,6 +1136,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const clearMilkFields = (keepFeedTimer = false) => {
     setEbmMl('');
     setFormulaMl('');
+    setMilkPartChoice(null);
+    hiddenMilkRef.current = { ebm: '', formula: '' };
     if (!(keepFeedTimer && feedTimer.active)) {
       setFeedDurationMin('');
       feedTimer.reset();
@@ -1789,12 +1827,26 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
 
             {(logSheetMode === 'feed' || logSheetMode === 'both') && (
               <div className="space-y-2.5">
+                <div role="radiogroup" aria-label="Milk" className={SUB_TAB_TRACK}>
+                  {MILK_PARTS.map((p) => (
+                    <button
+                      key={p.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={milkPart === p.value}
+                      onClick={() => chooseMilkPart(p.value)}
+                      className={subTabButton(milkPart === p.value)}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
                 {(
                   [
                     { key: 'ebm', label: 'EBM', value: ebmMl, set: setEbmMl, text: 'text-emerald-700 dark:text-emerald-400', accent: 'accent-emerald-600' },
                     { key: 'formula', label: 'Formula', value: formulaMl, set: setFormulaMl, text: 'text-amber-700 dark:text-amber-400', accent: 'accent-amber-600' },
                   ] as const
-                ).map((f) => (
+                ).filter((f) => showsMilk(milkPart, f.key)).map((f) => (
                   <SliderNumberField
                     key={f.key}
                     label={f.label}
@@ -1813,7 +1865,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     highlight={suggestedChipMl}
                   />
                 ))}
-                {editingRoutineId === null && stashCountsLine !== '' && (
+                {editingRoutineId === null && stashCountsLine !== '' && showsMilk(milkPart, 'ebm') && (
                   <div className="rounded-2xl border border-stone-200 dark:border-stone-700 px-3">
                     <button
                       type="button"
