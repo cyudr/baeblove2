@@ -170,38 +170,6 @@ export function countFeedsLeftToday(rec: NextFeedRecommendation | null, todayYmd
 }
 
 /**
- * Like applyMilkPlanEdits, but the first suggested feed (the next feed suggestion) keeps its own
- * amount when no change by hand replaces it; the other suggested feeds share what is left.
- */
-function applyEditsKeepingFirst(
-  suggested: Array<{ atMs: number; volumeMl: number }>,
-  edits: MilkPlanEdit[],
-  dateYmd: string,
-  totalMl: number,
-  opts: { replaceWithinMin: number; maxPerFeedMl?: number | null; roundTo?: number }
-): PlannedFeedSlot[] {
-  const fixed = edits
-    .map((e) => ({ atMs: planTimeMs(dateYmd, e.time), ml: Math.max(0, Number(e.ml) || 0) }))
-    .filter((e): e is { atMs: number; ml: number } => e.atMs !== null);
-  if (fixed.length === 0) return suggested.map((s) => ({ ...s, edited: false }));
-  const windowMs = Math.max(0, opts.replaceWithinMin) * 60_000;
-  const isKept = (s: { atMs: number }) => fixed.every((f) => Math.abs(f.atMs - s.atMs) >= windowMs);
-  const first = suggested[0] && isKept(suggested[0]) ? suggested[0] : null;
-  const rest = suggested.slice(1).filter(isKept);
-  const fixedMl = fixed.reduce((sum, f) => sum + f.ml, 0);
-  const roundTo = opts.roundTo && opts.roundTo > 0 ? opts.roundTo : 1;
-  let share = rest.length > 0 ? Math.max(0, totalMl - fixedMl - (first?.volumeMl ?? 0)) / rest.length : 0;
-  if (opts.maxPerFeedMl && opts.maxPerFeedMl > 0) share = Math.min(share, opts.maxPerFeedMl);
-  share = Math.round(share / roundTo) * roundTo;
-  const slots: PlannedFeedSlot[] = [
-    ...fixed.filter((f) => f.ml > 0).map((f) => ({ atMs: f.atMs, volumeMl: f.ml, edited: true })),
-    ...(first ? [{ ...first, edited: false }] : []),
-    ...(share > 0 ? rest.map((s) => ({ atMs: s.atMs, volumeMl: share, edited: false })) : []),
-  ];
-  return slots.sort((a, b) => a.atMs - b.atMs);
-}
-
-/**
  * A day's feeds from the next feed suggestion on, before the day's first feed is logged: the
  * suggestion first (its time and amount), then the rest of "feeds per day" from the milk formula
  * settings, spaced at the suggestion's interval (closer when they would not fit before midnight),
@@ -248,6 +216,101 @@ export interface TodayFeedPlan {
   activeEdits: MilkPlanEdit[];
   /** Planned feeds must come after this time (local ms); null = any time. */
   earliestPlanMs: number | null;
+}
+
+/**
+ * One day's planned feeds, tracked by feed number (owner, Dec 20 2026). Suggested slots are
+ * numbered from firstNumber; a change saved for a feed number replaces that feed (its time and
+ * amount, or skips it); the suggested feeds after a moved feed move by as much, and stay at
+ * least stepMs after the feed before them. The first suggested slot (the next feed suggestion) keeps firstMl; the other
+ * suggested feeds share what is left of goalMl. Unless fixedCount, only as many of them are kept
+ * as the amount left needs (at about typicalMl each, never under minShareRatio of it), so no
+ * tiny leftover feed is planned. Older changes without a feed number replace by time.
+ */
+export function planDayBySequence(args: {
+  dateYmd: string;
+  firstNumber: number;
+  suggestedTimes: number[];
+  firstMl: number | null;
+  goalMl: number;
+  typicalMl: number | null;
+  fixedCount: boolean;
+  stepMs: number;
+  edits: MilkPlanEdit[];
+  maxPerFeedMl?: number | null;
+  roundTo?: number;
+}): PlannedFeedSlot[] {
+  const { replaceWithinMin, minShareRatio } = APP_CONFIG.feeding.milkPlanEdits;
+  const [y, m, d] = args.dateYmd.split('-').map((v) => parseInt(v, 10));
+  const endMs = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime();
+  const bySeq = new Map<number, { atMs: number; ml: number }>();
+  const legacy: Array<{ atMs: number; ml: number }> = [];
+  for (const e of args.edits) {
+    const atMs = planTimeMs(args.dateYmd, e.time);
+    if (atMs === null) continue;
+    const ml = Math.max(0, Number(e.ml) || 0);
+    if (typeof e.seq === 'number' && e.seq > 0) {
+      if (e.seq >= args.firstNumber) bySeq.set(e.seq, { atMs, ml });
+    } else legacy.push({ atMs, ml });
+  }
+  type Draft = { atMs: number; ml: number; edited: boolean; isFirst: boolean };
+  const drafts: Draft[] = [];
+  let lastMs: number | null = null;
+  // A feed moved by hand moves the suggested feeds after it by as much (they follow in sequence).
+  let shiftMs = 0;
+  args.suggestedTimes.forEach((t, i) => {
+    const num = args.firstNumber + i;
+    const e = bySeq.get(num);
+    if (e) {
+      bySeq.delete(num);
+      if (e.ml > 0) {
+        drafts.push({ atMs: e.atMs, ml: e.ml, edited: true, isFirst: false });
+        shiftMs = e.atMs - t;
+        lastMs = e.atMs;
+      }
+      return;
+    }
+    const atMs = lastMs !== null ? Math.max(t + shiftMs, lastMs + args.stepMs) : t + shiftMs;
+    if (atMs >= endMs) return;
+    drafts.push({ atMs, ml: 0, edited: false, isFirst: i === 0 });
+    lastMs = atMs;
+  });
+  // Changes for feed numbers past the suggested ones.
+  for (const e of bySeq.values()) if (e.ml > 0) drafts.push({ atMs: e.atMs, ml: e.ml, edited: true, isFirst: false });
+  // Older changes without a feed number: suggested feeds near them give way.
+  const windowMs = replaceWithinMin * 60_000;
+  let kept = drafts.filter((dr) => dr.edited || legacy.every((l) => Math.abs(l.atMs - dr.atMs) >= windowMs));
+  for (const l of legacy) if (l.ml > 0) kept.push({ atMs: l.atMs, ml: l.ml, edited: true, isFirst: false });
+  kept.sort((a, b) => a.atMs - b.atMs);
+
+  const roundTo = args.roundTo && args.roundTo > 0 ? args.roundTo : 1;
+  const fixedMl = kept.filter((k) => k.edited).reduce((sum, k) => sum + k.ml, 0);
+  const firstMl = args.firstMl !== null && args.firstMl > 0 ? args.firstMl : null;
+  const first = firstMl !== null ? kept.find((k) => k.isFirst) : undefined;
+  if (first) first.ml = firstMl as number;
+  const others = kept.filter((k) => !k.edited && k !== first);
+  const leftMl = Math.max(0, args.goalMl - fixedMl - (first ? first.ml : 0));
+  let count = others.length;
+  if (!args.fixedCount && count > 0) {
+    const typical = args.typicalMl && args.typicalMl > 0 ? args.typicalMl : leftMl / count;
+    const absorb = APP_CONFIG.feeding.nextFeedPrediction.projectedRemainderAbsorbRatio;
+    let need = leftMl > 0 && typical > 0 ? Math.max(1, Math.ceil(leftMl / typical - (absorb - 1))) : 0;
+    const minShare = typical * minShareRatio;
+    if (need > 0 && leftMl / need < minShare) need = Math.floor(leftMl / minShare);
+    count = Math.min(count, need);
+  }
+  let share = count > 0 ? leftMl / count : 0;
+  if (args.maxPerFeedMl && args.maxPerFeedMl > 0) share = Math.min(share, args.maxPerFeedMl);
+  share = Math.round(share / roundTo) * roundTo;
+  if (share <= 0) count = 0;
+  const keepOthers = new Set(others.slice(0, count));
+  return kept
+    .filter((k) => k.edited || k === first || keepOthers.has(k))
+    .map((k) => ({
+      atMs: k.atMs,
+      volumeMl: k.edited || k === first ? k.ml : share,
+      edited: k.edited,
+    }));
 }
 
 /**
@@ -306,64 +369,46 @@ function planTodayFeedsUnnumbered(args: {
   });
   const rec = args.rec;
   if (!rec) return { slots: [], goalMl: 0, activeEdits, earliestPlanMs };
-  const auto = computeProjectedFeedPlan(
-    args.totalMl,
-    args.targetMl,
-    args.recommendedFeedMl,
-    countFeedsLeftToday(rec, args.todayYmd),
-    args.perFeedMaxMl
-  );
-  let goalMl = Math.max(0, auto.projectedEndMl - args.totalMl);
-  let n = auto.segments.length;
-  // The next feed is still today but the day's total is already reached: the bar still shows that
-  // one feed, so it matches the Next feed card (owner, Dec 19 2026).
-  if (n === 0 && rec.recommendedDate === args.todayYmd) {
-    const ml = rec.recommendedMl ?? args.recommendedFeedMl ?? 0;
-    if (ml > 0) {
-      auto.segments.push({ startMl: args.totalMl, endMl: args.totalMl + ml, volumeMl: ml });
-      goalMl = ml;
-      n = 1;
-    }
-  }
-  const replaceWithinMin = APP_CONFIG.feeding.milkPlanEdits.replaceWithinMin;
+  const [y, m, d] = args.todayYmd.split('-').map((v) => parseInt(v, 10));
+  const endMs = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime();
+  const recMl = rec.recommendedMl !== null && rec.recommendedMl > 0 ? rec.recommendedMl : args.recommendedFeedMl;
+  const goalMl = args.targetMl !== null && args.targetMl > 0 ? Math.max(0, args.targetMl - Math.max(0, args.totalMl)) : 0;
+  const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, rec.subsequentIntervalMin) * 60_000;
+  const recToday = rec.recommendedDate === args.todayYmd;
   // No feed logged yet today: the day follows "feeds per day" from the milk formula settings,
   // and adjusts only once the day's first feed is logged (owner, Dec 19 2026).
-  const recMl = rec.recommendedMl ?? args.recommendedFeedMl ?? 0;
-  if (
-    lastLoggedMs === null &&
-    rec.recommendedDate === args.todayYmd &&
-    args.feedsPerDay && args.feedsPerDay > 0 &&
-    recMl > 0 &&
-    args.targetMl !== null && args.targetMl > 0
-  ) {
-    const dayGoal = Math.max(recMl, args.targetMl - Math.max(0, args.totalMl));
-    const suggested = spreadDayFeedsFromNextFeed({
-      recMs: rec.recommendedTimestampMs,
-      recMl,
-      dateYmd: args.todayYmd,
-      feedCount: args.feedsPerDay,
-      totalMl: dayGoal,
-      intervalMin: rec.subsequentIntervalMin,
-      maxPerFeedMl: args.perFeedMaxMl,
-    });
-    const slots = applyEditsKeepingFirst(suggested, activeEdits, args.todayYmd, dayGoal, {
-      replaceWithinMin,
-      maxPerFeedMl: args.perFeedMaxMl,
-    });
-    return { slots, goalMl: dayGoal, activeEdits, earliestPlanMs };
+  const fromSetting =
+    lastLoggedMs === null && recToday && !!args.feedsPerDay && args.feedsPerDay > 0 && !!recMl && goalMl > 0;
+  const suggestedTimes: number[] = [];
+  if (recToday) {
+    if (fromSetting) {
+      for (const f of spreadDayFeedsFromNextFeed({
+        recMs: rec.recommendedTimestampMs,
+        recMl: recMl as number,
+        dateYmd: args.todayYmd,
+        feedCount: args.feedsPerDay as number,
+        totalMl: Math.max(goalMl, recMl as number),
+        intervalMin: rec.subsequentIntervalMin,
+      }))
+        suggestedTimes.push(f.atMs);
+    } else {
+      const { maxProjectedSlices } = APP_CONFIG.feeding.nextFeedPrediction;
+      for (let ts = rec.recommendedTimestampMs; ts < endMs && suggestedTimes.length < maxProjectedSlices; ts += stepMs)
+        suggestedTimes.push(ts);
+    }
   }
-  const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, rec.subsequentIntervalMin) * 60_000;
-  // The first suggested feed is the next feed suggestion's own amount; the rest share what is left.
-  const firstMl =
-    n > 0 ? (rec.recommendedMl !== null && rec.recommendedMl > 0 ? rec.recommendedMl : auto.segments[0].volumeMl) : 0;
-  let restMl = n > 1 ? Math.max(0, goalMl - firstMl) / (n - 1) : 0;
-  if (args.perFeedMaxMl && args.perFeedMaxMl > 0) restMl = Math.min(restMl, args.perFeedMaxMl);
-  const suggested = auto.segments.map((_, idx) => ({
-    atMs: rec.recommendedTimestampMs + idx * stepMs,
-    volumeMl: idx === 0 ? Math.round(firstMl) : Math.round(restMl),
-  }));
-  const slots = applyMilkPlanEdits(suggested, activeEdits, args.todayYmd, goalMl, {
-    replaceWithinMin,
+  // The next feed suggestion stays the first planned feed even when the day's total is reached,
+  // so the bar matches the Next feed card (owner, Dec 19 2026).
+  const slots = planDayBySequence({
+    dateYmd: args.todayYmd,
+    firstNumber: loggedCount + 1,
+    suggestedTimes,
+    firstMl: recMl,
+    goalMl: fromSetting ? Math.max(goalMl, recMl as number) : goalMl,
+    typicalMl: args.recommendedFeedMl,
+    fixedCount: fromSetting,
+    stepMs: FEED_SESSION_MERGE_GAP_MIN * 60_000,
+    edits: activeEdits,
     maxPerFeedMl: args.perFeedMaxMl,
   });
   return { slots, goalMl, activeEdits, earliestPlanMs };
@@ -429,34 +474,48 @@ export function planNextDayFeeds(
   totalMl: number,
   opts: { maxPerFeedMl?: number | null; roundTo?: number; feedsPerDay?: number | null }
 ): PlannedFeedSlot[] {
-  const replaceWithinMin = APP_CONFIG.feeding.milkPlanEdits.replaceWithinMin;
   const recOnDay = rec && rec.recommendedDate === dateYmd && rec.recommendedMl !== null && rec.recommendedMl > 0;
   const recMs = recOnDay ? planTimeMs(dateYmd, rec.recommendedTime.slice(0, 5)) : null;
   if (rec && recMs !== null) {
     // The next feed first, then the rest of "feeds per day" (milk formula settings): the day
     // keeps that many feeds until its first feed is logged (owner, Dec 19 2026).
     const feedCount = opts.feedsPerDay && opts.feedsPerDay > 0 ? opts.feedsPerDay : Math.max(1, usual.length);
-    const suggested = spreadDayFeedsFromNextFeed({
+    const spread = spreadDayFeedsFromNextFeed({
       recMs,
       recMl: rec.recommendedMl as number,
       dateYmd,
       feedCount,
       totalMl,
       intervalMin: rec.subsequentIntervalMin,
-      maxPerFeedMl: opts.maxPerFeedMl,
-      roundTo: opts.roundTo,
     });
-    return applyEditsKeepingFirst(suggested, edits, dateYmd, totalMl, {
-      replaceWithinMin,
+    return planDayBySequence({
+      dateYmd,
+      firstNumber: 1,
+      suggestedTimes: spread.map((f) => f.atMs),
+      firstMl: rec.recommendedMl,
+      goalMl: totalMl,
+      typicalMl: null,
+      fixedCount: true,
+      stepMs: FEED_SESSION_MERGE_GAP_MIN * 60_000,
+      edits,
       maxPerFeedMl: opts.maxPerFeedMl,
       roundTo: opts.roundTo,
     });
   }
-  const suggested = usual
-    .map((f) => ({ atMs: planTimeMs(dateYmd, f.time), volumeMl: f.volumeMl }))
-    .filter((f): f is { atMs: number; volumeMl: number } => f.atMs !== null);
-  return applyMilkPlanEdits(suggested, edits, dateYmd, totalMl, {
-    replaceWithinMin,
+  const times = usual
+    .map((f) => planTimeMs(dateYmd, f.time))
+    .filter((v): v is number => v !== null)
+    .sort((a, b) => a - b);
+  return planDayBySequence({
+    dateYmd,
+    firstNumber: 1,
+    suggestedTimes: times,
+    firstMl: null,
+    goalMl: totalMl,
+    typicalMl: null,
+    fixedCount: true,
+    stepMs: FEED_SESSION_MERGE_GAP_MIN * 60_000,
+    edits,
     maxPerFeedMl: opts.maxPerFeedMl,
     roundTo: opts.roundTo,
   });

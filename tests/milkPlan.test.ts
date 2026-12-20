@@ -254,3 +254,52 @@ describe('planned changes follow the feed number', () => {
     expect(countLoggedFeeds(day, ['16:00', '16:20', '19:00'])).toBe(2);
   });
 });
+
+describe('audit: planned feeds by feed number (Dec 20 2026)', () => {
+  const d = '2026-12-20';
+  const t = (hhmm: string) => planTimeMs(d, hhmm) as number;
+  const rec = {
+    recommendedTimestampMs: t('20:53'), recommendedTime: '20:53', recommendedDate: d,
+    subsequentIntervalMin: 180, recommendedMl: 160, lastFeedDate: d, lastFeedTime: '17:33',
+  } as unknown as NextFeedRecommendation;
+  const base = {
+    rec, todayYmd: d, totalMl: 635, targetMl: 968, recommendedFeedMl: 160, perFeedMaxMl: 200,
+    loggedTimes: ['04:43', '09:35', '14:08', '17:33'], feedsPerDay: 6,
+  };
+
+  it('moving the next feed (feed 5) to 23:30 replaces it, no leftover feed before it', () => {
+    const plan = planTodayFeeds({ ...base, edits: [{ time: '23:30', ml: 160, seq: 5 }] });
+    expect(plan.slots).toEqual([{ atMs: t('23:30'), volumeMl: 160, edited: true, feedNumber: 5 }]);
+    expect(applyPlanToNextFeed(rec, plan, t('19:29'))).toMatchObject({ recommendedTime: '23:30', recommendedMl: 160, planned: true });
+  });
+
+  it('an older change without a feed number never leaves a tiny feed', () => {
+    const plan = planTodayFeeds({ ...base, edits: [{ time: '23:30', ml: 160 }] });
+    expect(plan.slots.map((s) => [s.volumeMl, s.edited])).toEqual([[160, false], [160, true]]);
+  });
+
+  it('no tiny last feed when little is left after the next feed', () => {
+    const plan = planTodayFeeds({ ...base, totalMl: 790, edits: [] });
+    expect(plan.slots.map((s) => s.volumeMl)).toEqual([160]);
+  });
+
+  it('skipping feed 5 leaves feed 6 at its own time', () => {
+    const plan = planTodayFeeds({ ...base, totalMl: 500, edits: [{ time: '20:53', ml: 0, seq: 5 }] });
+    expect(plan.slots[0]).toMatchObject({ atMs: t('23:53'), edited: false, feedNumber: 5 });
+  });
+
+  it('moving feed 5 an hour earlier moves feed 6 an hour earlier too', () => {
+    const plan = planTodayFeeds({ ...base, totalMl: 500, edits: [{ time: '19:53', ml: 150, seq: 5 }] });
+    expect(plan.slots.map((s) => s.atMs)).toEqual([t('19:53'), t('22:53')]);
+    expect(plan.slots[1].volumeMl).toBeGreaterThanOrEqual(80);
+  });
+
+  it('a change for tomorrow feed 2 replaces the second planned feed', () => {
+    const tm = '2026-12-21';
+    const usual = ['02:00', '06:00', '10:00', '14:00', '18:00', '22:00'].map((time) => ({ time, volumeMl: 160 }));
+    const slots = planNextDayFeeds(usual, rec, [{ time: '07:00', ml: 120, seq: 2 }], tm, 960, { roundTo: 5 });
+    expect(slots).toHaveLength(6);
+    expect(slots[1]).toMatchObject({ atMs: planTimeMs(tm, '07:00'), volumeMl: 120, edited: true });
+    expect(slots.filter((s) => !s.edited).every((s) => s.volumeMl === 170)).toBe(true);
+  });
+});
