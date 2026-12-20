@@ -206,3 +206,27 @@ describe('feeds per day from the milk formula settings', () => {
     expect(plan.slots).toEqual(fallback.slots);
   });
 });
+
+describe('a logged feed uses up the planned feed', () => {
+  const rec = {
+    recommendedTimestampMs: at('21:40'), recommendedTime: '21:40', recommendedDate: day,
+    subsequentIntervalMin: 210, recommendedMl: 90, lastFeedDate: day, lastFeedTime: '18:40',
+  } as unknown as NextFeedRecommendation;
+  const base = { rec, todayYmd: day, totalMl: 450, targetMl: 600, recommendedFeedMl: 90, perFeedMaxMl: 120, loggedTimes: ['16:00', '18:40'] };
+
+  it('a feed logged before the planned time, after it was saved, replaces it', () => {
+    const plan = planTodayFeeds({ ...base, edits: [{ time: '19:30', ml: 120, savedAt: at('15:00') }] });
+    expect(plan.activeEdits).toEqual([]);
+    expect(plan.slots[0]).toMatchObject({ atMs: at('21:40'), volumeMl: 90, edited: false });
+  });
+
+  it('a plan saved after the feed was logged stays', () => {
+    const plan = planTodayFeeds({ ...base, edits: [{ time: '20:20', ml: 60, savedAt: at('19:30') }] });
+    expect(plan.slots[0]).toMatchObject({ atMs: at('20:20'), volumeMl: 60, edited: true });
+  });
+
+  it('a plan far after the logged feed stays', () => {
+    const plan = planTodayFeeds({ ...base, edits: [{ time: '22:30', ml: 100, savedAt: at('15:00') }] });
+    expect(plan.slots.some((s) => s.edited && s.atMs === at('22:30'))).toBe(true);
+  });
+});
