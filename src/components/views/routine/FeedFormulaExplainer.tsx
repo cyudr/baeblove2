@@ -4,7 +4,8 @@ import { explainFeedAmount, type NextFeedRecommendation, type RoutineInterpretat
 
 /**
  * "How it works" sub tab of the Milk Intake Formula & Configuration pop-up: the daily target,
- * the next feed amount and time, and tomorrow's forecast, in plain words with the baby's own
+ * the next feed amount and time, today's planned feeds, tomorrow's forecast and changes made on
+ * the bar, in plain words with the baby's own
  * numbers. Every weight and limit is read from APP_CONFIG.feeding so the text follows the code.
  */
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -336,11 +337,41 @@ export const FeedFormulaExplainer: React.FC<{
         )}
       </Section>
 
-      <Section title="5. Tomorrow's forecast">
+      <Section title="5. Planned feeds today (the bar)">
+        <p>
+          The faded slices after today's logged feeds are the plan for the rest of the day. The first one is
+          always the next feed above, at its time and amount, so the bar and the Next feed card match. The
+          feeds after it follow every blended gap (g) until midnight.
+        </p>
+        <ul className="list-disc pl-4 space-y-0.5">
+          <li>
+            The other planned feeds share what is left of the daily target. Only as many are planned as that
+            needs at about the usual feed each, and none is planned below{' '}
+            {pct(f.milkPlanEdits.minShareRatio)} of the usual feed, so there is never a tiny leftover feed.
+          </li>
+          <li>Each feed is at most the top of the per feed range.</li>
+          <li>
+            Before the day's first feed is logged, the day plans exactly your feeds a day ({N}), spread from the
+            next feed to midnight. Once the first feed is logged, it adjusts as above.
+          </li>
+          <li>When the target is already reached, the next feed still shows on its own.</li>
+        </ul>
+        <Eq
+          lines={[
+            <>R = T − logged today − your planned feeds − A</>,
+            <>k = number of other feeds = ⌈R ÷ U − {r1(pred.projectedRemainderAbsorbRatio - 1)}⌉, each ≥ {f.milkPlanEdits.minShareRatio} U</>,
+            <>Each other feed = min(R ÷ k, Max ÷ N)</>,
+          ]}
+        />
+      </Section>
+
+      <Section title="6. Tomorrow's forecast">
         <p>
           Tomorrow uses the same amount calculation for a fresh day: the usual feed, the target shared over your
           feeds a day, the last 24 hours, and where today is heading. That amount × feeds a day is the total,
-          never above {f.maxDailyMilkMl} mL. Times are when your baby usually fed on recent days.
+          never above {f.maxDailyMilkMl} mL. Tomorrow always plans your feeds a day ({N}). Times are when your
+          baby usually fed on recent days. When the next feed falls after midnight, it is tomorrow's first
+          feed, and the rest are spread after it.
         </p>
         <Eq
           lines={[
@@ -348,6 +379,29 @@ export const FeedFormulaExplainer: React.FC<{
             <>Tomorrow = N × min(F, ⌊C ÷ N ÷ 5⌋ × 5)</>,
           ]}
         />
+      </Section>
+
+      <Section title="7. Changing a planned feed">
+        <p>
+          Tap a planned slice on the bar (today or tomorrow) to change its time and amount, or skip it. Your
+          change is saved on all your family's devices and always wins over the suggestion.
+        </p>
+        <ul className="list-disc pl-4 space-y-0.5">
+          <li>
+            A change is kept by feed number (the 5th feed of the day, say), not by time. It replaces that feed
+            wherever you move it, and the planned feeds after it move by as much.
+          </li>
+          <li>
+            Once that feed is logged (logs within {f.sessionMergeGapMin} minutes count as one feed), what you
+            logged counts and the change is used up. The plan then carries on from your logged feeds.
+          </li>
+          <li>Skipping a feed takes it out; the feeds after it keep their times.</li>
+          <li>
+            The other planned feeds share what is left of the target, as in step 5. If your planned feed is the
+            next one, the Next feed card shows it as "your plan", with the gap from the last feed.
+          </li>
+          <li>"Back to suggested" undoes one change; "Undo all changes for the day" undoes them all.</li>
+        </ul>
       </Section>
     </div>
   );
