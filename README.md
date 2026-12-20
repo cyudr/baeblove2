@@ -371,8 +371,9 @@ the screen during night feeds.
 
 ### Growth
 Weight, length, head size and temperature. Log tiles for Weight, Vaccine and Visit (paediatric
-check-up). The weigh-in takes the scale reading (raw weight) and the clothes weight, and saves
-the baby's weight as raw minus clothes; all three are kept in the database. The growth chart shows WHO 2006 or Singapore percentiles with a smoothed trend and a
+check-up). The weigh-in takes the scale reading (raw weight) and the clothes weight (grams by default,
+tap the unit to use kg), and saves the baby's weight as raw minus clothes; all three are kept in
+the database. Length and temperature open from their chips in the same form. The growth chart shows WHO 2006 or Singapore percentiles with a smoothed trend and a
 projection; pinch to zoom, tap to inspect. The Vaccines card follows the Singapore national
 schedule.
 

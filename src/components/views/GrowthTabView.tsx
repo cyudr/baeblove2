@@ -70,6 +70,8 @@ import {
 } from 'lucide-react';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { SliderNumberField } from '../common/SliderNumberField';
+import { StepperNumberField } from '../common/StepperNumberField';
+import { useClothesWeight } from '../../hooks/useClothesWeight';
 import { computeNetWeight } from '../../utils/growthScale';
 import { formatPercentile } from '../../utils/formatNumber';
 import { withDeleteConfirm } from '../../lib/deleteConfirm';
@@ -203,7 +205,9 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   const [loggedBy, setLoggedBy] = useState<string>('');
   // Weigh-in: scale reading and clothes weight; the saved weight is scale − clothes (Dec 2026).
   const [rawWeight, setRawWeight] = useState<string>('');
-  const [clothesWeight, setClothesWeight] = useState<string>('');
+  // Clothes typed in grams by default (kg on request); clothesWeight is always kg text.
+  const clothes = useClothesWeight();
+  const clothesWeight = clothes.kgText;
   const { netWeight, scaleError } = useMemo(
     () => computeNetWeight(rawWeight, clothesWeight),
     [rawWeight, clothesWeight]
@@ -213,11 +217,14 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   const setScaleFromRecord = (row: GrowthRecord | null) => {
     const raw = row?.raw_weight ?? row?.daily_weight ?? null;
     setRawWeight(raw !== null ? String(raw) : '');
-    setClothesWeight(row && row.raw_weight !== null && row.clothes_weight !== null ? String(row.clothes_weight) : '');
+    clothes.setFromKg(row && row.raw_weight !== null && row.clothes_weight !== null ? row.clothes_weight : null);
   };
   const [dailyLength, setDailyLength] = useState<string>('');
   const [temperature, setTemperature] = useState<string>('');
   const [growthRemark, setGrowthRemark] = useState<string>('');
+  // Length and temperature rows stay hidden behind chips until tapped or filled (compact form, Dec 2026).
+  const [showLengthField, setShowLengthField] = useState(false);
+  const [showTempField, setShowTempField] = useState(false);
   const [growthError, setGrowthError] = useState<string | null>(null);
   const [retrieveNotice, setRetrieveNotice] = useState<string | null>(null);
   const [isSavingGrowth, setIsSavingGrowth] = useState(false);
@@ -261,7 +268,10 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   };
 
   // Quick log "Weight" or "Temperature" from any tab opens the daily log form.
-  useQuickLogIntent(['weight', 'temperature'], () => openDailyLogForm());
+  useQuickLogIntent(['weight', 'temperature'], (kind) => {
+    if (kind === 'temperature') setShowTempField(true);
+    openDailyLogForm();
+  });
   // The Visit kind in the Growth log toggle opens the pediatrician visit form.
   useQuickLogIntent(['visit'], () => onOpenLogModal());
 
@@ -545,10 +555,12 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     setGrowthTime(getCurrentTimeStr());
     if (!preserveLogger) setLoggedBy('');
     setRawWeight('');
-    setClothesWeight('');
+    clothes.setFromKg(null);
     setDailyLength('');
     setTemperature('');
     setGrowthRemark('');
+    setShowLengthField(false);
+    setShowTempField(false);
     setGrowthError(null);
     setRetrieveNotice(null);
   };
@@ -960,8 +972,8 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
             <CaregiverChips value={loggedBy} onChange={setLoggedBy} />
           </div>
 
-          {/* Sliders centred on the last record; tap the number to type (Dec 2026). */}
-          <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-2">
+          {/* Weight: raw slider + one-row clothes stepper; the saved weight shows on that row (Dec 2026). */}
+          <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-3 space-y-2">
             <SliderNumberField
               label="Raw weight"
               unit="kg"
@@ -972,66 +984,98 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 centre: lastDaily.weight !== null ? lastDaily.weight + (lastClothesKg ?? 0) : null,
               }}
               accentClassName="accent-amber-600"
+              compact
             />
-          </div>
-
-          <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-2">
-            <SliderNumberField
-              label="Clothes weight"
-              unit="kg"
-              value={clothesWeight}
-              onChange={setClothesWeight}
-              range={{ ...APP_CONFIG.growthLogSliders.daily.clothesKg, centre: lastClothesKg }}
-              accentClassName="accent-amber-600"
+            <StepperNumberField
+              label="Clothes"
+              unit={clothes.unit}
+              value={clothes.input}
+              onChange={clothes.setInput}
+              step={clothes.step}
+              start={clothes.toUnit(lastClothesKg)}
+              onUnitToggle={clothes.toggleUnit}
+              otherUnit={clothes.unit === 'g' ? 'kg' : 'g'}
+              trailing={
+                netWeight !== null && !scaleError ? (
+                  <span
+                    className="text-[0.6875rem] text-stone-500 dark:text-stone-400 whitespace-nowrap"
+                    aria-label={`Weight saved ${netWeight.toFixed(3)} kg`}
+                  >
+                    ={' '}
+                    <span className="font-bold font-mono text-stone-900 dark:text-white">{netWeight.toFixed(3)}</span>{' '}
+                    kg
+                  </span>
+                ) : null
+              }
             />
-            <p
-              className={`mt-1 text-[0.6875rem] ${
-                scaleError ? 'text-rose-600 dark:text-rose-400' : 'text-stone-500 dark:text-stone-400'
-              }`}
-              aria-live="polite"
-            >
-              {scaleError
-                ? scaleError
-                : netWeight !== null
-                ? `Weight saved: ${netWeight.toFixed(3)} kg (raw ${parseFloat(rawWeight).toFixed(3)} − clothes ${(
-                    parseFloat(clothesWeight) || 0
-                  ).toFixed(3)})`
-                : 'Weight saved = raw weight − clothes weight. Leave clothes empty if weighed bare.'}
-            </p>
-          </div>
-
-          <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-2">
-            <SliderNumberField
-              label="Length"
-              unit="cm"
-              value={dailyLength}
-              onChange={setDailyLength}
-              range={{ ...APP_CONFIG.growthLogSliders.metric.lengthCm, centre: lastDaily.length }}
-              accentClassName="accent-amber-600"
-            />
-          </div>
-
-          <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-2">
-            {liveTempPreview && (
-              <div className="flex justify-end mb-1">
-                <span
-                  className={`text-[0.625rem] font-bold px-1.5 py-0.2 rounded-full border ${tempBadgeClasses(
-                    liveTempPreview.severity
-                  )}`}
-                >
-                  {liveTempPreview.label}
-                </span>
-              </div>
+            {scaleError && (
+              <p className="text-[0.6875rem] text-rose-600 dark:text-rose-400" aria-live="polite">
+                {scaleError}
+              </p>
             )}
-            <SliderNumberField
-              label="Temperature"
-              unit="°C"
-              value={temperature}
-              onChange={setTemperature}
-              range={{ ...APP_CONFIG.growthLogSliders.temperatureC, centre: lastDaily.temp }}
-              accentClassName="accent-amber-600"
-            />
           </div>
+
+          {(showLengthField || dailyLength.trim() !== '') && (
+            <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-3">
+              <SliderNumberField
+                label="Length"
+                unit="cm"
+                value={dailyLength}
+                onChange={setDailyLength}
+                range={{ ...APP_CONFIG.growthLogSliders.metric.lengthCm, centre: lastDaily.length }}
+                accentClassName="accent-amber-600"
+                compact
+              />
+            </div>
+          )}
+
+          {(showTempField || temperature.trim() !== '') && (
+            <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-3">
+              <SliderNumberField
+                label="Temperature"
+                unit="°C"
+                value={temperature}
+                onChange={setTemperature}
+                range={{ ...APP_CONFIG.growthLogSliders.temperatureC, centre: lastDaily.temp }}
+                accentClassName="accent-amber-600"
+                compact
+                labelExtra={
+                  liveTempPreview ? (
+                    <span
+                      className={`text-[0.625rem] font-bold px-1.5 py-0.5 rounded-full border ${tempBadgeClasses(
+                        liveTempPreview.severity
+                      )}`}
+                    >
+                      {liveTempPreview.label}
+                    </span>
+                  ) : null
+                }
+              />
+            </div>
+          )}
+
+          {!(showLengthField || dailyLength.trim() !== '') || !(showTempField || temperature.trim() !== '') ? (
+            <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-6 flex flex-wrap gap-2">
+              {!(showLengthField || dailyLength.trim() !== '') && (
+                <button
+                  type="button"
+                  onClick={() => setShowLengthField(true)}
+                  className="min-h-8 px-3 rounded-full border border-dashed border-stone-300 dark:border-stone-600 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Length
+                </button>
+              )}
+              {!(showTempField || temperature.trim() !== '') && (
+                <button
+                  type="button"
+                  onClick={() => setShowTempField(true)}
+                  className="min-h-8 px-3 rounded-full border border-dashed border-stone-300 dark:border-stone-600 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Temperature
+                </button>
+              )}
+            </div>
+          ) : null}
         </div>
 
         {liveTempPreview && liveTempPreview.severity === 'fever' && isBaby && (
@@ -1085,14 +1129,12 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
 
         <div className="flex flex-col gap-2.5">
           <div className="flex-1 min-w-0">
-            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-              Remark
-            </label>
             <input
               type="text"
               value={growthRemark}
               onChange={(e) => setGrowthRemark(e.target.value)}
-              placeholder="Optional notes (e.g. morning weigh-in before feed, post-vaccine check)"
+              aria-label="Remark"
+              placeholder="Remark (optional), for example before feed"
               className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-amber-500"
             />
           </div>
