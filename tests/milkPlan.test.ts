@@ -118,7 +118,7 @@ describe('planned next feed keeps the gap from the last feed', () => {
   });
 });
 
-import { countLoggedFeeds, planForNextFeed, planNextDayFeeds } from '../src/utils/milkPlan';
+import { countLoggedFeeds, newDayIntervalMin, planForNextFeed, planNextDayFeeds } from '../src/utils/milkPlan';
 
 describe('the projection starts with the Next feed card', () => {
   const tomorrow = '2026-12-20';
@@ -301,5 +301,13 @@ describe('audit: planned feeds by feed number (Dec 20 2026)', () => {
     expect(slots).toHaveLength(6);
     expect(slots[1]).toMatchObject({ atMs: planTimeMs(tm, '07:00'), volumeMl: 120, edited: true });
     expect(slots.filter((s) => !s.edited).every((s) => s.volumeMl === 170)).toBe(true);
+  });
+});
+
+describe('new day leans on 24 hours ÷ feeds a day', () => {
+  it('blends 70% cadence with 30% learned gap', () => {
+    const r = { subsequentIntervalMin: 180 } as unknown as NextFeedRecommendation;
+    // 0.7 × 240 + 0.3 × 180 = 222 → 220 (5 min steps)
+    expect(newDayIntervalMin(r, 6)).toBe(220);
   });
 });

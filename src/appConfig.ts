@@ -699,6 +699,12 @@ export const APP_CONFIG = {
        * run of short or long days is not simply repeated.
        */
       targetWeight: 0.4,
+      /**
+       * A new day's planned feeds (tomorrow, and today before its first feed): weight of the
+       * 24 hours ÷ feeds a day gap against the baby's learned gap (owner, Dec 21 2026). Tomorrow's
+       * times also lean this much toward an even feeds-a-day spacing from the baby's usual times.
+       */
+      newDayCadenceWeight: 0.7,
     },
 
     /** Interval trend chart bounds (Feeding & Diaper interval box plots). */

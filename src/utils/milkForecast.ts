@@ -203,7 +203,11 @@ export function planForecastFeeds(
   // Prefer the times the baby usually feeds (night gaps stay long); else spread evenly.
   const usual = usualFeedTimes(forecast.usualFeedMinutes, feedCount);
   if (usual) {
-    const feeds = usual
+    // Lean the usual times toward an even feeds-a-day spacing from the first one (owner, Dec 21 2026).
+    const w = Math.min(1, Math.max(0, APP_CONFIG.feeding.milkForecast.newDayCadenceWeight));
+    const stepMin = (24 * 60) / feedCount;
+    const blended = usual.map((m, i) => Math.round((w * (usual[0] + i * stepMin) + (1 - w) * m) / 5) * 5);
+    const feeds = blended
       .filter((m) => m < 24 * 60)
       .map((m) => ({ time: `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, volumeMl: perFeedMl }));
     return { feeds, feedCount, perFeedMl };
