@@ -170,6 +170,17 @@ export function countFeedsLeftToday(rec: NextFeedRecommendation | null, todayYmd
 }
 
 /**
+ * Gap between a new day's planned feeds (minutes): mostly 24 hours ÷ feeds a day, the rest the
+ * next feed suggestion's learned gap (APP_CONFIG.feeding.milkForecast.newDayCadenceWeight).
+ */
+export function newDayIntervalMin(rec: NextFeedRecommendation, feedCount: number): number {
+  const w = Math.min(1, Math.max(0, APP_CONFIG.feeding.milkForecast.newDayCadenceWeight));
+  const cadence = (24 * 60) / Math.max(1, Math.round(feedCount));
+  const learned = Math.max(FEED_SESSION_MERGE_GAP_MIN, rec.subsequentIntervalMin);
+  return Math.round((w * cadence + (1 - w) * learned) / 5) * 5;
+}
+
+/**
  * A day's feeds from the next feed suggestion on, before the day's first feed is logged: the
  * suggestion first (its time and amount), then the rest of "feeds per day" from the milk formula
  * settings, spaced at the suggestion's interval (closer when they would not fit before midnight),
@@ -388,7 +399,7 @@ function planTodayFeedsUnnumbered(args: {
         dateYmd: args.todayYmd,
         feedCount: args.feedsPerDay as number,
         totalMl: Math.max(goalMl, recMl as number),
-        intervalMin: rec.subsequentIntervalMin,
+        intervalMin: newDayIntervalMin(rec, args.feedsPerDay as number),
       }))
         suggestedTimes.push(f.atMs);
     } else {
@@ -486,7 +497,7 @@ export function planNextDayFeeds(
       dateYmd,
       feedCount,
       totalMl,
-      intervalMin: rec.subsequentIntervalMin,
+      intervalMin: newDayIntervalMin(rec, feedCount),
     });
     return planDayBySequence({
       dateYmd,

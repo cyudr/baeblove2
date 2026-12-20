@@ -354,8 +354,10 @@ export const FeedFormulaExplainer: React.FC<{
           </li>
           <li>Each feed is at most the top of the per feed range.</li>
           <li>
-            Before the day's first feed is logged, the day plans exactly your feeds a day ({N}), spread from the
-            next feed to midnight. Once the first feed is logged, it adjusts as above.
+            Before the day's first feed is logged, the day plans exactly your feeds a day ({N}), from the next
+            feed on, {pct(f.milkForecast.newDayCadenceWeight)} at 24 hours ÷ feeds a day apart and{' '}
+            {pct(1 - f.milkForecast.newDayCadenceWeight)} at your baby's own gap (closer if they would not fit
+            before midnight). Once the first feed is logged, it adjusts as above.
           </li>
           <li>When the target is already reached, the next feed still shows on its own.</li>
         </ul>
@@ -372,9 +374,10 @@ export const FeedFormulaExplainer: React.FC<{
         <p>
           Tomorrow uses the same amount calculation for a fresh day: the usual feed, the target shared over your
           feeds a day, the last 24 hours, and where today is heading. That amount × feeds a day is the total,
-          never above {f.maxDailyMilkMl} mL. Tomorrow always plans your feeds a day ({N}). Times are when your
-          baby usually fed on recent days. When the next feed falls after midnight, it is tomorrow's first
-          feed, and the rest are spread after it.
+          never above {f.maxDailyMilkMl} mL. Tomorrow always plans your feeds a day ({N}). Times lean{' '}
+          {pct(f.milkForecast.newDayCadenceWeight)} toward an even 24 hours ÷ feeds a day spacing, and the rest
+          follows when your baby usually fed on recent days. When the next feed falls after midnight, it is
+          tomorrow's first feed, and the rest follow it at that same blended gap.
         </p>
         <Eq
           lines={[
