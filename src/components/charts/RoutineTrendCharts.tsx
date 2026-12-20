@@ -3417,13 +3417,15 @@ export interface PlannedFeedPick {
   afterTime: string | null;
   /** True on the next-day forecast. */
   forecast: boolean;
+  /** Which feed of the day it is (1 = the day's first feed). */
+  feedNumber?: number;
 }
 
 type ProjectedBarPlan = {
   projectedEndMl: number;
   boundariesMl: number[];
   projectedFeedCount: number;
-  segments: Array<ProjectedFeedSegment & { atMs: number | null; edited: boolean }>;
+  segments: Array<ProjectedFeedSegment & { atMs: number | null; edited: boolean; feedNumber?: number }>;
 };
 
 /** One day of the Milk intake card. The card lays these side by side in a sideways scroller. */
@@ -3622,7 +3624,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
       const startMl = cursor;
       cursor += slot.volumeMl;
       if (idx < todayPlan.slots.length - 1) boundariesMl.push(cursor);
-      segments.push({ startMl, endMl: cursor, volumeMl: slot.volumeMl, atMs: slot.atMs, edited: slot.edited });
+      segments.push({ startMl, endMl: cursor, volumeMl: slot.volumeMl, atMs: slot.atMs, edited: slot.edited, feedNumber: slot.feedNumber });
     });
     return { projectedEndMl: cursor, boundariesMl, projectedFeedCount: segments.length, segments };
   }, [todayPlan, resolvedNextFeed, totalMl, targetMl, milkTargets.recommendedFeedMl, milkTargets.perFeedMaxMl, feedsLeftToday]);
@@ -3896,6 +3898,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
                   edited: Boolean(f.edited),
                   afterTime: null,
                   forecast: true,
+                  feedNumber: plannedForecast.feeds.indexOf(f) + 1 || undefined,
                 })
             : undefined
         }
@@ -4063,6 +4066,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
                     edited: planned.edited,
                     afterTime: earliestPlanMs !== null ? formatLocalHHMM(new Date(earliestPlanMs)) : null,
                     forecast: false,
+                    feedNumber: planned.feedNumber,
                   })
                 }
                 aria-label={`Change the planned feed at ${hhmm}, ${planned.volumeMl} mL`}

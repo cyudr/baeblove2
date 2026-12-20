@@ -14,6 +14,9 @@ const PANEL =
 const CLOSE =
   'bae-close p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer';
 
+/** The feed's number in the day, kept with the change so a logged feed can use it up. */
+const seqOf = (pick: PlannedFeedPick) => (pick.feedNumber && pick.feedNumber > 0 ? { seq: pick.feedNumber } : {});
+
 function useEscape(onClose: () => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -57,11 +60,11 @@ export const PlannedFeedModal: React.FC<{
       setError('Enter an amount above 0 mL, or tap "Skip this feed".');
       return;
     }
-    saveMilkPlanEdit(profileId, pick.date, pick.edited ? pick.time : null, { time, ml });
+    saveMilkPlanEdit(profileId, pick.date, pick.edited ? pick.time : null, { time, ml, ...seqOf(pick) });
     onClose();
   };
   const skip = () => {
-    saveMilkPlanEdit(profileId, pick.date, pick.edited ? pick.time : null, { time: pick.time, ml: 0 });
+    saveMilkPlanEdit(profileId, pick.date, pick.edited ? pick.time : null, { time: pick.time, ml: 0, ...seqOf(pick) });
     onClose();
   };
   const backToSuggested = () => {

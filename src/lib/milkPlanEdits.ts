@@ -64,6 +64,7 @@ export function parseProfilePlan(raw: unknown): DayEdits | null {
         time: String(e.time).slice(0, 5),
         ml: Number(e.ml),
         ...(Number.isFinite(Number(e.savedAt)) && Number(e.savedAt) > 0 ? { savedAt: Number(e.savedAt) } : {}),
+        ...(Number.isInteger(Number(e.seq)) && Number(e.seq) > 0 ? { seq: Number(e.seq) } : {}),
       }));
     if (edits.length > 0) days[d] = edits;
   }
@@ -122,7 +123,9 @@ export function saveMilkPlanEdit(
   edit: MilkPlanEdit
 ) {
   const current = readAll()[profileId]?.[dateYmd] ?? [];
-  const rest = current.filter((e) => e.time !== edit.time && e.time !== replaceTime);
+  const rest = current.filter(
+    (e) => e.time !== edit.time && e.time !== replaceTime && (edit.seq === undefined || e.seq !== edit.seq)
+  );
   setDayEdits(profileId, dateYmd, [...rest, { ...edit, savedAt: edit.savedAt ?? Date.now() }]);
 }
 

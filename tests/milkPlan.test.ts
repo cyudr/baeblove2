@@ -118,7 +118,7 @@ describe('planned next feed keeps the gap from the last feed', () => {
   });
 });
 
-import { planForNextFeed, planNextDayFeeds } from '../src/utils/milkPlan';
+import { countLoggedFeeds, planForNextFeed, planNextDayFeeds } from '../src/utils/milkPlan';
 
 describe('the projection starts with the Next feed card', () => {
   const tomorrow = '2026-12-20';
@@ -159,7 +159,7 @@ describe('the projection starts with the Next feed card', () => {
       rec: todayRec, todayYmd: day, totalMl: 600, targetMl: 560, recommendedFeedMl: 90, perFeedMaxMl: 110,
       loggedTimes: ['19:30'], edits: [],
     });
-    expect(plan.slots).toEqual([{ atMs: at('22:30'), volumeMl: 80, edited: false }]);
+    expect(plan.slots).toEqual([{ atMs: at('22:30'), volumeMl: 80, edited: false, feedNumber: 2 }]);
   });
 });
 
@@ -228,5 +228,29 @@ describe('a logged feed uses up the planned feed', () => {
   it('a plan far after the logged feed stays', () => {
     const plan = planTodayFeeds({ ...base, edits: [{ time: '22:30', ml: 100, savedAt: at('15:00') }] });
     expect(plan.slots.some((s) => s.edited && s.atMs === at('22:30'))).toBe(true);
+  });
+});
+
+describe('planned changes follow the feed number', () => {
+  const rec = {
+    recommendedTimestampMs: at('21:40'), recommendedTime: '21:40', recommendedDate: day,
+    subsequentIntervalMin: 210, recommendedMl: 90, lastFeedDate: day, lastFeedTime: '18:40',
+  } as unknown as NextFeedRecommendation;
+  const base = { rec, todayYmd: day, totalMl: 450, targetMl: 600, recommendedFeedMl: 90, perFeedMaxMl: 120 };
+  const five = ['02:00', '05:30', '09:00', '12:30', '16:00'];
+
+  it('feed 6 planned for 21:00 is used up once a sixth feed is logged, even much earlier', () => {
+    const plan = planTodayFeeds({ ...base, loggedTimes: [...five, '17:00'], edits: [{ time: '21:00', ml: 120, seq: 6 }] });
+    expect(plan.activeEdits).toEqual([]);
+    expect(plan.slots[0]).toMatchObject({ atMs: at('21:40'), edited: false, feedNumber: 7 });
+  });
+
+  it('feed 7 stays planned when only six feeds are logged', () => {
+    const plan = planTodayFeeds({ ...base, loggedTimes: [...five, '17:00'], edits: [{ time: '21:00', ml: 120, seq: 7 }] });
+    expect(plan.slots[0]).toMatchObject({ atMs: at('21:00'), volumeMl: 120, edited: true, feedNumber: 7 });
+  });
+
+  it('a top-up within the merge gap does not count as another feed', () => {
+    expect(countLoggedFeeds(day, ['16:00', '16:20', '19:00'])).toBe(2);
   });
 });
