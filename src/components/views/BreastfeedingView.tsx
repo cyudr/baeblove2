@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuickLogIntent } from '../../lib/quickLogIntent';
 import { useRecordEditIntent } from '../../lib/recordEditIntent';
-import { matchesCaregiverFilter } from '../../utils/caregiver';
 import {
   Beaker,
   Lock,
@@ -33,12 +32,6 @@ import {
   useNursingTimerState,
   clockSec,
   isClockRunning,
-  toggleLatchSide as storeToggleLatchSide,
-  pauseLatchTimer,
-  resetLatchTimer as storeResetLatchTimer,
-  toggleExprSide as storeToggleExprSide,
-  pauseExprTimer,
-  resetExprTimer as storeResetExprTimer,
   exprClockSec,
   powerPumpProgress,
 } from '../../lib/nursingTimerStore';
@@ -48,39 +41,25 @@ import type {
   BreastfeedingSession,
   BreastfeedingSessionType,
   ExpressionMethod,
-  MilkContainerType,
   MilkStashItem,
-  MilkStashLocation,
-  MilkStashMovement,
   MilkStorageLocation,
 } from '../../types';
 import {
   getLocalTodayDateStr as getCurrentDateStr,
   getLocalNowTimeStr as getCurrentTimeStr,
 } from '../../utils/ageCalculator';
-import { useIsPendingDelete } from '../../lib/undoStore';
 import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
 import { isNextDueStale, nothingSinceLabel } from '../../utils/nextDue';
-import type { DraftEnd } from '../../lib/timerDrafts';
-import { useDayFolds } from '../common/RecordDayFold';
-import { formatMl, parseMl, roundMl } from '../../utils/mlAmount';
+import { formatMl, roundMl } from '../../utils/mlAmount';
 import {
   playStepChime,
   formatSessionDuration,
   parseLocalDateTimeMs,
   formatElapsedCompact,
   formatDurationRemaining,
-  formatStorageLocationLabel,
   formatSideLabel,
-  inferContainerType,
-  buildDefaultBatchLabel,
-  computeStashFreshness,
   generateDailyScheduleSlots,
-  splitStamp,
-  type StashFilterMode,
   type SessionFilterMode,
-  type StashEvent,
-  type NursingRecord,
 } from './nursing/nursingHelpers';
 import { NursingNightDim } from './nursing/NursingNightDim';
 import { FreshnessGuideSheet } from './nursing/FreshnessGuideSheet';
@@ -91,6 +70,9 @@ import { NursingLiveTimer } from './nursing/NursingLiveTimer';
 import { NursingLogSheet } from './nursing/NursingLogSheet';
 import { NursingRecordsCard } from './nursing/NursingRecordsCard';
 import { NursingStashCard } from './nursing/NursingStashCard';
+import { useNursingRecordsList } from './nursing/useNursingRecordsList';
+import { useNursingStash } from './nursing/useNursingStash';
+import { useNursingSessionActions } from './nursing/useNursingSessionActions';
 
 export const BreastfeedingView: React.FC = () => {
   const {
@@ -602,714 +584,159 @@ export const BreastfeedingView: React.FC = () => {
     setFormNotice('Filled in from your last session, with the time set to now.');
   };
 
-  const handleSaveSessionForm = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError(null);
-    setFormNotice(null);
+  const {
+    handleSaveSessionForm,
+    resetExprTimer,
+    resetLatchTimer,
+    saveExprTimerSession,
+    saveLatchTimerSession,
+    toggleExprSide,
+    toggleLatchSide,
+  } = useNursingSessionActions({
+    activeProfile,
+    addBreastfeedingSession,
+    addMilkStashItem,
+    addRoutineRecord,
+    defaultLoggedBy,
+    editingSessionId,
+    exprMethod,
+    exprQuickMl,
+    exprQuickStorage,
+    finishPowerPumpRef,
+    formAddToStash,
+    formAlsoLogRoutine,
+    formComfort,
+    formDate,
+    formDurationMin,
+    formLeftDurMin,
+    formLeftVolMl,
+    formLoggedBy,
+    formMethod,
+    formNotes,
+    formRightDurMin,
+    formRightVolMl,
+    formSide,
+    formStorage,
+    formTime,
+    formTimerSecState,
+    formVolumeMl,
+    minutesSignature,
+    pendingTimerReset,
+    resetSessionForm,
+    sessionType,
+    setEditingSessionId,
+    setExprQuickMl,
+    setFormAddToStash,
+    setFormAlsoLogRoutine,
+    setFormDate,
+    setFormDurationMin,
+    setFormError,
+    setFormLeftDurMin,
+    setFormMethod,
+    setFormNotes,
+    setFormNotice,
+    setFormRightDurMin,
+    setFormSide,
+    setFormStorage,
+    setFormTime,
+    setFormTimerSec,
+    setFormVolumeMl,
+    setIsLogFormExpanded,
+    setIsSavingForm,
+    setIsSavingTimer,
+    setPendingTimerReset,
+    setSessionType,
+    setTimerNotice,
+    timerLatchAlsoLogRoutine,
+    updateBreastfeedingSession,
+  });
 
-    const durationMin = Math.max(0, Math.round(parseFloat(formDurationMin) || 0));
-    const leftDurationMin = formLeftDurMin.trim() ? Math.max(0, Math.round(parseFloat(formLeftDurMin) || 0)) : undefined;
-    const rightDurationMin = formRightDurMin.trim() ? Math.max(0, Math.round(parseFloat(formRightDurMin) || 0)) : undefined;
-    const volumeMl = formVolumeMl.trim() ? Math.max(0, parseMl(formVolumeMl) ?? 0) : undefined;
-    const leftVolumeMl = formLeftVolMl.trim() ? Math.max(0, parseMl(formLeftVolMl) ?? 0) : undefined;
-    const rightVolumeMl = formRightVolMl.trim() ? Math.max(0, parseMl(formRightVolMl) ?? 0) : undefined;
-
-    if (sessionType === 'latch' && durationMin <= 0) {
-      setFormError('Enter a latching duration greater than 0 minutes.');
-      return;
-    }
-    if (sessionType === 'expression' && durationMin <= 0 && (!volumeMl || volumeMl <= 0)) {
-      setFormError('Enter how long you pumped (min) or how much (mL).');
-      return;
-    }
-
-    const keptSec =
-      formTimerSecState &&
-      formTimerSecState.forMinutes ===
-        minutesSignature(
-          durationMin,
-          sessionType === 'latch' ? leftDurationMin : undefined,
-          sessionType === 'latch' ? rightDurationMin : undefined
-        )
-        ? formTimerSecState
-        : formTimerSecState &&
-            sessionType === 'expression' &&
-            formTimerSecState.forMinutes.startsWith(`${durationMin}|`)
-          ? formTimerSecState
-          : null;
-
-    setIsSavingForm(true);
-    try {
-      const payload: Omit<BreastfeedingSession, 'id' | 'profileId'> = {
-        date: formDate || getCurrentDateStr(),
-        time: formTime || getCurrentTimeStr(),
-        sessionType,
-        method: sessionType === 'expression' ? formMethod : undefined,
-        side: formSide,
-        durationMin,
-        leftDurationMin: sessionType === 'latch' ? leftDurationMin : undefined,
-        rightDurationMin: sessionType === 'latch' ? rightDurationMin : undefined,
-        durationSec: keptSec?.total,
-        leftDurationSec: keptSec?.left,
-        rightDurationSec: keptSec?.right,
-        volumeMl: sessionType === 'expression' ? volumeMl ?? 0 : undefined,
-        leftVolumeMl: sessionType === 'expression' ? leftVolumeMl : undefined,
-        rightVolumeMl: sessionType === 'expression' ? rightVolumeMl : undefined,
-        storageLocation: sessionType === 'expression' ? formStorage : undefined,
-        comfortLevel: formComfort,
-        loggedBy: formLoggedBy.trim() || defaultLoggedBy,
-        notes: formNotes.trim() || undefined,
-      };
-
-      if (editingSessionId) {
-        const res = await updateBreastfeedingSession(editingSessionId, payload);
-        if (res.error) {
-          setFormError(res.error);
-          return;
-        }
-        resetSessionForm(false);
-        setIsLogFormExpanded(false);
-        setFormNotice('Session updated.');
-      } else {
-        const res = await addBreastfeedingSession(payload);
-        if (res.error) {
-          setFormError(res.error);
-          return;
-        }
-        const savedSession = res.session;
-
-        // Auto-add to Milk Storage Inventory when storing expressed milk
-        if (
-          sessionType === 'expression' &&
-          formAddToStash &&
-          formStorage !== 'fed-fresh' &&
-          (volumeMl ?? 0) > 0
-        ) {
-          const autoContainerType: MilkContainerType =
-            formStorage === 'freezer' || formStorage === 'deep-freezer' ? 'storage-bag' : 'bottle';
-          const stashRes = await addMilkStashItem({
-            expressedDate: payload.date,
-            expressedTime: payload.time,
-            initialVolumeMl: volumeMl ?? 0,
-            remainingVolumeMl: volumeMl ?? 0,
-            containerCount: 1,
-            containerType: autoContainerType,
-            containerLabel: buildDefaultBatchLabel(autoContainerType, payload.date, payload.time),
-            location: formStorage,
-            status: 'available',
-            sourceSessionId: savedSession?.id,
-            sourceMethod: formMethod,
-            loggedBy: payload.loggedBy || defaultLoggedBy,
-            notes: payload.notes,
-          });
-          if (!stashRes.error && stashRes.item && savedSession) {
-            await updateBreastfeedingSession(savedSession.id, { stashItemId: stashRes.item.id });
-          }
-        }
-
-        // Optional sync to Routine table
-        if (formAlsoLogRoutine) {
-          if (sessionType === 'expression' && formStorage === 'fed-fresh' && (volumeMl ?? 0) > 0) {
-            await addRoutineRecord({
-              profile_id: activeProfile?.id ?? null,
-              date: payload.date,
-              time: payload.time,
-              emb_mL: volumeMl ?? 0,
-              feeding_method: 'bottle',
-              name: payload.loggedBy ?? null,
-              remark: payload.notes ? `Fresh EBM · ${payload.notes}` : 'Fresh EBM',
-            });
-          } else if (sessionType === 'latch' && durationMin > 0) {
-            await addRoutineRecord({
-              profile_id: activeProfile?.id ?? null,
-              date: payload.date,
-              time: payload.time,
-              feed_duration_min: durationMin,
-              feeding_method: 'latch',
-              name: payload.loggedBy ?? null,
-              remark: payload.notes
-                ? `Latch (${formatSideLabel(formSide)}) · ${payload.notes}`
-                : `Latch (${formatSideLabel(formSide)})`,
-            });
-          }
-        }
-
-        const savedDraft = { status: 'completed' as const, recordTable: 'nursing', recordId: savedSession?.id ?? null };
-        if (pendingTimerReset === 'latch') resetLatchTimer(savedDraft);
-        else if (pendingTimerReset === 'expression') resetExprTimer(savedDraft);
-        setPendingTimerReset(null);
-        resetSessionForm(true);
-        setIsLogFormExpanded(false);
-        setFormNotice(
-          sessionType === 'expression' && formAddToStash && formStorage !== 'fed-fresh' && (volumeMl ?? 0) > 0
-            ? `Pump saved and ${volumeMl} mL added to the ${formatStorageLocationLabel(formStorage).toLowerCase()} stash.`
-            : 'Session logged.'
-        );
-      }
-    } finally {
-      setIsSavingForm(false);
-    }
-  };
-
-  // =========================================================================
-  // Timer Controls & Save Actions
-  // =========================================================================
-  const toggleLatchSide = (side: 'left' | 'right') => {
-    setTimerNotice(null);
-    storeToggleLatchSide(side, { date: getCurrentDateStr(), time: getCurrentTimeStr() });
-  };
-
-  const resetLatchTimer = (end?: DraftEnd) => {
-    storeResetLatchTimer(end);
-    setTimerNotice(null);
-  };
-
-  const saveLatchTimerSession = async (copyToFormOnly = false) => {
-    const paused = pauseLatchTimer();
-    const leftSec = clockSec(paused.latchLeft);
-    const rightSec = clockSec(paused.latchRight);
-    const totalSec = leftSec + rightSec;
-    if (totalSec <= 0) return;
-
-    // Minutes stay whole for totals and charts; the exact seconds are saved next to them.
-    const leftMin = leftSec > 0 ? Math.max(1, Math.round(leftSec / 60)) : 0;
-    const rightMin = rightSec > 0 ? Math.max(1, Math.round(rightSec / 60)) : 0;
-    const totalMin = Math.max(1, Math.round(totalSec / 60));
-    const side: BreastSide = leftSec > 0 && rightSec > 0 ? 'both' : leftSec > 0 ? 'left' : 'right';
-    const startDate = paused.latchStartedAt?.date ?? getCurrentDateStr();
-    const startTime = paused.latchStartedAt?.time ?? getCurrentTimeStr();
-    const timerSec = {
-      total: totalSec,
-      left: leftSec > 0 ? leftSec : undefined,
-      right: rightSec > 0 ? rightSec : undefined,
-    };
-
-    if (copyToFormOnly) {
-      setEditingSessionId(null);
-      setFormNotice(null);
-      setFormError(null);
-      setSessionType('latch');
-      setFormDate(startDate);
-      setFormTime(startTime);
-      setFormSide(side);
-      setFormDurationMin(String(totalMin));
-      setFormLeftDurMin(leftMin > 0 ? String(leftMin) : '');
-      setFormRightDurMin(rightMin > 0 ? String(rightMin) : '');
-      setFormAlsoLogRoutine(timerLatchAlsoLogRoutine);
-      setFormTimerSec(timerSec);
-      setIsLogFormExpanded(true);
-      setPendingTimerReset('latch');
-      return;
-    }
-
-    const resolvedLogger = formLoggedBy.trim() || defaultLoggedBy;
-    setIsSavingTimer(true);
-    try {
-      const res = await addBreastfeedingSession({
-        date: startDate,
-        time: startTime,
-        sessionType: 'latch',
-        side,
-        durationMin: totalMin,
-        leftDurationMin: leftMin > 0 ? leftMin : undefined,
-        rightDurationMin: rightMin > 0 ? rightMin : undefined,
-        durationSec: timerSec.total,
-        leftDurationSec: timerSec.left,
-        rightDurationSec: timerSec.right,
-        comfortLevel: 'comfortable',
-        loggedBy: resolvedLogger,
-      });
-      if (res.error) {
-        setTimerNotice(res.error);
-      } else {
-        if (timerLatchAlsoLogRoutine && totalMin > 0) {
-          await addRoutineRecord({
-            profile_id: activeProfile?.id ?? null,
-            date: startDate,
-            time: startTime,
-            feed_duration_min: totalMin,
-            feeding_method: 'latch',
-            name: resolvedLogger,
-            remark: `Latch (${formatSideLabel(side)})`,
-          });
-        }
-        resetLatchTimer({ status: 'completed', recordTable: 'nursing', recordId: res.session?.id ?? null });
-        setTimerNotice(
-          timerLatchAlsoLogRoutine
-            ? `Saved ${totalMin}m latch session (${formatSideLabel(side)}) & logged to Routine.`
-            : `Saved ${totalMin}m latch session (${formatSideLabel(side)}).`
-        );
-      }
-    } finally {
-      setIsSavingTimer(false);
-    }
-  };
-
-  finishPowerPumpRef.current = () => void saveExprTimerSession(true);
-
-  const toggleExprSide = (side: 'left' | 'right') => {
-    setTimerNotice(null);
-    storeToggleExprSide(side, { date: getCurrentDateStr(), time: getCurrentTimeStr() });
-  };
-
-  const resetExprTimer = (end?: DraftEnd) => {
-    storeResetExprTimer(end);
-    setExprQuickMl('');
-    setTimerNotice(null);
-  };
-
-  const saveExprTimerSession = async (copyToFormOnly = false) => {
-    const parsedMl = exprQuickMl.trim() ? Math.max(0, parseMl(exprQuickMl) ?? 0) : 0;
-    const paused = pauseExprTimer();
-    const totalSec = clockSec(paused.exprTotal);
-    const leftSec = clockSec(paused.exprLeft);
-    const rightSec = clockSec(paused.exprRight);
-    if (totalSec <= 0 && parsedMl <= 0) return;
-    const exprSide: BreastSide =
-      leftSec > 0 && rightSec > 0 ? 'both' : leftSec > 0 ? 'left' : rightSec > 0 ? 'right' : 'both';
-
-    const totalMin = totalSec > 0 ? Math.max(1, Math.round(totalSec / 60)) : 0;
-    const startDate = paused.exprStartedAt?.date ?? getCurrentDateStr();
-    const startTime = paused.exprStartedAt?.time ?? getCurrentTimeStr();
-    const timerSec =
-      totalSec > 0
-        ? { total: totalSec, left: leftSec > 0 ? leftSec : undefined, right: rightSec > 0 ? rightSec : undefined }
-        : null;
-
-    if (copyToFormOnly) {
-      setEditingSessionId(null);
-      setFormNotice(null);
-      setFormError(null);
-      setSessionType('expression');
-      setFormMethod(exprMethod);
-      setFormSide(exprSide);
-      setFormDate(startDate);
-      setFormTime(startTime);
-      setFormDurationMin(String(totalMin || 15));
-      setFormVolumeMl(parsedMl > 0 ? String(parsedMl) : '');
-      setFormStorage(exprQuickStorage);
-      setFormAddToStash(exprQuickStorage !== 'fed-fresh');
-      if (paused.exprWasPower) setFormNotes(APP_CONFIG.breastfeeding.powerPump.noteTag);
-      setFormTimerSec(timerSec);
-      setIsLogFormExpanded(true);
-      setPendingTimerReset('expression');
-      return;
-    }
-
-    setIsSavingTimer(true);
-    try {
-      const res = await addBreastfeedingSession({
-        date: startDate,
-        time: startTime,
-        sessionType: 'expression',
-        method: exprMethod,
-        side: exprSide,
-        durationMin: totalMin,
-        durationSec: timerSec?.total,
-        leftDurationSec: timerSec?.left,
-        rightDurationSec: timerSec?.right,
-        volumeMl: parsedMl,
-        storageLocation: exprQuickStorage,
-        comfortLevel: 'comfortable',
-        loggedBy: formLoggedBy.trim() || defaultLoggedBy,
-        notes: paused.exprWasPower ? APP_CONFIG.breastfeeding.powerPump.noteTag : undefined,
-      });
-      if (res.error) {
-        setTimerNotice(res.error);
-      } else {
-        if (exprQuickStorage !== 'fed-fresh' && parsedMl > 0) {
-          const autoContainerType: MilkContainerType =
-            exprQuickStorage === 'freezer' || exprQuickStorage === 'deep-freezer'
-              ? 'storage-bag'
-              : 'bottle';
-          const stashRes = await addMilkStashItem({
-            expressedDate: startDate,
-            expressedTime: startTime,
-            initialVolumeMl: parsedMl,
-            remainingVolumeMl: parsedMl,
-            containerCount: 1,
-            containerType: autoContainerType,
-            containerLabel: buildDefaultBatchLabel(autoContainerType, startDate, startTime),
-            location: exprQuickStorage,
-            status: 'available',
-            sourceSessionId: res.session?.id,
-            sourceMethod: exprMethod,
-            loggedBy: formLoggedBy.trim() || defaultLoggedBy,
-          });
-          if (!stashRes.error && stashRes.item && res.session) {
-            await updateBreastfeedingSession(res.session.id, { stashItemId: stashRes.item.id });
-          }
-        }
-        resetExprTimer({ status: 'completed', recordTable: 'nursing', recordId: res.session?.id ?? null });
-        setTimerNotice(
-          parsedMl > 0 && exprQuickStorage !== 'fed-fresh'
-            ? `Saved a ${totalMin} min ${exprMethod === 'hand' ? 'hand expression' : 'pump'} (${parsedMl} mL) and added it to the ${formatStorageLocationLabel(exprQuickStorage).toLowerCase()} stash.`
-            : `Saved a ${totalMin} min ${exprMethod === 'hand' ? 'hand expression' : 'pump'}${parsedMl > 0 ? ` (${parsedMl} mL)` : ''}.`
-        );
-      }
-    } finally {
-      setIsSavingTimer(false);
-    }
-  };
-
-  // =========================================================================
-  // Breastmilk Storage & Inventory State & Derived Analytics
-  // =========================================================================
-  const [stashFilter, setStashFilter] = useState<StashFilterMode>('available');
-  const [isStashTableExpanded, setIsStashTableExpanded] = useState<boolean>(false);
-  const [isStashFormOpen, setIsStashFormOpen] = useState<boolean>(false);
-  const [editingStashId, setEditingStashId] = useState<string | null>(null);
-  const [editingStashOriginalLocation, setEditingStashOriginalLocation] =
-    useState<MilkStashLocation | null>(null);
-  const [stashDate, setStashDate] = useState<string>(getCurrentDateStr);
-  const [stashTime, setStashTime] = useState<string>(getCurrentTimeStr);
-  const [stashVolumeMl, setStashVolumeMl] = useState<string>('120');
-  const [stashContainerCount, setStashContainerCount] = useState<string>('1');
-  const [stashContainerType, setStashContainerType] = useState<MilkContainerType>('bottle');
-  const [stashContainerLabel, setStashContainerLabel] = useState<string>(() =>
-    buildDefaultBatchLabel('bottle', getCurrentDateStr(), getCurrentTimeStr())
-  );
-  const [isStashLabelOverridden, setIsStashLabelOverridden] = useState<boolean>(false);
-  const [stashLocation, setStashLocation] = useState<MilkStashLocation>('fridge');
-  const [stashMoveDate, setStashMoveDate] = useState<string>(getCurrentDateStr);
-  const [stashMoveTime, setStashMoveTime] = useState<string>(getCurrentTimeStr);
-  const [stashMethod, setStashMethod] = useState<ExpressionMethod>('pump');
-  const [stashLoggedBy, setStashLoggedBy] = useState<string>(defaultLoggedBy);
-  const [stashNotes, setStashNotes] = useState<string>('');
-  const [stashFormError, setStashFormError] = useState<string | null>(null);
-  const [isSavingStash, setIsSavingStash] = useState<boolean>(false);
-
-  // Inline Use / Deduct & Move controls per stash row
-  const [usingStashId, setUsingStashId] = useState<string | null>(null);
-  const [useAmountMl, setUseAmountMl] = useState<string>('');
-  const [useDate, setUseDate] = useState<string>(getCurrentDateStr);
-  const [useTime, setUseTime] = useState<string>(getCurrentTimeStr);
-  const [useLoggedBy, setUseLoggedBy] = useState<string>(defaultLoggedBy);
-  const [useAlsoLogRoutine, setUseAlsoLogRoutine] = useState<boolean>(true);
-  const [movingStashId, setMovingStashId] = useState<string | null>(null);
-  const [moveDate, setMoveDate] = useState<string>(getCurrentDateStr);
-  const [moveTime, setMoveTime] = useState<string>(getCurrentTimeStr);
-  const [moveLoggedBy, setMoveLoggedBy] = useState<string>(defaultLoggedBy);
-  // Select mode: tick several bags and apply one action to all (StashBatchBar).
-  const [isStashSelectMode, setIsStashSelectMode] = useState<boolean>(false);
-  const [selectedStashIds, setSelectedStashIds] = useState<Set<string>>(() => new Set());
-  const [hiddenStashIds, setHiddenStashIds] = useState<Set<string>>(() => new Set());
-
-  const editingStashItem = useMemo(
-    () => (editingStashId ? activeMilkStashItems.find((i) => i.id === editingStashId) ?? null : null),
-    [editingStashId, activeMilkStashItems]
-  );
-
-  // Keep batch label auto-synced to type_time unless manually overridden
-  const syncAutoBatchLabel = (
-    nextType: MilkContainerType,
-    nextDate: string,
-    nextTime: string,
-    overridden = isStashLabelOverridden
-  ) => {
-    if (!overridden) {
-      setStashContainerLabel(buildDefaultBatchLabel(nextType, nextDate, nextTime));
-    }
-  };
-
-  const enrichedStash = useMemo(() => {
-    return activeMilkStashItems.map((item) => ({
-      item,
-      freshness: computeStashFreshness(item, nowMs, milkFreshnessConfig),
-    }));
-  }, [activeMilkStashItems, nowMs, milkFreshnessConfig]);
-
-  const activeStashEntries = useMemo(
-    () =>
-      enrichedStash
-        .filter(({ item }) => item.status === 'available' || item.status === 'thawing')
-        .sort((a, b) => a.freshness.expiresAtMs - b.freshness.expiresAtMs), // FIFO by earliest expiry!
-    [enrichedStash]
-  );
-
-  const historyStashEntries = useMemo(
-    () =>
-      enrichedStash
-        .filter(({ item }) => item.status === 'used' || item.status === 'discarded')
-        .sort((a, b) =>
-          (b.item.usedAt ?? `${b.item.expressedDate}T${b.item.expressedTime}`).localeCompare(
-            a.item.usedAt ?? `${a.item.expressedDate}T${a.item.expressedTime}`
-          )
-        ),
-    [enrichedStash]
-  );
-
-  const stashTotals = useMemo(() => {
-    const byLoc: Record<MilkStashLocation, { ml: number; count: number; thawingCount: number }> = {
-      room: { ml: 0, count: 0, thawingCount: 0 },
-      fridge: { ml: 0, count: 0, thawingCount: 0 },
-      freezer: { ml: 0, count: 0, thawingCount: 0 },
-      'deep-freezer': { ml: 0, count: 0, thawingCount: 0 },
-    };
-    let totalMl = 0;
-    let totalContainers = 0;
-    let useSoonCount = 0;
-    let expiredCount = 0;
-
-    for (const { item, freshness } of activeStashEntries) {
-      const vol = Math.max(0, item.remainingVolumeMl);
-      const cnt = Math.max(1, item.containerCount ?? 1);
-      byLoc[item.location].ml = roundMl(byLoc[item.location].ml + vol);
-      byLoc[item.location].count += cnt;
-      if (item.status === 'thawing' || freshness.isThawed) {
-        byLoc[item.location].thawingCount += 1;
-      }
-      if (freshness.state === 'expired') {
-        expiredCount += 1;
-      } else {
-        totalMl = roundMl(totalMl + vol);
-        totalContainers += cnt;
-        if (freshness.state === 'use-soon') {
-          useSoonCount += 1;
-        }
-      }
-    }
-
-    return { byLoc, totalMl, totalContainers, useSoonCount, expiredCount };
-  }, [activeStashEntries]);
-
-  const filteredStashEntries = useMemo(() => {
-    if (stashFilter === 'history') return historyStashEntries;
-    // Bags waiting in a batch action's undo window are hidden.
-    const activeShown =
-      hiddenStashIds.size > 0
-        ? activeStashEntries.filter(({ item }) => !hiddenStashIds.has(item.id))
-        : activeStashEntries;
-    if (stashFilter === 'available') return activeShown;
-    if (stashFilter === 'use-soon') {
-      return activeShown.filter(
-        ({ freshness }) => freshness.state === 'use-soon' || freshness.state === 'expired'
-      );
-    }
-    return activeShown.filter(({ item }) => item.location === stashFilter);
-  }, [stashFilter, activeStashEntries, historyStashEntries, hiddenStashIds]);
-
-  const canSelectStash = stashFilter !== 'history';
-  const selectedStashItems = useMemo(
-    () =>
-      canSelectStash
-        ? filteredStashEntries.filter(({ item }) => selectedStashIds.has(item.id)).map(({ item }) => item)
-        : [],
-    [canSelectStash, filteredStashEntries, selectedStashIds]
-  );
-  const toggleStashSelected = (id: string) =>
-    setSelectedStashIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const exitStashSelectMode = () => {
-    setIsStashSelectMode(false);
-    setSelectedStashIds(new Set());
-  };
-
-  const resetStashForm = () => {
-    const today = getCurrentDateStr();
-    const nowT = getCurrentTimeStr();
-    const defaultType: MilkContainerType = 'bottle';
-    setEditingStashId(null);
-    setEditingStashOriginalLocation(null);
-    setStashDate(today);
-    setStashTime(nowT);
-    setStashVolumeMl('120');
-    setStashContainerCount('1');
-    setStashContainerType(defaultType);
-    setStashContainerLabel(buildDefaultBatchLabel(defaultType, today, nowT));
-    setIsStashLabelOverridden(false);
-    setStashLocation('fridge');
-    setStashMoveDate(today);
-    setStashMoveTime(nowT);
-    setStashMethod('pump');
-    setStashLoggedBy(formLoggedBy.trim() || defaultLoggedBy);
-    setStashNotes('');
-    setStashFormError(null);
-  };
-
-  const openEditStash = (item: MilkStashItem) => {
-    const inferredType = inferContainerType(item);
-    const autoLabel = buildDefaultBatchLabel(inferredType, item.expressedDate, item.expressedTime);
-    const existingLabel = item.containerLabel?.trim() || autoLabel;
-    setEditingStashId(item.id);
-    setEditingStashOriginalLocation(item.location);
-    setStashDate(item.expressedDate);
-    setStashTime(item.expressedTime);
-    setStashVolumeMl(String(item.remainingVolumeMl));
-    setStashContainerCount(String(item.containerCount ?? 1));
-    setStashContainerType(inferredType);
-    setStashContainerLabel(existingLabel);
-    setIsStashLabelOverridden(existingLabel !== autoLabel);
-    setStashLocation(item.location);
-    setStashMoveDate(getCurrentDateStr());
-    setStashMoveTime(getCurrentTimeStr());
-    setStashMethod(item.sourceMethod || 'pump');
-    setStashLoggedBy(item.loggedBy || defaultLoggedBy);
-    setStashNotes(item.notes || '');
-    setStashFormError(null);
-    setIsStashFormOpen(true);
-  };
-
-  const handleSaveStashBatch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setStashFormError(null);
-    const vol = parseMl(stashVolumeMl) ?? 0;
-    const cnt = Math.max(1, Math.round(parseFloat(stashContainerCount) || 1));
-    if (vol <= 0) {
-      setStashFormError('Enter a volume greater than 0 mL.');
-      return;
-    }
-
-    const safeDate = stashDate || getCurrentDateStr();
-    const safeTime = stashTime || getCurrentTimeStr();
-    const resolvedLabel =
-      stashContainerLabel.trim() || buildDefaultBatchLabel(stashContainerType, safeDate, safeTime);
-    const resolvedLogger = stashLoggedBy.trim() || defaultLoggedBy;
-
-    setIsSavingStash(true);
-    try {
-      if (editingStashId) {
-        const updates: Partial<Omit<MilkStashItem, 'id' | 'profileId'>> = {
-          expressedDate: safeDate,
-          expressedTime: safeTime,
-          remainingVolumeMl: vol,
-          containerCount: cnt,
-          containerType: stashContainerType,
-          containerLabel: resolvedLabel,
-          location: stashLocation,
-          sourceMethod: stashMethod,
-          loggedBy: resolvedLogger,
-          notes: stashNotes.trim() || undefined,
-        };
-
-        // If location changed during edit, append a movement record with user-editable timestamp
-        if (editingStashOriginalLocation && editingStashOriginalLocation !== stashLocation) {
-          const movedAt = `${stashMoveDate || getCurrentDateStr()}T${stashMoveTime || getCurrentTimeStr()}`;
-          const movingFromFrozenToNonFrozen =
-            (editingStashOriginalLocation === 'freezer' ||
-              editingStashOriginalLocation === 'deep-freezer') &&
-            (stashLocation === 'fridge' || stashLocation === 'room');
-          const newMovement: MilkStashMovement = {
-            id: `mv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-            fromLocation: editingStashOriginalLocation,
-            toLocation: stashLocation,
-            movedAt,
-            loggedBy: resolvedLogger,
-          };
-          updates.movementHistory = [...(editingStashItem?.movementHistory ?? []), newMovement];
-          updates.lastMovedAt = movedAt;
-          if (movingFromFrozenToNonFrozen) {
-            updates.status = 'thawing';
-            updates.thawedAt = movedAt;
-          } else if (editingStashItem?.status === 'thawing') {
-            updates.status = 'available';
-          }
-        }
-
-        const res = await updateMilkStashItem(editingStashId, updates);
-        if (res.error) {
-          setStashFormError(res.error);
-          return;
-        }
-      } else {
-        const res = await addMilkStashItem({
-          expressedDate: safeDate,
-          expressedTime: safeTime,
-          initialVolumeMl: vol,
-          remainingVolumeMl: vol,
-          containerCount: cnt,
-          containerType: stashContainerType,
-          containerLabel: resolvedLabel,
-          location: stashLocation,
-          status: 'available',
-          sourceMethod: stashMethod,
-          loggedBy: resolvedLogger,
-          notes: stashNotes.trim() || undefined,
-        });
-        if (res.error) {
-          setStashFormError(res.error);
-          return;
-        }
-      }
-      resetStashForm();
-      setIsStashFormOpen(false);
-    } finally {
-      setIsSavingStash(false);
-    }
-  };
-
-  const handleConfirmUseStash = async (item: MilkStashItem) => {
-    const deductMl = Math.min(
-      item.remainingVolumeMl,
-      Math.max(0.1, parseMl(useAmountMl) ?? item.remainingVolumeMl)
-    );
-    const nextRemaining = Math.max(0, roundMl(item.remainingVolumeMl - deductMl));
-    const isFullyUsed = nextRemaining <= 0;
-    const safeUseDate = useDate || getCurrentDateStr();
-    const safeUseTime = useTime || getCurrentTimeStr();
-    const usedTimestamp = `${safeUseDate}T${safeUseTime}`;
-    const resolvedLogger = useLoggedBy.trim() || defaultLoggedBy;
-
-    await updateMilkStashItem(item.id, {
-      remainingVolumeMl: nextRemaining,
-      status: isFullyUsed ? 'used' : item.status,
-      usedAt: isFullyUsed ? usedTimestamp : item.usedAt,
-    });
-
-    if (useAlsoLogRoutine) {
-      await addRoutineRecord({
-        profile_id: activeProfile?.id ?? null,
-        date: safeUseDate,
-        time: safeUseTime,
-        emb_mL: deductMl,
-        feeding_method: 'bottle',
-        name: resolvedLogger,
-        remark: `From ${formatStorageLocationLabel(item.location)} stash (${item.containerLabel || item.expressedDate})`,
-      });
-    }
-
-    setUsingStashId(null);
-    setUseAmountMl('');
-  };
-
-  const handleMoveStashLocation = async (item: MilkStashItem, targetLoc: MilkStashLocation) => {
-    if (item.location === targetLoc) return;
-    const movingFromFrozenToNonFrozen =
-      (item.location === 'freezer' || item.location === 'deep-freezer') &&
-      (targetLoc === 'fridge' || targetLoc === 'room');
-    const movedAt = `${moveDate || getCurrentDateStr()}T${moveTime || getCurrentTimeStr()}`;
-    const resolvedLogger = moveLoggedBy.trim() || defaultLoggedBy;
-    const newMovement: MilkStashMovement = {
-      id: `mv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      fromLocation: item.location,
-      toLocation: targetLoc,
-      movedAt,
-      loggedBy: resolvedLogger,
-    };
-
-    await updateMilkStashItem(item.id, {
-      location: targetLoc,
-      status: movingFromFrozenToNonFrozen ? 'thawing' : 'available',
-      thawedAt: movingFromFrozenToNonFrozen ? movedAt : item.thawedAt,
-      lastMovedAt: movedAt,
-      movementHistory: [...(item.movementHistory ?? []), newMovement],
-    });
-    setMovingStashId(null);
-  };
-
-  const handleDiscardStash = async (item: MilkStashItem) => {
-    const safeUseDate = useDate || getCurrentDateStr();
-    const safeUseTime = useTime || getCurrentTimeStr();
-    await updateMilkStashItem(item.id, {
-      status: 'discarded',
-      usedAt: `${safeUseDate}T${safeUseTime}`,
-    });
-    setUsingStashId(null);
-  };
+  const {
+    activeStashEntries,
+    canSelectStash,
+    editingStashId,
+    editingStashItem,
+    editingStashOriginalLocation,
+    exitStashSelectMode,
+    filteredStashEntries,
+    handleConfirmUseStash,
+    handleDiscardStash,
+    handleMoveStashLocation,
+    handleSaveStashBatch,
+    isSavingStash,
+    isStashFormOpen,
+    isStashLabelOverridden,
+    isStashSelectMode,
+    isStashTableExpanded,
+    moveDate,
+    moveLoggedBy,
+    moveTime,
+    movingStashId,
+    openEditStash,
+    resetStashForm,
+    selectedStashIds,
+    selectedStashItems,
+    setHiddenStashIds,
+    setIsStashFormOpen,
+    setIsStashLabelOverridden,
+    setIsStashSelectMode,
+    setIsStashTableExpanded,
+    setMoveDate,
+    setMoveLoggedBy,
+    setMoveTime,
+    setMovingStashId,
+    setSelectedStashIds,
+    setStashContainerCount,
+    setStashContainerLabel,
+    setStashContainerType,
+    setStashDate,
+    setStashFilter,
+    setStashLocation,
+    setStashLoggedBy,
+    setStashMoveDate,
+    setStashMoveTime,
+    setStashNotes,
+    setStashTime,
+    setStashVolumeMl,
+    setUseAlsoLogRoutine,
+    setUseAmountMl,
+    setUseDate,
+    setUseLoggedBy,
+    setUseTime,
+    setUsingStashId,
+    stashContainerCount,
+    stashContainerLabel,
+    stashContainerType,
+    stashDate,
+    stashFilter,
+    stashFormError,
+    stashLocation,
+    stashLoggedBy,
+    stashMoveDate,
+    stashMoveTime,
+    stashNotes,
+    stashTime,
+    stashTotals,
+    stashVolumeMl,
+    syncAutoBatchLabel,
+    toggleStashSelected,
+    useAlsoLogRoutine,
+    useAmountMl,
+    useDate,
+    useLoggedBy,
+    useTime,
+    usingStashId,
+  } = useNursingStash({
+    activeMilkStashItems,
+    activeProfile,
+    addMilkStashItem,
+    addRoutineRecord,
+    defaultLoggedBy,
+    formLoggedBy,
+    milkFreshnessConfig,
+    nowMs,
+    updateMilkStashItem,
+  });
 
   // =========================================================================
   // Foldable Logged Sessions Table State
@@ -1460,105 +887,22 @@ export const BreastfeedingView: React.FC = () => {
     }
   };
 
-  // History list (Growth-tab style): caregiver filter on top of the type filter, newest first
-  const [historyLoggerFilter, setHistoryLoggerFilter] = useState<string[]>([]);
-  const [isSessionTableExpanded, setIsSessionTableExpanded] = useState<boolean>(false);
-  // Records card: the latest days are listed, each folded until tapped.
-  const recordDayLimit = APP_CONFIG.ui.foldedRecordDaysCount;
-  const recordDayFolds = useDayFolds();
-  const loggerFilteredSessions = useMemo(
-    () =>
-      historyLoggerFilter.length === 0
-        ? activeBreastfeedingSessions
-        : activeBreastfeedingSessions.filter((s) => matchesCaregiverFilter(s.loggedBy, historyLoggerFilter)),
-    [activeBreastfeedingSessions, historyLoggerFilter]
-  );
-  const historySessions = useMemo(
-    () =>
-      loggerFilteredSessions.filter((s) => {
-        if (sessionFilter.length === 0) return true;
-        if (s.sessionType === 'expression') return sessionFilter.includes('expression');
-        if (s.sessionType === 'latch') return sessionFilter.includes('latch');
-        return false;
-      }),
-    [loggerFilteredSessions, sessionFilter]
-  );
-
-  // Stash movements for Records: stored, moved between places, used or discarded.
-  const stashEvents = useMemo<StashEvent[]>(() => {
-    const out: StashEvent[] = [];
-    const byCaregiver = (name?: string) =>
-      historyLoggerFilter.length === 0 || matchesCaregiverFilter(name ?? null, historyLoggerFilter);
-    for (const item of activeMilkStashItems) {
-      const label = item.containerLabel?.trim() || `${item.initialVolumeMl} mL batch`;
-      if (byCaregiver(item.loggedBy)) {
-        out.push({
-          key: `st-${item.id}`,
-          item,
-          kind: 'stored',
-          date: item.expressedDate,
-          time: (item.expressedTime || '').slice(0, 5),
-          title: `Stored ${item.initialVolumeMl} mL`,
-          detail: [label, (item.movementHistory?.[0]?.fromLocation ?? item.location) ? formatStorageLocationLabel(item.movementHistory?.[0]?.fromLocation ?? item.location) : null]
-            .filter(Boolean)
-            .join(' · '),
-          loggedBy: item.loggedBy,
-        });
-      }
-      for (const mv of item.movementHistory ?? []) {
-        if (!byCaregiver(mv.loggedBy)) continue;
-        const at = splitStamp(mv.movedAt);
-        out.push({
-          key: `mv-${item.id}-${mv.id}`,
-          item,
-          kind: 'moved',
-          date: at.date,
-          time: at.time,
-          title: `Moved to ${formatStorageLocationLabel(mv.toLocation).toLowerCase()}`,
-          detail: [label, `from ${formatStorageLocationLabel(mv.fromLocation).toLowerCase()}`].join(' · '),
-          loggedBy: mv.loggedBy,
-        });
-      }
-      if ((item.status === 'used' || item.status === 'discarded') && item.usedAt && byCaregiver(item.loggedBy)) {
-        const at = splitStamp(item.usedAt);
-        out.push({
-          key: `us-${item.id}`,
-          item,
-          kind: item.status,
-          date: at.date,
-          time: at.time,
-          title: item.status === 'used' ? 'Used' : `Discarded ${item.remainingVolumeMl > 0 ? `${item.remainingVolumeMl} mL` : ''}`.trim(),
-          detail: label,
-          loggedBy: item.loggedBy,
-        });
-      }
-    }
-    return out;
-  }, [activeMilkStashItems, historyLoggerFilter]);
-
-  // Sessions and stash events in one newest-first list. "All" leaves out a batch stored from a
-  // logged expression, since the expression row already shows it.
-  const isPendingDelete = useIsPendingDelete();
-  const nursingRecords = useMemo<NursingRecord[]>(() => {
-    const rows: NursingRecord[] = historySessions.map((s) => ({
-      key: `s-${s.id}`,
-      date: s.date,
-      sortKey: `${s.date}T${(s.time || '00:00').slice(0, 5)}`,
-      type: 'session' as const,
-      s,
-    }));
-    if (sessionFilter.length === 0 || sessionFilter.includes('stash')) {
-      // While expressions are listed too, a batch stored from a logged expression is already on that row.
-      const expressionsShown = sessionFilter.length === 0 || sessionFilter.includes('expression');
-      for (const e of stashEvents) {
-        if (expressionsShown && e.kind === 'stored' && e.item.sourceSessionId) continue;
-        rows.push({ key: e.key, date: e.date, sortKey: `${e.date}T${e.time || '00:00'}`, type: 'stash', e });
-      }
-    }
-    return rows
-      .filter((r) => r.type !== 'session' || !isPendingDelete(`nursing:${r.s.id}`))
-      .sort((a, b) => b.sortKey.localeCompare(a.sortKey));
-  }, [historySessions, stashEvents, sessionFilter, isPendingDelete]);
+  const {
+    historyLoggerFilter,
+    isPendingDelete,
+    isSessionTableExpanded,
+    loggerFilteredSessions,
+    nursingRecords,
+    recordDayFolds,
+    recordDayLimit,
+    setHistoryLoggerFilter,
+    setIsSessionTableExpanded,
+    stashEvents,
+  } = useNursingRecordsList({
+    activeBreastfeedingSessions,
+    activeMilkStashItems,
+    sessionFilter,
+  });
 
 
 
