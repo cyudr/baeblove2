@@ -20,6 +20,10 @@
 --   4     Private recycle bin: backup.row_history, filled by the keep_old_row triggers
 --   5     Indexes and client_id (duplicate-safe saves)
 --   6     One-decimal milk amounts (numeric(10,1)); skipped once applied
+--   7     Descriptions of tables and columns (notes only, shown in the Table Editor)
+--
+-- Adding to this file: append a new numbered part at the end with the month it was added,
+-- list it here, and keep every statement additive and safe to run again.
 --
 -- Not in this file:
 --   * supabase/push-schedule.sql: optional every-minute job for push reminders (needs your
@@ -669,3 +673,209 @@ begin
 end $$;
 
 notify pgrst, 'reload schema';
+
+-- 7. Descriptions (Dec 2026): what each table and column holds, shown in the Supabase
+-- Table Editor and in SQL tools. Notes only: no data, column or rule is changed. A column
+-- that does not exist under this exact name is skipped. Tables made since Dec 2026 keep
+-- their 'baelove:<table>' description (it marks them as this app's), so only the older
+-- tables get a table description here.
+do $$
+declare d record;
+begin
+  for d in
+    select * from (values
+      ('entries', 'profile_id', 'Text id of the profile the record belongs to; empty for app-wide settings.'),
+      ('entries', 'profile name', 'Name of the child (profile).'),
+      ('entries', 'name', 'Caregiver who logged it.'),
+      ('entries', 'remark', 'Note.'),
+      ('entries', 'payload', 'The record as JSON: __entry_type says what kind it is, __entry_key is its id in the app, data holds the fields.'),
+      ('entries', 'updated_at', 'Last change.'),
+      ('entries', 'icon', 'Profile rows only: picked profile icon id, or auto.'),
+      ('growth', 'profile_id', 'Number id of the profile.'),
+      ('growth', 'date', 'Day of the reading (local).'),
+      ('growth', 'time', 'Time of the reading (local).'),
+      ('growth', 'daily_weight', 'Baby weight in kg (scale reading minus clothes).'),
+      ('growth', 'daily_length', 'Length in cm.'),
+      ('growth', 'temperature', 'Body temperature in degrees Celsius.'),
+      ('growth', 'raw_weight', 'Scale reading with clothes on, kg.'),
+      ('growth', 'clothes_weight', 'Weight of the clothes worn on the scale, kg.'),
+      ('growth', 'name', 'Caregiver who logged it.'),
+      ('growth', 'remark', 'Note.'),
+      ('growth', 'client_id', 'Label the app gives each new record so a record sent twice is saved once.'),
+      ('routine', 'profile_id', 'Number id of the profile.'),
+      ('routine', 'date', 'Day it happened (local).'),
+      ('routine', 'time', 'Time it happened (local).'),
+      ('routine', 'emb_mL', 'Expressed breast milk fed, mL (name keeps an old typo for EBM).'),
+      ('routine', 'formula_mL', 'Formula fed, mL.'),
+      ('routine', 'diaper', 'Diaper kind: Wet, Dirty, Mixed or free text.'),
+      ('routine', 'diaper load', 'How full the diaper was (1, 2, 3 ...).'),
+      ('routine', 'stool', 'Stool colour code: M, G, GY, Y, BR, P, R, BL.'),
+      ('routine', 'feed_duration_min', 'How long the feed took, minutes. Does not mean breastfeeding.'),
+      ('routine', 'feeding_method', 'bottle, latch, cup or stringe (the saved spelling of syringe).'),
+      ('routine', 'linked_table', 'Diaper changed with a sleep, bath or activity: sleep or activities.'),
+      ('routine', 'linked_id', 'Id of that sleep or activity row.'),
+      ('routine', 'name', 'Caregiver who logged it.'),
+      ('routine', 'remark', 'Note.'),
+      ('routine', 'client_id', 'Label the app gives each new record so a record sent twice is saved once.'),
+      ('notes', 'notes', 'The note text.'),
+      ('notes', 'name', 'Caregiver who wrote it.'),
+      ('notes', 'remark', 'Extra details kept by the app.'),
+      ('notes', 'profile_id', 'Number id of the profile.'),
+      ('nursing', 'date', 'Day of the session (local).'),
+      ('nursing', 'time', 'Start time (local).'),
+      ('nursing', 'sessionType', 'latch or expression (pumping).'),
+      ('nursing', 'method', 'How the milk was expressed: pump or hand.'),
+      ('nursing', 'side', 'left, right or both.'),
+      ('nursing', 'durationMin', 'Total length in minutes.'),
+      ('nursing', 'leftDurationMin', 'Left side minutes.'),
+      ('nursing', 'rightDurationMin', 'Right side minutes.'),
+      ('nursing', 'durationSec', 'Exact total length in seconds (live timer).'),
+      ('nursing', 'leftDurationSec', 'Left side seconds.'),
+      ('nursing', 'rightDurationSec', 'Right side seconds.'),
+      ('nursing', 'volumeMl', 'Total milk pumped, mL.'),
+      ('nursing', 'leftVolumeMl', 'Left side mL.'),
+      ('nursing', 'rightVolumeMl', 'Right side mL.'),
+      ('nursing', 'storageLocation', 'Where the pumped milk went: fed-fresh, room, fridge, freezer or deep-freezer.'),
+      ('nursing', 'stashItemId', 'Id of the milk stash item made from this session.'),
+      ('nursing', 'comfortLevel', 'comfortable, tender, engorged or clogged.'),
+      ('nursing', 'name', 'Caregiver who logged it.'),
+      ('nursing', 'remark', 'Note.'),
+      ('nursing', 'profile_id', 'Number id of the profile.'),
+      ('songs', 'songName', 'Title shown in the list.'),
+      ('songs', 'songURL', 'Link to the song.'),
+      ('songs', 'volume', 'Volume 0 to 100.'),
+      ('songs', 'name', 'Caregiver who added it.'),
+      ('appConfig', 'remark', 'Kind of row: milk_formula_config, scoop_prep_row, growth_formula_config or alarm_settings.'),
+      ('appConfig', 'minMlPerKg', 'Daily milk minimum, mL per kg of weight.'),
+      ('appConfig', 'maxMlPerKg', 'Daily milk maximum, mL per kg of weight.'),
+      ('appConfig', 'feedsPerDay', 'Planned feeds per day.'),
+      ('appConfig', 'targetRangePct', 'Width of the target range, percent.'),
+      ('appConfig', 'waterMl', 'Formula preparation row: water, mL.'),
+      ('appConfig', 'scoops', 'Formula preparation row: scoops of powder.'),
+      ('appConfig', 'powderG', 'Formula preparation row: powder, grams.'),
+      ('appConfig', 'resultantMl', 'Formula preparation row: milk made, mL.'),
+      ('appConfig', 'caloriesKcal', 'Formula preparation row: calories.'),
+      ('appConfig', 'prepNote', 'Preparation note; on the milk formula row it holds the smallest and largest feed size as JSON.'),
+      ('appConfig', 'growthSmooth', 'Growth chart smoothing method.'),
+      ('appConfig', 'growthDays', 'Growth chart smoothing window, days.'),
+      ('appConfig', 'velocityDays', 'Growth speed window, days.'),
+      ('appConfig', 'default_alarm_sound', 'Default reminder sound.'),
+      ('appConfig', 'default_alarm_volume', 'Default reminder volume 0 to 100.'),
+      ('appConfig', 'default_snooze_minutes', 'Default snooze length.'),
+      ('appConfig', 'quiet_hours_enabled', 'Quiet hours on or off.'),
+      ('appConfig', 'quiet_hours_start', 'Quiet hours start.'),
+      ('appConfig', 'quiet_hours_end', 'Quiet hours end.'),
+      ('appConfig', 'quiet_hours_mode', 'What reminders do in quiet hours.'),
+      ('appConfig', 'auto_cleanup_enabled', 'Remove finished reminders automatically.'),
+      ('appConfig', 'auto_cleanup_hours', 'Hours before a finished reminder is removed.'),
+      ('alarms', 'alarm_time', 'Time of the reminder.'),
+      ('alarms', 'alarm_date', 'Date, for one-off reminders.'),
+      ('alarms', 'alarm_label', 'Title.'),
+      ('alarms', 'alarm_sound', 'Sound name.'),
+      ('alarms', 'alarmVolume', 'Volume 0 to 100.'),
+      ('alarms', 'status', 'active, paused, snoozed, triggered or dismissed.'),
+      ('alarms', 'repeat_rule', 'once, daily, every_2h, every_3h, every_4h, weekdays or weekends.'),
+      ('alarms', 'category', 'feed, expression, checkup, vaccination, medication, supplement, routine or custom.'),
+      ('alarms', 'snooze_minutes', 'Snooze length.'),
+      ('alarms', 'last_triggered_at', 'Last time it rang.'),
+      ('alarms', 'push_sent_at', 'When the server last sent a push for it.'),
+      ('sleep', 'date', 'Sleep start date (local).'),
+      ('sleep', 'time', 'Sleep start time (local).'),
+      ('sleep', 'end_date', 'Wake date.'),
+      ('sleep', 'end_time', 'Wake time.'),
+      ('sleep', 'duration_min', 'Length in minutes.'),
+      ('sleep', 'sleep_type', 'nap or night.'),
+      ('sleep', 'place', 'Where: cot, pram, arms ...'),
+      ('sleep', 'name', 'Caregiver who logged it.'),
+      ('sleep', 'remark', 'Note.'),
+      ('activities', 'date', 'Start date (local).'),
+      ('activities', 'time', 'Start time (local).'),
+      ('activities', 'end_date', 'End date.'),
+      ('activities', 'end_time', 'End time.'),
+      ('activities', 'duration_min', 'Length in minutes.'),
+      ('activities', 'kind', 'bath or activity.'),
+      ('activities', 'activity', 'What it was: Tummy time, Reading, Sponge bath ...'),
+      ('activities', 'name', 'Caregiver who logged it.'),
+      ('activities', 'remark', 'Note.'),
+      ('meals', 'food', 'What was eaten.'),
+      ('meals', 'amount', 'How much: a few spoons, half bowl ...'),
+      ('meals', 'first_time', 'First time this food was tried.'),
+      ('meals', 'allergen', 'Common allergen in it, if any.'),
+      ('meals', 'reaction', 'Reaction seen, if any.'),
+      ('meals', 'recipe_id', 'Recipe from Stages, when logged from a recipe.'),
+      ('meals', 'name', 'Caregiver who logged it.'),
+      ('meals', 'remark', 'Note.'),
+      ('health', 'kind', 'medicine or symptom.'),
+      ('health', 'medicine', 'Medicine name.'),
+      ('health', 'dose', 'Amount given.'),
+      ('health', 'dose_unit', 'Unit of the dose: mL, mg, drops ...'),
+      ('health', 'symptom', 'Symptom seen.'),
+      ('health', 'interval_hours', 'Hours to wait before the next dose.'),
+      ('health', 'feed_table', 'Dose given with a feed: routine or meals.'),
+      ('health', 'feed_id', 'Id of that feed row.'),
+      ('health', 'name', 'Caregiver who logged it.'),
+      ('health', 'remark', 'Note.'),
+      ('immunisations', 'vaccine', 'Vaccine name.'),
+      ('immunisations', 'dose_label', '1st dose, booster ...'),
+      ('immunisations', 'due_date', 'Day it is due (start of the due window).'),
+      ('immunisations', 'due_date_to', 'End of the due window, if the family set one.'),
+      ('immunisations', 'given_date', 'Day it was given.'),
+      ('immunisations', 'place', 'Clinic.'),
+      ('immunisations', 'batch', 'Batch number.'),
+      ('immunisations', 'name', 'Caregiver who logged it.'),
+      ('immunisations', 'remark', 'Note.'),
+      ('active_timers', 'timer_type', 'sleep, bath, activity, feed, milk_plan, latch or pump.'),
+      ('active_timers', 'started_at', 'When the timer first started.'),
+      ('active_timers', 'state', 'The timer exactly as the app keeps it.'),
+      ('active_timers', 'profile_id', 'Number id of the profile; empty for the family nursing timers.'),
+      ('active_timers', 'name', 'Caregiver who started it.'),
+      ('timer_drafts', 'draft_key', 'Id the app gives the timer run when it starts.'),
+      ('timer_drafts', 'form', 'sleep, bath, activity, feed, latch or pump.'),
+      ('timer_drafts', 'status', 'running, stopped, completed or discarded.'),
+      ('timer_drafts', 'started_at', 'When the timer started.'),
+      ('timer_drafts', 'ended_at', 'When it stopped.'),
+      ('timer_drafts', 'duration_sec', 'Time counted so far, seconds.'),
+      ('timer_drafts', 'state', 'The timer exactly as the app keeps it.'),
+      ('timer_drafts', 'fields', 'Form fields known so far.'),
+      ('timer_drafts', 'record_table', 'Table the finished record was saved in.'),
+      ('timer_drafts', 'record_id', 'Its id there.'),
+      ('bottle_plans', 'bottle_count', 'Bottles planned for tomorrow.'),
+      ('bottle_plans', 'bottle_ml', 'Milk per bottle, mL.'),
+      ('bottle_plans', 'ticked_on', 'Day the ticks belong to.'),
+      ('bottle_plans', 'ticked', 'Bottle numbers already prepared that day.'),
+      ('ai_messages', 'conversation_id', 'Groups the messages of one chat.'),
+      ('ai_messages', 'role', 'user or model.'),
+      ('ai_messages', 'content', 'The message text.'),
+      ('ai_messages', 'model', 'Model that answered.'),
+      ('ai_messages', 'name', 'Caregiver who asked.'),
+      ('push_subscriptions', 'endpoint', 'Push address of the device.'),
+      ('push_subscriptions', 'time_zone', 'Time zone of the device.'),
+      ('push_subscriptions', 'label', 'Device label.')
+    ) as t(tbl, col, note)
+  loop
+    if exists (
+      select 1 from information_schema.columns c
+      where c.table_schema = 'public' and c.table_name = d.tbl and c.column_name = d.col
+    ) then
+      execute format('comment on column public.%I.%I is %L', d.tbl, d.col, d.note);
+    end if;
+  end loop;
+
+  for d in
+    select * from (values
+      ('entries', 'Profiles, checkups, milestones, wishes, kick sessions, milk stash, medicine courses and app settings, one JSON record per row.'),
+      ('growth', 'Weight, length and temperature readings (Growth tab).'),
+      ('routine', 'Milk feeds and diaper changes (Routine tab).'),
+      ('notes', 'Journal notes (Stages tab, Journal).'),
+      ('nursing', 'Latch and pumping sessions (Nursing tab).'),
+      ('songs', 'Lullaby list (Settings, Lullabies).'),
+      ('appConfig', 'Settings rows per profile. The remark column says which kind: milk_formula_config, scoop_prep_row, growth_formula_config or alarm_settings.'),
+      ('alarms', 'Reminders (Settings, Reminders, and Add to alarm buttons).')
+    ) as t(tbl, note)
+  loop
+    if exists (select 1 from pg_tables where schemaname = 'public' and tablename = d.tbl)
+       and obj_description(format('public.%I', d.tbl)::regclass, 'pg_class') is null then
+      execute format('comment on table public.%I is %L', d.tbl, d.note);
+    end if;
+  end loop;
+end $$;

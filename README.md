@@ -140,6 +140,9 @@ there are not in `schema.sql` until the owner approves them.
 | `schema.sql` | Every table, column, index, access rule, Realtime setting and the recycle bin. | First setup, and after any update that changes it. Always the whole file. |
 | `push-schedule.sql` | Optional every-minute job (`pg_cron` + `pg_net`) that calls `/api/push-run`. Two placeholders: your app address and `PUSH_CRON_SECRET`. | Once, after the push variables are in Vercel (section 4). |
 
+Part 7 of `schema.sql` adds a short description to every table and column; they show in the
+Supabase Table Editor (in a column's details).
+
 Deploys never change the database. When a pull request adds a table or column, run the file
 again; until then the app keeps working and leaves the new field out.
 
@@ -301,7 +304,9 @@ npx vitest run        # unit tests in tests/ (also: bun run test)
 npx vite build        # production build (also: bun run build)
 ```
 
-Rules for changing the code, for people and AI tools alike, are in [`AGENTS.md`](AGENTS.md).
+Rules for changing the code, for people and AI tools alike, are in [`AGENTS.md`](AGENTS.md), including
+where each kind of code goes and how versions and upgrades are handled. Which build a phone
+runs is shown in Settings as "Version <commit> · built <date>".
 Google AI Studio can also edit this app: it commits to `main`, and needs the same variables
 under **AI Studio → Settings → Secrets**.
 
