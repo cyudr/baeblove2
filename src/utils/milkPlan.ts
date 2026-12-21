@@ -46,6 +46,20 @@ export function countLoggedFeeds(dateYmd: string, loggedTimes: string[]): number
   return n;
 }
 
+/**
+ * Logged times without the treats (small feeds well inside the usual gap, see
+ * findTreatFeedStarts): a treat does not use up one of the day's planned feeds (owner, Dec 21 2026).
+ */
+export function withoutTreatTimes(dateYmd: string, loggedTimes: string[], treatStartMs: number[] | undefined): string[] {
+  if (!treatStartMs || treatStartMs.length === 0) return loggedTimes;
+  const spanMs = FEED_SESSION_MERGE_GAP_MIN * 60_000;
+  return loggedTimes.filter((t) => {
+    const ms = t ? planTimeMs(dateYmd, t) : null;
+    if (ms === null) return true;
+    return !treatStartMs.some((start) => ms >= start - 60_000 && ms <= start + spanMs);
+  });
+}
+
 /** Numbers a day's planned feeds in order, after the feeds already logged. */
 export function numberPlannedFeeds(slots: PlannedFeedSlot[], loggedCount: number): PlannedFeedSlot[] {
   // Slots already numbered keep their number (a skipped feed keeps its number used up).
@@ -339,7 +353,8 @@ export function planDayBySequence(args: {
  */
 export function planTodayFeeds(args: Parameters<typeof planTodayFeedsUnnumbered>[0]): TodayFeedPlan {
   const plan = planTodayFeedsUnnumbered(args);
-  return { ...plan, slots: numberPlannedFeeds(plan.slots, countLoggedFeeds(args.todayYmd, args.loggedTimes)) };
+  const feedTimes = withoutTreatTimes(args.todayYmd, args.loggedTimes, args.rec?.treatStartMs);
+  return { ...plan, slots: numberPlannedFeeds(plan.slots, countLoggedFeeds(args.todayYmd, feedTimes)) };
 }
 
 function planTodayFeedsUnnumbered(args: {
@@ -362,12 +377,14 @@ function planTodayFeedsUnnumbered(args: {
     if (ms !== null && (lastLoggedMs === null || ms > lastLoggedMs)) lastLoggedMs = ms;
   }
   const earliestPlanMs = lastLoggedMs !== null ? lastLoggedMs + FEED_SESSION_MERGE_GAP_MIN * 60_000 : null;
-  const loggedMs = args.loggedTimes
+  const feedTimes = withoutTreatTimes(args.todayYmd, args.loggedTimes, args.rec?.treatStartMs);
+  const loggedMs = feedTimes
     .map((t) => (t ? planTimeMs(args.todayYmd, t) : null))
     .filter((ms): ms is number => ms !== null);
+  const lastFeedMs = loggedMs.length > 0 ? Math.max(...loggedMs) : null;
   const useUpMs = APP_CONFIG.feeding.milkPlanEdits.replaceWithinMin * 60_000;
   const savedSlackMs = FEED_SESSION_MERGE_GAP_MIN * 60_000;
-  const loggedCount = countLoggedFeeds(args.todayYmd, args.loggedTimes);
+  const loggedCount = countLoggedFeeds(args.todayYmd, feedTimes);
   const activeEdits = args.edits.filter((e) => {
     const ms = planTimeMs(args.todayYmd, e.time);
     if (ms === null) return false;
@@ -397,7 +414,7 @@ function planTodayFeedsUnnumbered(args: {
   // No feed logged yet today: the day follows "feeds per day" from the milk formula settings,
   // and adjusts only once the day's first feed is logged (owner, Dec 19 2026).
   const fromSetting =
-    lastLoggedMs === null && recToday && !!args.feedsPerDay && args.feedsPerDay > 0 && !!recMl && goalMl > 0;
+    lastFeedMs === null && recToday && !!args.feedsPerDay && args.feedsPerDay > 0 && !!recMl && goalMl > 0;
   const suggestedTimes: number[] = [];
   if (recToday) {
     if (fromSetting) {

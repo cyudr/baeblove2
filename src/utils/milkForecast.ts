@@ -1,5 +1,5 @@
 import { APP_CONFIG } from '../appConfig';
-import { blendFeedAmount, type DailyRoutineBucket } from './careInterpreter';
+import { blendFeedAmount, findTreatFeedStarts, type DailyRoutineBucket } from './careInterpreter';
 
 /**
  * Next-day milk intake forecast for the Milk intake card.
@@ -54,19 +54,22 @@ function clockToMinutes(time: string): number | null {
 }
 
 /** Start minute of each bottle feed of the day, top-ups within the merge gap counted once. */
-function feedStartMinutes(bucket: DailyRoutineBucket): number[] {
+function feedStartMinutes(bucket: DailyRoutineBucket, usualFeedMl: number | null, feedsPerDay: number): number[] {
   const gap = APP_CONFIG.feeding.sessionMergeGapMin;
-  const times = bucket.feedEntries
-    .map((e) => clockToMinutes(e.time))
-    .filter((v): v is number => v !== null)
-    .sort((a, b) => a - b);
-  const starts: number[] = [];
+  const feeds = bucket.feedEntries
+    .map((e) => ({ min: clockToMinutes(e.time), ml: e.totalMl }))
+    .filter((v): v is { min: number; ml: number } => v.min !== null)
+    .sort((a, b) => a.min - b.min);
+  const sessions: Array<{ startMs: number; totalMl: number }> = [];
   let prev: number | null = null;
-  for (const t of times) {
-    if (prev === null || t - prev > gap) starts.push(t);
-    prev = t;
+  for (const f of feeds) {
+    if (prev === null || f.min - prev > gap) sessions.push({ startMs: f.min * 60_000, totalMl: f.ml });
+    else sessions[sessions.length - 1].totalMl += f.ml;
+    prev = f.min;
   }
-  return starts;
+  // Treats (small feeds well inside the usual gap) are not usual feed times (owner, Dec 21 2026).
+  const treats = findTreatFeedStarts(sessions, usualFeedMl, feedsPerDay);
+  return sessions.filter((sn) => !treats.has(sn.startMs)).map((sn) => sn.startMs / 60_000);
 }
 
 /**
@@ -135,7 +138,9 @@ export function computeMilkForecast(
   const sum = (pick: (b: DailyRoutineBucket) => number) => days.reduce((acc, b) => acc + pick(b), 0);
   const recentAvgMl = sum((b) => b.totalMl) / n;
   const ebmShare = recentAvgMl > 0 ? sum((b) => b.ebmMl) / n / recentAvgMl : 0;
-  const avgBottleFeeds = days.reduce((acc, b) => acc + feedStartMinutes(b).length, 0) / n;
+  const usualMlOpt = typeof opts.usualFeedMl === 'number' && opts.usualFeedMl > 0 ? opts.usualFeedMl : null;
+  const perDayOpt = typeof opts.feedsPerDay === 'number' && opts.feedsPerDay > 0 ? opts.feedsPerDay : 0;
+  const avgBottleFeeds = days.reduce((acc, b) => acc + feedStartMinutes(b, usualMlOpt, perDayOpt).length, 0) / n;
   const hasTarget = typeof opts.targetMl === 'number' && opts.targetMl > 0;
   const targetShare = hasTarget ? APP_CONFIG.feeding.milkForecast.targetWeight : 0;
   let total = (1 - targetShare) * recentAvgMl + targetShare * (hasTarget ? (opts.targetMl as number) : 0);
@@ -183,7 +188,7 @@ export function computeMilkForecast(
     method,
     perFeedMl: perFeed,
     basisDates: days.map((b) => b.date),
-    usualFeedMinutes: days.flatMap((b) => feedStartMinutes(b)),
+    usualFeedMinutes: days.flatMap((b) => feedStartMinutes(b, usualMlOpt, feedCount)),
   };
 }
 

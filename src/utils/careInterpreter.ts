@@ -1986,6 +1986,8 @@ export interface NextFeedRecommendation {
   elapsedSinceLastLabel: string | null;
   /** Interval from the last feed to the recommended next feed, e.g. "3h 10m gap". */
   gapFromLastLabel: string | null;
+  /** Start times (ms) of logged feeds counted as treats: small and well before the usual gap. */
+  treatStartMs: number[];
   /**
    * Suggested amount for the next feed (mL): a blend of the usual feed, what is left of today's
    * target over the feeds that still fit today, and the moving 24 hour balance; then part of
@@ -2241,6 +2243,48 @@ export function blendFeedAmount(i: FeedAmountInputs): number {
   return explainFeedAmount(i).finalMl;
 }
 
+/**
+ * Start times (ms) of the feed sessions that are treats: a small bottle feed (under
+ * treatFeed.maxAmountRatio of the usual feed) logged well inside the usual gap (closer than
+ * treatFeed.maxGapRatio of 24 hours / feeds a day to the feed before it or after it). A treat's
+ * milk still counts towards the day; its gaps are left out of the rhythm and the next feed time.
+ * Breastfeeds and feeds without millilitres are never treats.
+ */
+export function findTreatFeedStarts(
+  sessions: Array<{ startMs: number; totalMl: number; hasUnmeasuredFeed?: boolean; hasBreastfeed?: boolean }>,
+  usualFeedMl: number | null,
+  feedsPerDay: number | null | undefined
+): Set<number> {
+  const cfg = APP_CONFIG.feeding.nextFeedPrediction.treatFeed;
+  const treats = new Set<number>();
+  if (!cfg.enabled || sessions.length < 2) return treats;
+  const measured = sessions.filter((s) => !s.hasUnmeasuredFeed && !s.hasBreastfeed && s.totalMl > 0);
+  let usual = usualFeedMl !== null && usualFeedMl > 0 ? usualFeedMl : 0;
+  if (!usual && measured.length >= 3) {
+    const sorted = measured.map((s) => s.totalMl).sort((a, b) => a - b);
+    usual = sorted[Math.floor(sorted.length / 2)];
+  }
+  if (!usual) return treats;
+  const perDay = feedsPerDay && feedsPerDay > 0 ? feedsPerDay : DEFAULT_MILK_FORMULA.feedsPerDay;
+  const shortGapMs = cfg.maxGapRatio * (24 / perDay) * 3_600_000;
+  const smallMl = cfg.maxAmountRatio * usual;
+  const isSmall = (s: { totalMl: number; hasUnmeasuredFeed?: boolean; hasBreastfeed?: boolean }) => !s.hasUnmeasuredFeed && !s.hasBreastfeed && s.totalMl > 0 && s.totalMl < smallMl;
+  let prevMainMs: number | null = null;
+  for (let i = 0; i < sessions.length; i++) {
+    const s = sessions[i];
+    const next = sessions[i + 1];
+    const closeBefore = prevMainMs !== null && s.startMs - prevMainMs < shortGapMs;
+    // Close to the next feed only counts when that one is a full feed (two snacks are not a pair of treats).
+    const closeAfter = !!next && next.startMs - s.startMs < shortGapMs && !isSmall(next);
+    if (isSmall(s) && (closeBefore || closeAfter)) {
+      treats.add(s.startMs);
+    } else {
+      prevMainMs = s.startMs;
+    }
+  }
+  return treats;
+}
+
 export interface NextFeedTargetGapContext {
   dailyTargetMl?: number | null;
   /** No longer used: pacing compares the last 24 hours, worked out from the records. */
@@ -2271,11 +2315,17 @@ export function computeNextFeedRecommendation(
   now: Date = new Date(),
   targetGapContext?: NextFeedTargetGapContext
 ): NextFeedRecommendation | null {
-  const sessions = clusterFeedSessions(records).filter(
+  const allSessions = clusterFeedSessions(records).filter(
     (s): s is ClusteredFeedSession & { startMs: number } => s.startMs !== null
   );
 
-  if (sessions.length === 0) return null;
+  if (allSessions.length === 0) return null;
+
+  // Small feeds squeezed in well before the usual gap are treats: their milk still counts, but
+  // they are not feeds for the rhythm, the next feed time or the day's feed count (owner, Dec 21 2026).
+  const treatStartMs = findTreatFeedStarts(allSessions, recommendedFeedMl, feedsPerDay);
+  const mainSessions = allSessions.filter((s) => !treatStartMs.has(s.startMs));
+  const sessions = mainSessions.length > 0 ? mainSessions : allSessions;
 
   const latestSession = sessions[sessions.length - 1];
   const latestSessionMs = latestSession.startMs;
@@ -2391,12 +2441,12 @@ export function computeNextFeedRecommendation(
   // feeds are not squeezed to "finish the day". A breastfeed has no millilitres: on mixed
   // feeding only the bottle share of the target is compared with the bottle millilitres.
   const windowStartMs = latestSessionMs - 24 * 3_600_000;
-  const windowSessions = sessions.filter((s) => s.startMs > windowStartMs);
+  const windowSessions = allSessions.filter((s) => s.startMs > windowStartMs);
   const windowBottleSessions = windowSessions.filter((s) => !s.hasUnmeasuredFeed && s.totalMl > 0);
   const windowBottleMl = windowBottleSessions.reduce((sum, s) => sum + s.totalMl, 0);
   const bottleShare = windowSessions.length > 0 ? windowBottleSessions.length / windowSessions.length : 0;
   // Only judge a full window: the oldest logged feed must reach back at least 20 hours.
-  const windowCovered = sessions.some((s) => s.startMs <= latestSessionMs - 20 * 3_600_000);
+  const windowCovered = allSessions.some((s) => s.startMs <= latestSessionMs - 20 * 3_600_000);
   const dailyGapMl =
     dailyTargetMl !== null && windowCovered && bottleShare > 0
       ? Math.round(dailyTargetMl * bottleShare - windowBottleMl)
@@ -2500,7 +2550,7 @@ export function computeNextFeedRecommendation(
   let amountInputs: FeedAmountInputs | null = null;
   if (recommendedFeedMl !== null && recommendedFeedMl > 0) {
     const nextDayKey = formatLocalDateYMD(new Date(nextFeedMs));
-    const daySessions = sessions.filter((s) => s.dateKey === nextDayKey);
+    const daySessions = allSessions.filter((s) => s.dateKey === nextDayKey);
     const breastfedThatDay = daySessions.some((s) => s.hasUnmeasuredFeed);
     const dayLoggedMl = daySessions.reduce((sum, s) => sum + s.totalMl, 0);
     let dayPaceMl: number | null = null;
@@ -2515,7 +2565,7 @@ export function computeNextFeedRecommendation(
       }
       const nd = new Date(nextFeedMs);
       const yKey = formatLocalDateYMD(new Date(nd.getFullYear(), nd.getMonth(), nd.getDate() - 1, 12));
-      const ySessions = sessions.filter((s) => s.dateKey === yKey);
+      const ySessions = allSessions.filter((s) => s.dateKey === yKey);
       if (ySessions.length > 0 && !ySessions.some((s) => s.hasUnmeasuredFeed)) {
         yesterdayDiffMl = Math.round(ySessions.reduce((sum, s) => sum + s.totalMl, 0) - dailyTargetMl);
       }
@@ -2593,6 +2643,7 @@ export function computeNextFeedRecommendation(
     lastFeedIsToday,
     lastFeedMl: latestSession.totalMl,
     lastFeedDurationMin: latestSession.durationMin,
+    treatStartMs: [...treatStartMs].sort((x, y) => x - y),
     elapsedSinceLastMin,
     elapsedSinceLastLabel,
     gapFromLastLabel,
