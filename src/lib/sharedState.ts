@@ -94,6 +94,48 @@ async function fetchRow(slot: SharedSlot<unknown>): Promise<{ row: Row | null } 
   return { row: ((data ?? [])[0] as Row | undefined) ?? null };
 }
 
+/** Checks of the same table that start together share one read of the table (it holds a handful of rows). */
+const tableReads = new Map<string, Promise<Row[] | null>>();
+
+function readTableOnce(table: string): Promise<Row[] | null> {
+  const waiting = tableReads.get(table);
+  if (waiting) return waiting;
+  const read = (async (): Promise<Row[] | null> => {
+    // Let every check that starts in this turn join before the request leaves.
+    await Promise.resolve();
+    tableReads.delete(table);
+    if (!supabase) return null;
+    const { data, error } = (await supabase
+      .from(table)
+      .select('*')
+      .order('updated_at', { ascending: false })
+      .limit(cfg.tableReadLimit)) as { data: Row[] | null; error: { code?: string | null; message?: string } | null };
+    if (error) {
+      if (tableMissing(error)) unavailableTables.add(table);
+      return null;
+    }
+    const rows = data ?? [];
+    // More rows than expected: the answer may be cut short, so each slot asks for its own row.
+    return rows.length >= cfg.tableReadLimit ? null : rows;
+  })();
+  tableReads.set(table, read);
+  return read;
+}
+
+function rowMatchesSlot(row: Row, slot: SharedSlot<unknown>): boolean {
+  const rowProfile = row.profile_id === null || row.profile_id === undefined ? null : Number(row.profile_id);
+  if (rowProfile !== slot.profileId) return false;
+  return !slot.timerType || row.timer_type === slot.timerType;
+}
+
+/** The slot's newest row, read together with the other slots of its table when possible. */
+async function fetchRowShared(slot: SharedSlot<unknown>): Promise<{ row: Row | null } | null> {
+  const rows = await readTableOnce(slot.table);
+  if (unavailableTables.has(slot.table)) return null;
+  if (!rows) return fetchRow(slot);
+  return { row: rows.find((row) => rowMatchesSlot(row, slot)) ?? null };
+}
+
 /** One push at a time per slot: a change to one timer can start a check of every other timer, and two
  * pushes of the same slot at once could both find no row and insert it twice. */
 const pushing = new Map<string, Promise<void>>();
@@ -142,7 +184,7 @@ async function pushSlotNow(slot: SharedSlot<unknown>, knownRow?: Row | null): Pr
 
 async function reconcile(slot: SharedSlot<unknown>): Promise<void> {
   if (!supabase || !isOnline() || unavailableTables.has(slot.table)) return;
-  const found = await fetchRow(slot);
+  const found = await fetchRowShared(slot);
   if (!found || slots.get(slot.id) !== slot) return;
   const row = found.row;
   const local = slot.read();
