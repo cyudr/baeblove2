@@ -315,7 +315,7 @@ describe('new day leans on 24 hours ÷ feeds a day', () => {
 describe('a long learned gap after the first feed (Dec 21 2026)', () => {
   const d = '2026-12-21';
   const t = (h: string) => planTimeMs(d, h) as number;
-  it('keeps the gap; feeds that do not fit before midnight wait for tomorrow', () => {
+  it('adds a feed, a little closer together, when the milk left does not fit', () => {
     const rec = {
       recommendedTimestampMs: t('09:00'), recommendedTime: '09:00', recommendedDate: d,
       subsequentIntervalMin: 300, recommendedMl: 160, lastFeedDate: d, lastFeedTime: '04:30',
@@ -324,9 +324,10 @@ describe('a long learned gap after the first feed (Dec 21 2026)', () => {
       rec, todayYmd: d, totalMl: 160, targetMl: 968, recommendedFeedMl: 138, perFeedMaxMl: 184,
       loggedTimes: ['04:30'], edits: [], feedsPerDay: 6,
     });
-    // 300 min gap kept: three fit before midnight.
-    expect(plan.slots.map((s) => s.atMs)).toEqual(['09:00', '14:00', '19:00'].map(t));
-    expect(plan.slots.map((s) => s.feedNumber)).toEqual([2, 3, 4]);
+    // At 300 min two more feeds fit, 324 mL each: too big. One more fits 290 min apart (not
+    // closer than 75% of the gap), so 09:00 plus three more.
+    expect(plan.slots.map((s) => s.atMs)).toEqual(['09:00', '13:50', '18:40', '23:30'].map(t));
+    expect(plan.slots.map((s) => s.feedNumber)).toEqual([2, 3, 4, 5]);
   });
 
   it('a treat does not use up one of the day\'s feeds (owner, Dec 21 2026)', () => {
@@ -343,7 +344,7 @@ describe('a long learned gap after the first feed (Dec 21 2026)', () => {
     expect(plan.slots.map((s) => s.feedNumber)).toEqual([2, 3, 4, 5, 6]);
   });
 
-  it('keeps the even gap instead of squeezing seven feeds into the day (owner screenshot, Dec 21 2026)', () => {
+  it('never squeezes below 75% of the gap (owner screenshot, Dec 21 2026)', () => {
     const rec = {
       recommendedTimestampMs: t('11:28'), recommendedTime: '11:28', recommendedDate: d,
       subsequentIntervalMin: 205, recommendedMl: 160, lastFeedDate: d, lastFeedTime: '07:28',
@@ -353,8 +354,10 @@ describe('a long learned gap after the first feed (Dec 21 2026)', () => {
       loggedTimes: ['04:26', '07:28'], edits: [], feedsPerDay: 7,
     });
     const gaps = plan.slots.slice(1).map((s, i) => (s.atMs - plan.slots[i].atMs) / 60_000);
-    expect(gaps.every((g) => g === 205)).toBe(true);
-    expect(plan.slots.map((s) => s.atMs)).toEqual(['11:28', '14:53', '18:18', '21:43'].map(t));
+    // Three more at 205 min would be 192 mL each (max 158), so a fourth is added 180 min apart.
+    expect(gaps.every((g) => g === 180)).toBe(true);
+    expect(plan.slots.map((s) => s.atMs)).toEqual(['11:28', '14:28', '17:28', '20:28', '23:28'].map(t));
+    expect(plan.slots.slice(1).every((s) => s.volumeMl <= 158)).toBe(true);
   });
 
   it('a feed moved earlier by hand makes room for one more before midnight (owner screenshot, Dec 21 2026)', () => {
@@ -369,5 +372,20 @@ describe('a long learned gap after the first feed (Dec 21 2026)', () => {
     expect(plan.slots.map((s) => s.atMs)).toEqual(['09:30', '12:34', '15:38', '18:42', '21:46'].map(t));
     // 738 − 120 = 618 mL shared over four feeds, not three capped at 184.
     expect(plan.slots.slice(1).every((s) => s.volumeMl < 184)).toBe(true);
+  });
+
+  it('a planned 09:30 feed, then even feeds that carry the rest of the milk (owner screenshot 2, Dec 21 2026)', () => {
+    const rec = {
+      recommendedTimestampMs: t('11:44'), recommendedTime: '11:44', recommendedDate: d,
+      subsequentIntervalMin: 225, recommendedMl: 160, lastFeedDate: d, lastFeedTime: '07:28',
+    } as unknown as NextFeedRecommendation;
+    const plan = planTodayFeeds({
+      rec, todayYmd: d, totalMl: 230, targetMl: 968, recommendedFeedMl: 161, perFeedMaxMl: 184,
+      loggedTimes: ['04:26', '07:28'], edits: [{ time: '09:30', ml: 120, seq: 3 }], feedsPerDay: 6,
+    });
+    // 618 mL left after the 09:30 feed: three feeds at 225 min would be 206 mL each (max 184),
+    // so four feeds 210 min apart, about 155 mL each, the last one at 23:30.
+    expect(plan.slots.map((s) => s.atMs)).toEqual(['09:30', '13:00', '16:30', '20:00', '23:30'].map(t));
+    expect(plan.slots.slice(1).map((s) => s.volumeMl)).toEqual([155, 155, 155, 155]);
   });
 });

@@ -2384,9 +2384,12 @@ export function computeNextFeedRecommendation(
   };
   // How this time of day compares with the baby's usual gap (1 = same; above 1 = longer, as at night).
   let dayShapeRatio = 1;
+  // The baby's gap over the whole day (no time-of-day shape); the feeds after the next one use it.
+  let overallRhythmMin: number | null = null;
 
   if (activePool.length > 0) {
     const overallMedian = weightedMedian(activePool);
+    overallRhythmMin = overallMedian;
 
     const lastHour = latestSessionDate.getHours() + latestSessionDate.getMinutes() / 60;
     const sameWindow = activePool.filter(
@@ -2395,7 +2398,11 @@ export function computeNextFeedRecommendation(
 
     if (sameWindow.length >= predCfg.minTimeOfDaySamples) {
       const todMedian = weightedMedian(sameWindow);
-      if (predCfg.keepDayShape && overallMedian > 0) dayShapeRatio = Math.min(2.5, Math.max(0.4, todMedian / overallMedian));
+      if (predCfg.keepDayShape && overallMedian > 0) {
+        // Softened (dayShapeStrength) so 24 hours ÷ feeds a day keeps most of its weight.
+        const shape = 1 + (todMedian / overallMedian - 1) * predCfg.dayShapeStrength;
+        dayShapeRatio = Math.min(2.5, Math.max(0.4, shape));
+      }
       rawRhythmMin =
         todMedian * predCfg.timeOfDayMedianWeight +
         overallMedian * (1 - predCfg.timeOfDayMedianWeight);
@@ -2523,11 +2530,21 @@ export function computeNextFeedRecommendation(
     minSafeInterval,
     Math.min(maxGapMin, Math.round((baselineIntervalMin + combinedRawAdj) / 5) * 5)
   );
+  // The feeds after the next one happen at other times of day, so they use the whole-day gap:
+  // the baby's overall rhythm blended with plain 24 hours ÷ feeds a day. The time-of-day shape of
+  // the last feed (for example a long early-morning stretch) only belongs to the next feed; using
+  // it for every later feed planned the whole day too far apart (owner, Dec 21 2026).
+  const dayBaselineMin = Math.max(
+    MIN_INTERVAL_MIN,
+    Math.round(
+      (overallRhythmMin !== null ? rhythmWeight * overallRhythmMin + (1 - rhythmWeight) * rawCadenceMin : rawCadenceMin) / 5
+    ) * 5
+  );
   const subsequentIntervalMin = Math.max(
-    minSafeInterval,
+    Math.min(dayBaselineMin, minSafeInterval),
     Math.min(
       maxGapMin,
-      Math.round((baselineIntervalMin + Math.max(-45, Math.min(25, rawDailyGapAdjMin))) / 5) * 5
+      Math.round((dayBaselineMin + Math.max(-45, Math.min(25, rawDailyGapAdjMin))) / 5) * 5
     )
   );
   const gapAdjustmentMin = adjustedIntervalMin - baselineIntervalMin;
