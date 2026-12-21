@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RoutineRecord } from '../src/types';
+import { buildFeedSizeNote, parseFeedSizeNote, sanitizeFeedSizeLimits } from '../src/utils/feedSizeLimits';
 import { blendFeedAmount, computeNextFeedRecommendation, computeOutputSignal, interpretRoutineTable } from '../src/utils/careInterpreter';
 
 let nextId = 1;
@@ -456,5 +457,34 @@ describe('later feeds use the whole-day gap (owner, Dec 21 2026)', () => {
     expect(r.intervalMin).toBeGreaterThan(r.subsequentIntervalMin);
     // 0.35 × 180 (whole-day middle gap) + 0.65 × 240 = 219 → 220.
     expect(r.subsequentIntervalMin).toBe(220);
+  });
+});
+
+describe('min and max feed size from the formula settings (owner, Dec 21 2026)', () => {
+  const base = { minMlPerKg: 150, maxMlPerKg: 200, feedsPerDay: 6, targetRangePct: 50 };
+  it('clamps the per-feed range as an additional clamp', () => {
+    // 5.53 kg: 830–1106 mL a day, 138–184 mL a feed.
+    const plain = interpretRoutineTable([], 5.53, base);
+    expect([plain.perFeedMinMl, plain.perFeedMaxMl]).toEqual([138, 184]);
+    const limited = interpretRoutineTable([], 5.53, { ...base, minFeedMl: 150, maxFeedMl: 170 });
+    expect([limited.perFeedMinMl, limited.perFeedMaxMl]).toEqual([150, 170]);
+    // Limits wider than the range change nothing.
+    const wide = interpretRoutineTable([], 5.53, { ...base, minFeedMl: 100, maxFeedMl: 250 });
+    expect([wide.perFeedMinMl, wide.perFeedMaxMl]).toEqual([138, 184]);
+  });
+
+  it('a limit outside the worked-out range wins', () => {
+    const low = interpretRoutineTable([], 5.53, { ...base, maxFeedMl: 120 });
+    expect([low.perFeedMinMl, low.perFeedMaxMl]).toEqual([120, 120]);
+    const high = interpretRoutineTable([], 5.53, { ...base, minFeedMl: 200 });
+    expect([high.perFeedMinMl, high.perFeedMaxMl]).toEqual([200, 200]);
+  });
+
+  it('round-trips through the database note', () => {
+    expect(parseFeedSizeNote(buildFeedSizeNote({ minFeedMl: 90, maxFeedMl: 170 }))).toEqual({ minFeedMl: 90, maxFeedMl: 170 });
+    expect(buildFeedSizeNote({ minFeedMl: null, maxFeedMl: null })).toBeNull();
+    expect(parseFeedSizeNote('shake well')).toEqual({ minFeedMl: null, maxFeedMl: null });
+    // A maximum below the minimum is ignored.
+    expect(sanitizeFeedSizeLimits({ minFeedMl: 150, maxFeedMl: 100 })).toEqual({ minFeedMl: 150, maxFeedMl: null });
   });
 });

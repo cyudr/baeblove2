@@ -60,6 +60,7 @@ import {
   type ProjectedFeedSegment,
 } from '../../utils/milkPlan';
 import { ChartTipFrame } from './ChartTip';
+import { clampPerFeedRange } from '../../utils/feedSizeLimits';
 import { useRhythmEdit, type RhythmEditTarget } from './RhythmEdit';
 import { DATA_KINDS } from '../../lib/dataKinds';
 import { loggedByText } from '../../utils/caregiver';
@@ -3554,10 +3555,19 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
       targetMaxMl,
       recommendedFeedMl: Math.round(estimatedTargetMl / safeFeeds),
       targetFeedMl: Math.round(estimatedTargetMl / safeFeeds),
-      perFeedMinMl: Math.round(targetMinMl / safeFeeds),
-      perFeedMaxMl: Math.round(targetMaxMl / safeFeeds),
+      // The user's minimum and maximum feed size clamp the range on other days too.
+      perFeedMinMl: clampPerFeedRange(Math.round(targetMinMl / safeFeeds), Math.round(targetMaxMl / safeFeeds), {
+        minFeedMl: routineInsights.minFeedSettingMl,
+        maxFeedMl: routineInsights.maxFeedSettingMl,
+      }).minMl,
+      perFeedMaxMl: clampPerFeedRange(Math.round(targetMinMl / safeFeeds), Math.round(targetMaxMl / safeFeeds), {
+        minFeedMl: routineInsights.minFeedSettingMl,
+        maxFeedMl: routineInsights.maxFeedSettingMl,
+      }).maxMl,
     };
   }, [
+    routineInsights.minFeedSettingMl,
+    routineInsights.maxFeedSettingMl,
     activeMilkDate,
     focusDate,
     birthDate,
@@ -3599,6 +3609,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
             targetMl,
             recommendedFeedMl: milkTargets.recommendedFeedMl,
             perFeedMaxMl: milkTargets.perFeedMaxMl,
+            minFeedMl: routineInsights.minFeedSettingMl,
             loggedTimes: [
               ...(milkBucket.feedEntries ?? []).map((e) => e.time),
               ...(milkBucket.breastfeedEntries ?? []).map((e) => e.time),
@@ -3607,7 +3618,7 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
             feedsPerDay,
           })
         : null,
-    [showProjectedForMilkDay, resolvedNextFeed, activeMilkDate, totalMl, targetMl, milkTargets.recommendedFeedMl, milkTargets.perFeedMaxMl, milkBucket.feedEntries, milkBucket.breastfeedEntries, planEdits, feedsPerDay]
+    [showProjectedForMilkDay, resolvedNextFeed, activeMilkDate, totalMl, targetMl, milkTargets.recommendedFeedMl, milkTargets.perFeedMaxMl, routineInsights.minFeedSettingMl, milkBucket.feedEntries, milkBucket.breastfeedEntries, planEdits, feedsPerDay]
   );
   const earliestPlanMs = todayPlan?.earliestPlanMs ?? null;
   // Today's per-feed target follows the day's feeds (logged, treats left out, plus planned), so

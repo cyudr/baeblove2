@@ -69,6 +69,7 @@ import { FeedPartSwitch } from '../common/FeedPartSwitch';
 import { RoutineSummaryAndChartsGrid, type PlannedFeedPick } from '../charts/RoutineTrendCharts';
 import { PlannedFeedModal } from '../charts/MilkBarEditModals';
 import { useMilkPlanEdits } from '../../lib/milkPlanEdits';
+import { sanitizeFeedSizeLimits } from '../../utils/feedSizeLimits';
 import { applyPlanToNextFeed, nextDayYmd, planForNextFeed } from '../../utils/milkPlan';
 import type { RoutineRecord } from '../../types';
 import {
@@ -249,6 +250,13 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const [targetPctInput, setTargetPctInput] = useState<string>(
     String(activeMilkFormulaConfig.targetRangePct)
   );
+  // Minimum and maximum feed size (mL); empty = not set.
+  const [minFeedInput, setMinFeedInput] = useState<string>(
+    activeMilkFormulaConfig.minFeedMl ? String(activeMilkFormulaConfig.minFeedMl) : ''
+  );
+  const [maxFeedInput, setMaxFeedInput] = useState<string>(
+    activeMilkFormulaConfig.maxFeedMl ? String(activeMilkFormulaConfig.maxFeedMl) : ''
+  );
   const [isSavingFormula, setIsSavingFormula] = useState(false);
   const [formulaFeedback, setFormulaFeedback] = useState<{
     type: 'success' | 'warning' | 'error';
@@ -261,11 +269,15 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setMaxRateInput(String(activeMilkFormulaConfig.maxMlPerKg));
     setFeedsPerDayInput(String(activeMilkFormulaConfig.feedsPerDay));
     setTargetPctInput(String(activeMilkFormulaConfig.targetRangePct));
+    setMinFeedInput(activeMilkFormulaConfig.minFeedMl ? String(activeMilkFormulaConfig.minFeedMl) : '');
+    setMaxFeedInput(activeMilkFormulaConfig.maxFeedMl ? String(activeMilkFormulaConfig.maxFeedMl) : '');
   }, [
     activeMilkFormulaConfig.minMlPerKg,
     activeMilkFormulaConfig.maxMlPerKg,
     activeMilkFormulaConfig.feedsPerDay,
     activeMilkFormulaConfig.targetRangePct,
+    activeMilkFormulaConfig.minFeedMl,
+    activeMilkFormulaConfig.maxFeedMl,
   ]);
 
   useEffect(() => {
@@ -484,8 +496,14 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       ? Math.min(100, Math.max(0, parsedZ))
       : DEFAULT_MILK_FORMULA.targetRangePct;
 
-    return { minMlPerKg, maxMlPerKg, feedsPerDay, targetRangePct };
-  }, [minRateInput, maxRateInput, feedsPerDayInput, targetPctInput]);
+    return {
+      minMlPerKg,
+      maxMlPerKg,
+      feedsPerDay,
+      targetRangePct,
+      ...sanitizeFeedSizeLimits({ minFeedMl: minFeedInput, maxFeedMl: maxFeedInput }),
+    };
+  }, [minRateInput, maxRateInput, feedsPerDayInput, targetPctInput, minFeedInput, maxFeedInput]);
 
   const lowFormulaRate = Math.min(milkFormulaConfig.minMlPerKg, milkFormulaConfig.maxMlPerKg);
   const highFormulaRate = Math.max(milkFormulaConfig.minMlPerKg, milkFormulaConfig.maxMlPerKg);
@@ -494,13 +512,17 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     minRateInput !== String(DEFAULT_MILK_FORMULA.minMlPerKg) ||
     maxRateInput !== String(DEFAULT_MILK_FORMULA.maxMlPerKg) ||
     feedsPerDayInput !== String(DEFAULT_MILK_FORMULA.feedsPerDay) ||
-    targetPctInput !== String(DEFAULT_MILK_FORMULA.targetRangePct);
+    targetPctInput !== String(DEFAULT_MILK_FORMULA.targetRangePct) ||
+    milkFormulaConfig.minFeedMl !== null ||
+    milkFormulaConfig.maxFeedMl !== null;
 
   const hasUnsavedFormulaChanges =
     milkFormulaConfig.minMlPerKg !== activeMilkFormulaConfig.minMlPerKg ||
     milkFormulaConfig.maxMlPerKg !== activeMilkFormulaConfig.maxMlPerKg ||
     milkFormulaConfig.feedsPerDay !== activeMilkFormulaConfig.feedsPerDay ||
-    milkFormulaConfig.targetRangePct !== activeMilkFormulaConfig.targetRangePct;
+    milkFormulaConfig.targetRangePct !== activeMilkFormulaConfig.targetRangePct ||
+    milkFormulaConfig.minFeedMl !== (activeMilkFormulaConfig.minFeedMl ?? null) ||
+    milkFormulaConfig.maxFeedMl !== (activeMilkFormulaConfig.maxFeedMl ?? null);
 
   const handleSaveMilkFormula = async () => {
     setIsSavingFormula(true);
@@ -538,6 +560,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       setMaxRateInput(String(DEFAULT_MILK_FORMULA.maxMlPerKg));
       setFeedsPerDayInput(String(DEFAULT_MILK_FORMULA.feedsPerDay));
       setTargetPctInput(String(DEFAULT_MILK_FORMULA.targetRangePct));
+      setMinFeedInput('');
+      setMaxFeedInput('');
       if (res.error) {
         setFormulaFeedback({ type: 'error', message: res.error });
       } else {
@@ -620,6 +644,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       targetMl: routineInsights.estimatedTargetMl,
       recommendedFeedMl: routineInsights.recommendedFeedMl,
       perFeedMaxMl: routineInsights.perFeedMaxMl,
+      minFeedMl: routineInsights.minFeedSettingMl,
       loggedTimes: [...bucket.feedEntries.map((e) => e.time), ...bucket.breastfeedEntries.map((e) => e.time)],
       edits: milkPlanEdits[todayYmd] ?? [],
       nextDayEdits: milkPlanEdits[nextDayYmd(todayYmd)] ?? [],
@@ -2408,6 +2433,51 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                     onChange={(e) => setTargetPctInput(e.target.value)}
                     className="w-full mt-2 accent-emerald-600 cursor-pointer h-1.5"
                   />
+                </div>
+
+                {/* Minimum and maximum feed size: an additional clamp on every suggested and
+                    planned feed (owner, Dec 21 2026). Empty = not set. */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label htmlFor="formula-min-feed" className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
+                      Min feed size <span className="font-mono text-stone-400">(mL)</span>
+                    </label>
+                    <span className="text-[0.625rem] font-mono text-stone-400">optional</span>
+                  </div>
+                  <input
+                    id="formula-min-feed"
+                    type="number" inputMode="decimal"
+                    min="0"
+                    step="5"
+                    placeholder="Not set"
+                    value={minFeedInput}
+                    onChange={(e) => setMinFeedInput(e.target.value)}
+                    className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label htmlFor="formula-max-feed" className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
+                      Max feed size <span className="font-mono text-stone-400">(mL)</span>
+                    </label>
+                    <span className="text-[0.625rem] font-mono text-stone-400">optional</span>
+                  </div>
+                  <input
+                    id="formula-max-feed"
+                    type="number" inputMode="decimal"
+                    min="0"
+                    step="5"
+                    placeholder="Not set"
+                    value={maxFeedInput}
+                    onChange={(e) => setMaxFeedInput(e.target.value)}
+                    className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500"
+                  />
+                  {minFeedInput.trim() !== '' && maxFeedInput.trim() !== '' && parseFloat(maxFeedInput) < parseFloat(minFeedInput) && (
+                    <p className="mt-1 text-[0.6875rem] text-amber-700 dark:text-amber-400">
+                      The maximum is below the minimum, so it is ignored.
+                    </p>
+                  )}
                 </div>
               </div>
 

@@ -49,6 +49,13 @@ export interface MilkFormulaConfig {
   feedsPerDay: number;
   /** Target position within [minMlPerKg, maxMlPerKg] as a percentage (0–100). */
   targetRangePct: number;
+  /**
+   * Smallest and largest feed (mL) the user allows: an additional clamp on the per-feed range,
+   * the suggested next feed and the planned feeds (owner, Dec 21 2026). Null or missing = not set.
+   * See src/utils/feedSizeLimits.ts for where they are stored.
+   */
+  minFeedMl?: number | null;
+  maxFeedMl?: number | null;
 }
 
 export interface ScoopPrepRow {
@@ -706,6 +713,11 @@ export const APP_CONFIG = {
       replaceWithinMin: 90,
       /** A projected feed is never planned below this share of the usual feed (no tiny leftovers). */
       minShareRatio: 0.5,
+      /**
+       * Today's shared planned feeds are rounded to this step (mL); the last one takes what is
+       * left, so sizes can differ slightly but add up (owner, Dec 21 2026).
+       */
+      shareStepMl: 5,
       /**
        * When the milk left today does not fit in the feeds planned at the suggested gap (each
        * would be above the per-feed maximum), feeds are added and spread evenly, so feeds don't

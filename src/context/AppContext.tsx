@@ -100,6 +100,7 @@ import {
   upsertAppConfigAlarmSettingsRecord,
   upsertAppConfigGrowthFormulaRecord,
 } from '../lib/careTablesStorage';
+import { buildFeedSizeNote, parseFeedSizeNote } from '../utils/feedSizeLimits';
 import { doesRecordMatchProfile } from '../utils/careInterpreter';
 import {
   DEFAULT_GROWTH_FORMULA_CONFIG,
@@ -1883,6 +1884,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           latestFormulaConfigRow.targetRangePct !== null
             ? Math.min(100, Math.max(0, latestFormulaConfigRow.targetRangePct))
             : APP_CONFIG.feeding.defaultMilkFormula.targetRangePct,
+        // Minimum and maximum feed size: JSON in the row's prepNote (src/utils/feedSizeLimits.ts).
+        ...parseFeedSizeNote(latestFormulaConfigRow.prepNote),
       }
     : APP_CONFIG.feeding.defaultMilkFormula;
 
@@ -3701,7 +3704,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       scoops: null,
       powderG: null,
       resultantMl: null,
-      prepNote: null,
+      prepNote: buildFeedSizeNote(config),
       caloriesKcal: null,
     };
 
