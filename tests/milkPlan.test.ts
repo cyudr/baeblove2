@@ -194,12 +194,14 @@ describe('feeds per day from the milk formula settings', () => {
     expect(plan.slots[0]).toMatchObject({ atMs: atT('01:35'), volumeMl: 80 });
   });
 
-  it('after the first feed the rest of feeds per day are still planned (Dec 21 2026)', () => {
+  it('after the first feed, as many feeds as fit at the gap share what is left (Dec 21 2026)', () => {
     const plan = planTodayFeeds({
       rec, todayYmd: tomorrow, totalMl: 90, targetMl: 560, recommendedFeedMl: 90, perFeedMaxMl: 120,
       loggedTimes: ['00:10'], edits: [], feedsPerDay: 6,
     });
-    expect(plan.slots).toHaveLength(5);
+    // 01:35 then every 210 min to 22:35: 7 feeds, the other six share 390 mL (65 each).
+    expect(plan.slots).toHaveLength(7);
+    expect(plan.slots.slice(1).every((s) => s.volumeMl === 65)).toBe(true);
     expect(plan.slots[0]).toMatchObject({ atMs: atT('01:35'), volumeMl: 80, feedNumber: 2 });
   });
 });
@@ -353,5 +355,19 @@ describe('a long learned gap after the first feed (Dec 21 2026)', () => {
     const gaps = plan.slots.slice(1).map((s, i) => (s.atMs - plan.slots[i].atMs) / 60_000);
     expect(gaps.every((g) => g === 205)).toBe(true);
     expect(plan.slots.map((s) => s.atMs)).toEqual(['11:28', '14:53', '18:18', '21:43'].map(t));
+  });
+
+  it('a feed moved earlier by hand makes room for one more before midnight (owner screenshot, Dec 21 2026)', () => {
+    const rec = {
+      recommendedTimestampMs: t('10:30'), recommendedTime: '10:30', recommendedDate: d,
+      subsequentIntervalMin: 184, recommendedMl: 160, lastFeedDate: d, lastFeedTime: '07:28',
+    } as unknown as NextFeedRecommendation;
+    const plan = planTodayFeeds({
+      rec, todayYmd: d, totalMl: 230, targetMl: 968, recommendedFeedMl: 161, perFeedMaxMl: 184,
+      loggedTimes: ['04:26', '07:28'], edits: [{ time: '09:30', ml: 120, seq: 3 }], feedsPerDay: 6,
+    });
+    expect(plan.slots.map((s) => s.atMs)).toEqual(['09:30', '12:34', '15:38', '18:42', '21:46'].map(t));
+    // 738 − 120 = 618 mL shared over four feeds, not three capped at 184.
+    expect(plan.slots.slice(1).every((s) => s.volumeMl < 184)).toBe(true);
   });
 });
