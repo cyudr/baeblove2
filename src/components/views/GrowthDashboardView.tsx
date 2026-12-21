@@ -563,6 +563,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
             targetMl: routineInsights.estimatedTargetMl,
             recommendedFeedMl: routineInsights.recommendedFeedMl,
             perFeedMaxMl: routineInsights.perFeedMaxMl,
+            minFeedMl: routineInsights.minFeedSettingMl,
             loggedTimes: [
               ...routineInsights.todayBucket.feedEntries.map((e) => e.time),
               ...routineInsights.todayBucket.breastfeedEntries.map((e) => e.time),

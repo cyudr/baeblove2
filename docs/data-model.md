@@ -122,7 +122,7 @@ Writes fall back to legacy column spellings `volumeMI`, `leftVolumeMI`, `rightVo
 
 | `remark` value | Columns used | Datapoints |
 | :--- | :--- | :--- |
-| `milk_formula_config` | `"minMlPerKg"` smallint, `"maxMlPerKg"` smallint, `"feedsPerDay"` real, `"targetRangePct"` smallint | Daily milk target formula (Routine → Intake vs target). |
+| `milk_formula_config` | `"minMlPerKg"` smallint, `"maxMlPerKg"` smallint, `"feedsPerDay"` real, `"targetRangePct"` smallint, `"prepNote"` text holding JSON `{"minFeedMl": n, "maxFeedMl": n}` (either key optional; null when neither is set) | Daily milk target formula (Routine → Intake vs target). The min and max feed size (Dec 21 2026) are an additional clamp on the per-feed range, the suggested next feed and the planned feeds; read and written by `src/utils/feedSizeLimits.ts`, no schema change. |
 | `scoop_prep_row` (many rows) | `"waterMl"` smallint, `scoops` smallint, `"powderG"` real, `"resultantMl"` real, `"caloriesKcal"` real, `"prepNote"` text | Milk prep reference table rows. |
 | `growth_formula_config` | `"growthSmooth"` varchar, `"growthDays"` smallint, `"velocityDays"` smallint | Growth smoothing method/window and velocity window. |
 | `alarm_settings` | `default_alarm_sound` varchar, `default_alarm_volume` smallint, `default_snooze_minutes` smallint, `quiet_hours_enabled` boolean, `quiet_hours_start`/`quiet_hours_end` time, `quiet_hours_mode` varchar, `auto_cleanup_enabled` boolean, `auto_cleanup_hours` smallint | Reminder defaults, quiet hours, auto-cleanup. |

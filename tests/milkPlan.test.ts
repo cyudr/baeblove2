@@ -386,6 +386,28 @@ describe('a long learned gap after the first feed (Dec 21 2026)', () => {
     // 618 mL left after the 09:30 feed: three feeds at 225 min would be 206 mL each (max 184),
     // so four feeds 210 min apart, about 155 mL each, the last one at 23:30.
     expect(plan.slots.map((s) => s.atMs)).toEqual(['09:30', '13:00', '16:30', '20:00', '23:30'].map(t));
-    expect(plan.slots.slice(1).map((s) => s.volumeMl)).toEqual([155, 155, 155, 155]);
+    // Rounded to 5 mL, the last feed takes what is left: 120 + 465 + 153 = 738.
+    expect(plan.slots.slice(1).map((s) => s.volumeMl)).toEqual([155, 155, 155, 153]);
+  });
+
+  it('moving that planned feed from 09:30 to 10:00 keeps every feed (owner, Dec 21 2026)', () => {
+    const rec = {
+      recommendedTimestampMs: t('11:44'), recommendedTime: '11:44', recommendedDate: d,
+      subsequentIntervalMin: 225, recommendedMl: 160, lastFeedDate: d, lastFeedTime: '07:28',
+    } as unknown as NextFeedRecommendation;
+    const args = {
+      rec, todayYmd: d, totalMl: 230, targetMl: 968, recommendedFeedMl: 161, perFeedMaxMl: 184,
+      loggedTimes: ['04:26', '07:28'], feedsPerDay: 6,
+    };
+    for (const time of ['09:30', '10:00', '10:30', '11:00', '12:00']) {
+      const plan = planTodayFeeds({ ...args, edits: [{ time, ml: 120, seq: 3 }] });
+      const planned = plan.slots.reduce((sum, s) => sum + s.volumeMl, 0);
+      // The whole 738 mL left is planned (within rounding), no feed above the maximum.
+      expect(planned).toBe(738);
+      expect(plan.slots.every((s) => s.volumeMl <= 184)).toBe(true);
+      expect(plan.slots[0].atMs).toBe(t(time));
+    }
+    const ten = planTodayFeeds({ ...args, edits: [{ time: '10:00', ml: 120, seq: 3 }] });
+    expect(ten.slots.map((s) => s.atMs)).toEqual(['10:00', '13:22', '16:44', '20:06', '23:28'].map(t));
   });
 });

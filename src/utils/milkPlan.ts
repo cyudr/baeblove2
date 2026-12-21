@@ -261,6 +261,10 @@ export function planDayBySequence(args: {
   typicalMl: number | null;
   /** Usual feed (mL): no suggested feed is planned below minShareRatio of it. */
   minShareMl?: number | null;
+  /** The user's minimum feed size (mL): a hard floor for a suggested feed's share. */
+  minFeedMl?: number | null;
+  /** Round the shared feeds to this step (mL); the last one takes the remainder. */
+  evenStepMl?: number;
   fixedCount: boolean;
   stepMs: number;
   edits: MilkPlanEdit[];
@@ -325,20 +329,36 @@ export function planDayBySequence(args: {
       need = leftMl > 0 ? Math.max(1, Math.ceil(leftMl / args.typicalMl - (absorb - 1))) : 0;
     } else if (leftMl <= 0) need = 0;
     const base = args.minShareMl && args.minShareMl > 0 ? args.minShareMl : args.typicalMl ?? 0;
-    const minShare = base * minShareRatio;
+    const minShare = Math.max(base * minShareRatio, args.minFeedMl && args.minFeedMl > 0 ? args.minFeedMl : 0);
     if (need > 0 && minShare > 0 && leftMl / need < minShare) need = Math.floor(leftMl / minShare);
     count = Math.min(count, need);
   }
+  const maxMl = args.maxPerFeedMl && args.maxPerFeedMl > 0 ? args.maxPerFeedMl : null;
   let share = count > 0 ? leftMl / count : 0;
-  if (args.maxPerFeedMl && args.maxPerFeedMl > 0) share = Math.min(share, args.maxPerFeedMl);
+  const capped = maxMl !== null && share > maxMl;
+  if (maxMl !== null) share = Math.min(share, maxMl);
   share = Math.round(share / roundTo) * roundTo;
   if (share <= 0) count = 0;
   const keepOthers = new Set(others.slice(0, count));
+  // Easy amounts: with evenStepMl the shared feeds are rounded to that step and the last one takes
+  // what is left, so sizes may differ slightly but still add up (owner, Dec 21 2026).
+  const step = args.evenStepMl && args.evenStepMl > 0 ? args.evenStepMl : 0;
+  const lastOther = count > 1 && step > 0 && !capped ? others[count - 1] : undefined;
+  let lastMl = share;
+  if (lastOther) {
+    share = Math.round(leftMl / count / step) * step;
+    lastMl = Math.round(leftMl - share * (count - 1));
+    if (maxMl !== null && (lastMl > maxMl || share > maxMl)) {
+      // Rounding up would pass the maximum: round down and let the last feed take the rest, up to the maximum.
+      share = Math.floor(leftMl / count / step) * step;
+      lastMl = Math.min(Math.round(maxMl), Math.round(leftMl - share * (count - 1)));
+    }
+  }
   return kept
     .filter((k) => k.edited || k === first || keepOthers.has(k))
     .map((k) => ({
       atMs: k.atMs,
-      volumeMl: k.edited || k === first ? k.ml : share,
+      volumeMl: k.edited || k === first ? k.ml : k === lastOther ? lastMl : share,
       edited: k.edited,
       ...(k.num !== undefined ? { feedNumber: k.num } : {}),
     }));
@@ -363,6 +383,8 @@ function planTodayFeedsUnnumbered(args: {
   targetMl: number | null;
   recommendedFeedMl: number | null;
   perFeedMaxMl: number | null;
+  /** The user's minimum feed size (mL): no suggested feed is planned below it. */
+  minFeedMl?: number | null;
   /** HH:MM of the feeds logged today (milk and breastfeeds). */
   loggedTimes: string[];
   /** Today's changes by hand. */
@@ -474,6 +496,8 @@ function planTodayFeedsUnnumbered(args: {
     // many as the amount left needs.
     typicalMl: perDay > 0 ? null : args.recommendedFeedMl,
     minShareMl: args.recommendedFeedMl,
+    minFeedMl: args.minFeedMl,
+    evenStepMl: APP_CONFIG.feeding.milkPlanEdits.shareStepMl,
     fixedCount: fromSetting,
     stepMs: FEED_SESSION_MERGE_GAP_MIN * 60_000,
     edits: activeEdits,

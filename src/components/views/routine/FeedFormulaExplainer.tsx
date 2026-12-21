@@ -98,7 +98,7 @@ export const FeedFormulaExplainer: React.FC<{
             <>L(x) = min(C, x)</>,
             <>Min = L(W × r{sub('min')}), Max = L(W × r{sub('max')})</>,
             <>Target = L(W × [r{sub('min')} + p × (r{sub('max')} − r{sub('min')})])</>,
-            <>Per feed range = Min ÷ N … Max ÷ N</>,
+            <>Per feed range = max(Min ÷ N, min feed size) … min(Max ÷ N, max feed size)</>,
           ]}
         />
         <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
@@ -124,9 +124,17 @@ export const FeedFormulaExplainer: React.FC<{
         <Row label="Daily range" value={insights.targetMinMl !== null && insights.targetMaxMl !== null ? `${insights.targetMinMl}–${insights.targetMaxMl} mL` : '—'} />
         <Row label="Daily target" value={mlText(insights.estimatedTargetMl)} />
         <Row label="Feeds a day (your setting, always used as set)" value={insights.feedsPerDay} />
+        <Row
+          label="Min and max feed size (your setting, an extra clamp)"
+          value={
+            insights.minFeedSettingMl === null && insights.maxFeedSettingMl === null
+              ? 'Not set'
+              : `${insights.minFeedSettingMl !== null ? `${insights.minFeedSettingMl} mL` : 'no min'} – ${insights.maxFeedSettingMl !== null ? `${insights.maxFeedSettingMl} mL` : 'no max'}`
+          }
+        />
         <Row label="Per-feed target (daily target ÷ feeds a day; today ÷ the day's feeds)" value={mlText(insights.targetFeedMl)} />
         <Row
-          label="Per feed range (daily range ÷ feeds a day)"
+          label="Per feed range (daily range ÷ feeds a day, inside your min and max feed size)"
           value={
             insights.perFeedMinMl !== null && insights.perFeedMaxMl !== null
               ? `${insights.perFeedMinMl}–${insights.perFeedMaxMl} mL`
@@ -372,12 +380,19 @@ export const FeedFormulaExplainer: React.FC<{
             {pct(f.milkPlanEdits.minShareRatio)} of the usual feed: when little is left, fewer feeds are
             planned, so there is never a tiny leftover feed.
           </li>
-          <li>Each feed is at most the top of the per feed range.</li>
+          <li>
+            Each feed is at most the top of the per feed range, and no suggested feed is planned below your
+            min feed size when you set one.
+          </li>
           <li>
             Before the day's first feed is logged, the day plans exactly your feeds a day ({N}), from the next
             feed on, {pct(f.milkForecast.newDayCadenceWeight)} at 24 hours ÷ feeds a day apart and{' '}
             {pct(1 - f.milkForecast.newDayCadenceWeight)} at your baby's own gap (closer if they would not fit
             before midnight). Once the first feed is logged, it adjusts as above.
+          </li>
+          <li>
+            The shared feeds are rounded to {f.milkPlanEdits.shareStepMl} mL and the last one takes what is left,
+            so sizes can differ slightly but still add up.
           </li>
           <li>When the target is already reached, the next feed still shows on its own.</li>
         </ul>

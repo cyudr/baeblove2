@@ -7,6 +7,7 @@ import {
   type WeeklySpanOption,
 } from '../appConfig';
 import { formatRecentDate } from './formatDate';
+import { clampPerFeedRange, sanitizeFeedSizeLimits } from './feedSizeLimits';
 import { calculatePercentile, UnitConverter, getActiveGrowthStandard } from '../data/growthStandards';
 import { getAllProfileNumericIds } from '../lib/entriesStorage';
 import {
@@ -670,6 +671,9 @@ export interface RoutineInterpretation {
   targetMaxMl: number | null;
   perFeedMinMl: number | null;
   perFeedMaxMl: number | null;
+  /** The user's minimum and maximum feed size (mL) from the milk formula settings; null = not set. */
+  minFeedSettingMl: number | null;
+  maxFeedSettingMl: number | null;
   /** Suggested mL per feed: the baby's own recent median kept inside the per-feed range, else the target share. */
   recommendedFeedMl: number | null;
   recommendedFeedSource: 'own' | 'target' | null;
@@ -1810,8 +1814,15 @@ export function interpretRoutineTable(
   const targetMaxMl = dailyRange ? dailyRange.maxMl : null;
   const estimatedTargetMl = dailyRange ? dailyRange.targetMl : null;
 
-  const perFeedMinMl = targetMinMl !== null ? Math.round(targetMinMl / feedsPerDay) : null;
-  const perFeedMaxMl = targetMaxMl !== null ? Math.round(targetMaxMl / feedsPerDay) : null;
+  // The user's minimum and maximum feed size are an additional clamp on the range (owner, Dec 21 2026).
+  const feedSizeLimits = sanitizeFeedSizeLimits(formulaConfig);
+  const perFeedRange = clampPerFeedRange(
+    targetMinMl !== null ? Math.round(targetMinMl / feedsPerDay) : null,
+    targetMaxMl !== null ? Math.round(targetMaxMl / feedsPerDay) : null,
+    feedSizeLimits
+  );
+  const perFeedMinMl = perFeedRange.minMl;
+  const perFeedMaxMl = perFeedRange.maxMl;
   const targetFeedMl =
     estimatedTargetMl !== null ? Math.round(estimatedTargetMl / feedsPerDay) : null;
   // What the baby actually drinks: median of recent bottle-only feeds (today left out),
@@ -1940,6 +1951,8 @@ export function interpretRoutineTable(
     targetMaxMl,
     perFeedMinMl,
     perFeedMaxMl,
+    minFeedSettingMl: feedSizeLimits.minFeedMl,
+    maxFeedSettingMl: feedSizeLimits.maxFeedMl,
     recommendedFeedMl,
     recommendedFeedSource,
     targetFeedMl,
