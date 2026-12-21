@@ -651,6 +651,11 @@ export const APP_CONFIG = {
        */
       keepDayShape: true,
       /**
+       * How much of that shape is applied to 24 hours ÷ feeds a day (1 = all of it, 0 = none), so
+       * the even gap keeps most of its weight (owner, Dec 21 2026).
+       */
+      dayShapeStrength: 0.5,
+      /**
        * Blend weight for observed rhythm vs configured `feedsPerDay` cadence (>= 3 samples). The even
        * gap from feeds a day weighs more than the learned rhythm (owner, Dec 21 2026).
        */
@@ -701,6 +706,17 @@ export const APP_CONFIG = {
       replaceWithinMin: 90,
       /** A projected feed is never planned below this share of the usual feed (no tiny leftovers). */
       minShareRatio: 0.5,
+      /**
+       * When the milk left today does not fit in the feeds planned at the suggested gap (each
+       * would be above the per-feed maximum), feeds are added and spread evenly, so feeds don't
+       * get so big (owner, Dec 21 2026).
+       */
+      fitMilk: {
+        /** Never closer together than this share of the suggested gap. */
+        minGapRatio: 0.75,
+        /** The last added feed is at least this long before midnight. */
+        lastFeedBeforeMidnightMin: 30,
+      },
     },
 
     /**

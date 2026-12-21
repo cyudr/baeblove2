@@ -311,7 +311,7 @@ export const FeedFormulaExplainer: React.FC<{
         <Eq
           lines={[
             <>R = {pred.timeOfDayMedianWeight} m{sub('now')} + {r1(1 - pred.timeOfDayMedianWeight)} m{sub('all')}</>,
-            <>k = clamp(m{sub('now')} ÷ m{sub('all')}, 0.4, 2.5)</>,
+            <>k = clamp(1 + {pred.dayShapeStrength} × (m{sub('now')} ÷ m{sub('all')} − 1), 0.4, 2.5)</>,
             <>g = {pred.rhythmWeightHighSamples} R + {r1(1 - pred.rhythmWeightHighSamples)} × (1440 ÷ N) × k</>,
             <>Δ = clamp(Δ{sub('pace')} + Δ{sub('last')} + Δ{sub('diapers')} + Δ{sub('stool')}, {pred.minAdjustmentMin}, +{pred.maxAdjustmentMin})</>,
             <>t = {pred.treatFeed.nextFeedWeight} × min(1, treat mL ÷ U) × (treat time − last full feed)</>,
@@ -357,11 +357,14 @@ export const FeedFormulaExplainer: React.FC<{
         <p>
           The faded slices after today's logged feeds are the plan for the rest of the day. The first one is
           always the next feed above, at its time and amount, so the bar and the Next feed card match. Once
-          the day's first feed is logged, the rest follow the next feed at the blended gap (g, which leans on
-          24 hours ÷ feeds a day), as many as fit before midnight. The day may end up with more or fewer feeds
-          than your feeds a day ({N}): more feeds share the milk in smaller amounts. Feeds are never squeezed
-          closer than g; one that doesn't fit moves to tomorrow. Today's per-feed target on the card follows
-          too: daily target ÷ (feeds logged + feeds planned).
+          the day's first feed is logged, the rest follow it at the whole-day gap (d below: your baby's gap
+          over the whole day blended with plain 24 hours ÷ feeds a day, without the time-of-day shape, which
+          only belongs to the next feed), as many as fit before midnight. The day may end up with more or
+          fewer feeds than your feeds a day ({N}). When the milk left would make those feeds bigger than the
+          per-feed maximum, one more feed at a time is added and the feeds are spread evenly up to{' '}
+          {f.milkPlanEdits.fitMilk.lastFeedBeforeMidnightMin} minutes before midnight, never closer than{' '}
+          {pct(f.milkPlanEdits.fitMilk.minGapRatio)} of d. Today's per-feed target on the card follows too:
+          daily target ÷ (feeds logged + feeds planned).
         </p>
         <ul className="list-disc pl-4 space-y-0.5">
           <li>
@@ -381,7 +384,10 @@ export const FeedFormulaExplainer: React.FC<{
         <Eq
           lines={[
             <>R = T − logged today − your planned feeds − A</>,
-            <>k = feeds that fit before midnight at gap g after the next feed, fewer if R ÷ k &lt; {f.milkPlanEdits.minShareRatio} U</>,
+            <>d = {pred.rhythmWeightHighSamples} m{sub('all')} + {r1(1 - pred.rhythmWeightHighSamples)} × (1440 ÷ N) + Δ{sub('pace')}</>,
+            <>k = feeds that fit before midnight at gap d after the first planned feed</>,
+            <>while R ÷ k &gt; Max: k + 1, if the even gap stays ≥ {f.milkPlanEdits.fitMilk.minGapRatio} d</>,
+            <>fewer if R ÷ k &lt; {f.milkPlanEdits.minShareRatio} U</>,
             <>Each other feed = min(R ÷ k, Max ÷ N)</>,
           ]}
         />

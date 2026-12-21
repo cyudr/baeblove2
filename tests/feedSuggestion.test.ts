@@ -443,3 +443,18 @@ describe('a treat still nudges the next feed, with less weight (owner, Dec 21 20
     expect(r.baselineIntervalMin).toBeLessThan(210);
   });
 });
+
+describe('later feeds use the whole-day gap (owner, Dec 21 2026)', () => {
+  it('a long early-morning stretch does not push every later feed far apart', () => {
+    const recs: RoutineRecord[] = [];
+    for (const d of ['2026-03-07', '2026-03-08', '2026-03-09']) {
+      for (const t of ['04:30', '09:30', '12:30', '15:30', '18:30', '21:00', '23:30']) recs.push(feed(d, t, 140));
+    }
+    recs.push(feed(day, '04:30', 140));
+    const r = computeNextFeedRecommendation(recs, 140, 6, at('04:40'))!;
+    // The next feed keeps part of the long morning stretch; the feeds after it do not.
+    expect(r.intervalMin).toBeGreaterThan(r.subsequentIntervalMin);
+    // 0.35 × 180 (whole-day middle gap) + 0.65 × 240 = 219 → 220.
+    expect(r.subsequentIntervalMin).toBe(220);
+  });
+});

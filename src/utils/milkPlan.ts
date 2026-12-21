@@ -428,12 +428,33 @@ function planTodayFeedsUnnumbered(args: {
         suggestedTimes.push(f.atMs);
     } else if (perDay > 0 && recMl) {
       // After the first feed: feeds follow the next feed at the suggested gap (which leans on
-      // 24 hours ÷ feeds a day), as many as fit before midnight, so more feeds in the day share
-      // the milk in smaller feeds instead of sticking to the set count (owner, Dec 21 2026). Never
-      // squeezed closer than the gap. Times past midnight are offered too, so a feed moved earlier
-      // by hand makes room for one more (planDayBySequence drops what stays past midnight).
+      // 24 hours ÷ feeds a day), as many as fit before midnight (owner, Dec 21 2026).
       const { maxProjectedSlices } = APP_CONFIG.feeding.nextFeedPrediction;
-      for (let ts = rec.recommendedTimestampMs; ts < endMs + 12 * 3_600_000 && suggestedTimes.length < maxProjectedSlices; ts += stepMs)
+      const { minGapRatio, lastFeedBeforeMidnightMin } = APP_CONFIG.feeding.milkPlanEdits.fitMilk;
+      // The first planned feed: the next feed, or the change made by hand for that feed number.
+      const firstEdit = activeEdits.find((e) => e.seq === loggedCount + 1 && Number(e.ml) > 0);
+      const firstEditMs = firstEdit ? planTimeMs(args.todayYmd, firstEdit.time) : null;
+      const startMs = firstEditMs ?? rec.recommendedTimestampMs;
+      const firstMl = firstEdit ? Number(firstEdit.ml) : recMl;
+      // When the milk left would not fit in those feeds (each above the per-feed maximum), one
+      // more feed at a time is added and the feeds are spread evenly up to a little before
+      // midnight, never closer than minGapRatio of the gap, so feeds don't get so big.
+      let gapMs = stepMs;
+      const maxMl = args.perFeedMaxMl && args.perFeedMaxMl > 0 ? args.perFeedMaxMl : null;
+      const leftMl = Math.max(0, goalMl - firstMl);
+      const lastOkMs = endMs - lastFeedBeforeMidnightMin * 60_000;
+      let others = Math.max(0, Math.floor((endMs - 1 - startMs) / stepMs));
+      if (maxMl !== null && startMs < lastOkMs) {
+        while (leftMl / Math.max(1, others) > maxMl && others < maxProjectedSlices) {
+          const fitMs = Math.floor((lastOkMs - startMs) / (others + 1) / 60_000) * 60_000;
+          if (fitMs < minGapRatio * stepMs || fitMs < FEED_SESSION_MERGE_GAP_MIN * 60_000) break;
+          others += 1;
+          gapMs = Math.min(stepMs, fitMs);
+        }
+      }
+      // Times past midnight are offered too, so a feed moved earlier by hand makes room for one
+      // more (planDayBySequence drops what stays past midnight).
+      for (let ts = rec.recommendedTimestampMs; ts < endMs + 12 * 3_600_000 && suggestedTimes.length < maxProjectedSlices; ts += gapMs)
         suggestedTimes.push(ts);
     } else {
       const { maxProjectedSlices } = APP_CONFIG.feeding.nextFeedPrediction;
