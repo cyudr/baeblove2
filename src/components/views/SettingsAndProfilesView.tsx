@@ -1,8 +1,4 @@
 import { useHistoryNeed } from '../../hooks/useHistoryNeed';
-import { formatDateWords } from '../../utils/formatDate';
-import { CaregiversEditor } from '../common/CaregiversEditor';
-import { FeedingStagePicker } from '../common/FeedingStagePicker';
-import { resolveFeedingStage } from '../../lib/feedingStage';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { APP_CONFIG } from '../../appConfig';
@@ -37,34 +33,18 @@ import { APP_VERSION_LABEL } from '../../utils/appVersion';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { exportProfileBackupZip } from '../../utils/profileBackupExport';
 import { BackupImportModal } from '../modals/BackupImportModal';
-import { AccountCard } from './settings/AccountCard';
-import { AutoBackupCard } from './settings/AutoBackupCard';
-import { isSignInRequired } from '../../lib/authSession';
-import { ProfileIcon, ProfileIconPicker } from '../common/ProfileIcon';
 import {
   AlarmClock,
-  BookOpen,
-  Check,
   ChevronLeft,
   ChevronRight,
-  Download,
   FileText,
   History,
-  Loader2,
-  Lock,
-  Minus,
   Music2,
-  Pencil,
   Plus,
   RefreshCw,
-  RotateCcw,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
-  Unlock,
-  Upload,
   Users,
-  Archive,
 } from 'lucide-react';
 
 /** `home` is the Settings landing list; the others are its pages (ids kept for saved links). */
@@ -92,110 +72,16 @@ interface SettingsAndProfilesViewProps {
   onEditRoutineRecord?: (record: RoutineRecord) => void;
   onEditGrowthRecord?: (record: GrowthRecord) => void;
 }
-
-type ReportRange = 'last-visit' | '30d' | 'all';
-
-const DAY_MS = 86_400_000;
-
-/* ---------- small shared pieces ---------- */
-
-const cardCls =
-  'bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 transition-colors';
-
-function Segmented<T extends string>({
-  value,
-  options,
-  onChange,
-  label,
-}: {
-  value: T;
-  options: Array<{ id: T; label: string }>;
-  onChange: (v: T) => void;
-  label: string;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className="grid gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-2xl"
-      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
-    >
-      {options.map((o) => {
-        const on = o.id === value;
-        return (
-          <button
-            key={o.id}
-            type="button"
-            aria-pressed={on}
-            onClick={() => onChange(o.id)}
-            className={`h-10 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
-              on
-                ? 'bg-white dark:bg-stone-950 text-stone-900 dark:text-white shadow-xs'
-                : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-            }`}
-          >
-            {o.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function Stepper({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  onChange: (v: number) => void;
-}) {
-  const { minPct, maxPct, stepPct } = APP_CONFIG.ui.zoom;
-  return (
-    <div className="flex items-center gap-2">
-      <button
-        type="button"
-        onClick={() => onChange(value - stepPct)}
-        disabled={value <= minPct}
-        aria-label={`Smaller ${label}`}
-        className="w-11 h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700 disabled:opacity-40 flex items-center justify-center shrink-0 cursor-pointer"
-      >
-        <Minus className="w-4 h-4" />
-      </button>
-      <input
-        type="range"
-        min={minPct}
-        max={maxPct}
-        step={stepPct}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        aria-label={label}
-        className="w-full accent-emerald-600 dark:accent-emerald-400 cursor-pointer"
-      />
-      <button
-        type="button"
-        onClick={() => onChange(value + stepPct)}
-        disabled={value >= maxPct}
-        aria-label={`Larger ${label}`}
-        className="w-11 h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700 disabled:opacity-40 flex items-center justify-center shrink-0 cursor-pointer"
-      >
-        <Plus className="w-4 h-4" />
-      </button>
-    </div>
-  );
-}
-
-function formatAgo(ts: number | null): string {
-  if (!ts) return 'on open';
-  const mins = Math.round((Date.now() - ts) / 60_000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins} min ago`;
-  const hrs = Math.round(mins / 60);
-  return `${hrs} h ago`;
-}
-
-/* ---------- main view ---------- */
+import {
+  DAY_MS,
+  type ReportRange,
+  cardCls,
+  formatAgo,
+} from './settings/settingsViewShared';
+import { SettingsDisplayPage } from './settings/SettingsDisplayPage';
+import { SettingsPrivacyPage } from './settings/SettingsPrivacyPage';
+import { SettingsReportsPage } from './settings/SettingsReportsPage';
+import { SettingsFamilyPage } from './settings/SettingsFamilyPage';
 
 export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = ({
   subTab,
@@ -805,257 +691,42 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
         )}
 
         {/* ============================ FAMILY ============================ */}
-        {subTab === 'profiles' && (
-          <div className="space-y-2.5">
-            {exportFeedback && (
-              <div
-                className={`rounded-2xl border px-4 py-2.5 text-xs font-medium flex items-center justify-between gap-2 ${
-                  exportFeedback.type === 'success'
-                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-200'
-                    : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200'
-                }`}
-              >
-                <span>{exportFeedback.message}</span>
-                <button
-                  type="button"
-                  onClick={() => setExportFeedback(null)}
-                  className="text-xs font-bold opacity-75 hover:opacity-100 cursor-pointer shrink-0"
-                >
-                  Dismiss
-                </button>
-              </div>
-            )}
-
-            <CaregiversEditor />
-
-            {profiles.map((p) => {
-              const isActive = p.id === activeProfileId;
-              const isOpen = openProfileId === p.id;
-              const isBabyProfile = p.type === 'baby';
-              const actionCls =
-                'h-11 px-3 rounded-xl border text-xs sm:text-sm font-bold transition-colors cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60';
-              const plainAction = `${actionCls} border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-700`;
-              return (
-                <section
-                  key={p.id}
-                  className={`${cardCls} p-3.5 space-y-3 ${isActive ? 'border-emerald-300 dark:border-emerald-800' : ''}`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setOpenProfileId(isOpen ? null : p.id)}
-                    aria-expanded={isOpen}
-                    className="w-full flex items-center gap-3 text-left cursor-pointer"
-                  >
-                    <ProfileIcon profile={p} className="w-11 h-11" />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-base font-bold text-stone-900 dark:text-white break-words">{p.name}</span>
-                        {isActive && (
-                          <span className="inline-flex items-center gap-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                            <Check className="w-3.5 h-3.5" />
-                            Active
-                          </span>
-                        )}
-                      </span>
-                      <span className="block text-xs text-stone-500 dark:text-stone-400 tabular-nums">{getProfileLine(p)}</span>
-                      {p.attachedFetalProfileId && (
-                        <span className="block text-xs text-amber-700 dark:text-amber-400 font-medium">
-                          Pregnancy history attached
-                        </span>
-                      )}
-                    </span>
-                    <ChevronRight
-                      className={`w-4 h-4 text-stone-400 shrink-0 transition-transform ${isOpen ? 'rotate-90' : ''}`}
-                    />
-                  </button>
-
-                  {isOpen && (
-                    <div className="grid grid-cols-2 gap-2">
-                      {!isActive && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveProfileId(p.id)}
-                          className={`${actionCls} col-span-2 border-stone-900 dark:border-stone-100 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 hover:bg-stone-800`}
-                        >
-                          <Check className="w-4 h-4" />
-                          <span>Make active</span>
-                        </button>
-                      )}
-                      <button type="button" onClick={() => onOpenEditProfileModal(p)} className={plainAction}>
-                        <Pencil className="w-4 h-4" />
-                        <span>Edit details</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIconError(null);
-                          setIconPickerProfileId(iconPickerProfileId === p.id ? null : p.id);
-                        }}
-                        aria-expanded={iconPickerProfileId === p.id}
-                        className={plainAction}
-                      >
-                        <ProfileIcon profile={p} className="w-6 h-6" />
-                        <span>Change icon</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => requestProfileExport(p)}
-                        disabled={exportingProfileId !== null || queuedExport !== null}
-                        title={`Export all data for ${p.name} as spreadsheets in a ZIP`}
-                        className={plainAction}
-                      >
-                        {exportingProfileId === p.id || (queuedExport?.kind === 'zip' && queuedExport.profile.id === p.id) ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : exportedProfileId === p.id ? (
-                          <Check className="w-4 h-4" />
-                        ) : (
-                          <Download className="w-4 h-4" />
-                        )}
-                        <span>
-                          {exportingProfileId === p.id ? 'Exporting…' : exportedProfileId === p.id ? 'Exported' : 'Export'}
-                        </span>
-                      </button>
-                      {p.type === 'fetal' && (
-                        <button type="button" onClick={() => setFetalProfileToGraduate(p)} className={plainAction}>
-                          <Sparkles className="w-4 h-4" />
-                          <span>Born! Move to baby</span>
-                        </button>
-                      )}
-                      {isBabyProfile && p.attachedFetalProfileId && (
-                        <button type="button" onClick={() => setBabyProfileForHistory(p)} className={plainAction}>
-                          <History className="w-4 h-4" />
-                          <span>In-womb history</span>
-                        </button>
-                      )}
-                      {isBabyProfile && (() => {
-                        const { stage, chosen } = resolveFeedingStage(
-                          p,
-                          meals.records.some((r) => String(r.profile_id) === String(p.id))
-                        );
-                        return (
-                          <div className="col-span-2 space-y-1.5 pt-1">
-                            <div className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">
-                              Feeding stage
-                            </div>
-                            <FeedingStagePicker
-                              stage={stage}
-                              chosen={chosen}
-                              onChange={(next) => void updateProfile(p.id, { feedingStage: next ?? undefined })}
-                            />
-                          </div>
-                        );
-                      })()}
-                      <button
-                        type="button"
-                        onClick={() => setProfileToDelete(p)}
-                        className={`${actionCls} border-rose-200 dark:border-rose-900 bg-white dark:bg-stone-900 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40`}
-                      >
-                        <Archive className="w-4 h-4" />
-                        <span>Archive</span>
-                      </button>
-                    </div>
-                  )}
-
-                  {isOpen && iconPickerProfileId === p.id && (
-                    <div className="rounded-2xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/60 p-3 space-y-2">
-                      <ProfileIconPicker
-                        profile={p}
-                        disabled={savingIconProfileId === p.id}
-                        onSelect={async (avatarIcon) => {
-                          setIconError(null);
-                          setSavingIconProfileId(p.id);
-                          try {
-                            const res = await updateProfile(p.id, { avatarIcon });
-                            if (res.error) setIconError(res.error);
-                          } finally {
-                            setSavingIconProfileId(null);
-                          }
-                        }}
-                      />
-                      {iconError && (
-                        <p className="text-xs font-medium text-rose-700 dark:text-rose-400">{iconError}</p>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setIconPickerProfileId(null)}
-                        className="w-full h-10 rounded-xl text-sm font-bold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 cursor-pointer"
-                      >
-                        Done
-                      </button>
-                    </div>
-                  )}
-                </section>
-              );
-            })}
-            {archivedProfiles.length > 0 && (
-              <section className={`${cardCls} p-3.5 space-y-2`}>
-                <button
-                  type="button"
-                  onClick={() => setShowArchivedProfiles((v) => !v)}
-                  aria-expanded={showArchivedProfiles}
-                  className="w-full min-h-11 flex items-center justify-between gap-2 text-left cursor-pointer"
-                >
-                  <span className="text-sm font-bold text-stone-900 dark:text-white">
-                    Archived profiles ({archivedProfiles.length})
-                  </span>
-                  <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">
-                    {showArchivedProfiles ? 'Hide' : 'Show'}
-                  </span>
-                </button>
-                {showArchivedProfiles && (
-                  <>
-                    <p className="text-xs text-stone-500 dark:text-stone-400">
-                      Hidden from the app. Their records are still saved.
-                    </p>
-                    {archivedProfiles.map((p) => (
-                      <div key={p.id} className="flex items-center gap-3">
-                        <ProfileIcon profile={p} className="w-9 h-9" />
-                        <div className="min-w-0 flex-1">
-                          <div className="text-sm font-semibold text-stone-900 dark:text-white truncate">{p.name}</div>
-                          {p.archivedAt && (
-                            <div className="text-xs text-stone-500 dark:text-stone-400">
-                              Archived {formatDateWords(p.archivedAt.slice(0, 10))}
-                            </div>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          disabled={restoringProfileId === p.id}
-                          onClick={async () => {
-                            setRestoringProfileId(p.id);
-                            const result = await restoreProfile(p.id);
-                            setRestoringProfileId(null);
-                            if (result.error) setRestoreError(result.error);
-                            else setRestoreError(null);
-                          }}
-                          className="h-11 px-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-xs font-bold text-stone-800 dark:text-stone-100 cursor-pointer disabled:opacity-60"
-                        >
-                          {restoringProfileId === p.id ? 'Restoring...' : 'Restore'}
-                        </button>
-                      </div>
-                    ))}
-                    {restoreError && (
-                      <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">{restoreError}</p>
-                    )}
-                  </>
-                )}
-              </section>
-            )}
-
-            <button
-              type="button"
-              onClick={onOpenProfileModal}
-              className="w-full h-13 rounded-3xl border-2 border-dashed border-stone-300 dark:border-stone-700 text-sm font-bold text-stone-700 dark:text-stone-300 hover:bg-white dark:hover:bg-stone-900 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add a baby or pregnancy</span>
-            </button>
-            <p className="px-1 text-xs text-stone-500 dark:text-stone-400">
-              Tap a profile for its actions. Make active switches every tab to that child. Delete always asks for
-              confirmation first.
-            </p>
-          </div>
-        )}
+        <SettingsFamilyPage
+          activeProfileId={activeProfileId}
+          archivedProfiles={archivedProfiles}
+          exportFeedback={exportFeedback}
+          exportedProfileId={exportedProfileId}
+          exportingProfileId={exportingProfileId}
+          getProfileLine={getProfileLine}
+          iconError={iconError}
+          iconPickerProfileId={iconPickerProfileId}
+          meals={meals}
+          onOpenEditProfileModal={onOpenEditProfileModal}
+          onOpenProfileModal={onOpenProfileModal}
+          openProfileId={openProfileId}
+          profiles={profiles}
+          queuedExport={queuedExport}
+          requestProfileExport={requestProfileExport}
+          restoreError={restoreError}
+          restoreProfile={restoreProfile}
+          restoringProfileId={restoringProfileId}
+          savingIconProfileId={savingIconProfileId}
+          setActiveProfileId={setActiveProfileId}
+          setBabyProfileForHistory={setBabyProfileForHistory}
+          setExportFeedback={setExportFeedback}
+          setFetalProfileToGraduate={setFetalProfileToGraduate}
+          setIconError={setIconError}
+          setIconPickerProfileId={setIconPickerProfileId}
+          setOpenProfileId={setOpenProfileId}
+          setProfileToDelete={setProfileToDelete}
+          setRestoreError={setRestoreError}
+          setRestoringProfileId={setRestoringProfileId}
+          setSavingIconProfileId={setSavingIconProfileId}
+          setShowArchivedProfiles={setShowArchivedProfiles}
+          showArchivedProfiles={showArchivedProfiles}
+          subTab={subTab}
+          updateProfile={updateProfile}
+        />
 
         {/* ============================ HISTORY ============================ */}
         {subTab === 'history' && (
@@ -1071,395 +742,68 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
         )}
 
         {/* ======================= REPORTS & BACKUP ======================= */}
-        {subTab === 'clinical' && (
-          <div className="space-y-3">
-            <section className={`${cardCls} p-4 space-y-3`}>
-              <div>
-                <div className="text-xs font-bold text-amber-700 dark:text-amber-400">For the pediatrician</div>
-                <h2 className="text-lg font-bold text-stone-900 dark:text-white">Visit summary</h2>
-                <p className="text-xs text-stone-500 dark:text-stone-400">
-                  Growth percentiles, checkups and milestones in one printable page.
-                </p>
-              </div>
-              {reportStats && (
-                <>
-                  <Segmented
-                    label="Summary period"
-                    value={reportRange}
-                    onChange={setReportRange}
-                    options={[
-                      { id: 'last-visit', label: 'Since last visit' },
-                      { id: '30d', label: '30 days' },
-                      { id: 'all', label: 'All' },
-                    ]}
-                  />
-                  <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-950/40 p-3 space-y-2">
-                    <div className="text-xs text-stone-500 dark:text-stone-400">{reportStats.fromLabel}</div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {[
-                        { k: 'Latest weight', v: reportStats.weight },
-                        { k: 'Weight change', v: reportStats.gain },
-                        { k: 'Feeds per day', v: reportStats.feedsPerDay },
-                        { k: 'Milestones', v: reportStats.milestones },
-                      ].map((s) => (
-                        <div key={s.k}>
-                          <div className="text-xs text-stone-500 dark:text-stone-400">{s.k}</div>
-                          <div className="font-mono tabular-nums text-base font-bold text-stone-900 dark:text-white">{s.v}</div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )}
-              <button
-                type="button"
-                onClick={() => onOpenExportModal('report')}
-                disabled={!activeProfile}
-                className={`${darkBtn} w-full`}
-              >
-                <FileText className="w-4 h-4" />
-                <span>Preview &amp; print</span>
-              </button>
-            </section>
-
-            <section className={`${cardCls} p-4 space-y-3`}>
-              <div>
-                <h2 className="text-base font-bold text-stone-900 dark:text-white">Backup</h2>
-                <p className="text-xs text-stone-500 dark:text-stone-400">
-                  Everything for all profiles as one JSON file. Spreadsheet export per child is under Family. Import
-                  reads either one, or your own spreadsheet, and shows new, duplicate and conflicting rows before
-                  adding anything.
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={requestBackupDownload} disabled={queuedExport !== null} className={`${subtleBtn} border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300`}>
-                  <Download className="w-4 h-4" />
-                  <span>Download</span>
-                </button>
-                <button type="button" onClick={() => setIsImportOpen(true)} className={subtleBtn}>
-                  <Upload className="w-4 h-4" />
-                  <span>Import…</span>
-                </button>
-              </div>
-              {backupStatus && (
-                <p
-                  className={`text-xs font-semibold ${
-                    backupStatus.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'
-                  }`}
-                >
-                  {backupStatus.text}
-                </p>
-              )}
-            </section>
-
-            <AutoBackupCard cardCls={cardCls} subtleBtn={subtleBtn} />
-
-            <button
-              type="button"
-              onClick={onOpenFormulaModal}
-              className={`${cardCls} w-full min-h-16 px-3.5 py-2.5 flex items-center gap-3 text-left hover:bg-stone-50 dark:hover:bg-stone-800/50 cursor-pointer`}
-            >
-              <span className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-                <BookOpen className="w-4 h-4" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm sm:text-base font-bold text-stone-900 dark:text-white">Formulas &amp; sources</span>
-                <span className="block text-xs text-stone-500 dark:text-stone-400">{formulasSummary}</span>
-              </span>
-              <ChevronRight className="w-4 h-4 text-stone-400 shrink-0" />
-            </button>
-          </div>
-        )}
+        <SettingsReportsPage
+          activeProfile={activeProfile}
+          backupStatus={backupStatus}
+          darkBtn={darkBtn}
+          formulasSummary={formulasSummary}
+          onOpenExportModal={onOpenExportModal}
+          onOpenFormulaModal={onOpenFormulaModal}
+          queuedExport={queuedExport}
+          reportRange={reportRange}
+          reportStats={reportStats}
+          requestBackupDownload={requestBackupDownload}
+          setIsImportOpen={setIsImportOpen}
+          setReportRange={setReportRange}
+          subTab={subTab}
+          subtleBtn={subtleBtn}
+        />
 
         {/* ============================ LULLABIES / REMINDERS ============================ */}
         {subTab === 'songs' && <SongListSettingsTab />}
         {subTab === 'alarms' && <AlarmsSettingsTab />}
 
         {/* ============================ PRIVACY & LOCK ============================ */}
-        {subTab === 'security' && (
-          <div className="space-y-3">
-            <section
-              className={`rounded-3xl border p-4 space-y-2.5 ${
-                isEditUnlocked
-                  ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900'
-                  : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900'
-              }`}
-            >
-              <div
-                className={`text-xs font-bold ${
-                  isEditUnlocked ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'
-                }`}
-              >
-                Editing past records
-              </div>
-              <div className="text-xl font-bold text-stone-900 dark:text-white">
-                {isEditUnlocked ? 'Unlocked on this device' : 'Locked'}
-              </div>
-              <p className="text-sm text-stone-700 dark:text-stone-300">
-                {isEditUnlocked
-                  ? 'Anyone using this device can edit or delete earlier growth, routine and note records until you lock it again.'
-                  : 'New logs can be added freely. Editing earlier records asks for confirmation first.'}
-              </p>
-              <button
-                type="button"
-                onClick={isEditUnlocked ? lockEditing : () => setIsUnlockEditModalOpen(true)}
-                className={`${darkBtn} w-full`}
-              >
-                {isEditUnlocked ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
-                <span>{isEditUnlocked ? 'Lock now' : 'Unlock editing'}</span>
-              </button>
-            </section>
-
-            {signedInEmail !== null && onSignOut && (
-              <AccountCard email={signedInEmail} onSignOut={onSignOut} cardCls={cardCls} subtleBtn={subtleBtn} darkBtn={darkBtn} />
-            )}
-
-            <section className={`${cardCls} px-4 divide-y divide-stone-100 dark:divide-stone-800`}>
-              <div className="min-h-16 py-3 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-stone-900 dark:text-white">Site password</div>
-                  <div className="text-xs text-stone-500 dark:text-stone-400">
-                    {isSignInRequired
-                      ? isPasswordProtected
-                        ? 'This device was opened with the site password. Lock now to show the sign-in screen again.'
-                        : 'A second way in, shown below the email sign-in.'
-                      : isPasswordProtected
-                        ? 'Asks for the password before the app opens. Lock now to ask again on this device.'
-                        : 'Off for this site, so the app opens without a password.'}
-                  </div>
-                </div>
-                {isPasswordProtected && onLockPortal ? (
-                  <button type="button" onClick={onLockPortal} className={`${subtleBtn} shrink-0`}>
-                    <Lock className="w-4 h-4" />
-                    <span>Lock now</span>
-                  </button>
-                ) : (
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 shrink-0">
-                    {isSignInRequired ? 'Available' : 'Off'}
-                  </span>
-                )}
-              </div>
-              <div className="min-h-16 py-3 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-stone-900 dark:text-white">Deleting a profile</div>
-                  <div className="text-xs text-stone-500 dark:text-stone-400">Always asks for confirmation first</div>
-                </div>
-                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 shrink-0">
-                  Protected
-                </span>
-              </div>
-              <div className="min-h-16 py-3 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-stone-900 dark:text-white">Where data is kept</div>
-                  <div className="text-xs text-stone-500 dark:text-stone-400">
-                    Logs sync to the cloud database. Display choices stay on this device.
-                  </div>
-                </div>
-                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 shrink-0">
-                  Cloud
-                </span>
-              </div>
-            </section>
-          </div>
-        )}
+        <SettingsPrivacyPage
+          darkBtn={darkBtn}
+          isEditUnlocked={isEditUnlocked}
+          isPasswordProtected={isPasswordProtected}
+          lockEditing={lockEditing}
+          onLockPortal={onLockPortal}
+          onSignOut={onSignOut}
+          setIsUnlockEditModalOpen={setIsUnlockEditModalOpen}
+          signedInEmail={signedInEmail}
+          subTab={subTab}
+          subtleBtn={subtleBtn}
+        />
 
         {/* ============================ DISPLAY & UNITS ============================ */}
-        {subTab === 'preferences' && (
-          <div className="space-y-3">
-            <section className={`${cardCls} p-4 space-y-4`}>
-              <div className="space-y-1.5">
-                <div className="text-sm font-bold text-stone-900 dark:text-white">Theme</div>
-                <Segmented
-                  label="Theme"
-                  value={themePreference}
-                  onChange={setThemePreference}
-                  options={[
-                    { id: 'auto', label: 'Auto' },
-                    { id: 'light', label: 'Light' },
-                    { id: 'dark', label: 'Dark' },
-                  ]}
-                />
-                <p className="text-xs text-stone-500 dark:text-stone-400">
-                  {isThemeOverridden
-                    ? `Set by hand. Auto would be ${systemOrTimeTheme} right now.`
-                    : `Light from ${formatScheduleHour(APP_CONFIG.ui.themeSchedule.dayStartHour)}, dark from ${formatScheduleHour(APP_CONFIG.ui.themeSchedule.nightStartHour)}`}
-                </p>
-              </div>
-              <div className="space-y-1.5">
-                <div className="text-sm font-bold text-stone-900 dark:text-white">Units</div>
-                <Segmented
-                  label="Units"
-                  value={unitSystem}
-                  onChange={setUnitSystem}
-                  options={[
-                    { id: 'metric', label: 'kg · cm · °C' },
-                    { id: 'imperial', label: 'lb · in · °F' },
-                  ]}
-                />
-                <p className="text-xs text-stone-500 dark:text-stone-400">Weight, length, head and temperature</p>
-              </div>
-            </section>
+        <SettingsDisplayPage
+          autoRefresh={autoRefresh}
+          commitCustomRefreshMinutes={commitCustomRefreshMinutes}
+          customRefreshDraft={customRefreshDraft}
+          displayZoom={displayZoom}
+          formatScheduleHour={formatScheduleHour}
+          formattedNextRefreshTime={formattedNextRefreshTime}
+          isAdvancedOpen={isAdvancedOpen}
+          isAllPreferencesDefault={isAllPreferencesDefault}
+          isSongPlaying={isSongPlaying}
+          isThemeOverridden={isThemeOverridden}
+          resetDisplayZoom={resetDisplayZoom}
+          resetPreferencesToDefaults={resetPreferencesToDefaults}
+          setCustomRefreshDraft={setCustomRefreshDraft}
+          setIsAdvancedOpen={setIsAdvancedOpen}
+          setThemePreference={setThemePreference}
+          setUnitSystem={setUnitSystem}
+          subTab={subTab}
+          subtleBtn={subtleBtn}
+          systemOrTimeTheme={systemOrTimeTheme}
+          themePreference={themePreference}
+          unitSystem={unitSystem}
+          updateAutoRefresh={updateAutoRefresh}
+          updateDisplayZoom={updateDisplayZoom}
+        />
 
-            <section className={`${cardCls} p-4 space-y-3`}>
-              <div>
-                <div className="text-sm font-bold text-stone-900 dark:text-white">Fits this screen</div>
-                <p className="text-xs text-stone-500 dark:text-stone-400">
-                  Text, spacing and charts scale to this device automatically. Text size below adds to that on this
-                  device only.
-                </p>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-stone-900 dark:text-white">Text size</span>
-                <span className="font-mono tabular-nums text-sm font-bold text-emerald-700 dark:text-emerald-400">
-                  {displayZoom.overallPct}%
-                </span>
-              </div>
-              <Stepper
-                label="text size"
-                value={displayZoom.overallPct}
-                onChange={(v) => updateDisplayZoom({ overallPct: v })}
-              />
-              <div className="flex flex-wrap gap-1.5">
-                {APP_CONFIG.ui.zoom.presets.map((pct) => {
-                  const on = displayZoom.overallPct === pct;
-                  return (
-                    <button
-                      key={pct}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => updateDisplayZoom({ overallPct: pct })}
-                      className={`h-9 px-3 rounded-full border text-xs font-bold tabular-nums cursor-pointer ${
-                        on
-                          ? 'bg-stone-900 text-white border-stone-900 dark:bg-stone-100 dark:text-stone-900 dark:border-stone-100'
-                          : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
-                      }`}
-                    >
-                      {pct}%
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-950/40 px-3 py-2.5 text-sm text-stone-800 dark:text-stone-200">
-                Preview: this is how text reads across the app.
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsAdvancedOpen((v) => !v)}
-                aria-expanded={isAdvancedOpen}
-                className="w-full min-h-11 pt-2 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between text-sm font-bold text-stone-900 dark:text-white cursor-pointer"
-              >
-                <span>Advanced</span>
-                <ChevronRight className={`w-4 h-4 text-stone-400 transition-transform ${isAdvancedOpen ? 'rotate-90' : ''}`} />
-              </button>
-
-              {isAdvancedOpen && (
-                <div className="space-y-4">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-stone-900 dark:text-white">Word size</span>
-                      <span className="font-mono tabular-nums text-sm font-bold text-emerald-700 dark:text-emerald-400">
-                        {displayZoom.wordPct}%
-                      </span>
-                    </div>
-                    <Stepper label="word size" value={displayZoom.wordPct} onChange={(v) => updateDisplayZoom({ wordPct: v })} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-stone-900 dark:text-white">Chart size</span>
-                      <span className="font-mono tabular-nums text-sm font-bold text-emerald-700 dark:text-emerald-400">
-                        {displayZoom.figurePct}%
-                      </span>
-                    </div>
-                    <Stepper label="chart size" value={displayZoom.figurePct} onChange={(v) => updateDisplayZoom({ figurePct: v })} />
-                  </div>
-                  <button type="button" onClick={resetDisplayZoom} className={`${subtleBtn} w-full`}>
-                    <RotateCcw className="w-4 h-4" />
-                    <span>Reset sizes to 100%</span>
-                  </button>
-
-                  <div className="space-y-2 pt-3 border-t border-stone-100 dark:border-stone-800">
-                    <div>
-                      <div className="text-sm font-bold text-stone-900 dark:text-white">Auto-reload page</div>
-                      <p className="text-xs text-stone-500 dark:text-stone-400">
-                        {autoRefresh.enabled
-                          ? isSongPlaying
-                            ? `Every ${autoRefresh.intervalMinutes} min · paused while a song plays`
-                            : `Every ${autoRefresh.intervalMinutes} min, pauses while typing or playing music${
-                                formattedNextRefreshTime ? ` · next around ${formattedNextRefreshTime}` : ''
-                              }`
-                          : 'Off'}
-                      </p>
-                    </div>
-                    <Segmented
-                      label="Auto-reload"
-                      value={autoRefresh.enabled ? 'on' : 'off'}
-                      onChange={(v) => updateAutoRefresh({ enabled: v === 'on' })}
-                      options={[
-                        { id: 'on', label: 'On' },
-                        { id: 'off', label: 'Off' },
-                      ]}
-                    />
-                    {autoRefresh.enabled && (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {APP_CONFIG.ui.autoRefresh.presetsMinutes.map((mins) => {
-                          const on = autoRefresh.intervalMinutes === mins;
-                          const label = mins >= 60 && mins % 60 === 0 ? `${mins / 60} h` : `${mins} min`;
-                          return (
-                            <button
-                              key={mins}
-                              type="button"
-                              aria-pressed={on}
-                              onClick={() => updateAutoRefresh({ enabled: true, intervalMinutes: mins })}
-                              className={`h-9 px-3 rounded-full border text-xs font-bold tabular-nums cursor-pointer ${
-                                on
-                                  ? 'bg-stone-900 text-white border-stone-900 dark:bg-stone-100 dark:text-stone-900 dark:border-stone-100'
-                                  : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
-                              }`}
-                            >
-                              {label}
-                            </button>
-                          );
-                        })}
-                        <label className="flex items-center gap-1.5 text-xs font-semibold text-stone-500 dark:text-stone-400">
-                          <span>Custom</span>
-                          <input
-                            type="number" inputMode="decimal"
-                            min={APP_CONFIG.ui.autoRefresh.minMinutes}
-                            max={APP_CONFIG.ui.autoRefresh.maxMinutes}
-                            step={1}
-                            value={customRefreshDraft}
-                            onChange={(e) => setCustomRefreshDraft(e.target.value)}
-                            onBlur={commitCustomRefreshMinutes}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                commitCustomRefreshMinutes();
-                              }
-                            }}
-                            aria-label="Custom auto-reload interval in minutes"
-                            className="w-16 h-9 px-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm text-stone-900 dark:text-white tabular-nums"
-                          />
-                          <span>min</span>
-                        </label>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </section>
-
-            <button
-              type="button"
-              onClick={resetPreferencesToDefaults}
-              disabled={isAllPreferencesDefault}
-              className={`${subtleBtn} w-full`}
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>Reset display &amp; units to defaults</span>
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Unlock Editing Modal */}
