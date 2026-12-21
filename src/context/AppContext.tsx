@@ -1,8 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { initialHistoryFrom, isHistoryCovered } from '../lib/historyWindow';
+import { initialHistoryFrom } from '../lib/historyWindow';
 import {
   ChildProfile,
-  Gender,
   BabyMeasurement,
   FetalMeasurement,
   CompletedMilestone,
@@ -13,20 +12,14 @@ import {
   ThemeMode,
   ThemePreference,
   GrowthRecord,
-  NewGrowthRecordInput,
   RoutineRecord,
-  NewRoutineRecordInput,
   NoteRecord,
-  NewNoteRecordInput,
   NursingRecord,
   SongRecord,
-  NewSongRecordInput,
   SongPlayerSettings,
   AlarmPreferences,
   AlarmRecord,
-  NewAlarmRecordInput,
   MilkFormulaTableRecord,
-  NewMilkFormulaTableRecordInput,
   BreastfeedingSession,
   MilkStashItem,
   MedicineCourse,
@@ -45,106 +38,34 @@ import { parseFeedTimer } from '../lib/feedTimerStore';
 import { getJSONCookie } from '../utils/cookieUtils';
 import { DEFAULT_FORMULA_SETTINGS } from '../data/formulaSources';
 import { setActiveGrowthStandard } from '../data/growthStandards';
-import { computeExactAgeFromBirth, getLocalTodayDateStr } from '../utils/ageCalculator';
-import {
-  fetchGrowthRecords,
-  insertGrowthRecord,
-  insertGrowthRecordsBulk,
-  updateGrowthRecord,
-  deleteGrowthRecord,
-  subscribeToGrowth,
-  fetchRoutineRecords,
-  insertRoutineRecord,
-  insertRoutineRecordsBulk,
-  updateRoutineRecord,
-  deleteRoutineRecord,
-  subscribeToRoutine,
-  fetchNoteRecords,
-  insertNoteRecord,
-  updateNoteRecord,
-  deleteNoteRecord,
-  subscribeToNotes,
-  fetchNursingRecords,
-  insertNursingRecord,
-  updateNursingRecord,
-  deleteNursingRecord,
-  subscribeToNursing,
-  fetchSongRecords,
-  insertSongRecord,
-  updateSongRecord,
-  deleteSongRecord,
-  subscribeToSongs,
-  fetchAlarmRecords,
-  insertAlarmRecord,
-  updateAlarmRecord,
-  deleteAlarmRecord,
-  deleteAlarmRecordsByIds,
-  subscribeToAlarms,
-  fetchMilkFormulaRecords,
-  insertMilkFormulaRecord,
-  insertMilkFormulaRecordsBulk,
-  updateMilkFormulaRecord,
-  deleteMilkFormulaRecordsByIds,
-  subscribeToMilkFormula,
-  upsertAppConfigAlarmSettingsRecord,
-  upsertAppConfigGrowthFormulaRecord,
-} from '../lib/careTablesStorage';
-import { buildFeedSizeNote, parseFeedSizeNote } from '../utils/feedSizeLimits';
+import { parseFeedSizeNote } from '../utils/feedSizeLimits';
 import { doesRecordMatchProfile } from '../utils/careInterpreter';
 import {
   DEFAULT_GROWTH_FORMULA_CONFIG,
   sanitizeGrowthFormulaConfig,
 } from '../utils/growthSmoothing';
-import { parseSongUrl } from '../utils/songUrlParser';
 import {
-  isAlarmEligibleForAutoCleanup,
   sanitizeAlarmPreferences,
 } from '../utils/alarmTrigger';
 import {
-  type EntryRow,
-  type SettingPayload,
-  fetchAllEntries,
   upsertEntry,
-  upsertEntries,
-  deleteEntryById,
-  deleteEntriesByProfileId,
-  updateEntriesProfileName,
-  subscribeToEntries,
-  parseEntryId,
-  getProfileNumericId,
-  toProfileRow,
-  toBabyMeasurementRow,
-  toFetalMeasurementRow,
-  toMilestoneRow,
-  toKickSessionRow,
-  toLoveNoteRow,
-  toBreastfeedingSessionRow,
-  toMilkStashItemRow,
-  toMedicineCourseRow,
   toSettingRow,
-  makeBabyMeasurementEntryId,
-  makeFetalMeasurementEntryId,
-  makeMilestoneEntryId,
-  makeKickSessionEntryId,
-  makeLoveNoteEntryId,
-  makeBreastfeedingSessionEntryId,
-  makeMilkStashItemEntryId,
-  makeMedicineCourseEntryId,
 } from '../lib/entriesStorage';
 import {
   mergeMilkFreshnessConfig,
-  normalizeCaregiverList,
   nursingRecordToSession,
   readCachedPreferencesFromBrowser,
   sanitizeAutoRefreshSettings,
   sanitizeSongPlayerSettings,
   sanitizeZoomSettings,
-  sessionToNursingInput,
-  upsertById,
-  upsertMilestone,
   writeCachedPreferencesToBrowser,
 } from './appContextHelpers';
 import { type AppContextType } from './appContextTypes';
+import { useCareTableActions } from './useCareTableActions';
+import { useDataRefresh } from './useDataRefresh';
+import { useEntryActions } from './useEntryActions';
+import { useSongPlayback } from './useSongPlayback';
+import { useEntriesSync } from './useEntriesSync';
 
 export function getSystemOrTimeTheme(): ThemeMode {
   const hour = new Date().getHours();
@@ -565,492 +486,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [theme]);
 
-  const applyRemoteUpsert = useCallback((row: EntryRow) => {
-    switch (row.entry_type) {
-      case 'profile': {
-        const profile = row.payload as ChildProfile;
-        if (profile?.id) {
-          setProfiles((prev) => upsertById(prev, profile));
-        }
-        break;
-      }
-      case 'baby_measurement': {
-        const measurement = row.payload as BabyMeasurement;
-        if (measurement?.id) {
-          setBabyMeasurements((prev) => upsertById(prev, measurement));
-        }
-        break;
-      }
-      case 'fetal_measurement': {
-        const measurement = row.payload as FetalMeasurement;
-        if (measurement?.id) {
-          setFetalMeasurements((prev) => upsertById(prev, measurement));
-        }
-        break;
-      }
-      case 'completed_milestone': {
-        const milestone = row.payload as CompletedMilestone;
-        if (milestone?.profileId && milestone?.milestoneId) {
-          setCompletedMilestones((prev) => upsertMilestone(prev, milestone));
-        }
-        break;
-      }
-      case 'kick_session': {
-        const session = row.payload as KickSession;
-        if (session?.id) {
-          setKickSessions((prev) => upsertById(prev, session, true));
-        }
-        break;
-      }
-      case 'love_note': {
-        const note = row.payload as LoveNote;
-        if (note?.id) {
-          setLoveNotes((prev) => upsertById(prev, note, true));
-        }
-        break;
-      }
-      case 'breastfeeding_session': {
-        const session = row.payload as BreastfeedingSession;
-        if (session?.id) {
-          setBreastfeedingSessions((prev) => upsertById(prev, session, true));
-        }
-        break;
-      }
-      case 'milk_stash_item': {
-        const item = row.payload as MilkStashItem;
-        if (item?.id) {
-          setMilkStashItems((prev) => upsertById(prev, item, true));
-        }
-        break;
-      }
-      case 'medicine_course': {
-        const course = row.payload as MedicineCourse;
-        if (course?.id) {
-          setMedicineCourses((prev) => upsertById(prev, course, true));
-        }
-        break;
-      }
-      case 'setting': {
-        const setting = row.payload as SettingPayload | undefined;
-        if (!setting) break;
-        if (setting.key === 'units' && (setting.value === 'metric' || setting.value === 'imperial')) {
-          if (!hasLocalUnitPrefRef.current) {
-            setUnitSystemState(setting.value);
-          }
-        } else if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
-          setFormulaSettings(setting.value as FormulaSettings);
-        } else if (setting.key === 'caregivers') {
-          const list = normalizeCaregiverList(setting.value);
-          if (list) setCaregivers(list);
-        } else if (
-          setting.key === 'breastfeeding_schedule' &&
-          setting.value &&
-          typeof setting.value === 'object'
-        ) {
-          setBreastfeedingSchedule({
-            ...APP_CONFIG.breastfeeding.defaultSchedule,
-            ...(setting.value as Partial<BreastfeedingScheduleSettings>),
-          });
-        } else if (
-          setting.key === 'breastfeeding_freshness' &&
-          setting.value &&
-          typeof setting.value === 'object'
-        ) {
-          setMilkFreshnessConfig(
-            mergeMilkFreshnessConfig(setting.value as Partial<MilkFreshnessConfig>)
-          );
-        } else if (
-          setting.key === 'song_player_settings' &&
-          setting.value &&
-          typeof setting.value === 'object'
-        ) {
-          setSongPlayerSettingsState(
-            sanitizeSongPlayerSettings(setting.value as Partial<SongPlayerSettings>)
-          );
-        } else if (
-          setting.key === 'alarm_preferences' &&
-          setting.value &&
-          typeof setting.value === 'object'
-        ) {
-          setLocalAlarmPreferences(
-            sanitizeAlarmPreferences(setting.value as Partial<AlarmPreferences>)
-          );
-        }
-        break;
-      }
-    }
-  }, []);
-
-  const applyRemoteDelete = useCallback((oldRow: Partial<EntryRow> & { id?: string }) => {
-    if (!oldRow.id) return;
-    const parsed = parseEntryId(oldRow.id);
-    if (!parsed) return;
-
-    switch (parsed.entryType) {
-      case 'profile': {
-        const deletedProfileId = parsed.itemId;
-        setProfiles((prev) => {
-          const remaining = prev.filter((p) => p.id !== deletedProfileId);
-          setActiveProfileIdState((currentActive) =>
-            currentActive === deletedProfileId ? remaining[0]?.id || '' : currentActive
-          );
-          return remaining;
-        });
-        break;
-      }
-      case 'baby_measurement': {
-        setBabyMeasurements((prev) => prev.filter((m) => m.id !== parsed.itemId));
-        break;
-      }
-      case 'fetal_measurement': {
-        setFetalMeasurements((prev) => prev.filter((m) => m.id !== parsed.itemId));
-        break;
-      }
-      case 'completed_milestone': {
-        setCompletedMilestones((prev) =>
-          prev.filter(
-            (m) => !(m.profileId === parsed.itemId && m.milestoneId === parsed.secondaryId)
-          )
-        );
-        break;
-      }
-      case 'kick_session': {
-        setKickSessions((prev) => prev.filter((k) => k.id !== parsed.itemId));
-        break;
-      }
-      case 'love_note': {
-        setLoveNotes((prev) => prev.filter((n) => n.id !== parsed.itemId));
-        break;
-      }
-      case 'breastfeeding_session': {
-        setBreastfeedingSessions((prev) => prev.filter((s) => s.id !== parsed.itemId));
-        break;
-      }
-      case 'milk_stash_item': {
-        setMilkStashItems((prev) => prev.filter((item) => item.id !== parsed.itemId));
-        break;
-      }
-      case 'medicine_course': {
-        setMedicineCourses((prev) => prev.filter((c) => c.id !== parsed.itemId));
-        break;
-      }
-      case 'setting':
-        break;
-    }
-  }, []);
-
-  // Load initial state from Supabase "entries" table and subscribe to live realtime updates
-  useEffect(() => {
-    let isMounted = true;
-
-    const hydrateFromSupabase = async () => {
-      setIsEntriesLoading(true);
-      try {
-        const rows = await fetchAllEntries();
-        if (!isMounted || rows === null) return;
-
-        const loadedProfiles: ChildProfile[] = [];
-        const loadedBabyMeasurements: BabyMeasurement[] = [];
-        const loadedFetalMeasurements: FetalMeasurement[] = [];
-        const loadedMilestones: CompletedMilestone[] = [];
-        const loadedKicks: KickSession[] = [];
-        const loadedLoveNotes: LoveNote[] = [];
-        const loadedBreastfeedingSessions: BreastfeedingSession[] = [];
-        const loadedMilkStashItems: MilkStashItem[] = [];
-        const loadedMedicineCourses: MedicineCourse[] = [];
-        let loadedUnits: UnitSystem | null = null;
-        let loadedFormulaSettings: FormulaSettings | null = null;
-        let loadedBreastfeedingSchedule: BreastfeedingScheduleSettings | null = null;
-        let loadedMilkFreshnessConfig: MilkFreshnessConfig | null = null;
-        let loadedActiveProfileId: string | null = null;
-
-        for (const row of rows) {
-          switch (row.entry_type) {
-            case 'profile':
-              if (row.payload) loadedProfiles.push(row.payload as ChildProfile);
-              break;
-            case 'baby_measurement':
-              if (row.payload) loadedBabyMeasurements.push(row.payload as BabyMeasurement);
-              break;
-            case 'fetal_measurement':
-              if (row.payload) loadedFetalMeasurements.push(row.payload as FetalMeasurement);
-              break;
-            case 'completed_milestone':
-              if (row.payload) loadedMilestones.push(row.payload as CompletedMilestone);
-              break;
-            case 'kick_session':
-              if (row.payload) loadedKicks.push(row.payload as KickSession);
-              break;
-            case 'love_note':
-              if (row.payload) loadedLoveNotes.push(row.payload as LoveNote);
-              break;
-            case 'breastfeeding_session':
-              if (row.payload) loadedBreastfeedingSessions.push(row.payload as BreastfeedingSession);
-              break;
-            case 'milk_stash_item':
-              if (row.payload) loadedMilkStashItems.push(row.payload as MilkStashItem);
-              break;
-            case 'medicine_course':
-              if (row.payload) loadedMedicineCourses.push(row.payload as MedicineCourse);
-              break;
-            case 'setting': {
-              const setting = row.payload as SettingPayload | undefined;
-              if (!setting) break;
-              if (setting.key === 'units' && (setting.value === 'metric' || setting.value === 'imperial')) {
-                loadedUnits = setting.value;
-              } else if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
-                loadedFormulaSettings = setting.value as FormulaSettings;
-              } else if (setting.key === 'caregivers') {
-                const list = normalizeCaregiverList(setting.value);
-                if (list) setCaregivers(list);
-              } else if (
-                setting.key === 'breastfeeding_schedule' &&
-                setting.value &&
-                typeof setting.value === 'object'
-              ) {
-                loadedBreastfeedingSchedule = {
-                  ...APP_CONFIG.breastfeeding.defaultSchedule,
-                  ...(setting.value as Partial<BreastfeedingScheduleSettings>),
-                };
-              } else if (
-                setting.key === 'breastfeeding_freshness' &&
-                setting.value &&
-                typeof setting.value === 'object'
-              ) {
-                loadedMilkFreshnessConfig = mergeMilkFreshnessConfig(
-                  setting.value as Partial<MilkFreshnessConfig>
-                );
-              } else if (
-                setting.key === 'song_player_settings' &&
-                setting.value &&
-                typeof setting.value === 'object'
-              ) {
-                if (!initialBrowserPrefsRef.current?.cache?.songPlayer) {
-                  setSongPlayerSettingsState(
-                    sanitizeSongPlayerSettings(setting.value as Partial<SongPlayerSettings>)
-                  );
-                }
-              } else if (
-                setting.key === 'alarm_preferences' &&
-                setting.value &&
-                typeof setting.value === 'object'
-              ) {
-                setLocalAlarmPreferences(
-                  sanitizeAlarmPreferences(setting.value as Partial<AlarmPreferences>)
-                );
-              } else if (setting.key === 'active_profile' && typeof setting.value === 'string') {
-                loadedActiveProfileId = setting.value;
-              }
-              break;
-            }
-          }
-        }
-
-        if (!isMounted) return;
-
-        setProfiles(loadedProfiles);
-        setBabyMeasurements(loadedBabyMeasurements);
-        setFetalMeasurements(loadedFetalMeasurements);
-        setCompletedMilestones(loadedMilestones);
-        setKickSessions(loadedKicks.reverse());
-        setLoveNotes(loadedLoveNotes.reverse());
-        setBreastfeedingSessions(loadedBreastfeedingSessions.reverse());
-        setMilkStashItems(loadedMilkStashItems.reverse());
-        setMedicineCourses(loadedMedicineCourses.reverse());
-        if (loadedUnits && !hasLocalUnitPrefRef.current) setUnitSystemState(loadedUnits);
-        if (loadedFormulaSettings) setFormulaSettings(loadedFormulaSettings);
-        if (loadedBreastfeedingSchedule) setBreastfeedingSchedule(loadedBreastfeedingSchedule);
-        if (loadedMilkFreshnessConfig) setMilkFreshnessConfig(loadedMilkFreshnessConfig);
-
-        if (loadedActiveProfileId && loadedProfiles.some((p) => p.id === loadedActiveProfileId)) {
-          setActiveProfileIdState(loadedActiveProfileId);
-        } else {
-          setActiveProfileIdState(loadedProfiles[0]?.id || '');
-        }
-      } finally {
-        if (isMounted) setIsEntriesLoading(false);
-      }
-    };
-
-    const loadCareTables = async () => {
-      setIsCareTablesLoading(true);
-      const since = historyRequestedRef.current;
-      try {
-        const [
-          loadedGrowth,
-          loadedRoutine,
-          loadedNotes,
-          loadedNursing,
-          loadedSongs,
-          loadedAlarms,
-          loadedMilkFormula,
-        ] = await Promise.all([
-          fetchGrowthRecords(),
-          fetchRoutineRecords(since),
-          fetchNoteRecords(),
-          fetchNursingRecords(since),
-          fetchSongRecords(),
-          fetchAlarmRecords(),
-          fetchMilkFormulaRecords(),
-        ]);
-        if (!isMounted) return;
-        // A wider history request may have started meanwhile; its answer must not be replaced.
-        const current = since === historyRequestedRef.current;
-        if (loadedGrowth !== null) setGrowthRecords(loadedGrowth);
-        if (loadedRoutine !== null && current) setRoutineRecords(loadedRoutine);
-        if (loadedNotes !== null) setNoteRecords(loadedNotes);
-        if (loadedNursing !== null && current) setNursingRecords(loadedNursing);
-        if (current) {
-          if (loadedRoutine !== null && loadedNursing !== null) setMainTablesLoadedFrom(since ?? 'all');
-          else setMainTablesFailedFrom({ from: since ?? 'all' });
-        }
-        if (loadedSongs !== null) setSongRecords(loadedSongs);
-        if (loadedAlarms !== null) setAlarmRecords(loadedAlarms);
-        if (loadedMilkFormula !== null) setMilkFormulaRecords(loadedMilkFormula);
-      } finally {
-        if (isMounted) setIsCareTablesLoading(false);
-      }
-    };
-
-    void hydrateFromSupabase();
-    void loadCareTables();
-
-    const unsubscribeEntries = subscribeToEntries({
-      onUpsert: applyRemoteUpsert,
-      onDelete: applyRemoteDelete,
-    });
-
-    const unsubscribeGrowth = subscribeToGrowth({
-      onUpsert: (record) => {
-        setGrowthRecords((prev) => {
-          const exists = prev.some((r) => r.id === record.id);
-          const next = exists
-            ? prev.map((r) => (r.id === record.id ? record : r))
-            : [record, ...prev];
-          return next.sort((a, b) => {
-            const aKey = `${a.date ?? a.created_at.slice(0, 10)}T${a.time ?? a.created_at.slice(11, 19)}`;
-            const bKey = `${b.date ?? b.created_at.slice(0, 10)}T${b.time ?? b.created_at.slice(11, 19)}`;
-            return bKey.localeCompare(aKey);
-          });
-        });
-      },
-      onDelete: (id) => {
-        setGrowthRecords((prev) => prev.filter((r) => r.id !== id));
-      },
-    });
-
-    const unsubscribeRoutine = subscribeToRoutine({
-      onUpsert: (record) => {
-        setRoutineRecords((prev) => {
-          const exists = prev.some((r) => r.id === record.id);
-          const next = exists
-            ? prev.map((r) => (r.id === record.id ? record : r))
-            : [record, ...prev];
-          return next.sort((a, b) => {
-            const aKey = `${a.date ?? a.created_at.slice(0, 10)}T${a.time ?? a.created_at.slice(11, 19)}`;
-            const bKey = `${b.date ?? b.created_at.slice(0, 10)}T${b.time ?? b.created_at.slice(11, 19)}`;
-            return bKey.localeCompare(aKey);
-          });
-        });
-      },
-      onDelete: (id) => {
-        setRoutineRecords((prev) => prev.filter((r) => r.id !== id));
-      },
-    });
-
-    const unsubscribeNotes = subscribeToNotes({
-      onUpsert: (record) => {
-        setNoteRecords((prev) => {
-          const exists = prev.some((n) => n.id === record.id);
-          const next = exists
-            ? prev.map((n) => (n.id === record.id ? record : n))
-            : [record, ...prev];
-          return next.sort((a, b) => b.created_at.localeCompare(a.created_at));
-        });
-      },
-      onDelete: (id) => {
-        setNoteRecords((prev) => prev.filter((n) => n.id !== id));
-      },
-    });
-
-    const unsubscribeNursing = subscribeToNursing({
-      onUpsert: (record) => {
-        setNursingRecords((prev) => {
-          const exists = prev.some((r) => r.id === record.id);
-          const next = exists
-            ? prev.map((r) => (r.id === record.id ? record : r))
-            : [record, ...prev];
-          return next.sort((a, b) => {
-            const aKey = `${a.date ?? a.created_at.slice(0, 10)}T${a.time ?? a.created_at.slice(11, 19)}`;
-            const bKey = `${b.date ?? b.created_at.slice(0, 10)}T${b.time ?? b.created_at.slice(11, 19)}`;
-            return bKey.localeCompare(aKey);
-          });
-        });
-      },
-      onDelete: (id) => {
-        setNursingRecords((prev) => prev.filter((r) => r.id !== id));
-      },
-    });
-
-    const unsubscribeSongs = subscribeToSongs({
-      onUpsert: (record) => {
-        setSongRecords((prev) => {
-          const exists = prev.some((s) => s.id === record.id);
-          const next = exists
-            ? prev.map((s) => (s.id === record.id ? record : s))
-            : [...prev, record];
-          return next.sort((a, b) => a.created_at.localeCompare(b.created_at));
-        });
-      },
-      onDelete: (id) => {
-        setSongRecords((prev) => prev.filter((s) => s.id !== id));
-      },
-    });
-
-    const unsubscribeAlarms = subscribeToAlarms({
-      onUpsert: (record) => {
-        setAlarmRecords((prev) => {
-          const exists = prev.some((a) => a.id === record.id);
-          const next = exists
-            ? prev.map((a) => (a.id === record.id ? record : a))
-            : [...prev, record];
-          return next.sort((a, b) =>
-            (a.alarm_time ?? '99:99').localeCompare(b.alarm_time ?? '99:99')
-          );
-        });
-      },
-      onDelete: (id) => {
-        setAlarmRecords((prev) => prev.filter((a) => a.id !== id));
-      },
-    });
-
-    const unsubscribeMilkFormula = subscribeToMilkFormula({
-      onUpsert: (record) => {
-        setMilkFormulaRecords((prev) => {
-          const exists = prev.some((r) => r.id === record.id);
-          const next = exists
-            ? prev.map((r) => (r.id === record.id ? record : r))
-            : [...prev, record];
-          return next.sort((a, b) => a.created_at.localeCompare(b.created_at));
-        });
-      },
-      onDelete: (id) => {
-        setMilkFormulaRecords((prev) => prev.filter((r) => r.id !== id));
-      },
-    });
-
-    return () => {
-      isMounted = false;
-      unsubscribeEntries();
-      unsubscribeGrowth();
-      unsubscribeRoutine();
-      unsubscribeNotes();
-      unsubscribeNursing();
-      unsubscribeSongs();
-      unsubscribeAlarms();
-      unsubscribeMilkFormula();
-    };
-  }, [applyRemoteUpsert, applyRemoteDelete]);
+  const {
+  } = useEntriesSync({
+    hasLocalUnitPrefRef,
+    historyRequestedRef,
+    initialBrowserPrefsRef,
+    setActiveProfileIdState,
+    setAlarmRecords,
+    setBabyMeasurements,
+    setBreastfeedingSchedule,
+    setBreastfeedingSessions,
+    setCaregivers,
+    setCompletedMilestones,
+    setFetalMeasurements,
+    setFormulaSettings,
+    setGrowthRecords,
+    setIsCareTablesLoading,
+    setIsEntriesLoading,
+    setKickSessions,
+    setLocalAlarmPreferences,
+    setLoveNotes,
+    setMainTablesFailedFrom,
+    setMainTablesLoadedFrom,
+    setMedicineCourses,
+    setMilkFormulaRecords,
+    setMilkFreshnessConfig,
+    setMilkStashItems,
+    setNoteRecords,
+    setNursingRecords,
+    setProfiles,
+    setRoutineRecords,
+    setSongPlayerSettingsState,
+    setSongRecords,
+    setUnitSystemState,
+  });
 
   const getProfileNameById = (id: string | null | undefined): string | null => {
     if (!id) return null;
@@ -1346,190 +815,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const currentSong: SongRecord | null =
     activeSongs.find((s) => s.id === songPlayerSettings.selectedSongId) ?? activeSongs[0] ?? null;
 
-  // Keep live player volume anchored to the currently selected song's saved `volume` column whenever
-  // the user switches songs or the song's saved volume updates from settings / realtime sync.
-  useEffect(() => {
-    if (!currentSong) return;
-    if (currentSong.volume === null || currentSong.volume === undefined) return;
-    const clampedVol = Math.max(0, Math.min(100, Math.round(currentSong.volume)));
-    setSongPlayerSettingsState((prev) => {
-      if (prev.volume === clampedVol) return prev;
-      return { ...prev, volume: clampedVol };
-    });
-  }, [currentSong?.id, currentSong?.volume]);
-
-  const selectSong = useCallback(
-    (songId: number | null, autoPlay = false) => {
-      setSongPlayerStatus(null);
-      const target = songId !== null ? activeSongs.find((s) => s.id === songId) : undefined;
-      const targetVolume =
-        target?.volume !== null && target?.volume !== undefined && Number.isFinite(target.volume)
-          ? Math.max(0, Math.min(100, Math.round(target.volume)))
-          : undefined;
-      updateSongPlayerSettings(
-        targetVolume !== undefined
-          ? { selectedSongId: songId, volume: targetVolume }
-          : { selectedSongId: songId }
-      );
-      if (autoPlay && songId !== null) {
-        isSongPlayingRef.current = true;
-        setIsSongPlaying(true);
-        setSongPlayRequestTick((t) => t + 1);
-        songPlaybackControllerRef.current?.play(target?.songURL ?? null, false, targetVolume ?? null);
-      }
-    },
-    [activeSongs, updateSongPlayerSettings]
-  );
-
-  const togglePlayCurrentSong = useCallback(() => {
-    if (!currentSong) return;
-    songPausedByAlarmRef.current = false;
-    setSongPlayerStatus(null);
-    const songVol =
-      currentSong.volume !== null && currentSong.volume !== undefined && Number.isFinite(currentSong.volume)
-        ? Math.max(0, Math.min(100, Math.round(currentSong.volume)))
-        : undefined;
-    if (songPlayerSettings.selectedSongId !== currentSong.id) {
-      updateSongPlayerSettings(
-        songVol !== undefined
-          ? { selectedSongId: currentSong.id, volume: songVol }
-          : { selectedSongId: currentSong.id }
-      );
-    }
-    const nextPlaying = !isSongPlayingRef.current;
-    isSongPlayingRef.current = nextPlaying;
-    setIsSongPlaying(nextPlaying);
-    if (nextPlaying) {
-      setSongPlayRequestTick((t) => t + 1);
-      songPlaybackControllerRef.current?.play(currentSong.songURL ?? null, false, songVol ?? null);
-    } else {
-      songPlaybackControllerRef.current?.pause();
-    }
-  }, [currentSong, songPlayerSettings.selectedSongId, updateSongPlayerSettings]);
-
-  // In-app alarms interrupt the song: pause it while the alarm rings, resume after Dismiss/Snooze.
-  const pauseSongForAlarm = useCallback(() => {
-    if (!isSongPlayingRef.current) return;
-    songPausedByAlarmRef.current = true;
-    isSongPlayingRef.current = false;
-    setIsSongPlaying(false);
-    songPlaybackControllerRef.current?.pause();
-    setSongPlayerStatus('Paused for alarm — resumes when the alarm is dismissed or snoozed.');
-  }, []);
-
-  const resumeSongAfterAlarm = useCallback(() => {
-    if (!songPausedByAlarmRef.current) return;
-    songPausedByAlarmRef.current = false;
-    setSongPlayerStatus(null);
-    if (!currentSong || isSongPlayingRef.current) return;
-    const songVol =
-      currentSong.volume !== null && currentSong.volume !== undefined && Number.isFinite(currentSong.volume)
-        ? Math.max(0, Math.min(100, Math.round(currentSong.volume)))
-        : undefined;
-    isSongPlayingRef.current = true;
-    setIsSongPlaying(true);
-    setSongPlayRequestTick((t) => t + 1);
-    // Called synchronously inside the Dismiss/Snooze tap, so mobile browsers allow unmuted playback.
-    songPlaybackControllerRef.current?.play(currentSong.songURL ?? null, false, songVol ?? null);
-  }, [currentSong]);
-
-  const stopSongPlayback = useCallback(() => {
-    songPausedByAlarmRef.current = false;
-    isSongPlayingRef.current = false;
-    setIsSongPlaying(false);
-    setSleepTimerEndsAtMs(null);
-    songPlaybackControllerRef.current?.pause();
-  }, []);
-
-  const playNextSong = useCallback(
-    (fromAutoEnd = false) => {
-      if (activeSongs.length === 0) {
-        isSongPlayingRef.current = false;
-        setIsSongPlaying(false);
-        return;
-      }
-      const currentIdx = currentSong ? activeSongs.findIndex((s) => s.id === currentSong.id) : -1;
-      let nextIdx: number;
-
-      if (songPlayerSettings.shuffle && activeSongs.length > 1) {
-        let candidate = currentIdx;
-        while (candidate === currentIdx) {
-          candidate = Math.floor(Math.random() * activeSongs.length);
-        }
-        nextIdx = candidate;
-      } else {
-        const candidate = currentIdx + 1;
-        if (candidate >= activeSongs.length) {
-          if (fromAutoEnd && songPlayerSettings.loopMode !== 'all') {
-            isSongPlayingRef.current = false;
-            setIsSongPlaying(false);
-            return;
-          }
-          nextIdx = 0;
-        } else {
-          nextIdx = candidate;
-        }
-      }
-
-      const target = activeSongs[nextIdx];
-      if (target) {
-        const targetVol =
-          target.volume !== null && target.volume !== undefined && Number.isFinite(target.volume)
-            ? Math.max(0, Math.min(100, Math.round(target.volume)))
-            : undefined;
-        updateSongPlayerSettings(
-          targetVol !== undefined
-            ? { selectedSongId: target.id, volume: targetVol }
-            : { selectedSongId: target.id }
-        );
-        isSongPlayingRef.current = true;
-        setIsSongPlaying(true);
-        setSongPlayRequestTick((t) => t + 1);
-        songPlaybackControllerRef.current?.play(target.songURL ?? null, true, targetVol ?? null);
-      }
-    },
-    [
-      activeSongs,
-      currentSong,
-      songPlayerSettings.shuffle,
-      songPlayerSettings.loopMode,
-      updateSongPlayerSettings,
-    ]
-  );
-
-  const playPreviousSong = useCallback(() => {
-    if (activeSongs.length === 0) return;
-    const currentIdx = currentSong ? activeSongs.findIndex((s) => s.id === currentSong.id) : 0;
-    const prevIdx = currentIdx <= 0 ? activeSongs.length - 1 : currentIdx - 1;
-    const target = activeSongs[prevIdx];
-    if (target) {
-      const targetVol =
-        target.volume !== null && target.volume !== undefined && Number.isFinite(target.volume)
-          ? Math.max(0, Math.min(100, Math.round(target.volume)))
-          : undefined;
-      updateSongPlayerSettings(
-        targetVol !== undefined
-          ? { selectedSongId: target.id, volume: targetVol }
-          : { selectedSongId: target.id }
-      );
-      isSongPlayingRef.current = true;
-      setIsSongPlaying(true);
-      setSongPlayRequestTick((t) => t + 1);
-      songPlaybackControllerRef.current?.play(target.songURL ?? null, true, targetVol ?? null);
-    }
-  }, [activeSongs, currentSong, updateSongPlayerSettings]);
-
-  const activeMilkStashItems = milkStashItems
-    .filter((item) => item.profileId === resolvedProfileId)
-    .sort((a, b) => {
-      const aKey = `${a.expressedDate}T${a.expressedTime || '00:00'}`;
-      const bKey = `${b.expressedDate}T${b.expressedTime || '00:00'}`;
-      return aKey.localeCompare(bKey); // FIFO: oldest first
-    });
-
-  const activeMedicineCourses = medicineCourses
-    .filter((c) => c.profileId === resolvedProfileId)
-    .sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''));
+  const {
+    activeMedicineCourses,
+    activeMilkStashItems,
+    pauseSongForAlarm,
+    playNextSong,
+    playPreviousSong,
+    resumeSongAfterAlarm,
+    selectSong,
+    stopSongPlayback,
+    togglePlayCurrentSong,
+  } = useSongPlayback({
+    activeSongs,
+    currentSong,
+    isSongPlayingRef,
+    medicineCourses,
+    milkStashItems,
+    resolvedProfileId,
+    setIsSongPlaying,
+    setSleepTimerEndsAtMs,
+    setSongPlayRequestTick,
+    setSongPlayerSettingsState,
+    setSongPlayerStatus,
+    songPausedByAlarmRef,
+    songPlaybackControllerRef,
+    songPlayerSettings,
+    updateSongPlayerSettings,
+  });
 
   const setUnitSystem = (system: UnitSystem) => {
     hasLocalUnitPrefRef.current = true;
@@ -1543,1720 +855,173 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void upsertEntry(toSettingRow('formula_settings', nextSettings));
   };
 
-  const addProfile = async (
-    profileData: Omit<ChildProfile, 'id'>
-  ): Promise<{ id?: string; error?: string }> => {
-    const newId = `profile-${Date.now()}`;
-    const newProfile: ChildProfile = { ...profileData, id: newId };
-    const rowsToUpsert: EntryRow[] = [
-      toProfileRow(newProfile),
-      toSettingRow('active_profile', newId, newProfile.name, newProfile.loggedBy),
-    ];
-
-    let birthMeasurement: BabyMeasurement | null = null;
-    if (
-      newProfile.type === 'baby' &&
-      (newProfile.birthWeightKg !== undefined ||
-        newProfile.birthLengthCm !== undefined ||
-        newProfile.birthHeadCircumferenceCm !== undefined)
-    ) {
-      birthMeasurement = {
-        id: `bm-birth-${Date.now()}`,
-        profileId: newId,
-        date: newProfile.dateOfEvent,
-        ageInMonths: 0,
-        ageInWeeks: 0,
-        weightKg: newProfile.birthWeightKg,
-        lengthCm: newProfile.birthLengthCm,
-        headCircumferenceCm: newProfile.birthHeadCircumferenceCm,
-        pediatricianVisit: true,
-        notes: 'Birth measurement',
-        loggedBy: newProfile.loggedBy,
-      };
-      rowsToUpsert.push(toBabyMeasurementRow(birthMeasurement, newProfile.name));
-    }
-
-    const result = await upsertEntries(rowsToUpsert);
-    if (result.error) {
-      return { error: result.error };
-    }
-
-    setProfiles((prev) => upsertById(prev, newProfile));
-    setActiveProfileIdState(newId);
-    if (birthMeasurement) {
-      setBabyMeasurements((prev) => upsertById(prev, birthMeasurement!));
-    }
-
-    return { id: newId };
-  };
-
-  const updateProfile = async (
-    id: string,
-    updates: Partial<ChildProfile>
-  ): Promise<{ error?: string }> => {
-    const existing = profiles.find((p) => p.id === id);
-    if (!existing) return { error: 'Profile not found.' };
-    const updated: ChildProfile = { ...existing, ...updates };
-
-    const rowsToUpsert: EntryRow[] = [toProfileRow(updated)];
-    const updatedMeasurementsById = new Map<string, BabyMeasurement>();
-
-    if (updated.type === 'baby') {
-      const birthDateChanged =
-        updates.dateOfEvent !== undefined && updates.dateOfEvent !== existing.dateOfEvent;
-      const birthStatsChanged =
-        'birthWeightKg' in updates ||
-        'birthLengthCm' in updates ||
-        'birthHeadCircumferenceCm' in updates;
-
-      if (birthDateChanged || birthStatsChanged) {
-        const profileMeasurements = babyMeasurements.filter((m) => m.profileId === id);
-        const existingBirthRecord = profileMeasurements.find((m) => m.ageInMonths === 0);
-
-        if (existingBirthRecord) {
-          const syncedBirth: BabyMeasurement = {
-            ...existingBirthRecord,
-            date: updated.dateOfEvent,
-            weightKg:
-              'birthWeightKg' in updates ? updated.birthWeightKg : existingBirthRecord.weightKg,
-            lengthCm:
-              'birthLengthCm' in updates ? updated.birthLengthCm : existingBirthRecord.lengthCm,
-            headCircumferenceCm:
-              'birthHeadCircumferenceCm' in updates
-                ? updated.birthHeadCircumferenceCm
-                : existingBirthRecord.headCircumferenceCm,
-          };
-          updatedMeasurementsById.set(syncedBirth.id, syncedBirth);
-          rowsToUpsert.push(toBabyMeasurementRow(syncedBirth, updated.name));
-        } else if (
-          updated.birthWeightKg !== undefined ||
-          updated.birthLengthCm !== undefined ||
-          updated.birthHeadCircumferenceCm !== undefined
-        ) {
-          const newBirthRecord: BabyMeasurement = {
-            id: `bm-birth-${Date.now()}`,
-            profileId: id,
-            date: updated.dateOfEvent,
-            ageInMonths: 0,
-            ageInWeeks: 0,
-            weightKg: updated.birthWeightKg,
-            lengthCm: updated.birthLengthCm,
-            headCircumferenceCm: updated.birthHeadCircumferenceCm,
-            pediatricianVisit: true,
-            notes: 'Birth measurement',
-            loggedBy: updated.loggedBy,
-          };
-          updatedMeasurementsById.set(newBirthRecord.id, newBirthRecord);
-          rowsToUpsert.push(toBabyMeasurementRow(newBirthRecord, updated.name));
-        }
-
-        if (birthDateChanged) {
-          for (const m of profileMeasurements) {
-            if (existingBirthRecord && m.id === existingBirthRecord.id) continue;
-            const exact = computeExactAgeFromBirth(updated.dateOfEvent, m.date);
-            if (!exact) continue;
-            const recalculated: BabyMeasurement = {
-              ...m,
-              ageInDays: exact.totalDays,
-              ageInMonths: exact.exactMonths,
-              ageInWeeks: exact.exactWeeks,
-            };
-            updatedMeasurementsById.set(recalculated.id, recalculated);
-            rowsToUpsert.push(toBabyMeasurementRow(recalculated, updated.name));
-          }
-        }
-      }
-    }
-
-    const result = await upsertEntries(rowsToUpsert);
-    if (result.error) {
-      return { error: result.error };
-    }
-
-    // If the profile name changed, keep the "profile name" column consistent across all its entries
-    if (updates.name !== undefined && updates.name.trim() !== existing.name.trim()) {
-      void updateEntriesProfileName(id, updated.name);
-      if (activeProfileId === id) {
-        void upsertEntry(toSettingRow('active_profile', id, updated.name, updated.loggedBy));
-      }
-    }
-
-    setProfiles((prev) => prev.map((p) => (p.id === id ? updated : p)));
-    if (updatedMeasurementsById.size > 0) {
-      setBabyMeasurements((prev) => {
-        const next = prev.map((m) => updatedMeasurementsById.get(m.id) ?? m);
-        for (const [mId, record] of updatedMeasurementsById.entries()) {
-          if (!next.some((m) => m.id === mId)) {
-            next.push(record);
-          }
-        }
-        return next;
-      });
-    }
-
-    return {};
-  };
-
-  const archiveProfile = async (id: string): Promise<{ error?: string }> => {
-    const others = profiles.filter((p) => p.id !== id && !p.archived);
-    if (others.length === 0) {
-      return { error: 'This is the only profile. Add another profile before archiving this one.' };
-    }
-    const result = await updateProfile(id, { archived: true, archivedAt: new Date().toISOString() });
-    if (result.error) return result;
-    if (activeProfileId === id || activeProfile?.id === id) {
-      setActiveProfileIdState(others[0].id);
-      void upsertEntry(toSettingRow('active_profile', others[0].id, others[0].name ?? null));
-    }
-    return {};
-  };
-
-  const restoreProfile = (id: string): Promise<{ error?: string }> =>
-    updateProfile(id, { archived: false, archivedAt: undefined });
-
-  const deleteProfile = (id: string) => {
-    const remaining = profiles.filter((p) => p.id !== id);
-    setProfiles(remaining);
-
-    const nextActiveId = activeProfileId === id ? remaining[0]?.id || '' : activeProfileId;
-    if (activeProfileId === id) {
-      setActiveProfileIdState(nextActiveId);
-    }
-
-    // Clean up stored records associated with this profile
-    setBabyMeasurements((prev) => prev.filter((m) => m.profileId !== id));
-    setFetalMeasurements((prev) => prev.filter((m) => m.profileId !== id));
-    setCompletedMilestones((prev) => prev.filter((m) => m.profileId !== id));
-    setKickSessions((prev) => prev.filter((k) => k.profileId !== id));
-    setLoveNotes((prev) => prev.filter((n) => n.profileId !== id));
-    setBreastfeedingSessions((prev) => prev.filter((s) => s.profileId !== id));
-    setMilkStashItems((prev) => prev.filter((item) => item.profileId !== id));
-    setMedicineCourses((prev) => prev.filter((c) => c.profileId !== id));
-
-    void deleteEntriesByProfileId(id).then(() => {
-      if (activeProfileId === id) {
-        const nextActiveName = remaining[0]?.name ?? null;
-        return upsertEntry(toSettingRow('active_profile', nextActiveId, nextActiveName));
-      }
-      return undefined;
-    });
-  };
-
-  const progressFetusToBaby = (params: {
-    fetalProfileId: string;
-    babyName: string;
-    gender: Gender;
-    birthDate: string;
-    birthWeightKg?: number;
-    birthLengthCm?: number;
-    birthHeadCircumferenceCm?: number;
-    notes?: string;
-    loggedBy?: string;
-    attachFetalHistory: boolean;
-  }): string => {
-    const fetus = profiles.find((p) => p.id === params.fetalProfileId);
-    const newBabyId = `baby-${Date.now()}`;
-    const loggerName = params.loggedBy?.trim() || fetus?.loggedBy || undefined;
-
-    // Compute prenatal snapshot from fetal measurements & kicks
-    const fMeasurements = fetalMeasurements.filter((m) => m.profileId === params.fetalProfileId);
-    const fKicks = kickSessions.filter((k) => k.profileId === params.fetalProfileId);
-    const lastScan = fMeasurements.length > 0 ? fMeasurements[fMeasurements.length - 1] : undefined;
-    const totalKicksLogged = fKicks.reduce((acc, k) => acc + (k.kicksCount || 0), 0);
-
-    const snapshot =
-      params.attachFetalHistory && fetus
-        ? {
-            fetalProfileId: fetus.id,
-            fetalName: fetus.name,
-            dueDate: fetus.dateOfEvent,
-            totalUltrasoundScans: fMeasurements.length,
-            totalKickSessions: fKicks.length,
-            totalKicksLogged,
-            lastGestationalWeeks: lastScan?.gestationalWeeks,
-            lastGestationalDays: lastScan?.gestationalDays,
-            lastEfwGrams: lastScan?.efwGrams,
-            scanLocation: lastScan?.scanLocation,
-            notes: fetus.notes,
-          }
-        : undefined;
-
-    const newBaby: ChildProfile = {
-      id: newBabyId,
-      name: params.babyName.trim(),
-      type: 'baby',
-      gender: params.gender,
-      dateOfEvent: params.birthDate,
-      birthWeightKg: params.birthWeightKg,
-      birthLengthCm: params.birthLengthCm,
-      birthHeadCircumferenceCm: params.birthHeadCircumferenceCm,
-      notes: params.notes?.trim() || undefined,
-      loggedBy: loggerName,
-      avatarColor: params.gender === 'girl' ? 'bg-rose-600' : 'bg-emerald-600',
-      avatarIcon: 'Baby',
-      attachedFetalProfileId: params.attachFetalHistory ? params.fetalProfileId : undefined,
-      prenatalSnapshot: snapshot,
-    };
-
-    const rowsToUpsert: EntryRow[] = [
-      toProfileRow(newBaby),
-      toSettingRow('active_profile', newBabyId, newBaby.name, loggerName),
-    ];
-
-    const updatedFetus: ChildProfile | null =
-      fetus && params.attachFetalHistory
-        ? {
-            ...fetus,
-            attachedToBabyId: newBabyId,
-            isArchivedFetus: true,
-            graduatedAt: new Date().toISOString(),
-          }
-        : null;
-
-    if (updatedFetus) {
-      rowsToUpsert.push(toProfileRow(updatedFetus));
-    }
-
-    // Update profiles: add new baby, and if attached, update fetus with attachedToBabyId & isArchivedFetus
-    setProfiles((prev) => {
-      const updatedPrev = prev.map((p) => (updatedFetus && p.id === updatedFetus.id ? updatedFetus : p));
-      return upsertById(updatedPrev, newBaby);
-    });
-
-    // Add baseline newborn measurement if values provided
-    if (params.birthWeightKg || params.birthLengthCm || params.birthHeadCircumferenceCm) {
-      const birthMeasurement: BabyMeasurement = {
-        id: `bm-${Date.now()}`,
-        profileId: newBabyId,
-        date: params.birthDate,
-        ageInMonths: 0,
-        ageInWeeks: 0,
-        weightKg: params.birthWeightKg,
-        lengthCm: params.birthLengthCm,
-        headCircumferenceCm: params.birthHeadCircumferenceCm,
-        pediatricianVisit: true,
-        notes: 'Birth checkup recorded upon delivery',
-        loggedBy: loggerName,
-      };
-      setBabyMeasurements((prev) => upsertById(prev, birthMeasurement));
-      rowsToUpsert.push(toBabyMeasurementRow(birthMeasurement, newBaby.name));
-    }
-
-    // Add welcome love note
-    const welcomeNote: LoveNote = {
-      id: `note-${Date.now()}`,
-      profileId: newBabyId,
-      date: params.birthDate,
-      stageLabel: 'Birth Day 🎉',
-      author: loggerName || 'Family',
-      emoji: '🌟',
-      content: `Welcome to the world, precious ${params.babyName.trim()}! You arrived safely on ${params.birthDate}, filling all our hearts with boundless love and joy.`,
-    };
-    setLoveNotes((prev) => upsertById(prev, welcomeNote, true));
-    rowsToUpsert.push(toLoveNoteRow(welcomeNote, newBaby.name));
-
-    // Set active profile to the newborn baby
-    setActiveProfileIdState(newBabyId);
-    void upsertEntries(rowsToUpsert);
-
-    return newBabyId;
-  };
-
-  const getAttachedFetalProfile = (babyProfileId: string): ChildProfile | undefined => {
-    const baby = profiles.find((p) => p.id === babyProfileId);
-    if (!baby?.attachedFetalProfileId) return undefined;
-    return profiles.find((p) => p.id === baby.attachedFetalProfileId);
-  };
-
-  const getAttachedFetalMeasurements = (babyProfileId: string): FetalMeasurement[] => {
-    const baby = profiles.find((p) => p.id === babyProfileId);
-    if (!baby?.attachedFetalProfileId) return [];
-    return fetalMeasurements
-      .filter((m) => m.profileId === baby.attachedFetalProfileId)
-      .sort((a, b) => a.gestationalWeeks * 7 + a.gestationalDays - (b.gestationalWeeks * 7 + b.gestationalDays));
-  };
-
-  const getAttachedKickSessions = (babyProfileId: string): KickSession[] => {
-    const baby = profiles.find((p) => p.id === babyProfileId);
-    if (!baby?.attachedFetalProfileId) return [];
-    return kickSessions.filter((k) => k.profileId === baby.attachedFetalProfileId);
-  };
-
-  const getAttachedFetalLoveNotes = (babyProfileId: string): LoveNote[] => {
-    const baby = profiles.find((p) => p.id === babyProfileId);
-    if (!baby?.attachedFetalProfileId) return [];
-    return loveNotes.filter((n) => n.profileId === baby.attachedFetalProfileId);
-  };
-
-  const addBabyMeasurement = async (
-    measurement: Omit<BabyMeasurement, 'id' | 'profileId'>
-  ): Promise<{ error?: string }> => {
-    const newM: BabyMeasurement = {
-      ...measurement,
-      id: `bm-${Date.now()}`,
-      profileId: activeProfileId,
-    };
-    const result = await upsertEntry(
-      toBabyMeasurementRow(newM, getProfileNameById(newM.profileId) ?? activeProfile?.name)
-    );
-    if (result.error) return result;
-    setBabyMeasurements((prev) => upsertById(prev, newM));
-    return {};
-  };
-
-  const updateBabyMeasurement = async (
-    id: string,
-    updates: Partial<BabyMeasurement>
-  ): Promise<{ error?: string }> => {
-    const existing = babyMeasurements.find((m) => m.id === id);
-    if (!existing) return { error: 'Measurement not found.' };
-    const updated: BabyMeasurement = { ...existing, ...updates };
-    const result = await upsertEntry(
-      toBabyMeasurementRow(updated, getProfileNameById(updated.profileId) ?? activeProfile?.name)
-    );
-    if (result.error) return result;
-    setBabyMeasurements((prev) => prev.map((m) => (m.id === id ? updated : m)));
-    return {};
-  };
-
-  const deleteBabyMeasurement = (id: string) => {
-    setBabyMeasurements((prev) => prev.filter((m) => m.id !== id));
-    void deleteEntryById(makeBabyMeasurementEntryId(id));
-  };
-
-  const addFetalMeasurement = async (
-    measurement: Omit<FetalMeasurement, 'id' | 'profileId'>
-  ): Promise<{ error?: string }> => {
-    const newM: FetalMeasurement = {
-      ...measurement,
-      id: `fm-${Date.now()}`,
-      profileId: activeProfileId,
-    };
-    const result = await upsertEntry(
-      toFetalMeasurementRow(newM, getProfileNameById(newM.profileId) ?? activeProfile?.name)
-    );
-    if (result.error) return result;
-    setFetalMeasurements((prev) => upsertById(prev, newM));
-    return {};
-  };
-
-  const updateFetalMeasurement = async (
-    id: string,
-    updates: Partial<FetalMeasurement>
-  ): Promise<{ error?: string }> => {
-    const existing = fetalMeasurements.find((m) => m.id === id);
-    if (!existing) return { error: 'Measurement not found.' };
-    const updated: FetalMeasurement = { ...existing, ...updates };
-    const result = await upsertEntry(
-      toFetalMeasurementRow(updated, getProfileNameById(updated.profileId) ?? activeProfile?.name)
-    );
-    if (result.error) return result;
-    setFetalMeasurements((prev) => prev.map((m) => (m.id === id ? updated : m)));
-    return {};
-  };
-
-  const deleteFetalMeasurement = (id: string) => {
-    setFetalMeasurements((prev) => prev.filter((m) => m.id !== id));
-    void deleteEntryById(makeFetalMeasurementEntryId(id));
-  };
-
-  const sameMilestone = (m: CompletedMilestone, profileId: string, milestoneId: string) =>
-    m.profileId === profileId && m.milestoneId === milestoneId;
-
-  /** Shows the change at once, saves it, and puts the old state back if the database refused it. */
-  const saveMilestone = async (next: CompletedMilestone, previous?: CompletedMilestone): Promise<{ error?: string }> => {
-    setCompletedMilestones((prev) => upsertMilestone(prev, next));
-    const result = await upsertEntry(
-      toMilestoneRow(next, getProfileNameById(next.profileId) ?? activeProfile?.name)
-    );
-    if (result.error) {
-      setCompletedMilestones((prev) =>
-        previous
-          ? upsertMilestone(prev, previous)
-          : prev.filter((m) => !sameMilestone(m, next.profileId, next.milestoneId))
-      );
-      return result;
-    }
-    return {};
-  };
-
-  const removeMilestone = async (profileId: string, milestoneId: string): Promise<{ error?: string }> => {
-    const existing = completedMilestones.find((m) => sameMilestone(m, profileId, milestoneId));
-    setCompletedMilestones((prev) => prev.filter((m) => !sameMilestone(m, profileId, milestoneId)));
-    const result = await deleteEntryById(makeMilestoneEntryId(profileId, milestoneId));
-    if (result.error) {
-      if (existing) setCompletedMilestones((prev) => upsertMilestone(prev, existing));
-      return result;
-    }
-    return {};
-  };
-
-  const toggleMilestone = async (
-    milestoneId: string,
-    notes?: string,
-    photoUrl?: string,
-    loggedBy?: string
-  ): Promise<{ error?: string }> => {
-    const exists = completedMilestones.find((m) => sameMilestone(m, activeProfileId, milestoneId));
-    if (exists) return removeMilestone(activeProfileId, milestoneId);
-    return saveMilestone({
-      milestoneId,
-      profileId: activeProfileId,
-      dateAchieved: getLocalTodayDateStr(),
-      notes,
-      photoUrl,
-      loggedBy: loggedBy?.trim() || undefined,
-    });
-  };
-
-  const addCustomMilestone = async (milestone: {
-    title: string;
-    category: CompletedMilestone['customCategory'];
-    dateAchieved: string;
-    notes?: string;
-    loggedBy?: string;
-  }): Promise<{ error?: string }> =>
-    saveMilestone({
-      milestoneId: `custom-${Date.now()}`,
-      profileId: activeProfileId,
-      dateAchieved: milestone.dateAchieved,
-      isCustom: true,
-      customTitle: milestone.title,
-      customCategory: milestone.category,
-      notes: milestone.notes,
-      loggedBy: milestone.loggedBy?.trim() || undefined,
-    });
-
-  const updateCompletedMilestone = async (
-    milestoneId: string,
-    updates: Partial<Pick<CompletedMilestone, 'dateAchieved' | 'notes' | 'loggedBy'>>
-  ): Promise<{ error?: string }> => {
-    const existing = completedMilestones.find((m) => sameMilestone(m, activeProfileId, milestoneId));
-    if (!existing) return { error: 'This milestone is no longer ticked.' };
-    const next: CompletedMilestone = { ...existing, ...updates };
-    if (!next.dateAchieved) next.dateAchieved = existing.dateAchieved;
-    next.notes = next.notes?.trim() || undefined;
-    next.loggedBy = next.loggedBy?.trim() || undefined;
-    return saveMilestone(next, existing);
-  };
-
-  const removeCompletedMilestone = (milestoneId: string) => removeMilestone(activeProfileId, milestoneId);
-
-  const addKickSession = async (session: Omit<KickSession, 'id' | 'profileId'>): Promise<{ error?: string }> => {
-    const newSession: KickSession = {
-      ...session,
-      id: `kick-${Date.now()}`,
-      profileId: activeProfileId,
-    };
-    setKickSessions((prev) => upsertById(prev, newSession, true));
-    const result = await upsertEntry(
-      toKickSessionRow(newSession, getProfileNameById(activeProfileId) ?? activeProfile?.name)
-    );
-    if (result.error) {
-      setKickSessions((prev) => prev.filter((k) => k.id !== newSession.id));
-      return result;
-    }
-    return {};
-  };
-
-  const deleteKickSession = (id: string) => {
-    setKickSessions((prev) => prev.filter((k) => k.id !== id));
-    void deleteEntryById(makeKickSessionEntryId(id));
-  };
-
-  const addLoveNote = async (note: Omit<LoveNote, 'id' | 'profileId'>): Promise<{ error?: string }> => {
-    const newNote: LoveNote = {
-      ...note,
-      id: `note-${Date.now()}`,
-      profileId: activeProfileId,
-    };
-    setLoveNotes((prev) => upsertById(prev, newNote, true));
-    const result = await upsertEntry(
-      toLoveNoteRow(newNote, getProfileNameById(activeProfileId) ?? activeProfile?.name)
-    );
-    if (result.error) {
-      setLoveNotes((prev) => prev.filter((n) => n.id !== newNote.id));
-      return result;
-    }
-    return {};
-  };
-
-  const deleteLoveNote = (id: string) => {
-    setLoveNotes((prev) => prev.filter((n) => n.id !== id));
-    void deleteEntryById(makeLoveNoteEntryId(id));
-  };
-
-  const addBreastfeedingSession = async (
-    session: Omit<BreastfeedingSession, 'id' | 'profileId'>
-  ): Promise<{ session?: BreastfeedingSession; error?: string }> => {
-    const targetProfileId = resolvedProfileId || activeProfileId;
-    if (!targetProfileId) {
-      return { error: 'Select or create a profile first before logging nursing sessions.' };
-    }
-    const nursingInput = sessionToNursingInput(session, targetProfileId);
-    const result = await insertNursingRecord(nursingInput);
-    if (result.error || !result.record) {
-      return { error: result.error || 'Unable to save session to "nursing" table.' };
-    }
-    const createdRecord = result.record;
-    setNursingRecords((prev) => {
-      const exists = prev.some((r) => r.id === createdRecord.id);
-      const next = exists
-        ? prev.map((r) => (r.id === createdRecord.id ? createdRecord : r))
-        : [createdRecord, ...prev];
-      return next.sort((a, b) => {
-        const aKey = `${a.date ?? a.created_at.slice(0, 10)}T${a.time ?? a.created_at.slice(11, 19)}`;
-        const bKey = `${b.date ?? b.created_at.slice(0, 10)}T${b.time ?? b.created_at.slice(11, 19)}`;
-        return bKey.localeCompare(aKey);
-      });
-    });
-    return { session: nursingRecordToSession(createdRecord, targetProfileId) };
-  };
-
-  const updateBreastfeedingSession = async (
-    id: string,
-    updates: Partial<BreastfeedingSession>
-  ): Promise<{ error?: string }> => {
-    const nursingMatch = id.match(/^nursing-(\d+)$/);
-    if (nursingMatch) {
-      const dbId = Number(nursingMatch[1]);
-      const result = await updateNursingRecord(dbId, sessionToNursingInput(updates));
-      if (result.error) return { error: result.error };
-      if (result.record) {
-        const updated = result.record;
-        setNursingRecords((prev) => prev.map((r) => (r.id === dbId ? updated : r)));
-      }
-      return {};
-    }
-
-    // Backward-compatible update for legacy rows still stored in `entries`
-    const existing = breastfeedingSessions.find((s) => s.id === id);
-    if (!existing) return { error: 'Session not found.' };
-    const updated: BreastfeedingSession = { ...existing, ...updates, id };
-    const result = await upsertEntry(
-      toBreastfeedingSessionRow(
-        updated,
-        getProfileNameById(updated.profileId) ?? activeProfile?.name
-      )
-    );
-    if (result.error) return { error: result.error };
-    setBreastfeedingSessions((prev) => prev.map((s) => (s.id === id ? updated : s)));
-    return {};
-  };
-
-  const deleteBreastfeedingSession = async (id: string): Promise<{ error?: string }> => {
-    const nursingMatch = id.match(/^nursing-(\d+)$/);
-    if (nursingMatch) {
-      const dbId = Number(nursingMatch[1]);
-      setNursingRecords((prev) => prev.filter((r) => r.id !== dbId));
-      return deleteNursingRecord(dbId);
-    }
-
-    setBreastfeedingSessions((prev) => prev.filter((s) => s.id !== id));
-    return deleteEntryById(makeBreastfeedingSessionEntryId(id));
-  };
-
-  const addMilkStashItem = async (
-    item: Omit<MilkStashItem, 'id' | 'profileId'>
-  ): Promise<{ item?: MilkStashItem; error?: string }> => {
-    const targetProfileId = resolvedProfileId || activeProfileId;
-    if (!targetProfileId) {
-      return { error: 'Select or create a profile first before adding milk stash.' };
-    }
-    const newItem: MilkStashItem = {
-      ...item,
-      id: `stash-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      profileId: targetProfileId,
-      createdAt: item.createdAt ?? new Date().toISOString(),
-    };
-    const result = await upsertEntry(
-      toMilkStashItemRow(newItem, getProfileNameById(targetProfileId) ?? activeProfile?.name)
-    );
-    if (result.error) {
-      return { error: result.error };
-    }
-    setMilkStashItems((prev) => upsertById(prev, newItem, true));
-    return { item: newItem };
-  };
-
-  const updateMilkStashItem = async (
-    id: string,
-    updates: Partial<MilkStashItem>
-  ): Promise<{ error?: string }> => {
-    const existing = milkStashItems.find((item) => item.id === id);
-    if (!existing) return { error: 'Stash item not found.' };
-    const updated: MilkStashItem = { ...existing, ...updates, id };
-    const result = await upsertEntry(
-      toMilkStashItemRow(updated, getProfileNameById(updated.profileId) ?? activeProfile?.name)
-    );
-    if (result.error) return { error: result.error };
-    setMilkStashItems((prev) => prev.map((item) => (item.id === id ? updated : item)));
-    return {};
-  };
-
-  const deleteMilkStashItem = async (id: string): Promise<{ error?: string }> => {
-    setMilkStashItems((prev) => prev.filter((item) => item.id !== id));
-    return deleteEntryById(makeMilkStashItemEntryId(id));
-  };
-
-  /** Adds a course, or replaces the one with the same id. */
-  const saveMedicineCourse = async (
-    course: Omit<MedicineCourse, 'id' | 'profileId'> & { id?: string }
-  ): Promise<{ course?: MedicineCourse; error?: string }> => {
-    const existing = course.id ? medicineCourses.find((c) => c.id === course.id) : undefined;
-    const targetProfileId = existing?.profileId || resolvedProfileId || activeProfileId;
-    if (!targetProfileId) return { error: 'Select or create a profile first.' };
-    const next: MedicineCourse = {
-      ...course,
-      id: existing?.id ?? `course-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      profileId: targetProfileId,
-      createdAt: existing?.createdAt ?? new Date().toISOString(),
-    };
-    const result = await upsertEntry(
-      toMedicineCourseRow(next, getProfileNameById(targetProfileId) ?? activeProfile?.name)
-    );
-    if (result.error) return { error: result.error };
-    setMedicineCourses((prev) => upsertById(prev, next, true));
-    return { course: next };
-  };
-
-  const deleteMedicineCourse = async (id: string): Promise<{ error?: string }> => {
-    const result = await deleteEntryById(makeMedicineCourseEntryId(id));
-    if (!result.error) setMedicineCourses((prev) => prev.filter((c) => c.id !== id));
-    return result;
-  };
-
-  const updateCaregivers = (names: string[]) => {
-    const next = normalizeCaregiverList(names);
-    if (!next) return;
-    setCaregivers(next);
-    void upsertEntry(toSettingRow('caregivers', next));
-  };
-
-  const updateBreastfeedingSchedule = (updates: Partial<BreastfeedingScheduleSettings>) => {
-    setBreastfeedingSchedule((prev) => {
-      const next: BreastfeedingScheduleSettings = { ...prev, ...updates };
-      void upsertEntry(toSettingRow('breastfeeding_schedule', next));
-      return next;
-    });
-  };
-
-  const updateMilkFreshnessConfig = (
-    updates: Partial<Omit<MilkFreshnessConfig, 'rules'>> & {
-      rules?: Partial<MilkFreshnessConfig['rules']>;
-    }
-  ) => {
-    setMilkFreshnessConfig((prev) => {
-      const next: MilkFreshnessConfig = {
-        calculationMode: updates.calculationMode ?? prev.calculationMode,
-        rules: {
-          ...prev.rules,
-          ...(updates.rules ?? {}),
-        },
-        roomIsWarm: updates.roomIsWarm ?? prev.roomIsWarm,
-      };
-      void upsertEntry(toSettingRow('breastfeeding_freshness', next));
-      return next;
-    });
-  };
-
-  const resetMilkFreshnessConfig = () => {
-    const defaults = mergeMilkFreshnessConfig(null);
-    setMilkFreshnessConfig(defaults);
-    void upsertEntry(toSettingRow('breastfeeding_freshness', defaults));
-  };
-
-
-
-  const refreshCareTables = useCallback(async () => {
-    setIsCareTablesLoading(true);
-    const since = historyRequestedRef.current;
-    try {
-      const [
-        loadedGrowth,
-        loadedRoutine,
-        loadedNotes,
-        loadedNursing,
-        loadedSongs,
-        loadedAlarms,
-        loadedMilkFormula,
-      ] = await Promise.all([
-        fetchGrowthRecords(),
-        fetchRoutineRecords(since),
-        fetchNoteRecords(),
-        fetchNursingRecords(since),
-        fetchSongRecords(),
-        fetchAlarmRecords(),
-        fetchMilkFormulaRecords(),
-      ]);
-      // A wider history request may have started meanwhile; its answer must not be replaced.
-      const current = since === historyRequestedRef.current;
-      if (loadedGrowth !== null) setGrowthRecords(loadedGrowth);
-      if (loadedRoutine !== null && current) setRoutineRecords(loadedRoutine);
-      if (loadedNotes !== null) setNoteRecords(loadedNotes);
-      if (loadedNursing !== null && current) setNursingRecords(loadedNursing);
-      if (loadedSongs !== null) setSongRecords(loadedSongs);
-      if (loadedAlarms !== null) setAlarmRecords(loadedAlarms);
-      if (loadedMilkFormula !== null) setMilkFormulaRecords(loadedMilkFormula);
-      // A wider request may have started meanwhile: only report what this one loaded.
-      if (current) {
-        if (loadedRoutine !== null && loadedNursing !== null) setMainTablesLoadedFrom(since ?? 'all');
-        else setMainTablesFailedFrom({ from: since ?? 'all' });
-      }
-    } finally {
-      setIsCareTablesLoading(false);
-    }
-  }, []);
-
-  const loadOlderHistory = useCallback(
-    (target: string | 'all') => {
-      const current = historyRequestedRef.current;
-      if (isHistoryCovered(current, target)) return;
-      const next = target === 'all' ? null : target;
-      historyRequestedRef.current = next;
-      setHistoryRequestedFrom(next);
-      void refreshCareTables();
-    },
-    [refreshCareTables]
-  );
-
-  // The wider request counts as loaded once every busy table has answered it. If one of
-  // them failed, go back to what is loaded so screens stop waiting and can ask again.
-  useEffect(() => {
-    const key = historyRequestedFrom ?? 'all';
-    const answers = [mainTablesLoadedFrom, sleep.loadedFrom, activities.loadedFrom, meals.loadedFrom];
-    const covers = (loaded: string | undefined) => loaded !== undefined && (loaded === 'all' || (key !== 'all' && loaded <= key));
-    if (answers.every(covers)) {
-      setHistoryLoadedFrom(historyRequestedFrom);
-      return;
-    }
-    const failures = [mainTablesFailedFrom, sleep.failedFrom, activities.failedFrom, meals.failedFrom];
-    const fresh = failures.filter(
-      (f): f is { from: string } => !!f && f.from === key && !handledHistoryFailures.current.has(f)
-    );
-    if (fresh.length > 0 && historyLoadedFrom !== historyRequestedFrom) {
-      fresh.forEach((f) => handledHistoryFailures.current.add(f));
-      historyRequestedRef.current = historyLoadedFrom;
-      setHistoryRequestedFrom(historyLoadedFrom);
-    }
-  }, [
-    historyRequestedFrom,
+  const {
+    addBabyMeasurement,
+    addBreastfeedingSession,
+    addCustomMilestone,
+    addFetalMeasurement,
+    addKickSession,
+    addLoveNote,
+    addMilkStashItem,
+    addProfile,
+    archiveProfile,
+    deleteBabyMeasurement,
+    deleteBreastfeedingSession,
+    deleteFetalMeasurement,
+    deleteKickSession,
+    deleteLoveNote,
+    deleteMedicineCourse,
+    deleteMilkStashItem,
+    deleteProfile,
+    getAttachedFetalLoveNotes,
+    getAttachedFetalMeasurements,
+    getAttachedFetalProfile,
+    getAttachedKickSessions,
+    progressFetusToBaby,
+    removeCompletedMilestone,
+    resetMilkFreshnessConfig,
+    restoreProfile,
+    saveMedicineCourse,
+    toggleMilestone,
+    updateBabyMeasurement,
+    updateBreastfeedingSchedule,
+    updateBreastfeedingSession,
+    updateCaregivers,
+    updateCompletedMilestone,
+    updateFetalMeasurement,
+    updateMilkFreshnessConfig,
+    updateMilkStashItem,
+    updateProfile,
+  } = useEntryActions({
+    activeProfile,
+    activeProfileId,
+    babyMeasurements,
+    breastfeedingSessions,
+    completedMilestones,
+    fetalMeasurements,
+    getProfileNameById,
+    kickSessions,
+    loveNotes,
+    medicineCourses,
+    milkStashItems,
+    profiles,
+    resolvedProfileId,
+    setActiveProfileIdState,
+    setBabyMeasurements,
+    setBreastfeedingSchedule,
+    setBreastfeedingSessions,
+    setCaregivers,
+    setCompletedMilestones,
+    setFetalMeasurements,
+    setKickSessions,
+    setLoveNotes,
+    setMedicineCourses,
+    setMilkFreshnessConfig,
+    setMilkStashItems,
+    setNursingRecords,
+    setProfiles,
+  });
+
+
+
+  const {
+    loadOlderHistory,
+    refreshAllData,
+    refreshCareTables,
+  } = useDataRefresh({
+    activities,
+    handledHistoryFailures,
+    hasLocalUnitPrefRef,
     historyLoadedFrom,
-    mainTablesLoadedFrom,
+    historyRequestedFrom,
+    historyRequestedRef,
     mainTablesFailedFrom,
-    sleep.loadedFrom,
-    sleep.failedFrom,
-    activities.loadedFrom,
-    activities.failedFrom,
-    meals.loadedFrom,
-    meals.failedFrom,
-  ]);
+    mainTablesLoadedFrom,
+    meals,
+    refreshAllDataRef,
+    setActiveProfileIdState,
+    setAlarmRecords,
+    setBabyMeasurements,
+    setBreastfeedingSchedule,
+    setBreastfeedingSessions,
+    setCaregivers,
+    setCompletedMilestones,
+    setFetalMeasurements,
+    setFormulaSettings,
+    setGrowthRecords,
+    setHistoryLoadedFrom,
+    setHistoryRequestedFrom,
+    setIsCareTablesLoading,
+    setIsEntriesLoading,
+    setKickSessions,
+    setLoveNotes,
+    setMainTablesFailedFrom,
+    setMainTablesLoadedFrom,
+    setMedicineCourses,
+    setMilkFormulaRecords,
+    setMilkFreshnessConfig,
+    setMilkStashItems,
+    setNoteRecords,
+    setNursingRecords,
+    setProfiles,
+    setRoutineRecords,
+    setSongRecords,
+    setUnitSystemState,
+    sleep,
+  });
 
-  const refreshAllData = useCallback(async () => {
-    setIsEntriesLoading(true);
-    const refreshEntriesPromise = (async () => {
-      try {
-        const rows = await fetchAllEntries();
-        if (rows === null) return;
-
-        const loadedProfiles: ChildProfile[] = [];
-        const loadedBabyMeasurements: BabyMeasurement[] = [];
-        const loadedFetalMeasurements: FetalMeasurement[] = [];
-        const loadedMilestones: CompletedMilestone[] = [];
-        const loadedKicks: KickSession[] = [];
-        const loadedLoveNotes: LoveNote[] = [];
-        const loadedBreastfeedingSessions: BreastfeedingSession[] = [];
-        const loadedMilkStashItems: MilkStashItem[] = [];
-        const loadedMedicineCourses: MedicineCourse[] = [];
-        let loadedUnits: UnitSystem | null = null;
-        let loadedFormulaSettings: FormulaSettings | null = null;
-        let loadedBreastfeedingSchedule: BreastfeedingScheduleSettings | null = null;
-        let loadedMilkFreshnessConfig: MilkFreshnessConfig | null = null;
-        let loadedActiveProfileId: string | null = null;
-
-        for (const row of rows) {
-          switch (row.entry_type) {
-            case 'profile':
-              if (row.payload) loadedProfiles.push(row.payload as ChildProfile);
-              break;
-            case 'baby_measurement':
-              if (row.payload) loadedBabyMeasurements.push(row.payload as BabyMeasurement);
-              break;
-            case 'fetal_measurement':
-              if (row.payload) loadedFetalMeasurements.push(row.payload as FetalMeasurement);
-              break;
-            case 'completed_milestone':
-              if (row.payload) loadedMilestones.push(row.payload as CompletedMilestone);
-              break;
-            case 'kick_session':
-              if (row.payload) loadedKicks.push(row.payload as KickSession);
-              break;
-            case 'love_note':
-              if (row.payload) loadedLoveNotes.push(row.payload as LoveNote);
-              break;
-            case 'breastfeeding_session':
-              if (row.payload) loadedBreastfeedingSessions.push(row.payload as BreastfeedingSession);
-              break;
-            case 'milk_stash_item':
-              if (row.payload) loadedMilkStashItems.push(row.payload as MilkStashItem);
-              break;
-            case 'medicine_course':
-              if (row.payload) loadedMedicineCourses.push(row.payload as MedicineCourse);
-              break;
-            case 'setting': {
-              const setting = row.payload as SettingPayload | undefined;
-              if (!setting) break;
-              if (setting.key === 'units' && (setting.value === 'metric' || setting.value === 'imperial')) {
-                loadedUnits = setting.value;
-              } else if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
-                loadedFormulaSettings = setting.value as FormulaSettings;
-              } else if (setting.key === 'caregivers') {
-                const list = normalizeCaregiverList(setting.value);
-                if (list) setCaregivers(list);
-              } else if (
-                setting.key === 'breastfeeding_schedule' &&
-                setting.value &&
-                typeof setting.value === 'object'
-              ) {
-                loadedBreastfeedingSchedule = {
-                  ...APP_CONFIG.breastfeeding.defaultSchedule,
-                  ...(setting.value as Partial<BreastfeedingScheduleSettings>),
-                };
-              } else if (
-                setting.key === 'breastfeeding_freshness' &&
-                setting.value &&
-                typeof setting.value === 'object'
-              ) {
-                loadedMilkFreshnessConfig = mergeMilkFreshnessConfig(
-                  setting.value as Partial<MilkFreshnessConfig>
-                );
-              } else if (setting.key === 'active_profile' && typeof setting.value === 'string') {
-                loadedActiveProfileId = setting.value;
-              }
-              break;
-            }
-          }
-        }
-
-        setProfiles(loadedProfiles);
-        setBabyMeasurements(loadedBabyMeasurements);
-        setFetalMeasurements(loadedFetalMeasurements);
-        setCompletedMilestones(loadedMilestones);
-        setKickSessions(loadedKicks.reverse());
-        setLoveNotes(loadedLoveNotes.reverse());
-        setBreastfeedingSessions(loadedBreastfeedingSessions.reverse());
-        setMilkStashItems(loadedMilkStashItems.reverse());
-        setMedicineCourses(loadedMedicineCourses.reverse());
-
-        if (loadedUnits && !hasLocalUnitPrefRef.current) setUnitSystemState(loadedUnits);
-        if (loadedFormulaSettings) setFormulaSettings(loadedFormulaSettings);
-        if (loadedBreastfeedingSchedule) setBreastfeedingSchedule(loadedBreastfeedingSchedule);
-        if (loadedMilkFreshnessConfig) setMilkFreshnessConfig(loadedMilkFreshnessConfig);
-
-        setActiveProfileIdState((current) => {
-          if (current && loadedProfiles.some((p) => p.id === current)) return current;
-          if (loadedActiveProfileId && loadedProfiles.some((p) => p.id === loadedActiveProfileId)) {
-            return loadedActiveProfileId;
-          }
-          return loadedProfiles[0]?.id || '';
-        });
-      } finally {
-        setIsEntriesLoading(false);
-      }
-    })();
-
-    await Promise.all([refreshEntriesPromise, refreshCareTables()]);
-  }, [refreshCareTables]);
-  refreshAllDataRef.current = refreshAllData;
-
-  // Keep synced data up to date when returning to the tab, focusing the window, or reconnecting online
-  const lastAutoSyncRef = useRef<number>(Date.now());
-  useEffect(() => {
-    const AUTO_SYNC_THROTTLE_MS = APP_CONFIG.storage.autoSyncThrottleMs;
-    const maybeSyncLatest = () => {
-      if (document.visibilityState === 'hidden') return;
-      const now = Date.now();
-      if (now - lastAutoSyncRef.current < AUTO_SYNC_THROTTLE_MS) return;
-      lastAutoSyncRef.current = now;
-      void refreshAllData();
-    };
-
-    window.addEventListener('focus', maybeSyncLatest);
-    window.addEventListener('online', maybeSyncLatest);
-    document.addEventListener('visibilitychange', maybeSyncLatest);
-    return () => {
-      window.removeEventListener('focus', maybeSyncLatest);
-      window.removeEventListener('online', maybeSyncLatest);
-      document.removeEventListener('visibilitychange', maybeSyncLatest);
-    };
-  }, [refreshAllData]);
-
-  const addGrowthRecord = async (
-    input: NewGrowthRecordInput
-  ): Promise<{ record: GrowthRecord | null; error?: string }> => {
-    const resolvedInput: NewGrowthRecordInput = {
-      ...input,
-      profile_id: input.profile_id !== undefined ? input.profile_id : activeProfile?.id || null,
-    };
-    const result = await insertGrowthRecord(resolvedInput);
-    if (result.record) {
-      const created = result.record;
-      setGrowthRecords((prev) => {
-        const exists = prev.some((r) => r.id === created.id);
-        const next = exists ? prev.map((r) => (r.id === created.id ? created : r)) : [created, ...prev];
-        return next.sort((a, b) => {
-          const aKey = `${a.date ?? a.created_at.slice(0, 10)}T${a.time ?? a.created_at.slice(11, 19)}`;
-          const bKey = `${b.date ?? b.created_at.slice(0, 10)}T${b.time ?? b.created_at.slice(11, 19)}`;
-          return bKey.localeCompare(aKey);
-        });
-      });
-    }
-    return result;
-  };
-
-  const addGrowthRecordsBulk = async (
-    inputs: NewGrowthRecordInput[]
-  ): Promise<{ records: GrowthRecord[]; error?: string }> => {
-    const resolvedInputs: NewGrowthRecordInput[] = inputs.map((input) => ({
-      ...input,
-      profile_id: input.profile_id !== undefined ? input.profile_id : activeProfile?.id || null,
-    }));
-    const result = await insertGrowthRecordsBulk(resolvedInputs);
-    if (result.records.length > 0) {
-      setGrowthRecords((prev) => {
-        const byId = new Map<number, GrowthRecord>();
-        for (const r of prev) byId.set(r.id, r);
-        for (const r of result.records) byId.set(r.id, r);
-        return Array.from(byId.values()).sort((a, b) => {
-          const aKey = `${a.date ?? a.created_at.slice(0, 10)}T${a.time ?? a.created_at.slice(11, 19)}`;
-          const bKey = `${b.date ?? b.created_at.slice(0, 10)}T${b.time ?? b.created_at.slice(11, 19)}`;
-          return bKey.localeCompare(aKey);
-        });
-      });
-      void refreshCareTables();
-    }
-    return result;
-  };
-
-  const editGrowthRecord = async (
-    id: number,
-    updates: NewGrowthRecordInput
-  ): Promise<{ record: GrowthRecord | null; error?: string }> => {
-    const result = await updateGrowthRecord(id, updates);
-    const sortGrowth = (list: GrowthRecord[]) =>
-      [...list].sort((a, b) => {
-        const aKey = `${a.date ?? a.created_at.slice(0, 10)}T${a.time ?? a.created_at.slice(11, 19)}`;
-        const bKey = `${b.date ?? b.created_at.slice(0, 10)}T${b.time ?? b.created_at.slice(11, 19)}`;
-        return bKey.localeCompare(aKey);
-      });
-
-    if (result.record) {
-      const updated = result.record;
-      setGrowthRecords((prev) => sortGrowth(prev.map((r) => (r.id === id ? updated : r))));
-    } else if (!result.error) {
-      setGrowthRecords((prev) =>
-        sortGrowth(
-          prev.map((r) =>
-            r.id === id
-              ? {
-                  ...r,
-                  profile_id: 'profile_id' in updates ? (updates.profile_id ?? null) : r.profile_id,
-                  date: 'date' in updates ? (updates.date ?? null) : r.date,
-                  time: 'time' in updates ? (updates.time ?? null) : r.time,
-                  daily_weight: 'daily_weight' in updates ? (updates.daily_weight ?? null) : r.daily_weight,
-                  raw_weight: 'raw_weight' in updates ? (updates.raw_weight ?? null) : r.raw_weight,
-                  clothes_weight: 'clothes_weight' in updates ? (updates.clothes_weight ?? null) : r.clothes_weight,
-                  daily_length: 'daily_length' in updates ? (updates.daily_length ?? null) : r.daily_length,
-                  temperature: 'temperature' in updates ? (updates.temperature ?? null) : r.temperature,
-                  remark: 'remark' in updates ? (updates.remark ?? null) : r.remark,
-                  name: 'name' in updates ? (updates.name ?? null) : r.name,
-                }
-              : r
-          )
-        )
-      );
-    }
-    return result;
-  };
-
-  const removeGrowthRecord = async (id: number): Promise<{ error?: string }> => {
-    setGrowthRecords((prev) => prev.filter((r) => r.id !== id));
-    return deleteGrowthRecord(id);
-  };
-
-  const addRoutineRecord = async (
-    input: NewRoutineRecordInput
-  ): Promise<{ record: RoutineRecord | null; error?: string }> => {
-    const resolvedInput: NewRoutineRecordInput = {
-      ...input,
-      profile_id: input.profile_id !== undefined ? input.profile_id : activeProfile?.id || null,
-    };
-    const result = await insertRoutineRecord(resolvedInput);
-    if (result.record) {
-      const created = result.record;
-      setRoutineRecords((prev) => {
-        const exists = prev.some((r) => r.id === created.id);
-        const next = exists ? prev.map((r) => (r.id === created.id ? created : r)) : [created, ...prev];
-        return next.sort((a, b) => {
-          const aKey = `${a.date ?? a.created_at.slice(0, 10)}T${a.time ?? a.created_at.slice(11, 19)}`;
-          const bKey = `${b.date ?? b.created_at.slice(0, 10)}T${b.time ?? b.created_at.slice(11, 19)}`;
-          return bKey.localeCompare(aKey);
-        });
-      });
-    }
-    return result;
-  };
-
-  const addRoutineRecordsBulk = async (
-    inputs: NewRoutineRecordInput[]
-  ): Promise<{ records: RoutineRecord[]; error?: string }> => {
-    const resolvedInputs: NewRoutineRecordInput[] = inputs.map((input) => ({
-      ...input,
-      profile_id: input.profile_id !== undefined ? input.profile_id : activeProfile?.id || null,
-    }));
-    const result = await insertRoutineRecordsBulk(resolvedInputs);
-    if (result.records.length > 0) {
-      setRoutineRecords((prev) => {
-        const byId = new Map<number, RoutineRecord>();
-        for (const r of prev) byId.set(r.id, r);
-        for (const r of result.records) byId.set(r.id, r);
-        return Array.from(byId.values()).sort((a, b) => {
-          const aKey = `${a.date ?? a.created_at.slice(0, 10)}T${a.time ?? a.created_at.slice(11, 19)}`;
-          const bKey = `${b.date ?? b.created_at.slice(0, 10)}T${b.time ?? b.created_at.slice(11, 19)}`;
-          return bKey.localeCompare(aKey);
-        });
-      });
-      void refreshCareTables();
-    }
-    return result;
-  };
-
-  const editRoutineRecord = async (
-    id: number,
-    updates: NewRoutineRecordInput
-  ): Promise<{ record: RoutineRecord | null; error?: string }> => {
-    const result = await updateRoutineRecord(id, updates);
-    if (result.record) {
-      const updated = result.record;
-      setRoutineRecords((prev) => prev.map((r) => (r.id === id ? updated : r)));
-    } else if (!result.error) {
-      setRoutineRecords((prev) =>
-        prev.map((r) =>
-          r.id === id
-            ? {
-                ...r,
-                profile_id: 'profile_id' in updates ? (updates.profile_id ?? null) : r.profile_id,
-                date: 'date' in updates ? (updates.date ?? null) : r.date,
-                time: 'time' in updates ? (updates.time ?? null) : r.time,
-                emb_mL: 'emb_mL' in updates ? (updates.emb_mL ?? null) : r.emb_mL,
-                formula_mL:
-                  'formula_mL' in updates ? (updates.formula_mL ?? null) : r.formula_mL,
-                diaper: 'diaper' in updates ? (updates.diaper ?? null) : r.diaper,
-                'diaper load':
-                  'diaper load' in updates ? (updates['diaper load'] ?? null) : r['diaper load'],
-                stool: 'stool' in updates ? (updates.stool ?? null) : r.stool,
-                name: 'name' in updates ? (updates.name ?? null) : r.name,
-                remark: 'remark' in updates ? (updates.remark ?? null) : r.remark,
-                feed_duration_min:
-                  'feed_duration_min' in updates
-                    ? (updates.feed_duration_min ?? null)
-                    : r.feed_duration_min,
-                feeding_method:
-                  'feeding_method' in updates
-                    ? (updates.feeding_method ?? null)
-                    : r.feeding_method,
-              }
-            : r
-        )
-      );
-    }
-    return result;
-  };
-
-  const removeRoutineRecord = async (id: number): Promise<{ error?: string }> => {
-    setRoutineRecords((prev) => prev.filter((r) => r.id !== id));
-    return deleteRoutineRecord(id);
-  };
-
-  const addNoteRecord = async (
-    input: NewNoteRecordInput
-  ): Promise<{ record: NoteRecord | null; error?: string }> => {
-    const resolvedInput: NewNoteRecordInput = {
-      ...input,
-      profile_id:
-        input.profile_id !== undefined
-          ? input.profile_id
-          : activeProfile
-            ? getProfileNumericId(activeProfile.id)
-            : null,
-    };
-    const result = await insertNoteRecord(resolvedInput);
-    if (result.record) {
-      const created = result.record;
-      setNoteRecords((prev) => {
-        const exists = prev.some((n) => n.id === created.id);
-        const next = exists ? prev.map((n) => (n.id === created.id ? created : n)) : [created, ...prev];
-        return next.sort((a, b) => b.created_at.localeCompare(a.created_at));
-      });
-    }
-    return result;
-  };
-
-  const editNoteRecord = async (
-    id: number,
-    updates: NewNoteRecordInput
-  ): Promise<{ record: NoteRecord | null; error?: string }> => {
-    const result = await updateNoteRecord(id, updates);
-    if (result.record) {
-      const updated = result.record;
-      setNoteRecords((prev) => prev.map((n) => (n.id === id ? updated : n)));
-    } else if (!result.error) {
-      setNoteRecords((prev) =>
-        prev.map((n) =>
-          n.id === id
-              ? {
-                  ...n,
-                  name: 'name' in updates ? (updates.name ?? null) : n.name,
-                  notes: 'notes' in updates ? (updates.notes ?? null) : n.notes,
-                  remark: 'remark' in updates ? (updates.remark ?? null) : n.remark,
-                  profile_id: 'profile_id' in updates ? (updates.profile_id ?? null) : n.profile_id,
-                }
-            : n
-        )
-      );
-    }
-    return result;
-  };
-
-  const removeNoteRecord = async (id: number): Promise<{ error?: string }> => {
-    setNoteRecords((prev) => prev.filter((n) => n.id !== id));
-    return deleteNoteRecord(id);
-  };
-
-  const addSongRecord = async (
-    input: NewSongRecordInput
-  ): Promise<{ record: SongRecord | null; error?: string }> => {
-    if (activeSongs.length >= APP_CONFIG.songs.maxSongs) {
-      return {
-        record: null,
-        error: `You can store up to ${APP_CONFIG.songs.maxSongs} songs. Remove a song before adding another.`,
-      };
-    }
-    const cleanName = (input.songName ?? '').trim();
-    if (!cleanName) {
-      return { record: null, error: 'Please enter a song name.' };
-    }
-    const parsedUrl = parseSongUrl(input.songURL);
-    if (!parsedUrl.isValid) {
-      return { record: null, error: parsedUrl.error || 'Please enter a valid song URL.' };
-    }
-
-    const resolvedVolume =
-      input.volume !== undefined && input.volume !== null && Number.isFinite(Number(input.volume))
-        ? Math.max(0, Math.min(100, Math.round(Number(input.volume))))
-        : APP_CONFIG.songs.defaultPlayerSettings.volume;
-
-    const resolvedInput: NewSongRecordInput = {
-      ...input,
-      songName: cleanName,
-      songURL: parsedUrl.normalizedUrl,
-      name: (input.name ?? '').trim() || APP_CONFIG.songs.defaultLoggedBy,
-      volume: resolvedVolume,
-      profile_id:
-        input.profile_id !== undefined
-          ? input.profile_id
-          : activeProfile
-            ? getProfileNumericId(activeProfile.id)
-            : null,
-    };
-
-    const result = await insertSongRecord(resolvedInput);
-    if (result.record) {
-      const created = result.record;
-      setSongRecords((prev) => {
-        const exists = prev.some((s) => s.id === created.id);
-        const next = exists
-          ? prev.map((s) => (s.id === created.id ? created : s))
-          : [...prev, created];
-        return next.sort((a, b) => a.created_at.localeCompare(b.created_at));
-      });
-      if (songPlayerSettings.selectedSongId === null) {
-        updateSongPlayerSettings({
-          selectedSongId: created.id,
-          ...(created.volume !== null && created.volume !== undefined
-            ? { volume: created.volume }
-            : {}),
-        });
-      }
-    }
-    return result;
-  };
-
-  const editSongRecord = async (
-    id: number,
-    updates: NewSongRecordInput
-  ): Promise<{ record: SongRecord | null; error?: string }> => {
-    const resolvedUpdates: NewSongRecordInput = { ...updates };
-    if ('songName' in updates) {
-      const cleanName = (updates.songName ?? '').trim();
-      if (!cleanName) return { record: null, error: 'Song name cannot be empty.' };
-      resolvedUpdates.songName = cleanName;
-    }
-    if ('songURL' in updates) {
-      const parsedUrl = parseSongUrl(updates.songURL);
-      if (!parsedUrl.isValid) {
-        return { record: null, error: parsedUrl.error || 'Please enter a valid song URL.' };
-      }
-      resolvedUpdates.songURL = parsedUrl.normalizedUrl;
-    }
-    if ('volume' in updates) {
-      resolvedUpdates.volume =
-        updates.volume !== null && updates.volume !== undefined && Number.isFinite(Number(updates.volume))
-          ? Math.max(0, Math.min(100, Math.round(Number(updates.volume))))
-          : APP_CONFIG.songs.defaultPlayerSettings.volume;
-    }
-
-    const result = await updateSongRecord(id, resolvedUpdates);
-    if (result.record) {
-      const updated = result.record;
-      setSongRecords((prev) => prev.map((s) => (s.id === id ? updated : s)));
-    } else if (!result.error) {
-      setSongRecords((prev) =>
-        prev.map((s) =>
-          s.id === id
-            ? {
-                ...s,
-                name: 'name' in resolvedUpdates ? (resolvedUpdates.name ?? null) : s.name,
-                songName:
-                  'songName' in resolvedUpdates ? (resolvedUpdates.songName ?? null) : s.songName,
-                songURL:
-                  'songURL' in resolvedUpdates ? (resolvedUpdates.songURL ?? null) : s.songURL,
-                remark:
-                  'remark' in resolvedUpdates ? (resolvedUpdates.remark ?? null) : s.remark,
-                volume:
-                  'volume' in resolvedUpdates ? (resolvedUpdates.volume ?? null) : s.volume,
-              }
-            : s
-        )
-      );
-    }
-    return result;
-  };
-
-  const removeSongRecord = async (id: number): Promise<{ error?: string }> => {
-    setSongRecords((prev) => prev.filter((s) => s.id !== id));
-    if (songPlayerSettings.selectedSongId === id) {
-      setIsSongPlaying(false);
-      updateSongPlayerSettings({ selectedSongId: null });
-    }
-    return deleteSongRecord(id);
-  };
-
-  const addAlarmRecord = async (
-    input: NewAlarmRecordInput
-  ): Promise<{ record: AlarmRecord | null; error?: string }> => {
-    const cleanTime = (input.alarm_time ?? '').trim();
-    if (!cleanTime) {
-      return { record: null, error: 'Please select an alarm time.' };
-    }
-    const cleanLabel = (input.alarm_label ?? '').trim();
-    if (!cleanLabel) {
-      return { record: null, error: 'Please enter an alarm label.' };
-    }
-
-    const resolvedInput: NewAlarmRecordInput = {
-      ...input,
-      alarm_time: cleanTime,
-      alarm_label: cleanLabel,
-      alarm_sound: (input.alarm_sound ?? '').trim() || alarmPreferences.defaultSound,
-      alarmVolume:
-        input.alarmVolume !== undefined && input.alarmVolume !== null && Number.isFinite(Number(input.alarmVolume))
-          ? Math.max(0, Math.min(100, Math.round(Number(input.alarmVolume))))
-          : (alarmPreferences.defaultVolumePct ?? APP_CONFIG.alarms.defaultVolume),
-      status: (input.status ?? '').trim() || APP_CONFIG.alarms.defaultStatus,
-      alarm_date: input.alarm_date !== undefined ? input.alarm_date : null,
-      repeat_rule: (input.repeat_rule ?? '').trim() || APP_CONFIG.alarms.defaultRepeatRule,
-      category: (input.category ?? '').trim() || APP_CONFIG.alarms.defaultCategory,
-      snooze_minutes:
-        input.snooze_minutes !== undefined && input.snooze_minutes !== null
-          ? input.snooze_minutes
-          : alarmPreferences.defaultSnoozeMinutes,
-      last_triggered_at: input.last_triggered_at !== undefined ? input.last_triggered_at : null,
-      name: (input.name ?? '').trim() || APP_CONFIG.alarms.defaultLoggedBy,
-      profile_id:
-        input.profile_id !== undefined
-          ? input.profile_id
-          : activeProfile
-            ? getProfileNumericId(activeProfile.id)
-            : null,
-    };
-
-    const result = await insertAlarmRecord(resolvedInput);
-    if (result.record) {
-      const created = result.record;
-      setAlarmRecords((prev) => {
-        const exists = prev.some((a) => a.id === created.id);
-        const next = exists
-          ? prev.map((a) => (a.id === created.id ? created : a))
-          : [...prev, created];
-        return next.sort((a, b) =>
-          `${a.alarm_date ?? '9999-99-99'}T${a.alarm_time ?? '99:99'}`.localeCompare(
-            `${b.alarm_date ?? '9999-99-99'}T${b.alarm_time ?? '99:99'}`
-          )
-        );
-      });
-    }
-    return result;
-  };
-
-  const editAlarmRecord = async (
-    id: number,
-    updates: NewAlarmRecordInput
-  ): Promise<{ record: AlarmRecord | null; error?: string }> => {
-    const resolvedUpdates: NewAlarmRecordInput = { ...updates };
-    if ('alarm_label' in updates) {
-      const cleanLabel = (updates.alarm_label ?? '').trim();
-      if (!cleanLabel) return { record: null, error: 'Alarm label cannot be empty.' };
-      resolvedUpdates.alarm_label = cleanLabel;
-    }
-
-    const result = await updateAlarmRecord(id, resolvedUpdates);
-    if (result.record) {
-      const updated = result.record;
-      setAlarmRecords((prev) =>
-        prev
-          .map((a) => (a.id === id ? updated : a))
-          .sort((a, b) =>
-            `${a.alarm_date ?? '9999-99-99'}T${a.alarm_time ?? '99:99'}`.localeCompare(
-              `${b.alarm_date ?? '9999-99-99'}T${b.alarm_time ?? '99:99'}`
-            )
-          )
-      );
-    } else if (!result.error) {
-      setAlarmRecords((prev) =>
-        prev
-          .map((a) =>
-            a.id === id
-              ? {
-                  ...a,
-                  name: 'name' in resolvedUpdates ? (resolvedUpdates.name ?? null) : a.name,
-                  remark: 'remark' in resolvedUpdates ? (resolvedUpdates.remark ?? null) : a.remark,
-                  alarm_time:
-                    'alarm_time' in resolvedUpdates
-                      ? (resolvedUpdates.alarm_time?.slice(0, 5) ?? null)
-                      : a.alarm_time,
-                  alarm_label:
-                    'alarm_label' in resolvedUpdates
-                      ? (resolvedUpdates.alarm_label ?? null)
-                      : a.alarm_label,
-                  alarm_sound:
-                    'alarm_sound' in resolvedUpdates
-                      ? (resolvedUpdates.alarm_sound ?? null)
-                      : a.alarm_sound,
-                  alarmVolume:
-                    'alarmVolume' in resolvedUpdates
-                      ? (resolvedUpdates.alarmVolume ?? null)
-                      : a.alarmVolume,
-                  status: 'status' in resolvedUpdates ? (resolvedUpdates.status ?? null) : a.status,
-                  alarm_date:
-                    'alarm_date' in resolvedUpdates
-                      ? (resolvedUpdates.alarm_date ?? null)
-                      : a.alarm_date,
-                  repeat_rule:
-                    'repeat_rule' in resolvedUpdates
-                      ? (resolvedUpdates.repeat_rule ?? null)
-                      : a.repeat_rule,
-                  category:
-                    'category' in resolvedUpdates ? (resolvedUpdates.category ?? null) : a.category,
-                  snooze_minutes:
-                    'snooze_minutes' in resolvedUpdates
-                      ? (resolvedUpdates.snooze_minutes ?? null)
-                      : a.snooze_minutes,
-                  last_triggered_at:
-                    'last_triggered_at' in resolvedUpdates
-                      ? (resolvedUpdates.last_triggered_at ?? null)
-                      : a.last_triggered_at,
-                }
-              : a
-          )
-          .sort((a, b) =>
-            `${a.alarm_date ?? '9999-99-99'}T${a.alarm_time ?? '99:99'}`.localeCompare(
-              `${b.alarm_date ?? '9999-99-99'}T${b.alarm_time ?? '99:99'}`
-            )
-          )
-      );
-    }
-    return result;
-  };
-
-  const removeAlarmRecord = async (id: number): Promise<{ error?: string }> => {
-    setAlarmRecords((prev) => prev.filter((a) => a.id !== id));
-    return deleteAlarmRecord(id);
-  };
-
-  const cleanupExpiredAlarms = async (): Promise<{ removedCount: number; error?: string }> => {
-    const nowMs = Date.now();
-    const expiredIds = activeAlarms
-      .filter((a) => isAlarmEligibleForAutoCleanup(a, alarmPreferences, nowMs))
-      .map((a) => a.id);
-
-    if (expiredIds.length === 0) return { removedCount: 0 };
-
-    const idSet = new Set(expiredIds);
-    setAlarmRecords((prev) => prev.filter((a) => !idSet.has(a.id)));
-    const res = await deleteAlarmRecordsByIds(expiredIds);
-    return { removedCount: expiredIds.length, error: res.error };
-  };
-
-  const saveAlarmPreferences = async (
-    updates: Partial<AlarmPreferences>,
-    loggedBy?: string
-  ): Promise<{ savedToAppConfig: boolean; columnsMissing?: boolean; error?: string }> => {
-    const next = sanitizeAlarmPreferences({ ...alarmPreferences, ...updates });
-    setLocalAlarmPreferences(next);
-    void upsertEntry(toSettingRow('alarm_preferences', next, activeProfile?.name, loggedBy));
-
-    const res = await upsertAppConfigAlarmSettingsRecord(latestAlarmSettingsRow?.id ?? null, {
-      name: (loggedBy ?? '').trim() || APP_CONFIG.alarms.defaultLoggedBy,
-      profile_id: activeProfile ? getProfileNumericId(activeProfile.id) : null,
-      remark: 'alarm_settings',
-      default_alarm_sound: next.defaultSound,
-      default_alarm_volume: next.defaultVolumePct,
-      default_snooze_minutes: next.defaultSnoozeMinutes,
-      quiet_hours_enabled: next.quietHoursEnabled,
-      quiet_hours_start: next.quietHoursStart,
-      quiet_hours_end: next.quietHoursEnd,
-      quiet_hours_mode: next.quietHoursMode,
-      auto_cleanup_enabled: next.autoCleanupEnabled,
-      auto_cleanup_hours: next.autoCleanupHours,
-    });
-
-    if (res.columnsMissing) {
-      setAppConfigAlarmColumnsMissing(true);
-      return { savedToAppConfig: false, columnsMissing: true };
-    }
-    if (res.error) {
-      return { savedToAppConfig: false, error: res.error };
-    }
-    if (res.record) {
-      setAppConfigAlarmColumnsMissing(false);
-      const saved = res.record;
-      setMilkFormulaRecords((prev) => {
-        const exists = prev.some((r) => r.id === saved.id);
-        return exists
-          ? prev.map((r) => (r.id === saved.id ? saved : r))
-          : [...prev, saved];
-      });
-    }
-    return { savedToAppConfig: true };
-  };
-
-  const resetAlarmPreferences = async (): Promise<{ error?: string }> => {
-    const res = await saveAlarmPreferences(APP_CONFIG.alarms.defaultPreferences);
-    return res.error ? { error: res.error } : {};
-  };
-
-  const saveMilkFormulaConfig = async (
-    config: MilkFormulaConfig,
-    loggedBy?: string
-  ): Promise<{ error?: string; roundedForInt2?: boolean }> => {
-    const cleanMin =
-      Number.isFinite(config.minMlPerKg) && config.minMlPerKg > 0
-        ? config.minMlPerKg
-        : APP_CONFIG.feeding.defaultMilkFormula.minMlPerKg;
-    const cleanMax =
-      Number.isFinite(config.maxMlPerKg) && config.maxMlPerKg > 0
-        ? config.maxMlPerKg
-        : APP_CONFIG.feeding.defaultMilkFormula.maxMlPerKg;
-    const cleanFeeds =
-      Number.isFinite(config.feedsPerDay) && config.feedsPerDay > 0
-        ? Math.min(24, config.feedsPerDay)
-        : APP_CONFIG.feeding.defaultMilkFormula.feedsPerDay;
-    const cleanTargetPct = Number.isFinite(config.targetRangePct)
-      ? Math.min(100, Math.max(0, config.targetRangePct))
-      : APP_CONFIG.feeding.defaultMilkFormula.targetRangePct;
-
-    const payload: NewMilkFormulaTableRecordInput = {
-      name: (loggedBy ?? '').trim() || APP_CONFIG.breastfeeding.defaultLoggedBy,
-      profile_id: activeProfile ? getProfileNumericId(activeProfile.id) : null,
-      remark: 'milk_formula_config',
-      minMlPerKg: cleanMin,
-      maxMlPerKg: cleanMax,
-      feedsPerDay: cleanFeeds,
-      targetRangePct: cleanTargetPct,
-      waterMl: null,
-      scoops: null,
-      powderG: null,
-      resultantMl: null,
-      prepNote: buildFeedSizeNote(config),
-      caloriesKcal: null,
-    };
-
-    if (latestFormulaConfigRow) {
-      const result = await updateMilkFormulaRecord(latestFormulaConfigRow.id, payload);
-      if (result.error) {
-        return { error: result.error };
-      }
-      if (result.record) {
-        const saved = result.record;
-        setMilkFormulaRecords((prev) => prev.map((r) => (r.id === saved.id ? saved : r)));
-      }
-      return { roundedForInt2: result.roundedForInt2 };
-    }
-
-    const result = await insertMilkFormulaRecord(payload);
-    if (result.error || !result.record) {
-      return { error: result.error || 'Unable to save milk formula config.' };
-    }
-    const created = result.record;
-    setMilkFormulaRecords((prev) => {
-      const exists = prev.some((r) => r.id === created.id);
-      const next = exists
-        ? prev.map((r) => (r.id === created.id ? created : r))
-        : [...prev, created];
-      return next.sort((a, b) => a.created_at.localeCompare(b.created_at));
-    });
-    return { roundedForInt2: result.roundedForInt2 };
-  };
-
-  const resetMilkFormulaConfigToDefaults = async (): Promise<{ error?: string }> => {
-    const idsToDelete = profileFormulaConfigRows.map((r) => r.id);
-    if (idsToDelete.length === 0) return {};
-    const res = await deleteMilkFormulaRecordsByIds(idsToDelete);
-    if (res.error) return res;
-    const idSet = new Set(idsToDelete);
-    setMilkFormulaRecords((prev) => prev.filter((r) => !idSet.has(r.id)));
-    return {};
-  };
-
-  const saveGrowthFormulaConfig = async (
-    updates: Partial<GrowthFormulaConfig>,
-    loggedBy?: string
-  ): Promise<{ error?: string; columnsMissing?: boolean }> => {
-    const next = sanitizeGrowthFormulaConfig({
-      ...activeGrowthFormulaConfig,
-      ...updates,
-    });
-
-    // If a dedicated `growth_formula_config` row exists, update it.
-    // Else if the user already populated growth columns on an existing row (e.g. milk_formula_config),
-    // update ONLY those 3 columns on that row so we preserve its remark & milk columns.
-    // Otherwise insert a new dedicated `growth_formula_config` row.
-    const targetRow = latestDedicatedGrowthConfigRow ?? latestAnyGrowthConfigRow;
-    const preserveExistingRowMeta = Boolean(
-      targetRow && targetRow.remark !== 'growth_formula_config'
-    );
-
-    const res = await upsertAppConfigGrowthFormulaRecord(
-      targetRow?.id ?? null,
-      {
-        name: (loggedBy ?? '').trim() || APP_CONFIG.breastfeeding.defaultLoggedBy,
-        profile_id: activeProfile ? getProfileNumericId(activeProfile.id) : null,
-        growthSmooth: next.growthSmooth,
-        growthDays: next.growthDays,
-        velocityDays: next.velocityDays,
-      },
-      { preserveExistingRowMeta }
-    );
-
-    if (res.columnsMissing) {
-      return {
-        columnsMissing: true,
-        error:
-          'Columns growthSmooth, growthDays, or velocityDays were not found in public."appConfig".',
-      };
-    }
-    if (res.error) {
-      return { error: res.error };
-    }
-    if (res.record) {
-      const saved = res.record;
-      setMilkFormulaRecords((prev) => {
-        const exists = prev.some((r) => r.id === saved.id);
-        const updated = exists
-          ? prev.map((r) => (r.id === saved.id ? saved : r))
-          : [...prev, saved];
-        return updated.sort((a, b) => a.created_at.localeCompare(b.created_at));
-      });
-    }
-    return {};
-  };
-
-  const resetGrowthFormulaConfigToDefaults = async (): Promise<{ error?: string }> => {
-    const res = await saveGrowthFormulaConfig(DEFAULT_GROWTH_FORMULA_CONFIG);
-    return res.error ? { error: res.error } : {};
-  };
-
-  const saveScoopPrepRows = async (
-    rows: ScoopPrepRow[],
-    loggedBy?: string
-  ): Promise<{ error?: string; roundedForInt2?: boolean }> => {
-    const validRows = rows.filter(
-      (r) =>
-        Number.isFinite(r.waterMl) &&
-        r.waterMl > 0 &&
-        Number.isFinite(r.scoops) &&
-        r.scoops > 0 &&
-        Number.isFinite(r.resultantMl) &&
-        r.resultantMl > 0
-    );
-    if (validRows.length === 0) {
-      return { error: 'Add at least one valid scoop preparation row (water, scoops, and resultant volume > 0).' };
-    }
-
-    const profileNumericId = activeProfile ? getProfileNumericId(activeProfile.id) : null;
-    const author = (loggedBy ?? '').trim() || APP_CONFIG.breastfeeding.defaultLoggedBy;
-    const inputs: NewMilkFormulaTableRecordInput[] = validRows.map((row) => ({
-      name: author,
-      profile_id: profileNumericId,
-      remark: 'scoop_prep_row',
-      minMlPerKg: null,
-      maxMlPerKg: null,
-      feedsPerDay: null,
-      targetRangePct: null,
-      waterMl: row.waterMl,
-      scoops: row.scoops,
-      powderG: Number.isFinite(row.powderG) ? row.powderG : 0,
-      resultantMl: row.resultantMl,
-      prepNote: row.note?.trim() || null,
-      caloriesKcal: Number.isFinite(row.caloriesKcal) ? row.caloriesKcal : 0,
-    }));
-
-    const oldIds = profileScoopPrepRecords.map((r) => r.id);
-    const insertRes = await insertMilkFormulaRecordsBulk(inputs);
-    if (insertRes.error || insertRes.records.length === 0) {
-      return { error: insertRes.error || 'Unable to save scoop preparation rows.' };
-    }
-
-    if (oldIds.length > 0) {
-      const delRes = await deleteMilkFormulaRecordsByIds(oldIds);
-      if (delRes.error) {
-        console.warn('Inserted new scoop prep rows, but failed to clean up previous rows:', delRes.error);
-      }
-    }
-
-    const oldIdSet = new Set(oldIds);
-    setMilkFormulaRecords((prev) => {
-      const remaining = prev.filter((r) => !oldIdSet.has(r.id));
-      const byId = new Map<number, MilkFormulaTableRecord>();
-      for (const r of remaining) byId.set(r.id, r);
-      for (const r of insertRes.records) byId.set(r.id, r);
-      return Array.from(byId.values()).sort((a, b) => a.created_at.localeCompare(b.created_at));
-    });
-
-    return { roundedForInt2: insertRes.roundedForInt2 };
-  };
-
-  const resetScoopPrepRowsToDefaults = async (): Promise<{ error?: string }> => {
-    const idsToDelete = profileScoopPrepRecords.map((r) => r.id);
-    if (idsToDelete.length === 0) return {};
-    const res = await deleteMilkFormulaRecordsByIds(idsToDelete);
-    if (res.error) return res;
-    const idSet = new Set(idsToDelete);
-    setMilkFormulaRecords((prev) => prev.filter((r) => !idSet.has(r.id)));
-    return {};
-  };
-
+  const {
+    addAlarmRecord,
+    addGrowthRecord,
+    addGrowthRecordsBulk,
+    addNoteRecord,
+    addRoutineRecord,
+    addRoutineRecordsBulk,
+    addSongRecord,
+    cleanupExpiredAlarms,
+    editAlarmRecord,
+    editGrowthRecord,
+    editNoteRecord,
+    editRoutineRecord,
+    editSongRecord,
+    removeAlarmRecord,
+    removeGrowthRecord,
+    removeNoteRecord,
+    removeRoutineRecord,
+    removeSongRecord,
+    resetAlarmPreferences,
+    resetGrowthFormulaConfigToDefaults,
+    resetMilkFormulaConfigToDefaults,
+    resetScoopPrepRowsToDefaults,
+    saveAlarmPreferences,
+    saveGrowthFormulaConfig,
+    saveMilkFormulaConfig,
+    saveScoopPrepRows,
+  } = useCareTableActions({
+    activeAlarms,
+    activeGrowthFormulaConfig,
+    activeProfile,
+    activeSongs,
+    alarmPreferences,
+    latestAlarmSettingsRow,
+    latestAnyGrowthConfigRow,
+    latestDedicatedGrowthConfigRow,
+    latestFormulaConfigRow,
+    profileFormulaConfigRows,
+    profileScoopPrepRecords,
+    refreshCareTables,
+    setAlarmRecords,
+    setAppConfigAlarmColumnsMissing,
+    setGrowthRecords,
+    setIsSongPlaying,
+    setLocalAlarmPreferences,
+    setMilkFormulaRecords,
+    setNoteRecords,
+    setRoutineRecords,
+    setSongRecords,
+    songPlayerSettings,
+    updateSongPlayerSettings,
+  });
   const exportDataJSON = (): string => {
     const fullData = {
       version: '1.0.0',
