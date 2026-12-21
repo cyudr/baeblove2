@@ -33,6 +33,8 @@ Every relational table has `id bigint identity`, `created_at timestamptz default
 
 Type = Postgres type in `schema.sql`. "App field" = TypeScript field in `src/types/index.ts`.
 
+Each column also carries a one-line description in the database itself (`schema.sql` part 7, Dec 2026), visible in the Supabase Table Editor. They are notes only and hold no data.
+
 ### 2.1 `growth` — daily weight, length, temperature (Growth tab, Log measurement, Import many logs)
 
 | Column | Type | App field | Logged datapoint |

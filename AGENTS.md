@@ -77,3 +77,41 @@ The only markdown files at the top level are `README.md`, `AGENTS.md` and `CLAUD
    `getFigureZoomScale`. Device class is on `<html data-device="phone|tablet|laptop|desktop|wide">`.
 8. **Package manager:** the lockfile is `bun.lock`. Use `bun install` / `bun add`. If you
    must use npm, pass `--legacy-peer-deps` and don't commit `package-lock.json`.
+
+## Where code goes
+
+Keep files small and put new code where the next editor will look for it.
+
+| Kind of code | Where |
+| --- | --- |
+| A tab's screen | `src/components/views/<Tab>View.tsx` holds the state and handlers; its cards and pop-ups are separate files in `src/components/views/<tab>/` (`nursing/`, `routine/`, `growth/`, `settings/`). |
+| Charts | One chart per file. Routine charts are in `src/components/charts/routine/`. |
+| Pieces used by more than one tab | `src/components/common/`. |
+| Database access for a table | `src/lib/careTables/<table>.ts` for the main tables (re-exported by `src/lib/careTablesStorage.ts`), helpers shared by tables in `careTables/shared.ts`. Newer tables use `src/lib/extraCareTables.ts`. |
+| App state | `src/context/AppContext.tsx` (provider), `appContextTypes.ts` (what it offers), `appContextHelpers.ts` (pure helpers). |
+| Calculations and helpers with no screen | `src/lib/` or `src/utils/`. Never export a shared helper from a card or view file: the importer then loads the whole card. |
+| Settings and fixed lists | `src/appConfig.ts`. Reference datasets in `src/data/`. |
+
+- A file past about 1,000 lines should be split before more is added to it. Split by moving
+  code without rewriting it, and keep the old file's exports working.
+- Do not leave unused imports behind (`npx tsc --noEmit --noUnusedLocals` lists them).
+
+## Versions and upgrades
+
+- **App version.** Every merge to `main` is a release. Settings shows
+  "Version <commit> · built <date>" (`src/utils/appVersion.ts`); the list of merged pull
+  requests is the change log, so give each pull request a title that says what changed for
+  the user. The `version` field in `package.json` is not used.
+- **Database version.** `supabase/schema.sql` is the only description of the database. New
+  changes are appended as the next numbered part and listed under "Contents" at its top.
+  History tools, Site diagnostics compares the live database with the file and prints the
+  SQL for anything missing.
+- **Saved data on the device.** Browser storage keys end in a version (`..._v1`). When the
+  shape of the saved value changes in a way old code cannot read, add a new key with the next
+  number and read the old one once to carry the value over. Never reuse a key for a new shape.
+- **New fields must be optional.** The app is updated before the owner runs new SQL, and old
+  app copies stay open on phones. Code must keep working when a new column is missing, and
+  old rows without the field must still load.
+- **Dependencies.** Upgrade with `bun update <name>` in a pull request of its own, minor
+  versions together, a major version alone. Run the three checks and open the app once.
+  `xlsx` is pinned to a file on `cdn.sheetjs.com` on purpose (the npm copy is outdated).
