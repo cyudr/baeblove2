@@ -1,0 +1,767 @@
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import type { LogSheetMode } from '../RoutineView';
+import { APP_CONFIG } from '../../../appConfig';
+import {
+  DEFAULT_DIAPER_LOAD,
+  detectDefaultFeedingMethod,
+  formatDiaperLoadText,
+  formatFeedingMethodLabel,
+  getRoutineRecordDate,
+  normalizeDiaperLoad,
+  normalizeFeedingMethod,
+  normalizeRoutineTimeHHMM,
+  normalizeStoolValue,
+  parseDiaperLoadCount,
+} from '../../../utils/careInterpreter';
+import { readFeedTimer } from '../../../lib/feedTimerStore';
+import { ROUTINE_LOG_OPENS } from './RoutineLogToggle';
+import { requestQuickLog, takeRepeatRequest, useQuickLogIntent } from '../../../lib/quickLogIntent';
+import { type DataKind } from '../../../lib/dataKinds';
+import { emptyMealDraft, mealDraftToPayload, type MealDraft } from './MealFields';
+import { type FeedPart } from '../../../lib/feedingStage';
+import { useFeedCourseDoses, useFeedDoseLinks } from './FeedCourseDoses';
+import type { RoutineRecord } from '../../../types';
+import {
+  getLocalTodayDateStr as getCurrentDateStr,
+  getLocalNowTimeStr as getCurrentTimeStr,
+} from '../../../utils/ageCalculator';
+import { formatDayLabel } from '../../../utils/dayLabel';
+import { parseMl, roundMl } from '../../../utils/mlAmount';
+import { milkPartFor, type MilkPart } from '../../../utils/milkPart';
+
+export interface UseRoutineLogFormInput {
+  activeMilkStashItems: import("../../../types").MilkStashItem[];
+  activeProfile: import("../../../types").ChildProfile | undefined;
+  addRoutineRecord: (input: import("../../../types").NewRoutineRecordInput) => Promise<{
+        record: RoutineRecord | null;
+        error?: string;
+    }>;
+  diaper: string;
+  diaperLoad: string;
+  ebmMl: string;
+  editRoutineRecord: (id: number, updates: import("../../../types").NewRoutineRecordInput) => Promise<{
+        record: RoutineRecord | null;
+        error?: string;
+    }>;
+  editingRoutineId: number | null;
+  feedDurationMin: string;
+  feedTimer: import("./FeedTimer").FeedTimer;
+  feeding: import("../../../lib/feedingStage").FeedingStageState;
+  feedingMethod: string;
+  formulaMl: string;
+  hiddenMilkRef: React.RefObject<{
+        ebm: string;
+        formula: string;
+    }>;
+  isEditUnlocked: boolean;
+  latestRoutineRecord: RoutineRecord;
+  logSheetMode: LogSheetMode | null;
+  loggedBy: string;
+  mealDraft: MealDraft;
+  mealOn: boolean;
+  meals: import("../../../hooks/useCareTable").CareTableState<import("../../../types").MealRecord>;
+  mealsOffered: boolean;
+  methodTouched: boolean;
+  profileRoutineRecords: RoutineRecord[];
+  routineDate: string;
+  routineRemark: string;
+  routineTime: string;
+  setDiaper: React.Dispatch<React.SetStateAction<string>>;
+  setDiaperLoad: React.Dispatch<React.SetStateAction<string>>;
+  setEbmMl: React.Dispatch<React.SetStateAction<string>>;
+  setEditingRoutineId: React.Dispatch<React.SetStateAction<number | null>>;
+  setFeedDurationMin: React.Dispatch<React.SetStateAction<string>>;
+  setFeedingMethod: React.Dispatch<React.SetStateAction<string>>;
+  setFormulaMl: React.Dispatch<React.SetStateAction<string>>;
+  setIsSavingRoutine: React.Dispatch<React.SetStateAction<boolean>>;
+  setLogSheetMode: React.Dispatch<React.SetStateAction<LogSheetMode | null>>;
+  setLoggedBy: React.Dispatch<React.SetStateAction<string>>;
+  setMealDraft: React.Dispatch<React.SetStateAction<MealDraft>>;
+  setMealOn: React.Dispatch<React.SetStateAction<boolean>>;
+  setMethodTouched: React.Dispatch<React.SetStateAction<boolean>>;
+  setMilkPartChoice: React.Dispatch<React.SetStateAction<MilkPart | null>>;
+  setPendingAuthRecord: React.Dispatch<React.SetStateAction<RoutineRecord | null>>;
+  setRetrieveNotice: React.Dispatch<React.SetStateAction<string | null>>;
+  setRoutineDate: React.Dispatch<React.SetStateAction<string>>;
+  setRoutineError: React.Dispatch<React.SetStateAction<string | null>>;
+  setRoutineRemark: React.Dispatch<React.SetStateAction<string>>;
+  setRoutineTime: React.Dispatch<React.SetStateAction<string>>;
+  setStashItemId: React.Dispatch<React.SetStateAction<string>>;
+  setStool: React.Dispatch<React.SetStateAction<string>>;
+  stashItemId: string;
+  stool: string;
+  updateMilkStashItem: (id: string, updates: Partial<import("../../../types").MilkStashItem>) => Promise<{
+        error?: string;
+    }>;
+}
+
+/** Routine log form: clash check, reset, repeat last, edit, milk stash lines, saving, and which kinds the log sheet shows. Moved unchanged from RoutineView. */
+export function useRoutineLogForm({
+  activeMilkStashItems,
+  activeProfile,
+  addRoutineRecord,
+  diaper,
+  diaperLoad,
+  ebmMl,
+  editRoutineRecord,
+  editingRoutineId,
+  feedDurationMin,
+  feedTimer,
+  feeding,
+  feedingMethod,
+  formulaMl,
+  hiddenMilkRef,
+  isEditUnlocked,
+  latestRoutineRecord,
+  logSheetMode,
+  loggedBy,
+  mealDraft,
+  mealOn,
+  meals,
+  mealsOffered,
+  methodTouched,
+  profileRoutineRecords,
+  routineDate,
+  routineRemark,
+  routineTime,
+  setDiaper,
+  setDiaperLoad,
+  setEbmMl,
+  setEditingRoutineId,
+  setFeedDurationMin,
+  setFeedingMethod,
+  setFormulaMl,
+  setIsSavingRoutine,
+  setLogSheetMode,
+  setLoggedBy,
+  setMealDraft,
+  setMealOn,
+  setMethodTouched,
+  setMilkPartChoice,
+  setPendingAuthRecord,
+  setRetrieveNotice,
+  setRoutineDate,
+  setRoutineError,
+  setRoutineRemark,
+  setRoutineTime,
+  setStashItemId,
+  setStool,
+  stashItemId,
+  stool,
+  updateMilkStashItem,
+}: UseRoutineLogFormInput) {
+  // Detect potentially duplicated or conflicting routine entry strictly by Date & Time
+  const dateTimeCollision = useMemo<{
+    level: 'duplicate' | 'conflict';
+    existing: RoutineRecord;
+    summary: string;
+  } | null>(() => {
+    const cleanDate = routineDate.trim().slice(0, 10);
+    if (!cleanDate) return null;
+    const cleanTime = normalizeRoutineTimeHHMM(routineTime);
+
+    const parsedEbm = parseMl(ebmMl);
+    const parsedFormula = parseMl(formulaMl);
+    const parsedDuration = feedDurationMin.trim() !== '' ? parseInt(feedDurationMin, 10) : null;
+    const cleanMethod = normalizeFeedingMethod(feedingMethod);
+    const cleanDiaper = diaper.trim().toLowerCase();
+    const cleanStool = normalizeStoolValue(stool).toLowerCase();
+    const loadCount = parseDiaperLoadCount(diaperLoad, 1);
+    const loadChanged = loadCount !== 1;
+    const effectiveLoad = cleanDiaper || cleanStool || loadChanged ? loadCount : null;
+    const cleanRemark = routineRemark.trim().toLowerCase();
+
+    const hasEnteredData =
+      parsedEbm !== null ||
+      parsedFormula !== null ||
+      parsedDuration !== null ||
+      cleanMethod !== '' ||
+      cleanDiaper !== '' ||
+      cleanStool !== '' ||
+      loadChanged ||
+      cleanRemark !== '';
+
+    for (const rec of profileRoutineRecords) {
+      if (editingRoutineId !== null && rec.id === editingRoutineId) continue;
+      const recDate = getRoutineRecordDate(rec);
+      if (recDate !== cleanDate) continue;
+
+      const recTime = normalizeRoutineTimeHHMM(rec.time);
+      if (cleanTime !== recTime) continue;
+
+      const recMethod = normalizeFeedingMethod(rec.feeding_method);
+      const recDiaper = (rec.diaper || '').trim().toLowerCase();
+      const recStool = normalizeStoolValue(rec.stool).toLowerCase();
+      const recRemark = (rec.remark || '').trim().toLowerCase();
+
+      const summaryParts: string[] = [recDate];
+      if (recTime) summaryParts.push(recTime);
+      if (rec.emb_mL !== null) summaryParts.push(`EBM ${rec.emb_mL} mL`);
+      if (rec.formula_mL !== null) summaryParts.push(`Formula ${rec.formula_mL} mL`);
+      if (rec.feed_duration_min !== null) summaryParts.push(`${rec.feed_duration_min} min`);
+      if (rec.feeding_method) summaryParts.push(formatFeedingMethodLabel(rec.feeding_method));
+      if (rec.diaper) summaryParts.push(rec.diaper);
+      if (rec['diaper load'] !== null) summaryParts.push(formatDiaperLoadText(rec['diaper load']));
+      if (rec.stool) summaryParts.push(`Stool ${rec.stool}`);
+
+      const allMatch =
+        hasEnteredData &&
+        parsedEbm === rec.emb_mL &&
+        parsedFormula === rec.formula_mL &&
+        parsedDuration === rec.feed_duration_min &&
+        cleanMethod === recMethod &&
+        cleanDiaper === recDiaper &&
+        effectiveLoad === rec['diaper load'] &&
+        cleanStool === recStool &&
+        cleanRemark === recRemark;
+
+      return {
+        level: allMatch ? 'duplicate' : 'conflict',
+        existing: rec,
+        summary: summaryParts.join(' · '),
+      };
+    }
+
+    return null;
+  }, [
+    routineDate,
+    routineTime,
+    ebmMl,
+    formulaMl,
+    feedDurationMin,
+    feedingMethod,
+    diaper,
+    diaperLoad,
+    stool,
+    routineRemark,
+    profileRoutineRecords,
+    editingRoutineId,
+  ]);
+
+  /** `keepFeedTimer`: a feed being timed carries on (its minutes stay for the feed form). */
+  const resetRoutineForm = (preserveLogger = false, keepFeedTimer = false) => {
+    setEditingRoutineId(null);
+    setStashItemId('');
+    setStashOpen(false);
+    if (!preserveLogger) setLoggedBy('');
+    setRoutineDate(getCurrentDateStr());
+    setRoutineTime(getCurrentTimeStr());
+    setEbmMl('');
+    setFormulaMl('');
+    setMilkPartChoice(null);
+    hiddenMilkRef.current = { ebm: '', formula: '' };
+    if (!(keepFeedTimer && feedTimer.active)) {
+      setFeedDurationMin('');
+      feedTimer.reset();
+    }
+    setFeedingMethod('');
+    setMethodTouched(false);
+    setDiaper('');
+    setDiaperLoad(DEFAULT_DIAPER_LOAD);
+    setStool('');
+    setRoutineRemark('');
+    setRoutineError(null);
+    setRetrieveNotice(null);
+    setMealOn(false);
+    setMealDraft(emptyMealDraft());
+    feedCourses.reset();
+  };
+
+  const handleRetrieveLastRoutine = (source: RoutineRecord | null = latestRoutineRecord) => {
+    const latestRoutineRecord = source;
+    if (!latestRoutineRecord) return;
+    setMealOn(false);
+    setEditingRoutineId(null);
+    setRoutineDate(getCurrentDateStr());
+    setRoutineTime(getCurrentTimeStr());
+    setLoggedBy(latestRoutineRecord.name ?? '');
+    setEbmMl(
+      latestRoutineRecord.emb_mL !== null ? String(latestRoutineRecord.emb_mL) : ''
+    );
+    setFormulaMl(
+      latestRoutineRecord.formula_mL !== null
+        ? String(latestRoutineRecord.formula_mL)
+        : ''
+    );
+    setMilkPartChoice(milkPartFor(latestRoutineRecord.emb_mL, latestRoutineRecord.formula_mL));
+    hiddenMilkRef.current = { ebm: '', formula: '' };
+    // A feed being timed keeps its own minutes; otherwise take the last feed's.
+    if (!feedTimer.active) {
+      feedTimer.takeOver();
+      setFeedDurationMin(
+        latestRoutineRecord.feed_duration_min !== null
+          ? String(latestRoutineRecord.feed_duration_min)
+          : ''
+      );
+    }
+    const lastMethod = normalizeFeedingMethod(latestRoutineRecord.feeding_method);
+    setFeedingMethod(
+      lastMethod ||
+        detectDefaultFeedingMethod({
+          ebmMl: latestRoutineRecord.emb_mL,
+          formulaMl: latestRoutineRecord.formula_mL,
+          feedDurationMin: latestRoutineRecord.feed_duration_min,
+        })
+    );
+    setMethodTouched(Boolean(lastMethod));
+    setDiaper(latestRoutineRecord.diaper ?? '');
+    setDiaperLoad(normalizeDiaperLoad(latestRoutineRecord['diaper load'], DEFAULT_DIAPER_LOAD));
+    setStool(normalizeStoolValue(latestRoutineRecord.stool));
+    setRoutineRemark(latestRoutineRecord.remark ?? '');
+    setRoutineError(null);
+    const lastDate = getRoutineRecordDate(latestRoutineRecord);
+    const whenLabel = [
+      lastDate ? formatDayLabel(lastDate) : '',
+      latestRoutineRecord.time ? latestRoutineRecord.time.slice(0, 5) : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    setRetrieveNotice(`Filled in from the last entry (${whenLabel}). Check the time, then save.`);
+  };
+
+  const applyEditRoutine = (row: RoutineRecord) => {
+    setEditingRoutineId(row.id);
+    setLoggedBy(row.name ?? '');
+    setRoutineDate(row.date ? row.date.slice(0, 10) : getCurrentDateStr());
+    setRoutineTime(row.time ? row.time.slice(0, 5) : getCurrentTimeStr());
+    setEbmMl(row.emb_mL !== null ? String(row.emb_mL) : '');
+    setFormulaMl(row.formula_mL !== null ? String(row.formula_mL) : '');
+    setMilkPartChoice(milkPartFor(row.emb_mL, row.formula_mL));
+    hiddenMilkRef.current = { ebm: '', formula: '' };
+    // Editing another record: a feed being timed carries on in the background.
+    if (!feedTimer.active) feedTimer.takeOver();
+    setFeedDurationMin(
+      row.feed_duration_min !== null ? String(row.feed_duration_min) : ''
+    );
+    const existingMethod = normalizeFeedingMethod(row.feeding_method);
+    setFeedingMethod(
+      existingMethod ||
+        detectDefaultFeedingMethod({
+          ebmMl: row.emb_mL,
+          formulaMl: row.formula_mL,
+          feedDurationMin: row.feed_duration_min,
+        })
+    );
+    setMethodTouched(Boolean(existingMethod));
+    setDiaper(row.diaper ?? '');
+    setDiaperLoad(normalizeDiaperLoad(row['diaper load'], DEFAULT_DIAPER_LOAD));
+    setStool(normalizeStoolValue(row.stool));
+    setRoutineRemark(row.remark ?? '');
+    setRoutineError(null);
+    setRetrieveNotice(null);
+    setLogSheetMode('both');
+  };
+
+  const requestEditRoutine = (row: RoutineRecord) => {
+    if (isEditUnlocked) {
+      applyEditRoutine(row);
+      return;
+    }
+    setPendingAuthRecord(row);
+  };
+
+  // Bags ready to feed: thawing first, then fridge and room, oldest first. Frozen bags are left out.
+  const feedableStash = useMemo(
+    () =>
+      activeMilkStashItems
+        .filter(
+          (it) =>
+            (it.status === 'available' || it.status === 'thawing') &&
+            it.remainingVolumeMl > 0 &&
+            (it.status === 'thawing' || it.location === 'fridge' || it.location === 'room')
+        )
+        .sort((a, b) => {
+          if ((a.status === 'thawing') !== (b.status === 'thawing')) return a.status === 'thawing' ? -1 : 1;
+          return `${a.expressedDate}T${a.expressedTime}`.localeCompare(`${b.expressedDate}T${b.expressedTime}`);
+        })
+        .slice(0, APP_CONFIG.feeding.stashChoicesInFeedForm),
+    [activeMilkStashItems]
+  );
+  const stashPlaceLabel = (it: (typeof activeMilkStashItems)[number]) =>
+    it.status === 'thawing' ? 'Thawed' : it.location === 'room' ? 'Room' : 'Fridge';
+  // Folded stash line in the feed form: bags on hand per place, frozen ones included.
+  const [stashOpen, setStashOpen] = useState(false);
+  const stashCountsLine = useMemo(() => {
+    const order = ['Thawed', 'Fridge', 'Room', 'Freezer', 'Deep freezer'] as const;
+    const counts = new Map<string, number>();
+    for (const it of activeMilkStashItems) {
+      if ((it.status !== 'available' && it.status !== 'thawing') || it.remainingVolumeMl <= 0) continue;
+      const place =
+        it.status === 'thawing'
+          ? 'Thawed'
+          : it.location === 'room'
+            ? 'Room'
+            : it.location === 'fridge'
+              ? 'Fridge'
+              : it.location === 'deep-freezer'
+                ? 'Deep freezer'
+                : 'Freezer';
+      counts.set(place, (counts.get(place) ?? 0) + 1);
+    }
+    return order
+      .filter((p) => counts.has(p))
+      .map((p) => `${p} ${counts.get(p)} ${counts.get(p) === 1 ? 'bag' : 'bags'}`)
+      .join(' · ');
+  }, [activeMilkStashItems]);
+
+  const handleSaveRoutine = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRoutineError(null);
+
+    const parsedEbm = parseMl(ebmMl);
+    const parsedFormula = parseMl(formulaMl);
+    // Milk part on a new feed: only then does a timed feed's duration belong to this save.
+    const savedMilk = editingRoutineId === null && sheetMilkOn;
+    const parsedDuration =
+      (sheetMilkOn || editingRoutineId !== null) && feedDurationMin.trim() !== '' ? parseInt(feedDurationMin, 10) : null;
+    const cleanMethod = methodTouched
+      ? normalizeFeedingMethod(feedingMethod) || null
+      : detectDefaultFeedingMethod({
+          ebmMl: parsedEbm,
+          formulaMl: parsedFormula,
+          feedDurationMin: parsedDuration,
+        }) || null;
+    const cleanStool = normalizeStoolValue(stool) || null;
+    const loadCount = parseDiaperLoadCount(diaperLoad, 1);
+    const loadChanged = loadCount !== 1;
+    const hasDiaperContext = Boolean(diaper.trim() || cleanStool || loadChanged);
+
+    if (feedCourses.hasUnnamedExtra) {
+      setRoutineError('Enter the name of the medicine given with this feed, or remove it.');
+      return;
+    }
+    const savingMeal = mealOn && editingRoutineId === null;
+    const mealOnly = savingMeal && logSheetMode === 'meal';
+    if (savingMeal && !mealDraft.food.trim()) {
+      setRoutineError('Enter what was eaten, or switch Meal off.');
+      return;
+    }
+    if (savingMeal && (!routineDate || !routineTime)) {
+      setRoutineError('Enter the date and time of the meal.');
+      return;
+    }
+    const saveMeal = async (): Promise<{ error: string | null; id: number | null }> => {
+      const res = await meals.add({
+        date: routineDate,
+        time: routineTime,
+        ...mealDraftToPayload(mealDraft, meals.activeRecords, null),
+        name: loggedBy.trim() || null,
+        remark: routineRemark.trim() || null,
+      });
+      return res.record
+        ? { error: null, id: res.record.id > 0 ? res.record.id : null }
+        : { error: res.error ?? 'Could not save this meal.', id: null };
+    };
+    if (mealOnly) {
+      setIsSavingRoutine(true);
+      try {
+        const saved = await saveMeal();
+        if (saved.error) setRoutineError(saved.error);
+        else {
+          const medProblem = await feedCourses.saveChecked({
+            caregiver: loggedBy,
+            durationMin: null,
+            feed: saved.id !== null ? { table: 'meals', id: saved.id } : null,
+          });
+          if (medProblem) {
+            setRoutineError(`The meal was saved. ${medProblem}`);
+            return;
+          }
+          resetRoutineForm(true, true);
+          setLogSheetMode(null);
+        }
+      } finally {
+        setIsSavingRoutine(false);
+      }
+      return;
+    }
+
+    if (
+      parsedEbm === null &&
+      parsedFormula === null &&
+      parsedDuration === null &&
+      !cleanMethod &&
+      !diaper.trim() &&
+      !cleanStool &&
+      !loadChanged &&
+      !routineRemark.trim()
+    ) {
+      setRoutineError(
+        'Enter at least one routine value (EBM, Formula, duration, method, diaper, stool, or remark).'
+      );
+      return;
+    }
+
+    setIsSavingRoutine(true);
+    try {
+      const payload = {
+        profile_id: activeProfile?.id ?? null,
+        date: routineDate || null,
+        time: routineTime || null,
+        emb_mL: parsedEbm,
+        formula_mL: parsedFormula,
+        diaper: diaper.trim() || null,
+        'diaper load': hasDiaperContext ? loadCount : null,
+        stool: cleanStool,
+        name: loggedBy.trim() || null,
+        remark:
+          routineRemark.trim() ||
+          (editingRoutineId === null && stashItemId && (parsedEbm ?? 0) > 0
+            ? (() => {
+                const bag = activeMilkStashItems.find((it) => it.id === stashItemId);
+                return bag ? `From ${stashPlaceLabel(bag).toLowerCase()} stash (${bag.containerLabel || bag.expressedDate})` : null;
+              })()
+            : null),
+        feed_duration_min: parsedDuration,
+        feeding_method: cleanMethod,
+      };
+
+      const res =
+        editingRoutineId !== null
+          ? await editRoutineRecord(editingRoutineId, payload)
+          : await addRoutineRecord(payload);
+
+      if (res.error) {
+        setRoutineError(res.error);
+      } else {
+        // A new feed timed with the stopwatch: its draft record is complete now.
+        if (savedMilk) {
+          feedTimer.reset({
+            status: 'completed',
+            recordTable: 'routine',
+            recordId: res.record && res.record.id > 0 ? res.record.id : null,
+          });
+        }
+        // Take the bottle out of the chosen stash bag (new feeds only).
+        const bag =
+          editingRoutineId === null && stashItemId && (parsedEbm ?? 0) > 0
+            ? activeMilkStashItems.find((it) => it.id === stashItemId)
+            : undefined;
+        if (bag) {
+          const left = Math.max(0, roundMl(bag.remainingVolumeMl - (parsedEbm ?? 0)));
+          await updateMilkStashItem(bag.id, {
+            remainingVolumeMl: left,
+            status: left <= 0 ? 'used' : bag.status,
+            usedAt: left <= 0 ? `${routineDate || getCurrentDateStr()}T${routineTime || getCurrentTimeStr()}` : bag.usedAt,
+          });
+        }
+        if (savingMeal) {
+          const problem = (await saveMeal()).error;
+          if (problem) {
+            // The milk or diaper part is saved: keep only the meal open so a retry cannot double it.
+            // A feed still being timed (this save had no milk) carries on.
+            clearMilkFields(!savedMilk);
+            clearDiaperFields();
+            setLogSheetMode('meal');
+            setRoutineError(`Saved, except the meal. ${problem}`);
+            return;
+          }
+        }
+        // Medicine with the feed, linked to the saved feed row (new feeds and edited ones).
+        const feedId = editingRoutineId ?? (res.record && res.record.id > 0 ? res.record.id : null);
+        const medProblem = await feedCourses.saveChecked({
+          caregiver: loggedBy,
+          durationMin: parsedDuration,
+          feed: feedId !== null ? { table: 'routine', id: feedId } : null,
+        });
+        if (medProblem) {
+          if (editingRoutineId === null) {
+            // The feed is saved: clear it so a retry cannot double it, and keep the message open.
+            // A feed still being timed (this save had no milk) carries on.
+            clearMilkFields(!savedMilk);
+            clearDiaperFields();
+            setMealOn(false);
+          }
+          setRoutineError(`The feed was saved. ${medProblem}`);
+          return;
+        }
+        resetRoutineForm(editingRoutineId === null, !savedMilk);
+        setLogSheetMode(null);
+      }
+    } finally {
+      setIsSavingRoutine(false);
+    }
+  };
+
+  /** `keepFeedTimer`: a feed being timed carries on (only a saved feed or Reset ends it). */
+  const clearMilkFields = (keepFeedTimer = false) => {
+    setEbmMl('');
+    setFormulaMl('');
+    setMilkPartChoice(null);
+    hiddenMilkRef.current = { ebm: '', formula: '' };
+    if (!(keepFeedTimer && feedTimer.active)) {
+      setFeedDurationMin('');
+      feedTimer.reset();
+    }
+    setFeedingMethod('');
+    setMethodTouched(false);
+    setStashItemId('');
+  };
+  const clearDiaperFields = () => {
+    setDiaper('');
+    setDiaperLoad(DEFAULT_DIAPER_LOAD);
+    setStool('');
+  };
+
+  const openLogSheet = (mode: LogSheetMode, withMeal = mode === 'meal') => {
+    if (editingRoutineId !== null) resetRoutineForm(true, true);
+    else {
+      setRoutineDate(getCurrentDateStr());
+      setRoutineTime(getCurrentTimeStr());
+    }
+    // A feed being timed started when its timer did: the form shows that time.
+    const timedFeed = mode === 'feed' || mode === 'both' ? readFeedTimer(activeProfile?.id) : null;
+    if (timedFeed) {
+      const at = new Date(timedFeed.firstStartMs);
+      const p2 = (n: number) => String(n).padStart(2, '0');
+      setRoutineDate(`${at.getFullYear()}-${p2(at.getMonth() + 1)}-${p2(at.getDate())}`);
+      setRoutineTime(`${p2(at.getHours())}:${p2(at.getMinutes())}`);
+    }
+    if (mode === 'feed' || mode === 'meal') clearDiaperFields();
+    if (mode === 'diaper' || mode === 'meal') clearMilkFields(true);
+    setMealOn(withMeal);
+    setMealDraft(emptyMealDraft());
+    feedCourses.reset();
+    setRetrieveNotice(null);
+    setRoutineError(null);
+    // Start with the caregiver of the last entry (round 3 review, P2).
+    if (!loggedBy.trim() && latestRoutineRecord?.name) setLoggedBy(latestRoutineRecord.name);
+    setLogSheetMode(mode);
+  };
+
+  // The kind toggle at the top of the form: Feed (milk, meal or both) and Diaper combine;
+  // sleep and medicine have their own forms.
+  const sheetMilkOn = logSheetMode === 'feed' || logSheetMode === 'both';
+  const sheetDiaperOn = logSheetMode === 'diaper' || logSheetMode === 'both';
+  const sheetFeedOn = sheetMilkOn || mealOn;
+  // Medicine with the feed: course doses due with it (never pre-ticked) and any added medicine.
+  // When editing a feed, the doses already saved with it can be changed or deleted, and their courses are left out.
+  const feedDoseLinks = useFeedDoseLinks();
+  const editingFeedDoses = useMemo(
+    () => (editingRoutineId !== null ? feedDoseLinks.byFeed.get(`routine:${editingRoutineId}`) ?? [] : []),
+    [editingRoutineId, feedDoseLinks]
+  );
+  const feedCourses = useFeedCourseDoses(routineDate, routineTime, logSheetMode !== null && sheetFeedOn, {
+    alreadyLinked: editingFeedDoses,
+  });
+  const sheetKinds: DataKind[] = [
+    ...(sheetMilkOn ? (['milk'] as DataKind[]) : []),
+    ...(mealOn ? (['meal'] as DataKind[]) : []),
+    ...(sheetDiaperOn ? (['diaper'] as DataKind[]) : []),
+  ];
+  const sheetFeedPart: FeedPart = sheetMilkOn && mealOn ? 'both' : mealOn ? 'meal' : 'milk';
+  const applySheetParts = (milk: boolean, meal: boolean, diaper: boolean) => {
+    if (!milk && !diaper && !meal) return; // one kind always stays on
+    if (!milk && sheetMilkOn) clearMilkFields(true);
+    if (!diaper && sheetDiaperOn) clearDiaperFields();
+    setMealOn(meal);
+    setRoutineError(null);
+    setLogSheetMode(milk && diaper ? 'both' : milk ? 'feed' : diaper ? 'diaper' : 'meal');
+  };
+  const toggleSheetKind = (kind: DataKind) => {
+    // Sleep and medicine have their own forms: hand over to them.
+    if (kind === 'sleep' || kind === 'medicine') {
+      setLogSheetMode(null);
+      requestQuickLog(ROUTINE_LOG_OPENS[kind]);
+      return;
+    }
+    if (kind === 'feed') {
+      if (sheetFeedOn) applySheetParts(false, false, sheetDiaperOn);
+      else applySheetParts(feeding.defaultPart === 'milk', feeding.defaultPart === 'meal', sheetDiaperOn);
+      return;
+    }
+    applySheetParts(sheetMilkOn, mealOn, !sheetDiaperOn);
+  };
+  const chooseFeedPart = (part: FeedPart) =>
+    applySheetParts(part !== 'meal', part !== 'milk', sheetDiaperOn);
+  /** Feed opens with the stage's part: milk, or meal once the baby has meals only. */
+  const openFeedSheet = (part: Exclude<FeedPart, 'both'> = feeding.defaultPart) => {
+    // A feed timer is running or paused: Feed reopens that feed's form instead of a blank one.
+    if (part !== 'meal' && feedTimer.active && editingRoutineId === null) openRunningFeedSheet();
+    else openLogSheet(part === 'meal' ? 'meal' : 'feed');
+  };
+
+  // The last kind of feed form the running feed timer was in (Milk, or Milk + Diaper).
+  const timedSheetModeRef = useRef<'feed' | 'both'>('feed');
+  useEffect(() => {
+    if (editingRoutineId === null && (logSheetMode === 'feed' || logSheetMode === 'both')) {
+      timedSheetModeRef.current = logSheetMode;
+    }
+  }, [logSheetMode, editingRoutineId]);
+  /** A feed is being timed: reopen its form as it was left (fields kept), at the time the timer started. */
+  const openRunningFeedSheet = () => {
+    if (editingRoutineId !== null) {
+      openLogSheet('feed');
+      return;
+    }
+    const timedFeed = readFeedTimer(activeProfile?.id);
+    if (timedFeed) {
+      const at = new Date(timedFeed.firstStartMs);
+      const p2 = (n: number) => String(n).padStart(2, '0');
+      setRoutineDate(`${at.getFullYear()}-${p2(at.getMonth() + 1)}-${p2(at.getDate())}`);
+      setRoutineTime(`${p2(at.getHours())}:${p2(at.getMinutes())}`);
+    }
+    setRoutineError(null);
+    setLogSheetMode(timedSheetModeRef.current);
+  };
+
+  // Quick log from any tab: Feed, Diaper or Meal opens this tab's log sheet.
+  useQuickLogIntent(['feed', 'diaper', 'meal'], (kind) => {
+    // Long press on a Feed or Diaper tile: the form opens filled in from the last entry (P3).
+    if (takeRepeatRequest() && (kind === 'feed' || kind === 'diaper')) {
+      // Records may still be loading when the tab opens: fill in once they arrive.
+      setRepeatKind(kind);
+      return;
+    }
+    if (kind === 'diaper') openLogSheet('diaper');
+    else openFeedSheet(kind === 'meal' && mealsOffered ? 'meal' : undefined);
+  });
+
+  const [repeatKind, setRepeatKind] = useState<'feed' | 'diaper' | null>(null);
+  useEffect(() => {
+    if (!repeatKind) return;
+    const last =
+      repeatKind === 'feed'
+        ? profileRoutineRecords.find(
+            (r) => r.emb_mL !== null || r.formula_mL !== null || r.feed_duration_min !== null
+          )
+        : profileRoutineRecords.find((r) => Boolean(r.diaper));
+    if (!last) {
+      if (profileRoutineRecords.length === 0) return; // wait for records to load
+      setRepeatKind(null);
+      openLogSheet(repeatKind);
+      return;
+    }
+    setRepeatKind(null);
+    openLogSheet(repeatKind);
+    handleRetrieveLastRoutine(last);
+    if (repeatKind === 'feed') clearDiaperFields();
+    else clearMilkFields(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [repeatKind, profileRoutineRecords]);
+
+  return {
+    applyEditRoutine,
+    chooseFeedPart,
+    dateTimeCollision,
+    editingFeedDoses,
+    feedCourses,
+    feedableStash,
+    handleRetrieveLastRoutine,
+    handleSaveRoutine,
+    openFeedSheet,
+    openLogSheet,
+    openRunningFeedSheet,
+    requestEditRoutine,
+    resetRoutineForm,
+    setStashOpen,
+    sheetDiaperOn,
+    sheetFeedOn,
+    sheetFeedPart,
+    sheetKinds,
+    stashCountsLine,
+    stashOpen,
+    stashPlaceLabel,
+    toggleSheetKind,
+  };
+}
