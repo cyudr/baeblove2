@@ -1,14 +1,12 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { requestQuickLog, useQuickLogIntent } from '../../lib/quickLogIntent';
-import { GrowthLogToggle } from './growth/GrowthLogToggle';
 import { ImmunisationCard } from './growth/ImmunisationCard';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
-import { CaregiverFilter } from '../common/CaregiverFilter';
 import { APP_CONFIG } from '../../appConfig';
 import { formatProfileAge } from '../../utils/stageTimeline';
 import { useApp } from '../../context/AppContext';
 import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
-import { calculatePercentile, UnitConverter, getActiveGrowthStandard } from '../../data/growthStandards';
+import { getActiveGrowthStandard } from '../../data/growthStandards';
 import {
   classifyTemperature,
   getAgeDaysOnDate,
@@ -19,16 +17,12 @@ import {
   normalizeRoutineTimeHHMM,
 } from '../../utils/careInterpreter';
 import {
-  DAYS_PER_MONTH,
-  computeExactAgeFromBirth,
-  formatAdaptiveAgeFromDays,
   formatAgeFromBirthDate,
   getLocalTodayDateStr as getCurrentDateStr,
   getLocalNowTimeStr as getCurrentTimeStr,
 } from '../../utils/ageCalculator';
 import {
   computeSmoothedWeightTimeline,
-  FITTED_VALUE_CARD_LABEL,
 } from '../../utils/growthSmoothing';
 import { InteractiveGrowthChart } from '../charts/InteractiveGrowthChart';
 import { FetalBiometricsChart } from '../charts/FetalBiometricsChart';
@@ -42,108 +36,29 @@ import { GrowthTrendCard } from '../charts/GrowthTrendCard';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { AskGeminiModal } from '../modals/AskGeminiModal';
 import { TabHeader } from '../common/TabHeader';
-import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
 import type { BabyMeasurement, FetalMeasurement, GrowthRecord, ImmunisationRecord } from '../../types';
 import { GrowthNowStrip } from './growth/GrowthNowStrip';
-import { KindToggle } from '../common/KindToggle';
-import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
+import { DATA_KINDS } from '../../lib/dataKinds';
 import { requestRecordEdit } from '../../lib/recordEditIntent';
 import { formatDayLabel } from '../../utils/dayLabel';
-import { DayFoldHeading, TodayShowAllButton, UnfoldAllButton, countDays, limitToDays, useDayFolds } from '../common/RecordDayFold';
+import { limitToDays, useDayFolds } from '../common/RecordDayFold';
 import {
   Scale,
-  Ruler,
-  Thermometer,
   Plus,
-  Pencil,
-  Trash2,
-  Check,
-  X,
   Sparkles,
-  RotateCcw,
   Lock,
-  ChevronDown,
-  AlertTriangle,
-  Baby,
-  HeartPulse,
 } from 'lucide-react';
-import { CaregiverChips } from '../common/CaregiverChips';
-import { SliderNumberField } from '../common/SliderNumberField';
-import { StepperNumberField } from '../common/StepperNumberField';
 import { useClothesWeight } from '../../hooks/useClothesWeight';
 import { computeNetWeight } from '../../utils/growthScale';
-import { formatPercentile } from '../../utils/formatNumber';
-import { withDeleteConfirm } from '../../lib/deleteConfirm';
-
-/** Kinds in the Growth Records toggle; several can be picked at once. */
-type HistoryKind = 'daily' | 'visits' | 'immunisation';
-
-type HistoryRow =
-  | { kind: 'daily'; key: string; sortKey: string; row: GrowthRecord }
-  | { kind: 'visit'; key: string; sortKey: string; m: BabyMeasurement }
-  | { kind: 'immunisation'; key: string; sortKey: string; record: ImmunisationRecord };
-
-/** Records toggle: each filter shown with its data kind's name, icon and colour. */
-const HISTORY_TOGGLE: Array<{ id: HistoryKind; kind: DataKind; label: string }> = [
-  { id: 'daily', kind: 'growth', label: 'Weights' },
-  { id: 'visits', kind: 'visit', label: 'Visits' },
-  { id: 'immunisation', kind: 'immunisation', label: 'Vaccines' },
-];
-
-/** On baby profiles the weigh-in form is a bottom sheet like the other Growth forms; fetal profiles keep the card. */
-const GrowthSheetFrame: React.FC<{ sheet: boolean; onClose: () => void; children: React.ReactNode }> = ({
-  sheet,
-  onClose,
-  children,
-}) =>
-  sheet ? (
-    <div
-      className="fixed inset-0 z-50 bae-overlay bg-stone-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Log weight"
-    >
-      {children}
-    </div>
-  ) : (
-    <>{children}</>
-  );
-
-const KindTile: React.FC<{ kind: DataKind }> = ({ kind }) => {
-  const style = DATA_KINDS[kind];
-  const Icon = style.icon;
-  return (
-    <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${style.soft}`} aria-hidden="true">
-      <Icon className={`w-4 h-4 ${style.text}`} />
-    </span>
-  );
-};
-
-function formatDateTime(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('en-GB', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-function tempBadgeClasses(severity: 'low' | 'normal' | 'elevated' | 'fever'): string {
-  switch (severity) {
-    case 'normal':
-      return 'bg-emerald-100/80 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800';
-    case 'elevated':
-      return 'bg-amber-100/80 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border-amber-200 dark:border-amber-800';
-    case 'fever':
-      return 'bg-rose-100/80 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800';
-    case 'low':
-      return 'bg-sky-100/80 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800';
-  }
-}
+import {
+  type HistoryKind,
+  type HistoryRow,
+} from './growth/growthTabShared';
+import { GrowthLogSheet } from './growth/GrowthLogSheet';
+import { GrowthLatestCard } from './growth/GrowthLatestCard';
+import { GrowthRecordsCard } from './growth/GrowthRecordsCard';
+import { GrowthVisitLogsCard } from './growth/GrowthVisitLogsCard';
+import { GrowthDailyTableCard } from './growth/GrowthDailyTableCard';
 
 interface GrowthTabViewProps {
   onOpenLogModal: () => void;
@@ -812,347 +727,50 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
       )}
 
       {/* Record / Edit Daily Growth Form (Supabase "growth" table) */}
-      {(!isBaby || isLogCardExpanded) && (
-      <GrowthSheetFrame sheet={isBaby} onClose={closeDailySheet}>
-      <form
-        ref={logFormRef}
-        onSubmit={handleSaveGrowth}
-        onClick={isBaby ? (e) => e.stopPropagation() : undefined}
-        onInput={resetGrowthAutoFold}
-        onFocusCapture={resetGrowthAutoFold}
-        onPointerDownCapture={resetGrowthAutoFold}
-        className={
-          isBaby
-            ? 'bae-panel w-full sm:max-w-lg bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3.5'
-            : 'scroll-mt-20 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors'
-        }
-      >
-        {isBaby && (
-          <>
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-lg font-bold text-stone-900 dark:text-white">
-                {editingGrowthId !== null ? 'Edit weight' : 'Log weight'}
-              </h3>
-              <button
-                type="button"
-                onClick={closeDailySheet}
-                aria-label="Close"
-                className="bae-close w-10 h-10 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            {editingGrowthId === null && (
-              <GrowthLogToggle current="growth" onLeave={closeDailySheet} />
-            )}
-          </>
-        )}
-        {!isBaby && (
-        <button
-          type="button"
-          onClick={() => setIsLogCardExpanded((prev) => !prev)}
-          aria-expanded={isLogCardExpanded}
-          title={
-            isLogCardExpanded
-              ? `Fold card (auto-folds after ${APP_CONFIG.ui.logFormAutoFoldMinutes} min)`
-              : 'Expand card'
-          }
-          className={`w-full p-5 md:p-6 flex items-center justify-between gap-3 text-left hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors cursor-pointer ${
-            isLogCardExpanded ? 'border-b border-stone-100 dark:border-stone-800' : ''
-          }`}
-        >
-          <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <h3 className="text-sm font-bold text-stone-900 dark:text-white flex items-center gap-2 whitespace-nowrap">
-              <Plus className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span>
-                {editingGrowthId !== null
-                  ? `Edit Growth Entry #${editingGrowthId}`
-                  : 'Log Daily Growth & Vitals'}
-              </span>
-            </h3>
-            {activeProfile && (
-              <span className="text-[0.6875rem] font-semibold px-2 py-0.5 rounded-lg bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 whitespace-nowrap">
-                Profile: {activeProfile.name}
-              </span>
-            )}
-          </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 dark:text-stone-400 shrink-0">
-            <span className="hidden sm:inline">{isLogCardExpanded ? 'Fold' : 'Expand'}</span>
-            <ChevronDown
-              className={`w-4 h-4 transition-transform ${isLogCardExpanded ? 'rotate-180' : ''}`}
-            />
-          </span>
-        </button>
-        )}
-
-        {isLogCardExpanded && (
-          <div className={isBaby ? 'space-y-4' : 'p-5 md:p-6 space-y-4'}>
-            {/* Baby sheet: Edit last sits under the log tiles, like Routine; closing the sheet ends an edit */}
-            {!isBaby && (latestGrowthRecord || editingGrowthId !== null) && (
-              <div className="flex flex-wrap items-center gap-2">
-                {latestGrowthRecord && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={handleRetrieveLastGrowth}
-                      className="px-2.5 py-1.5 text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-200 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
-                      title="Copy values from the latest growth entry into a new log"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      <span>Retrieve Last</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => requestEditGrowth(latestGrowthRecord)}
-                      className="px-2.5 py-1.5 text-[0.6875rem] font-semibold text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900 border border-amber-200 dark:border-amber-800 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
-                      title="Confirm to edit the latest growth entry"
-                    >
-                      <Lock className="w-3 h-3" />
-                      <span>Edit Last</span>
-                    </button>
-                  </>
-                )}
-                {editingGrowthId !== null && (
-                  <button
-                    type="button"
-                    onClick={() => resetGrowthForm(false)}
-                    className="px-2 py-1.5 text-xs font-semibold text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 flex items-center gap-1 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Cancel edit</span>
-                  </button>
-                )}
-              </div>
-            )}
-
-        {retrieveNotice && (
-          <div className="px-3 py-2 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/60 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2">
-            <span>{retrieveNotice}</span>
-            <button
-              type="button"
-              onClick={() => setRetrieveNotice(null)}
-              aria-label="Dismiss"
-              className="bae-close -my-3 -mr-3 text-amber-700 dark:text-amber-300 hover:opacity-80 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
-          <div className="min-w-0">
-            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-              Date
-            </label>
-            <input
-              type="date"
-              value={growthDate}
-              onChange={(e) => setGrowthDate(e.target.value)}
-              className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-amber-500"
-            />
-          </div>
-
-          <div className="min-w-0">
-            <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-              Time
-            </label>
-            <input
-              type="time"
-              value={growthTime}
-              onChange={(e) => setGrowthTime(e.target.value)}
-              className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-amber-500"
-            />
-          </div>
-
-          <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-6">
-            <div className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
-              Caregiver
-            </div>
-            <CaregiverChips value={loggedBy} onChange={setLoggedBy} />
-          </div>
-
-          {/* Weight: raw slider + one-row clothes stepper; the saved weight shows on that row (Dec 2026). */}
-          <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-3 space-y-2">
-            <SliderNumberField
-              label="Raw weight"
-              unit="kg"
-              value={rawWeight}
-              onChange={setRawWeight}
-              range={{
-                ...APP_CONFIG.growthLogSliders.daily.weightKg,
-                centre: lastDaily.weight !== null ? lastDaily.weight + (lastClothesKg ?? 0) : null,
-              }}
-              accentClassName="accent-amber-600"
-            />
-            <StepperNumberField
-              label="Clothes"
-              unit={clothes.unit}
-              value={clothes.input}
-              onChange={clothes.setInput}
-              step={clothes.step}
-              start={clothes.toUnit(lastClothesKg)}
-              onUnitToggle={clothes.toggleUnit}
-              otherUnit={clothes.unit === 'g' ? 'kg' : 'g'}
-              trailing={
-                netWeight !== null && !scaleError ? (
-                  <span
-                    className="text-[0.6875rem] text-stone-500 dark:text-stone-400 whitespace-nowrap"
-                    aria-label={`Weight saved ${netWeight.toFixed(3)} kg`}
-                  >
-                    ={' '}
-                    <span className="font-bold font-mono text-stone-900 dark:text-white">{netWeight.toFixed(3)}</span>{' '}
-                    kg
-                  </span>
-                ) : null
-              }
-            />
-            {scaleError && (
-              <p className="text-[0.6875rem] text-rose-600 dark:text-rose-400" aria-live="polite">
-                {scaleError}
-              </p>
-            )}
-          </div>
-
-          {(showLengthField || dailyLength.trim() !== '') && (
-            <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-3">
-              <SliderNumberField
-                label="Length"
-                unit="cm"
-                value={dailyLength}
-                onChange={setDailyLength}
-                range={{ ...APP_CONFIG.growthLogSliders.metric.lengthCm, centre: lastDaily.length }}
-                accentClassName="accent-amber-600"
-              />
-            </div>
-          )}
-
-          {(showTempField || temperature.trim() !== '') && (
-            <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-3">
-              <SliderNumberField
-                label="Temperature"
-                unit="°C"
-                value={temperature}
-                onChange={setTemperature}
-                range={{ ...APP_CONFIG.growthLogSliders.temperatureC, centre: lastDaily.temp }}
-                accentClassName="accent-amber-600"
-                labelExtra={
-                  liveTempPreview ? (
-                    <span
-                      className={`text-[0.625rem] font-bold px-1.5 py-0.5 rounded-full border ${tempBadgeClasses(
-                        liveTempPreview.severity
-                      )}`}
-                    >
-                      {liveTempPreview.label}
-                    </span>
-                  ) : null
-                }
-              />
-            </div>
-          )}
-
-          {!(showLengthField || dailyLength.trim() !== '') || !(showTempField || temperature.trim() !== '') ? (
-            <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-6 flex flex-wrap gap-2">
-              {!(showLengthField || dailyLength.trim() !== '') && (
-                <button
-                  type="button"
-                  onClick={() => setShowLengthField(true)}
-                  className="min-h-8 px-3 rounded-full border border-dashed border-stone-300 dark:border-stone-600 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center gap-1 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Length
-                </button>
-              )}
-              {!(showTempField || temperature.trim() !== '') && (
-                <button
-                  type="button"
-                  onClick={() => setShowTempField(true)}
-                  className="min-h-8 px-3 rounded-full border border-dashed border-stone-300 dark:border-stone-600 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center gap-1 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Temperature
-                </button>
-              )}
-            </div>
-          ) : null}
-        </div>
-
-        {liveTempPreview && liveTempPreview.severity === 'fever' && isBaby && (
-          <div
-            className={`px-3 py-2.5 rounded-xl border text-xs leading-relaxed ${
-              liveTempPreview.urgent
-                ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-900/70 text-rose-900 dark:text-rose-200 font-semibold'
-                : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/70 text-amber-900 dark:text-amber-200'
-            }`}
-          >
-            {liveTempPreview.guidance}{' '}
-            <a
-              href={APP_CONFIG.clinical.temperatureC.urgentSourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline underline-offset-2 font-normal"
-            >
-              {APP_CONFIG.clinical.temperatureC.urgentSourceLabel}
-            </a>
-          </div>
-        )}
-
-        {dateCollision && (
-          <div
-            className={`px-3 py-2.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
-              dateCollision.level === 'duplicate'
-                ? 'bg-rose-50/90 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/70 text-rose-900 dark:text-rose-200'
-                : 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/70 text-amber-900 dark:text-amber-200'
-            }`}
-          >
-            <div className="flex items-start gap-2 min-w-0 flex-1">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <div className="min-w-0">
-                <span className="font-bold">
-                  {dateCollision.level === 'duplicate'
-                    ? 'Already logged at this date and time: '
-                    : 'Another entry at this date and time: '}
-                </span>
-                <span className="break-words">{dateCollision.summary}</span>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => requestEditGrowth(dateCollision.existing)}
-              className="px-2.5 py-1 text-[0.6875rem] font-bold bg-white dark:bg-stone-900 border border-current/25 rounded-lg hover:opacity-85 transition-opacity cursor-pointer shrink-0"
-            >
-              Edit existing
-            </button>
-          </div>
-        )}
-
-        <div className="flex flex-col gap-2.5">
-          <div className="flex-1 min-w-0">
-            <input
-              type="text"
-              value={growthRemark}
-              onChange={(e) => setGrowthRemark(e.target.value)}
-              aria-label="Remark"
-              placeholder="Remark (optional), for example before feed"
-              className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-amber-500"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={isSavingGrowth}
-            className="w-full h-12 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white text-base font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-          >
-            {editingGrowthId !== null ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-            <span>{isSavingGrowth ? 'Saving…' : 'Save'}</span>
-          </button>
-        </div>
-
-            {growthError && (
-              <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{growthError}</p>
-            )}
-          </div>
-        )}
-      </form>
-      </GrowthSheetFrame>
-      )}
+      <GrowthLogSheet
+        activeProfile={activeProfile}
+        closeDailySheet={closeDailySheet}
+        clothes={clothes}
+        dailyLength={dailyLength}
+        dateCollision={dateCollision}
+        editingGrowthId={editingGrowthId}
+        growthDate={growthDate}
+        growthError={growthError}
+        growthRemark={growthRemark}
+        growthTime={growthTime}
+        handleRetrieveLastGrowth={handleRetrieveLastGrowth}
+        handleSaveGrowth={handleSaveGrowth}
+        isBaby={isBaby}
+        isLogCardExpanded={isLogCardExpanded}
+        isSavingGrowth={isSavingGrowth}
+        lastClothesKg={lastClothesKg}
+        lastDaily={lastDaily}
+        latestGrowthRecord={latestGrowthRecord}
+        liveTempPreview={liveTempPreview}
+        logFormRef={logFormRef}
+        loggedBy={loggedBy}
+        netWeight={netWeight}
+        rawWeight={rawWeight}
+        requestEditGrowth={requestEditGrowth}
+        resetGrowthAutoFold={resetGrowthAutoFold}
+        resetGrowthForm={resetGrowthForm}
+        retrieveNotice={retrieveNotice}
+        scaleError={scaleError}
+        setDailyLength={setDailyLength}
+        setGrowthDate={setGrowthDate}
+        setGrowthRemark={setGrowthRemark}
+        setGrowthTime={setGrowthTime}
+        setIsLogCardExpanded={setIsLogCardExpanded}
+        setLoggedBy={setLoggedBy}
+        setRawWeight={setRawWeight}
+        setRetrieveNotice={setRetrieveNotice}
+        setShowLengthField={setShowLengthField}
+        setShowTempField={setShowTempField}
+        setTemperature={setTemperature}
+        showLengthField={showLengthField}
+        showTempField={showTempField}
+        temperature={temperature}
+      />
 
       {/* Latest tiles double as chart tabs (baby profiles) */}
       {isBaby && activeProfile && (
@@ -1168,177 +786,12 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
       )}
 
       {/* Combined "Latest" Card (Weight, Length & Temperature on one row), fetal profiles */}
-      {!isBaby && (
-      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-        <div className="px-4 sm:px-5 py-3 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between">
-          <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
-            Latest
-          </h3>
-        </div>
-        <div className="grid grid-cols-3 divide-x divide-stone-100 dark:divide-stone-800">
-          {/* Weight */}
-          <div className="p-3 sm:p-4 min-w-0 flex flex-col justify-between gap-2">
-            <div>
-              <div className="flex items-center justify-between gap-1 text-[0.6875rem] sm:text-xs font-bold text-stone-700 dark:text-stone-200">
-                <span className="flex items-center gap-1.5 break-words">
-                  <Scale className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span className="break-words">Weight</span>
-                </span>
-                {growthInsights.weightPercentile !== null && (
-                  <span className="hidden sm:inline-flex text-[0.625rem] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100/80 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 shrink-0">
-                    {formatPercentile(growthInsights.weightPercentile)}
-                  </span>
-                )}
-              </div>
-              <div className="text-lg sm:text-2xl font-black text-stone-900 dark:text-white mt-1 break-words">
-                {growthInsights.latestWeightKg !== null
-                  ? UnitConverter.formatWeight(growthInsights.latestWeightKg, unitSystem)
-                  : '—'}
-              </div>
-              {latestSmoothedWeightKg !== null && (
-                <div className="text-[0.5625rem] sm:text-[0.625rem] font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400 mt-0.5 break-words">
-                  {FITTED_VALUE_CARD_LABEL}: {UnitConverter.formatWeight(latestSmoothedWeightKg, unitSystem)}
-                </div>
-              )}
-              {growthInsights.latestWeightDate && (
-                <div className="text-[0.625rem] text-stone-500 dark:text-stone-400 mt-0.5 break-words">
-                  {growthInsights.latestWeightDate}
-                </div>
-              )}
-              {growthInsights.weightPercentile !== null && (
-                <div className="sm:hidden text-[0.625rem] font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
-                  {getActiveGrowthStandard().short} {formatPercentile(growthInsights.weightPercentile)}
-                </div>
-              )}
-            </div>
-            <div className="pt-2 border-t border-stone-100 dark:border-stone-800 text-[0.625rem] sm:text-[0.6875rem] text-stone-500 dark:text-stone-400 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-              <span className="break-words">
-                Δ{' '}
-                <strong className="text-stone-800 dark:text-stone-200">
-                  {growthInsights.weightDeltaGrams !== null
-                    ? `${growthInsights.weightDeltaGrams >= 0 ? '+' : ''}${growthInsights.weightDeltaGrams} g`
-                    : '—'}
-                </strong>
-              </span>
-              {growthInsights.weightVelocityGramsPerDay !== null && (
-                <span
-                  title={`Weight velocity (${growthInsights.weightVelocityLookbackDays}d lookback${growthInsights.weightVelocityActualDays ? ` · ${growthInsights.weightVelocityActualDays}d span` : ''})`}
-                  className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 break-words"
-                >
-                  {growthInsights.weightVelocityGramsPerDay >= 0 ? '+' : ''}
-                  {growthInsights.weightVelocityGramsPerDay} g/d
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Length */}
-          <div className="p-3 sm:p-4 min-w-0 flex flex-col justify-between gap-2">
-            <div>
-              <div className="flex items-center justify-between gap-1 text-[0.6875rem] sm:text-xs font-bold text-stone-700 dark:text-stone-200">
-                <span className="flex items-center gap-1.5 break-words">
-                  <Ruler className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
-                  <span className="break-words">Length</span>
-                </span>
-                {growthInsights.lengthPercentile !== null && (
-                  <span className="hidden sm:inline-flex text-[0.625rem] font-bold px-1.5 py-0.5 rounded-full bg-teal-100/80 dark:bg-teal-950/70 text-teal-800 dark:text-teal-300 shrink-0">
-                    {formatPercentile(growthInsights.lengthPercentile)}
-                  </span>
-                )}
-              </div>
-              <div className="text-lg sm:text-2xl font-black text-stone-900 dark:text-white mt-1 break-words">
-                {growthInsights.latestLengthCm !== null
-                  ? UnitConverter.formatLength(growthInsights.latestLengthCm, unitSystem)
-                  : '—'}
-              </div>
-              {(growthInsights.latestLengthDate || growthInsights.lengthIsFromBirth) && (
-                <div className="text-[0.625rem] text-stone-500 dark:text-stone-400 mt-0.5 break-words">
-                  {growthInsights.lengthIsFromBirth
-                    ? growthInsights.latestLengthDate
-                      ? `Birth · ${growthInsights.latestLengthDate}`
-                      : 'Birth length'
-                    : growthInsights.latestLengthDate}
-                </div>
-              )}
-              {growthInsights.lengthPercentile !== null && (
-                <div className="sm:hidden text-[0.625rem] font-bold text-teal-700 dark:text-teal-400 mt-0.5">
-                  {getActiveGrowthStandard().short} {formatPercentile(growthInsights.lengthPercentile)}
-                </div>
-              )}
-            </div>
-            <div className="pt-2 border-t border-stone-100 dark:border-stone-800 text-[0.625rem] sm:text-[0.6875rem] text-stone-500 dark:text-stone-400 break-words">
-              {growthInsights.lengthIsFromBirth ? (
-                <span className="text-stone-500 dark:text-stone-400">From birth data</span>
-              ) : (
-                <>
-                  Δ{' '}
-                  <strong className="text-stone-800 dark:text-stone-200">
-                    {growthInsights.lengthDeltaCm !== null
-                      ? `${growthInsights.lengthDeltaCm >= 0 ? '+' : ''}${growthInsights.lengthDeltaCm} cm`
-                      : '—'}
-                  </strong>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Temperature */}
-          <div className="p-3 sm:p-4 min-w-0 flex flex-col justify-between gap-2">
-            <div>
-              <div className="flex items-center justify-between gap-1 text-[0.6875rem] sm:text-xs font-bold text-stone-700 dark:text-stone-200">
-                <span className="flex items-center gap-1.5 break-words">
-                  <Thermometer className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <span className="break-words">Temp</span>
-                </span>
-                {growthInsights.tempClass && (
-                  <span
-                    className={`hidden sm:inline-flex text-[0.625rem] font-bold px-1.5 py-0.5 rounded-full border shrink-0 ${tempBadgeClasses(
-                      growthInsights.tempClass.severity
-                    )}`}
-                  >
-                    {growthInsights.tempClass.label}
-                  </span>
-                )}
-              </div>
-              <div className="text-lg sm:text-2xl font-black text-stone-900 dark:text-white mt-1 break-words">
-                {growthInsights.latestTempC !== null
-                  ? `${growthInsights.latestTempC.toFixed(1)}°C`
-                  : '—'}
-                {growthInsights.tempClass && (
-                  <span className="hidden sm:inline text-xs font-semibold text-stone-400 ml-1.5">
-                    ({growthInsights.tempClass.fahrenheit}°F)
-                  </span>
-                )}
-              </div>
-              {growthInsights.latestTempDate && (
-                <div className="text-[0.625rem] text-stone-500 dark:text-stone-400 mt-0.5 break-words">
-                  {growthInsights.latestTempDate}
-                </div>
-              )}
-              {growthInsights.tempClass && (
-                <div className="sm:hidden text-[0.625rem] font-bold text-amber-700 dark:text-amber-400 mt-0.5 break-words">
-                  {growthInsights.tempClass.label}
-                </div>
-              )}
-            </div>
-            <div className="pt-2 border-t border-stone-100 dark:border-stone-800 text-[0.625rem] sm:text-[0.6875rem] text-stone-500 dark:text-stone-400 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-              <span className="break-words">
-                <strong className="text-stone-800 dark:text-stone-200">
-                  {growthInsights.minTempC !== null && growthInsights.maxTempC !== null
-                    ? `${growthInsights.minTempC.toFixed(1)}–${growthInsights.maxTempC.toFixed(1)}°C`
-                    : '—'}
-                </strong>
-              </span>
-              {growthInsights.feverEpisodes > 0 && (
-                <span className="font-semibold text-rose-600 dark:text-rose-400 break-words">
-                  {growthInsights.feverEpisodes} fever
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-      )}
+      <GrowthLatestCard
+        growthInsights={growthInsights}
+        isBaby={isBaby}
+        latestSmoothedWeightKg={latestSmoothedWeightKg}
+        unitSystem={unitSystem}
+      />
 
       {/* Clinical Reference Chart */}
       {activeProfile?.type === 'baby' ? (
@@ -1420,725 +873,71 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
       )}
 
       {/* History: daily logs and pediatrician visits in one list (baby profiles) */}
-      {isBaby && activeProfile && (() => {
-        const counts: Record<HistoryKind, number> = {
-          daily: filteredGrowth.length,
-          visits: activeBabyMeasurements.length,
-          immunisation: historyImmunisations.length,
-        };
-        const total = historyRows.length;
-        const totalDays = countDays(historyRows, (r) => r.sortKey.slice(0, 10));
-        const canExpand = totalDays > recordDayLimit;
-        // Several kinds can be picked; kept in the toggle's order. Empty shows all.
-        const pickFilter = (next: HistoryKind[]) => {
-          setHistoryFilter(HISTORY_TOGGLE.map((t) => t.id).filter((id) => next.includes(id)));
-          setIsHistoryExpanded(false);
-        };
-        return (
-          <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-            <div className="px-4 pt-4 pb-3 flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Records</h3>
-                <div className="flex items-center gap-1.5">
-                  {total > 0 && <UnfoldAllButton folds={historyDayFolds} />}
-                  {availableLoggers.length > 1 && (
-                    <CaregiverFilter loggers={availableLoggers} value={loggerFilter} onChange={setLoggerFilter} label="Filter records by caregiver" />
-                  )}
-                </div>
-              </div>
-              <KindToggle
-                label="Show records of"
-                className="flex-wrap"
-                items={HISTORY_TOGGLE.map((t) => ({ kind: t.kind, label: t.label, count: counts[t.id] }))}
-                selected={HISTORY_TOGGLE.filter((t) => historyFilter.includes(t.id)).map((t) => t.kind)}
-                onToggle={(kind) => {
-                  const id = HISTORY_TOGGLE.find((t) => t.kind === kind)!.id;
-                  pickFilter(historyFilter.includes(id) ? historyFilter.filter((f) => f !== id) : [...historyFilter, id]);
-                }}
-                all={{
-                  selected: historyFilter.length === 0,
-                  onSelect: () => pickFilter([]),
-                  count: counts.daily + counts.visits + counts.immunisation,
-                }}
-              />
-            </div>
-
-            {total === 0 ? (
-              <div className="px-6 pb-8 pt-4 text-center text-xs text-stone-500 dark:text-stone-400">
-                {historyFilter.length > 1
-                  ? 'Nothing of these kinds logged yet.'
-                  : historyFilter[0] === 'visits'
-                  ? `No pediatrician visits logged yet for ${activeProfile.name}.`
-                  : historyFilter[0] === 'daily'
-                    ? 'No weights logged yet. Tap Weight to add one.'
-                    : historyFilter[0] === 'immunisation'
-                      ? 'No vaccines recorded as given yet. Tap Vaccine to add one.'
-                      : 'Nothing logged yet. Tap Weight, Vaccine or Visit to add an entry.'}
-              </div>
-            ) : (
-              <div className="border-t border-stone-100 dark:border-stone-800">
-                {historyDayGroups.map((g) => (
-                  <section key={g.date} aria-label={formatDayLabel(g.date)}>
-                    <DayFoldHeading
-                      label={formatDayLabel(g.date)}
-                      ageLabel={g.ageLabel}
-                      count={g.rows.length}
-                      open={historyDayFolds.isOpen(g.date)}
-                      onToggle={() => historyDayFolds.toggle(g.date)}
-                    />
-                    {historyDayFolds.isOpen(g.date) && (
-                    <ul className="divide-y divide-stone-100 dark:divide-stone-800">
-                {g.rows.slice(0, historyDayFolds.rowLimit(g.date)).map((item) => {
-                  if (item.kind === 'daily') {
-                    const row = item.row;
-                    const recordDateStr = getGrowthRecordDate(row);
-                    const tempInfo =
-                      row.temperature !== null
-                        ? classifyTemperature(row.temperature, getAgeDaysOnDate(recordDateStr, activeProfile.dateOfEvent))
-                        : null;
-                    return (
-                      <li key={item.key} className="px-4 py-3 flex items-start gap-3">
-                        <KindTile kind="growth" />
-                        <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-                          <div className="flex flex-wrap items-baseline gap-x-1.5">
-                            <span className="text-[0.8125rem] font-semibold text-stone-900 dark:text-white">Weight</span>
-                            {row.time && (
-                              <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">{row.time.slice(0, 5)}</span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
-                            <span className="truncate">{row.name || 'Daily log'}</span>
-                            {row.remark && <RemarkTooltipCell remark={row.remark} />}
-                          </div>
-                        </div>
-                        <div className="flex flex-col items-end gap-0.5 shrink-0 text-right">
-                          <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">
-                            {row.daily_weight !== null ? UnitConverter.formatWeight(row.daily_weight, unitSystem) : '—'}
-                          </span>
-                          <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                            {row.daily_length !== null ? UnitConverter.formatLength(row.daily_length, unitSystem) : ''}
-                          </span>
-                          {row.temperature !== null && tempInfo && (
-                            <span
-                              className={`inline-flex items-center px-1.5 py-0.5 rounded-full border font-mono font-bold text-[0.625rem] ${tempBadgeClasses(tempInfo.severity)}`}
-                              title={tempInfo.label}
-                            >
-                              {row.temperature.toFixed(1)}°C
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center shrink-0 -mr-1.5">
-                          <button
-                            type="button"
-                            onClick={() => requestEditGrowth(row)}
-                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                            title="Edit growth entry"
-                            aria-label={`Edit growth entry ${recordDateStr}`}
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              withDeleteConfirm(`growth entry ${recordDateStr}`, () => {
-                                void removeGrowthRecord(row.id);
-                              })
-                            }
-                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                            title="Delete growth entry"
-                            aria-label={`Delete growth entry ${recordDateStr}`}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </li>
-                    );
-                  }
-
-                  if (item.kind === 'immunisation') {
-                    const vaccine = item.record;
-                    const date = vaccine.given_date ?? '';
-                    const time = '';
-                    const title = `${vaccine.vaccine ?? 'Vaccine'}${vaccine.dose_label ? ` · ${vaccine.dose_label}` : ''}`;
-                    const detail = [vaccine.place, vaccine.batch ? `Batch ${vaccine.batch}` : null, vaccine.name]
-                      .filter(Boolean)
-                      .join(' · ');
-                    const what = 'vaccine';
-                    return (
-                      <li key={item.key} className="px-4 py-3 flex items-start gap-3">
-                        <KindTile kind={item.kind} />
-                        <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-                          <div className="flex flex-wrap items-baseline gap-x-1.5">
-                            <span className="text-[0.8125rem] font-semibold text-stone-900 dark:text-white break-words">{title}</span>
-                            {time && <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">{time}</span>}
-                          </div>
-                          {(detail || item.record.remark) && (
-                            <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
-                              <span className="min-w-0 break-words">{detail}</span>
-                              {item.record.remark && <RemarkTooltipCell remark={item.record.remark} />}
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex flex-col items-end gap-0.5 shrink-0 text-right">
-                          <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">Given</span>
-                        </div>
-                        <div className="flex items-center shrink-0 -mr-1.5">
-                          <button
-                            type="button"
-                            onClick={() => requestEditCareRecord({ kind: 'immunisation', record: vaccine })}
-                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                            title={`Edit ${what}`}
-                            aria-label={`Edit ${what} ${title} ${formatDayLabel(date)}`}
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              withDeleteConfirm(`${what} ${title}`, () => {
-                                void immunisations.remove(vaccine.id);
-                              })
-                            }
-                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                            title={`Delete ${what}`}
-                            aria-label={`Delete ${what} ${title} ${formatDayLabel(date)}`}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </li>
-                    );
-                  }
-
-                  const m = item.m;
-                  const deleteKey = `baby-m-${m.id}`;
-                  const extras = [
-                    m.lengthCm ? UnitConverter.formatLength(m.lengthCm, unitSystem) : null,
-                    m.headCircumferenceCm ? `HC ${UnitConverter.formatLength(m.headCircumferenceCm, unitSystem)}` : null,
-                  ].filter(Boolean);
-                  return (
-                    <li key={item.key} className="px-4 py-3 flex items-start gap-3">
-                      <KindTile kind="visit" />
-                      <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-                        <div className="flex flex-wrap items-baseline gap-x-1.5">
-                          <span className="text-[0.8125rem] font-semibold text-stone-900 dark:text-white">{m.pediatricianVisit ? 'Visit' : 'Checkup'}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0">
-                          <span className="truncate">{m.loggedBy || ''}</span>
-                          {m.notes && <RemarkTooltipCell remark={m.notes} label="Notes" />}
-                        </div>
-                      </div>
-                      <div className="flex flex-col items-end gap-0.5 shrink-0 text-right">
-                        <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">
-                          {m.weightKg ? UnitConverter.formatWeight(m.weightKg, unitSystem) : '—'}
-                        </span>
-                        {extras.length > 0 && (
-                          <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">{extras.join(' · ')}</span>
-                        )}
-                      </div>
-                      <div className="flex items-center shrink-0 -mr-1.5">
-                        {onEditBabyMeasurement && (
-                          <button
-                            type="button"
-                            onClick={() => requestEditBabyMeasurement(m)}
-                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                            title="Edit pediatric checkup"
-                            aria-label={`Edit pediatric checkup ${m.date}`}
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            withDeleteConfirm(`pediatric checkup ${m.date}`, () => {
-                              deleteBabyMeasurement(m.id);
-                            })
-                          }
-                          className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                          title="Delete pediatric checkup"
-                          aria-label={`Delete pediatric checkup ${m.date}`}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </li>
-                  );
-                })}
-
-                    </ul>
-                    )}
-                    {historyDayFolds.isOpen(g.date) && <TodayShowAllButton folds={historyDayFolds} date={g.date} count={g.rows.length} />}
-                  </section>
-                ))}
-              </div>
-            )}
-
-            {canExpand && (
-              <button
-                type="button"
-                onClick={() => setIsHistoryExpanded((prev) => !prev)}
-                aria-expanded={isHistoryExpanded}
-                className="w-full px-5 py-3 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <span>{isHistoryExpanded ? `Show latest ${recordDayLimit} days` : `Show all ${totalDays} days`}</span>
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isHistoryExpanded ? 'rotate-180' : ''}`} />
-              </button>
-            )}
-          </div>
-        );
-      })()}
+      <GrowthRecordsCard
+        activeBabyMeasurements={activeBabyMeasurements}
+        activeProfile={activeProfile}
+        availableLoggers={availableLoggers}
+        deleteBabyMeasurement={deleteBabyMeasurement}
+        filteredGrowth={filteredGrowth}
+        historyDayFolds={historyDayFolds}
+        historyDayGroups={historyDayGroups}
+        historyFilter={historyFilter}
+        historyImmunisations={historyImmunisations}
+        historyRows={historyRows}
+        immunisations={immunisations}
+        isBaby={isBaby}
+        isHistoryExpanded={isHistoryExpanded}
+        loggerFilter={loggerFilter}
+        onEditBabyMeasurement={onEditBabyMeasurement}
+        recordDayLimit={recordDayLimit}
+        removeGrowthRecord={removeGrowthRecord}
+        requestEditBabyMeasurement={requestEditBabyMeasurement}
+        requestEditCareRecord={requestEditCareRecord}
+        requestEditGrowth={requestEditGrowth}
+        setHistoryFilter={setHistoryFilter}
+        setIsHistoryExpanded={setIsHistoryExpanded}
+        setLoggerFilter={setLoggerFilter}
+        unitSystem={unitSystem}
+      />
 
       {!isBaby && (
 <>
       {/* Clinical Measurement Logs & Visit History */}
-      {activeProfile && (() => {
-        const clinicalTotal =
-          activeProfile.type === 'baby'
-            ? sortedClinicalBabyMeasurements.length
-            : sortedClinicalFetalMeasurements.length;
-        const canExpandClinical = clinicalTotal > foldedLogLimit;
-        const hiddenClinicalCount = Math.max(0, clinicalTotal - foldedLogLimit);
-        return (
-        <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-          <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              {activeProfile.type === 'baby' ? (
-                <Baby className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              ) : (
-                <HeartPulse className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              )}
-              <div className="min-w-0">
-                <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider break-words">
-                  Clinical Measurement Logs &amp; Visit History ({clinicalTotal})
-                </h3>
-                {canExpandClinical && !isClinicalLogsExpanded && (
-                  <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                    Showing last {foldedLogLimit} of {clinicalTotal} entries
-                  </p>
-                )}
-              </div>
-            </div>
-            <div className="flex items-center gap-2.5 shrink-0">
-              <button
-                type="button"
-                onClick={onOpenLogModal}
-                className="text-xs font-semibold text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white hover:underline flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{activeProfile.type === 'baby' ? 'Add Checkup' : 'Add Ultrasound'}</span>
-              </button>
-              {canExpandClinical && (
-                <button
-                  type="button"
-                  onClick={() => setIsClinicalLogsExpanded((prev) => !prev)}
-                  aria-expanded={isClinicalLogsExpanded}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200/80 dark:hover:bg-stone-700/80 border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer"
-                >
-                  <span>{isClinicalLogsExpanded ? 'Fold' : 'Expand'}</span>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                      isClinicalLogsExpanded ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {activeProfile.type === 'baby' ? (
-            sortedClinicalBabyMeasurements.length === 0 ? (
-              <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
-                No pediatric checkups recorded yet for {activeProfile.name}.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[0.6875rem] font-semibold">
-                      <th className="py-3 px-4">Date</th>
-                      <th className="py-3 px-4">Caregiver</th>
-                      <th className="py-3 px-4">Age</th>
-                      <th className="py-3 px-4">Weight</th>
-                      <th className="py-3 px-4">Weight percentile</th>
-                      <th className="py-3 px-4">Length</th>
-                      <th className="py-3 px-4">Head Circ.</th>
-                      <th className="py-3 px-4">Notes &amp; Observations</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-                    {visibleClinicalBabyMeasurements.map((m) => {
-                      const exactAge = computeExactAgeFromBirth(activeProfile.dateOfEvent, m.date);
-                      const exactMonths = exactAge ? exactAge.exactMonths : m.ageInMonths;
-                      const exactDays = exactAge
-                        ? exactAge.totalDays
-                        : m.ageInDays ?? m.ageInMonths * DAYS_PER_MONTH;
-                      const ageLabel = formatAdaptiveAgeFromDays(exactDays, {
-                        birthDateStr: activeProfile.dateOfEvent,
-                        recordDateStr: m.date,
-                      });
-                      const weightPct = m.weightKg
-                        ? calculatePercentile(m.weightKg, exactMonths, 'weight', activeProfile.gender)
-                        : null;
-                      const deleteKey = `baby-m-${m.id}`;
-
-                      return (
-                        <tr
-                          key={m.id}
-                          className="hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors"
-                        >
-                          <td className="py-3.5 px-4 font-bold text-stone-900 dark:text-white whitespace-nowrap">
-                            {m.date}
-                            {m.pediatricianVisit && (
-                              <span className="block text-[0.625rem] text-emerald-700 dark:text-emerald-400 font-semibold">
-                                Well-child check
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-3.5 px-4 whitespace-nowrap">{m.loggedBy || '—'}</td>
-                          <td className="py-3.5 px-4 whitespace-nowrap font-mono">{ageLabel}</td>
-                          <td className="py-3.5 px-4 font-mono font-bold whitespace-nowrap">
-                            {m.weightKg ? UnitConverter.formatWeight(m.weightKg, unitSystem) : '—'}
-                          </td>
-                          <td className="py-3.5 px-4 whitespace-nowrap">
-                            {weightPct ? (
-                              <span className="font-bold text-emerald-800 dark:text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-100/70 dark:bg-emerald-950/70 border border-emerald-200/60 dark:border-emerald-800/60">
-                                {formatPercentile(weightPct.percentile)}
-                              </span>
-                            ) : (
-                              '—'
-                            )}
-                          </td>
-                          <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                            {m.lengthCm ? UnitConverter.formatLength(m.lengthCm, unitSystem) : '—'}
-                          </td>
-                          <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                            {m.headCircumferenceCm
-                              ? UnitConverter.formatLength(m.headCircumferenceCm, unitSystem)
-                              : '—'}
-                          </td>
-                          <td className="py-3.5 px-4 whitespace-nowrap">
-                            <RemarkTooltipCell remark={m.notes} label="Notes" />
-                          </td>
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1">
-                              {onEditBabyMeasurement && (
-                                <button
-                                  type="button"
-                                  onClick={() => requestEditBabyMeasurement(m)}
-                                  className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                                  title="Confirm to edit measurement"
-                                >
-                                  <Pencil className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  withDeleteConfirm('pediatric checkup', () => {
-                                    deleteBabyMeasurement(m.id);
-                                  })
-                                }
-                                className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                                title="Delete pediatric checkup"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )
-          ) : sortedClinicalFetalMeasurements.length === 0 ? (
-            <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
-              No ultrasound scans logged yet for {activeProfile.name}.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[0.6875rem] font-semibold">
-                    <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4">Caregiver</th>
-                    <th className="py-3 px-4">Gestational Age</th>
-                    <th className="py-3 px-4">EFW (Weight)</th>
-                    <th className="py-3 px-4">BPD</th>
-                    <th className="py-3 px-4">HC</th>
-                    <th className="py-3 px-4">AC</th>
-                    <th className="py-3 px-4">FL</th>
-                    <th className="py-3 px-4">Fundal Ht.</th>
-                    <th className="py-3 px-4">Maternal Wt.</th>
-                    <th className="py-3 px-4">Clinic / Notes</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-                  {visibleClinicalFetalMeasurements.map((m) => {
-                    const deleteKey = `fetal-m-${m.id}`;
-                    return (
-                      <tr
-                        key={m.id}
-                        className="hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors"
-                      >
-                        <td className="py-3.5 px-4 font-bold text-stone-900 dark:text-white whitespace-nowrap">
-                          {m.date}
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap">{m.loggedBy || '—'}</td>
-                        <td className="py-3.5 px-4 whitespace-nowrap font-mono font-bold text-amber-900 dark:text-amber-400">
-                          {m.gestationalWeeks}w {m.gestationalDays}d
-                        </td>
-                        <td className="py-3.5 px-4 font-mono font-bold text-emerald-800 dark:text-emerald-400 whitespace-nowrap">
-                          {m.efwGrams ? UnitConverter.formatFetalWeight(m.efwGrams, unitSystem) : '—'}
-                        </td>
-                        <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                          {m.bpdMm ? `${m.bpdMm} mm` : '—'}
-                        </td>
-                        <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                          {m.hcMm ? `${m.hcMm} mm` : '—'}
-                        </td>
-                        <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                          {m.acMm ? `${m.acMm} mm` : '—'}
-                        </td>
-                        <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                          {m.flMm ? `${m.flMm} mm` : '—'}
-                        </td>
-                        <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                          {m.fundalHeightCm ? `${m.fundalHeightCm} cm` : '—'}
-                        </td>
-                        <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                          {m.maternalWeightKg
-                            ? unitSystem === 'metric'
-                              ? `${m.maternalWeightKg} kg`
-                              : `${(m.maternalWeightKg * 2.20462).toFixed(1)} lb`
-                            : '—'}
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <RemarkTooltipCell remark={m.notes || m.scanLocation} label="Clinic / Notes" />
-                        </td>
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
-                            {onEditFetalMeasurement && (
-                              <button
-                                type="button"
-                                onClick={() => requestEditFetalMeasurement(m)}
-                                className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                                title="Confirm to edit ultrasound record"
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                withDeleteConfirm('ultrasound scan', () => {
-                                  deleteFetalMeasurement(m.id);
-                                })
-                              }
-                              className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                              title="Delete ultrasound scan"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {canExpandClinical && (
-            <button
-              type="button"
-              onClick={() => setIsClinicalLogsExpanded((prev) => !prev)}
-              className="w-full px-5 py-2.5 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <span>
-                {isClinicalLogsExpanded
-                  ? `Fold to last ${foldedLogLimit} entries`
-                  : `Expand all ${clinicalTotal} entries (+${hiddenClinicalCount} more)`}
-              </span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                  isClinicalLogsExpanded ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-          )}
-        </div>
-        );
-      })()}
+      <GrowthVisitLogsCard
+        activeProfile={activeProfile}
+        deleteBabyMeasurement={deleteBabyMeasurement}
+        deleteFetalMeasurement={deleteFetalMeasurement}
+        foldedLogLimit={foldedLogLimit}
+        isClinicalLogsExpanded={isClinicalLogsExpanded}
+        onEditBabyMeasurement={onEditBabyMeasurement}
+        onEditFetalMeasurement={onEditFetalMeasurement}
+        onOpenLogModal={onOpenLogModal}
+        requestEditBabyMeasurement={requestEditBabyMeasurement}
+        requestEditFetalMeasurement={requestEditFetalMeasurement}
+        setIsClinicalLogsExpanded={setIsClinicalLogsExpanded}
+        sortedClinicalBabyMeasurements={sortedClinicalBabyMeasurements}
+        sortedClinicalFetalMeasurements={sortedClinicalFetalMeasurements}
+        unitSystem={unitSystem}
+        visibleClinicalBabyMeasurements={visibleClinicalBabyMeasurements}
+        visibleClinicalFetalMeasurements={visibleClinicalFetalMeasurements}
+      />
 
       {/* Logged Daily Growth Table */}
-      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-        <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
-              Logged Daily Growth Entries ({filteredGrowth.length})
-            </h3>
-            {filteredGrowth.length > foldedLogLimit && !isDailyGrowthExpanded && (
-              <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                Showing last {foldedLogLimit} of {filteredGrowth.length} entries
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <CaregiverFilter loggers={availableLoggers} value={loggerFilter} onChange={setLoggerFilter} label="Filter growth records by caregiver" />
-            {filteredGrowth.length > foldedLogLimit && (
-              <button
-                type="button"
-                onClick={() => setIsDailyGrowthExpanded((prev) => !prev)}
-                aria-expanded={isDailyGrowthExpanded}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200/80 dark:hover:bg-stone-700/80 border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer"
-              >
-                <span>{isDailyGrowthExpanded ? 'Fold' : 'Expand'}</span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                    isDailyGrowthExpanded ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-            )}
-          </div>
-        </div>
-        {filteredGrowth.length === 0 ? (
-          <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
-            No daily growth records logged yet. Use the form above or click Refresh to load from Supabase.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[0.6875rem] font-semibold">
-                  <th className="py-3 px-4">Date &amp; Time</th>
-                  {activeProfile?.type === 'baby' && <th className="py-3 px-4">Age</th>}
-                  <th className="py-3 px-4">Caregiver</th>
-                  <th className="py-3 px-4">Daily Weight</th>
-                  <th className="py-3 px-4">Daily Length</th>
-                  <th className="py-3 px-4">Temperature</th>
-                  <th className="py-3 px-4">Remark</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-                {visibleFilteredGrowth.map((row) => {
-                  const tempInfo =
-                    row.temperature !== null ? classifyTemperature(row.temperature) : null;
-                  const recordDateStr = getGrowthRecordDate(row);
-                  const autoAgeLabel =
-                    activeProfile?.type === 'baby'
-                      ? formatAgeFromBirthDate(activeProfile.dateOfEvent, recordDateStr)
-                      : null;
-                  return (
-                    <tr
-                      key={row.id}
-                      className="hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors"
-                    >
-                      <td className="py-3 px-4 whitespace-nowrap font-bold text-stone-900 dark:text-white">
-                        <div>
-                          <span>{recordDateStr}</span>
-                          {row.time && (
-                            <span className="ml-1.5 font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400 font-normal">
-                              {row.time.slice(0, 5)}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[0.625rem] font-normal text-stone-500 dark:text-stone-400">
-                          {formatDateTime(row.created_at)}
-                        </div>
-                      </td>
-                      {activeProfile?.type === 'baby' && (
-                        <td className="py-3 px-4 whitespace-nowrap font-mono text-[0.6875rem] font-semibold text-emerald-800 dark:text-emerald-300">
-                          {autoAgeLabel ?? '—'}
-                        </td>
-                      )}
-                      <td className="py-3 px-4 whitespace-nowrap">{row.name || '—'}</td>
-                      <td className="py-3 px-4 font-mono font-bold whitespace-nowrap">
-                        {row.daily_weight !== null
-                          ? UnitConverter.formatWeight(row.daily_weight, unitSystem)
-                          : '—'}
-                      </td>
-                      <td className="py-3 px-4 font-mono whitespace-nowrap">
-                        {row.daily_length !== null
-                          ? UnitConverter.formatLength(row.daily_length, unitSystem)
-                          : '—'}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        {row.temperature !== null && tempInfo ? (
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border font-mono font-bold text-[0.6875rem] ${tempBadgeClasses(
-                              tempInfo.severity
-                            )}`}
-                          >
-                            <span>{row.temperature.toFixed(1)}°C</span>
-                            <span className="font-sans font-semibold text-[0.625rem]">
-                              {tempInfo.label}
-                            </span>
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <RemarkTooltipCell remark={row.remark} />
-                      </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => requestEditGrowth(row)}
-                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                            title="Confirm to edit growth entry"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              withDeleteConfirm('growth entry', () => {
-                                void removeGrowthRecord(row.id);
-                              })
-                            }
-                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                            title="Delete growth entry"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {filteredGrowth.length > foldedLogLimit && (
-          <button
-            type="button"
-            onClick={() => setIsDailyGrowthExpanded((prev) => !prev)}
-            className="w-full px-5 py-2.5 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <span>
-              {isDailyGrowthExpanded
-                ? `Fold to last ${foldedLogLimit} entries`
-                : `Expand all ${filteredGrowth.length} entries (+${filteredGrowth.length - foldedLogLimit} more)`}
-            </span>
-            <ChevronDown
-              className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                isDailyGrowthExpanded ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
-        )}
-      </div>
+      <GrowthDailyTableCard
+        activeProfile={activeProfile}
+        availableLoggers={availableLoggers}
+        filteredGrowth={filteredGrowth}
+        foldedLogLimit={foldedLogLimit}
+        isDailyGrowthExpanded={isDailyGrowthExpanded}
+        loggerFilter={loggerFilter}
+        removeGrowthRecord={removeGrowthRecord}
+        requestEditGrowth={requestEditGrowth}
+        setIsDailyGrowthExpanded={setIsDailyGrowthExpanded}
+        setLoggerFilter={setLoggerFilter}
+        unitSystem={unitSystem}
+        visibleFilteredGrowth={visibleFilteredGrowth}
+      />
+
 </>
       )}
 
