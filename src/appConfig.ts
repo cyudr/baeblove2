@@ -671,6 +671,12 @@ export const APP_CONFIG = {
       /** Maximum projected feed slices rendered on a single day bar. */
       maxProjectedSlices: 24,
       /**
+       * Planned feeds are never closer together than this share of the suggested gap, even to fit
+       * the day's feeds before midnight: feeds that don't fit move to tomorrow (owner, Dec 21 2026:
+       * keep the even gap). 1 = never squeeze.
+       */
+      planMinGapRatio: 1,
+      /**
        * Treats (owner, Dec 21 2026): a small feed well inside the usual gap is a treat, not a feed.
        * Its milk counts towards the day, but its gaps do not shape the rhythm or the next feed time,
        * and it does not use up one of the day's feeds.

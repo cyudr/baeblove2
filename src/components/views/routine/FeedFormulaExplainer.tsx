@@ -357,8 +357,9 @@ export const FeedFormulaExplainer: React.FC<{
         <p>
           The faded slices after today's logged feeds are the plan for the rest of the day. The first one is
           always the next feed above, at its time and amount, so the bar and the Next feed card match. The
-          day always plans your feeds a day ({N}) in all: the feeds already logged count, and the rest follow
-          the next feed at the blended gap (g), closer together if they would not all fit before midnight.
+          day plans up to your feeds a day ({N}) in all: the feeds already logged count, and the rest follow
+          the next feed at the blended gap (g). Feeds are never squeezed closer to fit before midnight; any
+          that don't fit move to tomorrow, so a late start to the day shows fewer feeds today.
         </p>
         <ul className="list-disc pl-4 space-y-0.5">
           <li>
@@ -378,7 +379,7 @@ export const FeedFormulaExplainer: React.FC<{
         <Eq
           lines={[
             <>R = T − logged today − your planned feeds − A</>,
-            <>k = N − feeds logged today − 1, fewer if R ÷ k &lt; {f.milkPlanEdits.minShareRatio} U</>,
+            <>k = N − feeds logged today − 1, fewer if they don't fit before midnight at gap g or R ÷ k &lt; {f.milkPlanEdits.minShareRatio} U</>,
             <>Each other feed = min(R ÷ k, Max ÷ N)</>,
           ]}
         />
