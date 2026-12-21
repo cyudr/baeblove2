@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ChevronRight, History, Plus, Timer } from 'lucide-react';
+import React, { useState } from 'react';
+import { History, Plus, Timer } from 'lucide-react';
 import { UnitConverter } from '../../data/growthStandards';
 import type { DailyRoutineBucket, NextFeedRecommendation } from '../../utils/careInterpreter';
 import type { SmoothedWeightPoint } from '../../utils/growthSmoothing';

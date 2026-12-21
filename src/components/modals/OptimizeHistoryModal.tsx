@@ -42,7 +42,6 @@ import {
   NEEDS_INPUT_FIELD_LABELS,
   OPTIMIZE_CUSTOM_MAX_CHARS,
   OPTIMIZE_PRESETS,
-  OPTIMIZE_RESPONSE_SCHEMA,
   cleanCustomInstruction,
   countCaregiverNames,
   type NeedsInputField,

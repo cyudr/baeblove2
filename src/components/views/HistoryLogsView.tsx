@@ -27,18 +27,14 @@ import {
   getLocalTodayDateStr,
 } from '../../utils/ageCalculator';
 import {
-  ClipboardList,
   Plus,
   Trash2,
-  FileText,
-  History,
   HeartPulse,
   Baby,
   ArrowRight,
   Pencil,
   Droplets,
   Scale,
-  Filter,
   Sparkles,
   Copy,
   AlertTriangle,

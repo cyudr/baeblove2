@@ -66,7 +66,6 @@ import {
   AlertTriangle,
   Baby,
   HeartPulse,
-  Stethoscope,
 } from 'lucide-react';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { SliderNumberField } from '../common/SliderNumberField';

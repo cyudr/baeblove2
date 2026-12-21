@@ -17,35 +17,24 @@ import {
 } from '../../data/stagesExpectationsData';
 import {
   CDC_MILESTONES,
-  CATEGORY_METADATA,
   AGE_BRACKETS,
 } from '../../data/milestonesData';
 import { MilestoneItem } from '../../types';
 import {
   Scale,
   Ruler,
-  Brain,
   Calendar,
   Sparkles,
   Plus,
   ArrowRight,
   ChevronRight,
   HeartPulse,
-  Heart,
   LineChart,
-  Activity,
   Baby,
   Apple,
-  CheckCircle2,
-  Play,
-  Pause,
-  RotateCcw,
   History,
   Droplets,
-  Thermometer,
   Clock,
-  Timer,
-  Pencil,
 } from 'lucide-react';
 import { ProfileIcon } from '../common/ProfileIcon';
 import type { PopupCardType } from '../modals/CardDetailPopupModal';

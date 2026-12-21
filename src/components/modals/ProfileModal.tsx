@@ -1,7 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ChildProfile, ProfileType, Gender } from '../../types';
-import { X, Baby, HeartPulse, Sparkles, Trash2, History,
+import {
+  X,
+  Baby,
+  HeartPulse,
+  Sparkles,
+  History,
   Archive,
 } from 'lucide-react';
 import { CaregiverChips } from '../common/CaregiverChips';
