@@ -1988,6 +1988,8 @@ export interface NextFeedRecommendation {
   gapFromLastLabel: string | null;
   /** Start times (ms) of logged feeds counted as treats: small and well before the usual gap. */
   treatStartMs: number[];
+  /** Minutes a treat since the last full feed moved the next feed later (by its timing and size). */
+  treatShiftMin: number;
   /**
    * Suggested amount for the next feed (mL): a blend of the usual feed, what is left of today's
    * target over the feeds that still fit today, and the moving 24 hour balance; then part of
@@ -2530,7 +2532,23 @@ export function computeNextFeedRecommendation(
   );
   const gapAdjustmentMin = adjustedIntervalMin - baselineIntervalMin;
 
-  const nextFeedMs = latestSessionMs + adjustedIntervalMin * 60_000;
+  // A treat since the last full feed moves the next feed a little later, by its timing and size:
+  // a full-size feed would restart the gap from its own time; a treat does so only in part
+  // (treatFeed.nextFeedWeight × its share of the usual feed), owner Dec 21 2026.
+  let treatShiftMin = 0;
+  const treatsSince = allSessions.filter((s) => s.startMs > latestSessionMs && treatStartMs.has(s.startMs));
+  if (treatsSince.length > 0) {
+    const tCfg = APP_CONFIG.feeding.nextFeedPrediction.treatFeed;
+    const lastTreat = treatsSince[treatsSince.length - 1];
+    const treatMl = treatsSince.reduce((sum, s) => sum + s.totalMl, 0);
+    const usualMl = recommendedFeedMl !== null && recommendedFeedMl > 0 ? recommendedFeedMl : latestSession.totalMl;
+    const sizeShare = usualMl > 0 ? Math.min(1, treatMl / usualMl) : 0;
+    const sinceFeedMin = (lastTreat.startMs - latestSessionMs) / 60_000;
+    treatShiftMin = Math.round((tCfg.nextFeedWeight * sizeShare * sinceFeedMin) / 5) * 5;
+    treatShiftMin = Math.max(0, Math.min(treatShiftMin, maxGapMin - adjustedIntervalMin));
+  }
+
+  const nextFeedMs = latestSessionMs + (adjustedIntervalMin + treatShiftMin) * 60_000;
 
   // Next feed amount: dynamic, from the usual amount (recommendedFeedMl), what is left of today's
   // target over the feeds that still fit before midnight at the current rhythm, and the last feed.
@@ -2644,6 +2662,7 @@ export function computeNextFeedRecommendation(
     lastFeedMl: latestSession.totalMl,
     lastFeedDurationMin: latestSession.durationMin,
     treatStartMs: [...treatStartMs].sort((x, y) => x - y),
+    treatShiftMin,
     elapsedSinceLastMin,
     elapsedSinceLastLabel,
     gapFromLastLabel,
