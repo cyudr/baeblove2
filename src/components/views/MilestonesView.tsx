@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import confetti from 'canvas-confetti';
+import { celebrate } from '../../utils/celebrate';
 import { Check, ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -89,7 +89,7 @@ export const MilestonesView: React.FC<MilestonesViewProps> = ({
 
   const handleToggle = async (id: string) => {
     if (!activeProfile) return;
-    if (!completedById.has(id)) confetti({ particleCount: 45, spread: 55, origin: { y: 0.7 } });
+    if (!completedById.has(id)) celebrate({ particleCount: 45, spread: 55, origin: { y: 0.7 } });
     setSaveError(null);
     const result = await toggleMilestone(id);
     if (result.error) setSaveError(result.error);

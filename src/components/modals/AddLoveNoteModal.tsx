@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import { X, Heart } from 'lucide-react';
-import confetti from 'canvas-confetti';
+import { celebrate } from '../../utils/celebrate';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
 import { CaregiverChips } from '../common/CaregiverChips';
 
@@ -54,7 +54,7 @@ export const AddLoveNoteModal: React.FC<AddLoveNoteModalProps> = ({
       return;
     }
 
-    confetti({
+    celebrate({
       particleCount: 50,
       spread: 70,
       origin: { y: 0.6 },

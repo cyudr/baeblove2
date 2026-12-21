@@ -24,7 +24,7 @@ import {
   ShieldCheck,
   Baby,
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
+import { celebrate } from '../../utils/celebrate';
 import {
   CardDetailPopupModal,
   PopupCardType,
@@ -119,7 +119,7 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
     const kickTarget = APP_CONFIG.clinical.fetal.kickCounterTarget;
     if (nextCount === kickTarget) {
       setIsCounting(false);
-      confetti({
+      celebrate({
         particleCount: 50,
         spread: 60,
         origin: { y: 0.6 },

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
+import { lazyView } from '../../utils/lazyView';
 import { useApp } from '../../context/AppContext';
 import { ChildProfile } from '../../types';
 import { SETTINGS_PAGE_LABELS, type SettingsSubTab } from '../views/settingsPages';
@@ -39,7 +40,6 @@ import {
 import { ProfileIcon } from '../common/ProfileIcon';
 import { DeleteProfileModal } from '../modals/DeleteProfileModal';
 import { GraduateFetalModal } from '../modals/GraduateFetalModal';
-import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
 
 interface NavbarProps {
   activeTab: string;
@@ -49,6 +49,11 @@ interface NavbarProps {
   onOpenProfileModal: () => void;
   onOpenEditProfileModal: (profile: ChildProfile) => void;
 }
+
+// Downloaded when first opened (and preloaded while idle), not with the first screen.
+const AttachedPrenatalHistoryModal = lazyView(() =>
+  import('../modals/AttachedPrenatalHistoryModal').then((m) => m.AttachedPrenatalHistoryModal)
+);
 
 export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
@@ -956,11 +961,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 
     {/* Attached Prenatal History Review Modal (Requirement 3) */}
     {babyProfileForHistory && (
-      <AttachedPrenatalHistoryModal
-        isOpen={!!babyProfileForHistory}
-        onClose={() => setBabyProfileForHistory(null)}
-        babyProfile={babyProfileForHistory}
-      />
+      <Suspense fallback={null}>
+        <AttachedPrenatalHistoryModal
+          isOpen={!!babyProfileForHistory}
+          onClose={() => setBabyProfileForHistory(null)}
+          babyProfile={babyProfileForHistory}
+        />
+      </Suspense>
     )}
     </>
   );

@@ -3,8 +3,8 @@ import { ChevronRight } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
 import { DATA_KINDS, type DataKind } from '../../../lib/dataKinds';
 import { formatSleepMinutes } from '../../../utils/sleepSummary';
-import { getActiveMedicines, getMedicineDoses } from '../routine/MedicineCard';
-import { buildImmunisationSchedule } from './ImmunisationCard';
+import { getActiveMedicines, getMedicineDoses } from '../../../lib/medicineDoses';
+import { buildImmunisationSchedule } from '../../../lib/immunisationSchedule';
 import { toYmd } from '../../../utils/dayLabel';
 
 const pad = (n: number) => String(n).padStart(2, '0');
