@@ -1,37 +1,25 @@
 import { OlderHistoryNote } from '../common/OlderHistoryNote';
 import React, { useEffect, useMemo, useState } from 'react';
-import { caregiverFilterLabel, matchesCaregiverFilter } from '../../utils/caregiver';
+import { matchesCaregiverFilter } from '../../utils/caregiver';
 import { CaregiverFilter } from '../common/CaregiverFilter';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
-import { calculatePercentile, UnitConverter } from '../../data/growthStandards';
+import { UnitConverter } from '../../data/growthStandards';
 import {
-  classifyTemperature,
   doesRecordMatchProfile,
   formatDiaperLoadText,
   formatFeedingMethodLabel,
-  getDiaperBadgeClass,
-  getDiaperLoadBadgeClass,
-  getFeedingMethodBadgeClass,
   getGrowthRecordDate,
   getRoutineRecordDate,
-  getStoolBadgeClass,
-  formatStoolWord,
   normalizeRoutineTimeHHMM,
 } from '../../utils/careInterpreter';
 import {
-  DAYS_PER_MONTH,
-  computeExactAgeFromBirth,
-  formatAdaptiveAgeFromDays,
-  formatAgeFromBirthDate,
   getLocalTodayDateStr,
 } from '../../utils/ageCalculator';
 import {
-  Plus,
   Trash2,
   HeartPulse,
   Baby,
-  ArrowRight,
   Pencil,
   Droplets,
   Scale,
@@ -42,7 +30,6 @@ import {
   X,
   Wand2,
   Activity,
-  ChevronDown,
   MoreHorizontal,
 } from 'lucide-react';
 import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
@@ -51,9 +38,8 @@ import { SiteDiagnosticsModal } from './settings/SiteDiagnosticsModal';
 import { EditCareRecordModal } from '../modals/EditCareRecordModal';
 import { MassImportModal, type MassImportTable } from '../modals/MassImportModal';
 import { OptimizeHistoryModal, type OptimizeScope } from '../modals/OptimizeHistoryModal';
-import { RemarkTooltipCell } from '../common/RemarkTooltipCell';
 import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
-import { RECORD_EDIT_TAB, requestRecordEdit, type RecordEditTarget } from '../../lib/recordEditIntent';
+import { RECORD_EDIT_TAB, requestRecordEdit } from '../../lib/recordEditIntent';
 import { formatSleepMinutes, sleepSpan } from '../../utils/sleepSummary';
 import { activityKindOf, activityMinutes, activitySpan, activityTitle } from '../../utils/activitySummary';
 import { formatDayLabel } from '../../utils/dayLabel';
@@ -64,81 +50,23 @@ import type {
   GrowthRecord,
   RoutineRecord,
 } from '../../types';
-import { formatPercentile } from '../../utils/formatNumber';
 import { withDeleteConfirm } from '../../lib/deleteConfirm';
-import { roundMl } from '../../utils/mlAmount';
-
-type HistorySubTab = 'all' | 'routine' | 'growth' | 'clinical' | 'fetal-history' | RecordKindChip;
-
-/** Kinds kept in their own tables (sleep, bath and activities, meals, medicine, vaccines, nursing): shown in the timeline. */
-type RecordKindChip = 'sleep' | 'bath' | 'activity' | 'meal' | 'medicine' | 'immunisation' | 'nursing';
-const RECORD_KIND_CHIPS: Array<{ id: RecordKindChip; label: string; kind: DataKind }> = [
-  { id: 'sleep', label: 'Sleep', kind: 'sleep' },
-  { id: 'bath', label: 'Baths', kind: 'bath' },
-  { id: 'activity', label: 'Activities', kind: 'activity' },
-  { id: 'meal', label: 'Meals', kind: 'meal' },
-  { id: 'nursing', label: 'Nursing', kind: 'latch' },
-  { id: 'medicine', label: 'Medicine', kind: 'medicine' },
-  { id: 'immunisation', label: 'Immunisations', kind: 'immunisation' },
-];
-const isRecordKindChip = (tab: string): tab is RecordKindChip =>
-  RECORD_KIND_CHIPS.some((c) => c.id === tab);
-
-type PendingEditAction =
-  | { kind: 'routine'; record: RoutineRecord }
-  | { kind: 'growth'; record: GrowthRecord }
-  | { kind: 'baby'; record: BabyMeasurement }
-  | { kind: 'fetal'; record: FetalMeasurement }
-  | { kind: 'record'; target: RecordEditTarget };
-
-type DuplicateEntryType = 'routine' | 'growth' | 'baby' | 'fetal';
-
-interface DuplicateItem {
-  rowKey: string;
-  entryType: DuplicateEntryType;
-  date: string;
-  time: string;
-  fingerprint: string;
-  summary: string;
-  meta: string;
-  editAction: PendingEditAction;
-  onDelete: () => void;
-}
-
-interface DuplicateGroup {
-  groupKey: string;
-  entryType: DuplicateEntryType;
-  entryTypeLabel: string;
-  date: string;
-  time: string;
-  isExactMatch: boolean;
-  items: DuplicateItem[];
-}
-
-function formatDateTime(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('en-GB', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-function tempBadgeClasses(severity: 'low' | 'normal' | 'elevated' | 'fever'): string {
-  switch (severity) {
-    case 'normal':
-      return 'bg-emerald-100/80 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800';
-    case 'elevated':
-      return 'bg-amber-100/80 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border-amber-200 dark:border-amber-800';
-    case 'fever':
-      return 'bg-rose-100/80 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800';
-    case 'low':
-      return 'bg-sky-100/80 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800';
-  }
-}
+import {
+  type DuplicateEntryType,
+  type DuplicateGroup,
+  type DuplicateItem,
+  type HistorySubTab,
+  type PendingEditAction,
+  RECORD_KIND_CHIPS,
+  type RecordKindChip,
+  formatDateTime,
+  isRecordKindChip,
+} from './history/historyShared';
+import { HistoryRoutineTable } from './history/HistoryRoutineTable';
+import { HistoryGrowthTable } from './history/HistoryGrowthTable';
+import { HistoryClinicalTable } from './history/HistoryClinicalTable';
+import { HistoryAttachedFetalTable } from './history/HistoryAttachedFetalTable';
+import { HistoryTimeline } from './history/HistoryTimeline';
 
 interface HistoryLogsViewProps {
   onOpenLogModal: () => void;
@@ -565,876 +493,73 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     [filteredFetalMeasurements, isDuplicateScanOpen, showDuplicatesOnly, duplicateRowKeys]
   );
 
-  const renderRoutineTable = () => {
-    const canExpand = displayedRoutine.length > foldedLogLimit;
-    const visibleRows = isRoutineHistoryExpanded
-      ? displayedRoutine
-      : displayedRoutine.slice(0, foldedLogLimit);
-    return (
-    <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-      <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Droplets className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          <div>
-            <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
-              Routine Data History ({displayedRoutine.length})
-            </h3>
-            {canExpand && !isRoutineHistoryExpanded && (
-              <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                Showing last {foldedLogLimit} of {displayedRoutine.length} entries
-              </p>
-            )}
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setMassImportTable('routine')}
-            className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Mass Import</span>
-          </button>
-          {onNavigateTab && (
-            <button
-              type="button"
-              onClick={() => onNavigateTab('routine')}
-              className="text-xs font-semibold text-stone-600 dark:text-stone-300 hover:underline flex items-center gap-1 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Log Routine</span>
-            </button>
-          )}
-          {canExpand && (
-            <button
-              type="button"
-              onClick={() => setIsRoutineHistoryExpanded((prev) => !prev)}
-              aria-expanded={isRoutineHistoryExpanded}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200/80 dark:hover:bg-stone-700/80 border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer"
-            >
-              <span>{isRoutineHistoryExpanded ? 'Fold' : 'Expand'}</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                  isRoutineHistoryExpanded ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-          )}
-        </div>
-      </div>
+  const renderRoutineTable = () => (
+    <HistoryRoutineTable
+      displayedRoutine={displayedRoutine}
+      duplicateRowKeys={duplicateRowKeys}
+      foldedLogLimit={foldedLogLimit}
+      isDuplicateScanOpen={isDuplicateScanOpen}
+      isRoutineHistoryExpanded={isRoutineHistoryExpanded}
+      onNavigateTab={onNavigateTab}
+      removeRoutineRecord={removeRoutineRecord}
+      setIsRoutineHistoryExpanded={setIsRoutineHistoryExpanded}
+      setMassImportTable={setMassImportTable}
+      setPendingEditAction={setPendingEditAction}
+      showDuplicatesOnly={showDuplicatesOnly}
+    />
+  );
 
-      {displayedRoutine.length === 0 ? (
-        <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
-          {isDuplicateScanOpen && showDuplicatesOnly
-            ? 'No duplicate routine entries found.'
-            : 'No routine entries found in Supabase yet. Log feeds or diapers in the Routine tab.'}
-        </div>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[0.6875rem] font-semibold">
-                <th className="py-3 px-4">Date &amp; Time</th>
-                <th className="py-3 px-4">Caregiver</th>
-                <th className="py-3 px-4">EBM (mL)</th>
-                <th className="py-3 px-4">Formula (mL)</th>
-                <th className="py-3 px-4">Total (mL)</th>
-                <th className="py-3 px-4">Duration</th>
-                <th className="py-3 px-4">Method</th>
-                <th className="py-3 px-4">Diaper</th>
-                <th className="py-3 px-4">Diaper Load</th>
-                <th className="py-3 px-4">Stool</th>
-                <th className="py-3 px-4">Remark</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-              {visibleRows.map((row) => {
-                const totalVol = roundMl((row.emb_mL ?? 0) + (row.formula_mL ?? 0));
-                const methodLabel = formatFeedingMethodLabel(row.feeding_method);
-                const deleteKey = `routine-${row.id}`;
-                const isDup = isDuplicateScanOpen && duplicateRowKeys.has(deleteKey);
-                return (
-                  <tr
-                    key={row.id}
-                    className={`transition-colors ${
-                      isDup
-                        ? 'bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100/60 dark:hover:bg-amber-950/45'
-                        : 'hover:bg-stone-50/70 dark:hover:bg-stone-800/40'
-                    }`}
-                  >
-                    <td className="py-3 px-4 whitespace-nowrap font-bold text-stone-900 dark:text-white">
-                      <span>{getRoutineRecordDate(row)}</span>
-                      {row.time && (
-                        <span className="ml-1.5 font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400 font-normal">
-                          {row.time.slice(0, 5)}
-                        </span>
-                      )}
-                      {isDup && (
-                        <span className="ml-2 text-[0.625rem] font-bold text-amber-700 dark:text-amber-400">
-                          · Duplicate
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">{row.name || '—'}</td>
-                    <td className="py-3 px-4 font-mono whitespace-nowrap text-emerald-700 dark:text-emerald-400 font-semibold">
-                      {row.emb_mL !== null ? `${row.emb_mL} mL` : '—'}
-                    </td>
-                    <td className="py-3 px-4 font-mono whitespace-nowrap text-amber-700 dark:text-amber-400 font-semibold">
-                      {row.formula_mL !== null ? `${row.formula_mL} mL` : '—'}
-                    </td>
-                    <td className="py-3 px-4 font-mono font-bold whitespace-nowrap">
-                      {totalVol > 0 ? `${totalVol} mL` : '—'}
-                    </td>
-                    <td className="py-3 px-4 font-mono whitespace-nowrap">
-                      {row.feed_duration_min !== null
-                        ? `${row.feed_duration_min} min`
-                        : '—'}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      {methodLabel ? (
-                        <span
-                          className={`inline-block font-semibold ${getFeedingMethodBadgeClass(row.feeding_method)}`}
-                        >
-                          {methodLabel}
-                        </span>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      {row.diaper ? (
-                        <span
-                          className={`inline-block font-semibold ${getDiaperBadgeClass(row.diaper)}`}
-                        >
-                          {row.diaper}
-                        </span>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      {row['diaper load'] !== null ? (
-                        <span
-                          className={`inline-block font-mono font-bold ${getDiaperLoadBadgeClass(row['diaper load'])}`}
-                        >
-                          {formatDiaperLoadText(row['diaper load'])}
-                        </span>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      {row.stool ? (
-                        <span
-                          className={`inline-block font-bold ${getStoolBadgeClass(row.stool)}`}
-                        >
-                          {formatStoolWord(row.stool)}
-                        </span>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <RemarkTooltipCell remark={row.remark} />
-                    </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setPendingEditAction({ kind: 'routine', record: row })}
-                          className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                          title="Confirm to edit routine entry"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            withDeleteConfirm('routine entry', () => {
-                              void removeRoutineRecord(row.id);
-                            })
-                          }
-                          className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                          title="Delete routine entry"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {canExpand && (
-        <button
-          type="button"
-          onClick={() => setIsRoutineHistoryExpanded((prev) => !prev)}
-          className="w-full px-5 py-2.5 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-        >
-          <span>
-            {isRoutineHistoryExpanded
-              ? `Fold to last ${foldedLogLimit} entries`
-              : `Expand all ${displayedRoutine.length} entries (+${displayedRoutine.length - foldedLogLimit} more)`}
-          </span>
-          <ChevronDown
-            className={`w-3.5 h-3.5 transition-transform duration-200 ${
-              isRoutineHistoryExpanded ? 'rotate-180' : ''
-            }`}
-          />
-        </button>
-      )}
-    </div>
-    );
-  };
+  const renderGrowthTable = () => (
+    <HistoryGrowthTable
+      activeProfile={activeProfile}
+      displayedGrowth={displayedGrowth}
+      duplicateRowKeys={duplicateRowKeys}
+      foldedLogLimit={foldedLogLimit}
+      isBaby={isBaby}
+      isDuplicateScanOpen={isDuplicateScanOpen}
+      isGrowthHistoryExpanded={isGrowthHistoryExpanded}
+      onNavigateTab={onNavigateTab}
+      removeGrowthRecord={removeGrowthRecord}
+      setIsGrowthHistoryExpanded={setIsGrowthHistoryExpanded}
+      setMassImportTable={setMassImportTable}
+      setPendingEditAction={setPendingEditAction}
+      showDuplicatesOnly={showDuplicatesOnly}
+      unitSystem={unitSystem}
+    />
+  );
 
-  const renderGrowthTable = () => {
-    const canExpand = displayedGrowth.length > foldedLogLimit;
-    const visibleRows = isGrowthHistoryExpanded
-      ? displayedGrowth
-      : displayedGrowth.slice(0, foldedLogLimit);
-    return (
-    <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-      <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Scale className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-          <div>
-            <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
-              Growth Data History ({displayedGrowth.length})
-            </h3>
-            {canExpand && !isGrowthHistoryExpanded && (
-              <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                Showing last {foldedLogLimit} of {displayedGrowth.length} entries
-              </p>
-            )}
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setMassImportTable('growth')}
-            className="text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline flex items-center gap-1 cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Mass Import</span>
-          </button>
-          {onNavigateTab && (
-            <button
-              type="button"
-              onClick={() => onNavigateTab('charts')}
-              className="text-xs font-semibold text-stone-600 dark:text-stone-300 hover:underline flex items-center gap-1 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Log Growth</span>
-            </button>
-          )}
-          {canExpand && (
-            <button
-              type="button"
-              onClick={() => setIsGrowthHistoryExpanded((prev) => !prev)}
-              aria-expanded={isGrowthHistoryExpanded}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200/80 dark:hover:bg-stone-700/80 border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer"
-            >
-              <span>{isGrowthHistoryExpanded ? 'Fold' : 'Expand'}</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                  isGrowthHistoryExpanded ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-          )}
-        </div>
-      </div>
+  const renderClinicalTable = () => (
+    <HistoryClinicalTable
+      activeProfile={activeProfile}
+      deleteBabyMeasurement={deleteBabyMeasurement}
+      deleteFetalMeasurement={deleteFetalMeasurement}
+      displayedBabyMeasurements={displayedBabyMeasurements}
+      displayedFetalMeasurements={displayedFetalMeasurements}
+      duplicateRowKeys={duplicateRowKeys}
+      foldedLogLimit={foldedLogLimit}
+      isBaby={isBaby}
+      isClinicalHistoryExpanded={isClinicalHistoryExpanded}
+      isDuplicateScanOpen={isDuplicateScanOpen}
+      onEditBabyMeasurement={onEditBabyMeasurement}
+      onEditFetalMeasurement={onEditFetalMeasurement}
+      onOpenLogModal={onOpenLogModal}
+      setIsClinicalHistoryExpanded={setIsClinicalHistoryExpanded}
+      setPendingEditAction={setPendingEditAction}
+      showDuplicatesOnly={showDuplicatesOnly}
+      unitSystem={unitSystem}
+    />
+  );
 
-      {displayedGrowth.length === 0 ? (
-        <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
-          {isDuplicateScanOpen && showDuplicatesOnly
-            ? 'No duplicate daily growth entries found.'
-            : 'No daily growth entries found in Supabase yet. Log weight, length, or temperature in the Growth tab.'}
-        </div>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[0.6875rem] font-semibold">
-                <th className="py-3 px-4">Date &amp; Time</th>
-                {isBaby && <th className="py-3 px-4">Age</th>}
-                <th className="py-3 px-4">Caregiver</th>
-                <th className="py-3 px-4">Daily Weight</th>
-                <th className="py-3 px-4">Daily Length</th>
-                <th className="py-3 px-4">Temperature</th>
-                <th className="py-3 px-4">Remark</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-              {visibleRows.map((row) => {
-                const tempInfo =
-                  row.temperature !== null ? classifyTemperature(row.temperature) : null;
-                const deleteKey = `growth-${row.id}`;
-                const isDup = isDuplicateScanOpen && duplicateRowKeys.has(deleteKey);
-                const recordDateStr = getGrowthRecordDate(row);
-                const autoAgeLabel =
-                  isBaby && activeProfile
-                    ? formatAgeFromBirthDate(activeProfile.dateOfEvent, recordDateStr)
-                    : null;
-                return (
-                  <tr
-                    key={row.id}
-                    className={`transition-colors ${
-                      isDup
-                        ? 'bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100/60 dark:hover:bg-amber-950/45'
-                        : 'hover:bg-stone-50/70 dark:hover:bg-stone-800/40'
-                    }`}
-                  >
-                    <td className="py-3 px-4 whitespace-nowrap font-bold text-stone-900 dark:text-white">
-                      <div>
-                        <span>{recordDateStr}</span>
-                        {row.time && (
-                          <span className="ml-1.5 font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400 font-normal">
-                            {row.time.slice(0, 5)}
-                          </span>
-                        )}
-                        {isDup && (
-                          <span className="ml-2 text-[0.625rem] font-bold text-amber-700 dark:text-amber-400">
-                            · Duplicate
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[0.625rem] font-normal text-stone-500 dark:text-stone-400">
-                        {formatDateTime(row.created_at)}
-                      </div>
-                    </td>
-                    {isBaby && (
-                      <td className="py-3 px-4 whitespace-nowrap font-mono text-[0.6875rem] font-semibold text-emerald-800 dark:text-emerald-300">
-                        {autoAgeLabel ?? '—'}
-                      </td>
-                    )}
-                    <td className="py-3 px-4 whitespace-nowrap">{row.name || '—'}</td>
-                    <td className="py-3 px-4 font-mono font-bold whitespace-nowrap">
-                      {row.daily_weight !== null
-                        ? UnitConverter.formatWeight(row.daily_weight, unitSystem)
-                        : '—'}
-                    </td>
-                    <td className="py-3 px-4 font-mono whitespace-nowrap">
-                      {row.daily_length !== null
-                        ? UnitConverter.formatLength(row.daily_length, unitSystem)
-                        : '—'}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      {row.temperature !== null && tempInfo ? (
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border font-mono font-bold text-[0.6875rem] ${tempBadgeClasses(
-                            tempInfo.severity
-                          )}`}
-                        >
-                          <span>{row.temperature.toFixed(1)}°C</span>
-                          <span className="font-sans font-semibold text-[0.625rem]">
-                            {tempInfo.label}
-                          </span>
-                        </span>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <RemarkTooltipCell remark={row.remark} />
-                    </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setPendingEditAction({ kind: 'growth', record: row })}
-                          className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                          title="Confirm to edit growth entry"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            withDeleteConfirm('growth entry', () => {
-                              void removeGrowthRecord(row.id);
-                            })
-                          }
-                          className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                          title="Delete growth entry"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {canExpand && (
-        <button
-          type="button"
-          onClick={() => setIsGrowthHistoryExpanded((prev) => !prev)}
-          className="w-full px-5 py-2.5 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-        >
-          <span>
-            {isGrowthHistoryExpanded
-              ? `Fold to last ${foldedLogLimit} entries`
-              : `Expand all ${displayedGrowth.length} entries (+${displayedGrowth.length - foldedLogLimit} more)`}
-          </span>
-          <ChevronDown
-            className={`w-3.5 h-3.5 transition-transform duration-200 ${
-              isGrowthHistoryExpanded ? 'rotate-180' : ''
-            }`}
-          />
-        </button>
-      )}
-    </div>
-    );
-  };
-
-  const renderClinicalTable = () => {
-    if (!activeProfile) {
-      return (
-        <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-10 text-center text-xs text-stone-500 dark:text-stone-400">
-          Add a child or pregnancy profile to record pediatric checkups or ultrasound scans.
-        </div>
-      );
-    }
-
-    const newestBabyRows = [...displayedBabyMeasurements].reverse();
-    const newestFetalRows = [...displayedFetalMeasurements].reverse();
-    const clinicalTotal = isBaby ? newestBabyRows.length : newestFetalRows.length;
-    const canExpand = clinicalTotal > foldedLogLimit;
-    const visibleBabyRows = isClinicalHistoryExpanded
-      ? newestBabyRows
-      : newestBabyRows.slice(0, foldedLogLimit);
-    const visibleFetalRows = isClinicalHistoryExpanded
-      ? newestFetalRows
-      : newestFetalRows.slice(0, foldedLogLimit);
-
-    return (
-      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-        <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            {isBaby ? (
-              <Baby className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            ) : (
-              <HeartPulse className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-            )}
-            <div>
-              <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
-                {isBaby
-                  ? `Pediatric Checkups (${newestBabyRows.length})`
-                  : `Ultrasound Scans (${newestFetalRows.length})`}
-              </h3>
-              {canExpand && !isClinicalHistoryExpanded && (
-                <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                  Showing last {foldedLogLimit} of {clinicalTotal} entries
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={onOpenLogModal}
-              className="text-xs font-semibold text-stone-700 dark:text-stone-300 hover:underline flex items-center gap-1 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{isBaby ? 'Add Checkup' : 'Add Ultrasound'}</span>
-            </button>
-            {canExpand && (
-              <button
-                type="button"
-                onClick={() => setIsClinicalHistoryExpanded((prev) => !prev)}
-                aria-expanded={isClinicalHistoryExpanded}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200/80 dark:hover:bg-stone-700/80 border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer"
-              >
-                <span>{isClinicalHistoryExpanded ? 'Fold' : 'Expand'}</span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                    isClinicalHistoryExpanded ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {isBaby ? (
-          newestBabyRows.length === 0 ? (
-            <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
-              {isDuplicateScanOpen && showDuplicatesOnly
-                ? 'No duplicate pediatric checkups found.'
-                : `No pediatric checkups recorded yet for ${activeProfile.name}.`}
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[0.6875rem] font-semibold">
-                    <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4">Caregiver</th>
-                    <th className="py-3 px-4">Age</th>
-                    <th className="py-3 px-4">Weight</th>
-                    <th className="py-3 px-4">Weight percentile</th>
-                    <th className="py-3 px-4">Length</th>
-                    <th className="py-3 px-4">Head Circ.</th>
-                    <th className="py-3 px-4">Notes &amp; Observations</th>
-                    <th className="py-3 px-4 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-                  {visibleBabyRows.map((m) => {
-                    const exactAge = computeExactAgeFromBirth(activeProfile.dateOfEvent, m.date);
-                    const exactMonths = exactAge ? exactAge.exactMonths : m.ageInMonths;
-                    const exactDays = exactAge
-                      ? exactAge.totalDays
-                      : m.ageInDays ?? m.ageInMonths * DAYS_PER_MONTH;
-                    const ageLabel = formatAdaptiveAgeFromDays(exactDays, {
-                      birthDateStr: activeProfile.dateOfEvent,
-                      recordDateStr: m.date,
-                    });
-                    const weightPct = m.weightKg
-                      ? calculatePercentile(m.weightKg, exactMonths, 'weight', activeProfile.gender)
-                      : null;
-                    const deleteKey = `baby-m-${m.id}`;
-                    const isDup = isDuplicateScanOpen && duplicateRowKeys.has(deleteKey);
-
-                    return (
-                      <tr
-                        key={m.id}
-                        className={`transition-colors ${
-                          isDup
-                            ? 'bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100/60 dark:hover:bg-amber-950/45'
-                            : 'hover:bg-stone-50/70 dark:hover:bg-stone-800/40'
-                        }`}
-                      >
-                        <td className="py-3.5 px-4 font-bold text-stone-900 dark:text-white whitespace-nowrap">
-                          {m.date}
-                          {isDup && (
-                            <span className="ml-2 text-[0.625rem] font-bold text-amber-700 dark:text-amber-400">
-                              · Duplicate
-                            </span>
-                          )}
-                          {m.pediatricianVisit && (
-                            <span className="block text-[0.625rem] text-emerald-700 dark:text-emerald-400 font-semibold">
-                              Well-child check
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap">{m.loggedBy || '—'}</td>
-                        <td className="py-3.5 px-4 whitespace-nowrap font-mono">{ageLabel}</td>
-                        <td className="py-3.5 px-4 font-mono font-bold whitespace-nowrap">
-                          {m.weightKg ? UnitConverter.formatWeight(m.weightKg, unitSystem) : '—'}
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          {weightPct ? (
-                            <span className="font-bold text-emerald-800 dark:text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-100/70 dark:bg-emerald-950/70 border border-emerald-200/60 dark:border-emerald-800/60">
-                              {formatPercentile(weightPct.percentile)}
-                            </span>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                          {m.lengthCm ? UnitConverter.formatLength(m.lengthCm, unitSystem) : '—'}
-                        </td>
-                        <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                          {m.headCircumferenceCm
-                            ? UnitConverter.formatLength(m.headCircumferenceCm, unitSystem)
-                            : '—'}
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <RemarkTooltipCell remark={m.notes} label="Notes" />
-                        </td>
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
-                            {onEditBabyMeasurement && (
-                              <button
-                                type="button"
-                                onClick={() => setPendingEditAction({ kind: 'baby', record: m })}
-                                className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                                title="Confirm to edit measurement"
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                withDeleteConfirm(`pediatric checkup ${m.date}`, () => {
-                                  deleteBabyMeasurement(m.id);
-                                })
-                              }
-                              className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                              title="Delete"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )
-        ) : newestFetalRows.length === 0 ? (
-          <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
-            {isDuplicateScanOpen && showDuplicatesOnly
-              ? 'No duplicate ultrasound scans found.'
-              : `No ultrasound scans logged yet for ${activeProfile.name}.`}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="bg-stone-50/80 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 dark:text-stone-400 text-[0.6875rem] font-semibold">
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Caregiver</th>
-                  <th className="py-3 px-4">Gestational Age</th>
-                  <th className="py-3 px-4">EFW (Weight)</th>
-                  <th className="py-3 px-4">BPD</th>
-                  <th className="py-3 px-4">HC</th>
-                  <th className="py-3 px-4">AC</th>
-                  <th className="py-3 px-4">FL</th>
-                  <th className="py-3 px-4">Fundal Ht.</th>
-                  <th className="py-3 px-4">Maternal Wt.</th>
-                  <th className="py-3 px-4">Clinic / Notes</th>
-                  <th className="py-3 px-4 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
-                {visibleFetalRows.map((m) => {
-                  const deleteKey = `fetal-m-${m.id}`;
-                  const isDup = isDuplicateScanOpen && duplicateRowKeys.has(deleteKey);
-                  return (
-                    <tr
-                      key={m.id}
-                      className={`transition-colors ${
-                        isDup
-                          ? 'bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100/60 dark:hover:bg-amber-950/45'
-                          : 'hover:bg-stone-50/70 dark:hover:bg-stone-800/40'
-                      }`}
-                    >
-                      <td className="py-3.5 px-4 font-bold text-stone-900 dark:text-white whitespace-nowrap">
-                        {m.date}
-                        {isDup && (
-                          <span className="ml-2 text-[0.625rem] font-bold text-amber-700 dark:text-amber-400">
-                            · Duplicate
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">{m.loggedBy || '—'}</td>
-                      <td className="py-3.5 px-4 whitespace-nowrap font-mono font-bold text-amber-900 dark:text-amber-400">
-                        {m.gestationalWeeks}w {m.gestationalDays}d
-                      </td>
-                      <td className="py-3.5 px-4 font-mono font-bold text-emerald-800 dark:text-emerald-400 whitespace-nowrap">
-                        {m.efwGrams ? UnitConverter.formatFetalWeight(m.efwGrams, unitSystem) : '—'}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                        {m.bpdMm ? `${m.bpdMm} mm` : '—'}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                        {m.hcMm ? `${m.hcMm} mm` : '—'}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                        {m.acMm ? `${m.acMm} mm` : '—'}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                        {m.flMm ? `${m.flMm} mm` : '—'}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                        {m.fundalHeightCm ? `${m.fundalHeightCm} cm` : '—'}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                        {m.maternalWeightKg
-                          ? unitSystem === 'metric'
-                            ? `${m.maternalWeightKg} kg`
-                            : `${(m.maternalWeightKg * 2.20462).toFixed(1)} lb`
-                          : '—'}
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <RemarkTooltipCell remark={m.notes || m.scanLocation} label="Clinic / Notes" />
-                      </td>
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
-                          {onEditFetalMeasurement && (
-                            <button
-                              type="button"
-                              onClick={() => setPendingEditAction({ kind: 'fetal', record: m })}
-                              className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                              title="Confirm to edit ultrasound record"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              withDeleteConfirm(`ultrasound scan ${m.date}`, () => {
-                                deleteFetalMeasurement(m.id);
-                              })
-                            }
-                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {canExpand && (
-          <button
-            type="button"
-            onClick={() => setIsClinicalHistoryExpanded((prev) => !prev)}
-            className="w-full px-5 py-2.5 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <span>
-              {isClinicalHistoryExpanded
-                ? `Fold to last ${foldedLogLimit} entries`
-                : `Expand all ${clinicalTotal} entries (+${clinicalTotal - foldedLogLimit} more)`}
-            </span>
-            <ChevronDown
-              className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                isClinicalHistoryExpanded ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
-        )}
-      </div>
-    );
-  };
-
-  const renderAttachedFetalTable = () => {
-    const newestAttached = [...attachedFetalScans].reverse();
-    const canExpand = newestAttached.length > foldedLogLimit;
-    const visibleAttached = isAttachedFetalExpanded
-      ? newestAttached
-      : newestAttached.slice(0, foldedLogLimit);
-    return (
-    <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
-      <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <HeartPulse className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-          <div>
-            <h3 className="text-xs font-bold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
-              Attached Ultrasound Scans ({newestAttached.length})
-            </h3>
-            {canExpand && !isAttachedFetalExpanded && (
-              <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                Showing last {foldedLogLimit} of {newestAttached.length} entries
-              </p>
-            )}
-          </div>
-        </div>
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setIsHistoryModalOpen(true)}
-            className="text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline flex items-center gap-1 cursor-pointer"
-          >
-            <span>Review Full Prenatal Journey</span>
-            <ArrowRight className="w-3 h-3" />
-          </button>
-          {canExpand && (
-            <button
-              type="button"
-              onClick={() => setIsAttachedFetalExpanded((prev) => !prev)}
-              aria-expanded={isAttachedFetalExpanded}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200/80 dark:hover:bg-stone-700/80 border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer"
-            >
-              <span>{isAttachedFetalExpanded ? 'Fold' : 'Expand'}</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                  isAttachedFetalExpanded ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-          )}
-        </div>
-      </div>
-      {newestAttached.length === 0 ? (
-        <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
-          No attached ultrasound scans found for this baby profile.
-        </div>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-amber-50/60 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-900 text-stone-600 dark:text-stone-300 text-[0.6875rem] font-semibold">
-                <th className="py-3 px-4">Date</th>
-                <th className="py-3 px-4">Gestational Age</th>
-                <th className="py-3 px-4">EFW</th>
-                <th className="py-3 px-4">BPD</th>
-                <th className="py-3 px-4">HC</th>
-                <th className="py-3 px-4">AC</th>
-                <th className="py-3 px-4">FL</th>
-                <th className="py-3 px-4">Fundal Ht.</th>
-                <th className="py-3 px-4">Clinic / Notes</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300 font-mono">
-              {visibleAttached.map((m) => (
-                <tr key={m.id} className="hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors">
-                  <td className="py-3.5 px-4 font-sans font-bold text-stone-900 dark:text-white whitespace-nowrap">
-                    {m.date}
-                  </td>
-                  <td className="py-3.5 px-4 whitespace-nowrap font-bold text-amber-900 dark:text-amber-400">
-                    {m.gestationalWeeks}w {m.gestationalDays}d
-                  </td>
-                  <td className="py-3.5 px-4 font-bold text-emerald-800 dark:text-emerald-400 whitespace-nowrap">
-                    {m.efwGrams ? UnitConverter.formatFetalWeight(m.efwGrams, unitSystem) : '—'}
-                  </td>
-                  <td className="py-3.5 px-4 whitespace-nowrap">{m.bpdMm ? `${m.bpdMm} mm` : '—'}</td>
-                  <td className="py-3.5 px-4 whitespace-nowrap">{m.hcMm ? `${m.hcMm} mm` : '—'}</td>
-                  <td className="py-3.5 px-4 whitespace-nowrap">{m.acMm ? `${m.acMm} mm` : '—'}</td>
-                  <td className="py-3.5 px-4 whitespace-nowrap">{m.flMm ? `${m.flMm} mm` : '—'}</td>
-                  <td className="py-3.5 px-4 whitespace-nowrap">
-                    {m.fundalHeightCm ? `${m.fundalHeightCm} cm` : '—'}
-                  </td>
-                  <td className="py-3.5 px-4 font-sans whitespace-nowrap">
-                    <RemarkTooltipCell remark={m.notes || m.scanLocation} label="Clinic / Notes" />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {canExpand && (
-        <button
-          type="button"
-          onClick={() => setIsAttachedFetalExpanded((prev) => !prev)}
-          className="w-full px-5 py-2.5 border-t border-stone-100 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-800/40 hover:bg-stone-100/80 dark:hover:bg-stone-800/80 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-        >
-          <span>
-            {isAttachedFetalExpanded
-              ? `Fold to last ${foldedLogLimit} entries`
-              : `Expand all ${newestAttached.length} entries (+${newestAttached.length - foldedLogLimit} more)`}
-          </span>
-          <ChevronDown
-            className={`w-3.5 h-3.5 transition-transform duration-200 ${
-              isAttachedFetalExpanded ? 'rotate-180' : ''
-            }`}
-          />
-        </button>
-      )}
-    </div>
-    );
-  };
+  const renderAttachedFetalTable = () => (
+    <HistoryAttachedFetalTable
+      attachedFetalScans={attachedFetalScans}
+      foldedLogLimit={foldedLogLimit}
+      isAttachedFetalExpanded={isAttachedFetalExpanded}
+      setIsAttachedFetalExpanded={setIsAttachedFetalExpanded}
+      setIsHistoryModalOpen={setIsHistoryModalOpen}
+      unitSystem={unitSystem}
+    />
+  );
 
   type TimelineEntry = {
     key: string;
@@ -1694,114 +819,21 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     nursing: { icon: DATA_KINDS.latch.icon, cls: `${DATA_KINDS.latch.soft} ${DATA_KINDS.latch.text}` },
   };
 
-  const renderTimeline = () => {
-    if (timelineDayGroups.length === 0) {
-      return (
-        <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-8 text-center space-y-3">
-          <p className="text-sm text-stone-500 dark:text-stone-400">
-            {pickedKinds.length > 0
-              ? `No ${pickedKinds.length > 1 ? 'records of these kinds' : `${RECORD_KIND_CHIPS.find((c) => c.id === pickedKinds[0])!.label.toLowerCase()} records`}${loggerFilter.length === 0 ? '' : ` by ${caregiverFilterLabel(loggerFilter)}`} yet.`
-              : loggerFilter.length === 0
-                ? 'Nothing logged yet. Everything you log shows up here, newest first.'
-                : `Nothing logged by ${caregiverFilterLabel(loggerFilter)}.`}
-          </p>
-          <button
-            type="button"
-            onClick={onOpenLogModal}
-            className="inline-flex items-center gap-1.5 h-10 px-4 text-xs font-bold text-white bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-900 rounded-xl cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Log a measurement</span>
-          </button>
-        </div>
-      );
-    }
-    const visible = timelineDayGroups.slice(0, timelineDays);
-    const todayDate = getLocalTodayDateStr();
-    const previewCount = APP_CONFIG.ui.historyTodayPreviewCount;
-    return (
-      <div className="space-y-3">
-        {visible.map((group) => {
-          const isOpen = openTimelineDays.has(group.date);
-          // Folded: only today shows its latest few entries; other days show the header alone.
-          const shown = isOpen ? group.entries : group.date === todayDate ? group.entries.slice(0, previewCount) : [];
-          const hidden = group.entries.length - shown.length;
-          return (
-          <section
-            key={group.date || 'none'}
-            className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 px-4 py-1.5"
-          >
-            <button
-              type="button"
-              onClick={() => toggleTimelineDay(group.date)}
-              aria-expanded={isOpen}
-              className="w-full min-h-11 flex items-center justify-between gap-2 text-left cursor-pointer"
-            >
-              <h3 className="text-sm font-bold text-stone-900 dark:text-white">{formatTimelineDay(group.date)}</h3>
-              <span className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 tabular-nums">
-                {group.entries.length} {group.entries.length === 1 ? 'entry' : 'entries'}
-                <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-              </span>
-            </button>
-            {shown.map((entry) => {
-              const style = entry.iconKind
-                ? { icon: DATA_KINDS[entry.iconKind].icon, cls: `${DATA_KINDS[entry.iconKind].soft} ${DATA_KINDS[entry.iconKind].text}` }
-                : TIMELINE_KIND_STYLE[entry.kind];
-              const Icon = style.icon;
-              return (
-                <button
-                  key={entry.key}
-                  type="button"
-                  onClick={() => setPendingEditAction(entry.editAction)}
-                  title="Tap to edit"
-                  className="w-full min-h-13 py-2 border-t border-stone-100 dark:border-stone-800 flex items-center gap-2.5 text-left cursor-pointer hover:bg-stone-50/80 dark:hover:bg-stone-800/40"
-                >
-                  <span className="w-11 shrink-0 font-mono tabular-nums text-xs text-stone-500 dark:text-stone-400">
-                    {entry.time || '—'}
-                  </span>
-                  <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${style.cls}`}>
-                    <Icon className="w-4 h-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold text-stone-900 dark:text-white break-words">{entry.title}</span>
-                    {entry.sub && (
-                      <span className="text-xs text-stone-500 dark:text-stone-400 line-clamp-2 break-words">{entry.sub}</span>
-                    )}
-                    {entry.who && (
-                      <span className="block text-xs font-semibold text-stone-600 dark:text-stone-300 truncate">{entry.who}</span>
-                    )}
-                  </span>
-                </button>
-              );
-            })}
-            {!isOpen && shown.length > 0 && hidden > 0 && (
-              <button
-                type="button"
-                onClick={() => toggleTimelineDay(group.date)}
-                className="w-full min-h-11 border-t border-stone-100 dark:border-stone-800 text-xs font-bold text-stone-700 dark:text-stone-200 cursor-pointer"
-              >
-                Show all {group.entries.length} entries
-              </button>
-            )}
-          </section>
-          );
-        })}
-        {timelineDayGroups.length > timelineDays ? (
-          <button
-            type="button"
-            onClick={() => setTimelineDays((n) => n + APP_CONFIG.ui.historyTimelineDaysStep)}
-            className="w-full h-11 rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-xs font-bold text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800 cursor-pointer"
-          >
-            Show older days ({timelineDayGroups.length - timelineDays} more)
-          </button>
-        ) : (
-          <p className="text-center text-xs text-stone-500 dark:text-stone-400">
-            Tap a day to unfold it, and an entry to edit it. Use the Feeds &amp; diapers or Growth chips to delete.
-          </p>
-        )}
-      </div>
-    );
-  };
+  const renderTimeline = () => (
+    <HistoryTimeline
+      TIMELINE_KIND_STYLE={TIMELINE_KIND_STYLE}
+      formatTimelineDay={formatTimelineDay}
+      loggerFilter={loggerFilter}
+      onOpenLogModal={onOpenLogModal}
+      openTimelineDays={openTimelineDays}
+      pickedKinds={pickedKinds}
+      setPendingEditAction={setPendingEditAction}
+      setTimelineDays={setTimelineDays}
+      timelineDayGroups={timelineDayGroups}
+      timelineDays={timelineDays}
+      toggleTimelineDay={toggleTimelineDay}
+    />
+  );
 
   const typeChips: Array<{ id: HistorySubTab; label: string; count: number }> = [
     {
