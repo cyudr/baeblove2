@@ -3,7 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { MilestoneCategory } from '../../types';
 import { CATEGORY_METADATA } from '../../data/milestonesData';
 import { X, Sparkles } from 'lucide-react';
-import confetti from 'canvas-confetti';
+import { celebrate } from '../../utils/celebrate';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
 import { CaregiverChips } from '../common/CaregiverChips';
 
@@ -47,7 +47,7 @@ export const AddMilestoneModal: React.FC<AddMilestoneModalProps> = ({
       return;
     }
 
-    confetti({
+    celebrate({
       particleCount: 50,
       spread: 60,
       origin: { y: 0.6 },

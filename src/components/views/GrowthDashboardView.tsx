@@ -1,4 +1,4 @@
-import React, { Suspense, useState, useEffect, useMemo } from 'react';
+import React, { Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { useMilkPlanEdits } from '../../lib/milkPlanEdits';
 import { applyPlanToNextFeed, getLocalTodayYmd, nextDayYmd, planForNextFeed } from '../../utils/milkPlan';
 import { InstallAppButton } from '../common/InstallAppButton';
@@ -48,13 +48,15 @@ import {
   Pencil,
 } from 'lucide-react';
 import { ProfileIcon } from '../common/ProfileIcon';
-import {
-  CardDetailPopupModal,
-  PopupCardType,
-} from '../modals/CardDetailPopupModal';
+import type { PopupCardType } from '../modals/CardDetailPopupModal';
 import { GraduateFetalModal } from '../modals/GraduateFetalModal';
-import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
 import { lazyView } from '../../utils/lazyView';
+
+// Pop-ups: downloaded when first opened (and preloaded while idle), not with the first screen.
+const CardDetailPopupModal = lazyView(() => import('../modals/CardDetailPopupModal').then((m) => m.CardDetailPopupModal));
+const AttachedPrenatalHistoryModal = lazyView(() =>
+  import('../modals/AttachedPrenatalHistoryModal').then((m) => m.AttachedPrenatalHistoryModal)
+);
 import {
   buildDailyRoutineIntervalSummary,
   buildDailyWeightResolver,
@@ -79,7 +81,6 @@ import {
   computeWeightVelocity,
   FITTED_VALUE_CARD_LABEL,
 } from '../../utils/growthSmoothing';
-import confetti from 'canvas-confetti';
 
 // The charts only show inside the detail pop-ups, so their (large) files are loaded when a
 // pop-up first needs one, not with the first screen. lazyView also fetches them quietly once
@@ -175,6 +176,9 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
   const [popupType, setPopupType] = useState<PopupCardType | null>(null);
   const [popupChartKind, setPopupChartKind] = useState<OverviewPopupChartKind>(null);
   const [isPopupOpen, setIsPopupOpen] = useState(false);
+  // The pop-up's code is fetched at its first opening and stays mounted after that.
+  const popupUsed = useRef(false);
+  if (isPopupOpen) popupUsed.current = true;
   // Planned feeds changed by hand on the Routine Milk intake bar override the next feed here too.
   const milkPlanEdits = useMilkPlanEdits(activeProfile?.id);
   const [selectedMilestoneItem, setSelectedMilestoneItem] = useState<MilestoneItem | undefined>(
@@ -1536,6 +1540,8 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
       </div>
 
       {/* Interactive Pop-up Card for Pointers, Details & Full Charts */}
+      {popupUsed.current && (
+      <Suspense fallback={null}>
       <CardDetailPopupModal
         isOpen={isPopupOpen}
         onClose={() => {
@@ -1743,6 +1749,8 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
           ...customPointerData,
         }}
       />
+      </Suspense>
+      )}
 
       {/* Graduate Fetal Modal */}
       {!isBaby && activeProfile && (
@@ -1757,12 +1765,14 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
       )}
 
       {/* Attached Prenatal History Review Modal */}
-      {isBaby && activeProfile && (
-        <AttachedPrenatalHistoryModal
-          isOpen={isHistoryModalOpen}
-          onClose={() => setIsHistoryModalOpen(false)}
-          babyProfile={activeProfile}
-        />
+      {isBaby && activeProfile && isHistoryModalOpen && (
+        <Suspense fallback={null}>
+          <AttachedPrenatalHistoryModal
+            isOpen={isHistoryModalOpen}
+            onClose={() => setIsHistoryModalOpen(false)}
+            babyProfile={activeProfile}
+          />
+        </Suspense>
       )}
     </>
   );
