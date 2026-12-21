@@ -667,6 +667,18 @@ export const APP_CONFIG = {
       projectedRemainderAbsorbRatio: 1.2,
       /** Maximum projected feed slices rendered on a single day bar. */
       maxProjectedSlices: 24,
+      /**
+       * Treats (owner, Dec 21 2026): a small feed well inside the usual gap is a treat, not a feed.
+       * Its milk counts towards the day, but its gaps do not shape the rhythm or the next feed time,
+       * and it does not use up one of the day's feeds.
+       */
+      treatFeed: {
+        enabled: true,
+        /** Smaller than this share of the usual feed (mL). */
+        maxAmountRatio: 0.5,
+        /** And closer than this share of 24 hours / feeds a day to the feed before or after it. */
+        maxGapRatio: 0.6,
+      },
     },
 
     /**

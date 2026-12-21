@@ -376,3 +376,44 @@ describe('learns the shape of the day', () => {
     expect(r.intervalMin).toBeLessThanOrEqual(200);
   });
 });
+
+describe('treats: small feeds well inside the usual gap (owner, Dec 21 2026)', () => {
+  // 3-hourly 120 mL feeds, plus a 30 mL treat 1 hour after some feeds.
+  const withTreats = () => {
+    const recs: RoutineRecord[] = [];
+    for (const d of ['2026-03-07', '2026-03-08', '2026-03-09']) {
+      for (const t of ['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00']) recs.push(feed(d, t, 120));
+      for (const t of ['10:00', '16:00', '19:00']) recs.push(feed(d, t, 30));
+    }
+    return recs;
+  };
+
+  it('does not let treat gaps shorten the next feed time', () => {
+    const plain = [...steadyHistory(), feed(day, '00:00', 120), feed(day, '03:00', 120), feed(day, '06:00', 120)];
+    const treats = [...withTreats(), feed(day, '00:00', 120), feed(day, '03:00', 120), feed(day, '06:00', 120)];
+    const a = computeNextFeedRecommendation(plain, 120, 8, at('06:10'))!;
+    const b = computeNextFeedRecommendation(treats, 120, 8, at('06:10'))!;
+    expect(b.rhythmIntervalMin).toBe(a.rhythmIntervalMin);
+    expect(b.recommendedTime).toBe(a.recommendedTime);
+    expect(b.treatStartMs.length).toBe(9);
+  });
+
+  it('times the next feed from the last full feed, not a treat after it', () => {
+    const recs = [...steadyHistory(), feed(day, '06:00', 120), feed(day, '07:00', 25)];
+    const plain = computeNextFeedRecommendation([...steadyHistory(), feed(day, '06:00', 120)], 120, 8, at('07:10'))!;
+    const r = computeNextFeedRecommendation(recs, 120, 8, at('07:10'))!;
+    expect(r.lastFeedTime).toBe('06:00');
+    expect(r.todayFeedCount).toBe(1);
+    // About 3 hours after 06:00 (the treat's milk may let it wait a little), not 3 hours after 07:00.
+    expect(r.recommendedTimestampMs).toBeGreaterThanOrEqual(plain.recommendedTimestampMs);
+    expect(r.recommendedTimestampMs).toBeLessThanOrEqual(plain.recommendedTimestampMs + 30 * 60_000);
+    expect(r.treatStartMs).toEqual([at('07:00').getTime()]);
+  });
+
+  it('keeps a small feed at the usual gap as a real feed', () => {
+    const recs = [...steadyHistory(), feed(day, '06:00', 120), feed(day, '09:00', 40)];
+    const r = computeNextFeedRecommendation(recs, 120, 8, at('09:10'))!;
+    expect(r.lastFeedTime).toBe('09:00');
+    expect(r.treatStartMs).toEqual([]);
+  });
+});

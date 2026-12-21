@@ -325,4 +325,18 @@ describe('a long learned gap after the first feed (Dec 21 2026)', () => {
     expect(plan.slots.map((s) => s.atMs)).toEqual(['09:00', '12:00', '15:00', '18:00', '21:00'].map(t));
     expect(plan.slots.map((s) => s.feedNumber)).toEqual([2, 3, 4, 5, 6]);
   });
+
+  it('a treat does not use up one of the day\'s feeds (owner, Dec 21 2026)', () => {
+    const rec = {
+      recommendedTimestampMs: t('09:00'), recommendedTime: '09:00', recommendedDate: d,
+      subsequentIntervalMin: 180, recommendedMl: 160, lastFeedDate: d, lastFeedTime: '06:00',
+      treatStartMs: [t('07:00')],
+    } as unknown as NextFeedRecommendation;
+    const plan = planTodayFeeds({
+      rec, todayYmd: d, totalMl: 185, targetMl: 968, recommendedFeedMl: 138, perFeedMaxMl: 184,
+      loggedTimes: ['06:00', '07:00'], edits: [], feedsPerDay: 6,
+    });
+    expect(plan.slots).toHaveLength(5);
+    expect(plan.slots.map((s) => s.feedNumber)).toEqual([2, 3, 4, 5, 6]);
+  });
 });

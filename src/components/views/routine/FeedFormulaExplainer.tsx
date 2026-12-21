@@ -277,6 +277,14 @@ export const FeedFormulaExplainer: React.FC<{
           hours ÷ feeds a day is stretched or shortened to the same shape, then blended in (
           {pct(1 - pred.rhythmWeightHighSamples)} once there are enough gaps).
         </p>
+        {pred.treatFeed.enabled && (
+          <p>
+            Treats: a feed smaller than {pct(pred.treatFeed.maxAmountRatio)} of the usual feed, given less than{' '}
+            {pct(pred.treatFeed.maxGapRatio)} of 24 hours ÷ feeds a day from the feed before or after it, is a treat.
+            Its milk counts towards the day, but its gaps are left out of the rhythm, the next feed is timed from the
+            last full feed, and it does not use up one of the day's feeds.
+          </p>
+        )}
         <p>Then it moves:</p>
         <ul className="list-disc pl-4 space-y-0.5">
           <li>earlier (up to 45 minutes) when the last 24 hours ran behind target, later (up to 25) when ahead;</li>
