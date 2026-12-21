@@ -74,7 +74,8 @@ function useLogTilesOnScreen(): boolean {
       if (!frame) frame = window.requestAnimationFrame(check);
     };
     check();
-    window.addEventListener('scroll', schedule, { passive: true });
+    // Capture: the app scrolls inside its own area, and scroll events do not bubble up to the window.
+    window.addEventListener('scroll', schedule, { passive: true, capture: true });
     window.addEventListener('resize', schedule);
     // Tab switches and folds change the page without scrolling: check soon after any tap,
     // and every so often for anything else.
@@ -82,7 +83,7 @@ function useLogTilesOnScreen(): boolean {
     document.addEventListener('click', onTap, true);
     const id = window.setInterval(check, 800);
     return () => {
-      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('scroll', schedule, { capture: true });
       window.removeEventListener('resize', schedule);
       document.removeEventListener('click', onTap, true);
       window.clearInterval(id);

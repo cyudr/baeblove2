@@ -69,6 +69,7 @@ import {
 
 /** `home` is the Settings landing list; the others are its pages (ids kept for saved links). */
 import { SETTINGS_PAGE_LABELS, type SettingsSubTab } from './settingsPages';
+import { scrollAppToTop } from '../../utils/appScroll';
 export { SETTINGS_PAGE_LABELS, type SettingsSubTab };
 
 interface SettingsAndProfilesViewProps {
@@ -321,7 +322,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
   }, [autoRefresh.intervalMinutes]);
 
   useEffect(() => {
-    window.scrollTo({ top: 0 });
+    scrollAppToTop();
   }, [subTab]);
 
   // Exports hold the whole history. When only the recent months are loaded, the export

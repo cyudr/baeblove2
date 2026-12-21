@@ -224,7 +224,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <>
-      <header className="sticky top-0 left-0 right-0 z-40 w-full bg-white/92 dark:bg-stone-900/92 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800/80 shadow-xs transition-colors">
+      <header className="relative shrink-0 z-40 w-full bg-white dark:bg-stone-900 border-b border-stone-200/80 dark:border-stone-800/80 shadow-xs transition-colors">
       <div className="max-w-7xl mx-auto h-14 px-2.5 sm:px-5 lg:px-8 flex items-center justify-between gap-2 min-w-0">
         {/* Left: Brand & Compact Profile Pill */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">

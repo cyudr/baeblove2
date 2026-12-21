@@ -77,6 +77,11 @@ The only markdown files at the top level are `README.md`, `AGENTS.md` and `CLAUD
    `getFigureZoomScale`. Device class is on `<html data-device="phone|tablet|laptop|desktop|wide">`.
 8. **Package manager:** the lockfile is `bun.lock`. Use `bun install` / `bun add`. If you
    must use npm, pass `--legacy-peer-deps` and don't commit `package-lock.json`.
+9. **The page does not scroll; the area under the top bar does.** `App.tsx` keeps the top bar
+   in place and scrolls everything else inside `#bae-scroll`, so nothing passes over or under
+   the bar. Do not make the top bar `sticky`/`fixed` or see-through again. Use
+   `scrollAppToTop()` / `appScrollTop()` from `src/utils/appScroll.ts` instead of
+   `window.scrollTo` / `window.scrollY`, and listen for scrolling with `{ capture: true }`.
 
 ## Where code goes
 
