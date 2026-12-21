@@ -61,12 +61,13 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
     <>
       <>
       {/* Same lines as the other days: total, recommended, split and feeds, per-feed target */}
-      <div className="flex flex-wrap items-baseline justify-between gap-2 mt-2">
+      {/* The total on its own row, then Recommended, then the EBM / formula row (owner, Dec 21 2026). */}
+      <div className="mt-2">
         <div className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
           {forecast.totalMl}{' '}
           <span className="text-base font-bold font-sans text-stone-400">mL</span>
         </div>
-        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-xs font-mono tabular-nums text-stone-500 dark:text-stone-400">
+        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 mt-1 text-xs font-mono tabular-nums text-stone-500 dark:text-stone-400">
           {targetMl !== null && targetMl > 0 && (
             <span>
               Recommended <strong className="text-stone-800 dark:text-stone-200">{targetMl} mL</strong>
