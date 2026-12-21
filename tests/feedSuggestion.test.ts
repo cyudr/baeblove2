@@ -105,8 +105,8 @@ describe('next feed suggestion (src/utils/careInterpreter.ts)', () => {
     for (const d of ['2026-03-07', '2026-03-08', '2026-03-09']) {
       for (const t of ['00:00', '05:00', '10:00', '15:00', '20:00']) recs.push(feed(d, t, 120));
     }
-    const young = computeNextFeedRecommendation(recs, 120, 8, at('01:00'), { ageDays: 10 })!;
-    const older = computeNextFeedRecommendation(recs, 120, 8, at('01:00'), { ageDays: 90 })!;
+    const young = computeNextFeedRecommendation(recs, 120, 5, at('01:00'), { ageDays: 10 })!;
+    const older = computeNextFeedRecommendation(recs, 120, 5, at('01:00'), { ageDays: 90 })!;
     expect(young.intervalMin).toBeLessThanOrEqual(240);
     expect(older.intervalMin).toBeGreaterThan(240);
   });
@@ -415,5 +415,31 @@ describe('treats: small feeds well inside the usual gap (owner, Dec 21 2026)', (
     const r = computeNextFeedRecommendation(recs, 120, 8, at('09:10'))!;
     expect(r.lastFeedTime).toBe('09:00');
     expect(r.treatStartMs).toEqual([]);
+  });
+});
+
+describe('a treat still nudges the next feed, with less weight (owner, Dec 21 2026)', () => {
+  it('moves the next feed later by its timing and size, less than a full feed would', () => {
+    const base = [...steadyHistory(), feed(day, '06:00', 120)];
+    const none = computeNextFeedRecommendation(base, 120, 8, at('07:40'))!;
+    const small = computeNextFeedRecommendation([...base, feed(day, '07:30', 30)], 120, 8, at('07:40'))!;
+    const bigger = computeNextFeedRecommendation([...base, feed(day, '07:30', 55)], 120, 8, at('07:40'))!;
+    // 0.5 × (30 ÷ 120) × 90 min ≈ 10 min; 0.5 × (55 ÷ 120) × 90 ≈ 20 min.
+    expect(small.treatShiftMin).toBe(10);
+    expect(bigger.treatShiftMin).toBe(20);
+    expect(small.recommendedTimestampMs).toBeGreaterThan(none.recommendedTimestampMs);
+    expect(bigger.recommendedTimestampMs).toBeGreaterThan(small.recommendedTimestampMs);
+    // Still sooner than restarting the gap from the treat.
+    expect(bigger.recommendedTimestampMs).toBeLessThan(at('07:30').getTime() + none.intervalMin * 60_000);
+  });
+
+  it('leans on 24 hours ÷ feeds a day more than the learned rhythm', () => {
+    const recs: RoutineRecord[] = [];
+    for (const d of ['2026-03-07', '2026-03-08', '2026-03-09']) {
+      for (const t of ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00']) recs.push(feed(d, t, 120));
+    }
+    const r = computeNextFeedRecommendation(recs, 120, 8, at('01:00'))!;
+    // Rhythm 240, even gap 180: the blend sits nearer 180.
+    expect(r.baselineIntervalMin).toBeLessThan(210);
   });
 });

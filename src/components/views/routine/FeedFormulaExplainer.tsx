@@ -274,15 +274,18 @@ export const FeedFormulaExplainer: React.FC<{
           days, with recent days counting more (a gap {pred.recencyHalfLifeDays} days old counts half). Gaps that
           started at this time of day ({pred.timeOfDayWindowHours} hours either side) count most, so a long stretch
           after the late night feed stays long and daytime gaps stay short. Your feeds a day sets the average: 24
-          hours ÷ feeds a day is stretched or shortened to the same shape, then blended in (
-          {pct(1 - pred.rhythmWeightHighSamples)} once there are enough gaps).
+          hours ÷ feeds a day is stretched or shortened to the same shape and counts most: it is blended in at{' '}
+          {pct(1 - pred.rhythmWeightHighSamples)} once there are enough gaps ({pct(1 - pred.rhythmWeightLowSamples)}{' '}
+          with only one or two).
         </p>
         {pred.treatFeed.enabled && (
           <p>
             Treats: a feed smaller than {pct(pred.treatFeed.maxAmountRatio)} of the usual feed, given less than{' '}
             {pct(pred.treatFeed.maxGapRatio)} of 24 hours ÷ feeds a day from the feed before or after it, is a treat.
-            Its milk counts towards the day, but its gaps are left out of the rhythm, the next feed is timed from the
-            last full feed, and it does not use up one of the day's feeds.
+            Its milk counts towards the day and it does not use up one of the day's feeds. Its gaps are left out of
+            the rhythm; the next feed is timed from the last full feed, then moved later by t below, so a bigger or
+            later treat waits a little longer, but less than a full feed would ({pct(pred.treatFeed.nextFeedWeight)}{' '}
+            weight).
           </p>
         )}
         <p>Then it moves:</p>
@@ -311,7 +314,8 @@ export const FeedFormulaExplainer: React.FC<{
             <>k = clamp(m{sub('now')} ÷ m{sub('all')}, 0.4, 2.5)</>,
             <>g = {pred.rhythmWeightHighSamples} R + {r1(1 - pred.rhythmWeightHighSamples)} × (1440 ÷ N) × k</>,
             <>Δ = clamp(Δ{sub('pace')} + Δ{sub('last')} + Δ{sub('diapers')} + Δ{sub('stool')}, {pred.minAdjustmentMin}, +{pred.maxAdjustmentMin})</>,
-            <>Next feed = last feed + g + Δ</>,
+            <>t = {pred.treatFeed.nextFeedWeight} × min(1, treat mL ÷ U) × (treat time − last full feed)</>,
+            <>Next feed = last full feed + g + Δ + t</>,
           ]}
         />
         <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
@@ -332,7 +336,8 @@ export const FeedFormulaExplainer: React.FC<{
               </>,
               <>
                 Next = {next.lastFeedTime} + {next.baselineIntervalMin} {next.gapAdjustmentMin < 0 ? '−' : '+'}{' '}
-                {Math.abs(next.gapAdjustmentMin)} min = {next.recommendedTime}
+                {Math.abs(next.gapAdjustmentMin)}
+                {next.treatShiftMin > 0 ? ` + ${next.treatShiftMin} (treat)` : ''} min = {next.recommendedTime}
               </>,
             ]}
           />

@@ -650,10 +650,13 @@ export const APP_CONFIG = {
        * time of day compares with the baby's usual gap, so the setting sets the average, not every gap.
        */
       keepDayShape: true,
-      /** Blend weight for observed rhythm vs configured `feedsPerDay` cadence (>= 3 samples). */
-      rhythmWeightHighSamples: 0.65,
+      /**
+       * Blend weight for observed rhythm vs configured `feedsPerDay` cadence (>= 3 samples). The even
+       * gap from feeds a day weighs more than the learned rhythm (owner, Dec 21 2026).
+       */
+      rhythmWeightHighSamples: 0.35,
       /** Blend weight for observed rhythm vs configured `feedsPerDay` cadence (1–2 samples). */
-      rhythmWeightLowSamples: 0.5,
+      rhythmWeightLowSamples: 0.25,
       /** Floor for safe adjusted feeding interval (minutes). */
       minSafeIntervalMin: 90,
       /** Lower clamp (minutes) for combined daily-gap + last-feed timing adjustment. */
@@ -678,6 +681,11 @@ export const APP_CONFIG = {
         maxAmountRatio: 0.5,
         /** And closer than this share of 24 hours / feeds a day to the feed before or after it. */
         maxGapRatio: 0.6,
+        /**
+         * A treat still moves the next feed later, with less weight than a feed: by this share of
+         * (treat time − last full feed) × (treat mL ÷ usual feed mL). A full feed would count 1.
+         */
+        nextFeedWeight: 0.5,
       },
     },
 
