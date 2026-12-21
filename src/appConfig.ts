@@ -286,6 +286,8 @@ export const APP_CONFIG = {
       syncStorageKey: 'bae_shared_sync_v1',
       /** Wait this long after a change before sending, so quick taps send once. */
       pushDelayMs: 600 as number,
+      /** Checks that start together read their table once; above this many rows each asks for its own row. */
+      tableReadLimit: 200 as number,
     },
     /** Fallback table names checked automatically if `appConfig` uses another name in Supabase. */
     milkFormulaTableFallbacks: ['appConfig', 'milk_formula', 'milk_prep'] as const,
