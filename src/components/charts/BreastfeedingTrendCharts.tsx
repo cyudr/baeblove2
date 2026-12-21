@@ -2,7 +2,6 @@ import { SUB_TAB_TRACK, subTabButton } from '../common/subTabStyles';
 import { useHistoryNeed } from '../../hooks/useHistoryNeed';
 import { chartRangeStart } from '../../lib/historyWindow';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, ChevronLeft, ChevronRight, Clock, Droplets, Heart } from 'lucide-react';
 import type { BreastfeedingScheduleSettings, BreastfeedingSession } from '../../types';
 import {
   APP_CONFIG,

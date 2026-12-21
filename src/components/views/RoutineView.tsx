@@ -62,9 +62,8 @@ import { DayRhythm, MealsTrend, MedicineTrend, SleepTrend } from './routine/Rhyt
 import { RhythmEditProvider } from '../charts/RhythmEdit';
 import { readTimer } from '../../lib/sleepTimerStore';
 import { readActivityTimer } from '../../lib/activityTimerStore';
-import { FEEDING_STAGES, useFeedingStage, type FeedPart } from '../../lib/feedingStage';
+import { useFeedingStage, type FeedPart } from '../../lib/feedingStage';
 import { FeedCourseDoses, useFeedCourseDoses, useFeedDoseLinks } from './routine/FeedCourseDoses';
-import { FeedingStagePicker } from '../common/FeedingStagePicker';
 import { FeedPartSwitch } from '../common/FeedPartSwitch';
 import { RoutineSummaryAndChartsGrid, type PlannedFeedPick } from '../charts/RoutineTrendCharts';
 import { PlannedFeedModal } from '../charts/MilkBarEditModals';
@@ -84,7 +83,6 @@ import {
   Check,
   ChevronDown,
   X,
-  Sparkles,
   RotateCcw,
   Lock,
   Calculator,
@@ -100,7 +98,6 @@ import {
 import {
   getLocalTodayDateStr as getCurrentDateStr,
   getLocalNowTimeStr as getCurrentTimeStr,
-  computeExactAgeFromBirth,
 } from '../../utils/ageCalculator';
 import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
 import { isNextDueStale, nothingSinceLabel } from '../../utils/nextDue';

@@ -5,7 +5,7 @@
 
 import { OfflineBanner } from './components/common/OfflineBanner';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { lazyView, preloadLazyViews } from './utils/lazyView';
 import { AppProvider, useApp } from './context/AppContext';
 import { APP_CONFIG } from './appConfig';

@@ -43,14 +43,12 @@ import { isSignInRequired } from '../../lib/authSession';
 import { ProfileIcon, ProfileIconPicker } from '../common/ProfileIcon';
 import {
   AlarmClock,
-  Baby,
   BookOpen,
   Check,
   ChevronLeft,
   ChevronRight,
   Download,
   FileText,
-  HeartPulse,
   History,
   Loader2,
   Lock,
@@ -63,7 +61,6 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
-  Trash2,
   Unlock,
   Upload,
   Users,
