@@ -4,10 +4,8 @@ import {
   WHODataPoint,
   getWHOCurve,
   getActiveGrowthStandard,
-  GROWTH_STANDARD_META,
   calculatePercentile,
   UnitConverter,
-  getGrowthChartMaxMonths,
 } from '../../data/growthStandards';
 import { BabyMeasurement, ChildProfile, UnitSystem } from '../../types';
 import { useApp } from '../../context/AppContext';
@@ -18,7 +16,6 @@ import {
   computePinchAxisFactors,
   zoomRangeAroundAnchor,
   buildNiceTicksWithStep,
-  formatCompactNumber,
 } from '../../utils/chartZoom';
 import { useZoomableYScale } from '../../hooks/useZoomableYScale';
 import {
@@ -26,110 +23,36 @@ import {
   AgeAxisUnit,
   DAYS_PER_MONTH,
   DAYS_PER_WEEK,
-  ageUnitToDays,
   computeExactAgeFromBirth,
   daysToAgeUnit,
   calendarDateFromBirthDays,
   formatAdaptiveAgeFromDays,
   formatAgeAxisTick,
-  getAgeAxisLabel,
   selectAutoAgeUnit,
 } from '../../utils/ageCalculator';
 import { APP_CONFIG } from '../../appConfig';
-import { GrowthSmoothingMethod } from '../../types';
 import {
   computeSmoothedZSeries,
   getGrowthSmoothingBadgeLabel,
   getGrowthSmoothingFullLabel,
-  interpolateWHOPointFromCurve,
   weightFromWHOLMS,
   zScoreFromWHOLMS,
 } from '../../utils/growthSmoothing';
-import { Info, TrendingUp, Sliders, BookOpen, Calendar, Settings2, Stethoscope } from 'lucide-react';
-import { formatDateWords } from '../../utils/formatDate';
-import { formatPercentile } from '../../utils/formatNumber';
-
-/** Auto, recent windows ending at the latest reading, first year from birth, or all logged data. */
-type GrowthZoomMode = 'auto' | '2w' | '1m' | '3m' | '1y' | 'all';
-
-const ZOOM_OPTIONS: ReadonlyArray<{ id: GrowthZoomMode; label: string; title: string }> = [
-  { id: 'auto', label: 'Auto', title: 'Fit to the logged data' },
-  { id: '2w', label: '2W', title: 'Last 2 weeks' },
-  { id: '1m', label: '1M', title: 'Last month' },
-  { id: '3m', label: '3M', title: 'Last 3 months' },
-  { id: '1y', label: '1Y', title: 'Birth to 1 year' },
-  { id: 'all', label: 'All', title: 'Birth to the latest reading' },
-];
-
-const RECENT_WINDOW_DAYS: Partial<Record<GrowthZoomMode, number>> = {
-  '2w': 14,
-  '1m': 30,
-  '3m': 91,
-};
-
-const METRIC_TITLES: Record<MetricType, string> = {
-  weight: 'Weight for age',
-  length: 'Length for age',
-  headCircumference: 'Head circumference for age',
-};
-
-/** Oldest age the chart may show, in days. Read at use: it follows the active growth standard. */
-const domainMaxDays = () => getGrowthChartMaxMonths(APP_CONFIG.charts.growthDomainMaxMonths) * DAYS_PER_MONTH;
-
-const interpolateWHOPoint = interpolateWHOPointFromCurve;
-
-/** Browser key: set once the chart's pinch-to-zoom hint has been shown. */
-const GESTURE_HINT_KEY = 'bae_growth_chart_hint_seen_v1';
-
-// Cole (1995) / Argyle (2003) log-age weight Z-score autocorrelation kernel for infants & toddlers:
-// r(t1, t2) = [(t1 + t0) / (t2 + t0)]^k, where t1 <= t2 in months, t0 = 1.0 mo, k = 0.42.
-// Matches Cole TJ, Arch Dis Child 1995;73(1):8-16 empirical infant weight correlations.
-const COLE_LOG_AGE_OFFSET_MONTHS = APP_CONFIG.clinical.weightProjection.coleLogAgeOffsetMonths;
-const COLE_AUTOCORR_DECAY_K = APP_CONFIG.clinical.weightProjection.coleAutocorrDecayK;
-
-function coleWeightCorrelation(t1Months: number, t2Months: number): number {
-  const a = Math.max(0, Math.min(t1Months, t2Months));
-  const b = Math.max(0, Math.max(t1Months, t2Months));
-  if (b <= a + 1e-9) return 1;
-  return Math.pow(
-    (a + COLE_LOG_AGE_OFFSET_MONTHS) / (b + COLE_LOG_AGE_OFFSET_MONTHS),
-    COLE_AUTOCORR_DECAY_K
-  );
-}
-
-interface MovingAveragePoint {
-  day: number;
-  val: number;
-  zScore: number;
-  sampleCount: number;
-}
-
-interface WeightProjectionPoint {
-  day: number;
-  val: number;
-  low: number;
-  high: number;
-  se: number;
-  zHat: number;
-  seZ: number;
-}
-
-interface WeightProjectionResult {
-  startDay: number;
-  endDay: number;
-  slopeGramsPerDay: number;
-  channelZ: number;
-  smoothingMethod: GrowthSmoothingMethod;
-  smoothingBadgeLabel: string;
-  smoothingFullLabel: string;
-  windowDays: number;
-  windowCount: number;
-  anchorWeightKg: number;
-  movingAveragePoints: MovingAveragePoint[];
-  evaluateMovingAverageAtDay: (day: number) => MovingAveragePoint | null;
-  points: WeightProjectionPoint[];
-  evaluateAtDay: (day: number) => WeightProjectionPoint | null;
-}
+import { Info } from 'lucide-react';
+import {
+  GESTURE_HINT_KEY,
+  type GrowthZoomMode,
+  type MovingAveragePoint,
+  RECENT_WINDOW_DAYS,
+  type WeightProjectionPoint,
+  type WeightProjectionResult,
+  coleWeightCorrelation,
+  domainMaxDays,
+  interpolateWHOPoint,
+} from './growth/interactiveGrowthChartShared';
+import { GrowthChartHeader } from './growth/GrowthChartHeader';
+import { GrowthChartSummaryStrip } from './growth/GrowthChartSummaryStrip';
+import { GrowthChartCanvas } from './growth/GrowthChartCanvas';
 
 interface InteractiveGrowthChartProps {
   profile: ChildProfile;
@@ -1248,857 +1171,86 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
   return (
     <div className="bg-white dark:bg-stone-900 rounded-2xl md:rounded-3xl border border-stone-200 dark:border-stone-800 p-4 md:p-6 shadow-xs transition-colors">
       {/* Header: title, settings, range bar */}
-      <div className="flex flex-col gap-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h3 className="text-base font-bold text-stone-900 dark:text-white">
-              {METRIC_TITLES[metric]}
-            </h3>
-            <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-              {standard.short} {profile.gender === 'boy' ? 'boys' : 'girls'} · {rangeSummaryLabel}
-              {isCustomZoomed ? ' · Zoomed' : ''}
-              {metric === 'weight' && weightProjection
-                ? ' · fitted from daily logs (visits excluded)'
-                : ''}
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            {isCustomZoomed && (
-              <button
-                type="button"
-                onClick={() => {
-                  setCustomXRange(null);
-                  setCustomYRange(null);
-                }}
-                title="Reset pinch zoom back to selected range"
-                className="h-9 px-2.5 text-xs font-semibold rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors cursor-pointer"
-              >
-                Reset zoom
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setShowSettings((prev) => !prev)}
-              aria-expanded={showSettings}
-              aria-label="Chart settings"
-              title="Chart settings: age unit, growth standard, lines shown"
-              className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
-                showSettings
-                  ? 'bg-stone-100 dark:bg-stone-800 border-stone-300 dark:border-stone-600 text-stone-900 dark:text-white'
-                  : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white'
-              }`}
-            >
-              <Settings2 className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {showSettings && (
-          <div className="flex flex-col gap-2.5 p-3 rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/70 dark:border-stone-700/60">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">Age axis</span>
-              <div className="inline-flex p-0.5 bg-stone-100 dark:bg-stone-800 rounded-xl border border-stone-200/60 dark:border-stone-700/60">
-                {(
-                  [
-                    { id: 'auto', label: 'Auto' },
-                    { id: 'days', label: 'Days' },
-                    { id: 'weeks', label: 'Weeks' },
-                    { id: 'months', label: 'Months' },
-                    { id: 'years', label: 'Years' },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setTimeScaleMode(opt.id)}
-                    title={
-                      opt.id === 'auto'
-                        ? `Automatically picks Days/Weeks/Months/Years (currently ${effectiveUnit})`
-                        : `Show X-axis in ${opt.label}`
-                    }
-                    className={`px-2 py-1 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1 cursor-pointer ${
-                      timeScaleMode === opt.id
-                        ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
-                        : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {opt.id === 'auto' && <Calendar className="w-3 h-3" />}
-                    <span>{opt.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">Standard</span>
-              <div className="inline-flex p-0.5 bg-stone-100 dark:bg-stone-800 rounded-xl border border-stone-200/60 dark:border-stone-700/60">
-                {(['who', 'sg'] as const).map((id) => {
-                  const isActive = (formulaSettings.growthStandard === 'sg' ? 'sg' : 'who') === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => updateFormulaSettings({ growthStandard: id })}
-                      aria-pressed={isActive}
-                      title={GROWTH_STANDARD_META[id].name}
-                      className={`px-2 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                        isActive
-                          ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs font-bold'
-                          : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-                      }`}
-                    >
-                      {GROWTH_STANDARD_META[id].short}
-                    </button>
-                  );
-                })}
-              </div>
-              {onOpenFormulaModal && (
-                <button
-                  type="button"
-                  onClick={onOpenFormulaModal}
-                  title="View the growth standard formulas and sources"
-                  className="px-3 py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-stone-100 dark:hover:bg-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors flex items-center gap-1.5 cursor-pointer"
-                >
-                  <BookOpen className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                  <span>Formulas and sources</span>
-                </button>
-              )}
-            </div>
-<div role="group" aria-label="Chart layers" className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">Show</span>
-              <button
-                type="button"
-                onClick={() => setShowBands((prev) => !prev)}
-                aria-pressed={showBands}
-                title={`Show or hide the ${standard.short} ${standard.innerBandLabel} and 3rd–97th percentile bands`}
-                className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showBands ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300'}`}
-              >
-                <Sliders className="w-3.5 h-3.5" />
-                <span>{standard.short} bands</span>
-              </button>
-              {metric === 'weight' && weightProjection && (
-                <button
-                  type="button"
-                  onClick={() => setShowProjection((prev) => !prev)}
-                  aria-pressed={showProjection}
-                  title={`Fitted line (${weightProjection.smoothingFullLabel}) and Cole (1995) conditional WHO LMS projection with ±1 SE zone, ~${weightProjection.slopeGramsPerDay >= 0 ? '+' : ''}${weightProjection.slopeGramsPerDay} g/day expected`}
-                  className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showProjection ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300'}`}
-                >
-                  <TrendingUp className="w-3.5 h-3.5" />
-                  <span>Fitted &amp; projection</span>
-                </button>
-              )}
-              {allMetricMeasurements.some((m) => m.pediatricianVisit) && (
-                <button
-                  type="button"
-                  onClick={() => setShowVisits((prev) => !prev)}
-                  aria-pressed={showVisits}
-                  title="Show or hide pediatrician-visit measurements (never used for the fitted line or projection)"
-                  className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showVisits ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300'}`}
-                >
-                  <Stethoscope className="w-3.5 h-3.5" />
-                  <span>Visits</span>
-                </button>
-              )}
-            </div>
-            <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-              Age calculated from birthday ({profile.dateOfEvent}) against the {standard.name}.
-            </p>
-          </div>
-        )}
-
-        {controlledMetric === undefined && (
-          <div
-            role="group"
-            aria-label="Metric"
-            className="grid grid-cols-3 gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl"
-          >
-            {(
-              [
-                { id: 'weight', label: 'Weight' },
-                { id: 'length', label: 'Length' },
-                { id: 'headCircumference', label: 'Head' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setMetric(opt.id)}
-                aria-pressed={metric === opt.id}
-                className={`py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
-                  metric === opt.id
-                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div
-          role="group"
-          aria-label="Time range"
-          className="grid grid-cols-6 gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl"
-        >
-          {ZOOM_OPTIONS.map((opt) => {
-            const active = !isCustomZoomed && zoomMode === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                title={opt.title}
-                aria-pressed={active}
-                onClick={() => {
-                  setZoomMode(opt.id);
-                  setCustomXRange(null);
-                  setCustomYRange(null);
-                }}
-                className={`py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <GrowthChartHeader
+        allMetricMeasurements={allMetricMeasurements}
+        controlledMetric={controlledMetric}
+        effectiveUnit={effectiveUnit}
+        formulaSettings={formulaSettings}
+        isCustomZoomed={isCustomZoomed}
+        metric={metric}
+        onOpenFormulaModal={onOpenFormulaModal}
+        profile={profile}
+        rangeSummaryLabel={rangeSummaryLabel}
+        setCustomXRange={setCustomXRange}
+        setCustomYRange={setCustomYRange}
+        setMetric={setMetric}
+        setShowBands={setShowBands}
+        setShowProjection={setShowProjection}
+        setShowSettings={setShowSettings}
+        setShowVisits={setShowVisits}
+        setTimeScaleMode={setTimeScaleMode}
+        setZoomMode={setZoomMode}
+        showBands={showBands}
+        showProjection={showProjection}
+        showSettings={showSettings}
+        showVisits={showVisits}
+        standard={standard}
+        timeScaleMode={timeScaleMode}
+        updateFormulaSettings={updateFormulaSettings}
+        weightProjection={weightProjection}
+        zoomMode={zoomMode}
+      />
 
       {/* Static-Height Scrubber / Latest measurement summary strip (zero layout shift) */}
-      <div
-        className={`mt-3 ${hasFittedRow ? 'h-[6.125rem]' : 'h-[4.75rem]'} px-3.5 py-2 rounded-xl flex flex-col justify-between border text-xs overflow-hidden transition-colors ${
-          hoveredPoint || scrubberState
-            ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-stone-800 dark:text-stone-200'
-            : 'bg-stone-50 dark:bg-stone-800/60 border-stone-200/60 dark:border-stone-700/60 text-stone-700 dark:text-stone-300'
-        }`}
-      >
-        {hoveredPoint ? (
-          <>
-            {/* Row 1: Selected Point Age + Latest reset */}
-            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
-              <span className="font-bold text-emerald-950 dark:text-emerald-200 truncate">
-                Measured Age: {hoveredPoint.ageLabel}
-              </span>
-              {latest && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setScrubberState(null);
-                    setHoveredPoint(null);
-                  }}
-                  className="text-[0.625rem] font-semibold text-emerald-800 dark:text-emerald-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  Latest
-                </button>
-              )}
-            </div>
-
-            {/* Row 2: Logged value & Date */}
-            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap shrink-0">
-                Logged: {displayValue(hoveredPoint.value)} ({hoveredPoint.percentile}%)
-              </span>
-              <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 min-w-0 truncate whitespace-nowrap">
-                {hoveredPoint.loggedBy ? <span className="font-sans">By {hoveredPoint.loggedBy} · </span> : null}
-                {hoveredPoint.date}
-              </span>
-            </div>
-
-            {/* Row 3: Fitted (smoothing/LOESS) value on its own row */}
-            {hasFittedRow && weightProjection && (
-              <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
-                {hoveredMovingAvg ? (
-                  <>
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
-                      {weightProjection.smoothingBadgeLabel}: {metric === 'weight' ? UnitConverter.formatFittedWeight(hoveredMovingAvg.val, unitSystem) : displayValue(hoveredMovingAvg.val)} ({hoveredMovingAvg.percentile}%)
-                    </span>
-                  </>
-                ) : (
-                  <span className="text-[0.625rem] text-stone-500 dark:text-stone-400 truncate">
-                    {weightProjection.smoothingBadgeLabel}: —
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* Row 4: Percentile */}
-            <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-600 dark:text-stone-400">
-              <span className="shrink-0">
-                {formatPercentile(hoveredPoint.percentile)}
-              </span>
-            </div>
-          </>
-        ) : scrubberState ? (
-          <>
-            {/* Row 1: Inspecting Age + Latest reset */}
-            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
-              <span className="font-bold text-emerald-950 dark:text-emerald-200 truncate">
-                Inspecting Age: {scrubberAgeLabel}
-              </span>
-              {scrubberState.projected?.date && !scrubberState.nearestMeasurement && (
-                <span className="ml-auto text-[0.625rem] font-mono tabular-nums text-indigo-700 dark:text-indigo-300 shrink-0 whitespace-nowrap">
-                  {scrubberState.projected.date}
-                </span>
-              )}
-              {latest && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setScrubberState(null);
-                    setHoveredPoint(null);
-                  }}
-                  className="text-[0.625rem] font-semibold text-emerald-800 dark:text-emerald-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  Latest
-                </button>
-              )}
-            </div>
-
-            {/* Row 2: Logged measurement (or Projection when no fitted row) */}
-            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
-              {scrubberState.nearestMeasurement ? (
-                <>
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap shrink-0">
-                    Logged: {displayValue(scrubberState.nearestMeasurement.val)} ({scrubberState.nearestMeasurement.percentile}%)
-                  </span>
-                  <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 min-w-0 truncate whitespace-nowrap">
-                    {scrubberState.nearestMeasurement.loggedBy ? <span className="font-sans">By {scrubberState.nearestMeasurement.loggedBy} · </span> : null}
-                    {scrubberState.nearestMeasurement.date}
-                  </span>
-                </>
-              ) : !hasFittedRow && scrubberState.projected ? (
-                <>
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-indigo-600 text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
-                    Projected: {displayValue(scrubberState.projected.val)} ({scrubberState.projected.percentile}%)
-                  </span>
-                  <span className="text-[0.625rem] font-mono tabular-nums text-indigo-700 dark:text-indigo-300 shrink-0 whitespace-nowrap">
-                    ±SE: {displayValue(scrubberState.projected.low)}–{displayValue(scrubberState.projected.high)}
-                  </span>
-                </>
-              ) : (
-                <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400 truncate">
-                  Logged: —
-                </span>
-              )}
-            </div>
-
-            {/* Row 3: Fitted (smoothing/LOESS) or Projected on its own row */}
-            {hasFittedRow && weightProjection && (
-              <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
-                {scrubberState.movingAverage ? (
-                  <>
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
-                      {weightProjection.smoothingBadgeLabel}: {metric === 'weight' ? UnitConverter.formatFittedWeight(scrubberState.movingAverage.val, unitSystem) : displayValue(scrubberState.movingAverage.val)} ({scrubberState.movingAverage.percentile}%)
-                    </span>
-                  </>
-                ) : scrubberState.projected ? (
-                  <>
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-indigo-600 text-white font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
-                      Projected: {displayValue(scrubberState.projected.val)} ({scrubberState.projected.percentile}%)
-                    </span>
-                    <span className="text-[0.625rem] font-mono tabular-nums text-indigo-700 dark:text-indigo-300 shrink-0 whitespace-nowrap">
-                      ±SE: {displayValue(scrubberState.projected.low)}–{displayValue(scrubberState.projected.high)}
-                    </span>
-                  </>
-                ) : (
-                  <span className="text-[0.625rem] text-stone-500 dark:text-stone-400 truncate">
-                    {weightProjection.smoothingBadgeLabel}: —
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* Row 4: Median & Band */}
-            <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums">
-              <span className="shrink-0">
-                <span className="font-sans text-stone-600 dark:text-stone-400">Median: </span>
-                <strong className="text-stone-900 dark:text-white">{displayValue(scrubberState.p50)}</strong>
-              </span>
-              <span aria-hidden="true" className="text-stone-300 dark:text-stone-600 shrink-0">|</span>
-              <span className="text-stone-600 dark:text-stone-400 truncate">
-                <span className="font-sans">Band: </span>
-                {displayValue(scrubberState.p3)}–{displayValue(scrubberState.p97)}
-              </span>
-            </div>
-          </>
-        ) : latest ? (
-          <>
-            {/* Row 1: Age & interaction hint */}
-            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
-              <span className="truncate text-[0.6875rem]">
-                Age: <strong className="text-stone-900 dark:text-white">{latest.ageLabel}</strong>
-              </span>
-              <span className="hidden sm:inline text-[0.625rem] text-stone-500 dark:text-stone-400 shrink-0 whitespace-nowrap">
-                Pinch to zoom · Hover or touch to inspect
-              </span>
-            </div>
-
-            {/* Row 2: Latest logged value & Percentile */}
-            <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
-              <span className="inline-flex items-center gap-1 font-bold text-stone-900 dark:text-white whitespace-nowrap shrink-0">
-                <span>Latest:</span>
-                <span className="font-mono tabular-nums">{displayValue(latest.val)}</span>
-              </span>
-              <span className="inline-flex items-center gap-1 text-[0.6875rem] font-bold text-emerald-800 dark:text-emerald-400 shrink-0 whitespace-nowrap">
-                <TrendingUp className="w-3.5 h-3.5" />
-                <span>{formatPercentile(latest.percentile)}</span>
-              </span>
-            </div>
-
-            {/* Row 3: Fitted (smoothing/LOESS) value on its own row */}
-            {hasFittedRow && weightProjection && latestFittedMeta && (
-              <div className="h-[1.125rem] flex items-center justify-between gap-2 min-w-0 leading-none">
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 font-bold text-[0.625rem] font-mono tabular-nums whitespace-nowrap truncate">
-                  {weightProjection.smoothingBadgeLabel}: {metric === 'weight' ? UnitConverter.formatFittedWeight(latestFittedMeta.val, unitSystem) : displayValue(latestFittedMeta.val)}
-                </span>
-                <span className="text-[0.625rem] font-mono tabular-nums text-amber-800/80 dark:text-amber-300/80 shrink-0 whitespace-nowrap">
-                  {formatPercentile(latestFittedMeta.percentile)}
-                </span>
-              </div>
-            )}
-
-            {/* Row 4: Date */}
-            <div className="h-[1.125rem] flex items-center gap-2 min-w-0 text-[0.6875rem] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
-              <span className="truncate">Date: {formatDateWords(latest.date)}</span>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="min-h-[1.125rem] flex items-center font-bold text-stone-800 dark:text-stone-200 leading-tight break-words">
-              {standard.short} Growth Reference Curve
-            </div>
-            <div className="min-h-[1.125rem] flex items-center text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-tight break-words">
-              No measurements logged yet
-            </div>
-            <div className="min-h-[1.125rem] flex items-center text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-tight break-words">
-              Pinch to zoom · Hover or touch along the chart to inspect median and band values
-            </div>
-          </>
-        )}
-      </div>
+      <GrowthChartSummaryStrip
+        displayValue={displayValue}
+        hasFittedRow={hasFittedRow}
+        hoveredMovingAvg={hoveredMovingAvg}
+        hoveredPoint={hoveredPoint}
+        latest={latest}
+        latestFittedMeta={latestFittedMeta}
+        metric={metric}
+        scrubberAgeLabel={scrubberAgeLabel}
+        scrubberState={scrubberState}
+        setHoveredPoint={setHoveredPoint}
+        setScrubberState={setScrubberState}
+        standard={standard}
+        unitSystem={unitSystem}
+        weightProjection={weightProjection}
+      />
 
       {/* SVG Interactive Canvas */}
-      <div ref={chartContainerRef} className="relative mt-3 w-full min-w-0 overflow-hidden select-none">
-        <svg
-          ref={svgRef}
-          viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-auto block cursor-crosshair touch-pan-y"
-          onMouseMove={handleSvgMouseMove}
-          onMouseLeave={() => {
-            setHoveredPoint(null);
-          }}
-          onTouchStart={handleSvgTouch}
-          onTouchMove={handleSvgTouch}
-        >
-          <defs>
-            {/* Soft gradient for 15th-85th percentile band */}
-            <linearGradient id="bandInnerGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor={isDark ? '#064e3b' : '#dcfce7'} stopOpacity={isDark ? '0.55' : '0.75'} />
-              <stop offset="100%" stopColor={isDark ? '#064e3b' : '#dcfce7'} stopOpacity={isDark ? '0.22' : '0.35'} />
-            </linearGradient>
-            {/* Softer outer gradient for 3rd-97th */}
-            <linearGradient id="bandOuterGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor={isDark ? '#292524' : '#f4f4f5'} stopOpacity={isDark ? '0.75' : '0.8'} />
-              <stop offset="100%" stopColor={isDark ? '#292524' : '#f4f4f5'} stopOpacity={isDark ? '0.35' : '0.4'} />
-            </linearGradient>
-            {/* Soft gradient for ±1 SE weight projection standard error zone */}
-            <linearGradient id="projSeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor={isDark ? '#818cf8' : '#6366f1'} stopOpacity={isDark ? '0.26' : '0.22'} />
-              <stop offset="100%" stopColor={isDark ? '#818cf8' : '#6366f1'} stopOpacity={isDark ? '0.12' : '0.10'} />
-            </linearGradient>
-            <clipPath id="whoPlotAreaClip">
-              <rect
-                x={padding.left}
-                y={padding.top}
-                width={width - padding.left - padding.right}
-                height={height - padding.top - padding.bottom}
-              />
-            </clipPath>
-          </defs>
-
-          {/* Exact Y-axis Grid Lines & Ticks (1:1 aligned in display unit) */}
-          {yScale.ticks.map((tickVal, i) => {
-            const y = scaleYDisplay(tickVal);
-            return (
-              <g key={`y-${i}`}>
-                <line
-                  x1={padding.left}
-                  y1={y}
-                  x2={width - padding.right}
-                  y2={y}
-                  stroke={isDark ? '#292524' : '#e7e5e4'}
-                  strokeDasharray="3 3"
-                  strokeWidth="1"
-                />
-                <line
-                  x1={padding.left - 4}
-                  y1={y}
-                  x2={padding.left}
-                  y2={y}
-                  stroke={isDark ? '#57534e' : '#a8a29e'}
-                  strokeWidth="1"
-                />
-                <text
-                  x={padding.left - 8}
-                  y={y + 3.5}
-                  textAnchor="end"
-                  className="text-[0.625rem] fill-stone-500 dark:fill-stone-400 font-mono"
-                >
-                  {tickVal.toFixed(yScale.decimals)} {yUnitSuffix}
-                </text>
-              </g>
-            );
-          })}
-
-          {/* Exact X-axis Grid Lines & Ticks (1:1 aligned to Days / Weeks / Months / Years) */}
-          {xTickSpec.ticks.map((tickVal) => {
-            const tickDay = ageUnitToDays(tickVal, effectiveUnit);
-            const x = scaleX(tickDay);
-            return (
-              <g key={`x-${tickVal}`}>
-                <line
-                  x1={x}
-                  y1={padding.top}
-                  x2={x}
-                  y2={height - padding.bottom}
-                  stroke={isDark ? '#292524' : '#f5f5f4'}
-                  strokeWidth="1"
-                />
-                <line
-                  x1={x}
-                  y1={height - padding.bottom}
-                  x2={x}
-                  y2={height - padding.bottom + 4}
-                  stroke={isDark ? '#57534e' : '#a8a29e'}
-                  strokeWidth="1"
-                />
-                <text
-                  x={x}
-                  y={height - padding.bottom + 18}
-                  textAnchor="middle"
-                  className="text-[0.625rem] fill-stone-500 dark:fill-stone-400 font-mono"
-                >
-                  {formatAgeAxisTick(tickVal, effectiveUnit, xTickSpec.decimals)}
-                </text>
-              </g>
-            );
-          })}
-
-          {/* Crisp X and Y axis baseline rules */}
-          <line
-            x1={padding.left}
-            y1={padding.top}
-            x2={padding.left}
-            y2={height - padding.bottom}
-            stroke={isDark ? '#44403c' : '#d6d3d1'}
-            strokeWidth="1"
-          />
-          <line
-            x1={padding.left}
-            y1={height - padding.bottom}
-            x2={width - padding.right}
-            y2={height - padding.bottom}
-            stroke={isDark ? '#44403c' : '#d6d3d1'}
-            strokeWidth="1"
-          />
-
-          {/* Percentile Bands (3rd-97th and the standard's inner band: WHO 15th-85th, Singapore 10th-90th) */}
-          {showBands && curve.length > 0 && (
-            <>
-              <g clipPath="url(#whoPlotAreaClip)">
-                <path
-                  d={makeAreaBand('p3', 'p97')}
-                  fill="url(#bandOuterGrad)"
-                  opacity="0.8"
-                />
-                <path
-                  d={makeAreaBand(innerLowKey, innerHighKey)}
-                  fill="url(#bandInnerGrad)"
-                />
-                <path
-                  d={makePath('p97')}
-                  fill="none"
-                  stroke={isDark ? '#78716c' : '#a8a29e'}
-                  strokeWidth="1"
-                  strokeDasharray="2 3"
-                />
-                <path
-                  d={makePath(innerHighKey)}
-                  fill="none"
-                  stroke={isDark ? '#059669' : '#86efac'}
-                  strokeWidth="1"
-                />
-                <path
-                  d={makePath('p50')}
-                  fill="none"
-                  stroke={isDark ? '#34d399' : '#15803d'}
-                  strokeWidth="2"
-                />
-                <path
-                  d={makePath(innerLowKey)}
-                  fill="none"
-                  stroke={isDark ? '#059669' : '#86efac'}
-                  strokeWidth="1"
-                />
-                <path
-                  d={makePath('p3')}
-                  fill="none"
-                  stroke={isDark ? '#78716c' : '#a8a29e'}
-                  strokeWidth="1"
-                  strokeDasharray="2 3"
-                />
-              </g>
-
-              {/* End of curve labels (97th, 50th, 3rd); hidden when a vertical pinch moves the curve out of view */}
-              {isInPlotY(scaleY(curve[curve.length - 1].p97)) && (
-                <text
-                  x={width - padding.right + 4}
-                  y={scaleY(curve[curve.length - 1].p97) + 3}
-                  className="text-[0.5625rem] fill-stone-400 dark:fill-stone-400 font-sans font-medium"
-                >
-                  97th
-                </text>
-              )}
-              {isInPlotY(scaleY(curve[curve.length - 1].p50)) && (
-                <text
-                  x={width - padding.right + 4}
-                  y={scaleY(curve[curve.length - 1].p50) + 3}
-                  className="text-[0.5625rem] fill-emerald-800 dark:fill-emerald-400 font-sans font-semibold"
-                >
-                  50th
-                </text>
-              )}
-              {isInPlotY(scaleY(curve[curve.length - 1].p3)) && (
-                <text
-                  x={width - padding.right + 4}
-                  y={scaleY(curve[curve.length - 1].p3) + 3}
-                  className="text-[0.5625rem] fill-stone-400 dark:fill-stone-400 font-sans font-medium"
-                >
-                  3rd
-                </text>
-              )}
-            </>
-          )}
-
-          {/* Weight Projection Line & ±1 SE Standard Error Zone */}
-          {projectionPaths && (
-            <g clipPath="url(#whoPlotAreaClip)" className="pointer-events-none">
-              <path d={projectionPaths.seZonePath} fill="url(#projSeGrad)" />
-              <path
-                d={projectionPaths.upperPath}
-                fill="none"
-                stroke={isDark ? '#818cf8' : '#6366f1'}
-                strokeWidth="1"
-                strokeDasharray="2 3"
-                opacity="0.65"
-              />
-              <path
-                d={projectionPaths.lowerPath}
-                fill="none"
-                stroke={isDark ? '#818cf8' : '#6366f1'}
-                strokeWidth="1"
-                strokeDasharray="2 3"
-                opacity="0.65"
-              />
-              <path
-                d={projectionPaths.centerPath}
-                fill="none"
-                stroke={isDark ? '#818cf8' : '#4f46e5'}
-                strokeWidth="2"
-                strokeDasharray="6 4"
-                strokeLinecap="round"
-              />
-              <circle
-                cx={projectionPaths.endX}
-                cy={projectionPaths.endY}
-                r="2.4"
-                fill={isDark ? '#1c1917' : '#ffffff'}
-                stroke={isDark ? '#818cf8' : '#4f46e5'}
-                strokeWidth="1.5"
-              />
-            </g>
-          )}
-
-          {/* 14-Day Moving Average Curve & Projection Anchor Point */}
-          {projectionPaths && projectionPaths.hasMovingAverageLine && (
-            <g clipPath="url(#whoPlotAreaClip)" className="pointer-events-none">
-              <path
-                d={projectionPaths.movingAveragePath}
-                fill="none"
-                stroke={isDark ? '#fbbf24' : '#d97706'}
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                opacity="0.92"
-              />
-              {/* Subtle halo + anchor dot showing where 14d MA launches the Cole projection */}
-              <circle
-                cx={projectionPaths.anchorX}
-                cy={projectionPaths.anchorY}
-                r="4.5"
-                fill={isDark ? '#fbbf24' : '#d97706'}
-                opacity="0.22"
-              />
-              <circle
-                cx={projectionPaths.anchorX}
-                cy={projectionPaths.anchorY}
-                r="2.6"
-                fill={isDark ? '#fbbf24' : '#d97706'}
-                stroke={isDark ? '#1c1917' : '#ffffff'}
-                strokeWidth="1.25"
-              />
-            </g>
-          )}
-
-          {/* Hover Point Precision Crosshair Guides to X and Y axes */}
-          {hoveredPoint && (
-            <g className="pointer-events-none">
-              <line
-                x1={padding.left}
-                y1={hoveredPoint.y}
-                x2={hoveredPoint.x}
-                y2={hoveredPoint.y}
-                stroke={isDark ? '#2dd4bf' : '#0f766e'}
-                strokeWidth="1"
-                strokeDasharray="3 3"
-                opacity="0.7"
-              />
-              <line
-                x1={hoveredPoint.x}
-                y1={hoveredPoint.y}
-                x2={hoveredPoint.x}
-                y2={height - padding.bottom}
-                stroke={isDark ? '#2dd4bf' : '#0f766e'}
-                strokeWidth="1"
-                strokeDasharray="3 3"
-                opacity="0.7"
-              />
-            </g>
-          )}
-
-          {/* User Data Points */}
-          {validMeasurements.map((m) => {
-            const isHovered = hoveredPoint?.id === m.id;
-            return (
-              <g
-                key={m.id}
-                className="cursor-pointer"
-                onMouseEnter={() =>
-                  setHoveredPoint({
-                    id: m.id,
-                    exactDays: m.exactDays,
-                    ageLabel: m.ageLabel,
-                    value: m.val,
-                    percentile: m.percentile,
-                    zScore: m.zScore,
-                    date: m.date,
-                    notes: m.notes,
-                    loggedBy: m.loggedBy,
-                    x: m.x,
-                    y: m.y,
-                  })
-                }
-                onMouseLeave={() => setHoveredPoint(null)}
-                onClick={() =>
-                  setHoveredPoint({
-                    id: m.id,
-                    exactDays: m.exactDays,
-                    ageLabel: m.ageLabel,
-                    value: m.val,
-                    percentile: m.percentile,
-                    zScore: m.zScore,
-                    date: m.date,
-                    notes: m.notes,
-                    loggedBy: m.loggedBy,
-                    x: m.x,
-                    y: m.y,
-                  })
-                }
-              >
-                {/* Invisible comfortable hit target */}
-                <circle cx={m.x} cy={m.y} r={9} fill="transparent" />
-                {/* Raw logged value: "x" marker, no outline (pediatrician-visit weights in black) */}
-                <path
-                  d={(() => {
-                    // Daily weight logs get the smallest x; pediatrician visits and other metrics a bit larger
-                    const isDailyWeight = metric === 'weight' && !m.pediatricianVisit;
-                    const h = isDailyWeight ? (isHovered ? 2.4 : 1.5) : isHovered ? 3 : 2.1;
-                    return `M ${m.x - h} ${m.y - h} L ${m.x + h} ${m.y + h} M ${m.x - h} ${m.y + h} L ${m.x + h} ${m.y - h}`;
-                  })()}
-                  fill="none"
-                  stroke={
-                    metric === 'weight' && m.pediatricianVisit
-                      ? isDark
-                        ? '#f5f5f4'
-                        : '#000000'
-                      : isDark
-                      ? '#2dd4bf'
-                      : '#0f766e'
-                  }
-                  strokeWidth={
-                    metric === 'weight' && !m.pediatricianVisit
-                      ? isHovered ? 1.5 : 1.1
-                      : isHovered ? 1.7 : 1.3
-                  }
-                  strokeOpacity={metric === 'weight' && !m.pediatricianVisit ? 0.6 : 1}
-                  strokeLinecap="round"
-                />
-              </g>
-            );
-          })}
-
-          {/* Real-time Vertical Guideline when scrubbing (details shown in top strip) */}
-          {scrubberState && !hoveredPoint && (
-            <g className="pointer-events-none">
-              <line
-                x1={scrubberState.svgX}
-                y1={padding.top}
-                x2={scrubberState.svgX}
-                y2={height - padding.bottom}
-                stroke="#10b981"
-                strokeWidth="1.5"
-                strokeDasharray="4 3"
-              />
-              {scrubberState.movingAverage && (
-                <circle
-                  cx={scrubberState.svgX}
-                  cy={scaleY(scrubberState.movingAverage.val)}
-                  r="3.2"
-                  fill={isDark ? '#fbbf24' : '#d97706'}
-                  stroke={isDark ? '#1c1917' : '#ffffff'}
-                  strokeWidth="1.25"
-                />
-              )}
-              {scrubberState.projected && (
-                <circle
-                  cx={scrubberState.svgX}
-                  cy={scaleY(scrubberState.projected.val)}
-                  r="3.2"
-                  fill={isDark ? '#818cf8' : '#4f46e5'}
-                  stroke={isDark ? '#1c1917' : '#ffffff'}
-                  strokeWidth="1.25"
-                />
-              )}
-            </g>
-          )}
-
-          {/* Axis Label */}
-          <text
-            x={(padding.left + width - padding.right) / 2}
-            y={height - 10}
-            textAnchor="middle"
-            className="text-[0.6875rem] fill-stone-500 dark:fill-stone-400 font-sans font-medium"
-          >
-            {getAgeAxisLabel(effectiveUnit)}
-            {effectiveUnit !== 'days' && xSpanDays <= 35
-              ? ` · ${formatCompactNumber(xSpanDays, 0)}d span`
-              : ''}
-          </text>
-        </svg>
-      </div>
+      <GrowthChartCanvas
+        chartContainerRef={chartContainerRef}
+        curve={curve}
+        effectiveUnit={effectiveUnit}
+        handleSvgMouseMove={handleSvgMouseMove}
+        handleSvgTouch={handleSvgTouch}
+        height={height}
+        hoveredPoint={hoveredPoint}
+        innerHighKey={innerHighKey}
+        innerLowKey={innerLowKey}
+        isDark={isDark}
+        isInPlotY={isInPlotY}
+        makeAreaBand={makeAreaBand}
+        makePath={makePath}
+        metric={metric}
+        padding={padding}
+        projectionPaths={projectionPaths}
+        scaleX={scaleX}
+        scaleY={scaleY}
+        scaleYDisplay={scaleYDisplay}
+        scrubberState={scrubberState}
+        setHoveredPoint={setHoveredPoint}
+        showBands={showBands}
+        svgRef={svgRef}
+        validMeasurements={validMeasurements}
+        width={width}
+        xSpanDays={xSpanDays}
+        xTickSpec={xTickSpec}
+        yScale={yScale}
+        yUnitSuffix={yUnitSuffix}
+      />
 
       {/* Layer toggles & compact key */}
       <div className="mt-3 pt-3 border-t border-stone-100 dark:border-stone-800 flex flex-col gap-2.5">
