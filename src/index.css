@@ -117,6 +117,19 @@ html:has(.bae-overlay) body {
   overflow: hidden;
 }
 
+/* The app's scrolling area under the top bar (App.tsx, utils/appScroll.ts). The page
+   itself does not scroll, so content can never pass over or under the bar. */
+.bae-scroll {
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  /* Keep the scrollbar's space on desktop so the page doesn't jump sideways when a pop-up opens. */
+  scrollbar-gutter: stable;
+}
+
+html:has(.bae-overlay) .bae-scroll {
+  overflow: hidden;
+}
+
 /* Keep the scrollbar's space on desktop so the page doesn't jump sideways. */
 html:has(.bae-overlay) {
   scrollbar-gutter: stable;

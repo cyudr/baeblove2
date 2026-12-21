@@ -59,6 +59,7 @@ import { GrowthLatestCard } from './growth/GrowthLatestCard';
 import { GrowthRecordsCard } from './growth/GrowthRecordsCard';
 import { GrowthVisitLogsCard } from './growth/GrowthVisitLogsCard';
 import { GrowthDailyTableCard } from './growth/GrowthDailyTableCard';
+import { scrollAppToTop } from '../../utils/appScroll';
 
 interface GrowthTabViewProps {
   onOpenLogModal: () => void;
@@ -515,7 +516,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
       if (logFormRef.current) {
         logFormRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        scrollAppToTop({ behavior: 'smooth' });
       }
     });
   };

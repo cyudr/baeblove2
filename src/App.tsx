@@ -42,6 +42,7 @@ import {
   hasSitePasswordCookie,
   logoutUser,
 } from './utils/authConfig';
+import { APP_SCROLL_ID, scrollAppToTop } from './utils/appScroll';
 
 // The Overview loads with the app. The other tabs and the two heaviest pop-ups are separate
 // files, fetched in the background right after the first screen (see preloadLazyViews).
@@ -160,7 +161,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
     // Inside Settings, swiping back first returns to the Settings list.
     if (activeTab === 'settings' && settingsSubTab !== 'home') {
       setSettingsSubTab('home');
-      window.scrollTo({ top: 0 });
+      scrollAppToTop();
       return;
     }
     const history = tabHistoryRef.current;
@@ -174,7 +175,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
     }
     isGoingBackRef.current = true;
     setActiveTab(target);
-    window.scrollTo({ top: 0 });
+    scrollAppToTop();
   });
 
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
@@ -315,13 +316,13 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
   const handleEditRoutineFromHistory = (record: RoutineRecord) => {
     setEditingRoutineRecord(record);
     setActiveTab('routine');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollAppToTop({ behavior: 'smooth' });
   };
 
   const handleEditGrowthFromHistory = (record: GrowthRecord) => {
     setEditingGrowthRecord(record);
     setActiveTab('charts');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollAppToTop({ behavior: 'smooth' });
   };
 
   const handleOpenLoveNoteModal = (stageLabel: string) => {
@@ -330,7 +331,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
   };
 
   return (
-    <div className="min-h-[100dvh] w-full bg-stone-100 dark:bg-stone-950 text-stone-900 dark:text-stone-100 flex flex-col font-sans transition-colors relative selection:bg-emerald-500 selection:text-white">
+    <div className="h-[100dvh] overflow-hidden w-full bg-stone-100 dark:bg-stone-950 text-stone-900 dark:text-stone-100 flex flex-col font-sans transition-colors relative selection:bg-emerald-500 selection:text-white">
       {/* Fixed Decluttered Top Navigation Bar */}
       <Navbar
         activeTab={activeTab}
@@ -345,6 +346,8 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
       />
 
       {/* Main Content Area */}
+      {/* The only scrolling area: it starts under the top bar, so nothing scrolls over or under the bar. */}
+      <div id={APP_SCROLL_ID} className="bae-scroll flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden">
       {/* Keyed on the growth standard so every chart and percentile recomputes when it changes. */}
       <main
         key={formulaSettings.growthStandard ?? 'who'}
@@ -450,6 +453,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
           </ErrorBoundary>
         )}
       </main>
+      </div>
 
       {/* Quick log: the same + button on every tab */}
       <QuickLogButton onNavigate={navigateToTab} activeTab={activeTab} onAskGemini={() => setIsAskGeminiOpen(true)} />

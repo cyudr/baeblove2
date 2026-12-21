@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
+import { appScrollTop } from '../../utils/appScroll';
 
 /**
  * Pull down at the very top of the page to reload the app (touch screens only).
@@ -42,7 +43,7 @@ export function PullToRefresh() {
     const handleTouchStart = (e: TouchEvent) => {
       if (
         e.touches.length !== 1 ||
-        window.scrollY > 0 ||
+        appScrollTop() > 0 ||
         isPopupOpen() ||
         startsInScrolledArea(e.target)
       ) {
@@ -54,7 +55,7 @@ export function PullToRefresh() {
 
     const handleTouchMove = (e: TouchEvent) => {
       if (!start) return;
-      if (e.touches.length > 1 || window.scrollY > 0) {
+      if (e.touches.length > 1 || appScrollTop() > 0) {
         start = null;
         setPullValue(0);
         return;
