@@ -50,10 +50,12 @@ import { useMilkPlanEdits } from '../../lib/milkPlanEdits';
 import { LoggedFeedPicker, PlannedFeedModal } from './MilkBarEditModals';
 import {
   computeProjectedFeedPlan,
+  countLoggedFeeds,
   planNextDayFeeds,
   countFeedsLeftToday,
   planTimeMs,
   planTodayFeeds,
+  withoutTreatTimes,
   type MilkPlanEdit,
   type ProjectedFeedSegment,
 } from '../../utils/milkPlan';
@@ -3608,6 +3610,20 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
     [showProjectedForMilkDay, resolvedNextFeed, activeMilkDate, totalMl, targetMl, milkTargets.recommendedFeedMl, milkTargets.perFeedMaxMl, milkBucket.feedEntries, milkBucket.breastfeedEntries, planEdits, feedsPerDay]
   );
   const earliestPlanMs = todayPlan?.earliestPlanMs ?? null;
+  // Today's per-feed target follows the day's feeds (logged, treats left out, plus planned), so
+  // more feeds in the day mean a smaller target each, still adding up to the daily target
+  // (owner, Dec 21 2026). Other days use feeds a day from the milk formula settings.
+  const perFeedTarget = useMemo(() => {
+    const setting = { ml: milkTargets.targetFeedMl, feeds: feedsPerDay };
+    if (!todayPlan || todayPlan.slots.length === 0 || targetMl === null || targetMl <= 0) return setting;
+    const times = [
+      ...(milkBucket.feedEntries ?? []).map((e) => e.time),
+      ...(milkBucket.breastfeedEntries ?? []).map((e) => e.time),
+    ];
+    const logged = countLoggedFeeds(activeMilkDate, withoutTreatTimes(activeMilkDate, times, resolvedNextFeed?.treatStartMs));
+    const feeds = logged + todayPlan.slots.length;
+    return feeds > 0 ? { ml: Math.round(targetMl / feeds), feeds } : setting;
+  }, [todayPlan, targetMl, milkTargets.targetFeedMl, feedsPerDay, milkBucket.feedEntries, milkBucket.breastfeedEntries, activeMilkDate, resolvedNextFeed]);
 
   const projectedBarPlan = useMemo((): ProjectedBarPlan => {
     if (!todayPlan) return { projectedEndMl: totalMl, boundariesMl: [], projectedFeedCount: 0, segments: [] };
@@ -3988,19 +4004,19 @@ const MilkDayPanel = React.memo(function MilkDayPanel({
 
         {/* Per-feed target = daily target ÷ feeds a day, so the feeds add up to the target (owner,
             Dec 20 2026). The usual feed (baby's own median) is a separate number, in How it works. */}
-        {milkTargets.targetFeedMl !== null &&
+        {perFeedTarget.ml !== null &&
           milkTargets.perFeedMinMl !== null &&
           milkTargets.perFeedMaxMl !== null && (
             <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-2 tabular-nums">
               Per-feed target:{' '}
               <strong className="font-mono text-stone-800 dark:text-stone-200">
-                {milkTargets.targetFeedMl} mL
+                {perFeedTarget.ml} mL
               </strong>{' '}
               <span className="text-stone-400">
                 ({milkTargets.perFeedMinMl}–{milkTargets.perFeedMaxMl} mL)
               </span>
               <span className="text-stone-400">
-                {' '}· for {feedsPerDay} feed{feedsPerDay === 1 ? '' : 's'}
+                {' '}· for {perFeedTarget.feeds} feed{perFeedTarget.feeds === 1 ? '' : 's'}
               </span>
             </div>
           )}

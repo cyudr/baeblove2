@@ -124,7 +124,7 @@ export const FeedFormulaExplainer: React.FC<{
         <Row label="Daily range" value={insights.targetMinMl !== null && insights.targetMaxMl !== null ? `${insights.targetMinMl}–${insights.targetMaxMl} mL` : '—'} />
         <Row label="Daily target" value={mlText(insights.estimatedTargetMl)} />
         <Row label="Feeds a day (your setting, always used as set)" value={insights.feedsPerDay} />
-        <Row label="Per-feed target (daily target ÷ feeds a day)" value={mlText(insights.targetFeedMl)} />
+        <Row label="Per-feed target (daily target ÷ feeds a day; today ÷ the day's feeds)" value={mlText(insights.targetFeedMl)} />
         <Row
           label="Per feed range (daily range ÷ feeds a day)"
           value={
@@ -356,10 +356,12 @@ export const FeedFormulaExplainer: React.FC<{
       <Section title="5. Planned feeds today (the bar)">
         <p>
           The faded slices after today's logged feeds are the plan for the rest of the day. The first one is
-          always the next feed above, at its time and amount, so the bar and the Next feed card match. The
-          day plans up to your feeds a day ({N}) in all: the feeds already logged count, and the rest follow
-          the next feed at the blended gap (g). Feeds are never squeezed closer to fit before midnight; any
-          that don't fit move to tomorrow, so a late start to the day shows fewer feeds today.
+          always the next feed above, at its time and amount, so the bar and the Next feed card match. Once
+          the day's first feed is logged, the rest follow the next feed at the blended gap (g, which leans on
+          24 hours ÷ feeds a day), as many as fit before midnight. The day may end up with more or fewer feeds
+          than your feeds a day ({N}): more feeds share the milk in smaller amounts. Feeds are never squeezed
+          closer than g; one that doesn't fit moves to tomorrow. Today's per-feed target on the card follows
+          too: daily target ÷ (feeds logged + feeds planned).
         </p>
         <ul className="list-disc pl-4 space-y-0.5">
           <li>
@@ -379,7 +381,7 @@ export const FeedFormulaExplainer: React.FC<{
         <Eq
           lines={[
             <>R = T − logged today − your planned feeds − A</>,
-            <>k = N − feeds logged today − 1, fewer if they don't fit before midnight at gap g or R ÷ k &lt; {f.milkPlanEdits.minShareRatio} U</>,
+            <>k = feeds that fit before midnight at gap g after the next feed, fewer if R ÷ k &lt; {f.milkPlanEdits.minShareRatio} U</>,
             <>Each other feed = min(R ÷ k, Max ÷ N)</>,
           ]}
         />
