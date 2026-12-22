@@ -707,6 +707,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     handleSaveRoutine,
     openFeedSheet,
     openLogSheet,
+    finishRunningFeed,
     openRunningFeedSheet,
     requestEditRoutine,
     resetRoutineForm,
@@ -903,6 +904,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             ebmMl={ebmMl}
             feedTimer={feedTimer}
             feedingNow={feedingNow}
+            finishRunningFeed={finishRunningFeed}
             formulaMl={formulaMl}
             handleAddNextFeedAlarm={handleAddNextFeedAlarm}
             lastDiaperSummary={lastDiaperSummary}
