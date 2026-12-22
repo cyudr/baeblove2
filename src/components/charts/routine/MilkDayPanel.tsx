@@ -547,11 +547,17 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
   const plannedForecast = useMemo(() => {
     if (!milkForecast || !isForecastDay) return { forecast: milkForecast, feeds: forecastPlan.feeds };
     const recOnDay = resolvedNextFeed?.recommendedDate === activeMilkDate;
-    if (!recOnDay && (!planEdits || planEdits.length === 0)) return { forecast: milkForecast, feeds: forecastPlan.feeds };
+    if (!recOnDay && forecastPlan.feeds.length === 0 && (!planEdits || planEdits.length === 0)) return { forecast: milkForecast, feeds: forecastPlan.feeds };
     const planned = planNextDayFeeds(forecastPlan.feeds, resolvedNextFeed, planEdits ?? [], activeMilkDate, milkForecast.totalMl, {
       maxPerFeedMl: routineInsights.perFeedMaxMl,
       roundTo: 5,
       feedsPerDay: milkForecast.feedCount,
+      // More feeds than feeds a day when hours are left or the day is short of the target (owner, Dec 22 2026).
+      extra: {
+        targetMl: routineInsights.estimatedTargetMl,
+        usualFeedMl: routineInsights.recommendedFeedMl,
+        minFeedMl: routineInsights.minFeedSettingMl,
+      },
     });
     const feeds = planned.map((p) => ({ time: formatLocalHHMM(new Date(p.atMs)), volumeMl: p.volumeMl, edited: p.edited, feedNumber: p.feedNumber }));
     const totalMl = Math.round(feeds.reduce((sum, f) => sum + f.volumeMl, 0));
@@ -561,7 +567,11 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
       forecast: { ...milkForecast, totalMl, ebmMl, formulaMl: Math.max(0, totalMl - ebmMl), feedCount: feeds.length },
       feeds,
     };
-  }, [milkForecast, planEdits, isForecastDay, forecastPlan.feeds, activeMilkDate, routineInsights.perFeedMaxMl, resolvedNextFeed]);
+  }, [milkForecast, planEdits, isForecastDay, forecastPlan.feeds, activeMilkDate, routineInsights.perFeedMaxMl, routineInsights.estimatedTargetMl, routineInsights.recommendedFeedMl, routineInsights.minFeedSettingMl, resolvedNextFeed]);
+  // Tomorrow's per-feed target follows its planned feeds, like today's.
+  const forecastFeedCount = plannedForecast.feeds.length;
+  const forecastPerFeedTargetMl =
+    forecastFeedCount > 0 && targetMl !== null && targetMl > 0 ? Math.round(targetMl / forecastFeedCount) : milkTargets.targetFeedMl;
 
   if (part === 'bar' && isForecastDay) {
     return (
@@ -606,10 +616,10 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
             targetMl={milkTargets.estimatedTargetMl}
             targetMinMl={milkTargets.targetMinMl}
             targetMaxMl={milkTargets.targetMaxMl}
-            perFeedTargetMl={milkTargets.targetFeedMl}
+            perFeedTargetMl={forecastPerFeedTargetMl}
             perFeedMinMl={milkTargets.perFeedMinMl}
             perFeedMaxMl={milkTargets.perFeedMaxMl}
-            feedsPerDay={feedsPerDay}
+            feedsPerDay={forecastFeedCount || feedsPerDay}
           />
         ) : (<>
         {/* The total on its own row, then Recommended, then the EBM / formula row (owner, Dec 21 2026). */}

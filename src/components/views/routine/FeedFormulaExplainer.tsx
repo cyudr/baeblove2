@@ -385,10 +385,12 @@ export const FeedFormulaExplainer: React.FC<{
             min feed size when you set one.
           </li>
           <li>
-            Before the day's first feed is logged, the day plans exactly your feeds a day ({N}), from the next
+            Before the day's first feed is logged, the day starts from your feeds a day ({N}), from the next
             feed on, {pct(f.milkForecast.newDayCadenceWeight)} at 24 hours ÷ feeds a day apart and{' '}
             {pct(1 - f.milkForecast.newDayCadenceWeight)} at your baby's own gap (closer if they would not fit
-            before midnight). Once the first feed is logged, it adjusts as above.
+            before midnight). That is a starting point, not a limit: more feeds are added while there are hours
+            left before midnight, or while the feeds would be above the per-feed maximum, as long as none drops
+            below the smallest planned feed. Once the first feed is logged, it adjusts as above.
           </li>
           <li>
             The shared feeds are rounded to {f.milkPlanEdits.shareStepMl} mL and the last one takes what is left,
@@ -412,7 +414,8 @@ export const FeedFormulaExplainer: React.FC<{
         <p>
           Tomorrow uses the same amount calculation for a fresh day: the usual feed, the target shared over your
           feeds a day, the last 24 hours, and where today is heading. That amount × feeds a day is the total,
-          never above {f.maxDailyMilkMl} mL. Tomorrow always plans your feeds a day ({N}). Times lean{' '}
+          never above {f.maxDailyMilkMl} mL. Tomorrow starts from your feeds a day ({N}). When there are hours left before midnight, or the total is
+          at least one small feed short of the target, more feeds are added, up to the target. Times lean{' '}
           {pct(f.milkForecast.newDayCadenceWeight)} toward an even 24 hours ÷ feeds a day spacing, and the rest
           follows when your baby usually fed on recent days. When the next feed falls after midnight, it is
           tomorrow's first feed, and the rest follow it at that same blended gap.
@@ -420,7 +423,7 @@ export const FeedFormulaExplainer: React.FC<{
         <Eq
           lines={[
             <>F = A with P{sub('day')} = T ÷ N, Y = (today's projected total − T), no last feed</>,
-            <>Tomorrow = N × min(F, ⌊C ÷ N ÷ 5⌋ × 5)</>,
+            <>Tomorrow = N × min(F, ⌊C ÷ N ÷ 5⌋ × 5), plus the extra feeds, up to T</>,
           ]}
         />
       </Section>
