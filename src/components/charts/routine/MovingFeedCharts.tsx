@@ -83,7 +83,6 @@ export const MovingMilkChart: React.FC<
         { label: 'Milk feeds', value: String(feedStarts.filter(inWindow).length) },
       ]}
       targetFor={targetFor}
-      showFullness
     />
   );
 };

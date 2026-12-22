@@ -370,7 +370,7 @@ Daily care.
 - **Activity:** Sleep, Bath and Activity timers and logs. A timer keeps running if you close the
   app and shows on the other phones. **Finish later** keeps an unfinished log to complete later.
 - **Meals** (from the milk-and-meals stage), **Medicine** (doses, when the next one is allowed,
-  courses, including only-when-needed courses with a most-doses-in-24-hours limit, and **Past courses** with the doses given in each), **Rhythms** (day timeline and daily, weekly, monthly charts, Feed, Both shows milk and solid food as moving 24-hour totals with stool as coloured vertical lines and an estimated fullness line; tap a point and the
+  courses, including only-when-needed courses with a most-doses-in-24-hours limit, and **Past courses** with the doses given in each), **Rhythms** (day timeline and daily, weekly, monthly charts, Feed, Both shows milk and solid food as moving 24-hour totals with stool as coloured vertical lines; tap a point and the
   pencil to edit that record) and **Records** (everything in one list, filtered by kind and
   caregiver).
 

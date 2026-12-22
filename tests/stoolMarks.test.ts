@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { APP_CONFIG } from '../src/appConfig';
 import type { RoutineRecord } from '../src/types';
-import { stoolEmptiedShare, stoolLineWidth, stoolMarks } from '../src/utils/stoolMarks';
+import { stoolLineWidth, stoolMarks } from '../src/utils/stoolMarks';
 
 const row = (id: number, time: string, diaper: string | null, stool: string | null, load: string | null = 'x1') =>
   ({ id, created_at: '', date: '2026-12-18', time, diaper, stool, 'diaper load': load }) as RoutineRecord;
@@ -35,11 +35,5 @@ describe('stoolLineWidth', () => {
     expect(stoolLineWidth(2, 2, 8)).toBe(4);
     expect(stoolLineWidth(4, 2, 8)).toBe(8);
     expect(stoolLineWidth(9, 2, 8)).toBe(8);
-  });
-});
-
-describe('stoolEmptiedShare', () => {
-  it('takes off more for a bigger load, up to the limit', () => {
-    expect([1, 2, 4, 9].map(stoolEmptiedShare)).toEqual([0.2, 0.4, 0.8, 0.8]);
   });
 });
