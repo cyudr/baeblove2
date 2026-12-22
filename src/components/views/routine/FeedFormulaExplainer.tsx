@@ -422,7 +422,8 @@ export const FeedFormulaExplainer: React.FC<{
           at least one small feed short of the target, more feeds are added, up to the target. Times lean{' '}
           {pct(f.milkForecast.newDayCadenceWeight)} toward an even 24 hours ÷ feeds a day spacing, and the rest
           follows when your baby usually fed on recent days. When the next feed falls after midnight, it is
-          tomorrow's first feed, and the rest follow it at that same blended gap.
+          tomorrow's first feed, and the rest follow it at that same blended gap. The first feed also waits at
+          least that gap after today's last planned feed.
         </p>
         <Eq
           lines={[

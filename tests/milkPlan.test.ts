@@ -515,3 +515,31 @@ describe('one more feed after the next one to reach the target (owner screenshot
     expect(planTodayFeeds(late).slots).toHaveLength(1);
   });
 });
+
+describe("tomorrow keeps a gap from today's last planned feed (owner, Dec 22 2026)", () => {
+  const tm = '2026-12-23';
+  const t = (h: string) => planTimeMs(tm, h) as number;
+  const rec = { recommendedDate: '2026-12-22', subsequentIntervalMin: 230, recommendedMl: 165 } as unknown as NextFeedRecommendation;
+  const usual = ['00:30', '04:25', '08:55', '13:25', '17:20', '21:15'].map((time) => ({ time, volumeMl: 165 }));
+  const plan = (previousFeedMs: number | null, edits: Parameters<typeof planNextDayFeeds>[2] = []) =>
+    planNextDayFeeds(usual, rec, edits, tm, 990, { roundTo: 5, feedsPerDay: 6, maxPerFeedMl: 188, previousFeedMs });
+  const last = planTimeMs('2026-12-22', '23:33') as number;
+
+  it('the first feed waits a full gap, and all six still fit before midnight', () => {
+    const slots = plan(last);
+    // 0.7 × 240 + 0.3 × 230 = 235 min after 23:33.
+    expect(slots[0].atMs).toBe(t('03:28'));
+    expect(slots).toHaveLength(6);
+    expect(slots.reduce((sum, s) => sum + s.volumeMl, 0)).toBe(990);
+    expect(slots[5].atMs).toBeLessThan(t('23:59'));
+  });
+
+  it('usual times stay when the last feed is early enough', () => {
+    expect(plan(planTimeMs('2026-12-22', '20:30')).map((s) => s.atMs)).toEqual(usual.map((u) => t(u.time)));
+    expect(plan(null)[0].atMs).toBe(t('00:30'));
+  });
+
+  it('a change by hand still wins', () => {
+    expect(plan(last, [{ time: '01:00', ml: 120, seq: 1 }])[0]).toMatchObject({ atMs: t('01:00'), volumeMl: 120, edited: true });
+  });
+});
