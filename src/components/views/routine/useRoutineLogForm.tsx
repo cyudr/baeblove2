@@ -704,6 +704,11 @@ export function useRoutineLogForm({
     setRoutineError(null);
     setLogSheetMode(timedSheetModeRef.current);
   };
+  /** Finish on the header card: the clock stops and the feed's form opens to check the amount and save. */
+  const finishRunningFeed = () => {
+    feedTimer.pause();
+    openRunningFeedSheet();
+  };
 
   // Quick log from any tab: Feed, Diaper or Meal opens this tab's log sheet.
   useQuickLogIntent(['feed', 'diaper', 'meal'], (kind) => {
@@ -747,6 +752,7 @@ export function useRoutineLogForm({
     editingFeedDoses,
     feedCourses,
     feedableStash,
+    finishRunningFeed,
     handleRetrieveLastRoutine,
     handleSaveRoutine,
     openFeedSheet,

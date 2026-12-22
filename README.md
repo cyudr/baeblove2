@@ -362,7 +362,8 @@ Daily care.
   **Log an activity**.
 - **Next feed:** suggested amount and time, learnt from the baby's own rhythm, weight and recent
   diapers. Tap it to change its time or amount, or skip it (the same pop-up as the next feed on
-  the Milk intake bar).
+  the Milk intake bar). While a feed is timed the card shows its clock with **Pause** and
+  **Finish**, which stops the clock and opens the feed to check the amount and save.
 - **Milk intake:** today's total against the target range (weight × mL per kg per day), a
   sideways-scrolling timeline of past days and tomorrow's plan. Tap a feed to edit it; tap a
   planned feed to change or skip it. The formula behind the numbers is in the **How it works**
