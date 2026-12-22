@@ -1284,7 +1284,7 @@ export const APP_CONFIG = {
        * off the milk drunk before it, at most `emptiedMax`. Assumed values, not medical ones.
        */
       fullness: { emptiedPerLoad: 0.2, emptiedMax: 0.8 },
-      stoolLine: { minPx: 2, maxPx: 8, fullDayPx: 44, /** Hidden when days are narrower than this. */ minDayPx: 8 },
+      stoolLine: { minPx: 1, maxPx: 3, fullDayPx: 24, /** Hidden when days are narrower than this. */ minDayPx: 8 },
     },
     milkIntakeStrip: {
       /** Days drawn on each side of the day in view; the rest are empty placeholders until scrolled near. */

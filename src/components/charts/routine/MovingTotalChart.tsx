@@ -506,7 +506,7 @@ export const MovingTotalChart: React.FC<{
                       height={plotH}
                       fill={mark.colour}
                       stroke={stoolEdge(mark)}
-                      strokeWidth={mark.warning ? 1 : 0.5 * stoolScale}
+                      strokeWidth={(mark.warning ? 0.6 : 0.25) * stoolScale}
                     />
                   ))}
                   <clipPath id={clipId}>
