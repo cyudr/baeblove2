@@ -74,17 +74,7 @@ export function buildMovingTotal(amounts: TimedAmount[], windowMs: number, nowMs
     .sort((a, b) => a - b)
     .map((m) => ({ at: m, total: at(m).total }));
 
-  const mean = stepMean(steps);
-  return {
-    startMs: items.length > 0 ? items[0].ts + windowMs : null,
-    steps,
-    at,
-    mean: (from, to) => (to > from ? mean(from, to) : at(to).total),
-  };
-}
-
-/** Averages of a value that only changes at its steps (from the running area under them). */
-function stepMean(steps: MovingTotal['steps']): (from: number, to: number) => number {
+  // Area under the steps up to each step, for averages.
   const area = [0];
   for (let i = 1; i < steps.length; i++) {
     area.push(area[i - 1] + steps[i - 1].total * (steps[i].at - steps[i - 1].at));
@@ -93,70 +83,25 @@ function stepMean(steps: MovingTotal['steps']): (from: number, to: number) => nu
     const i = countUpTo(steps, (s) => s.at, t) - 1;
     return i < 0 ? 0 : area[i] + steps[i].total * (t - steps[i].at);
   };
-  return (from, to) => roundMl((areaTo(to) - areaTo(from)) / (to - from));
-}
 
-/** A stool that empties part of what was taken in before it (0 to 1). */
-export interface Emptying {
-  ts: number;
-  share: number;
-}
-
-/**
- * Estimated fullness (owner, Dec 22 2026): the intake of the last 24 hours that has not been passed
- * yet. Every stool takes its share off all intake before it, so the value equals the moving total
- * after a whole window without stool and drops at each stool, more for a bigger load. A guess from
- * the logs, in the unit of the intake; it is not a measurement.
- */
-export function buildFullness(
-  amounts: TimedAmount[],
-  emptyings: Emptying[],
-  windowMs: number,
-  nowMs: number
-): Pick<MovingTotal, 'mean'> & { at: (t: number) => number } {
-  const items = amounts
-    .filter((a) => a.ts <= nowMs)
-    .map((a) => ({ ts: a.ts, total: a.parts.reduce((sum, part) => sum + part, 0) }))
-    .sort((a, b) => a.ts - b.ts);
-  const stools = emptyings.filter((e) => e.ts <= nowMs).sort((a, b) => a.ts - b.ts);
-  const at = (t: number) => {
-    // Newest first, so the stools after each feed build up along the way.
-    let left = 1;
-    let stool = countUpTo(stools, (s) => s.ts, t) - 1;
-    let sum = 0;
-    for (let i = countUpTo(items, (f) => f.ts, t) - 1; i >= 0 && items[i].ts > t - windowMs; i--) {
-      while (stool >= 0 && stools[stool].ts >= items[i].ts) left *= 1 - stools[stool--].share;
-      sum += items[i].total * left;
-    }
-    return roundMl(sum);
+  return {
+    startMs: items.length > 0 ? items[0].ts + windowMs : null,
+    steps,
+    at,
+    mean: (from, to) => (to > from ? roundMl((areaTo(to) - areaTo(from)) / (to - from)) : at(to).total),
   };
-  const moments = new Set<number>(stools.map((s) => s.ts));
-  for (const f of items) {
-    moments.add(f.ts);
-    if (f.ts + windowMs <= nowMs) moments.add(f.ts + windowMs);
-  }
-  const steps = Array.from(moments)
-    .sort((a, b) => a - b)
-    .map((m) => ({ at: m, total: at(m) }));
-  const mean = stepMean(steps);
-  return { at, mean: (from, to) => (to > from ? mean(from, to) : at(to)) };
 }
 
 /**
  * Axis labels that fit these values closely: at most five round numbers, evenly spaced, at least
- * `minStep` apart. Never below zero; one value alone gets a step above and below it. With
- * `intervals` the axis has exactly that many steps, to share the grid lines of another axis.
+ * `minStep` apart. Never below zero; one value alone gets a step above and below it.
  */
-export function fitAxis(values: number[], minStep: number, intervals?: number): number[] {
+export function fitAxis(values: number[], minStep: number): number[] {
   const lowest = values.length > 0 ? Math.min(...values) : 0;
   const highest = values.length > 0 ? Math.max(...values) : minStep * 4;
   for (let scale = 1; ; scale *= 10) {
     for (const step of [minStep * scale, minStep * scale * 2, minStep * scale * 4, minStep * scale * 6]) {
       let from = Math.floor(lowest / step) * step;
-      if (intervals !== undefined) {
-        if (from + intervals * step < highest) continue;
-        return Array.from({ length: intervals + 1 }, (_, i) => from + i * step);
-      }
       let to = Math.ceil(highest / step) * step;
       if (from === to) {
         from = Math.max(0, from - step);
