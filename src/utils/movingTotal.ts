@@ -92,6 +92,27 @@ export function buildMovingTotal(amounts: TimedAmount[], windowMs: number, nowMs
   };
 }
 
+/**
+ * Axis labels that fit these values closely: at most five round numbers, evenly spaced, at least
+ * `minStep` apart. Never below zero; one value alone gets a step above and below it.
+ */
+export function fitAxis(values: number[], minStep: number): number[] {
+  const lowest = values.length > 0 ? Math.min(...values) : 0;
+  const highest = values.length > 0 ? Math.max(...values) : minStep * 4;
+  for (let scale = 1; ; scale *= 10) {
+    for (const step of [minStep * scale, minStep * scale * 2, minStep * scale * 4]) {
+      let from = Math.floor(lowest / step) * step;
+      let to = Math.ceil(highest / step) * step;
+      if (from === to) {
+        from = Math.max(0, from - step);
+        to += step;
+      }
+      const count = Math.round((to - from) / step);
+      if (count <= 4) return Array.from({ length: count + 1 }, (_, i) => from + i * step);
+    }
+  }
+}
+
 /** How many items of a list sorted by `key` are at or before `t`. */
 function countUpTo<T>(list: T[], key: (item: T) => number, t: number): number {
   let lo = 0;
