@@ -8,7 +8,11 @@ import {
   pickPreviousSong,
   repeatsCurrentSong,
 } from '../src/lib/songLabels';
-import { sanitizeSongPlayerSettings } from '../src/context/appContextHelpers';
+import {
+  mergeSharedSongPlayerSettings,
+  sanitizeSongPlayerSettings,
+  songPlayerSettingsToStore,
+} from '../src/context/appContextHelpers';
 import type { SongRecord } from '../src/types';
 
 const song = (id: number, ...labels: string[]): SongRecord => ({
@@ -78,5 +82,47 @@ describe('song player settings', () => {
     expect(sanitizeSongPlayerSettings({ playbackRate: 1.1 }).playbackRate).toBe(1.1);
     expect(sanitizeSongPlayerSettings({ playbackRate: 9 }).playbackRate).toBe(2);
     expect(sanitizeSongPlayerSettings(null).playbackRate).toBe(1);
+  });
+});
+
+describe('song player settings shared between devices', () => {
+  const mine = sanitizeSongPlayerSettings({
+    loopMode: 'label',
+    loopLabels: ['Bedtime'],
+    loopLabelMatch: 'any',
+    selectedSongId: 4,
+    sleepTimerMin: 30,
+    volume: 40,
+    playbackRate: 1,
+  });
+
+  it('saves everything before the first play', () => {
+    const next = { ...mine, loopMode: 'all' as const };
+    expect(songPlayerSettingsToStore(mine, next, null, false)).toEqual(next);
+  });
+
+  it('after play starts, saves only speed and mute and leaves the stored song and loop alone', () => {
+    const stored = sanitizeSongPlayerSettings({ loopMode: 'one', selectedSongId: 2 });
+    const otherSong = { ...mine, selectedSongId: 5, loopMode: 'all' as const };
+    expect(songPlayerSettingsToStore(mine, otherSong, stored, true)).toBeNull();
+    expect(
+      songPlayerSettingsToStore(otherSong, { ...otherSong, playbackRate: 0.75 }, stored, true)
+    ).toEqual({ ...stored, playbackRate: 0.75 });
+  });
+
+  it('keeps this device\'s song, loop, volume and sleep timer when another device saves', () => {
+    const fullRowFromOlderVersion = sanitizeSongPlayerSettings({
+      loopMode: 'all',
+      selectedSongId: 9,
+      volume: 90,
+      playbackRate: 1.5,
+      muted: true,
+    });
+    expect(mergeSharedSongPlayerSettings(mine, fullRowFromOlderVersion)).toEqual({
+      ...mine,
+      playbackRate: 1.5,
+      muted: true,
+    });
+    expect(mergeSharedSongPlayerSettings(mine, {})).toEqual(mine);
   });
 });

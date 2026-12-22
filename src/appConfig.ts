@@ -1504,7 +1504,7 @@ export const APP_CONFIG = {
     loopRestartLeadSec: 1.2,
     /** A YouTube PAUSED report this close to the end (seconds) counts as the song finishing. */
     endOfTrackPauseSec: 2,
-    /** Default playback settings (cached in browser & synced in entries). Loop One loops the selected song. */
+    /** Default playback settings (loaded from entries when the app opens; after play starts, only speed and mute stay synced). Loop One loops the selected song. */
     defaultPlayerSettings: {
       loopMode: 'one',
       playbackRate: 1,

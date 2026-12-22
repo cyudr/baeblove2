@@ -237,6 +237,37 @@ export function sanitizeSongPlayerSettings(
   };
 }
 
+/**
+ * Takes only speed and mute from a database copy. The song, loop, labels, shuffle, volume and sleep
+ * timer load from the database once, when the app opens; after that no other device changes them.
+ */
+export function mergeSharedSongPlayerSettings(
+  current: SongPlayerSettings,
+  remote: Partial<SongPlayerSettings>
+): SongPlayerSettings {
+  return sanitizeSongPlayerSettings({
+    ...current,
+    playbackRate: remote.playbackRate ?? current.playbackRate,
+    muted: remote.muted ?? current.muted,
+  });
+}
+
+/**
+ * What to save after a song player change, or null when nothing needs saving. Once a song has
+ * played on this device (`detached`), only speed and mute are saved: the stored song and loop stay
+ * as they were, ready for the next time an app opens.
+ */
+export function songPlayerSettingsToStore(
+  prev: SongPlayerSettings,
+  next: SongPlayerSettings,
+  stored: SongPlayerSettings | null,
+  detached: boolean
+): SongPlayerSettings | null {
+  if (!detached) return next;
+  if (next.playbackRate === prev.playbackRate && next.muted === prev.muted) return null;
+  return mergeSharedSongPlayerSettings(stored ?? next, next);
+}
+
 export function nursingRecordToSession(
   record: NursingRecord,
   fallbackProfileId: string

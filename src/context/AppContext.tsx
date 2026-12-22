@@ -58,6 +58,7 @@ import {
   sanitizeAutoRefreshSettings,
   sanitizeSongPlayerSettings,
   sanitizeZoomSettings,
+  songPlayerSettingsToStore,
   writeCachedPreferencesToBrowser,
 } from './appContextHelpers';
 import { type AppContextType } from './appContextTypes';
@@ -139,6 +140,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     sanitizeSongPlayerSettings(initialBrowserPrefsRef.current?.cache?.songPlayer)
   );
   const songSettingsChangedRef = useRef<boolean>(false);
+  /** The song player settings as last seen in the database. */
+  const storedSongSettingsRef = useRef<SongPlayerSettings | null>(null);
+  /** True once a song has played since the app opened: the song and loop then stay on this device. */
+  const songDetachedRef = useRef<boolean>(false);
   const [localAlarmPreferences, setLocalAlarmPreferences] = useState<AlarmPreferences>(() =>
     sanitizeAlarmPreferences(initialBrowserPrefsRef.current?.cache?.alarmPreferences)
   );
@@ -336,11 +341,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void upsertEntry(toSettingRow('units', defaultUnits));
   }, [songPlayerSettings, localAlarmPreferences]);
 
+  // From the first play until the app is opened again, the song and loop belong to this device.
+  useEffect(() => {
+    if (isSongPlaying) songDetachedRef.current = true;
+  }, [isSongPlaying]);
+
+  const storeSongPlayerSettings = useCallback(
+    (prev: SongPlayerSettings, next: SongPlayerSettings) => {
+      const toStore = songPlayerSettingsToStore(
+        prev,
+        next,
+        storedSongSettingsRef.current,
+        songDetachedRef.current
+      );
+      if (!toStore) return;
+      storedSongSettingsRef.current = toStore;
+      void upsertEntry(toSettingRow('song_player_settings', toStore));
+    },
+    []
+  );
+
   const updateSongPlayerSettings = useCallback((updates: Partial<SongPlayerSettings>) => {
     songSettingsChangedRef.current = true;
     setSongPlayerSettingsState((prev) => {
       const next = sanitizeSongPlayerSettings({ ...prev, ...updates });
-      void upsertEntry(toSettingRow('song_player_settings', next));
+      storeSongPlayerSettings(prev, next);
       return next;
     });
   }, []);
@@ -352,7 +377,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...APP_CONFIG.songs.defaultPlayerSettings,
         selectedSongId: prev.selectedSongId,
       });
-      void upsertEntry(toSettingRow('song_player_settings', next));
+      storeSongPlayerSettings(prev, next);
       return next;
     });
     setSleepTimerEndsAtMs(null);
@@ -520,6 +545,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setProfiles,
     setRoutineRecords,
     songSettingsChangedRef,
+    songDetachedRef,
+    storedSongSettingsRef,
     setSongPlayerSettingsState,
     setSongRecords,
     setUnitSystemState,

@@ -54,6 +54,7 @@ import {
 import {
   mergeMilkFreshnessConfig,
   normalizeCaregiverList,
+  mergeSharedSongPlayerSettings,
   sanitizeSongPlayerSettings,
   upsertById,
   upsertMilestone,
@@ -95,6 +96,8 @@ export interface UseEntriesSyncInput {
   setRoutineRecords: React.Dispatch<React.SetStateAction<RoutineRecord[]>>;
   /** True once the song settings were changed on this device since the app opened. */
   songSettingsChangedRef: React.RefObject<boolean>;
+  songDetachedRef: React.RefObject<boolean>;
+  storedSongSettingsRef: React.RefObject<SongPlayerSettings | null>;
   setSongPlayerSettingsState: React.Dispatch<React.SetStateAction<SongPlayerSettings>>;
   setSongRecords: React.Dispatch<React.SetStateAction<SongRecord[]>>;
   setUnitSystemState: React.Dispatch<React.SetStateAction<UnitSystem>>;
@@ -131,6 +134,8 @@ export function useEntriesSync({
   setProfiles,
   setRoutineRecords,
   songSettingsChangedRef,
+  songDetachedRef,
+  storedSongSettingsRef,
   setSongPlayerSettingsState,
   setSongRecords,
   setUnitSystemState,
@@ -234,9 +239,10 @@ export function useEntriesSync({
           setting.value &&
           typeof setting.value === 'object'
         ) {
-          setSongPlayerSettingsState(
-            sanitizeSongPlayerSettings(setting.value as Partial<SongPlayerSettings>)
-          );
+          // Another device saved: only speed and mute are taken over, never its song or loop.
+          const remote = sanitizeSongPlayerSettings(setting.value as Partial<SongPlayerSettings>);
+          storedSongSettingsRef.current = remote;
+          setSongPlayerSettingsState((prev) => mergeSharedSongPlayerSettings(prev, remote));
         } else if (
           setting.key === 'alarm_preferences' &&
           setting.value &&
@@ -395,12 +401,18 @@ export function useEntriesSync({
                 setting.value &&
                 typeof setting.value === 'object'
               ) {
-                // The database copy wins over this device's cache, so every phone shows the same
-                // loop, labels and speed. Only a change made while this loaded is kept.
+                // The song and loop start from the database copy, once, when the app opens. A song
+                // already playing or a change made while this loaded is kept.
+                const remote = sanitizeSongPlayerSettings(
+                  setting.value as Partial<SongPlayerSettings>
+                );
                 if (!songSettingsChangedRef.current) {
-                  setSongPlayerSettingsState(
-                    sanitizeSongPlayerSettings(setting.value as Partial<SongPlayerSettings>)
+                  storedSongSettingsRef.current = remote;
+                  setSongPlayerSettingsState((prev) =>
+                    songDetachedRef.current ? mergeSharedSongPlayerSettings(prev, remote) : remote
                   );
+                } else if (!storedSongSettingsRef.current) {
+                  storedSongSettingsRef.current = remote;
                 }
               } else if (
                 setting.key === 'alarm_preferences' &&
