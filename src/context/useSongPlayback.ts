@@ -5,6 +5,7 @@ import {
   MilkStashItem,
   MedicineCourse,
 } from '../types';
+import { pickNextSong, pickPreviousSong } from '../lib/songLabels';
 
 export interface UseSongPlaybackInput {
   activeSongs: SongRecord[];
@@ -147,30 +148,12 @@ export function useSongPlayback({
         setIsSongPlaying(false);
         return;
       }
-      const currentIdx = currentSong ? activeSongs.findIndex((s) => s.id === currentSong.id) : -1;
-      let nextIdx: number;
-
-      if (songPlayerSettings.shuffle && activeSongs.length > 1) {
-        let candidate = currentIdx;
-        while (candidate === currentIdx) {
-          candidate = Math.floor(Math.random() * activeSongs.length);
-        }
-        nextIdx = candidate;
-      } else {
-        const candidate = currentIdx + 1;
-        if (candidate >= activeSongs.length) {
-          if (fromAutoEnd && songPlayerSettings.loopMode !== 'all') {
-            isSongPlayingRef.current = false;
-            setIsSongPlaying(false);
-            return;
-          }
-          nextIdx = 0;
-        } else {
-          nextIdx = candidate;
-        }
+      const target = pickNextSong(activeSongs, songPlayerSettings, currentSong?.id ?? null, fromAutoEnd);
+      if (!target) {
+        isSongPlayingRef.current = false;
+        setIsSongPlaying(false);
+        return;
       }
-
-      const target = activeSongs[nextIdx];
       if (target) {
         const targetVol =
           target.volume !== null && target.volume !== undefined && Number.isFinite(target.volume)
@@ -192,15 +175,15 @@ export function useSongPlayback({
       currentSong,
       songPlayerSettings.shuffle,
       songPlayerSettings.loopMode,
+      songPlayerSettings.loopLabels,
+      songPlayerSettings.loopLabelMatch,
       updateSongPlayerSettings,
     ]
   );
 
   const playPreviousSong = useCallback(() => {
     if (activeSongs.length === 0) return;
-    const currentIdx = currentSong ? activeSongs.findIndex((s) => s.id === currentSong.id) : 0;
-    const prevIdx = currentIdx <= 0 ? activeSongs.length - 1 : currentIdx - 1;
-    const target = activeSongs[prevIdx];
+    const target = pickPreviousSong(activeSongs, songPlayerSettings, currentSong?.id ?? null);
     if (target) {
       const targetVol =
         target.volume !== null && target.volume !== undefined && Number.isFinite(target.volume)
@@ -216,7 +199,14 @@ export function useSongPlayback({
       setSongPlayRequestTick((t) => t + 1);
       songPlaybackControllerRef.current?.play(target.songURL ?? null, true, targetVol ?? null);
     }
-  }, [activeSongs, currentSong, updateSongPlayerSettings]);
+  }, [
+    activeSongs,
+    currentSong,
+    songPlayerSettings.loopMode,
+    songPlayerSettings.loopLabels,
+    songPlayerSettings.loopLabelMatch,
+    updateSongPlayerSettings,
+  ]);
 
   const activeMilkStashItems = milkStashItems
     .filter((item) => item.profileId === resolvedProfileId)

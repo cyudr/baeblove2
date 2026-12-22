@@ -402,7 +402,9 @@ wishes, with photos.
 - **Reports & backup:** growth standard and chart settings, reports, full backup and restore,
   automatic backups.
 - **Reminders:** feed, pump and medicine reminders with sounds, repeat, quiet hours and push.
-- **Lullabies:** up to 10 songs (YouTube, Spotify, SoundCloud, audio links) with loop and sleep timer.
+- **Lullabies:** up to 30 songs (YouTube, Spotify, SoundCloud, audio links), each with up to 5
+  labels such as Bedtime or Piano. Loop one song, all songs, or only the songs that have all (or
+  any) of the labels you pick. Sleep timer, speed from 0.5x to 2x, shuffle and volume per song.
 - **Display & units:** metric or imperial, light, dark or automatic theme, text and chart size.
 - **Privacy & lock:** lock the app on this device, sign out.
 

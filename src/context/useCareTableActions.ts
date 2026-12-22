@@ -1,3 +1,4 @@
+import { normalizeSongLabels } from '../lib/songLabels';
 import React from 'react';
 import {
   ChildProfile,
@@ -9,6 +10,7 @@ import {
   NewNoteRecordInput,
   SongRecord,
   NewSongRecordInput,
+  SongSaveResult,
   SongPlayerSettings,
   AlarmPreferences,
   AlarmRecord,
@@ -356,7 +358,7 @@ export function useCareTableActions({
 
   const addSongRecord = async (
     input: NewSongRecordInput
-  ): Promise<{ record: SongRecord | null; error?: string }> => {
+  ): Promise<SongSaveResult> => {
     if (activeSongs.length >= APP_CONFIG.songs.maxSongs) {
       return {
         record: null,
@@ -416,7 +418,7 @@ export function useCareTableActions({
   const editSongRecord = async (
     id: number,
     updates: NewSongRecordInput
-  ): Promise<{ record: SongRecord | null; error?: string }> => {
+  ): Promise<SongSaveResult> => {
     const resolvedUpdates: NewSongRecordInput = { ...updates };
     if ('songName' in updates) {
       const cleanName = (updates.songName ?? '').trim();
@@ -456,6 +458,10 @@ export function useCareTableActions({
                   'remark' in resolvedUpdates ? (resolvedUpdates.remark ?? null) : s.remark,
                 volume:
                   'volume' in resolvedUpdates ? (resolvedUpdates.volume ?? null) : s.volume,
+                labels:
+                  'labels' in resolvedUpdates && !result.warning
+                    ? normalizeSongLabels(resolvedUpdates.labels)
+                    : s.labels,
               }
             : s
         )

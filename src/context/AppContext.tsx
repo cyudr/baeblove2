@@ -138,6 +138,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [songPlayerSettings, setSongPlayerSettingsState] = useState<SongPlayerSettings>(() =>
     sanitizeSongPlayerSettings(initialBrowserPrefsRef.current?.cache?.songPlayer)
   );
+  const songSettingsChangedRef = useRef<boolean>(false);
   const [localAlarmPreferences, setLocalAlarmPreferences] = useState<AlarmPreferences>(() =>
     sanitizeAlarmPreferences(initialBrowserPrefsRef.current?.cache?.alarmPreferences)
   );
@@ -336,6 +337,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [songPlayerSettings, localAlarmPreferences]);
 
   const updateSongPlayerSettings = useCallback((updates: Partial<SongPlayerSettings>) => {
+    songSettingsChangedRef.current = true;
     setSongPlayerSettingsState((prev) => {
       const next = sanitizeSongPlayerSettings({ ...prev, ...updates });
       void upsertEntry(toSettingRow('song_player_settings', next));
@@ -344,6 +346,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const resetSongPlayerSettings = useCallback(() => {
+    songSettingsChangedRef.current = true;
     setSongPlayerSettingsState((prev) => {
       const next = sanitizeSongPlayerSettings({
         ...APP_CONFIG.songs.defaultPlayerSettings,
@@ -516,6 +519,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setNursingRecords,
     setProfiles,
     setRoutineRecords,
+    songSettingsChangedRef,
     setSongPlayerSettingsState,
     setSongRecords,
     setUnitSystemState,

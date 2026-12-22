@@ -93,6 +93,8 @@ export interface UseEntriesSyncInput {
   setNursingRecords: React.Dispatch<React.SetStateAction<NursingRecord[]>>;
   setProfiles: React.Dispatch<React.SetStateAction<ChildProfile[]>>;
   setRoutineRecords: React.Dispatch<React.SetStateAction<RoutineRecord[]>>;
+  /** True once the song settings were changed on this device since the app opened. */
+  songSettingsChangedRef: React.RefObject<boolean>;
   setSongPlayerSettingsState: React.Dispatch<React.SetStateAction<SongPlayerSettings>>;
   setSongRecords: React.Dispatch<React.SetStateAction<SongRecord[]>>;
   setUnitSystemState: React.Dispatch<React.SetStateAction<UnitSystem>>;
@@ -128,6 +130,7 @@ export function useEntriesSync({
   setNursingRecords,
   setProfiles,
   setRoutineRecords,
+  songSettingsChangedRef,
   setSongPlayerSettingsState,
   setSongRecords,
   setUnitSystemState,
@@ -392,7 +395,9 @@ export function useEntriesSync({
                 setting.value &&
                 typeof setting.value === 'object'
               ) {
-                if (!initialBrowserPrefsRef.current?.cache?.songPlayer) {
+                // The database copy wins over this device's cache, so every phone shows the same
+                // loop, labels and speed. Only a change made while this loaded is kept.
+                if (!songSettingsChangedRef.current) {
                   setSongPlayerSettingsState(
                     sanitizeSongPlayerSettings(setting.value as Partial<SongPlayerSettings>)
                   );

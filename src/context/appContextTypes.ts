@@ -20,6 +20,7 @@ import {
   NursingRecord,
   SongRecord,
   NewSongRecordInput,
+  SongSaveResult,
   SongPlayerSettings,
   AlarmPreferences,
   AlarmRecord,
@@ -266,11 +267,11 @@ export interface AppContextType {
   ) => Promise<{ record: NoteRecord | null; error?: string }>;
   removeNoteRecord: (id: number) => Promise<{ error?: string }>;
 
-  addSongRecord: (input: NewSongRecordInput) => Promise<{ record: SongRecord | null; error?: string }>;
+  addSongRecord: (input: NewSongRecordInput) => Promise<SongSaveResult>;
   editSongRecord: (
     id: number,
     updates: NewSongRecordInput
-  ) => Promise<{ record: SongRecord | null; error?: string }>;
+  ) => Promise<SongSaveResult>;
   removeSongRecord: (id: number) => Promise<{ error?: string }>;
 
   addAlarmRecord: (input: NewAlarmRecordInput) => Promise<{ record: AlarmRecord | null; error?: string }>;

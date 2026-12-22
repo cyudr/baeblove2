@@ -101,6 +101,7 @@ Writes fall back to legacy column spellings `volumeMI`, `leftVolumeMI`, `rightVo
 | `"songName"` | `varchar` | Display name. |
 | `"songURL"` | `text` | YouTube / Spotify / SoundCloud / Vimeo / direct audio URL (older DBs: `json`; both read). |
 | `volume` | `smallint` | Per-song volume 0–100. |
+| `labels` | `jsonb` | Up to 5 short labels, e.g. `["Bedtime", "Piano"]` (Dec 2026, schema part 8). `null` = none; the app works without the column but cannot save labels. |
 | `name`, `remark` | | Who added it, note. |
 | `profile_id` | `bigint` | `null` = shared by all profiles. Legacy column `profileID` is still accepted. |
 
@@ -233,7 +234,7 @@ Stages tab writes (`completed_milestone`, `love_note`, `kick_session`) wait for 
 | `active_profile` | profile id | Profile switch / create | — |
 | `breastfeeding_schedule` | `intervalHours`, `dailySessionsTarget`, `dailyVolumeTargetMl`, `preferredMethod`, `firstSessionTime`, `powerPumpStepsMin[]` (older single custom mode minutes, pump/rest in turn; kept, shown as the first recipe until recipes are saved), `powerPumpRecipes[]{id (`custom1`–`custom3`), name, stepsMin[], kinds[] (`both`/`left`/`right`/`rest`)}` (up to 3 named recipes, Dec 2026), `powerPumpModeId` (built-in mode or recipe id), `powerPumpSoftChime`, `powerPumpCourse{startDate, days, reminderTime}`, `nightIntervalHours`, `nightStart`, `nightEnd`, `weaning{startDate, stepDays, fromSessions}` | Nursing → schedule | — |
 | `breastfeeding_freshness` | `calculationMode`, `rules{room, fridge, freezer, deep-freezer, thawedInFridge, thawedAtRoom → maxHours, warnHours}`, `roomIsWarm` | Nursing → freshness rules | — |
-| `song_player_settings` | `loopMode`, `playbackRate`, `volume`, `muted`, `shuffle`, `autoNext`, `sleepTimerMin`, `selectedSongId` | Song player controls | `localStorage` preferences |
+| `song_player_settings` | `loopMode`, `playbackRate`, `volume`, `muted`, `shuffle`, `autoNext`, `sleepTimerMin`, `selectedSongId`, `loopLabels[]`, `loopLabelMatch` (`all`/`any`, used when `loopMode` is `label`) | Song player controls | `localStorage` preferences (cache only: the database copy wins when the app opens) |
 | `alarm_preferences` | `AlarmPreferences` (same fields as `"appConfig"` `alarm_settings`) | Reminders → preferences | `"appConfig"` row **and** `localStorage` |
 | `theme` | `light` / `dark` | Only by the old backup restore (`importDataJSON` → `replaceAllEntries`), which no screen calls since the import review replaced it | **Never read back** (theme is device-only) |
 

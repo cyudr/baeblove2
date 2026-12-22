@@ -1,3 +1,4 @@
+import { cleanLabelList } from '../lib/songLabels';
 import {
   ChildProfile,
   BabyMeasurement,
@@ -194,13 +195,21 @@ export function sanitizeSongPlayerSettings(
   raw: Partial<SongPlayerSettings> | null | undefined
 ): SongPlayerSettings {
   const def = APP_CONFIG.songs.defaultPlayerSettings;
-  const allowedRates = APP_CONFIG.songs.playbackRates as readonly number[];
   const loopMode =
-    raw?.loopMode === 'off' || raw?.loopMode === 'one' || raw?.loopMode === 'all'
+    raw?.loopMode === 'off' ||
+    raw?.loopMode === 'one' ||
+    raw?.loopMode === 'all' ||
+    raw?.loopMode === 'label'
       ? raw.loopMode
       : def.loopMode;
   const rateNum = Number(raw?.playbackRate);
-  const playbackRate = allowedRates.includes(rateNum) ? rateNum : def.playbackRate;
+  const { min: minRate, max: maxRate, step: rateStep } = APP_CONFIG.songs.playbackRateRange;
+  const playbackRate =
+    Number.isFinite(rateNum) && rateNum > 0
+      ? Number(
+          (Math.round(Math.max(minRate, Math.min(maxRate, rateNum)) / rateStep) * rateStep).toFixed(2)
+        )
+      : def.playbackRate;
   const volNum = Number(raw?.volume);
   const volume = Number.isFinite(volNum) ? Math.max(0, Math.min(100, Math.round(volNum))) : def.volume;
   const sleepNum = Number(raw?.sleepTimerMin);
@@ -223,6 +232,8 @@ export function sanitizeSongPlayerSettings(
     autoNext: typeof raw?.autoNext === 'boolean' ? raw.autoNext : def.autoNext,
     sleepTimerMin,
     selectedSongId,
+    loopLabels: cleanLabelList(raw?.loopLabels),
+    loopLabelMatch: raw?.loopLabelMatch === 'any' ? 'any' : def.loopLabelMatch,
   };
 }
 

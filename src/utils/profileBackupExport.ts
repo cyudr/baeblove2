@@ -402,7 +402,7 @@ export async function exportProfileBackupZip(
     'songs.xlsx',
     'public.songs',
     'songs',
-    ['id', 'created_at', 'profile_id', 'songName', 'songURL', 'volume', 'name', 'remark'],
+    ['id', 'created_at', 'profile_id', 'songName', 'songURL', 'volume', 'labels', 'name', 'remark'],
     scopedSongs.map((s) => ({
       id: s.id,
       created_at: s.created_at,
@@ -410,6 +410,7 @@ export async function exportProfileBackupZip(
       songName: s.songName,
       songURL: s.songURL,
       volume: s.volume,
+      labels: s.labels.join(','),
       name: s.name,
       remark: s.remark,
     }))
@@ -985,6 +986,8 @@ export async function exportProfileBackupZip(
       autoNext: songPlayerSettings.autoNext,
       sleepTimerMin: songPlayerSettings.sleepTimerMin,
       selectedSongId: songPlayerSettings.selectedSongId,
+      loopLabels: songPlayerSettings.loopLabels.join(','),
+      loopLabelMatch: songPlayerSettings.loopLabelMatch,
     },
   ];
   XLSX.utils.book_append_sheet(
@@ -998,6 +1001,8 @@ export async function exportProfileBackupZip(
       'autoNext',
       'sleepTimerMin',
       'selectedSongId',
+      'loopLabels',
+      'loopLabelMatch',
     ]),
     'Song_Player_Settings'
   );
