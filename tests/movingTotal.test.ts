@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MealRecord, RoutineRecord } from '../src/types';
-import { buildMovingTotal, fitAxis, mealAmounts, milkAmounts } from '../src/utils/movingTotal';
+import { buildFullness, buildMovingTotal, fitAxis, mealAmounts, milkAmounts } from '../src/utils/movingTotal';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -61,6 +61,7 @@ describe('fitAxis', () => {
   it('fits round labels around the values instead of starting at zero', () => {
     expect(fitAxis([662, 1010, 1200], 50)).toEqual([600, 800, 1000, 1200]);
     expect(fitAxis([712, 760], 50)).toEqual([700, 750, 800]);
+    expect(fitAxis([180, 1200], 50)).toEqual([0, 300, 600, 900, 1200]);
     expect(fitAxis([1, 3], 1)).toEqual([1, 2, 3]);
   });
 
@@ -69,5 +70,35 @@ describe('fitAxis', () => {
     expect(fitAxis([800], 50)).toEqual([750, 800, 850]);
     expect(fitAxis([0.4], 1)).toEqual([0, 1]);
     expect(fitAxis([], 50)).toEqual([0, 50, 100, 150, 200]);
+  });
+});
+
+describe('buildFullness', () => {
+  const milk = milkAmounts([feed(10, '08:00', 100, null), feed(10, '20:00', null, 100)]);
+  const stools = [
+    { ts: at(10, 12), share: 0.4 },
+    { ts: at(10, 22), share: 0.5 },
+  ];
+  const full = buildFullness(milk, stools, DAY, at(12, 12));
+
+  it('drops at each stool by its share of the milk before it', () => {
+    expect(full.at(at(10, 9))).toBe(100);
+    expect(full.at(at(10, 12))).toBe(60);
+    // The later feed is not touched by the first stool.
+    expect(full.at(at(10, 21))).toBe(160);
+    expect(full.at(at(10, 22))).toBe(80);
+  });
+
+  it('forgets milk older than 24 hours and averages over time', () => {
+    expect(full.at(at(11, 9))).toBe(50);
+    expect(full.at(at(11, 21))).toBe(0);
+    // 100 mL until 12:00, then 60 mL.
+    expect(full.mean(at(10, 11), at(10, 13))).toBe(80);
+  });
+
+  it('equals the 24-hour total without stool', () => {
+    const total = buildMovingTotal(milk, DAY, at(12, 12));
+    const noStool = buildFullness(milk, [], DAY, at(12, 12));
+    for (const t of [at(10, 9), at(10, 21), at(11, 9)]) expect(noStool.at(t)).toBe(total.at(t).total);
   });
 });
