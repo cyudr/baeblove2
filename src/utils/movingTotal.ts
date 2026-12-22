@@ -144,14 +144,19 @@ export function buildFullness(
 
 /**
  * Axis labels that fit these values closely: at most five round numbers, evenly spaced, at least
- * `minStep` apart. Never below zero; one value alone gets a step above and below it.
+ * `minStep` apart. Never below zero; one value alone gets a step above and below it. With
+ * `intervals` the axis has exactly that many steps, to share the grid lines of another axis.
  */
-export function fitAxis(values: number[], minStep: number): number[] {
+export function fitAxis(values: number[], minStep: number, intervals?: number): number[] {
   const lowest = values.length > 0 ? Math.min(...values) : 0;
   const highest = values.length > 0 ? Math.max(...values) : minStep * 4;
   for (let scale = 1; ; scale *= 10) {
     for (const step of [minStep * scale, minStep * scale * 2, minStep * scale * 4, minStep * scale * 6]) {
       let from = Math.floor(lowest / step) * step;
+      if (intervals !== undefined) {
+        if (from + intervals * step < highest) continue;
+        return Array.from({ length: intervals + 1 }, (_, i) => from + i * step);
+      }
       let to = Math.ceil(highest / step) * step;
       if (from === to) {
         from = Math.max(0, from - step);

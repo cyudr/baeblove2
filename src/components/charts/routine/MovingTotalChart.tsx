@@ -270,29 +270,39 @@ export const MovingTotalChart: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fullness, stools, bounds, colW, stretchHours, nowMs, startMs, hasLine]);
 
-  // The axis fits the lines and the daily target of the days in view (owner, Dec 22 2026), so it
+  // The axis fits the line and the daily target of the days in view (owner, Dec 22 2026), so it
   // follows the strip as it scrolls and does not start at zero.
   const viewTo = ((spec?.windowTo ?? 0) + 1) * colW;
   const viewFrom = viewTo - (spec?.inViewExact ?? 1) * colW;
+  const inView = (px: number) => px >= viewFrom && px <= viewTo;
   const ticks = useMemo(() => {
-    const inView = (px: number) => px >= viewFrom && px <= viewTo;
-    const line = [...(every.length > 0 ? every : smooth), ...full].filter((p) => p.value > 0 && inView(p.x)).map((p) => p.value);
+    const line = (every.length > 0 ? every : smooth).filter((p) => p.value > 0 && inView(p.x)).map((p) => p.value);
     const target = targets.filter((t) => inView(x(t.ms))).map((t) => t.target.targetMl);
     return fitAxis([...line, ...target], axisMinStep);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [smooth, every, full, targets, viewFrom, viewTo, axisMinStep]);
+  }, [smooth, every, targets, viewFrom, viewTo, axisMinStep]);
   const axisMin = ticks[0];
   const axisMax = ticks[ticks.length - 1];
   const y = (value: number) => TOP + plotH - ((value - axisMin) / (axisMax - axisMin)) * plotH;
 
-  const { smoothPath, everyFeedPath, fullPath } = useMemo(() => {
-    const path = (points: LinePoint[]) =>
-      splitAtGaps(points)
-        .map((run) => `M ${run.map((p) => `${p.x.toFixed(1)} ${y(p.value).toFixed(1)}`).join(' L ')}`)
-        .join(' ');
-    return { smoothPath: path(smooth), everyFeedPath: path(every), fullPath: path(full) };
+  // Fullness has its own axis on the right (owner, Dec 22 2026), on the same grid lines.
+  const fullTicks = useMemo(
+    () => fitAxis(full.filter((p) => p.value > 0 && inView(p.x)).map((p) => p.value), axisMinStep, ticks.length - 1),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [smooth, every, full, axisMin, axisMax, plotH]);
+    [full, viewFrom, viewTo, axisMinStep, ticks.length]
+  );
+  const fullMin = fullTicks[0];
+  const fullMax = fullTicks[fullTicks.length - 1];
+  const yFull = (value: number) => TOP + plotH - ((value - fullMin) / (fullMax - fullMin)) * plotH;
+
+  const { smoothPath, everyFeedPath, fullPath } = useMemo(() => {
+    const path = (points: LinePoint[], toY = y) =>
+      splitAtGaps(points)
+        .map((run) => `M ${run.map((p) => `${p.x.toFixed(1)} ${toY(p.value).toFixed(1)}`).join(' L ')}`)
+        .join(' ');
+    return { smoothPath: path(smooth), everyFeedPath: path(every), fullPath: path(full, yFull) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [smooth, every, full, axisMin, axisMax, fullMin, fullMax, plotH]);
 
   // Stool as vertical lines (owner, Dec 22 2026): thickness is the load, colour the stool colour.
   const stoolCfg = cfg.stoolLine;
@@ -564,6 +574,22 @@ export const MovingTotalChart: React.FC<{
                   )}
                 </svg>
               </div>
+              {/* Also kept (empty) on the chart without fullness, so the days of both charts line up. */}
+              {stools.length > 0 && (
+                <svg width={AXIS_W} height={H} className="block shrink-0 select-none" aria-hidden="true">
+                  {fullPath &&
+                    fullTicks.map((v) => (
+                      <text
+                        key={v}
+                        x={4}
+                        y={yFull(v) + 3}
+                        className="fill-violet-700 dark:fill-violet-400 text-[0.5625rem] font-mono tabular-nums"
+                      >
+                        {v}
+                      </text>
+                    ))}
+                </svg>
+              )}
             </div>
           </ChartTipFrame>
           <div className="flex flex-wrap items-center gap-3 text-[0.625rem] text-stone-500 dark:text-stone-400">
@@ -580,7 +606,7 @@ export const MovingTotalChart: React.FC<{
             {fullPath && (
               <span className="inline-flex items-center gap-1">
                 <span className="w-3.5 border-t-2 border-violet-600 dark:border-violet-400" />
-                Estimated fullness
+                Estimated fullness (right axis)
               </span>
             )}
             {targetPaths.target && (

@@ -62,6 +62,9 @@ describe('fitAxis', () => {
     expect(fitAxis([662, 1010, 1200], 50)).toEqual([600, 800, 1000, 1200]);
     expect(fitAxis([712, 760], 50)).toEqual([700, 750, 800]);
     expect(fitAxis([180, 1200], 50)).toEqual([0, 300, 600, 900, 1200]);
+    // A second axis on the same grid lines.
+    expect(fitAxis([180, 780], 50, 4)).toEqual([0, 200, 400, 600, 800]);
+    expect(fitAxis([420, 450], 50, 3)).toEqual([400, 450, 500, 550]);
     expect(fitAxis([1, 3], 1)).toEqual([1, 2, 3]);
   });
 
