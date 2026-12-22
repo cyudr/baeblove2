@@ -4,7 +4,6 @@ import { APP_CONFIG } from '../../appConfig';
 import { formatProfileAge } from '../../utils/stageTimeline';
 import { useApp } from '../../context/AppContext';
 import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
-import { UnitConverter } from '../../data/growthStandards';
 import {
   computeLastDiaperSummary,
   computeNextFeedRecommendation,
@@ -70,6 +69,7 @@ import {
   getLocalNowTimeStr as getCurrentTimeStr,
 } from '../../utils/ageCalculator';
 import { formatRecentDate } from '../../utils/formatDate';
+import { WeightBasisText } from './routine/WeightBasisText';
 import { isNextDueStale } from '../../utils/nextDue';
 import { formatMl } from '../../utils/mlAmount';
 import { milkPartFor, showsMilk, type MilkPart } from '../../utils/milkPart';
@@ -992,36 +992,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           nextFeedRecommendation={suggestedNextFeed}
           feedParts={{ milk: feeding.milk, meal: feeding.meal }}
           milkSuggestionSlot={
-            activeProfile?.type !== 'fetal' ? (
+            activeProfile?.type !== 'fetal' ? (pastDayWeight) => (
               <div className="flex items-start justify-between gap-2 mt-2">
-                <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 min-w-0 flex-1">
-                  <span className="block">
-                    Weight basis
-                    {currentWeightKg !== null &&
-                      (currentWeightInfo.date ? (
-                        <span className="text-stone-500 dark:text-stone-400"> ({formatRecentDate(currentWeightInfo.date)})</span>
-                      ) : currentWeightInfo.sourceLabel ? (
-                        <span className="text-stone-500 dark:text-stone-400"> ({currentWeightInfo.sourceLabel})</span>
-                      ) : null)}
-                  </span>
-                  {currentWeightKg !== null ? (
-                    <>
-                      <span className="block mt-0.5">
-                        Measured:{' '}
-                        <strong className="font-mono text-stone-800 dark:text-stone-200">
-                          {UnitConverter.formatKgValue(currentWeightInfo.rawWeightKg ?? currentWeightKg)} kg
-                        </strong>
-                      </span>
-                      {currentWeightInfo.smoothingLabel && (
-                        <span className="block text-[0.625rem] font-mono font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
-                          {currentWeightInfo.smoothingLabel}: {currentWeightKg.toFixed(2)} kg
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    <span className="block mt-0.5">No current weight logged yet</span>
-                  )}
-                </p>
+                <WeightBasisText current={currentWeightInfo} pastDayWeight={pastDayWeight} />
                 <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
                   <button
                     type="button"

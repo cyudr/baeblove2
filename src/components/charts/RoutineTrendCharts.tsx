@@ -17,6 +17,7 @@ import {
   type DailyFeedEntry,
   type DailySpanOption,
   type NextFeedRecommendation,
+  type ResolvedDailyWeight,
   type RoutineInterpretation,
 } from '../../utils/careInterpreter';
 import { formatDateWords } from '../../utils/formatDate';
@@ -64,8 +65,12 @@ interface RoutineSummaryAndChartsGridProps {
   babyMeasurements?: BabyMeasurement[];
   feedsPerDay?: number;
   nextFeedRecommendation?: NextFeedRecommendation | null;
-  /** Optional controls rendered under the Milk Intake card header (weight basis, prep & formula buttons). */
-  milkSuggestionSlot?: React.ReactNode;
+  /**
+   * Optional controls rendered under the Milk Intake card header (weight basis, prep & formula buttons).
+   * Gets the weight behind the shown day's target when a past day is in view; undefined on today and
+   * tomorrow (the current weight), null when the past day has no weight.
+   */
+  milkSuggestionSlot?: (pastDayWeight: ResolvedDailyWeight | null | undefined) => React.ReactNode;
   /**
    * Extra Rhythms tabs drawn by the Routine tab (see routine/RhythmViews.tsx): the day timeline
    * and the sleep, meals and medicine charts. A tab is shown only when its slot is given.
@@ -459,7 +464,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             </div>
           </div>
 
-          {milkSuggestionSlot}
+          {milkSuggestionSlot?.(visibleMilkDate < focusDate ? resolveWeightForDate(visibleMilkDate) : undefined)}
 
           {/* Totals for the day the bar below mostly shows; they stay still while the bar scrolls.
               The box never shrinks while scrolling, so the bar strip below does not jump. */}
