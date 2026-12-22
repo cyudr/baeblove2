@@ -6,7 +6,7 @@ import { useHistoryNeed } from '../../hooks/useHistoryNeed';
 import { chartRangeStart } from '../../lib/historyWindow';
 import type { FeedPart } from '../../lib/feedingStage';
 import { Calendar, Droplets } from 'lucide-react';
-import type { BabyMeasurement, ChildProfile, GrowthRecord, RoutineRecord } from '../../types';
+import type { BabyMeasurement, ChildProfile, GrowthRecord, MealRecord, RoutineRecord } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { APP_CONFIG } from '../../appConfig';
 import {
@@ -27,6 +27,7 @@ import {
 } from '../../utils/milkPlan';
 import { DiaperOutputTrendChart } from './routine/DiaperOutputTrendChart';
 import { FeedingVolumeTrendChart } from './routine/FeedingVolumeTrendChart';
+import { MovingMilkChart } from './routine/MovingMilkChart';
 import { MilkDayPanel, type PlannedFeedPick } from './routine/MilkDayPanel';
 import { RoutineIntervalTrendChart } from './routine/RoutineIntervalTrendChart';
 import {
@@ -73,6 +74,8 @@ interface RoutineSummaryAndChartsGridProps {
   sleepSlot?: React.ReactNode;
   mealsSlot?: React.ReactNode;
   medicineSlot?: React.ReactNode;
+  /** Meals, counted in the tip of the moving 24-hour chart (Feed, Both). */
+  meals?: MealRecord[];
   /** Feeding stage parts (src/lib/feedingStage.ts). Without milk the Milk intake card is hidden. */
   feedParts?: { milk: boolean; meal: boolean };
   /**
@@ -97,6 +100,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   sleepSlot,
   mealsSlot,
   medicineSlot,
+  meals,
   feedParts,
   part = 'all',
   onEditFeedRecord,
@@ -652,6 +656,21 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             birthDate={birthDate}
             resolveWeightForDate={resolveWeightForDate}
             sharedControls={trendControls}
+          />
+        )}
+        {trendTab === 'feed' && feedShowsMilk && feedShowsMeals && (
+          <MovingMilkChart
+            records={records}
+            meals={meals}
+            controls={trendControls}
+            estimatedTargetMl={routineInsights.estimatedTargetMl}
+            targetMinMl={routineInsights.targetMinMl}
+            targetMaxMl={routineInsights.targetMaxMl}
+            minRateMlPerKg={routineInsights.minRateMlPerKg}
+            maxRateMlPerKg={routineInsights.maxRateMlPerKg}
+            effectiveTargetMlPerKg={routineInsights.effectiveTargetMlPerKg}
+            birthDate={birthDate}
+            resolveWeightForDate={resolveWeightForDate}
           />
         )}
         {trendTab === 'feed' && feedShowsMeals && (

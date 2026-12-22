@@ -1152,6 +1152,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         }
         sleepSlot={activeProfile?.type !== 'fetal' ? <SleepTrend sleep={sleep.activeRecords} /> : undefined}
         mealsSlot={mealsOffered ? <MealsTrend meals={meals.activeRecords} /> : undefined}
+        meals={meals.activeRecords}
         feedParts={{ milk: feeding.milk, meal: feeding.meal }}
         medicineSlot={activeProfile?.type !== 'fetal' ? <MedicineTrend medicine={health.activeRecords} /> : undefined}
         part="rhythms"
