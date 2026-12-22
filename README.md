@@ -406,7 +406,9 @@ wishes, with photos.
 - **Lullabies:** up to 30 songs (YouTube, Spotify, SoundCloud, audio links), each with up to 5
   labels such as Bedtime or Piano. Loop one song, all songs, or only the songs that have all (or
   any) of the labels you pick. Sleep timer, speed from 0.5x to 2x, shuffle and volume per song.
-  To add labels, tap the pencil next to a song.
+  To add labels, tap the pencil next to a song. The app opens with the last saved song and
+  loop. Once you press play, the song, loop, shuffle and sleep timer belong to that device until the
+  app is opened again; the song list, speed and mute stay shared.
 - **Display & units:** metric or imperial, light, dark or automatic theme, text and chart size.
 - **Privacy & lock:** lock the app on this device, sign out.
 
