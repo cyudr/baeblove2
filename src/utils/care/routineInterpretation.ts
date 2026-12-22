@@ -34,6 +34,10 @@ import { DEFAULT_MILK_FORMULA, MIN_MILK_TARGET_AGE_DAYS, type RoutineInterpretat
 export interface ResolvedDailyWeight {
   weightKg: number;
   isExact: boolean;
+  /** Latest weigh-in on or before the day (the first one when the day is earlier): kg as measured. */
+  measuredKg: number;
+  /** Date of that weigh-in (YYYY-MM-DD). */
+  measuredDate: string;
 }
 
 /**
@@ -72,6 +76,7 @@ export function buildDailyWeightResolver(
     date: p.date,
     utc: parseLocalDateYMD(p.date).getTime(),
     weightKg: p.smoothedWeightKg,
+    measuredKg: p.rawWeightKg,
   }));
 
   if (timeline.length === 0) {
@@ -80,8 +85,7 @@ export function buildDailyWeightResolver(
 
   const exactMap = new Map(timeline.map((p) => [p.date, p.weightKg]));
 
-  return (dateStr: string): ResolvedDailyWeight | null => {
-    const clean = dateStr.slice(0, 10);
+  const resolveWeight = (clean: string): Pick<ResolvedDailyWeight, 'weightKg' | 'isExact'> | null => {
     const exact = exactMap.get(clean);
     if (exact !== undefined) {
       return { weightKg: exact, isExact: true };
@@ -115,6 +119,15 @@ export function buildDailyWeightResolver(
     }
 
     return { weightKg: last.weightKg, isExact: false };
+  };
+
+  return (dateStr: string): ResolvedDailyWeight | null => {
+    const clean = dateStr.slice(0, 10);
+    const resolved = resolveWeight(clean);
+    if (!resolved) return null;
+    let weighIn = timeline[0];
+    for (const p of timeline) if (p.date <= clean) weighIn = p;
+    return { ...resolved, measuredKg: weighIn.measuredKg, measuredDate: weighIn.date };
   };
 }
 
