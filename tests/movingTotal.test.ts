@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { RoutineRecord } from '../src/types';
-import { buildMovingMilk } from '../src/utils/movingMilk';
+import type { MealRecord, RoutineRecord } from '../src/types';
+import { buildMovingTotal, mealAmounts, milkAmounts } from '../src/utils/movingTotal';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -9,7 +9,9 @@ let id = 1;
 const feed = (day: number, time: string, ebm: number | null, formula: number | null, extra: Partial<RoutineRecord> = {}) =>
   ({ id: id++, created_at: '', date: `2026-12-${String(day).padStart(2, '0')}`, time: `${time}:00`, emb_mL: ebm, formula_mL: formula, ...extra }) as RoutineRecord;
 
-describe('buildMovingMilk', () => {
+const buildMovingMilk = (records: RoutineRecord[], windowMs: number, now: number) => buildMovingTotal(milkAmounts(records), windowMs, now);
+
+describe('buildMovingTotal', () => {
   const records = [
     feed(11, '02:00', null, 70),
     feed(10, '08:00', 100, null),
@@ -19,14 +21,14 @@ describe('buildMovingMilk', () => {
   const milk = buildMovingMilk(records, DAY, at(12, 12));
 
   it('adds up the 24 hours before a moment, across midnight', () => {
-    expect(milk.at(at(11, 3))).toEqual({ ebmMl: 140.5, formulaMl: 120, totalMl: 260.5 });
+    expect(milk.at(at(11, 3))).toEqual({ parts: [140.5, 120], total: 260.5 });
   });
 
   it('counts a feed from its own minute and drops it exactly 24 hours later', () => {
-    expect(milk.at(at(10, 8)).totalMl).toBe(100);
-    expect(milk.at(at(11, 7, 59)).totalMl).toBe(260.5);
-    expect(milk.at(at(11, 8)).totalMl).toBe(160.5);
-    expect(milk.at(at(12, 2)).totalMl).toBe(0);
+    expect(milk.at(at(10, 8)).total).toBe(100);
+    expect(milk.at(at(11, 7, 59)).total).toBe(260.5);
+    expect(milk.at(at(11, 8)).total).toBe(160.5);
+    expect(milk.at(at(12, 2)).total).toBe(0);
   });
 
   it('starts once 24 hours of records are behind it', () => {
@@ -41,7 +43,16 @@ describe('buildMovingMilk', () => {
   });
 
   it('leaves out feeds dated later than now', () => {
-    expect(buildMovingMilk(records, DAY, at(10, 21)).at(at(10, 21)).totalMl).toBe(190.5);
-    expect(buildMovingMilk(records, DAY, at(10, 12)).steps).toEqual([{ at: at(10, 8), ml: 100 }]);
+    expect(buildMovingMilk(records, DAY, at(10, 21)).at(at(10, 21)).total).toBe(190.5);
+    expect(buildMovingMilk(records, DAY, at(10, 12)).steps).toEqual([{ at: at(10, 8), total: 100 }]);
+  });
+
+  it('counts meals, with or without an amount or a time', () => {
+    const meal = (time: string | null, amount: string | null) =>
+      ({ date: '2026-12-10', time, amount, created_at: new Date(2026, 11, 10, 18, 5).toISOString() }) as MealRecord;
+    const meals = buildMovingTotal(mealAmounts([meal('12:30:00', 'Half portion'), meal(null, null)]), DAY, at(12, 12));
+    expect(meals.at(at(10, 13)).total).toBe(1);
+    expect(meals.at(at(10, 19)).total).toBe(2);
+    expect(meals.at(at(11, 13)).total).toBe(1);
   });
 });

@@ -1,21 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import type { MealRecord, RoutineRecord } from '../../../types';
+import type { RoutineRecord } from '../../../types';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { getFigureZoomScale } from '../../../hooks/useChartContainerWidth';
-import { DATA_KINDS } from '../../../lib/dataKinds';
-import { clusterFeedSessions } from '../../../utils/careInterpreter';
 import { formatChartDay, formatClock, formatDateWords } from '../../../utils/formatDate';
-import { formatMl } from '../../../utils/mlAmount';
-import { buildMovingMilk } from '../../../utils/movingMilk';
+import { buildMovingTotal, type TimedAmount } from '../../../utils/movingTotal';
 import { ChartTipBody, ChartTipFrame } from '../ChartTip';
 import {
-  type DailyMilkTargetInputs,
+  type DailyMilkTarget,
   type SharedChartControls,
   computeNiceAxisMax,
   formatLocalYMD,
   isCurrentPeriodKey,
-  resolveDailyMilkTarget,
   shiftLocalYMD,
   useRoutineStripSpec,
   useStripScroll,
@@ -29,52 +25,79 @@ const BOTTOM = 20;
 /** Local midnight at the start of a day, week (its Monday) or month. */
 const periodStartMs = (key: string) => new Date(`${key.length === 7 ? `${key}-01` : key}T00:00`).getTime();
 
-const mealMs = (m: MealRecord): number | null => {
-  const ms = m.date && m.time ? new Date(`${m.date}T${m.time.slice(0, 5)}`).getTime() : NaN;
-  return Number.isFinite(ms) ? ms : null;
-};
-
 interface LinePoint {
   x: number;
-  ml: number;
+  value: number;
 }
 
-/** Runs of points with milk in them: a day without any logged milk leaves a gap, not a line at zero. */
+/** Runs of points with something in them: a day without anything logged leaves a gap, not a line at zero. */
 const splitAtGaps = (points: LinePoint[]): LinePoint[][] => {
   const runs: LinePoint[][] = [[]];
   for (const p of points) {
-    if (p.ml > 0) runs[runs.length - 1].push(p);
+    if (p.value > 0) runs[runs.length - 1].push(p);
     else if (runs[runs.length - 1].length > 0) runs.push([]);
   }
   return runs.filter((run) => run.length > 0);
 };
 
+/** Colours of one chart; milk and solid food keep the colours they have elsewhere. */
+export interface MovingTotalColours {
+  /** Swatch in the tip, and the shaded area. */
+  chart: string;
+  line: string;
+  thinLine: string;
+  dot: string;
+  legendLine: string;
+  legendThinLine: string;
+}
+
+type TipRow = { label: string; value?: string };
+
 /**
- * Moving 24-hour milk (owner, Dec 22 2026): Rhythms, Feed, Both. At every moment the line shows
- * the milk given in the 24 hours before it, so it does not start again at midnight like the daily
- * bars. The thick line is smoothed; the thin one behind it (days wide enough) moves with every feed.
- * Same sideways strip, zoom and days in view as the milk bars above it.
+ * Moving 24-hour total (owner, Dec 22 2026): Rhythms, Feed, Both. At every moment the line shows
+ * what was given in the 24 hours before it, so it does not start again at midnight like the daily
+ * bars. The thick line is smoothed; the thin one behind it (days wide enough) moves with every
+ * feed or meal. Same sideways strip, zoom and days in view as the other Rhythms charts.
  */
-export const MovingMilkChart: React.FC<
-  DailyMilkTargetInputs & {
-    records: RoutineRecord[];
-    meals?: MealRecord[];
-    controls: SharedChartControls;
-  }
-> = ({
+export const MovingTotalChart: React.FC<{
+  title: string;
+  /** What a point means, under the title. */
+  hint: string;
+  /** Shown until there are 24 hours of records. */
+  emptyText: string;
+  amounts: TimedAmount[];
+  /** Routine rows and birth date set the strip's first day, the same for every chart in the tab. */
+  records: RoutineRecord[];
+  birthDate?: string | null;
+  controls: SharedChartControls;
+  colours: MovingTotalColours;
+  /** An amount with its unit, for example "640 mL". */
+  format: (value: number) => string;
+  /** An average, when it reads differently (whole mL). */
+  formatAverage: (value: number) => string;
+  /** Smallest top of the axis. */
+  axisFloor: number;
+  legend: { smoothed: string; every: string };
+  /** More lines in the tip for the 24 hours ending at `t`. */
+  tipRows: (t: number, parts: number[], inWindow: (ms: number) => boolean) => TipRow[];
+  targetFor?: (date: string) => DailyMilkTarget | null;
+}> = ({
+  title,
+  hint,
+  emptyText,
+  amounts,
   records,
-  meals = [],
-  controls,
   birthDate = null,
-  resolveWeightForDate,
-  effectiveTargetMlPerKg,
-  minRateMlPerKg,
-  maxRateMlPerKg,
-  estimatedTargetMl,
-  targetMinMl,
-  targetMaxMl,
+  controls,
+  colours,
+  format,
+  formatAverage,
+  axisFloor,
+  legend,
+  tipRows,
+  targetFor,
 }) => {
-  const cfg = APP_CONFIG.charts.movingMilk;
+  const cfg = APP_CONFIG.charts.movingTotal;
   const windowMs = cfg.windowHours * HOUR_MS;
   const { granularity, dailySpan, weeklySpan, monthlySpan } = controls;
   const { displayZoom } = useApp();
@@ -110,12 +133,7 @@ export const MovingMilkChart: React.FC<
   }, [granularity, dailySpan, weeklySpan, monthlySpan]);
 
   // A new record may be later than the last clock tick.
-  const milk = useMemo(() => buildMovingMilk(records, windowMs, Math.max(nowMs, Date.now())), [records, windowMs, nowMs]);
-  const feedStarts = useMemo(
-    () => clusterFeedSessions(records).flatMap((s) => (s.startMs === null ? [] : [s.startMs])),
-    [records]
-  );
-  const mealTimes = useMemo(() => meals.map(mealMs).filter((t): t is number => t !== null), [meals]);
+  const moving = useMemo(() => buildMovingTotal(amounts, windowMs, Math.max(nowMs, Date.now())), [amounts, windowMs, nowMs]);
 
   /** Start of every period, and the end of the last one. */
   const bounds = useMemo(() => {
@@ -130,23 +148,9 @@ export const MovingMilkChart: React.FC<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firstKey, keys.length, granularity]);
 
-  const targetFor = useMemo(
-    () => (date: string) =>
-      resolveDailyMilkTarget(date, {
-        birthDate,
-        resolveWeightForDate,
-        effectiveTargetMlPerKg,
-        minRateMlPerKg,
-        maxRateMlPerKg,
-        estimatedTargetMl,
-        targetMinMl,
-        targetMaxMl,
-      }),
-    [birthDate, resolveWeightForDate, effectiveTargetMlPerKg, minRateMlPerKg, maxRateMlPerKg, estimatedTargetMl, targetMinMl, targetMaxMl]
-  );
   const targets = useMemo(() => {
-    if (!firstKey) return [];
-    const out: { ms: number; target: NonNullable<ReturnType<typeof targetFor>> }[] = [];
+    if (!firstKey || !targetFor) return [];
+    const out: { ms: number; target: DailyMilkTarget }[] = [];
     const today = formatLocalYMD(new Date(nowMs));
     for (let d = firstKey.length === 7 ? `${firstKey}-01` : firstKey; d <= today; d = shiftLocalYMD(d, 1)) {
       const target = targetFor(d);
@@ -158,10 +162,10 @@ export const MovingMilkChart: React.FC<
 
   const axisMax = useMemo(() => {
     let max = 0;
-    for (const s of milk.steps) max = Math.max(max, s.ml);
+    for (const s of moving.steps) max = Math.max(max, s.total);
     for (const t of targets) max = Math.max(max, t.target.targetMl, t.target.maxMl ?? 0);
-    return computeNiceAxisMax(max, 200);
-  }, [milk, targets]);
+    return computeNiceAxisMax(max, axisFloor);
+  }, [moving, targets, axisFloor]);
 
   const daysPerCol = granularity === 'daily' ? 1 : granularity === 'weekly' ? 7 : 30.4;
   const dayPx = colW / daysPerCol;
@@ -170,7 +174,7 @@ export const MovingMilkChart: React.FC<
   const stretchHours =
     cfg.stretchHours.find((h) => (h / 24) * dayPx >= cfg.minStretchPx) ?? cfg.stretchHours[cfg.stretchHours.length - 1];
 
-  const y = (ml: number) => TOP + plotH - (Math.min(axisMax, Math.max(0, ml)) / axisMax) * plotH;
+  const y = (value: number) => TOP + plotH - (Math.min(axisMax, Math.max(0, value)) / axisMax) * plotH;
   const periodIndex = (t: number) => {
     let i = 0;
     let hi = bounds.length - 2;
@@ -193,7 +197,7 @@ export const MovingMilkChart: React.FC<
     return { from: new Date(...day, h).getTime(), to: new Date(...day, h + hours).getTime() };
   };
 
-  const startMs = milk.startMs !== null && bounds.length > 0 ? Math.max(milk.startMs, bounds[0]) : null;
+  const startMs = moving.startMs !== null && bounds.length > 0 ? Math.max(moving.startMs, bounds[0]) : null;
   const hasLine = startMs !== null && startMs < nowMs;
 
   const { smoothPath, areaPath, everyFeedPath } = useMemo(() => {
@@ -203,22 +207,22 @@ export const MovingMilkChart: React.FC<
       const s = stretchAt(t, stretchHours);
       const from = Math.max(s.from, startMs);
       const to = Math.min(s.to, nowMs);
-      smooth.push({ x: x((from + to) / 2), ml: milk.mean(from, to) });
+      smooth.push({ x: x((from + to) / 2), value: moving.mean(from, to) });
       t = Math.max(s.to, t + 1);
     }
     const every: LinePoint[] = [];
     if (showEveryFeed) {
-      let ml = milk.at(startMs).totalMl;
-      every.push({ x: x(startMs), ml });
-      for (const s of milk.steps) {
+      let value = moving.at(startMs).total;
+      every.push({ x: x(startMs), value });
+      for (const s of moving.steps) {
         if (s.at <= startMs) continue;
-        every.push({ x: x(s.at), ml }, { x: x(s.at), ml: s.ml });
-        ml = s.ml;
+        every.push({ x: x(s.at), value }, { x: x(s.at), value: s.total });
+        value = s.total;
       }
-      every.push({ x: x(nowMs), ml });
+      every.push({ x: x(nowMs), value });
     }
     const runs = splitAtGaps(smooth);
-    const line = (run: LinePoint[]) => run.map((p) => `${p.x.toFixed(1)} ${y(p.ml).toFixed(1)}`).join(' L ');
+    const line = (run: LinePoint[]) => run.map((p) => `${p.x.toFixed(1)} ${y(p.value).toFixed(1)}`).join(' L ');
     return {
       smoothPath: runs.map((run) => `M ${line(run)}`).join(' '),
       areaPath: runs
@@ -229,7 +233,7 @@ export const MovingMilkChart: React.FC<
         .join(' '),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [milk, bounds, colW, axisMax, plotH, stretchHours, showEveryFeed, nowMs, startMs, hasLine]);
+  }, [moving, bounds, colW, axisMax, plotH, stretchHours, showEveryFeed, nowMs, startMs, hasLine]);
 
   const targetPaths = useMemo(() => {
     const path = (value: (t: (typeof targets)[number]['target']) => number | null) =>
@@ -246,14 +250,14 @@ export const MovingMilkChart: React.FC<
 
   if (!spec) return null;
 
-  const current = milk.at(nowMs);
+  const current = moving.at(nowMs);
 
   const picked = hoverMs ?? pickMs;
   const active = (() => {
     if (picked === null || startMs === null || !hasLine) return null;
     const t = Math.min(nowMs, Math.max(startMs, picked));
     const date = formatLocalYMD(new Date(t));
-    const target = targetFor(date);
+    const target = targetFor?.(date);
     const targetRow = target
       ? [
           {
@@ -267,28 +271,23 @@ export const MovingMilkChart: React.FC<
       const s = stretchAt(t, stretchHours);
       const from = Math.max(s.from, startMs);
       const to = Math.min(s.to, nowMs);
-      const ml = milk.mean(from, to);
+      const value = moving.mean(from, to);
       return {
         t: (from + to) / 2,
-        ml,
+        value,
         title: stretchHours === 24 ? day : `${day}, ${formatClock(new Date(from))} to ${formatClock(new Date(to))}`,
-        rows: [{ label: '24-hour total, average', value: ml > 0 ? `${Math.round(ml)} mL` : 'none logged', colour: DATA_KINDS.milk.chart }, ...targetRow],
+        rows: [{ label: '24-hour total, average', value: value > 0 ? formatAverage(value) : 'none logged', colour: colours.chart }, ...targetRow],
       };
     }
-    const sum = milk.at(t);
+    const sum = moving.at(t);
     const inWindow = (ms: number) => ms > t - windowMs && ms <= t;
-    const feeds = feedStarts.filter(inWindow).length;
-    const mealCount = mealTimes.filter(inWindow).length;
     return {
       t,
-      ml: sum.totalMl,
+      value: sum.total,
       title: `${day}, ${formatClock(new Date(t))}`,
       rows: [
-        { label: '24 hours before', value: `${formatMl(sum.totalMl)} mL`, colour: DATA_KINDS.milk.chart },
-        { label: 'EBM', value: `${formatMl(sum.ebmMl)} mL` },
-        { label: 'Formula', value: `${formatMl(sum.formulaMl)} mL` },
-        { label: 'Milk feeds', value: String(feeds) },
-        ...(mealCount > 0 ? [{ label: 'Meals', value: String(mealCount) }] : []),
+        { label: '24 hours before', value: format(sum.total), colour: colours.chart },
+        ...tipRows(t, sum.parts, inWindow),
         ...targetRow,
       ],
     };
@@ -306,21 +305,21 @@ export const MovingMilkChart: React.FC<
   return (
     <div className="pt-3 border-t border-stone-100 dark:border-stone-800 space-y-2">
       <div className="flex flex-wrap items-center gap-x-2">
-        <span className="text-[0.6875rem] font-bold text-stone-700 dark:text-stone-200">Moving 24-hour milk</span>
+        <span className="text-[0.6875rem] font-bold text-stone-700 dark:text-stone-200">{title}</span>
         {hasLine && (
           <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
-            · {formatMl(current.totalMl)} mL in the last 24 hours
+            · {format(current.total)} in the last 24 hours
           </span>
         )}
       </div>
       {!hasLine ? (
         <p className="text-xs text-stone-500 dark:text-stone-400">
-          The line starts 24 hours after the first feed with an amount.
+          {emptyText}
         </p>
       ) : (
         <>
           <div className="text-[0.625rem] text-stone-500 dark:text-stone-400">
-            Each point adds up the 24 hours before it, across midnight. Tap it for details.
+            {hint}
           </div>
           <ChartTipFrame
             activeKey={active ? String(active.t) : null}
@@ -348,7 +347,7 @@ export const MovingMilkChart: React.FC<
                 ref={scrollRef}
                 {...(strip?.handlers ?? {})}
                 role="group"
-                aria-label="Milk in the 24 hours before each moment. Scroll sideways for other days."
+                aria-label={`${title}. Scroll sideways for other days.`}
                 className="relative flex-1 min-w-0 overflow-x-auto overscroll-x-contain scrollbar-none select-none"
               >
                 <svg
@@ -357,7 +356,7 @@ export const MovingMilkChart: React.FC<
                   viewBox={`0 0 ${W} ${H}`}
                   className="block select-none cursor-pointer"
                   role="img"
-                  aria-label={`Moving 24-hour milk, now ${formatMl(current.totalMl)} mL`}
+                  aria-label={`${title}, now ${format(current.total)}`}
                   onPointerMove={(e) => {
                     if (e.pointerType === 'mouse' && e.buttons === 0) setHoverMs(momentAt(e));
                   }}
@@ -398,7 +397,7 @@ export const MovingMilkChart: React.FC<
                   {ticks.map((v) => (
                     <line key={v} x1={0} x2={W} y1={y(v)} y2={y(v)} strokeWidth={1} className="stroke-stone-200 dark:stroke-stone-800" />
                   ))}
-                  <path d={areaPath} fill={DATA_KINDS.milk.chart} opacity={0.12} />
+                  <path d={areaPath} fill={colours.chart} opacity={0.12} />
                   {[targetPaths.min, targetPaths.max].map(
                     (d, i) =>
                       d && (
@@ -417,11 +416,11 @@ export const MovingMilkChart: React.FC<
                     <path d={targetPaths.target} fill="none" strokeWidth={1.25} strokeDasharray="4 3" className="stroke-stone-500 dark:stroke-stone-400" />
                   )}
                   {everyFeedPath && (
-                    <path d={everyFeedPath} fill="none" strokeWidth={1} strokeLinejoin="round" className="stroke-emerald-600/45 dark:stroke-emerald-400/45" />
+                    <path d={everyFeedPath} fill="none" strokeWidth={1} strokeLinejoin="round" className={colours.thinLine} />
                   )}
-                  <path d={smoothPath} fill="none" strokeWidth={2} strokeLinejoin="round" className="stroke-emerald-600 dark:stroke-emerald-400" />
-                  {showEveryFeed && current.totalMl > 0 && (
-                    <circle cx={x(nowMs)} cy={y(current.totalMl)} r={3.5} strokeWidth={1.5} className="fill-emerald-600 dark:fill-emerald-400 stroke-white dark:stroke-stone-900" />
+                  <path d={smoothPath} fill="none" strokeWidth={2} strokeLinejoin="round" className={colours.line} />
+                  {showEveryFeed && current.total > 0 && (
+                    <circle cx={x(nowMs)} cy={y(current.total)} r={3.5} strokeWidth={1.5} className={`${colours.dot} stroke-white dark:stroke-stone-900`} />
                   )}
                   {active && (
                     <g>
@@ -434,7 +433,7 @@ export const MovingMilkChart: React.FC<
                         strokeWidth={1}
                         className="stroke-stone-400 dark:stroke-stone-500"
                       />
-                      <circle cx={x(active.t)} cy={y(active.ml)} r={4} strokeWidth={2} className="fill-emerald-600 dark:fill-emerald-400 stroke-white dark:stroke-stone-900" />
+                      <circle cx={x(active.t)} cy={y(active.value)} r={4} strokeWidth={2} className={`${colours.dot} stroke-white dark:stroke-stone-900`} />
                     </g>
                   )}
                 </svg>
@@ -443,13 +442,13 @@ export const MovingMilkChart: React.FC<
           </ChartTipFrame>
           <div className="flex flex-wrap items-center gap-3 text-[0.625rem] text-stone-500 dark:text-stone-400">
             <span className="inline-flex items-center gap-1">
-              <span className="w-3.5 border-t-2 border-emerald-600 dark:border-emerald-400" />
-              Milk in 24 hours, smoothed
+              <span className={`w-3.5 border-t-2 ${colours.legendLine}`} />
+              {legend.smoothed}
             </span>
             {showEveryFeed && (
               <span className="inline-flex items-center gap-1">
-                <span className="w-3.5 border-t border-emerald-600/45 dark:border-emerald-400/45" />
-                Every feed
+                <span className={`w-3.5 border-t ${colours.legendThinLine}`} />
+                {legend.every}
               </span>
             )}
             {targetPaths.target && (
