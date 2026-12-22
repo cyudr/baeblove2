@@ -1269,7 +1269,7 @@ export const APP_CONFIG = {
       /** Length of the moving window. */
       windowHours: 24,
       /** Days at least this wide also show every feed, as a thin line behind the smoothed one. */
-      everyFeedMinDayPx: 36,
+      everyFeedMinDayPx: 28,
       /**
        * The smoothed line averages the moving total over the shortest of these stretches (hours)
        * that is at least `minStretchPx` wide. 4 hours evens out feeds given a little earlier or
