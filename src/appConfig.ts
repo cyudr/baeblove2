@@ -1279,6 +1279,11 @@ export const APP_CONFIG = {
       minStretchPx: 3,
       baseHeightPx: 150,
       /** Vertical stool lines: thickness from load x1 to the full size, when days are `fullDayPx` wide. */
+      /**
+       * Estimated fullness on the milk chart: each stool takes this share per load step (x1, x2, ...)
+       * off the milk drunk before it, at most `emptiedMax`. Assumed values, not medical ones.
+       */
+      fullness: { emptiedPerLoad: 0.2, emptiedMax: 0.8 },
       stoolLine: { minPx: 2, maxPx: 8, fullDayPx: 44, /** Hidden when days are narrower than this. */ minDayPx: 8 },
     },
     milkIntakeStrip: {

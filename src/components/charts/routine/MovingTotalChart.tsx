@@ -5,8 +5,8 @@ import { useApp } from '../../../context/AppContext';
 import { getFigureZoomScale } from '../../../hooks/useChartContainerWidth';
 import { formatDiaperLoadText } from '../../../utils/careInterpreter';
 import { formatChartDay, formatClock, formatDateWords } from '../../../utils/formatDate';
-import { buildMovingTotal, fitAxis, type TimedAmount } from '../../../utils/movingTotal';
-import { type StoolMark, stoolLineWidth, stoolMarks } from '../../../utils/stoolMarks';
+import { buildFullness, buildMovingTotal, fitAxis, type TimedAmount } from '../../../utils/movingTotal';
+import { type StoolMark, stoolEmptiedShare, stoolLineWidth, stoolMarks } from '../../../utils/stoolMarks';
 import { ChartTipBody, ChartTipFrame } from '../ChartTip';
 import {
   type DailyMilkTarget,
@@ -87,6 +87,8 @@ export const MovingTotalChart: React.FC<{
   targetFor?: (date: string) => DailyMilkTarget | null;
   /** False when the chart above already names the stool colours. */
   showStoolLegend?: boolean;
+  /** Adds the estimated fullness line (intake of the 24 hours not yet passed as stool). */
+  showFullness?: boolean;
 }> = ({
   title,
   hint,
@@ -103,6 +105,7 @@ export const MovingTotalChart: React.FC<{
   tipRows,
   targetFor,
   showStoolLegend = true,
+  showFullness = false,
 }) => {
   const cfg = APP_CONFIG.charts.movingTotal;
   const windowMs = cfg.windowHours * HOUR_MS;
@@ -143,6 +146,20 @@ export const MovingTotalChart: React.FC<{
   const moving = useMemo(() => buildMovingTotal(amounts, windowMs, Math.max(nowMs, Date.now())), [amounts, windowMs, nowMs]);
 
   const stools = useMemo(() => stoolMarks(records, Math.max(nowMs, Date.now())), [records, nowMs]);
+
+  // Without any stool logged the line would only repeat the total.
+  const fullness = useMemo(
+    () =>
+      showFullness && stools.length > 0
+        ? buildFullness(
+            amounts,
+            stools.map((s) => ({ ts: s.ts, share: stoolEmptiedShare(s.load) })),
+            windowMs,
+            Math.max(nowMs, Date.now())
+          )
+        : null,
+    [showFullness, amounts, stools, windowMs, nowMs]
+  );
 
   /** Start of every period, and the end of the last one. */
   const bounds = useMemo(() => {
@@ -226,29 +243,56 @@ export const MovingTotalChart: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moving, bounds, colW, stretchHours, showEveryFeed, nowMs, startMs, hasLine]);
 
-  // The axis fits the line and the daily target of the days in view (owner, Dec 22 2026), so it
+  // Averaged like the smoothed line, but cut at each stool so its drop stays sharp (where stools are drawn).
+  const full = useMemo(() => {
+    const out: LinePoint[] = [];
+    if (!fullness || !hasLine || startMs === null) return out;
+    let nextStool = dayPx >= cfg.stoolLine.minDayPx ? stools.findIndex((s) => s.ts > startMs) : -1;
+    for (let from = startMs; from < nowMs; ) {
+      const end = Math.min(Math.max(stretchAt(from, stretchHours).to, from + 1), nowMs);
+      const stool = nextStool >= 0 ? stools[nextStool] : undefined;
+      const atStool = stool !== undefined && stool.ts <= end;
+      const to = atStool ? stool.ts : end;
+      const value = fullness.mean(from, to);
+      const last = out[out.length - 1];
+      // The far side of a stool that ended the stretch before this one.
+      if (last && last.x === x(from)) out.push({ x: last.x, value });
+      if (to > from) out.push({ x: x((from + to) / 2), value });
+      if (atStool) {
+        out.push({ x: x(to), value });
+        while (nextStool < stools.length && stools[nextStool].ts <= to) nextStool++;
+        if (nextStool >= stools.length) nextStool = -1;
+      }
+      from = to;
+    }
+    if (out.length > 0) out.push({ x: x(nowMs), value: fullness.at(nowMs) });
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fullness, stools, bounds, colW, stretchHours, nowMs, startMs, hasLine]);
+
+  // The axis fits the lines and the daily target of the days in view (owner, Dec 22 2026), so it
   // follows the strip as it scrolls and does not start at zero.
   const viewTo = ((spec?.windowTo ?? 0) + 1) * colW;
   const viewFrom = viewTo - (spec?.inViewExact ?? 1) * colW;
   const ticks = useMemo(() => {
     const inView = (px: number) => px >= viewFrom && px <= viewTo;
-    const line = (every.length > 0 ? every : smooth).filter((p) => p.value > 0 && inView(p.x)).map((p) => p.value);
+    const line = [...(every.length > 0 ? every : smooth), ...full].filter((p) => p.value > 0 && inView(p.x)).map((p) => p.value);
     const target = targets.filter((t) => inView(x(t.ms))).map((t) => t.target.targetMl);
     return fitAxis([...line, ...target], axisMinStep);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [smooth, every, targets, viewFrom, viewTo, axisMinStep]);
+  }, [smooth, every, full, targets, viewFrom, viewTo, axisMinStep]);
   const axisMin = ticks[0];
   const axisMax = ticks[ticks.length - 1];
   const y = (value: number) => TOP + plotH - ((value - axisMin) / (axisMax - axisMin)) * plotH;
 
-  const { smoothPath, everyFeedPath } = useMemo(() => {
+  const { smoothPath, everyFeedPath, fullPath } = useMemo(() => {
     const path = (points: LinePoint[]) =>
       splitAtGaps(points)
         .map((run) => `M ${run.map((p) => `${p.x.toFixed(1)} ${y(p.value).toFixed(1)}`).join(' L ')}`)
         .join(' ');
-    return { smoothPath: path(smooth), everyFeedPath: path(every) };
+    return { smoothPath: path(smooth), everyFeedPath: path(every), fullPath: path(full) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [smooth, every, axisMin, axisMax, plotH]);
+  }, [smooth, every, full, axisMin, axisMax, plotH]);
 
   // Stool as vertical lines (owner, Dec 22 2026): thickness is the load, colour the stool colour.
   const stoolCfg = cfg.stoolLine;
@@ -306,6 +350,8 @@ export const MovingTotalChart: React.FC<{
         ]
       : [];
     const day = formatDateWords(date, { weekday: true });
+    const fullRow = (value: number | null): TipRow[] =>
+      value === null ? [] : [{ label: 'Estimated fullness', value: formatAverage(value), colour: '#7c3aed' }];
     const stool = stoolNear(x(picked), 3);
     const stoolRows: TipRow[] = stool
       ? [
@@ -326,7 +372,7 @@ export const MovingTotalChart: React.FC<{
         t: (from + to) / 2,
         value,
         title: stretchHours === 24 ? day : `${day}, ${formatClock(new Date(from))} to ${formatClock(new Date(to))}`,
-        rows: [{ label: '24-hour total, average', value: value > 0 ? formatAverage(value) : 'none logged', colour: colours.chart }, ...targetRow, ...stoolRows],
+        rows: [{ label: '24-hour total, average', value: value > 0 ? formatAverage(value) : 'none logged', colour: colours.chart }, ...fullRow(value > 0 && fullness ? fullness.mean(from, to) : null), ...targetRow, ...stoolRows],
       };
     }
     const sum = moving.at(t);
@@ -337,6 +383,7 @@ export const MovingTotalChart: React.FC<{
       title: `${day}, ${formatClock(new Date(t))}`,
       rows: [
         { label: '24 hours before', value: format(sum.total), colour: colours.chart },
+        ...fullRow(fullness ? fullness.at(t) : null),
         ...tipRows(t, sum.parts, inWindow),
         ...targetRow,
         ...stoolRows,
@@ -490,6 +537,12 @@ export const MovingTotalChart: React.FC<{
                     {stoolLines.length > 0 && (
                       <path d={smoothPath} fill="none" strokeWidth={5} strokeLinejoin="round" className="stroke-white dark:stroke-stone-900" />
                     )}
+                    {fullPath && (
+                      <>
+                        <path d={fullPath} fill="none" strokeWidth={4.5} strokeLinejoin="round" className="stroke-white dark:stroke-stone-900" />
+                        <path d={fullPath} fill="none" strokeWidth={1.75} strokeLinejoin="round" className="stroke-violet-600 dark:stroke-violet-400" />
+                      </>
+                    )}
                     <path d={smoothPath} fill="none" strokeWidth={2} strokeLinejoin="round" className={colours.line} />
                   </g>
                   {showEveryFeed && current.total >= axisMin && current.total <= axisMax && current.total > 0 && (
@@ -524,6 +577,12 @@ export const MovingTotalChart: React.FC<{
                 {legend.every}
               </span>
             )}
+            {fullPath && (
+              <span className="inline-flex items-center gap-1">
+                <span className="w-3.5 border-t-2 border-violet-600 dark:border-violet-400" />
+                Estimated fullness
+              </span>
+            )}
             {targetPaths.target && (
               <span className="inline-flex items-center gap-1">
                 <span className="w-3.5 border-t-[1.5px] border-dashed border-stone-500 dark:border-stone-400" />
@@ -544,6 +603,13 @@ export const MovingTotalChart: React.FC<{
             ))}
             {stoolLegend.length > 0 && <span>Thicker line = bigger load</span>}
           </div>
+          {fullPath && (
+            <p className="text-[0.625rem] text-stone-500 dark:text-stone-400">
+              Estimated fullness is the milk of the last 24 hours not yet passed as stool. Each stool takes off{' '}
+              {Math.round(cfg.fullness.emptiedPerLoad * 100)}% per load step (×1, ×2 and so on, at most{' '}
+              {Math.round(cfg.fullness.emptiedMax * 100)}%). It is a rough guess from your logs, not a medical measure.
+            </p>
+          )}
         </>
       )}
     </div>

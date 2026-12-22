@@ -39,6 +39,12 @@ export function stoolMarks(records: RoutineRecord[], nowMs: number): StoolMark[]
   return marks.sort((a, b) => a.ts - b.ts);
 }
 
+/** Share of the intake before it that a stool of this load takes off the estimated fullness. */
+export function stoolEmptiedShare(load: number): number {
+  const { emptiedPerLoad, emptiedMax } = APP_CONFIG.charts.movingTotal.fullness;
+  return Math.min(emptiedMax, Math.max(1, load) * emptiedPerLoad);
+}
+
 /** Line thickness for a load: x1 is the thinnest, chartFullSizeLoad and above the thickest. */
 export function stoolLineWidth(load: number, minPx: number, maxPx: number): number {
   const share = (load - 1) / Math.max(1, APP_CONFIG.diaper.chartFullSizeLoad - 1);
