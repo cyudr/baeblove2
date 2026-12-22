@@ -82,6 +82,10 @@ The only markdown files at the top level are `README.md`, `AGENTS.md` and `CLAUD
    the bar. Do not make the top bar `sticky`/`fixed` or see-through again. Use
    `scrollAppToTop()` / `appScrollTop()` from `src/utils/appScroll.ts` instead of
    `window.scrollTo` / `window.scrollY`, and listen for scrolling with `{ capture: true }`.
+10. **Lullaby player: leave the hidden YouTube player as it is.** It conflicts with YouTube's
+   policy, and the owner has decided to keep it (`docs/architecture.md` R10). Do not show, hide or
+   restyle it, or change how it plays in the background, without the owner asking. Which song
+   plays next is decided only in `src/lib/songLabels.ts`.
 
 ## Where code goes
 

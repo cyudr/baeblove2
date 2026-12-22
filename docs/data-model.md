@@ -1,6 +1,6 @@
 # baeblove — Data model and datapoint audit
 
-> **Status:** living document · **Audited against code:** 2026-12-14 (`main` @ `9b4db16`); tables in §1–§2 re-checked against `supabase/schema.sql` and the storage code on 2026-12-19 (`main` @ `0591f88`): every column the app writes is created by `schema.sql`.
+> **Status:** living document · **Audited against code:** 2026-12-14 (`main` @ `9b4db16`); tables in §1–§2 re-checked against `supabase/schema.sql` and the storage code on 2026-12-19 (`main` @ `0591f88`): every column the app writes is created by `schema.sql`. `songs` and `song_player_settings` re-checked on 2026-12-22 (`main` @ `cfba22a`).
 > **Companion docs:** [`architecture.md`](architecture.md) §8.2 (persistence patterns, short); [`design.md`](design.md) (screens that log each field); [`supabase/schema.sql`](../supabase/schema.sql) (DDL, source of truth) and [`README.md`](../README.md) (setup and user guide; §2.6 explains how the schema is applied).
 >
 > **Rules for editors (AI Studio, Claude, humans):**
@@ -101,9 +101,11 @@ Writes fall back to legacy column spellings `volumeMI`, `leftVolumeMI`, `rightVo
 | `"songName"` | `varchar` | Display name. |
 | `"songURL"` | `text` | YouTube / Spotify / SoundCloud / Vimeo / direct audio URL (older DBs: `json`; both read). |
 | `volume` | `smallint` | Per-song volume 0–100. |
-| `labels` | `jsonb` | Up to 5 short labels, e.g. `["Bedtime", "Piano"]` (Dec 2026, schema part 8). `null` = none; the app works without the column but cannot save labels. |
+| `labels` | `jsonb` | Up to 5 short labels, e.g. `["Bedtime", "Piano"]` (Dec 2026, schema part 8). `null` = none; the app works without the column but cannot save labels. Added to the live database by the owner on 22 Dec 2026. |
 | `name`, `remark` | | Who added it, note. |
 | `profile_id` | `bigint` | `null` = shared by all profiles. Legacy column `profileID` is still accepted. |
+
+At most 30 songs per child, shared songs included (`APP_CONFIG.songs.maxSongs`). Only the link is stored, never the audio or video.
 
 ### 2.6 `alarms` — reminders (Settings → Reminders, "Add to alarm" in Routine/Nursing, checkup scheduling)
 
@@ -426,6 +428,7 @@ Full DDL: `supabase/schema.sql`. Domain types: `src/types/index.ts`. Mapping cod
 | `routine.linked_table` / `linked_id` | diaper link | A diaper logged with a sleep, bath or activity points to that row. |
 | `health.feed_table` / `feed_id` | dose link | A medicine dose given with a feed points to that `routine` or `meals` row. |
 | `*.client_id` | — | Random UUID per new row, unique; stops duplicate saves. Old rows are empty. |
+| `songs.labels` | `labels` (`string[]`) | `jsonb` list; also accepts comma-separated text, as written by the spreadsheet export. |
 | `songs."songURL"` | `songURL` | `text` (older DBs may have `json`; both read). |
 | `"appConfig"` | — | Table name is camelCase and must be quoted. |
 | `alarms.alarm_time` | `HH:MM` | Stored as `time` (`HH:MM:00`). |

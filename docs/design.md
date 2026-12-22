@@ -1,6 +1,6 @@
 # baeblove — Product & Design System
 
-> **Status:** living document · **Last verified against code:** 2026-12-19 (`main` @ `0591f88`)
+> **Status:** living document · **Last verified against code:** 2026-12-19 (`main` @ `0591f88`); Lullabies 2026-12-22 (`main` @ `cfba22a`)
 > **Companion docs:** [`architecture.md`](architecture.md) covers system structure and persistence; [`data-model.md`](data-model.md) lists every datapoint a screen logs and where it is stored; [`README.md`](../README.md) is the user guide.
 >
 > **Rules for editors (AI Studio, Claude, humans):**
@@ -104,7 +104,12 @@ Home is a grouped list of pages:
 - **Family:** create, edit, switch, graduate fetal → baby, delete (site password or typed confirmation), change icon, feeding stage per child (`FeedingStagePicker`), caregivers list (`CaregiversEditor`), per-profile **Export all** (.zip of .xlsx) and restore.
 - **Data and History:** unified log history (all / routine / growth / clinical) with kind and caregiver filters and edit shortcuts; **History tools**: Import many logs (Gemini), Optimise History (Gemini proposals, approved one by one), Site diagnostics (settings keys, services, database check against `schema.sql`).
 - **Reports & backup:** fetal EFW formula, gestational method, growth standard (WHO or Singapore HPB booklet charts), growth smoothing method/window and velocity window (saved per profile), report export, JSON backup/restore and import, automatic backups (`AutoBackupCard`).
-- **Lullabies:** up to 10 songs (YouTube, YouTube Music, Spotify, SoundCloud, Vimeo, direct audio), per-song volume, transport, loop off/one/all (Loop One default), speed 0.5–2×, shuffle, auto-next, sleep timer.
+- **Lullabies:** up to 30 songs (YouTube, YouTube Music, Spotify, SoundCloud, Vimeo, direct audio), each with up to 5 labels (`songs.maxSongs`, `songs.maxLabelsPerSong`).
+  - *Player card* (`SongPlayerCard`, dark): play, previous, next; **Loop** Off / One / All / Labels (One is the default); with Labels, label chips with song counts, "Looping 2 of 6 songs" and a Has all / Has any switch; sleep timer; **speed** drag bar 0.5x to 2x in steps of 0.05 with presets 0.5x, 0.75x, 1x, 1.25x, 1.5x, 2x. Volume (saved per song), shuffle, video player and reset are under More.
+  - *Playlist:* tap a row to play or pause. A row shows the name, labels and note, never the link; a loop icon marks songs in the label loop. One pencil opens the song form.
+  - *Song form* (`SongFormSheet`): name, link (with "Open in …"), labels (chips used before, or typed), volume, caregiver, note, Save, Delete (asks first).
+  - The top bar song menu lists songs with their labels.
+  - The YouTube player stays hidden unless "Show video player" is on. This conflicts with YouTube's policy; the owner chose to keep it (`architecture.md` R10), so do not change it without asking.
 - **Reminders:** categories, repeat rules, synthesised sounds, per-alarm volume, list filtered to Active by default; global preferences (default sound/volume/snooze, quiet hours, auto-cleanup); reminders while the app is closed (`PushReminderToggle`).
 - **Privacy & lock:** Lock now, edit confirmation, and the account card (email sign-in: sign out, change password).
 - **Display & units** (this device only): units (metric/imperial), appearance (Auto / Light / Dark), page auto-refresh (default 30 min), display zoom.
@@ -298,4 +303,5 @@ Target: **WCAG 2.2 AA**.
 | D4 | No `prefers-reduced-motion` handling. | Add `motion-reduce:` variants to spinners/pulses. |
 | D5 | Product name: "baeblove" in the app, `index.html` and the web manifest; `metadata.json` (AI Studio) still says "Sprout & Bloom". | `metadata.json` is AI Studio's file: change it there if the owner wants. |
 | D6 | Button recipes vary slightly (`font-semibold` vs `font-bold`, with/without shadow). | Converge on §5 recipes, ideally via a shared `Button` component. |
+| D8 | YouTube lullabies play from a hidden player, against YouTube's policy (`architecture.md` R10). | Accepted by the owner (2026-12-22). If revisited: a small visible player, at least 200×200 px, while a YouTube song plays. |
 | D7 | ~100 `text-stone-500` usages without a `dark:` variant (low contrast in dark mode). | Add `dark:text-stone-400` when touching those components. |

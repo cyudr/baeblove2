@@ -405,6 +405,7 @@ wishes, with photos.
 - **Lullabies:** up to 30 songs (YouTube, Spotify, SoundCloud, audio links), each with up to 5
   labels such as Bedtime or Piano. Loop one song, all songs, or only the songs that have all (or
   any) of the labels you pick. Sleep timer, speed from 0.5x to 2x, shuffle and volume per song.
+  To add labels, tap the pencil next to a song.
 - **Display & units:** metric or imperial, light, dark or automatic theme, text and chart size.
 - **Privacy & lock:** lock the app on this device, sign out.
 
@@ -416,6 +417,10 @@ wishes, with photos.
   creating duplicates.
 - **Ask Gemini** (the round button on each tab) answers questions using your recent records.
   It gives information, not medical advice: talk to your paediatrician about health concerns.
+- **Lullabies and YouTube's rules.** YouTube songs play with the video hidden, which YouTube's
+  [developer policies](https://developers.google.com/youtube/terms/developer-policies) do not
+  allow, so YouTube could limit playback in the app. This is a known choice by the owner (details:
+  `docs/architecture.md` §11, R10). For audio file links, use only recordings you own or may play.
 
 ## 10. When something is wrong
 
@@ -424,6 +429,7 @@ wishes, with photos.
 | The app opens but shows no records | Check that `SUPABASE_SERVICE_ROLE_KEY`, `baepass_Key=1` and `bae_Key` are set in Vercel, redeploy, then **Lock now** in Settings → Privacy & lock and enter the password again. |
 | "The … table is not in Supabase yet" | Run `supabase/schema.sql` again (2.2). |
 | A save fails with a column error, or Site diagnostics shows a missing column | Run `supabase/schema.sql` again, or the SQL that Site diagnostics shows. |
+| "Song saved, but not its labels" | Run `supabase/schema.sql` again (it adds the `labels` column in part 8). |
 | Ask Gemini says it is not set up | Add `VITE_GEMINI_KEY_FREE` in Vercel and redeploy. |
 | Push reminders do not arrive | Check the four push variables, that `push-schedule.sql` ran with your own address and secret, that reminders are switched on on that phone, and on iPhone that the app was opened from the Home Screen. |
 | Changed a variable but nothing changed | Redeploy in Vercel: variables are read when the app is built. |
