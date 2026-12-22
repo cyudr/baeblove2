@@ -210,26 +210,26 @@ export const RoutineStatusCards: React.FC<RoutineStatusCardsProps> = ({
                 )}
               </NextFeedArea>
               {feedingNow && (
-                <div className="flex flex-col gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={finishRunningFeed}
-                    aria-label="Finish the feed: stops the timer and opens the feed to save"
-                    className="h-11 px-3.5 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-white bg-emerald-600"
-                  >
-                    <Check className="w-4 h-4" />
-                    <span>Finish</span>
-                  </button>
+                <div className="flex flex-col gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={feedTimer.running ? feedTimer.pause : feedTimer.start}
                     aria-label={feedTimer.running ? 'Pause the feed timer' : 'Resume the feed timer'}
-                    className={`h-11 px-3.5 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-white ${
+                    className={`h-9 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer text-white ${
                       feedTimer.running ? 'bg-amber-500' : 'bg-sky-600'
                     }`}
                   >
-                    {feedTimer.running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                    {feedTimer.running ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                     <span>{feedTimer.running ? 'Pause' : 'Resume'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={finishRunningFeed}
+                    aria-label="Finish the feed: stops the timer and opens the feed to save"
+                    className="h-9 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer text-white bg-emerald-600"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Finish</span>
                   </button>
                 </div>
               )}
