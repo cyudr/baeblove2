@@ -30,6 +30,7 @@ import type {
   FormulaSettings,
   MilkFreshnessConfig,
   QuietHoursMode,
+  SongLabelMatch,
   SongLoopMode,
   SongPlayerSettings,
   ThemePreference,
@@ -1462,19 +1463,33 @@ export const APP_CONFIG = {
   // 10. LULLABY & SONG LIST PLAYER (`public.songs`)
   // ==========================================================================
   songs: {
-    /** Maximum number of saved songs allowed in the Song List. */
-    maxSongs: 10,
+    /** Maximum number of saved songs allowed in Lullabies. */
+    maxSongs: 30,
+    /** Maximum number of labels on one song. */
+    maxLabelsPerSong: 5,
+    /** Longest label, in characters. */
+    maxLabelLength: 24,
+    /** Labels offered in the song form before the family has made its own. */
+    labelSuggestions: ['Bedtime', 'Nap', 'Calming', 'White noise', 'Playtime'] as const,
     /** Default caregiver / logger name when adding a song. */
     defaultLoggedBy: 'Mum' as string,
-    /** Supported playback speed options (YouTube IFrame API & HTML5 Audio compatible). */
-    playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const,
+    /** One-tap playback speeds. */
+    playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 2] as const,
+    /** Playback speed drag bar. */
+    playbackRateRange: { min: 0.5, max: 2, step: 0.05 },
     /** Optional sleep timer presets in minutes (0 = Off). */
     sleepTimerPresetsMin: [0, 15, 30, 45, 60] as const,
     /** Loop mode choices. */
     loopModes: [
-      { value: 'off' as SongLoopMode, label: 'No Loop' },
-      { value: 'one' as SongLoopMode, label: 'Loop One' },
-      { value: 'all' as SongLoopMode, label: 'Loop All' },
+      { value: 'off' as SongLoopMode, label: 'Off' },
+      { value: 'one' as SongLoopMode, label: 'One' },
+      { value: 'all' as SongLoopMode, label: 'All' },
+      { value: 'label' as SongLoopMode, label: 'Labels' },
+    ] as const,
+    /** How a label loop combines the picked labels. */
+    labelMatchModes: [
+      { value: 'all' as SongLabelMatch, label: 'Has all' },
+      { value: 'any' as SongLabelMatch, label: 'Has any' },
     ] as const,
     /**
      * Loop One on YouTube: seconds before the end at which the song jumps back to the start, so it
@@ -1493,6 +1508,8 @@ export const APP_CONFIG = {
       autoNext: true,
       sleepTimerMin: 0,
       selectedSongId: null,
+      loopLabels: [],
+      loopLabelMatch: 'all',
     } as SongPlayerSettings,
   },
 

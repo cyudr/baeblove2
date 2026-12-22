@@ -361,7 +361,8 @@ export interface NewNursingRecordInput {
  * Matches Supabase Postgres table: public."songs"
  * `profile_id` is int8 linking to the active profile's numeric ID;
  * `name` is the person who added the song; `songName` is the display title; `songURL` is the playable URL;
- * `volume` is the per-song playback volume percentage (0-100, default 80).
+ * `volume` is the per-song playback volume percentage (0-100, default 80);
+ * `labels` are up to 5 short tags (empty when the column is missing or unset).
  */
 export interface SongRecord {
   id: number;
@@ -371,6 +372,7 @@ export interface SongRecord {
   songURL: string | null;
   remark: string | null;
   volume: number | null;
+  labels: string[];
   profile_id: number | null;
 }
 
@@ -380,7 +382,16 @@ export interface NewSongRecordInput {
   songURL?: string | null;
   remark?: string | null;
   volume?: number | null;
+  /** A list, or "Bedtime, Piano" text from a spreadsheet import. */
+  labels?: string[] | string | null;
   profile_id?: string | number | null;
+}
+
+/** `warning`: the song was saved, but part of it was not. */
+export interface SongSaveResult {
+  record: SongRecord | null;
+  error?: string;
+  warning?: string;
 }
 
 export type AlarmSoundPreset =
@@ -539,7 +550,9 @@ export interface NewMilkFormulaTableRecordInput {
   velocityDays?: number | null;
 }
 
-export type SongLoopMode = 'off' | 'one' | 'all';
+export type SongLoopMode = 'off' | 'one' | 'all' | 'label';
+/** Label loop: songs with all of the picked labels, or with any of them. */
+export type SongLabelMatch = 'all' | 'any';
 
 export interface SongPlayerSettings {
   loopMode: SongLoopMode;
@@ -550,6 +563,8 @@ export interface SongPlayerSettings {
   autoNext: boolean;
   sleepTimerMin: number; // 0 = off
   selectedSongId: number | null;
+  loopLabels: string[];
+  loopLabelMatch: SongLabelMatch;
 }
 
 export interface MilkStashMovement {

@@ -184,7 +184,7 @@ export const IMPORT_TABLES: ImportTableDef[] = [
     key: 'songs',
     label: 'Songs',
     storage: 'db',
-    fields: { songName: 'text', songURL: 'text', volume: 'int', remark: 'text', name: 'text' },
+    fields: { songName: 'text', songURL: 'text', volume: 'int', labels: 'text', remark: 'text', name: 'text' },
     aliases: { songName: ['song', 'title'], songURL: ['url', 'link', 'songurl'], name: CAREGIVER_ALIASES },
     signature: ['songname', 'songurl'],
     identity: ['songURL'],

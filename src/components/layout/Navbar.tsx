@@ -1,7 +1,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { lazyView } from '../../utils/lazyView';
 import { useApp } from '../../context/AppContext';
-import { ChildProfile } from '../../types';
+import { ChildProfile, type SongLoopMode } from '../../types';
 import { SETTINGS_PAGE_LABELS, type SettingsSubTab } from '../views/settingsPages';
 import { APP_CONFIG } from '../../appConfig';
 import type { DisplayZoomTarget } from '../../types';
@@ -34,6 +34,7 @@ import {
   Pause,
   Repeat,
   Repeat1,
+  Tag,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -468,13 +469,15 @@ export const Navbar: React.FC<NavbarProps> = ({
               title={
                 currentSong
                   ? `${isSongPlaying ? 'Pause' : 'Play'} "${currentSong.songName || 'Song'}" (${songPlayerSettings.playbackRate}× · ${
-                      songPlayerSettings.loopMode === 'one'
+                      songPlayerSettings.loopMode === 'label'
+                        ? 'Loop labels'
+                        : songPlayerSettings.loopMode === 'one'
                         ? 'Loop One'
                         : songPlayerSettings.loopMode === 'all'
                           ? 'Loop All'
                           : 'No Loop'
                     })`
-                  : 'Add songs in Settings → Song List'
+                  : 'Add songs in Settings → Lullabies'
               }
               aria-label={isSongPlaying ? 'Pause song' : 'Play song'}
               className={`h-full px-2 flex items-center justify-center rounded-l-[11px] transition-colors cursor-pointer ${
@@ -536,7 +539,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   className="fixed left-2 right-2 top-14 sm:absolute sm:left-auto sm:right-0 sm:top-full mt-2 sm:w-64 max-h-[70vh] overflow-y-auto bg-white dark:bg-stone-800 rounded-2xl shadow-xl border border-stone-200 dark:border-stone-700 p-2 z-20 animate-in fade-in zoom-in-95 duration-150"
                 >
                   <div className="px-2.5 pt-1 pb-1.5 flex items-center justify-between text-[0.625rem] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-                    <span>Song List</span>
+                    <span>Lullabies</span>
                     <span className="font-mono tabular-nums">
                       {activeSongs.length}/{APP_CONFIG.songs.maxSongs}
                     </span>
@@ -587,16 +590,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 <span className="text-[0.625rem] font-mono text-stone-400 tabular-nums shrink-0">
                                   {index + 1}.
                                 </span>
-                                <span className="text-xs break-words min-w-0">
-                                  {song.songName || 'Untitled Song'}
+                                <span className="min-w-0">
+                                  <span className="block text-xs break-words">
+                                    {song.songName || 'Untitled song'}
+                                  </span>
+                                  {song.labels.length > 0 && (
+                                    <span className="block text-[0.6875rem] font-medium text-stone-500 dark:text-stone-400 break-words">
+                                      {song.labels.join(' · ')}
+                                    </span>
+                                  )}
                                 </span>
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
-                                <span className="text-[0.625rem] font-mono text-stone-500 dark:text-stone-400 tabular-nums">
-                                  {song.volume !== null && song.volume !== undefined
-                                    ? `${Math.max(0, Math.min(100, Math.round(song.volume)))}%`
-                                    : `${APP_CONFIG.songs.defaultPlayerSettings.volume}%`}
-                                </span>
                                 {isPlayingThis ? (
                                   <Pause className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 fill-current shrink-0" />
                                 ) : isSelected ? (
@@ -613,16 +618,22 @@ export const Navbar: React.FC<NavbarProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            const order = ['off', 'one', 'all'] as const;
+                            // Label loop is offered once labels are picked in Settings → Lullabies.
+                            const order: SongLoopMode[] =
+                              songPlayerSettings.loopLabels.length > 0
+                                ? ['off', 'one', 'all', 'label']
+                                : ['off', 'one', 'all'];
                             const next =
                               order[(order.indexOf(songPlayerSettings.loopMode) + 1) % order.length];
                             updateSongPlayerSettings({ loopMode: next });
                           }}
-                          title="Cycle loop mode (Off / Loop One / Loop All)"
+                          title="Cycle loop mode (Off / One / All / Labels)"
                           className="px-2 py-1 rounded-lg text-[0.625rem] font-bold border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 flex items-center gap-1 cursor-pointer"
                         >
                           {songPlayerSettings.loopMode === 'one' ? (
                             <Repeat1 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                          ) : songPlayerSettings.loopMode === 'label' ? (
+                            <Tag className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                           ) : (
                             <Repeat
                               className={`w-3 h-3 ${
@@ -637,18 +648,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                               ? '1'
                               : songPlayerSettings.loopMode === 'all'
                                 ? 'All'
-                                : 'Off'}
+                                : songPlayerSettings.loopMode === 'label'
+                                  ? 'Labels'
+                                  : 'Off'}
                           </span>
                         </button>
 
                         <button
                           type="button"
                           onClick={() => {
-                            const rates = [0.75, 1, 1.25, 1.5] as const;
-                            const idx = rates.indexOf(
-                              songPlayerSettings.playbackRate as (typeof rates)[number]
-                            );
-                            const next = rates[(idx + 1) % rates.length];
+                            const rates = APP_CONFIG.songs.playbackRates;
+                            const next =
+                              rates.find((r) => r > songPlayerSettings.playbackRate) ?? rates[0];
                             updateSongPlayerSettings({ playbackRate: next });
                           }}
                           title="Cycle playback speed"

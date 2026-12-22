@@ -7,6 +7,7 @@ import {
 import type {
   SongRecord,
   NewSongRecordInput,
+  SongSaveResult,
 } from '../../types';
 import {
   MISSING_SUPABASE_ERROR,
@@ -16,6 +17,7 @@ import {
   resolveNumericProfileId,
   toNullableText,
 } from './shared';
+import { normalizeSongLabels } from '../songLabels';
 
 // Moved out of careTablesStorage.ts with the code unchanged.
 
@@ -89,6 +91,7 @@ function normalizeSongRow(raw: Record<string, unknown>): SongRecord {
     songURL: unwrapSongUrlValue(raw.songURL ?? raw.song_url),
     remark: raw.remark !== null && raw.remark !== undefined ? String(raw.remark) : null,
     volume: normalizeSongVolume(raw.volume ?? raw.songVolume ?? raw.song_volume),
+    labels: normalizeSongLabels(raw.labels),
     profile_id:
       parsedProfileId !== null && !Number.isNaN(parsedProfileId) ? parsedProfileId : null,
   };
@@ -119,6 +122,18 @@ function isMissingSongsVolumeColumnError(
   return msg.includes('volume');
 }
 
+/** The `labels` column is added by schema.sql part 8; until the owner runs it, songs save without. */
+function isMissingSongsLabelsColumnError(
+  error: { message?: string; details?: string | null; code?: string | null } | null | undefined
+): boolean {
+  if (!error) return false;
+  if (error.code !== 'PGRST204' && error.code !== '42703') return false;
+  return `${error.message ?? ''} ${error.details ?? ''}`.toLowerCase().includes('labels');
+}
+
+const LABELS_NOT_SAVED =
+  'Song saved, but not its labels: the database needs the new "labels" column first (supabase/schema.sql, part 8).';
+
 export async function fetchSongRecords(): Promise<SongRecord[] | null> {
   if (!supabase) return null;
 
@@ -140,7 +155,7 @@ export async function fetchSongRecords(): Promise<SongRecord[] | null> {
 
 export async function insertSongRecord(
   input: NewSongRecordInput
-): Promise<{ record: SongRecord | null; error?: string }> {
+): Promise<SongSaveResult> {
   if (!supabase) {
     return { record: null, error: MISSING_SUPABASE_ERROR };
   }
@@ -148,6 +163,12 @@ export async function insertSongRecord(
   const resolvedVolume =
     normalizeSongVolume(input.volume) ?? APP_CONFIG.songs.defaultPlayerSettings.volume;
   let includeVolume = true;
+  const labels = normalizeSongLabels(input.labels);
+  let includeLabels = labels.length > 0;
+  const savedResult = (row: Record<string, unknown>): SongSaveResult => ({
+    record: normalizeSongRow(row),
+    ...(labels.length > 0 && !includeLabels ? { warning: LABELS_NOT_SAVED } : {}),
+  });
 
   const buildPayload = (nonNullProfileId = false): Record<string, unknown> => {
     const numericProfileId = resolveNumericProfileId(input.profile_id);
@@ -161,10 +182,11 @@ export async function insertSongRecord(
     if (includeVolume) {
       payload.volume = resolvedVolume;
     }
+    if (includeLabels) payload.labels = labels;
     return payload;
   };
 
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
     const payload = buildPayload(false);
     const res = await supabase.from(SONGS_TABLE).insert([payload]).select('*');
     const row = Array.isArray(res.data)
@@ -172,7 +194,7 @@ export async function insertSongRecord(
       : undefined;
 
     if (!res.error && row) {
-      return { record: normalizeSongRow(row) };
+      return savedResult(row);
     }
 
     if (res.error && (res.error.code === 'PGRST204' || res.error.code === '42703')) {
@@ -181,6 +203,10 @@ export async function insertSongRecord(
       }
       if (includeVolume && isMissingSongsVolumeColumnError(res.error)) {
         includeVolume = false;
+        continue;
+      }
+      if (includeLabels && isMissingSongsLabelsColumnError(res.error)) {
+        includeLabels = false;
         continue;
       }
     }
@@ -201,7 +227,7 @@ export async function insertSongRecord(
         : undefined;
 
       if (!retryRes.error && retryRow) {
-        return { record: normalizeSongRow(retryRow) };
+        return savedResult(retryRow);
       }
       return {
         record: null,
@@ -228,14 +254,15 @@ export async function insertSongRecord(
 export async function updateSongRecord(
   id: number,
   updates: NewSongRecordInput
-): Promise<{ record: SongRecord | null; error?: string }> {
+): Promise<SongSaveResult> {
   if (!supabase) {
     return { record: null, error: MISSING_SUPABASE_ERROR };
   }
 
   let includeVolume = 'volume' in updates;
+  let includeLabels = 'labels' in updates;
 
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
     const payload: Record<string, unknown> = {};
     if ('name' in updates) payload.name = toNullableText(updates.name);
     if ('songName' in updates) payload.songName = toNullableText(updates.songName);
@@ -245,12 +272,14 @@ export async function updateSongRecord(
       payload.volume =
         normalizeSongVolume(updates.volume) ?? APP_CONFIG.songs.defaultPlayerSettings.volume;
     }
+    if (includeLabels) payload.labels = normalizeSongLabels(updates.labels);
     if ('profile_id' in updates) {
       payload[songsColumnMap.profileCol] = resolveNumericProfileId(updates.profile_id);
     }
 
+    const warning = 'labels' in updates && !includeLabels ? { warning: LABELS_NOT_SAVED } : {};
     if (Object.keys(payload).length === 0) {
-      return { record: null };
+      return { record: null, ...warning };
     }
 
     const { data, error } = await supabase
@@ -267,6 +296,10 @@ export async function updateSongRecord(
         includeVolume = false;
         continue;
       }
+      if (includeLabels && isMissingSongsLabelsColumnError(error)) {
+        includeLabels = false;
+        continue;
+      }
     }
 
     if (error) {
@@ -278,7 +311,7 @@ export async function updateSongRecord(
     const savedRow = Array.isArray(data)
       ? (data[0] as Record<string, unknown> | undefined)
       : undefined;
-    return { record: savedRow ? normalizeSongRow(savedRow) : null };
+    return { record: savedRow ? normalizeSongRow(savedRow) : null, ...warning };
   }
 
   return { record: null, error: `Unable to update "${SONGS_TABLE}" record ${id}.` };

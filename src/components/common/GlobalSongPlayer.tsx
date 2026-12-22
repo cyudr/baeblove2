@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { parseSongUrl, type ParsedSongSource } from '../../utils/songUrlParser';
 import { APP_CONFIG } from '../../appConfig';
+import { repeatsCurrentSong } from '../../lib/songLabels';
 import { ExternalLink, Music2, X } from 'lucide-react';
 
 interface YTPlayerInstance {
@@ -168,7 +169,7 @@ function sendYtPostMessage(iframe: HTMLIFrameElement | null, func: string, args:
 function getYouTubeErrorMessage(code: number): string {
   switch (code) {
     case 2:
-      return 'Invalid YouTube video ID. Check the song URL in Settings → Song List.';
+      return 'Invalid YouTube video ID. Check the song link in Settings → Lullabies.';
     case 5:
       return 'Browser player could not play this YouTube stream.';
     case 100:
@@ -195,6 +196,7 @@ function getYtSecondsLeft(player: YTPlayerInstance): number | null {
 
 export const GlobalSongPlayer: React.FC = () => {
   const {
+    activeSongs,
     currentSong,
     isSongPlaying,
     setIsSongPlaying,
@@ -211,6 +213,12 @@ export const GlobalSongPlayer: React.FC = () => {
   const parsedSource = useMemo(
     () => (currentSong?.songURL ? parseSongUrl(currentSong.songURL) : null),
     [currentSong?.songURL]
+  );
+
+  // Loop One, or a label loop that holds only this song: it restarts without a new play request.
+  const repeatsThisSong = useMemo(
+    () => repeatsCurrentSong(activeSongs, songPlayerSettings, currentSong?.id ?? null),
+    [activeSongs, songPlayerSettings, currentSong?.id]
   );
 
   const isYouTube = Boolean(
@@ -247,6 +255,7 @@ export const GlobalSongPlayer: React.FC = () => {
 
   // Refs to latest reactive values so YouTube callbacks & synchronous click handlers never read stale state
   const settingsRef = useRef(songPlayerSettings);
+  const repeatsRef = useRef(repeatsThisSong);
   const isPlayingRef = useRef(isSongPlaying);
   const playNextRef = useRef(playNextSong);
   const parsedSourceRef = useRef(parsedSource);
@@ -256,6 +265,7 @@ export const GlobalSongPlayer: React.FC = () => {
   const lastEndHandledAtRef = useRef<number>(0);
 
   settingsRef.current = songPlayerSettings;
+  repeatsRef.current = repeatsThisSong;
   isPlayingRef.current = isSongPlaying;
   playNextRef.current = playNextSong;
   parsedSourceRef.current = parsedSource;
@@ -395,12 +405,12 @@ export const GlobalSongPlayer: React.FC = () => {
       clearRetryTimers();
       safariPendingUnlockRef.current = false;
       const cfg = settingsRef.current;
-      if (cfg.loopMode === 'one') {
+      if (repeatsRef.current) {
         restartYouTubeFromStart(player, parsedSourceRef.current);
         // Keep the app state on "playing": a stray PAUSED event at the end of the track may have
         // flipped it, which would make the play/pause effect pause the restarted song again.
         setIsSongPlaying(true);
-      } else if (cfg.loopMode === 'all' || cfg.autoNext) {
+      } else if (cfg.loopMode === 'all' || cfg.loopMode === 'label' || cfg.autoNext) {
         playNextRef.current(true);
       } else {
         isPlayingRef.current = false;
@@ -910,7 +920,7 @@ export const GlobalSongPlayer: React.FC = () => {
   // background; a seek on a song that is still playing carries on without one.
   useEffect(() => {
     if (!isYouTube || !isSongPlaying) return;
-    if (songPlayerSettings.loopMode !== 'one' || !parsedSource?.videoId) return;
+    if (!repeatsThisSong || !parsedSource?.videoId) return;
     const leadSec = APP_CONFIG.songs.loopRestartLeadSec;
     const pollId = window.setInterval(() => {
       if (!mountedRef.current || !isPlayingRef.current) return;
@@ -929,7 +939,7 @@ export const GlobalSongPlayer: React.FC = () => {
       }
     }, 400);
     return () => window.clearInterval(pollId);
-  }, [isYouTube, isSongPlaying, songPlayerSettings.loopMode, parsedSource?.videoId]);
+  }, [isYouTube, isSongPlaying, repeatsThisSong, parsedSource?.videoId]);
 
   // When the app comes back to the front (phone unlocked, back from another app), resume a song
   // that should still be playing but was stopped by the phone while in the background.
@@ -990,7 +1000,7 @@ export const GlobalSongPlayer: React.FC = () => {
     audio.volume = Math.max(0, Math.min(1, songPlayerSettings.volume / 100));
     audio.muted = songPlayerSettings.muted;
     audio.playbackRate = songPlayerSettings.playbackRate;
-    audio.loop = songPlayerSettings.loopMode === 'one';
+    audio.loop = repeatsThisSong;
 
     if (isSongPlaying) {
       if (!audio.paused) {
@@ -1015,7 +1025,7 @@ export const GlobalSongPlayer: React.FC = () => {
     songPlayerSettings.volume,
     songPlayerSettings.muted,
     songPlayerSettings.playbackRate,
-    songPlayerSettings.loopMode,
+    repeatsThisSong,
     setIsSongPlaying,
     setSongPlayerStatus,
   ]);
@@ -1040,7 +1050,7 @@ export const GlobalSongPlayer: React.FC = () => {
         preload={isDirectAudio ? 'auto' : 'none'}
         playsInline
         onEnded={() => {
-          if (songPlayerSettings.loopMode === 'one') {
+          if (repeatsThisSong) {
             if (audioRef.current) {
               audioRef.current.currentTime = 0;
               void audioRef.current.play().catch(() => {
@@ -1049,7 +1059,11 @@ export const GlobalSongPlayer: React.FC = () => {
             }
             return;
           }
-          if (songPlayerSettings.loopMode === 'all' || songPlayerSettings.autoNext) {
+          if (
+            songPlayerSettings.loopMode === 'all' ||
+            songPlayerSettings.loopMode === 'label' ||
+            songPlayerSettings.autoNext
+          ) {
             playNextSong(true);
           } else {
             setIsSongPlaying(false);
@@ -1079,7 +1093,7 @@ export const GlobalSongPlayer: React.FC = () => {
             <div className="flex items-center gap-1.5 min-w-0">
               <Music2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span className="text-xs font-bold text-stone-900 dark:text-white break-words">
-                {currentSong.songName || 'Untitled Song'}
+                {currentSong.songName || 'Untitled song'}
               </span>
             </div>
             <div className="flex items-center gap-1 shrink-0">

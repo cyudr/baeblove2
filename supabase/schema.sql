@@ -21,6 +21,7 @@
 --   5     Indexes and client_id (duplicate-safe saves)
 --   6     One-decimal milk amounts (numeric(10,1)); skipped once applied
 --   7     Descriptions of tables and columns (notes only, shown in the Table Editor)
+--   8     songs.labels: up to 5 labels per lullaby
 --
 -- Adding to this file: append a new numbered part at the end with the month it was added,
 -- list it here, and keep every statement additive and safe to run again.
@@ -151,7 +152,7 @@ alter table public.nursing add column if not exists "rightDurationSec" integer;
 create index if not exists nursing_profile_id_idx on public.nursing (profile_id);
 
 -- 6. Song list table: "songs"
--- Stores up to 10 custom lullaby / music links playable from the top bar and Settings -> Song List.
+-- Stores up to 30 custom lullaby / music links playable from the top bar and Settings -> Lullabies.
 -- If your existing table still has "songURL" as json, run:
 --   alter table public.songs alter column "songURL" type text using ("songURL"#>>'{}');
 create table if not exists public.songs (
@@ -879,3 +880,10 @@ begin
     end if;
   end loop;
 end $$;
+
+-- 8. Lullaby labels (Dec 2026): up to 5 short labels per song, for example ["Bedtime", "Piano"].
+-- Additive and nullable: existing songs keep every value and simply have no labels yet.
+alter table public.songs add column if not exists labels jsonb;
+comment on column public.songs.labels is 'Labels of the song, a list of up to 5 short texts.';
+
+notify pgrst, 'reload schema';
