@@ -75,7 +75,7 @@ export const MovingMilkChart: React.FC<
       colours={MILK_COLOURS}
       format={milkText}
       formatAverage={wholeMilkText}
-      axisFloor={200}
+      axisMinStep={50}
       legend={{ smoothed: 'Milk in 24 hours, smoothed', every: 'Every feed' }}
       tipRows={(_t, [ebmMl = 0, formulaMl = 0], inWindow) => [
         { label: 'EBM', value: milkText(ebmMl) },
@@ -110,7 +110,7 @@ export const MovingMealsChart: React.FC<{
       colours={MEAL_COLOURS}
       format={mealText}
       formatAverage={mealText}
-      axisFloor={4}
+      axisMinStep={1}
       legend={{ smoothed: 'Meals in 24 hours, smoothed', every: 'Every meal' }}
       tipRows={(_t, _parts, inWindow) =>
         meals

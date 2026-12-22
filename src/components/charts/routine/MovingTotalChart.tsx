@@ -1,15 +1,14 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { RoutineRecord } from '../../../types';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { getFigureZoomScale } from '../../../hooks/useChartContainerWidth';
 import { formatChartDay, formatClock, formatDateWords } from '../../../utils/formatDate';
-import { buildMovingTotal, type TimedAmount } from '../../../utils/movingTotal';
+import { buildMovingTotal, fitAxis, type TimedAmount } from '../../../utils/movingTotal';
 import { ChartTipBody, ChartTipFrame } from '../ChartTip';
 import {
   type DailyMilkTarget,
   type SharedChartControls,
-  computeNiceAxisMax,
   formatLocalYMD,
   isCurrentPeriodKey,
   shiftLocalYMD,
@@ -42,7 +41,7 @@ const splitAtGaps = (points: LinePoint[]): LinePoint[][] => {
 
 /** Colours of one chart; milk and solid food keep the colours they have elsewhere. */
 export interface MovingTotalColours {
-  /** Swatch in the tip, and the shaded area. */
+  /** Swatch in the tip. */
   chart: string;
   line: string;
   thinLine: string;
@@ -75,8 +74,8 @@ export const MovingTotalChart: React.FC<{
   format: (value: number) => string;
   /** An average, when it reads differently (whole mL). */
   formatAverage: (value: number) => string;
-  /** Smallest top of the axis. */
-  axisFloor: number;
+  /** Smallest distance between two axis labels. */
+  axisMinStep: number;
   legend: { smoothed: string; every: string };
   /** More lines in the tip for the 24 hours ending at `t`. */
   tipRows: (t: number, parts: number[], inWindow: (ms: number) => boolean) => TipRow[];
@@ -92,7 +91,7 @@ export const MovingTotalChart: React.FC<{
   colours,
   format,
   formatAverage,
-  axisFloor,
+  axisMinStep,
   legend,
   tipRows,
   targetFor,
@@ -160,13 +159,6 @@ export const MovingTotalChart: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firstKey, targetFor, formatLocalYMD(new Date(nowMs))]);
 
-  const axisMax = useMemo(() => {
-    let max = 0;
-    for (const s of moving.steps) max = Math.max(max, s.total);
-    for (const t of targets) max = Math.max(max, t.target.targetMl, t.target.maxMl ?? 0);
-    return computeNiceAxisMax(max, axisFloor);
-  }, [moving, targets, axisFloor]);
-
   const daysPerCol = granularity === 'daily' ? 1 : granularity === 'weekly' ? 7 : 30.4;
   const dayPx = colW / daysPerCol;
   const showEveryFeed = dayPx >= cfg.everyFeedMinDayPx;
@@ -174,7 +166,6 @@ export const MovingTotalChart: React.FC<{
   const stretchHours =
     cfg.stretchHours.find((h) => (h / 24) * dayPx >= cfg.minStretchPx) ?? cfg.stretchHours[cfg.stretchHours.length - 1];
 
-  const y = (value: number) => TOP + plotH - (Math.min(axisMax, Math.max(0, value)) / axisMax) * plotH;
   const periodIndex = (t: number) => {
     let i = 0;
     let hi = bounds.length - 2;
@@ -200,8 +191,8 @@ export const MovingTotalChart: React.FC<{
   const startMs = moving.startMs !== null && bounds.length > 0 ? Math.max(moving.startMs, bounds[0]) : null;
   const hasLine = startMs !== null && startMs < nowMs;
 
-  const { smoothPath, areaPath, everyFeedPath } = useMemo(() => {
-    if (!hasLine || startMs === null) return { smoothPath: '', areaPath: '', everyFeedPath: '' };
+  const { smooth, every } = useMemo(() => {
+    if (!hasLine || startMs === null) return { smooth: [], every: [] };
     const smooth: LinePoint[] = [];
     for (let t = startMs; t < nowMs; ) {
       const s = stretchAt(t, stretchHours);
@@ -221,19 +212,33 @@ export const MovingTotalChart: React.FC<{
       }
       every.push({ x: x(nowMs), value });
     }
-    const runs = splitAtGaps(smooth);
-    const line = (run: LinePoint[]) => run.map((p) => `${p.x.toFixed(1)} ${y(p.value).toFixed(1)}`).join(' L ');
-    return {
-      smoothPath: runs.map((run) => `M ${line(run)}`).join(' '),
-      areaPath: runs
-        .map((run) => `M ${run[0].x.toFixed(1)} ${y(0)} L ${line(run)} L ${run[run.length - 1].x.toFixed(1)} ${y(0)} Z`)
-        .join(' '),
-      everyFeedPath: splitAtGaps(every)
-        .map((run) => `M ${line(run)}`)
-        .join(' '),
-    };
+    return { smooth, every };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [moving, bounds, colW, axisMax, plotH, stretchHours, showEveryFeed, nowMs, startMs, hasLine]);
+  }, [moving, bounds, colW, stretchHours, showEveryFeed, nowMs, startMs, hasLine]);
+
+  // The axis fits the line and the daily target of the days in view (owner, Dec 22 2026), so it
+  // follows the strip as it scrolls and does not start at zero.
+  const viewTo = ((spec?.windowTo ?? 0) + 1) * colW;
+  const viewFrom = viewTo - (spec?.inViewExact ?? 1) * colW;
+  const ticks = useMemo(() => {
+    const inView = (px: number) => px >= viewFrom && px <= viewTo;
+    const line = (every.length > 0 ? every : smooth).filter((p) => p.value > 0 && inView(p.x)).map((p) => p.value);
+    const target = targets.filter((t) => inView(x(t.ms))).map((t) => t.target.targetMl);
+    return fitAxis([...line, ...target], axisMinStep);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [smooth, every, targets, viewFrom, viewTo, axisMinStep]);
+  const axisMin = ticks[0];
+  const axisMax = ticks[ticks.length - 1];
+  const y = (value: number) => TOP + plotH - ((value - axisMin) / (axisMax - axisMin)) * plotH;
+
+  const { smoothPath, everyFeedPath } = useMemo(() => {
+    const path = (points: LinePoint[]) =>
+      splitAtGaps(points)
+        .map((run) => `M ${run.map((p) => `${p.x.toFixed(1)} ${y(p.value).toFixed(1)}`).join(' L ')}`)
+        .join(' ');
+    return { smoothPath: path(smooth), everyFeedPath: path(every) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [smooth, every, axisMin, axisMax, plotH]);
 
   const targetPaths = useMemo(() => {
     const path = (value: (t: (typeof targets)[number]['target']) => number | null) =>
@@ -246,7 +251,13 @@ export const MovingTotalChart: React.FC<{
         .join(' ');
     return { target: path((t) => t.targetMl), min: path((t) => t.minMl), max: path((t) => t.maxMl) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targets, bounds, colW, axisMax, plotH]);
+  }, [targets, bounds, colW, axisMin, axisMax, plotH]);
+  // The min and max lines are drawn where they fall inside the fitted axis.
+  const boundsInView = targets.some(({ ms, target }) => {
+    const px = x(ms);
+    return px >= viewFrom && px <= viewTo && [target.minMl, target.maxMl].some((v) => v !== null && v >= axisMin && v <= axisMax);
+  });
+  const clipId = useId();
 
   if (!spec) return null;
 
@@ -300,7 +311,6 @@ export const MovingTotalChart: React.FC<{
   };
 
   const labelStride = Math.max(1, Math.ceil(APP_CONFIG.charts.responsive.routine.dailyBarMinLabelPx / colW));
-  const ticks = [0, axisMax / 2, axisMax];
 
   return (
     <div className="pt-3 border-t border-stone-100 dark:border-stone-800 space-y-2">
@@ -397,29 +407,33 @@ export const MovingTotalChart: React.FC<{
                   {ticks.map((v) => (
                     <line key={v} x1={0} x2={W} y1={y(v)} y2={y(v)} strokeWidth={1} className="stroke-stone-200 dark:stroke-stone-800" />
                   ))}
-                  <path d={areaPath} fill={colours.chart} opacity={0.12} />
-                  {[targetPaths.min, targetPaths.max].map(
-                    (d, i) =>
-                      d && (
-                        <path
-                          key={i}
-                          d={d}
-                          fill="none"
-                          strokeWidth={0.95}
-                          strokeDasharray="1.5 3"
-                          strokeLinecap="round"
-                          className="stroke-pink-500/80 dark:stroke-pink-400/80"
-                        />
-                      )
-                  )}
-                  {targetPaths.target && (
-                    <path d={targetPaths.target} fill="none" strokeWidth={1.25} strokeDasharray="4 3" className="stroke-stone-500 dark:stroke-stone-400" />
-                  )}
-                  {everyFeedPath && (
-                    <path d={everyFeedPath} fill="none" strokeWidth={1} strokeLinejoin="round" className={colours.thinLine} />
-                  )}
-                  <path d={smoothPath} fill="none" strokeWidth={2} strokeLinejoin="round" className={colours.line} />
-                  {showEveryFeed && current.total > 0 && (
+                  <clipPath id={clipId}>
+                    <rect x={0} y={TOP - 2} width={W} height={plotH + 4} />
+                  </clipPath>
+                  <g clipPath={`url(#${clipId})`}>
+                    {[targetPaths.min, targetPaths.max].map(
+                      (d, i) =>
+                        d && (
+                          <path
+                            key={i}
+                            d={d}
+                            fill="none"
+                            strokeWidth={0.95}
+                            strokeDasharray="1.5 3"
+                            strokeLinecap="round"
+                            className="stroke-pink-500/80 dark:stroke-pink-400/80"
+                          />
+                        )
+                    )}
+                    {targetPaths.target && (
+                      <path d={targetPaths.target} fill="none" strokeWidth={1.25} strokeDasharray="4 3" className="stroke-stone-500 dark:stroke-stone-400" />
+                    )}
+                    {everyFeedPath && (
+                      <path d={everyFeedPath} fill="none" strokeWidth={1} strokeLinejoin="round" className={colours.thinLine} />
+                    )}
+                    <path d={smoothPath} fill="none" strokeWidth={2} strokeLinejoin="round" className={colours.line} />
+                  </g>
+                  {showEveryFeed && current.total >= axisMin && current.total <= axisMax && current.total > 0 && (
                     <circle cx={x(nowMs)} cy={y(current.total)} r={3.5} strokeWidth={1.5} className={`${colours.dot} stroke-white dark:stroke-stone-900`} />
                   )}
                   {active && (
@@ -433,7 +447,7 @@ export const MovingTotalChart: React.FC<{
                         strokeWidth={1}
                         className="stroke-stone-400 dark:stroke-stone-500"
                       />
-                      <circle cx={x(active.t)} cy={y(active.value)} r={4} strokeWidth={2} className={`${colours.dot} stroke-white dark:stroke-stone-900`} />
+                      <circle cx={x(active.t)} cy={y(Math.min(axisMax, Math.max(axisMin, active.value)))} r={4} strokeWidth={2} className={`${colours.dot} stroke-white dark:stroke-stone-900`} />
                     </g>
                   )}
                 </svg>
@@ -457,7 +471,7 @@ export const MovingTotalChart: React.FC<{
                 Daily target (by weight)
               </span>
             )}
-            {(targetPaths.min || targetPaths.max) && (
+            {boundsInView && (
               <span className="inline-flex items-center gap-1">
                 <span className="w-3.5 border-t border-dotted border-pink-500 dark:border-pink-400" />
                 Min–Max

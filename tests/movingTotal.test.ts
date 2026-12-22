@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MealRecord, RoutineRecord } from '../src/types';
-import { buildMovingTotal, mealAmounts, milkAmounts } from '../src/utils/movingTotal';
+import { buildMovingTotal, fitAxis, mealAmounts, milkAmounts } from '../src/utils/movingTotal';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -54,5 +54,20 @@ describe('buildMovingTotal', () => {
     expect(meals.at(at(10, 13)).total).toBe(1);
     expect(meals.at(at(10, 19)).total).toBe(2);
     expect(meals.at(at(11, 13)).total).toBe(1);
+  });
+});
+
+describe('fitAxis', () => {
+  it('fits round labels around the values instead of starting at zero', () => {
+    expect(fitAxis([662, 1010, 1200], 50)).toEqual([600, 800, 1000, 1200]);
+    expect(fitAxis([712, 760], 50)).toEqual([700, 750, 800]);
+    expect(fitAxis([1, 3], 1)).toEqual([1, 2, 3]);
+  });
+
+  it('gives a flat line room and never goes below zero', () => {
+    expect(fitAxis([2, 2], 1)).toEqual([1, 2, 3]);
+    expect(fitAxis([800], 50)).toEqual([750, 800, 850]);
+    expect(fitAxis([0.4], 1)).toEqual([0, 1]);
+    expect(fitAxis([], 50)).toEqual([0, 50, 100, 150, 200]);
   });
 });
