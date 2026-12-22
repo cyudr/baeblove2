@@ -1264,6 +1264,21 @@ export const APP_CONFIG = {
       maxWeeks: 160,
       maxMonths: 48,
     },
+    /** Moving 24-hour milk chart under Rhythms, Feed, Both (owner, Dec 22 2026). */
+    movingMilk: {
+      /** Length of the moving window. */
+      windowHours: 24,
+      /** Days at least this wide also show every feed, as a thin line behind the smoothed one. */
+      everyFeedMinDayPx: 36,
+      /**
+       * The smoothed line averages the moving total over the shortest of these stretches (hours)
+       * that is at least `minStretchPx` wide. 4 hours evens out feeds given a little earlier or
+       * later than the day before.
+       */
+      stretchHours: [4, 6, 8, 12, 24],
+      minStretchPx: 3,
+      baseHeightPx: 150,
+    },
     milkIntakeStrip: {
       /** Days drawn on each side of the day in view; the rest are empty placeholders until scrolled near. */
       renderNearbyDays: 3,

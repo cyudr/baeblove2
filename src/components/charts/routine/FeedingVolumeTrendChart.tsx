@@ -9,7 +9,6 @@ import {
   buildDailyRoutineSeries,
   buildMonthlyRoutineBoxPlots,
   buildWeeklyRoutineBoxPlots,
-  isMilkTargetEligibleOnDate,
   type DailyRoutineBucket,
   type DailySpanOption,
   type MonthlySpanOption,
@@ -23,7 +22,6 @@ import {
 } from '../../../utils/milkPlan';
 import { ChartTipFrame } from '../ChartTip';
 import { useRhythmEdit } from '../RhythmEdit';
-import { ageDaysOnDate, computeDailyMilkRange } from '../../../utils/milkTargets';
 import { SvgBoxPlot } from './SvgBoxPlot';
 import {
   ChartControls,
@@ -40,7 +38,7 @@ import {
   getPeriodEligibleMilkDates,
   getWeekIndexLabel,
   isFeedRow,
-  milkTargetPct,
+  resolveDailyMilkTarget,
   useChartControlState,
   useRoutineStripSpec,
   useStripScroll,
@@ -156,43 +154,18 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
   }, [windowSeries]);
 
   const dailyTargets = useMemo(() => {
-    return dailySeries.map((bucket) => {
-      if (!isMilkTargetEligibleOnDate(bucket.date, birthDate)) {
-        return null;
-      }
-      if (resolveWeightForDate && effectiveTargetMlPerKg && effectiveTargetMlPerKg > 0) {
-        const resolved = resolveWeightForDate(bucket.date);
-        const range =
-          resolved && resolved.weightKg > 0
-            ? computeDailyMilkRange({
-                weightKg: resolved.weightKg,
-                ageDays: ageDaysOnDate(bucket.date, birthDate),
-                minRateMlPerKg: minRateMlPerKg ?? effectiveTargetMlPerKg,
-                maxRateMlPerKg: maxRateMlPerKg ?? effectiveTargetMlPerKg,
-                targetPct: milkTargetPct(minRateMlPerKg, maxRateMlPerKg, effectiveTargetMlPerKg),
-              })
-            : null;
-        if (resolved && range) {
-          return {
-            targetMl: range.targetMl,
-            minMl: minRateMlPerKg && minRateMlPerKg > 0 ? range.minMl : null,
-            maxMl: maxRateMlPerKg && maxRateMlPerKg > 0 ? range.maxMl : null,
-            weightKg: resolved.weightKg,
-            isExactWeight: resolved.isExact,
-          };
-        }
-      }
-      if (estimatedTargetMl && estimatedTargetMl > 0) {
-        return {
-          targetMl: estimatedTargetMl,
-          minMl: targetMinMl && targetMinMl > 0 ? targetMinMl : null,
-          maxMl: targetMaxMl && targetMaxMl > 0 ? targetMaxMl : null,
-          weightKg: null,
-          isExactWeight: false,
-        };
-      }
-      return null;
-    });
+    return dailySeries.map((bucket) =>
+      resolveDailyMilkTarget(bucket.date, {
+        birthDate,
+        resolveWeightForDate,
+        effectiveTargetMlPerKg,
+        minRateMlPerKg,
+        maxRateMlPerKg,
+        estimatedTargetMl,
+        targetMinMl,
+        targetMaxMl,
+      })
+    );
   }, [
     dailySeries,
     birthDate,

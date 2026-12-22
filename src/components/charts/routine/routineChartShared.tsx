@@ -257,6 +257,77 @@ export function milkTargetPct(
   return Math.min(100, Math.max(0, ((targetRate - lo) / (hi - lo)) * 100));
 }
 
+/** What a day's milk target is worked out from; the props of the milk charts. */
+export interface DailyMilkTargetInputs {
+  birthDate?: string | null;
+  resolveWeightForDate?: (dateStr: string) => ResolvedDailyWeight | null;
+  effectiveTargetMlPerKg?: number | null;
+  minRateMlPerKg?: number | null;
+  maxRateMlPerKg?: number | null;
+  estimatedTargetMl?: number | null;
+  targetMinMl?: number | null;
+  targetMaxMl?: number | null;
+}
+
+export interface DailyMilkTarget {
+  targetMl: number;
+  minMl: number | null;
+  maxMl: number | null;
+  weightKg: number | null;
+  isExactWeight: boolean;
+}
+
+/** Recommended milk for one day, from that day's weight (else the current estimate). */
+export function resolveDailyMilkTarget(
+  date: string,
+  {
+    birthDate = null,
+    resolveWeightForDate,
+    effectiveTargetMlPerKg,
+    minRateMlPerKg,
+    maxRateMlPerKg,
+    estimatedTargetMl,
+    targetMinMl,
+    targetMaxMl,
+  }: DailyMilkTargetInputs
+): DailyMilkTarget | null {
+  if (!isMilkTargetEligibleOnDate(date, birthDate)) {
+    return null;
+  }
+  if (resolveWeightForDate && effectiveTargetMlPerKg && effectiveTargetMlPerKg > 0) {
+    const resolved = resolveWeightForDate(date);
+    const range =
+      resolved && resolved.weightKg > 0
+        ? computeDailyMilkRange({
+            weightKg: resolved.weightKg,
+            ageDays: ageDaysOnDate(date, birthDate),
+            minRateMlPerKg: minRateMlPerKg ?? effectiveTargetMlPerKg,
+            maxRateMlPerKg: maxRateMlPerKg ?? effectiveTargetMlPerKg,
+            targetPct: milkTargetPct(minRateMlPerKg, maxRateMlPerKg, effectiveTargetMlPerKg),
+          })
+        : null;
+    if (resolved && range) {
+      return {
+        targetMl: range.targetMl,
+        minMl: minRateMlPerKg && minRateMlPerKg > 0 ? range.minMl : null,
+        maxMl: maxRateMlPerKg && maxRateMlPerKg > 0 ? range.maxMl : null,
+        weightKg: resolved.weightKg,
+        isExactWeight: resolved.isExact,
+      };
+    }
+  }
+  if (estimatedTargetMl && estimatedTargetMl > 0) {
+    return {
+      targetMl: estimatedTargetMl,
+      minMl: targetMinMl && targetMinMl > 0 ? targetMinMl : null,
+      maxMl: targetMaxMl && targetMaxMl > 0 ? targetMaxMl : null,
+      weightKg: null,
+      isExactWeight: false,
+    };
+  }
+  return null;
+}
+
 export function computePeriodRecommendedMl(
   granularity: 'weekly' | 'monthly',
   periodKey: string,
