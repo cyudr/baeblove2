@@ -449,7 +449,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
             p.nextFeed && nextFeedStatus
               ? `Next feed ${nextFeedStatus}. Log a feed`
               : p.nextFeed && nextFeedStale
-                ? `${nothingSinceLabel('feed', p.nextFeed.lastFeedDate, p.nextFeed.lastFeedTime)}. Log a feed`
+                ? `${nothingSinceLabel('feed', p.nextFeed.latestLogged.date, p.nextFeed.latestLogged.time)}. Log a feed`
                 : 'Log a feed'
           }
         >
@@ -466,7 +466,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           ) : p.nextFeed && nextFeedStale ? (
             <div className="min-w-0">
               <div className="text-sm font-bold">
-                {nothingSinceLabel('feed', p.nextFeed.lastFeedDate, p.nextFeed.lastFeedTime)}
+                {nothingSinceLabel('feed', p.nextFeed.latestLogged.date, p.nextFeed.latestLogged.time)}
               </div>
               <div className="text-xs text-emerald-200">Tap to log a feed</div>
             </div>

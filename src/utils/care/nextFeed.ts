@@ -15,6 +15,17 @@ import { DEFAULT_MILK_FORMULA, classifyDiaperValue, formatDiaperLoadText, parseD
 
 // Moved out of careInterpreter.ts with the code unchanged.
 
+/** The newest feed logged (a full feed or a treat), for display. */
+export interface LatestLoggedFeed {
+  time: string;
+  date: string;
+  isToday: boolean;
+  ml: number;
+  durationMin: number;
+  /** e.g. "1h 5m ago"; null when over two days old. */
+  elapsedLabel: string | null;
+}
+
 export interface NextFeedRecommendation {
   recommendedTime: string;
   recommendedDate: string;
@@ -45,6 +56,11 @@ export interface NextFeedRecommendation {
   lastFeedDurationMin: number;
   elapsedSinceLastMin: number | null;
   elapsedSinceLastLabel: string | null;
+  /**
+   * The newest feed logged, treats included whatever their size: what a "Last feed" display shows.
+   * The lastFeed* fields above are the last full feed, which the next feed is timed from.
+   */
+  latestLogged: LatestLoggedFeed;
   /** Interval from the last feed to the recommended next feed, e.g. "3h 10m gap". */
   gapFromLastLabel: string | null;
   /** Start times (ms) of logged feeds counted as treats: small and well before the usual gap. */
@@ -668,15 +684,26 @@ export function computeNextFeedRecommendation(
   const isTomorrow = recommendedDate === tomorrowStr;
   const isDue = now.getTime() >= nextFeedMs && now.getTime() - latestSessionMs <= 24 * 3_600_000;
 
-  const rawElapsedMin = Math.floor((now.getTime() - latestSessionMs) / 60_000);
-  const elapsedSinceLastMin =
-    rawElapsedMin >= 0 && rawElapsedMin <= 48 * 60 ? rawElapsedMin : null;
-  const elapsedSinceLastLabel =
-    elapsedSinceLastMin !== null
-      ? elapsedSinceLastMin < 1
-        ? 'just now'
-        : `${formatDurationHm(elapsedSinceLastMin)} ago`
-      : null;
+  const elapsedMinSince = (startMs: number): number | null => {
+    const min = Math.floor((now.getTime() - startMs) / 60_000);
+    return min >= 0 && min <= 48 * 60 ? min : null;
+  };
+  const elapsedLabel = (min: number | null): string | null =>
+    min === null ? null : min < 1 ? 'just now' : `${formatDurationHm(min)} ago`;
+  const elapsedSinceLastMin = elapsedMinSince(latestSessionMs);
+  const elapsedSinceLastLabel = elapsedLabel(elapsedSinceLastMin);
+
+  const newestSession = allSessions[allSessions.length - 1];
+  const newestDate = new Date(newestSession.startMs);
+  const newestYmd = formatLocalDateYMD(newestDate);
+  const latestLogged: LatestLoggedFeed = {
+    time: formatHHMM(newestDate),
+    date: newestYmd,
+    isToday: newestYmd === todayStr,
+    ml: newestSession.totalMl,
+    durationMin: newestSession.durationMin,
+    elapsedLabel: elapsedLabel(elapsedMinSince(newestSession.startMs)),
+  };
 
   const gapFromLastMin = Math.round((nextFeedMs - latestSessionMs) / 60_000);
   const gapFromLastLabel =
@@ -714,6 +741,7 @@ export function computeNextFeedRecommendation(
     treatShiftMin,
     elapsedSinceLastMin,
     elapsedSinceLastLabel,
+    latestLogged,
     gapFromLastLabel,
     recommendedMl: nextAmountMl,
     baseFeedMl: recommendedFeedMl,

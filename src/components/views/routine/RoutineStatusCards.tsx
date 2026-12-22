@@ -128,7 +128,7 @@ export const RoutineStatusCards: React.FC<RoutineStatusCardsProps> = ({
                   </button>
                 ) : nextFeedRecommendation && nextFeedStale ? (
                   <div className="text-sm font-bold text-stone-800 dark:text-stone-100 mt-0.5">
-                    {nothingSinceLabel('feed', nextFeedRecommendation.lastFeedDate, nextFeedRecommendation.lastFeedTime)}.
+                    {nothingSinceLabel('feed', nextFeedRecommendation.latestLogged.date, nextFeedRecommendation.latestLogged.time)}.
                     <span className="block text-xs font-normal text-stone-500 dark:text-stone-400">
                       Log a feed to see when the next one is due.
                     </span>
@@ -279,18 +279,18 @@ export const RoutineStatusCards: React.FC<RoutineStatusCardsProps> = ({
                 ) : nextFeedRecommendation ? (
                   <>
                     <div className="text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                      {nextFeedRecommendation.lastFeedIsToday
-                        ? nextFeedRecommendation.lastFeedTime
-                        : `${formatRecentDate(nextFeedRecommendation.lastFeedDate)} ${nextFeedRecommendation.lastFeedTime}`}
+                      {nextFeedRecommendation.latestLogged.isToday
+                        ? nextFeedRecommendation.latestLogged.time
+                        : `${formatRecentDate(nextFeedRecommendation.latestLogged.date)} ${nextFeedRecommendation.latestLogged.time}`}
                     </div>
                     <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums">
-                      {nextFeedRecommendation.lastFeedMl > 0
-                        ? `${nextFeedRecommendation.lastFeedMl} mL`
-                        : nextFeedRecommendation.lastFeedDurationMin > 0
-                          ? `${nextFeedRecommendation.lastFeedDurationMin} min`
+                      {nextFeedRecommendation.latestLogged.ml > 0
+                        ? `${nextFeedRecommendation.latestLogged.ml} mL`
+                        : nextFeedRecommendation.latestLogged.durationMin > 0
+                          ? `${nextFeedRecommendation.latestLogged.durationMin} min`
                           : ''}
-                      {nextFeedRecommendation.elapsedSinceLastLabel &&
-                        `${nextFeedRecommendation.lastFeedMl > 0 || nextFeedRecommendation.lastFeedDurationMin > 0 ? ' · ' : ''}${nextFeedRecommendation.elapsedSinceLastLabel}`}
+                      {nextFeedRecommendation.latestLogged.elapsedLabel &&
+                        `${nextFeedRecommendation.latestLogged.ml > 0 || nextFeedRecommendation.latestLogged.durationMin > 0 ? ' · ' : ''}${nextFeedRecommendation.latestLogged.elapsedLabel}`}
                     </div>
                   </>
                 ) : (
