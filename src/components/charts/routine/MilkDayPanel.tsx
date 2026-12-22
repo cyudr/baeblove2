@@ -54,6 +54,8 @@ export interface MilkDayPanelProps {
   roundLeft?: boolean;
   /** Hand changes to this day's planned feeds (today and the forecast day only). */
   planEdits?: MilkPlanEdit[];
+  /** Today's changes by hand: tomorrow's first feed keeps a gap from today's last planned feed. */
+  todayPlanEdits?: MilkPlanEdit[];
   /** Tap a logged slice of the bar: edit that feed. */
   onPickLoggedFeed?: (entry: DailyFeedEntry) => void;
   /** Tap a planned slice of the bar: change that planned feed. */
@@ -97,6 +99,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
   part,
   roundLeft = false,
   planEdits,
+  todayPlanEdits,
   onPickLoggedFeed,
   onPickPlannedFeed,
 }: MilkDayPanelProps) {
@@ -541,6 +544,36 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
     [milkForecast, resolvedNextFeed]
   );
 
+  // Today's last planned feed, so tomorrow's first one keeps a proper gap from it.
+  const lastPlannedTodayMs = useMemo(() => {
+    if (!isForecastDay || resolvedNextFeed?.recommendedDate !== todayStr) return null;
+    const bucket = routineBucketMap.get(todayStr);
+    const { slots } = planTodayFeeds({
+      rec: resolvedNextFeed,
+      todayYmd: todayStr,
+      totalMl: bucket?.totalMl ?? 0,
+      targetMl: routineInsights.estimatedTargetMl,
+      recommendedFeedMl: routineInsights.recommendedFeedMl,
+      perFeedMaxMl: routineInsights.perFeedMaxMl,
+      minFeedMl: routineInsights.minFeedSettingMl,
+      loggedTimes: [...(bucket?.feedEntries ?? []), ...(bucket?.breastfeedEntries ?? [])].map((e) => e.time),
+      edits: todayPlanEdits ?? [],
+      feedsPerDay,
+    });
+    return slots.length > 0 ? slots[slots.length - 1].atMs : null;
+  }, [
+    isForecastDay,
+    resolvedNextFeed,
+    todayStr,
+    routineBucketMap,
+    routineInsights.estimatedTargetMl,
+    routineInsights.recommendedFeedMl,
+    routineInsights.perFeedMaxMl,
+    routineInsights.minFeedSettingMl,
+    todayPlanEdits,
+    feedsPerDay,
+  ]);
+
   // The forecast day's feeds with the hand changes (tap a forecast slice); totals follow them.
   // The forecast day's feeds: the next feed suggestion first when it falls on this day, then the
   // usual feeds; changes by hand override. Totals follow them (src/utils/milkPlan.ts).
@@ -552,6 +585,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
       maxPerFeedMl: routineInsights.perFeedMaxMl,
       roundTo: 5,
       feedsPerDay: milkForecast.feedCount,
+      previousFeedMs: lastPlannedTodayMs,
       // More feeds than feeds a day when hours are left or the day is short of the target (owner, Dec 22 2026).
       extra: {
         targetMl: routineInsights.estimatedTargetMl,
@@ -567,7 +601,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
       forecast: { ...milkForecast, totalMl, ebmMl, formulaMl: Math.max(0, totalMl - ebmMl), feedCount: feeds.length },
       feeds,
     };
-  }, [milkForecast, planEdits, isForecastDay, forecastPlan.feeds, activeMilkDate, routineInsights.perFeedMaxMl, routineInsights.estimatedTargetMl, routineInsights.recommendedFeedMl, routineInsights.minFeedSettingMl, resolvedNextFeed]);
+  }, [milkForecast, planEdits, isForecastDay, forecastPlan.feeds, activeMilkDate, routineInsights.perFeedMaxMl, routineInsights.estimatedTargetMl, routineInsights.recommendedFeedMl, routineInsights.minFeedSettingMl, resolvedNextFeed, lastPlannedTodayMs]);
   // Tomorrow's per-feed target follows its planned feeds, like today's.
   const forecastFeedCount = plannedForecast.feeds.length;
   const forecastPerFeedTargetMl =

@@ -473,6 +473,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
               <MilkDayPanel
                 part="top"
                 planEdits={planEditsByDay[visibleMilkDate]}
+                todayPlanEdits={planEditsByDay[todayStr]}
                 activeMilkDate={visibleMilkDate}
                 focusDate={focusDate}
                 todayStr={todayStr}
@@ -552,6 +553,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                     part="bar"
                     roundLeft={i === 0}
                     planEdits={planEditsByDay[d]}
+                    todayPlanEdits={planEditsByDay[todayStr]}
                     onPickLoggedFeed={onEditFeedRecord ? handlePickLoggedFeed : undefined}
                     onPickPlannedFeed={profile?.id ? handlePickPlannedFeed : undefined}
                     activeMilkDate={d}

@@ -661,6 +661,8 @@ export function planNextDayFeeds(
     feedsPerDay?: number | null;
     /** Allows more feeds than feeds per day, heading for targetMl. */
     extra?: { targetMl: number | null; usualFeedMl: number | null; minFeedMl?: number | null };
+    /** The last feed planned the evening before (local ms): the day's first feed keeps a full gap from it. */
+    previousFeedMs?: number | null;
   }
 ): PlannedFeedSlot[] {
   const recOnDay = rec && rec.recommendedDate === dateYmd && rec.recommendedMl !== null && rec.recommendedMl > 0;
@@ -682,6 +684,23 @@ export function planNextDayFeeds(
       .map((f) => planTimeMs(dateYmd, f.time))
       .filter((v): v is number => v !== null)
       .sort((a, b) => a - b);
+    // A late last feed the evening before: the first feed waits a full gap after it, and the rest
+    // follow at the new day's gap (owner, Dec 22 2026).
+    if (rec && opts.previousFeedMs && times.length > 0) {
+      const newDayGapMin = newDayIntervalMin(rec, feedCount);
+      const earliestMs = opts.previousFeedMs + newDayGapMin * 60_000;
+      if (times[0] < earliestMs) {
+        gapMin = newDayGapMin;
+        times = spreadDayFeedsFromNextFeed({
+          recMs: earliestMs,
+          recMl: totalMl / feedCount,
+          dateYmd,
+          feedCount,
+          totalMl,
+          intervalMin: gapMin,
+        }).map((f) => f.atMs);
+      }
+    }
   }
   let goalMl = totalMl;
   let extraFeeds = 0;
