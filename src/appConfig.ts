@@ -724,7 +724,8 @@ export const APP_CONFIG = {
       /**
        * When the milk left today does not fit in the feeds planned at the suggested gap (each
        * would be above the per-feed maximum), feeds are added and spread evenly, so feeds don't
-       * get so big (owner, Dec 21 2026).
+       * get so big (owner, Dec 21 2026). A new day adds feeds past feeds a day the same way, also
+       * when it would end a feed short of the target (owner, Dec 22 2026).
        */
       fitMilk: {
         /** Never closer together than this share of the suggested gap. */

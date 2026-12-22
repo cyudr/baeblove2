@@ -365,7 +365,8 @@ Daily care.
   the Milk intake bar). While a feed is timed the card shows its clock with **Pause** and
   **Finish**, which stops the clock and opens the feed to check the amount and save.
 - **Milk intake:** today's total against the target range (weight × mL per kg per day), a
-  sideways-scrolling timeline of past days and tomorrow's plan. Tap a feed to edit it; tap a
+  sideways-scrolling timeline of past days and tomorrow's plan. The plan can hold more feeds than
+  your feeds per day when hours or milk are left. Tap a feed to edit it; tap a
   planned feed to change or skip it. The formula behind the numbers is in the **How it works**
   tab of its pop-up.
 - **Activity:** Sleep, Bath and Activity timers and logs. A timer keeps running if you close the
