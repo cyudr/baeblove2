@@ -1264,8 +1264,8 @@ export const APP_CONFIG = {
       maxWeeks: 160,
       maxMonths: 48,
     },
-    /** Moving 24-hour milk chart under Rhythms, Feed, Both (owner, Dec 22 2026). */
-    movingMilk: {
+    /** Moving 24-hour milk and solid food charts under Rhythms, Feed, Both (owner, Dec 22 2026). */
+    movingTotal: {
       /** Length of the moving window. */
       windowHours: 24,
       /** Days at least this wide also show every feed, as a thin line behind the smoothed one. */

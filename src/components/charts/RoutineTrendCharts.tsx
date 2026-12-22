@@ -27,7 +27,7 @@ import {
 } from '../../utils/milkPlan';
 import { DiaperOutputTrendChart } from './routine/DiaperOutputTrendChart';
 import { FeedingVolumeTrendChart } from './routine/FeedingVolumeTrendChart';
-import { MovingMilkChart } from './routine/MovingMilkChart';
+import { MovingMealsChart, MovingMilkChart } from './routine/MovingFeedCharts';
 import { MilkDayPanel, type PlannedFeedPick } from './routine/MilkDayPanel';
 import { RoutineIntervalTrendChart } from './routine/RoutineIntervalTrendChart';
 import {
@@ -74,7 +74,7 @@ interface RoutineSummaryAndChartsGridProps {
   sleepSlot?: React.ReactNode;
   mealsSlot?: React.ReactNode;
   medicineSlot?: React.ReactNode;
-  /** Meals, counted in the tip of the moving 24-hour chart (Feed, Both). */
+  /** Meals for the moving 24-hour solid food chart (Feed, Both). */
   meals?: MealRecord[];
   /** Feeding stage parts (src/lib/feedingStage.ts). Without milk the Milk intake card is hidden. */
   feedParts?: { milk: boolean; meal: boolean };
@@ -130,6 +130,8 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   const [feedView, setFeedView] = useState<FeedPart>('both');
   const feedShowsMilk = showMilk && (!showMeals || feedView !== 'meal');
   const feedShowsMeals = showMeals && (!showMilk || feedView !== 'milk');
+  // Both shows only the moving 24-hour charts (owner, Dec 22 2026); the daily ones are under Milk and Meals.
+  const feedShowsMoving = feedShowsMilk && feedShowsMeals;
   const focusDate = routineInsights.todayBucket.date;
   const todayStr = formatLocalYMD(new Date());
   // One day past today shows the next-day forecast (src/utils/milkForecast.ts).
@@ -641,7 +643,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
         <RhythmRangeContext.Provider value={rhythmRange}>
         {trendTab !== 'feed' && trendSlots[trendTab]}
 
-        {trendTab === 'feed' && feedShowsMilk && (
+        {trendTab === 'feed' && feedShowsMilk && !feedShowsMoving && (
           <FeedingVolumeTrendChart
             records={records}
             estimatedTargetMl={routineInsights.estimatedTargetMl}
@@ -658,10 +660,9 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             sharedControls={trendControls}
           />
         )}
-        {trendTab === 'feed' && feedShowsMilk && feedShowsMeals && (
+        {trendTab === 'feed' && feedShowsMoving && (
           <MovingMilkChart
             records={records}
-            meals={meals}
             controls={trendControls}
             estimatedTargetMl={routineInsights.estimatedTargetMl}
             targetMinMl={routineInsights.targetMinMl}
@@ -673,9 +674,10 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             resolveWeightForDate={resolveWeightForDate}
           />
         )}
-        {trendTab === 'feed' && feedShowsMeals && (
-          <div className={feedShowsMilk ? 'pt-3 border-t border-stone-100 dark:border-stone-800' : ''}>{mealsSlot}</div>
+        {trendTab === 'feed' && feedShowsMoving && meals && meals.length > 0 && (
+          <MovingMealsChart meals={meals} records={records} birthDate={birthDate} controls={trendControls} />
         )}
+        {trendTab === 'feed' && feedShowsMeals && !feedShowsMoving && mealsSlot}
         {trendTab === 'diapers' && (
           <DiaperOutputTrendChart
             records={records}
