@@ -324,10 +324,11 @@ describe('a long learned gap after the first feed (Dec 21 2026)', () => {
       rec, todayYmd: d, totalMl: 160, targetMl: 968, recommendedFeedMl: 138, perFeedMaxMl: 184,
       loggedTimes: ['04:30'], edits: [], feedsPerDay: 6,
     });
-    // At 300 min two more feeds fit, 324 mL each: too big. One more fits 290 min apart (not
-    // closer than 75% of the gap), so 09:00 plus three more.
-    expect(plan.slots.map((s) => s.atMs)).toEqual(['09:00', '13:50', '18:40', '23:30'].map(t));
-    expect(plan.slots.map((s) => s.feedNumber)).toEqual([2, 3, 4, 5]);
+    // At 300 min two more feeds fit, 324 mL each, and three would still be 216 mL (max 184), short
+    // of the target. Four fit 217 min apart (at least 75% of 24 h ÷ 6), and reach it (Dec 22 2026).
+    expect(plan.slots.map((s) => s.atMs)).toEqual(['09:00', '12:37', '16:14', '19:51', '23:28'].map(t));
+    expect(plan.slots.map((s) => s.feedNumber)).toEqual([2, 3, 4, 5, 6]);
+    expect(plan.slots.reduce((sum, s) => sum + s.volumeMl, 0)).toBe(808);
   });
 
   it('a treat does not use up one of the day\'s feeds (owner, Dec 21 2026)', () => {
@@ -454,8 +455,7 @@ describe('more feeds than feeds per day (owner, Dec 22 2026)', () => {
       roundTo: 5, feedsPerDay: 6, maxPerFeedMl: 200, extra,
     });
     expect(slots).toHaveLength(7);
-    // One more usual feed (130 mL) on top of 780, still under the target.
-    expect(sum(slots)).toBe(910);
+    expect(sum(slots)).toBe(960);
     expect(slots[6].atMs).toBeLessThanOrEqual(t('23:30'));
   });
 
@@ -470,5 +470,48 @@ describe('more feeds than feeds per day (owner, Dec 22 2026)', () => {
     const usual = ['02:00', '06:00', '10:00', '14:00', '18:00', '22:00'].map((time) => ({ time, volumeMl: 160 }));
     const slots = planNextDayFeeds(usual, null, [], d, 960, { roundTo: 5, feedsPerDay: 6, maxPerFeedMl: 200, extra });
     expect(slots).toHaveLength(6);
+  });
+});
+
+describe('one more feed after the next one to reach the target (owner screenshot, Dec 22 2026)', () => {
+  const d = '2026-12-22';
+  const t = (h: string) => planTimeMs(d, h) as number;
+  const args = (gap: number, over: object = {}) => ({
+    rec: {
+      recommendedTimestampMs: t('20:13'), recommendedTime: '20:13', recommendedDate: d,
+      subsequentIntervalMin: gap, recommendedMl: 165, lastFeedDate: d, lastFeedTime: '16:28',
+      treatStartMs: [t('01:30'), t('17:51')],
+    } as unknown as NextFeedRecommendation,
+    todayYmd: d, totalMl: 720, targetMl: 985, recommendedFeedMl: 160, perFeedMaxMl: 165,
+    loggedTimes: ['00:28', '01:30', '08:10', '12:32', '16:28', '17:51'], edits: [], feedsPerDay: 6, ...over,
+  });
+
+  it('plans 20:13 and a last feed at 23:30 with the 100 mL left', () => {
+    for (const gap of [230, 245, 270, 300]) {
+      const { slots } = planTodayFeeds(args(gap));
+      expect(slots.map((s) => [s.atMs, s.volumeMl])).toEqual([[t('20:13'), 165], [t('23:30'), 100]]);
+    }
+  });
+
+  it('uses the minimum feed size when a bit less than that is left', () => {
+    expect(planTodayFeeds(args(245, { minFeedMl: 120 })).slots.map((s) => s.volumeMl)).toEqual([165, 120]);
+  });
+
+  it('a later next feed still gets a last one, 3 hours after it', () => {
+    const later = args(245);
+    later.rec = { ...later.rec, recommendedTimestampMs: t('20:40'), recommendedTime: '20:40' };
+    expect(planTodayFeeds(later).slots.map((s) => s.atMs)).toEqual([t('20:40'), t('23:40')]);
+  });
+
+  it('may end slightly over the target to close a small gap', () => {
+    // 40 mL left: a smallest feed (80 mL) ends the day at 1025 of 985 mL.
+    expect(planTodayFeeds(args(245, { totalMl: 780 })).slots.map((s) => s.volumeMl)).toEqual([165, 80]);
+  });
+
+  it('adds nothing for a tiny gap, or when there is not enough time', () => {
+    expect(planTodayFeeds(args(245, { totalMl: 800 })).slots).toHaveLength(1);
+    const late = args(245);
+    late.rec = { ...late.rec, recommendedTimestampMs: t('21:30'), recommendedTime: '21:30' };
+    expect(planTodayFeeds(late).slots).toHaveLength(1);
   });
 });
