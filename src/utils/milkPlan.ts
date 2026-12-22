@@ -313,6 +313,8 @@ export function planDayBySequence(args: {
   minShareMl?: number | null;
   /** The user's minimum feed size (mL): a hard floor for a suggested feed's share. */
   minFeedMl?: number | null;
+  /** How far (mL) one last smallest feed may take the day past goalMl to close a gap. */
+  maxOverMl?: number;
   /** Round the shared feeds to this step (mL); the last one takes the remainder. */
   evenStepMl?: number;
   fixedCount: boolean;
@@ -372,7 +374,7 @@ export function planDayBySequence(args: {
   const first = firstMl !== null ? kept.find((k) => k.isFirst) : undefined;
   if (first) first.ml = firstMl as number;
   const others = kept.filter((k) => !k.edited && k !== first);
-  const leftMl = Math.max(0, args.goalMl - fixedMl - (first ? first.ml : 0));
+  let leftMl = Math.max(0, args.goalMl - fixedMl - (first ? first.ml : 0));
   let count = others.length;
   if (!args.fixedCount && count > 0) {
     let need = count;
@@ -383,6 +385,12 @@ export function planDayBySequence(args: {
     const base = args.minShareMl && args.minShareMl > 0 ? args.minShareMl : args.typicalMl;
     const minShare = minPlannedShareMl(base, args.minFeedMl);
     if (need > 0 && minShare > 0 && leftMl / need < minShare) need = Math.floor(leftMl / minShare);
+    // Not quite enough for the smallest feed: plan that feed anyway when it only goes slightly
+    // over the target, instead of leaving a gap (owner, Dec 22 2026).
+    if (need === 0 && leftMl > 0 && minShare - leftMl <= (args.maxOverMl ?? 0)) {
+      need = 1;
+      leftMl = minShare;
+    }
     count = Math.min(count, need);
   } else if (args.extraFeeds && args.extraFeeds > 0) {
     const minShare = minPlannedShareMl(args.minShareMl, args.minFeedMl);
@@ -484,6 +492,7 @@ function planTodayFeedsUnnumbered(args: {
   const endMs = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime();
   const recMl = rec.recommendedMl !== null && rec.recommendedMl > 0 ? rec.recommendedMl : args.recommendedFeedMl;
   const goalMl = args.targetMl !== null && args.targetMl > 0 ? Math.max(0, args.targetMl - Math.max(0, args.totalMl)) : 0;
+  const maxOverMl = (args.targetMl ?? 0) * APP_CONFIG.feeding.milkPlanEdits.maxOverTargetPct;
   const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, rec.subsequentIntervalMin) * 60_000;
   const recToday = rec.recommendedDate === args.todayYmd;
   const perDay = args.feedsPerDay && args.feedsPerDay > 0 ? Math.round(args.feedsPerDay) : 0;
@@ -536,10 +545,18 @@ function planTodayFeedsUnnumbered(args: {
       const leftMl = Math.max(0, goalMl - firstMl);
       const lastOkMs = endMs - lastFeedBeforeMidnightMin * 60_000;
       let others = Math.max(0, Math.floor((endMs - 1 - startMs) / stepMs));
-      if (maxMl !== null && startMs < lastOkMs) {
-        while (leftMl / Math.max(1, others) > maxMl && others < maxProjectedSlices) {
-          const fitMs = Math.floor((lastOkMs - startMs) / (others + 1) / 60_000) * 60_000;
-          if (fitMs < minGapRatio * stepMs || fitMs < FEED_SESSION_MERGE_GAP_MIN * 60_000) break;
+      // No feed fits after the next one at the usual gap, but there is still about a small feed
+      // to go: that adds a feed too (owner, Dec 22 2026).
+      const feedMl = Math.max(1, minPlannedShareMl(args.recommendedFeedMl, args.minFeedMl) - maxOverMl);
+      const isShort = () => (others === 0 ? leftMl >= feedMl : maxMl !== null && leftMl / others > maxMl);
+      // Measured against 24 hours ÷ feeds a day when the learned gap is longer than that.
+      const minGapMs = minGapRatio * Math.min(stepMs, (24 * 3_600_000) / perDay);
+      if (startMs < lastOkMs) {
+        while (isShort() && others < maxProjectedSlices) {
+          let fitMs = Math.floor((lastOkMs - startMs) / (others + 1) / 60_000) * 60_000;
+          // A single last feed may come closer to midnight, at the smallest gap.
+          if (others === 0 && fitMs < minGapMs && startMs + minGapMs < endMs) fitMs = Math.ceil(minGapMs / 60_000) * 60_000;
+          if (fitMs < minGapMs || fitMs < FEED_SESSION_MERGE_GAP_MIN * 60_000) break;
           others += 1;
           gapMs = Math.min(stepMs, fitMs);
         }
@@ -567,6 +584,7 @@ function planTodayFeedsUnnumbered(args: {
     typicalMl: perDay > 0 ? null : args.recommendedFeedMl,
     minShareMl: args.recommendedFeedMl,
     minFeedMl: args.minFeedMl,
+    maxOverMl,
     evenStepMl: APP_CONFIG.feeding.milkPlanEdits.shareStepMl,
     fixedCount: fromSetting,
     extraFeeds,
@@ -670,11 +688,8 @@ export function planNextDayFeeds(
   if (opts.extra && times.length > 0) {
     const baseCount = times.length;
     const targetMl = opts.extra.targetMl;
-    // Each extra feed adds a usual share of the forecast, up to the daily target.
-    const goalForCount = (n: number) =>
-      n > baseCount && targetMl !== null
-        ? Math.max(totalMl, Math.min(targetMl, totalMl + ((n - baseCount) * totalMl) / baseCount))
-        : totalMl;
+    // With an extra feed the day heads for the daily target, so no gap is left.
+    const goalForCount = (n: number) => (n > baseCount && targetMl !== null ? Math.max(totalMl, targetMl) : totalMl);
     times = addExtraDayFeeds({
       times,
       dateYmd,

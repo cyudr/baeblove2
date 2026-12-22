@@ -369,16 +369,20 @@ export const FeedFormulaExplainer: React.FC<{
           over the whole day blended with plain 24 hours ÷ feeds a day, without the time-of-day shape, which
           only belongs to the next feed), as many as fit before midnight. The day may end up with more or
           fewer feeds than your feeds a day ({N}). When the milk left would make those feeds bigger than the
-          per-feed maximum, one more feed at a time is added and the feeds are spread evenly up to{' '}
+          per-feed maximum, or no other feed fits after the next one while about a small feed is still
+          to go, one more feed at a time is added and the feeds are spread evenly up to{' '}
           {f.milkPlanEdits.fitMilk.lastFeedBeforeMidnightMin} minutes before midnight, never closer than{' '}
-          {pct(f.milkPlanEdits.fitMilk.minGapRatio)} of d. Today's per-feed target on the card follows too:
+          {pct(f.milkPlanEdits.fitMilk.minGapRatio)} of d (or of 24 hours ÷ feeds a day, when that is shorter). A single last feed may
+          come closer to midnight than that, to keep this gap. Today's per-feed target on the card follows too:
           daily target ÷ (feeds logged + feeds planned).
         </p>
         <ul className="list-disc pl-4 space-y-0.5">
           <li>
             The other planned feeds share what is left of the daily target. None is planned below{' '}
             {pct(f.milkPlanEdits.minShareRatio)} of the usual feed: when little is left, fewer feeds are
-            planned, so there is never a tiny leftover feed.
+            planned, so there is never a tiny leftover feed. When a little less than the smallest planned feed is
+            left, that feed is still planned if the day ends at most {pct(f.milkPlanEdits.maxOverTargetPct)} over the
+            target.
           </li>
           <li>
             Each feed is at most the top of the per feed range, and no suggested feed is planned below your
@@ -403,7 +407,7 @@ export const FeedFormulaExplainer: React.FC<{
             <>R = T − logged today − your planned feeds − A</>,
             <>d = {pred.rhythmWeightHighSamples} m{sub('all')} + {r1(1 - pred.rhythmWeightHighSamples)} × (1440 ÷ N) + Δ{sub('pace')}</>,
             <>k = feeds that fit before midnight at gap d after the first planned feed</>,
-            <>while R ÷ k &gt; Max: k + 1, if the even gap stays ≥ {f.milkPlanEdits.fitMilk.minGapRatio} d</>,
+            <>while R ÷ k &gt; Max: k + 1, if the even gap stays ≥ {f.milkPlanEdits.fitMilk.minGapRatio} × min(d, 1440 ÷ N)</>,
             <>fewer if R ÷ k &lt; {f.milkPlanEdits.minShareRatio} U</>,
             <>Each other feed = min(R ÷ k, Max ÷ N)</>,
           ]}

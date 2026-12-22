@@ -717,6 +717,11 @@ export const APP_CONFIG = {
       /** A projected feed is never planned below this share of the usual feed (no tiny leftovers). */
       minShareRatio: 0.5,
       /**
+       * One last feed of the smallest size may take the day this share of the target past it, when
+       * that closes a gap (owner, Dec 22 2026: slightly over the target is fine).
+       */
+      maxOverTargetPct: 0.05,
+      /**
        * Today's shared planned feeds are rounded to this step (mL); the last one takes what is
        * left, so sizes can differ slightly but add up (owner, Dec 21 2026).
        */
