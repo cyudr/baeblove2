@@ -411,6 +411,13 @@ describe('treats: small feeds well inside the usual gap (owner, Dec 21 2026)', (
     expect(r.treatStartMs).toEqual([at('07:00').getTime()]);
   });
 
+  it('still reports the treat as the newest feed for the Last feed display', () => {
+    const recs = [...steadyHistory(), feed(day, '06:00', 120), feed(day, '07:00', 5)];
+    const r = computeNextFeedRecommendation(recs, 120, 8, at('07:10'))!;
+    expect(r.latestLogged).toMatchObject({ time: '07:00', date: day, isToday: true, ml: 5, elapsedLabel: '10 min ago' });
+    expect(r.lastFeedTime).toBe('06:00');
+  });
+
   it('keeps a small feed at the usual gap as a real feed', () => {
     const recs = [...steadyHistory(), feed(day, '06:00', 120), feed(day, '09:00', 40)];
     const r = computeNextFeedRecommendation(recs, 120, 8, at('09:10'))!;

@@ -820,11 +820,11 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   [
                     nextFeedRecommendation
                       ? [
-                          `Last feed: ${formatRecentDate(nextFeedRecommendation.lastFeedDate)} ${nextFeedRecommendation.lastFeedTime}${
-                            nextFeedRecommendation.lastFeedMl > 0
-                              ? ` (${nextFeedRecommendation.lastFeedMl} mL)`
-                              : nextFeedRecommendation.lastFeedDurationMin > 0
-                                ? ` (${nextFeedRecommendation.lastFeedDurationMin} min)`
+                          `Last feed: ${formatRecentDate(nextFeedRecommendation.latestLogged.date)} ${nextFeedRecommendation.latestLogged.time}${
+                            nextFeedRecommendation.latestLogged.ml > 0
+                              ? ` (${nextFeedRecommendation.latestLogged.ml} mL)`
+                              : nextFeedRecommendation.latestLogged.durationMin > 0
+                                ? ` (${nextFeedRecommendation.latestLogged.durationMin} min)`
                                 : ''
                           }`,
                           nextFeedRecommendation.rhythmSource === 'formula-cadence'
