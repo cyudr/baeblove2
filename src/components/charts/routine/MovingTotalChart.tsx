@@ -3,8 +3,10 @@ import type { RoutineRecord } from '../../../types';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { getFigureZoomScale } from '../../../hooks/useChartContainerWidth';
+import { formatDiaperLoadText } from '../../../utils/careInterpreter';
 import { formatChartDay, formatClock, formatDateWords } from '../../../utils/formatDate';
 import { buildMovingTotal, fitAxis, type TimedAmount } from '../../../utils/movingTotal';
+import { type StoolMark, stoolLineWidth, stoolMarks } from '../../../utils/stoolMarks';
 import { ChartTipBody, ChartTipFrame } from '../ChartTip';
 import {
   type DailyMilkTarget,
@@ -50,7 +52,10 @@ export interface MovingTotalColours {
   legendThinLine: string;
 }
 
-type TipRow = { label: string; value?: string };
+type TipRow = { label: string; value?: string; colour?: string };
+
+/** Red edge for stool the doctor should hear about, else a thin grey one so every colour shows on light and dark cards. */
+const stoolEdge = (mark: StoolMark) => (mark.warning ? '#dc2626' : '#a8a29e');
 
 /**
  * Moving 24-hour total (owner, Dec 22 2026): Rhythms, Feed, Both. At every moment the line shows
@@ -80,6 +85,8 @@ export const MovingTotalChart: React.FC<{
   /** More lines in the tip for the 24 hours ending at `t`. */
   tipRows: (t: number, parts: number[], inWindow: (ms: number) => boolean) => TipRow[];
   targetFor?: (date: string) => DailyMilkTarget | null;
+  /** False when the chart above already names the stool colours. */
+  showStoolLegend?: boolean;
 }> = ({
   title,
   hint,
@@ -95,6 +102,7 @@ export const MovingTotalChart: React.FC<{
   legend,
   tipRows,
   targetFor,
+  showStoolLegend = true,
 }) => {
   const cfg = APP_CONFIG.charts.movingTotal;
   const windowMs = cfg.windowHours * HOUR_MS;
@@ -133,6 +141,8 @@ export const MovingTotalChart: React.FC<{
 
   // A new record may be later than the last clock tick.
   const moving = useMemo(() => buildMovingTotal(amounts, windowMs, Math.max(nowMs, Date.now())), [amounts, windowMs, nowMs]);
+
+  const stools = useMemo(() => stoolMarks(records, Math.max(nowMs, Date.now())), [records, nowMs]);
 
   /** Start of every period, and the end of the last one. */
   const bounds = useMemo(() => {
@@ -240,6 +250,24 @@ export const MovingTotalChart: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [smooth, every, axisMin, axisMax, plotH]);
 
+  // Stool as vertical lines (owner, Dec 22 2026): thickness is the load, colour the stool colour.
+  const stoolCfg = cfg.stoolLine;
+  const stoolScale = Math.min(1, dayPx / stoolCfg.fullDayPx);
+  const stoolLines =
+    bounds.length > 0 && dayPx >= stoolCfg.minDayPx
+      ? stools
+          .filter((mark) => mark.ts >= bounds[0])
+          .map((mark) => ({ mark, x: x(mark.ts), w: stoolLineWidth(mark.load, stoolCfg.minPx, stoolCfg.maxPx) * stoolScale }))
+      : [];
+  const stoolLegend = Array.from(
+    new Map(stoolLines.filter((l) => showStoolLegend && l.x >= viewFrom && l.x <= viewTo).map((l) => [l.mark.label, l.mark])).values()
+  );
+  /** The stool line under a finger or the mouse at `px`. */
+  const stoolNear = (px: number, reach: number) =>
+    stoolLines
+      .filter((l) => Math.abs(l.x - px) <= l.w / 2 + reach)
+      .sort((a, b) => Math.abs(a.x - px) - Math.abs(b.x - px))[0]?.mark ?? null;
+
   const targetPaths = useMemo(() => {
     const path = (value: (t: (typeof targets)[number]['target']) => number | null) =>
       targets
@@ -278,6 +306,17 @@ export const MovingTotalChart: React.FC<{
         ]
       : [];
     const day = formatDateWords(date, { weekday: true });
+    const stool = stoolNear(x(picked), 3);
+    const stoolRows: TipRow[] = stool
+      ? [
+          {
+            label: `${stool.label}${stool.load > 1 ? ` ${formatDiaperLoadText(stool.load)}` : ''}`,
+            value: formatClock(new Date(stool.ts)),
+            colour: stool.colour,
+          },
+          ...(stool.warning ? [{ label: APP_CONFIG.diaper.stoolWarningText }] : []),
+        ]
+      : [];
     if (!showEveryFeed) {
       const s = stretchAt(t, stretchHours);
       const from = Math.max(s.from, startMs);
@@ -287,7 +326,7 @@ export const MovingTotalChart: React.FC<{
         t: (from + to) / 2,
         value,
         title: stretchHours === 24 ? day : `${day}, ${formatClock(new Date(from))} to ${formatClock(new Date(to))}`,
-        rows: [{ label: '24-hour total, average', value: value > 0 ? formatAverage(value) : 'none logged', colour: colours.chart }, ...targetRow],
+        rows: [{ label: '24-hour total, average', value: value > 0 ? formatAverage(value) : 'none logged', colour: colours.chart }, ...targetRow, ...stoolRows],
       };
     }
     const sum = moving.at(t);
@@ -300,6 +339,7 @@ export const MovingTotalChart: React.FC<{
         { label: '24 hours before', value: format(sum.total), colour: colours.chart },
         ...tipRows(t, sum.parts, inWindow),
         ...targetRow,
+        ...stoolRows,
       ],
     };
   })();
@@ -372,7 +412,10 @@ export const MovingTotalChart: React.FC<{
                   }}
                   onPointerLeave={() => setHoverMs(null)}
                   onClick={(e) => {
-                    if (!strip?.dragged.current) setPickMs(momentAt(e));
+                    if (strip?.dragged.current) return;
+                    // A tap on or right beside a stool line picks that stool.
+                    const t = momentAt(e);
+                    setPickMs(stoolNear(x(t), 8)?.ts ?? t);
                   }}
                 >
                   {keys.map((key, i) => {
@@ -407,6 +450,18 @@ export const MovingTotalChart: React.FC<{
                   {ticks.map((v) => (
                     <line key={v} x1={0} x2={W} y1={y(v)} y2={y(v)} strokeWidth={1} className="stroke-stone-200 dark:stroke-stone-800" />
                   ))}
+                  {stoolLines.map(({ mark, x: cx, w }) => (
+                    <rect
+                      key={mark.id}
+                      x={cx - w / 2}
+                      y={TOP}
+                      width={w}
+                      height={plotH}
+                      fill={mark.colour}
+                      stroke={stoolEdge(mark)}
+                      strokeWidth={mark.warning ? 1 : 0.5 * stoolScale}
+                    />
+                  ))}
                   <clipPath id={clipId}>
                     <rect x={0} y={TOP - 2} width={W} height={plotH + 4} />
                   </clipPath>
@@ -430,6 +485,10 @@ export const MovingTotalChart: React.FC<{
                     )}
                     {everyFeedPath && (
                       <path d={everyFeedPath} fill="none" strokeWidth={1} strokeLinejoin="round" className={colours.thinLine} />
+                    )}
+                    {/* A card-coloured edge keeps the line readable where it crosses a stool line. */}
+                    {stoolLines.length > 0 && (
+                      <path d={smoothPath} fill="none" strokeWidth={5} strokeLinejoin="round" className="stroke-white dark:stroke-stone-900" />
                     )}
                     <path d={smoothPath} fill="none" strokeWidth={2} strokeLinejoin="round" className={colours.line} />
                   </g>
@@ -477,6 +536,13 @@ export const MovingTotalChart: React.FC<{
                 Min–Max
               </span>
             )}
+            {stoolLegend.map((mark) => (
+              <span key={mark.label} className="inline-flex items-center gap-1">
+                <span className="w-1 h-3 border" style={{ background: mark.colour, borderColor: stoolEdge(mark) }} />
+                {mark.label}
+              </span>
+            ))}
+            {stoolLegend.length > 0 && <span>Thicker line = bigger load</span>}
           </div>
         </>
       )}

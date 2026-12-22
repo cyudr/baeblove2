@@ -111,6 +111,7 @@ export const MovingMealsChart: React.FC<{
       format={mealText}
       formatAverage={mealText}
       axisMinStep={1}
+      showStoolLegend={false}
       legend={{ smoothed: 'Meals in 24 hours, smoothed', every: 'Every meal' }}
       tipRows={(_t, _parts, inWindow) =>
         meals

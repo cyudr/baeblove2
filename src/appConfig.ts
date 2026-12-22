@@ -1278,6 +1278,8 @@ export const APP_CONFIG = {
       stretchHours: [4, 6, 8, 12, 24],
       minStretchPx: 3,
       baseHeightPx: 150,
+      /** Vertical stool lines: thickness from load x1 to the full size, when days are `fullDayPx` wide. */
+      stoolLine: { minPx: 2, maxPx: 8, fullDayPx: 44, /** Hidden when days are narrower than this. */ minDayPx: 8 },
     },
     milkIntakeStrip: {
       /** Days drawn on each side of the day in view; the rest are empty placeholders until scrolled near. */
