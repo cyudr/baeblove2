@@ -543,3 +543,75 @@ describe("tomorrow keeps a gap from today's last planned feed (owner, Dec 22 202
     expect(plan(last, [{ time: '01:00', ml: 120, seq: 1 }])[0]).toMatchObject({ atMs: t('01:00'), volumeMl: 120, edited: true });
   });
 });
+
+import { defaultAddedFeedMs, plannedFeedNear, withAddedFeed, withoutAddedFeed } from '../src/utils/milkPlan';
+
+describe('planned feeds added by hand', () => {
+  const rec = {
+    recommendedTimestampMs: at('12:00'),
+    recommendedTime: '12:00',
+    recommendedDate: day,
+    subsequentIntervalMin: 180,
+    recommendedMl: 110,
+  } as unknown as NextFeedRecommendation;
+  const base = {
+    rec, todayYmd: day, totalMl: 200, targetMl: 700, recommendedFeedMl: 100, perFeedMaxMl: 150,
+    loggedTimes: ['06:00', '09:00'], feedsPerDay: 7,
+  };
+  const hhmm = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
+  const before = planTodayFeeds({ ...base, edits: [] }).slots;
+
+  it('adds a feed on top of the suggested ones, and the day still adds up', () => {
+    const edits = withAddedFeed([], { time: '13:30', ml: 60 }, day, before, 3);
+    expect(edits).toEqual([{ time: '13:30', ml: 60, seq: 4, added: true }]);
+    const { slots } = planTodayFeeds({ ...base, edits });
+    expect(slots).toHaveLength(before.length + 1);
+    expect(slots.map((s) => hhmm(s.atMs)).slice(0, 3)).toEqual(['12:00', '13:30', '15:00']);
+    expect(slots.map((s) => s.feedNumber)).toEqual(slots.map((_, i) => i + 3));
+    expect(slots[0].volumeMl).toBe(110);
+    expect(slots.reduce((n, s) => n + s.volumeMl, 0)).toBe(500);
+  });
+
+  it('keeps earlier changes with their own feed, also after removing the added one', () => {
+    const changed = [{ time: '15:30', ml: 120, seq: 4 }];
+    const slots0 = planTodayFeeds({ ...base, edits: changed }).slots;
+    const edits = withAddedFeed(changed, { time: '13:30', ml: 60 }, day, slots0, 3);
+    expect(edits.find((e) => !e.added)?.seq).toBe(5);
+    const { slots } = planTodayFeeds({ ...base, edits });
+    expect(slots.slice(0, 3).map((s) => [hhmm(s.atMs), s.edited])).toEqual([['12:00', false], ['13:30', true], ['15:30', true]]);
+    expect(withoutAddedFeed(edits, 4)).toEqual(changed);
+  });
+
+  it('an added feed before the suggestion becomes the next feed; used up once logged', () => {
+    const edits = withAddedFeed([], { time: '10:30', ml: 60 }, day, before, 3);
+    expect(planTodayFeeds({ ...base, edits }).slots[0]).toMatchObject({ atMs: at('10:30'), volumeMl: 60, added: true });
+    expect(planTodayFeeds({ ...base, loggedTimes: ['06:00', '09:00', '10:35'], edits }).activeEdits).toHaveLength(0);
+  });
+
+  it('a moved added feed gets the number of its new place', () => {
+    const one = withAddedFeed([], { time: '13:30', ml: 60 }, day, before, 3);
+    const slots = planTodayFeeds({ ...base, edits: one }).slots;
+    const moved = withAddedFeed(one, { time: '16:30', ml: 60 }, day, slots, 3, 4);
+    expect(moved).toEqual([{ time: '16:30', ml: 60, seq: 5, added: true }]);
+  });
+
+  it('a suggested feed that would count as the same feed gives way', () => {
+    const edits = [{ time: '12:20', ml: 60, seq: 4, added: true }];
+    expect(planTodayFeeds({ ...base, edits }).slots.map((s) => hhmm(s.atMs))).not.toContain('12:00');
+    expect(plannedFeedNear(at('12:20'), before)?.feedNumber).toBe(3);
+    expect(plannedFeedNear(at('13:30'), before)).toBeNull();
+  });
+
+  it('works on the next day and on a day with nothing planned', () => {
+    const usual = [{ time: '06:00', volumeMl: 100 }, { time: '12:00', volumeMl: 100 }];
+    const slots = planNextDayFeeds(usual, null, [], day, 200, {});
+    const edits = withAddedFeed([], { time: '09:00', ml: 40 }, day, slots, 1);
+    expect(planNextDayFeeds(usual, null, edits, day, 200, {}).map((s) => s.volumeMl)).toEqual([80, 40, 80]);
+    expect(withAddedFeed([], { time: '22:00', ml: 40 }, day, [], 5)[0].seq).toBe(5);
+  });
+
+  it('starts at a usual gap after the last feed, else in the longest gap ahead', () => {
+    expect(hhmm(defaultAddedFeedMs(day, at('10:00'), [{ atMs: at('12:00') }], 180))).toBe('15:00');
+    expect(hhmm(defaultAddedFeedMs(day, at('10:00'), [{ atMs: at('12:00') }, { atMs: at('18:00') }, { atMs: at('22:00') }], 180))).toBe('15:00');
+  });
+});

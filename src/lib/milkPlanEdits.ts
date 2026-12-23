@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { APP_CONFIG } from '../appConfig';
-import type { MilkPlanEdit } from '../utils/milkPlan';
+import { withAddedFeed, withoutAddedFeed, type MilkPlanEdit, type NumberedSlot } from '../utils/milkPlan';
 import { sharedSlotChanged } from './sharedState';
 
 /**
@@ -65,6 +65,7 @@ export function parseProfilePlan(raw: unknown): DayEdits | null {
         ml: Number(e.ml),
         ...(Number.isFinite(Number(e.savedAt)) && Number(e.savedAt) > 0 ? { savedAt: Number(e.savedAt) } : {}),
         ...(Number.isInteger(Number(e.seq)) && Number(e.seq) > 0 ? { seq: Number(e.seq) } : {}),
+        ...(e.added === true ? { added: true } : {}),
       }));
     if (edits.length > 0) days[d] = edits;
   }
@@ -127,6 +128,28 @@ export function saveMilkPlanEdit(
     (e) => e.time !== edit.time && e.time !== replaceTime && (edit.seq === undefined || e.seq !== edit.seq)
   );
   setDayEdits(profileId, dateYmd, [...rest, { ...edit, savedAt: edit.savedAt ?? Date.now() }]);
+}
+
+/**
+ * Adds an extra planned feed, or changes one added before (`replaceSeq` = its feed number).
+ * `slots` are the day's planned feeds as shown, `nextNumber` the number of the day's next feed.
+ */
+export function saveAddedFeed(
+  profileId: string,
+  dateYmd: string,
+  feed: { time: string; ml: number },
+  slots: NumberedSlot[],
+  nextNumber: number,
+  replaceSeq: number | null = null
+) {
+  const current = readAll()[profileId]?.[dateYmd] ?? [];
+  const edit = { ...feed, savedAt: Date.now() };
+  setDayEdits(profileId, dateYmd, withAddedFeed(current, edit, dateYmd, slots, nextNumber, replaceSeq));
+}
+
+/** Takes an added feed out again. */
+export function removeAddedFeed(profileId: string, dateYmd: string, seq: number) {
+  setDayEdits(profileId, dateYmd, withoutAddedFeed(readAll()[profileId]?.[dateYmd] ?? [], seq));
 }
 
 /** Takes one change back, so the suggested feeds fill that time again. */

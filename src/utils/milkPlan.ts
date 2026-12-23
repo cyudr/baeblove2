@@ -19,6 +19,11 @@ export interface MilkPlanEdit {
    * Older changes without it are matched by time.
    */
   seq?: number;
+  /**
+   * True for an extra feed added by hand: it comes on top of the suggested feeds (which move up
+   * one number) instead of replacing the one with its number (owner, Dec 23 2026).
+   */
+  added?: boolean;
 }
 
 export interface PlannedFeedSlot {
@@ -29,6 +34,8 @@ export interface PlannedFeedSlot {
   edited: boolean;
   /** Which feed of the day it is (1 = the day's first feed), when known. */
   feedNumber?: number;
+  /** True for an extra feed added by hand. */
+  added?: boolean;
 }
 
 /** Feeds logged on a day, top-ups within the session merge gap counted once. */
@@ -300,7 +307,9 @@ export interface TodayFeedPlan {
  * least stepMs after the feed before them. The first suggested slot (the next feed suggestion) keeps firstMl; the other
  * suggested feeds share what is left of goalMl. Unless fixedCount, only as many of them are kept
  * as the amount left needs (at about typicalMl each, never under minShareRatio of it), so no
- * tiny leftover feed is planned. Older changes without a feed number replace by time.
+ * tiny leftover feed is planned. Older changes without a feed number replace by time. A feed added
+ * by hand takes its number and the suggested feeds from there on move up one; a suggested feed that
+ * would count as the same feed (within the session merge gap) gives way to it.
  */
 export function planDayBySequence(args: {
   dateYmd: string;
@@ -329,22 +338,26 @@ export function planDayBySequence(args: {
   const [y, m, d] = args.dateYmd.split('-').map((v) => parseInt(v, 10));
   const endMs = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime();
   const bySeq = new Map<number, { atMs: number; ml: number }>();
+  const added = new Map<number, { atMs: number; ml: number }>();
   const legacy: Array<{ atMs: number; ml: number }> = [];
   for (const e of args.edits) {
     const atMs = planTimeMs(args.dateYmd, e.time);
     if (atMs === null) continue;
     const ml = Math.max(0, Number(e.ml) || 0);
     if (typeof e.seq === 'number' && e.seq > 0) {
-      if (e.seq >= args.firstNumber) bySeq.set(e.seq, { atMs, ml });
+      if (e.seq >= args.firstNumber) (e.added ? added : bySeq).set(e.seq, { atMs, ml });
     } else legacy.push({ atMs, ml });
   }
-  type Draft = { atMs: number; ml: number; edited: boolean; isFirst: boolean; num?: number };
+  type Draft = { atMs: number; ml: number; edited: boolean; isFirst: boolean; num?: number; added?: boolean };
   const drafts: Draft[] = [];
   let lastMs: number | null = null;
   // A feed moved by hand moves the suggested feeds after it by as much (they follow in sequence).
   let shiftMs = 0;
+  let nextNum = args.firstNumber;
   args.suggestedTimes.forEach((t, i) => {
-    const num = args.firstNumber + i;
+    while (added.has(nextNum)) nextNum += 1;
+    const num = nextNum;
+    nextNum += 1;
     const e = bySeq.get(num);
     if (e) {
       bySeq.delete(num);
@@ -362,9 +375,17 @@ export function planDayBySequence(args: {
   });
   // Changes for feed numbers past the suggested ones.
   for (const [num, e] of bySeq) if (e.ml > 0) drafts.push({ atMs: e.atMs, ml: e.ml, edited: true, isFirst: false, num });
+  for (const [num, e] of added)
+    if (e.ml > 0) drafts.push({ atMs: e.atMs, ml: e.ml, edited: true, isFirst: false, num, added: true });
   // Older changes without a feed number: suggested feeds near them give way.
   const windowMs = replaceWithinMin * 60_000;
-  let kept = drafts.filter((dr) => dr.edited || legacy.every((l) => Math.abs(l.atMs - dr.atMs) >= windowMs));
+  const mergeMs = FEED_SESSION_MERGE_GAP_MIN * 60_000;
+  const kept = drafts.filter(
+    (dr) =>
+      dr.edited ||
+      (legacy.every((l) => Math.abs(l.atMs - dr.atMs) >= windowMs) &&
+        drafts.every((a) => !a.added || Math.abs(a.atMs - dr.atMs) > mergeMs))
+  );
   for (const l of legacy) if (l.ml > 0) kept.push({ atMs: l.atMs, ml: l.ml, edited: true, isFirst: false });
   kept.sort((a, b) => a.atMs - b.atMs);
 
@@ -424,6 +445,7 @@ export function planDayBySequence(args: {
       volumeMl: k.edited || k === first ? k.ml : k === lastOther ? lastMl : share,
       edited: k.edited,
       ...(k.num !== undefined ? { feedNumber: k.num } : {}),
+      ...(k.added ? { added: true } : {}),
     }));
 }
 
@@ -475,6 +497,8 @@ function planTodayFeedsUnnumbered(args: {
     // Changes for a numbered feed: used up once that many feeds are logged; until then they stay
     // unless their time is already past the last feed logged (owner, Dec 20 2026).
     if (typeof e.seq === 'number' && e.seq > 0) {
+      // An added feed this close to the last feed logged is that feed.
+      if (e.added && earliestPlanMs !== null && ms <= earliestPlanMs) return false;
       return e.seq > loggedCount && (lastLoggedMs === null || ms > lastLoggedMs);
     }
     if (earliestPlanMs !== null && ms <= earliestPlanMs) return false;
@@ -533,7 +557,9 @@ function planTodayFeedsUnnumbered(args: {
       const { maxProjectedSlices } = APP_CONFIG.feeding.nextFeedPrediction;
       const { minGapRatio, lastFeedBeforeMidnightMin } = APP_CONFIG.feeding.milkPlanEdits.fitMilk;
       // The first planned feed: the next feed, or the change made by hand for that feed number.
-      const firstEdit = activeEdits.find((e) => e.seq === loggedCount + 1 && Number(e.ml) > 0);
+      let nextNumber = loggedCount + 1;
+      while (activeEdits.some((e) => e.added && e.seq === nextNumber)) nextNumber += 1;
+      const firstEdit = activeEdits.find((e) => !e.added && e.seq === nextNumber && Number(e.ml) > 0);
       const firstEditMs = firstEdit ? planTimeMs(args.todayYmd, firstEdit.time) : null;
       const startMs = firstEditMs ?? rec.recommendedTimestampMs;
       const firstMl = firstEdit ? Number(firstEdit.ml) : recMl;
@@ -739,6 +765,80 @@ export function planNextDayFeeds(
     // With extra feeds the last one takes the remainder, so the day adds up to the target.
     ...(extraFeeds > 0 ? { evenStepMl: opts.roundTo } : { roundTo: opts.roundTo }),
   });
+}
+
+/** A day's planned feeds as the pop-up for adding a feed needs them. */
+export type NumberedSlot = Pick<PlannedFeedSlot, 'atMs' | 'feedNumber'>;
+
+/** Takes an added feed out again: the feeds after it move back one number. */
+export function withoutAddedFeed(edits: MilkPlanEdit[], seq: number): MilkPlanEdit[] {
+  return edits
+    .filter((e) => !(e.added && e.seq === seq))
+    .map((e) => (e.seq !== undefined && e.seq > seq ? { ...e, seq: e.seq - 1 } : e));
+}
+
+/**
+ * Adds an extra feed to a day's changes. It gets the number of the first planned feed after it, and
+ * changes saved for that feed and later ones move up one number, so they stay with their feed.
+ * @param slots the day's planned feeds before the change
+ * @param nextNumber the number of the day's next feed (feeds logged + 1), for a day with no plan
+ * @param replaceSeq the added feed being moved or resized, if any
+ */
+export function withAddedFeed(
+  edits: MilkPlanEdit[],
+  feed: { time: string; ml: number; savedAt?: number },
+  dateYmd: string,
+  slots: NumberedSlot[],
+  nextNumber: number,
+  replaceSeq: number | null = null
+): MilkPlanEdit[] {
+  const atMs = planTimeMs(dateYmd, feed.time);
+  if (atMs === null) return edits;
+  let base = edits;
+  let others = slots.filter((s) => s.feedNumber !== undefined) as Array<{ atMs: number; feedNumber: number }>;
+  if (replaceSeq !== null) {
+    base = withoutAddedFeed(edits, replaceSeq);
+    others = others
+      .filter((s) => s.feedNumber !== replaceSeq)
+      .map((s) => (s.feedNumber > replaceSeq ? { ...s, feedNumber: s.feedNumber - 1 } : s));
+  }
+  const later = others.filter((s) => s.atMs > atMs).map((s) => s.feedNumber);
+  const seq =
+    later.length > 0
+      ? Math.min(...later)
+      : Math.max(nextNumber - 1, ...others.map((s) => s.feedNumber), ...base.map((e) => e.seq ?? 0)) + 1;
+  return [
+    ...base.map((e) => (e.seq !== undefined && e.seq >= seq ? { ...e, seq: e.seq + 1 } : e)),
+    { ...feed, seq, added: true },
+  ];
+}
+
+/** The planned feed that would count as the same feed as one at this time (within the merge gap), if any. */
+export function plannedFeedNear(atMs: number, slots: NumberedSlot[], exceptNumber?: number): NumberedSlot | null {
+  const mergeMs = FEED_SESSION_MERGE_GAP_MIN * 60_000;
+  return (
+    slots.find((s) => (exceptNumber === undefined || s.feedNumber !== exceptNumber) && Math.abs(s.atMs - atMs) <= mergeMs) ??
+    null
+  );
+}
+
+/**
+ * The time the pop-up starts at for a feed added by hand: a usual gap after the day's last feed,
+ * or, when that is past midnight, the middle of the longest gap still ahead.
+ * @param startMs planned feeds can start from here (the last feed logged, now, or the day's start)
+ */
+export function defaultAddedFeedMs(dateYmd: string, startMs: number, slots: NumberedSlot[], gapMin: number): number {
+  const [y, m, d] = dateYmd.split('-').map((v) => parseInt(v, 10));
+  const endMs = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime();
+  const stepMs = 5 * 60_000;
+  const round = (ms: number) => Math.min(endMs - 60_000, Math.round(ms / stepMs) * stepMs);
+  const points = [startMs, ...slots.map((s) => s.atMs).filter((t) => t > startMs).sort((a, b) => a - b)];
+  const afterLast = round(points[points.length - 1] + gapMin * 60_000);
+  if (points[points.length - 1] + gapMin * 60_000 < endMs - stepMs) return afterLast;
+  points.push(endMs);
+  let best = 0;
+  for (let i = 1; i < points.length - 1; i++) if (points[i + 1] - points[i] > points[best + 1] - points[best]) best = i;
+  return round((points[best] + points[best + 1]) / 2);
 }
 
 /** Adds one day to YYYY-MM-DD. */

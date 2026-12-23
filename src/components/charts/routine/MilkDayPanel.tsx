@@ -13,13 +13,17 @@ import {
 import { formatDateWords } from '../../../utils/formatDate';
 import { computeMilkForecast, planForecastFeeds } from '../../../utils/milkForecast';
 import { MilkForecastPanel } from '../MilkForecastPanel';
+import { PlanFeedButton, onEmptySpace } from './PlanFeedButton';
 import {
   computeProjectedFeedPlan,
   countLoggedFeeds,
+  defaultAddedFeedMs,
   planNextDayFeeds,
+  planTimeMs,
   planTodayFeeds,
   withoutTreatTimes,
   type MilkPlanEdit,
+  type NumberedSlot,
   type ProjectedFeedSegment,
 } from '../../../utils/milkPlan';
 import { clampPerFeedRange } from '../../../utils/feedSizeLimits';
@@ -58,7 +62,7 @@ export interface MilkDayPanelProps {
   todayPlanEdits?: MilkPlanEdit[];
   /** Tap a logged slice of the bar: edit that feed. */
   onPickLoggedFeed?: (entry: DailyFeedEntry) => void;
-  /** Tap a planned slice of the bar: change that planned feed. */
+  /** Tap a planned slice of the bar: change that planned feed. Also opens the pop-up for a new one. */
   onPickPlannedFeed?: (pick: PlannedFeedPick) => void;
 }
 
@@ -74,13 +78,20 @@ export interface PlannedFeedPick {
   forecast: boolean;
   /** Which feed of the day it is (1 = the day's first feed). */
   feedNumber?: number;
+  /** True for an extra feed added by hand. */
+  added?: boolean;
+  /** True when the pop-up adds a new planned feed (time and amount are where it starts). */
+  adding?: boolean;
+  /** The day's planned feeds, and the number of its next feed: needed to add or move an added feed. */
+  slots?: NumberedSlot[];
+  nextNumber?: number;
 }
 
 export type ProjectedBarPlan = {
   projectedEndMl: number;
   boundariesMl: number[];
   projectedFeedCount: number;
-  segments: Array<ProjectedFeedSegment & { atMs: number | null; edited: boolean; feedNumber?: number }>;
+  segments: Array<ProjectedFeedSegment & { atMs: number | null; edited: boolean; feedNumber?: number; added?: boolean }>;
 };
 
 /** One day of the Milk intake card. The card lays these side by side in a sideways scroller. */
@@ -309,7 +320,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
       const startMl = cursor;
       cursor += slot.volumeMl;
       if (idx < todayPlan.slots.length - 1) boundariesMl.push(cursor);
-      segments.push({ startMl, endMl: cursor, volumeMl: slot.volumeMl, atMs: slot.atMs, edited: slot.edited, feedNumber: slot.feedNumber });
+      segments.push({ startMl, endMl: cursor, volumeMl: slot.volumeMl, atMs: slot.atMs, edited: slot.edited, feedNumber: slot.feedNumber, added: slot.added });
     });
     return { projectedEndMl: cursor, boundariesMl, projectedFeedCount: segments.length, segments };
   }, [todayPlan, resolvedNextFeed, totalMl, targetMl, milkTargets.recommendedFeedMl, milkTargets.perFeedMaxMl, feedsLeftToday]);
@@ -593,7 +604,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
         minFeedMl: routineInsights.minFeedSettingMl,
       },
     });
-    const feeds = planned.map((p) => ({ time: formatLocalHHMM(new Date(p.atMs)), volumeMl: p.volumeMl, edited: p.edited, feedNumber: p.feedNumber }));
+    const feeds = planned.map((p) => ({ time: formatLocalHHMM(new Date(p.atMs)), volumeMl: p.volumeMl, edited: p.edited, feedNumber: p.feedNumber, added: p.added }));
     const totalMl = Math.round(feeds.reduce((sum, f) => sum + f.volumeMl, 0));
     const ebmShare = milkForecast.totalMl > 0 ? milkForecast.ebmMl / milkForecast.totalMl : 0;
     const ebmMl = Math.round(totalMl * ebmShare);
@@ -606,6 +617,49 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
   const forecastFeedCount = plannedForecast.feeds.length;
   const forecastPerFeedTargetMl =
     forecastFeedCount > 0 && targetMl !== null && targetMl > 0 ? Math.round(targetMl / forecastFeedCount) : milkTargets.targetFeedMl;
+
+  // Adding a planned feed by hand (today and tomorrow): the button under the bar, or a tap on an
+  // empty part of the day's piece of the strip (owner, Dec 23 2026).
+  const nextFeedNumber = isForecastDay
+    ? 1
+    : countLoggedFeeds(
+        activeMilkDate,
+        withoutTreatTimes(
+          activeMilkDate,
+          [...(milkBucket.feedEntries ?? []), ...(milkBucket.breastfeedEntries ?? [])].map((e) => e.time),
+          resolvedNextFeed?.treatStartMs
+        )
+      ) + 1;
+  const forecastSlots = plannedForecast.feeds.map((f, i) => ({
+    atMs: planTimeMs(activeMilkDate, f.time) ?? 0,
+    feedNumber: f.feedNumber ?? i + 1,
+  }));
+  const canAddFeed =
+    part === 'bar' &&
+    Boolean(onPickPlannedFeed) &&
+    resolvedNextFeed !== null &&
+    targetMl !== null &&
+    targetMl > 0 &&
+    (isForecastDay ? plannedForecast.forecast !== null : showProjectedForMilkDay);
+  const addPlannedFeed = () => {
+    if (!onPickPlannedFeed || !resolvedNextFeed) return;
+    const slots = isForecastDay ? forecastSlots : (todayPlan?.slots ?? []);
+    const startMs = isForecastDay
+      ? (planTimeMs(activeMilkDate, '00:00') ?? 0)
+      : Math.max(Date.now(), earliestPlanMs ?? 0);
+    const gapMin = Math.max(FEED_SESSION_MERGE_GAP_MIN, resolvedNextFeed.subsequentIntervalMin);
+    onPickPlannedFeed({
+      date: activeMilkDate,
+      time: formatLocalHHMM(new Date(defaultAddedFeedMs(activeMilkDate, startMs, slots, gapMin))),
+      volumeMl: milkTargets.recommendedFeedMl ?? milkTargets.targetFeedMl ?? 0,
+      edited: false,
+      afterTime: !isForecastDay && earliestPlanMs !== null ? formatLocalHHMM(new Date(earliestPlanMs)) : null,
+      forecast: isForecastDay,
+      adding: true,
+      slots,
+      nextNumber: nextFeedNumber,
+    });
+  };
 
   if (part === 'bar' && isForecastDay) {
     return (
@@ -625,9 +679,13 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
                   afterTime: null,
                   forecast: true,
                   feedNumber: f.feedNumber ?? (plannedForecast.feeds.indexOf(f) + 1 || undefined),
+                  added: f.added,
+                  slots: forecastSlots,
+                  nextNumber: nextFeedNumber,
                 })
             : undefined
         }
+        onAddFeed={canAddFeed ? addPlannedFeed : undefined}
         perFeedMl={forecastPlan.perFeedMl}
         targetMl={milkTargets.estimatedTargetMl}
         targetMinMl={milkTargets.targetMinMl}
@@ -732,7 +790,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
 
       {/* Intake vs Recommended Gap Progress Bar, one per day in the sideways strip (not on the forecast day) */}
       {part === 'bar' && (
-      <div className="pt-3 space-y-2">
+      <div className={`pt-3 space-y-2 ${canAddFeed ? 'cursor-pointer' : ''}`} onClick={onEmptySpace(canAddFeed ? addPlannedFeed : undefined)}>
         <div className="flex items-center justify-between gap-2 pl-2.5 pr-3 text-[0.6875rem] font-mono tabular-nums">
           <span className="font-sans font-semibold text-stone-600 dark:text-stone-300">
             {/* The day's name stands in for the old "Intake vs Recommended" title, so each bar says which day it is */}
@@ -796,6 +854,9 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
                     afterTime: earliestPlanMs !== null ? formatLocalHHMM(new Date(earliestPlanMs)) : null,
                     forecast: false,
                     feedNumber: planned.feedNumber,
+                    added: planned.added,
+                    slots: todayPlan?.slots,
+                    nextNumber: nextFeedNumber,
                   })
                 }
                 aria-label={`Change the planned feed at ${hhmm}, ${planned.volumeMl} mL`}
@@ -963,8 +1024,8 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
         </div>
 
         {/* One line, so every day in the strip has the same height (owner, Dec 18 2026) */}
-        <div className="flex items-center gap-2 overflow-hidden whitespace-nowrap pl-2.5 pr-3 text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
-          <div className="flex flex-nowrap items-center gap-2.5">
+        <div className="flex items-center justify-between gap-1 min-h-7 whitespace-nowrap pl-2.5 pr-3 text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
+          <div className="flex flex-nowrap items-center gap-2 min-w-0 overflow-hidden">
             <span className="inline-flex items-center gap-1">
               <span className="w-2 h-2 rounded-xs bg-emerald-500 dark:bg-emerald-400" />
               EBM {milkEbmSharePct}%
@@ -980,6 +1041,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
               </span>
             )}
           </div>
+          {canAddFeed && <PlanFeedButton onClick={addPlannedFeed} dayWord="today" />}
         </div>
       </div>
       )}

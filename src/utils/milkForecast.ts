@@ -37,6 +37,8 @@ export interface ForecastFeed {
   edited?: boolean;
   /** Which feed of the day it is (1 = first), when known. */
   feedNumber?: number;
+  /** An extra feed added by hand. */
+  added?: boolean;
 }
 
 function shiftYmd(ymd: string, deltaDays: number): string {

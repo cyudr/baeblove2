@@ -126,12 +126,9 @@ html:has(.bae-overlay) body {
   scrollbar-gutter: stable;
 }
 
+/* Keep the scrollbar's space on desktop so the page (and the sideways day strips) doesn't jump. */
 html:has(.bae-overlay) .bae-scroll {
   overflow: hidden;
-}
-
-/* Keep the scrollbar's space on desktop so the page doesn't jump sideways. */
-html:has(.bae-overlay) {
   scrollbar-gutter: stable;
 }
 
