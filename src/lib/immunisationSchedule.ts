@@ -19,6 +19,9 @@ import {
  */
 const same = (a: string | null | undefined, b: string) => (a ?? '').trim().toLowerCase() === b.toLowerCase();
 
+/** Sent by the Next vaccines tile, so the folded Vaccines card unfolds. */
+export const OPEN_VACCINES_EVENT = 'bae:open-vaccines';
+
 export interface ScheduleItem {
   dose: NcisDose;
   slot: NcisAgeSlot;

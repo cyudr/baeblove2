@@ -1,16 +1,17 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GrowthLogToggle } from './GrowthLogToggle';
 import { VaccineStage, VaccineTagChip, dateSpan, longDate, vaccineLabel, vaccineName } from './VaccineStage';
 import { Plus, X, Trash2, ChevronDown, ExternalLink } from 'lucide-react';
 import { confirmDelete } from '../../../lib/deleteConfirm';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
+import { FoldCard } from '../../common/FoldCard';
 import { CaregiverChips } from '../../common/CaregiverChips';
 import type { ImmunisationRecord } from '../../../types';
 import { unlockAlarmAudio } from '../../../utils/alarmTrigger';
 import { useQuickLogIntent } from '../../../lib/quickLogIntent';
 import { useRecordEditIntent } from '../../../lib/recordEditIntent';
-import { buildImmunisationSchedule, nextStage, type Group, type ScheduleItem } from '../../../lib/immunisationSchedule';
+import { OPEN_VACCINES_EVENT, buildImmunisationSchedule, nextStage, type Group, type ScheduleItem } from '../../../lib/immunisationSchedule';
 import {
   NCIS_NOTES,
   SG_NCIS_SOURCE,
@@ -75,7 +76,7 @@ const Source: React.FC = () => (
  * Growth tab immunisation record. The default list is Singapore's National Childhood
  * Immunisation Schedule from the Child Health Booklet; each dose can get its own due date,
  * be marked as given (date, clinic, batch) and tagged, and other vaccines can be added to any
- * stage. Stages open folded, except the next one (`VaccineStage`). Only what the
+ * stage. The card opens folded; inside it the stages are folded too, except the next one (`VaccineStage`). Only what the
  * family records is saved, in the `immunisations` table.
  */
 export const ImmunisationCard: React.FC = () => {
@@ -93,6 +94,13 @@ export const ImmunisationCard: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [reminder, setReminder] = useState<{ group: Group; date: string; time: string } | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
+  /** The card opens folded; the Next vaccines tile unfolds it. */
+  const [openSignal, setOpenSignal] = useState(0);
+  useEffect(() => {
+    const open = () => setOpenSignal((n) => n + 1);
+    window.addEventListener(OPEN_VACCINES_EVENT, open);
+    return () => window.removeEventListener(OPEN_VACCINES_EVENT, open);
+  }, []);
 
   const todayStr = toDateStr(new Date());
 
@@ -377,19 +385,22 @@ export const ImmunisationCard: React.FC = () => {
     else openSheet({ kind: 'other', record });
   });
 
+  const foldedSummary = !nextGroup
+    ? 'Nothing due'
+    : `Next: ${nextGroup.slot.label}${
+        !nextGroup.nextDue
+          ? ''
+          : nextGroup.nextDue <= todayStr
+            ? ', not recorded yet'
+            : `, about ${longDate(nextGroup.nextDue)}`
+      }`;
+
   return (
     <div
       ref={cardRef}
       id="growth-immunisations"
-      className="scroll-mt-24 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors"
+      className="scroll-mt-24 space-y-2"
     >
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Vaccines</h3>
-        <span className="text-xs font-bold font-mono tabular-nums text-stone-700 dark:text-stone-200">
-          {givenCount} of {totalCount} recorded
-        </span>
-      </div>
-
       {immunisations.isMissing && (
         <div className="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-xs text-amber-900 dark:text-amber-200">
           Immunisations can't be saved yet: the immunisations table is not in Supabase. Run the setup SQL once
@@ -411,6 +422,16 @@ export const ImmunisationCard: React.FC = () => {
         </div>
       )}
 
+      <FoldCard
+        title="Vaccines"
+        summary={foldedSummary}
+        openSignal={openSignal}
+        action={
+          <span className="text-xs font-bold font-mono tabular-nums text-stone-700 dark:text-stone-200">
+            {givenCount} of {totalCount} recorded
+          </span>
+        }
+      >
       {!nextGroup && (
         <p className="text-xs text-emerald-700 dark:text-emerald-300 font-semibold">
           {groups.every((g) => g.allGiven)
@@ -497,6 +518,7 @@ export const ImmunisationCard: React.FC = () => {
       </div>
 
       <Source />
+      </FoldCard>
 
       {sheet && form && (
         <div
