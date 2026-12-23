@@ -22,6 +22,7 @@
 --   6     One-decimal milk amounts (numeric(10,1)); skipped once applied
 --   7     Descriptions of tables and columns (notes only, shown in the Table Editor)
 --   8     songs.labels: up to 5 labels per lullaby
+--   9     immunisations.stage and tag: the family's own vaccines on the schedule
 --
 -- Adding to this file: append a new numbered part at the end with the month it was added,
 -- list it here, and keep every statement additive and safe to run again.
@@ -885,5 +886,12 @@ end $$;
 -- Additive and nullable: existing songs keep every value and simply have no labels yet.
 alter table public.songs add column if not exists labels jsonb;
 comment on column public.songs.labels is 'Labels of the song, a list of up to 5 short texts.';
+
+-- 9. Own vaccines on the schedule (Dec 2026): the stage a vaccine sits in and its tag.
+-- Additive and nullable: existing vaccine records keep every value.
+alter table public.immunisations add column if not exists stage varchar;
+alter table public.immunisations add column if not exists tag varchar;
+comment on column public.immunisations.stage is 'Stage of a vaccine the family added, for example 6m or 3y.';
+comment on column public.immunisations.tag is 'required, recommended or optional; empty follows the schedule.';
 
 notify pgrst, 'reload schema';

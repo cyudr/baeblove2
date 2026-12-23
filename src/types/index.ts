@@ -820,6 +820,10 @@ export interface ImmunisationRecord {
   given_date: string | null;
   place: string | null;
   batch: string | null;
+  /** Stage the family put its own vaccine in: an id from `VACCINE_STAGES` ('6m', '3y'). */
+  stage?: string | null;
+  /** 'required', 'recommended' or 'optional'; empty = the schedule's own tag. */
+  tag?: string | null;
   name: string | null;
   remark: string | null;
 }

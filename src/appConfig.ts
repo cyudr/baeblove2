@@ -478,6 +478,16 @@ export const APP_CONFIG = {
   immunisation: {
     /** Time of day for a "remind me on the day" vaccination reminder. */
     reminderTime: '09:00',
+    /** Tags a vaccine can have, in the order the chips show them. */
+    tags: [
+      { value: 'required', label: 'Required' },
+      { value: 'recommended', label: 'Recommended' },
+      { value: 'optional', label: 'Optional' },
+    ] as Array<{ value: 'required' | 'recommended' | 'optional'; label: string }>,
+    /** Tag picked first when the family adds a vaccine. */
+    defaultOwnTag: 'optional' as const,
+    /** One-tap names in the Add a vaccine form: common vaccines outside the schedule's dose table. */
+    suggestedVaccines: ['Influenza', 'Rotavirus', 'Hepatitis A', 'Meningococcal', 'COVID-19'] as string[],
   },
 
   meals: {

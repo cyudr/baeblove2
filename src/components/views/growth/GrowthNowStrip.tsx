@@ -4,7 +4,7 @@ import { useApp } from '../../../context/AppContext';
 import { DATA_KINDS, type DataKind } from '../../../lib/dataKinds';
 import { formatSleepMinutes } from '../../../utils/sleepSummary';
 import { getActiveMedicines, getMedicineDoses } from '../../../lib/medicineDoses';
-import { buildImmunisationSchedule } from '../../../lib/immunisationSchedule';
+import { buildImmunisationSchedule, nextStage } from '../../../lib/immunisationSchedule';
 import { toYmd } from '../../../utils/dayLabel';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -71,9 +71,9 @@ export const GrowthNowStrip: React.FC<{
     const birth = kinds.includes('immunisation') && activeProfile?.type === 'baby' ? activeProfile.dateOfEvent : null;
     if (birth) {
       const { groups } = buildImmunisationSchedule(immunisations.activeRecords, activeProfile?.gender, birth);
-      const next = groups.find((g) => !g.allGiven);
+      const today = toYmd(new Date(now));
+      const next = nextStage(groups, birth, today);
       if (next) {
-        const today = toYmd(new Date(now));
         const due = next.nextDue;
         out.push({
           kind: 'immunisation',

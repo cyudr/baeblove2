@@ -53,6 +53,14 @@ function isMissingColumn(error: SupabaseError | null | undefined): boolean {
   return Boolean(error) && (error?.code === 'PGRST204' || error?.code === '42703');
 }
 
+/** Which of the optional columns a "missing column" refusal names; all of them when it names none. */
+export function missingColumns(error: { message?: string } | null | undefined, optional: string[]): string[] {
+  const words: string[] = (error?.message ?? '').match(/[A-Za-z0-9_]+/g) ?? [];
+  const quoted = (error?.message ?? '').match(/'([^']+)' column/)?.[1];
+  const named = optional.filter((c) => (quoted ? c === quoted : words.includes(c)));
+  return named.length > 0 ? named : optional;
+}
+
 function describeError(error: SupabaseError | null | undefined, table: string): string {
   if (!error) return `Unable to save to "${table}".`;
   if (isMissingTable(error)) {
@@ -132,10 +140,24 @@ export function makeCareTable<T extends CareTableRowBase>(spec: CareTableSpec) {
     return payload;
   };
 
-  const withoutOptional = (payload: Record<string, unknown>): Record<string, unknown> => {
-    const out = { ...payload };
-    for (const col of spec.optionalColumns ?? []) delete out[col];
-    return out;
+  /**
+   * Saves, and when Supabase does not have an optional column yet, saves again without it. Only
+   * the column named in the refusal is left out, so the other optional values are still kept.
+   */
+  const saveWithKnownColumns = async <R extends { error: SupabaseError | null }>(
+    payload: Record<string, unknown>,
+    save: (p: Record<string, unknown>) => PromiseLike<R>
+  ): Promise<R> => {
+    let body = payload;
+    let res = await save(body);
+    for (;;) {
+      if (!isMissingColumn(res.error)) return res;
+      const sent = (spec.optionalColumns ?? []).filter((c) => c in body);
+      if (sent.length === 0) return res;
+      const drop = missingColumns(res.error, sent);
+      body = Object.fromEntries(Object.entries(body).filter(([k]) => !drop.includes(k)));
+      res = await save(body);
+    }
   };
 
   const sortRows = (rows: T[]): T[] =>
@@ -173,10 +195,10 @@ export function makeCareTable<T extends CareTableRowBase>(spec: CareTableSpec) {
 
   async function insert(input: Partial<T>): Promise<{ record: T | null; error?: string }> {
     if (!supabase) return { record: null, error: 'Supabase is not configured.' };
-    let { data, error } = await supabase.from(spec.table).insert([buildPayload(input)]).select('*');
-    if (error && isMissingColumn(error) && spec.optionalColumns?.length) {
-      ({ data, error } = await supabase.from(spec.table).insert([withoutOptional(buildPayload(input))]).select('*'));
-    }
+    const client = supabase;
+    const { data, error } = await saveWithKnownColumns(buildPayload(input), (p) =>
+      client.from(spec.table).insert([p]).select('*')
+    );
     if (error) return { record: null, error: describeError(error, spec.table) };
     const row = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : undefined;
     return row ? { record: normalize(row) } : { record: null, error: `Saved to "${spec.table}", but no row came back.` };
@@ -184,14 +206,10 @@ export function makeCareTable<T extends CareTableRowBase>(spec: CareTableSpec) {
 
   async function update(id: number, updates: Partial<T>): Promise<{ record: T | null; error?: string }> {
     if (!supabase) return { record: null, error: 'Supabase is not configured.' };
-    let { data, error } = await supabase.from(spec.table).update(buildPayload(updates)).eq('id', id).select('*');
-    if (error && isMissingColumn(error) && spec.optionalColumns?.length) {
-      ({ data, error } = await supabase
-        .from(spec.table)
-        .update(withoutOptional(buildPayload(updates)))
-        .eq('id', id)
-        .select('*'));
-    }
+    const client = supabase;
+    const { data, error } = await saveWithKnownColumns(buildPayload(updates), (p) =>
+      client.from(spec.table).update(p).eq('id', id).select('*')
+    );
     if (error) return { record: null, error: describeError(error, spec.table) };
     const row = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : undefined;
     return { record: row ? normalize(row) : null };
@@ -307,7 +325,9 @@ export const immunisationsTable = makeCareTable<ImmunisationRecord>({
     given_date: 'date',
     place: 'text',
     batch: 'text',
+    stage: 'text',
+    tag: 'text',
   },
-  optionalColumns: ['due_date_to'],
+  optionalColumns: ['due_date_to', 'stage', 'tag'],
   sortColumns: ['due_date'],
 });

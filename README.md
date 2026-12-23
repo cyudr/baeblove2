@@ -388,7 +388,8 @@ check-up). The weigh-in takes the scale reading (raw weight) and the clothes wei
 tap the unit to use kg), and saves the baby's weight as raw minus clothes; all three are kept in
 the database. Length and temperature open from their chips in the same form. The growth chart shows WHO 2006 or Singapore percentiles with a smoothed trend and a
 projection; pinch to zoom, tap to inspect. The Vaccines card follows the Singapore national
-schedule.
+schedule, one foldable row per stage with the next stage open. Add your own vaccines to any stage
+and tag each dose Required, Recommended or Optional; optional doses do not hold back the next stage.
 
 ### Stages
 **This stage:** what to expect now, with guidance from AAP, CDC and WHO and the Singapore Child
