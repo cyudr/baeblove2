@@ -20,6 +20,8 @@ import { formatChartDay, formatDateWords } from '../../../utils/formatDate';
 import {
   computeProjectedFeedPlan,
 } from '../../../utils/milkPlan';
+import { columnKeyAt, useTouchInspect } from '../../../hooks/useTouchInspect';
+import { useItemCache } from '../../../hooks/useItemCache';
 import { ChartTipFrame } from '../ChartTip';
 import { useRhythmEdit } from '../RhythmEdit';
 import { SvgBoxPlot } from './SvgBoxPlot';
@@ -310,6 +312,24 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
   const hoveredDaily: DailyRoutineBucket | null =
     hoveredDailyIndex >= 0 ? dailySeries[hoveredDailyIndex] : null;
   const hoveredDailyTarget = hoveredDailyIndex >= 0 ? dailyTargets[hoveredDailyIndex] : null;
+  const drawColumn = useItemCache([
+    dailySeries,
+    dailyTargets,
+    dailyAxisMax,
+    dailyBarHeightPx,
+    dailyContainerW,
+    strip?.colW,
+    birthDate,
+    focusDate,
+    recommendedFeedMl,
+    formatLocalYMD(new Date()),
+  ]);
+  useTouchInspect<string>(dailyScrollRef, {
+    at: (cx) => columnKeyAt(dailyScrollRef.current, cx),
+    current: selectedKey,
+    select: setSelectedKey,
+  });
+
   const hoveredDailyBadge = hoveredDaily ? getDayIndexLabel(hoveredDaily.date, birthDate) : null;
   const hoveredDailyProjection = useMemo(() => {
     if (!hoveredDaily || !hoveredDailyTarget || hoveredDaily.date !== focusDate) {
@@ -560,7 +580,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
               </svg>
             )}
 
-            {dailySeries.map((bucket, idx) => {
+            {dailySeries.map((bucket, idx) => drawColumn(bucket.date, activeKey === bucket.date, () => {
               const safeAxisMax = Math.max(1, dailyAxisMax);
               const ebmHeightPct = Math.min(100, Math.max(0, (bucket.ebmMl / safeAxisMax) * 100));
               const formulaHeightPct = Math.min(
@@ -731,7 +751,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
                   </div>
                 </div>
               );
-            })}
+            }))}
           </div>
         </div>
       ) : (
@@ -761,6 +781,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
           activeKey={activeKey}
           onHoverKey={setHoveredKey}
           onSelectKey={handleToggleSelectKey}
+          onTouchKey={setSelectedKey}
         />
       )}
       </ChartTipFrame>

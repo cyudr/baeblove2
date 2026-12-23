@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useElementWidth } from '../../../../hooks/useElementWidth';
 import { stripDays, usePinchZoom, useTrendStrip } from '../../../../hooks/useTrendStrip';
+import { columnKeyAt, useTouchInspect } from '../../../../hooks/useTouchInspect';
+import { useItemCache } from '../../../../hooks/useItemCache';
 import { APP_CONFIG } from '../../../../appConfig';
 import { formatChartDay, formatDateWords } from '../../../../utils/formatDate';
 import { ChartTipBody, ChartTipFrame } from '../../../charts/ChartTip';
@@ -88,6 +90,13 @@ export const DailyBars: React.FC<{
   // Strip: bars start at 0 in their own scrolling svg; the axis stays still on the left.
   const X0 = strip ? 0 : LEFT;
   const plotW = strip ? slot * values.length : W;
+  // `colours` is written inline by the charts, so its content is compared.
+  const drawColumn = useItemCache([values, max, slot, X0, inView, todayYmd, JSON.stringify(colours)]);
+  useTouchInspect<string>(scroller.ref, {
+    at: (cx) => columnKeyAt(scroller.ref.current, cx),
+    current: pickDate,
+    select: setPickDate,
+  });
   const bars = (
     <>
       <line x1={X0} y1={y(0)} x2={plotW} y2={y(0)} strokeWidth="1" className="stroke-stone-200 dark:stroke-stone-700" />
@@ -101,7 +110,7 @@ export const DailyBars: React.FC<{
           )}
         </>
       )}
-      {values.map((v, i) => {
+      {values.map((v, i) => drawColumn(v.date, activeDate === v.date, () => {
         const cx = X0 + slot * i + slot / 2;
         let base = 0;
         const active = activeDate === v.date;
@@ -156,7 +165,7 @@ export const DailyBars: React.FC<{
             )}
           </g>
         );
-      })}
+      }))}
     </>
   );
   // In the strip the average is named on the still axis, so scrolling never cuts it off.

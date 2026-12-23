@@ -7,6 +7,8 @@ import { formatDiaperLoadText } from '../../../utils/careInterpreter';
 import { formatChartDay, formatClock, formatDateWords } from '../../../utils/formatDate';
 import { buildMovingTotal, fitAxis, type TimedAmount } from '../../../utils/movingTotal';
 import { type StoolMark, stoolLineWidth, stoolMarks } from '../../../utils/stoolMarks';
+import { useTouchInspect } from '../../../hooks/useTouchInspect';
+import { useItemCache } from '../../../hooks/useItemCache';
 import { ChartTipBody, ChartTipFrame } from '../ChartTip';
 import {
   type DailyMilkTarget,
@@ -287,6 +289,40 @@ export const MovingTotalChart: React.FC<{
   });
   const clipId = useId();
 
+  // Everything but the picked moment, so following a finger redraws only that.
+  const drawOnce = useItemCache([
+    keys,
+    spec?.today,
+    granularity,
+    colW,
+    plotH,
+    ticks,
+    stools,
+    bounds,
+    targetPaths,
+    everyFeedPath,
+    smoothPath,
+    colours,
+    formatLocalYMD(new Date()),
+  ]);
+  const momentAtX = (clientX: number) => {
+    const svg = scrollRef.current?.querySelector('svg');
+    if (!svg || bounds.length < 2) return null;
+    const px = Math.min(W - 0.01, Math.max(0, clientX - svg.getBoundingClientRect().left));
+    const i = Math.min(bounds.length - 2, Math.floor(px / colW));
+    return bounds[i] + (px / colW - i) * (bounds[i + 1] - bounds[i]);
+  };
+  /** A press on or right beside a stool line picks that stool. */
+  const pressAtX = (clientX: number) => {
+    const t = momentAtX(clientX);
+    return t === null ? null : stoolNear(x(t), 8)?.ts ?? t;
+  };
+  useTouchInspect<number>(scrollRef, {
+    at: (cx, _cy, phase) => (phase === 'follow' ? momentAtX(cx) : pressAtX(cx)),
+    current: pickMs,
+    select: setPickMs,
+  });
+
   if (!spec) return null;
 
   const current = moving.at(nowMs);
@@ -343,12 +379,6 @@ export const MovingTotalChart: React.FC<{
       ],
     };
   })();
-
-  const momentAt = (e: React.MouseEvent<SVGSVGElement>) => {
-    const px = Math.min(W - 0.01, Math.max(0, e.clientX - e.currentTarget.getBoundingClientRect().left));
-    const i = Math.min(bounds.length - 2, Math.floor(px / colW));
-    return bounds[i] + (px / colW - i) * (bounds[i + 1] - bounds[i]);
-  };
 
   const labelStride = Math.max(1, Math.ceil(APP_CONFIG.charts.responsive.routine.dailyBarMinLabelPx / colW));
 
@@ -408,16 +438,17 @@ export const MovingTotalChart: React.FC<{
                   role="img"
                   aria-label={`${title}, now ${format(current.total)}`}
                   onPointerMove={(e) => {
-                    if (e.pointerType === 'mouse' && e.buttons === 0) setHoverMs(momentAt(e));
+                    if (e.pointerType === 'mouse' && e.buttons === 0) setHoverMs(momentAtX(e.clientX));
                   }}
                   onPointerLeave={() => setHoverMs(null)}
                   onClick={(e) => {
                     if (strip?.dragged.current) return;
-                    // A tap on or right beside a stool line picks that stool.
-                    const t = momentAt(e);
-                    setPickMs(stoolNear(x(t), 8)?.ts ?? t);
+                    const t = pressAtX(e.clientX);
+                    setPickMs((prev) => (prev === t ? null : t));
                   }}
                 >
+                  {drawOnce('chart', null, () => (
+                    <>
                   {keys.map((key, i) => {
                     const isCurrent = key === spec.today || (granularity !== 'daily' && isCurrentPeriodKey(key));
                     const label =
@@ -492,6 +523,8 @@ export const MovingTotalChart: React.FC<{
                     )}
                     <path d={smoothPath} fill="none" strokeWidth={2} strokeLinejoin="round" className={colours.line} />
                   </g>
+                    </>
+                  ))}
                   {showEveryFeed && current.total >= axisMin && current.total <= axisMax && current.total > 0 && (
                     <circle cx={x(nowMs)} cy={y(current.total)} r={3.5} strokeWidth={1.5} className={`${colours.dot} stroke-white dark:stroke-stone-900`} />
                   )}
