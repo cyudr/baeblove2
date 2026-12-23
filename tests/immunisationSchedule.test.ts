@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildImmunisationSchedule, nextStage, splitStages } from '../src/lib/immunisationSchedule';
+import { APP_CONFIG } from '../src/appConfig';
 import { missingColumns } from '../src/lib/extraCareTables';
 import type { ImmunisationRecord } from '../src/types';
 
@@ -61,12 +62,12 @@ describe('nextStage', () => {
 describe('splitStages', () => {
   const split = (rows: ImmunisationRecord[], today: string) => {
     const { groups } = build(rows);
-    const s = splitStages(groups, nextStage(groups, BIRTH, today), BIRTH, today, 12);
+    const s = splitStages(groups, nextStage(groups, BIRTH, today), BIRTH, today, APP_CONFIG.immunisation.laterAfterMonths);
     return [s.past, s.near, s.later].map((l) => l.map((g) => g.slot.id).join(' '));
   };
-  it('bundles past stages and those more than a year away', () => {
+  it('bundles past stages and those more than 6 months away', () => {
     expect(split([...giveAll('birth'), ...giveAll('2m')], '2026-12-23')).toEqual([
-      'birth 2m', '4m 6m 12m 15m', '18m 10y 12y 13y',
+      'birth 2m', '4m 6m', '12m 15m 18m 10y 12y 13y',
     ]);
   });
   it('keeps the next stage out of the later ones, however far it is', () => {

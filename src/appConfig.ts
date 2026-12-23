@@ -479,7 +479,7 @@ export const APP_CONFIG = {
     /** Time of day for a "remind me on the day" vaccination reminder. */
     reminderTime: '09:00',
     /** Stages due more than this many months from today are folded together as Later vaccines. */
-    laterAfterMonths: 12,
+    laterAfterMonths: 6,
     /** Tags a vaccine can have, in the order the chips show them. */
     tags: [
       { value: 'required', label: 'Required' },
