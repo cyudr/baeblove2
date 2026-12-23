@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
+import { columnKeyAt, useTouchInspect } from '../../../hooks/useTouchInspect';
+import { useItemCache } from '../../../hooks/useItemCache';
 import { useApp } from '../../../context/AppContext';
 import { getFigureZoomScale, useChartContainerWidth } from '../../../hooks/useChartContainerWidth';
 import { APP_CONFIG } from '../../../appConfig';
@@ -26,6 +28,8 @@ export interface SvgBoxPlotProps {
   activeKey: string | null;
   onHoverKey: (key: string | null) => void;
   onSelectKey: (key: string) => void;
+  /** Pick (or clear) a period while a finger is on the chart. */
+  onTouchKey: (key: string | null) => void;
   /** Rhythms card: every week or month in one sideways strip, the span setting how many fit in view. */
   strip?: RoutineStripSpec | null;
 }
@@ -46,6 +50,7 @@ export const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
   activeKey,
   onHoverKey,
   onSelectKey,
+  onTouchKey,
   strip: stripSpec = null,
 }) => {
   const routineChartCfg = APP_CONFIG.charts.responsive.routine;
@@ -81,6 +86,15 @@ export const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
       el.scrollLeft = el.scrollWidth;
     }
   }, [periods.length, minSvgWidth]);
+
+  // Texts, not the function: getSubLabel is a new function on every render.
+  const subLabels = periods.map((p) => getSubLabel?.(p) ?? '').join('|');
+  const drawPeriod = useItemCache([periods, subLabels, axisMax, svgHeight, colStep, accent]);
+  useTouchInspect<string>(containerRef, {
+    at: (cx) => columnKeyAt(containerRef.current, cx),
+    current: activeKey,
+    select: onTouchKey,
+  });
 
   const yOf = (val: number) => {
     const clamped = Math.max(0, Math.min(axisMax, val));
@@ -284,7 +298,7 @@ export const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
           )}
 
         {/* Box plots per period */}
-        {periods.map((period, idx) => {
+        {periods.map((period, idx) => drawPeriod(period.key, activeKey === period.key, () => {
           const cx = padLeft + idx * colStep + colStep / 2;
           const stats = getStats(period);
           const isHovered = activeKey === period.key;
@@ -434,7 +448,7 @@ export const SvgBoxPlot: React.FC<SvgBoxPlotProps> = ({
               )}
             </g>
           );
-        })}
+        }))}
 
         {/* Dynamic pink dotted min & max recommended lines across periods */}
         {(minRefPathD || maxRefPathD) && (

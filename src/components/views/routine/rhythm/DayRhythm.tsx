@@ -7,6 +7,8 @@ import { activityKindOf, activitySpan, activityTitle } from '../../../../utils/a
 import { DATA_KINDS } from '../../../../lib/dataKinds';
 import { useElementWidth } from '../../../../hooks/useElementWidth';
 import { feedMark, timelineDotScale } from '../../../../utils/timelineScale';
+import { useTouchInspect } from '../../../../hooks/useTouchInspect';
+import { useItemCache } from '../../../../hooks/useItemCache';
 import { usePinchZoom } from '../../../../hooks/useTrendStrip';
 import { formatSleepMinutes, getSleepSpans } from '../../../../utils/sleepSummary';
 import {
@@ -592,15 +594,13 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   // Find the item nearest the finger or pointer, in the lane under it. Dots are small on a phone,
   // so a tap counts within `reach` pixels of a dot or bar.
   // Marks near midnight spill over the day line, so the days on either side are searched too.
-  const hitTest = (e: React.MouseEvent<SVGSVGElement>, day: string, reach: number): string | null => {
+  const hitTest = (px: number, py: number, day: string, reach: number, keepLane = false): string | null => {
     const items: DayItem[] = [];
     for (const [nd, off] of [[day, 0], [shiftYmd(day, -1), -panelW], [shiftYmd(day, 1), panelW]] as const) {
       for (const it of models.get(nd)?.items ?? []) items.push(off ? { ...it, x1: it.x1 + off, x2: it.x2 + off } : it);
     }
-    const box = e.currentTarget.getBoundingClientRect();
-    const px = e.clientX - box.left;
-    const py = e.clientY - box.top;
-    const li = Math.floor((py - TOP) / LANE_H);
+    let li = Math.floor((py - TOP) / LANE_H);
+    if (keepLane) li = Math.min(lanes.length - 1, Math.max(0, li));
     if (li < 0 || li >= lanes.length) return null;
     let best: string | null = null;
     let bestD = reach;
@@ -614,6 +614,26 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     }
     return best;
   };
+  const hitTestMouse = (e: React.MouseEvent<SVGSVGElement>, day: string, reach: number) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    return hitTest(e.clientX - box.left, e.clientY - box.top, day, reach);
+  };
+  useTouchInspect<string>(stripRef, {
+    at: (clientX, clientY, phase) => {
+      const strip = stripRef.current;
+      if (!strip || dates.length === 0) return null;
+      const box = strip.getBoundingClientRect();
+      const px = Math.min(box.right, Math.max(box.left, clientX)) - box.left + strip.scrollLeft;
+      const i = Math.min(dates.length - 1, Math.max(0, Math.floor(px / panelW)));
+      // Following a finger: the nearest mark of the lane under it, however far.
+      const following = phase === 'follow';
+      return hitTest(px - i * panelW, clientY - box.top, dates[i], following ? Infinity : 22, following);
+    },
+    current: pickKey,
+    select: setPickKey,
+  });
+  // Tapping a mark redraws only the days it leaves and enters.
+  const drawDay = useItemCache([models, dates, lanes.join(), panelW, visible, focus, today, Math.floor(Date.now() / 60_000)]);
 
   const renderDay = (d: string, i: number) => {
     const model = models.get(d);
@@ -646,14 +666,14 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         role="img"
         aria-label={`${dayLabel(d, today)}: ${lanes.map((k) => `${DATA_KINDS[k].label} ${model.totals[k]}`).join(', ')}`}
         onPointerMove={(e) => {
-          if (e.pointerType === 'mouse' && !drag.current?.moved) setHoverKey(hitTest(e, d, 10));
+          if (e.pointerType === 'mouse' && !drag.current?.moved) setHoverKey(hitTestMouse(e, d, 10));
         }}
         onPointerLeave={(e) => {
           if (e.pointerType === 'mouse') setHoverKey(null);
         }}
         onClick={(e) => {
           if (dragged.current) return;
-          const k = hitTest(e, d, 22);
+          const k = hitTestMouse(e, d, 22);
           setPickKey((prev) => (k === null || prev === k ? null : k));
         }}
       >
@@ -961,7 +981,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
             className="relative isolate flex overflow-x-auto overscroll-x-contain scrollbar-none select-none"
             style={{ width: viewW }}
           >
-            {dates.map(renderDay)}
+            {dates.map((d, i) => drawDay(d, activeItem?.key.startsWith(`${d}|`) ? activeItem.key : null, () => renderDay(d, i)))}
           </div>
         </div>
       </ChartTipFrame>

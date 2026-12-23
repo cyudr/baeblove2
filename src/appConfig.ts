@@ -1283,6 +1283,20 @@ export const APP_CONFIG = {
       maxWeeks: 160,
       maxMonths: 48,
     },
+    /**
+     * Touch on the Rhythms charts (owner, Dec 23 2026: as smooth as the growth chart). Details show
+     * while the finger is down; after a hold they follow it. Moving sooner scrolls the strip.
+     */
+    touchInspect: {
+      /** Finger down this long shows the details. */
+      showAfterMs: 60,
+      /** Finger held still this long: the details follow it instead of the strip scrolling. */
+      followAfterMs: 220,
+      /** Finger travel that counts as scrolling before that. */
+      moveTolerancePx: 8,
+      /** A touch this soon after the strip moved only stops the glide. */
+      afterScrollMs: 120,
+    },
     /** Moving 24-hour milk and solid food charts under Rhythms, Feed, Both (owner, Dec 22 2026). */
     movingTotal: {
       /** Length of the moving window. */

@@ -16,6 +16,8 @@ import {
   type WeeklySpanOption,
 } from '../../../utils/careInterpreter';
 import { formatChartDay, formatDateWords } from '../../../utils/formatDate';
+import { columnKeyAt, useTouchInspect } from '../../../hooks/useTouchInspect';
+import { useItemCache } from '../../../hooks/useItemCache';
 import { ChartTipFrame } from '../ChartTip';
 import { useRhythmEdit } from '../RhythmEdit';
 import { SvgBoxPlot } from './SvgBoxPlot';
@@ -163,6 +165,13 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
     if (granularity === 'daily' || !activeKey) return null;
     return periodBuckets.find((p) => p.key === activeKey) ?? null;
   }, [granularity, activeKey, periodBuckets]);
+
+  const drawColumn = useItemCache([dailySeries, dailyAxisMax, dailyBarHeightPx, dailyContainerW, strip?.colW, birthDate, formatLocalYMD(new Date())]);
+  useTouchInspect<string>(dailyScrollRef, {
+    at: (cx) => columnKeyAt(dailyScrollRef.current, cx),
+    current: selectedKey,
+    select: setSelectedKey,
+  });
 
   const hoveredDailyBadge = hoveredDaily ? getDayIndexLabel(hoveredDaily.date, birthDate) : null;
   const hoveredPeriodBadge = hoveredPeriod
@@ -339,7 +348,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
               title={`Pediatric hydration benchmark: ≥${hydrationBenchmark} wet + mixed diapers/day`}
             />
 
-            {dailySeries.map((bucket, idx) => {
+            {dailySeries.map((bucket, idx) => drawColumn(bucket.date, activeKey === bucket.date, () => {
               // Same colours as the Day timeline: wet is diaper blue, any stool shows its colour.
               const stoolStacks = stoolStackOrder
                 .filter((code) => (bucket.stoolByColour[code] ?? 0) > 0)
@@ -446,7 +455,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
                   </div>
                 </div>
               );
-            })}
+            }))}
           </div>
         </div>
       ) : (
@@ -467,6 +476,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
           activeKey={activeKey}
           onHoverKey={setHoveredKey}
           onSelectKey={handleToggleSelectKey}
+          onTouchKey={setSelectedKey}
         />
       )}
       </ChartTipFrame>

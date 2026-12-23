@@ -17,6 +17,8 @@ import {
   type WeeklySpanOption,
 } from '../../../utils/careInterpreter';
 import { formatChartDay, formatDateWords } from '../../../utils/formatDate';
+import { columnKeyAt, useTouchInspect } from '../../../hooks/useTouchInspect';
+import { useItemCache } from '../../../hooks/useItemCache';
 import { ChartTipFrame } from '../ChartTip';
 import { useRhythmEdit } from '../RhythmEdit';
 import {
@@ -346,6 +348,27 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
     return pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
   }, [granularity, showDiapers, dailySeries, colStep, dailyOffset, yScale.min, yScale.max, plotHeight]);
 
+  const drawColumn = useItemCache([
+    granularity,
+    dailySeries,
+    periodBuckets,
+    colStep,
+    dailyOffset,
+    xLabelStride,
+    svgHeight,
+    yScale.min,
+    yScale.max,
+    showFeeds,
+    showDiapers,
+    birthDate,
+    formatLocalYMD(new Date()),
+  ]);
+  useTouchInspect<string>(scrollRef, {
+    at: (cx) => columnKeyAt(scrollRef.current, cx),
+    current: selectedKey,
+    select: setSelectedKey,
+  });
+
   const toggleSeries = (series: 'feed' | 'diaper') => {
     if (series === 'feed') {
       if (showFeeds && !showDiapers) return;
@@ -627,7 +650,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
           {granularity === 'daily' ? (
             <>
               {/* Interactive day columns & range whiskers */}
-              {dailySeries.map((bucket, idx) => {
+              {dailySeries.map((bucket, idx) => drawColumn(bucket.date, activeKey === bucket.date, () => {
                 const cx = padLeft + idx * colStep + colStep / 2;
                 const isSelected = activeKey === bucket.date;
                 // Today is marked in every Rhythms chart (owner, Dec 18 2026).
@@ -729,7 +752,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                     )}
                   </g>
                 );
-              })}
+              }))}
 
               {/* Connected trend lines */}
               {dailyFeedPathD && (
@@ -754,7 +777,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
               )}
 
               {/* Daily average interval markers */}
-              {dailySeries.map((bucket, idx) => {
+              {dailySeries.map((bucket, idx) => drawColumn(`dots-${bucket.date}`, activeKey === bucket.date, () => {
                 const cx = padLeft + idx * colStep + colStep / 2;
                 const isSelected = activeKey === bucket.date;
                 const feedX = cx - dailyOffset;
@@ -781,11 +804,11 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                     )}
                   </g>
                 );
-              })}
+              }))}
             </>
           ) : (
             /* Weekly & Monthly paired side-by-side box plots */
-            periodBuckets.map((period, idx) => {
+            periodBuckets.map((period, idx) => drawColumn(period.key, activeKey === period.key, () => {
               const cx = padLeft + idx * colStep + colStep / 2;
               const isSelected = activeKey === period.key;
               // This week or month is marked like today (owner, Dec 18 2026).
@@ -905,7 +928,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                   )}
                 </g>
               );
-            })
+            }))
           )}
           </svg>
         </div>
