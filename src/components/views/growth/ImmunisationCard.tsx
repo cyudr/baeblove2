@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GrowthLogToggle } from './GrowthLogToggle';
+import { VaccineStageBundle } from './VaccineStageBundle';
 import { VaccineStage, VaccineTagChip, dateSpan, longDate, vaccineLabel, vaccineName } from './VaccineStage';
 import { Plus, X, Trash2, ChevronDown, ExternalLink } from 'lucide-react';
 import { confirmDelete } from '../../../lib/deleteConfirm';
@@ -11,11 +12,12 @@ import type { ImmunisationRecord } from '../../../types';
 import { unlockAlarmAudio } from '../../../utils/alarmTrigger';
 import { useQuickLogIntent } from '../../../lib/quickLogIntent';
 import { useRecordEditIntent } from '../../../lib/recordEditIntent';
-import { OPEN_VACCINES_EVENT, buildImmunisationSchedule, nextStage, type Group, type ScheduleItem } from '../../../lib/immunisationSchedule';
+import { OPEN_VACCINES_EVENT, buildImmunisationSchedule, nextStage, splitStages, type Group, type ScheduleItem } from '../../../lib/immunisationSchedule';
 import {
   NCIS_NOTES,
   SG_NCIS_SOURCE,
   VACCINE_STAGES,
+  addMonths,
   defaultDoseTag,
   doseText,
   isVaccineTag,
@@ -24,6 +26,9 @@ import {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const toDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const monthYear = (date: string) =>
+  new Date(`${date}T00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+
 type Sheet =
   | { kind: 'group'; group: Group }
   | { kind: 'dose'; item: ScheduleItem }
@@ -85,8 +90,6 @@ export const ImmunisationCard: React.FC = () => {
   const birth = activeProfile?.type === 'baby' ? activeProfile.dateOfEvent : null;
 
   const [expanded, setExpanded] = useState(false);
-  /** The stages before the next one are folded together in one row. */
-  const [pastOpen, setPastOpen] = useState(false);
   /** Stages the person folded or unfolded; the others follow the rule (only the next one is open). */
   const [stageOpen, setStageOpen] = useState<Record<string, boolean>>({});
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -387,8 +390,8 @@ export const ImmunisationCard: React.FC = () => {
     else openSheet({ kind: 'other', record });
   });
 
-  /** Stages before the next one: nothing left to give there, except skipped optional doses. */
-  const pastGroups = nextGroup ? groups.slice(0, groups.indexOf(nextGroup)) : groups;
+  const { past, near, later } = splitStages(groups, nextGroup, birth, todayStr, APP_CONFIG.immunisation.laterAfterMonths);
+  const laterFrom = later[0] ? (later[0].nextDue ?? (birth ? addMonths(birth, later[0].slot.months) : null)) : null;
 
   const renderStage = (g: Group) => {
     const isNext = g.slot.id === nextGroup?.slot.id;
@@ -466,38 +469,23 @@ export const ImmunisationCard: React.FC = () => {
       )}
 
       <div className="space-y-2">
-        {pastGroups.length > 0 && (
-          <section data-past-vaccines className="rounded-2xl border border-stone-200 dark:border-stone-800">
-            <button
-              type="button"
-              onClick={() => setPastOpen((v) => !v)}
-              aria-expanded={pastOpen}
-              className="w-full min-h-12 px-3 py-1.5 flex items-center gap-2 text-left cursor-pointer"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-stone-900 dark:text-white">Past vaccines</span>
-                <span className="block text-[0.6875rem] text-stone-500 dark:text-stone-400 truncate">
-                  {pastGroups.map((g) => g.slot.label).join(', ')}
-                </span>
-              </span>
-              <span
-                className={`text-right text-[0.6875rem] font-semibold ${
-                  pastGroups.every((g) => g.allGiven)
-                    ? 'text-emerald-700 dark:text-emerald-300'
-                    : 'text-stone-500 dark:text-stone-400'
-                }`}
-              >
-                {pastGroups.every((g) => g.allGiven) ? 'All given' : 'Optional left'}
-              </span>
-              <ChevronDown
-                className={`w-4 h-4 shrink-0 text-stone-400 transition-transform ${pastOpen ? 'rotate-180' : ''}`}
-                aria-hidden="true"
-              />
-            </button>
-            {pastOpen && <div className="px-2 pb-2 space-y-2">{pastGroups.map(renderStage)}</div>}
-          </section>
-        )}
-        {groups.slice(pastGroups.length).map(renderStage)}
+        <VaccineStageBundle
+          kind="past"
+          title="Past vaccines"
+          groups={past}
+          status={past.every((g) => g.allGiven) ? 'All given' : 'Optional left'}
+          statusClassName={past.every((g) => g.allGiven) ? 'text-emerald-700 dark:text-emerald-300' : undefined}
+          renderStage={renderStage}
+        />
+        {near.map(renderStage)}
+        <VaccineStageBundle
+          kind="later"
+          title="Later vaccines"
+          groups={later}
+          status={laterFrom ? `From ${monthYear(laterFrom)}` : ''}
+          statusClassName="text-stone-600 dark:text-stone-300"
+          renderStage={renderStage}
+        />
       </div>
 
       {others.length > 0 && (

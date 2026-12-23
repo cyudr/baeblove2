@@ -177,3 +177,29 @@ export function buildImmunisationSchedule(
     totalCount: items.length,
   };
 }
+
+/**
+ * The stages as the card shows them: those before the next one (`past`), those due more than
+ * `laterAfterMonths` from today (`later`), and the ones between, which keep a row of their own.
+ */
+export function splitStages(
+  groups: Group[],
+  next: Group | null,
+  birth: string | null,
+  today: string,
+  laterAfterMonths: number
+): { past: Group[]; near: Group[]; later: Group[] } {
+  if (!next) return { past: groups, near: [], later: [] };
+  const at = groups.indexOf(next);
+  const limit = addMonths(today, laterAfterMonths);
+  const isLater = (g: Group) => {
+    const due = g.nextDue ?? (birth ? addMonths(birth, g.slot.months) : null);
+    return due !== null && limit !== null && due > limit;
+  };
+  const ahead = groups.slice(at + 1);
+  return {
+    past: groups.slice(0, at),
+    near: [next, ...ahead.filter((g) => !isLater(g))],
+    later: ahead.filter(isLater),
+  };
+}
