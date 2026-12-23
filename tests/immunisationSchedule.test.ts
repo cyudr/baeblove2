@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildImmunisationSchedule, nextStage } from '../src/lib/immunisationSchedule';
+import { buildImmunisationSchedule, nextStage, splitStages } from '../src/lib/immunisationSchedule';
 import { missingColumns } from '../src/lib/extraCareTables';
 import type { ImmunisationRecord } from '../src/types';
 
@@ -55,6 +55,23 @@ describe('nextStage', () => {
   it('keeps an optional dose until the following stage is due, then moves on', () => {
     expect(next(given, '2026-11-20')).toBe('2m');
     expect(next(given, '2026-12-10')).toBe('4m');
+  });
+});
+
+describe('splitStages', () => {
+  const split = (rows: ImmunisationRecord[], today: string) => {
+    const { groups } = build(rows);
+    const s = splitStages(groups, nextStage(groups, BIRTH, today), BIRTH, today, 12);
+    return [s.past, s.near, s.later].map((l) => l.map((g) => g.slot.id).join(' '));
+  };
+  it('bundles past stages and those more than a year away', () => {
+    expect(split([...giveAll('birth'), ...giveAll('2m')], '2026-12-23')).toEqual([
+      'birth 2m', '4m 6m 12m 15m', '18m 10y 12y 13y',
+    ]);
+  });
+  it('keeps the next stage out of the later ones, however far it is', () => {
+    const all = ['birth', '2m', '4m', '6m', '12m', '15m', '18m'].flatMap(giveAll);
+    expect(split(all, '2028-06-01').slice(1)).toEqual(['10y', '12y 13y']);
   });
 });
 
