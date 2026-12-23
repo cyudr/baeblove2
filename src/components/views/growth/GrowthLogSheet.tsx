@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { CaregiverChips } from '../../common/CaregiverChips';
 import { SliderNumberField } from '../../common/SliderNumberField';
+import { LinkedDiaperFields, type LinkedDiaperDraft } from '../../common/LinkedDiaperFields';
 import { StepperNumberField } from '../../common/StepperNumberField';
 import {
   GrowthSheetFrame,
@@ -38,6 +39,7 @@ export interface GrowthLogSheetProps {
         existing: GrowthRecord;
         summary: string;
     } | null;
+  diaper: LinkedDiaperDraft;
   editingGrowthId: number | null;
   growthDate: string;
   growthError: string | null;
@@ -65,6 +67,7 @@ export interface GrowthLogSheetProps {
   resetGrowthForm: (preserveLogger?: boolean) => void;
   retrieveNotice: string | null;
   scaleError: string | null;
+  setDiaper: React.Dispatch<React.SetStateAction<LinkedDiaperDraft>>;
   setDailyLength: React.Dispatch<React.SetStateAction<string>>;
   setGrowthDate: React.Dispatch<React.SetStateAction<string>>;
   setGrowthRemark: React.Dispatch<React.SetStateAction<string>>;
@@ -81,13 +84,14 @@ export interface GrowthLogSheetProps {
   temperature: string;
 }
 
-/** Weigh-in form of the Growth screen, moved out of GrowthTabView.tsx with its code unchanged. */
+/** Measure form (weight, length, temperature, diaper) of the Growth screen, moved out of GrowthTabView.tsx. */
 export const GrowthLogSheet: React.FC<GrowthLogSheetProps> = ({
   activeProfile,
   closeDailySheet,
   clothes,
   dailyLength,
   dateCollision,
+  diaper,
   editingGrowthId,
   growthDate,
   growthError,
@@ -112,6 +116,7 @@ export const GrowthLogSheet: React.FC<GrowthLogSheetProps> = ({
   retrieveNotice,
   scaleError,
   setDailyLength,
+  setDiaper,
   setGrowthDate,
   setGrowthRemark,
   setGrowthTime,
@@ -147,7 +152,7 @@ export const GrowthLogSheet: React.FC<GrowthLogSheetProps> = ({
           <>
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-lg font-bold text-stone-900 dark:text-white">
-                {editingGrowthId !== null ? 'Edit weight' : 'Log weight'}
+                {editingGrowthId !== null ? 'Edit measure' : 'Log measure'}
               </h3>
               <button
                 type="button"
@@ -437,6 +442,16 @@ export const GrowthLogSheet: React.FC<GrowthLogSheetProps> = ({
               Edit existing
             </button>
           </div>
+        )}
+
+        {isBaby && (
+          <LinkedDiaperFields
+            draft={diaper}
+            onChange={setDiaper}
+            defaultTime={growthTime}
+            editing={editingGrowthId !== null ? { table: 'growth', id: editingGrowthId } : null}
+            noun="measure"
+          />
         )}
 
         <div className="flex flex-col gap-2.5">

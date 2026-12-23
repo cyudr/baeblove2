@@ -8,7 +8,7 @@ import {
   LinkedDiaperFields,
   useSaveLinkedDiaper,
   type LinkedDiaperDraft,
-} from './LinkedDiaperFields';
+} from '../../common/LinkedDiaperFields';
 import { DATA_KINDS } from '../../../lib/dataKinds';
 import { deleteWithUndo } from '../../../lib/undoStore';
 import type { ActivityRecord } from '../../../types';

@@ -14,7 +14,7 @@ export type HistoryRow =
 
 /** Records toggle: each filter shown with its data kind's name, icon and colour. */
 export const HISTORY_TOGGLE: Array<{ id: HistoryKind; kind: DataKind; label: string }> = [
-  { id: 'daily', kind: 'growth', label: 'Weights' },
+  { id: 'daily', kind: 'growth', label: 'Measures' },
   { id: 'visits', kind: 'visit', label: 'Visits' },
   { id: 'immunisation', kind: 'immunisation', label: 'Vaccines' },
 ];
@@ -31,7 +31,7 @@ export const GrowthSheetFrame: React.FC<{ sheet: boolean; onClose: () => void; c
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Log weight"
+      aria-label="Log measure"
     >
       {children}
     </div>

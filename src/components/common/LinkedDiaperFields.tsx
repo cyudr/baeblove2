@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
-import { APP_CONFIG } from '../../../appConfig';
-import { useApp } from '../../../context/AppContext';
-import { DATA_KINDS } from '../../../lib/dataKinds';
-import { DiaperLoadControl } from '../../common/DiaperLoadControl';
-import { StoolSelect } from '../../common/StoolSelect';
+import { APP_CONFIG } from '../../appConfig';
+import { useApp } from '../../context/AppContext';
+import { DATA_KINDS } from '../../lib/dataKinds';
+import { DiaperLoadControl } from './DiaperLoadControl';
+import { StoolSelect } from './StoolSelect';
 import {
   DEFAULT_DIAPER_LOAD,
   doesRecordMatchProfile,
@@ -12,12 +12,13 @@ import {
   isStoolWarning,
   normalizeStoolValue,
   parseDiaperLoadCount,
-} from '../../../utils/careInterpreter';
-import { diaperDateFor, diapersByRecord, linkDiapers, linkedKey, type LinkedRef } from '../../../lib/diaperLinks';
-import type { RoutineRecord } from '../../../types';
+} from '../../utils/careInterpreter';
+import { diaperDateFor, diapersByRecord, linkDiapers, linkedKey, type LinkedRef } from '../../lib/diaperLinks';
+import type { RoutineRecord } from '../../types';
 
 /**
- * "Diaper change" section of the sleep, bath and activity forms (owner ask, Dec 18 2026).
+ * "Diaper change" section of the sleep, bath and activity forms (owner ask, Dec 18 2026) and of the
+ * Growth Measure form (owner ask, Dec 23 2026).
  * The diaper is saved as an ordinary `routine` row, linked to the record (src/lib/diaperLinks.ts),
  * so diaper counts, charts and summaries everywhere include it.
  */
@@ -32,7 +33,7 @@ export interface LinkedDiaperDraft {
 
 export const emptyLinkedDiaper = (): LinkedDiaperDraft => ({ diaper: '', load: DEFAULT_DIAPER_LOAD, stool: '', time: '' });
 
-const hasDiaper = (d: LinkedDiaperDraft) => Boolean(d.diaper || normalizeStoolValue(d.stool));
+export const hasDiaper = (d: LinkedDiaperDraft) => Boolean(d.diaper || normalizeStoolValue(d.stool));
 
 const hhmm = (t: string | null) => (t ?? '').slice(0, 5);
 
@@ -44,14 +45,14 @@ export function diaperLine(r: RoutineRecord): string {
   return parts.join(' · ');
 }
 
-/** Diapers linked to each sleep, bath or activity of the active profile (linkedKey → rows). */
+/** Diapers linked to each sleep, bath, activity or measure of the active profile (linkedKey → rows). */
 export function useLinkedDiapers(): { links: Map<number, LinkedRef>; byRecord: Map<string, RoutineRecord[]> } {
-  const { routineRecords, activeProfile, sleep, activities } = useApp();
+  const { routineRecords, growthRecords, activeProfile, sleep, activities } = useApp();
   return useMemo(() => {
     const rows = activeProfile ? routineRecords.filter((r) => doesRecordMatchProfile(r, activeProfile)) : routineRecords;
-    const links = linkDiapers(rows, sleep.activeRecords, activities.activeRecords);
+    const links = linkDiapers(rows, sleep.activeRecords, activities.activeRecords, growthRecords);
     return { links, byRecord: diapersByRecord(rows, links) };
-  }, [routineRecords, activeProfile, sleep.activeRecords, activities.activeRecords]);
+  }, [routineRecords, growthRecords, activeProfile, sleep.activeRecords, activities.activeRecords]);
 }
 
 /** Saves the drafted diaper, linked to the saved record. Returns an error text, or null. */
@@ -83,11 +84,11 @@ export function useSaveLinkedDiaper() {
 interface LinkedDiaperFieldsProps {
   draft: LinkedDiaperDraft;
   onChange: (next: LinkedDiaperDraft) => void;
-  /** The record's end time, used when no diaper time is picked. */
+  /** The record's end time (a measure: its time), used when no diaper time is picked. */
   defaultTime: string;
   /** The record being edited (its diapers are listed above the new one). */
   editing: LinkedRef | null;
-  /** "sleep", "bath" or "activity", for the words. */
+  /** "sleep", "bath", "activity" or "measure", for the words. */
   noun: string;
 }
 
@@ -113,7 +114,7 @@ export const LinkedDiaperFields: React.FC<LinkedDiaperFieldsProps> = ({ draft, o
               <span className="font-mono tabular-nums">{hhmm(r.time)}</span>
             </li>
           ))}
-          <li className="text-[0.6875rem] text-stone-500 dark:text-stone-400">Edit or delete these in Records.</li>
+          <li className="text-[0.6875rem] text-stone-500 dark:text-stone-400">Edit or delete these in Routine, under Records.</li>
         </ul>
       )}
       <div className="grid grid-cols-3 gap-1.5">

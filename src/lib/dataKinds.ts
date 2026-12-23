@@ -120,7 +120,7 @@ export const DATA_KINDS: Record<DataKind, DataKindStyle> = {
     chart: '#2563eb',
   },
   growth: {
-    label: 'Weight',
+    label: 'Measure',
     icon: Ruler,
     solid: 'bg-teal-700 border-teal-700 text-white',
     text: 'text-teal-700 dark:text-teal-300',

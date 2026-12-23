@@ -16,7 +16,7 @@ import {
   LinkedDiaperFields,
   useSaveLinkedDiaper,
   type LinkedDiaperDraft,
-} from './LinkedDiaperFields';
+} from '../../common/LinkedDiaperFields';
 import { formatHour12, sleepTypeAt } from '../../../utils/sleepType';
 
 const MINUTE = 60_000;

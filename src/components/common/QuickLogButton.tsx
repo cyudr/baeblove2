@@ -32,7 +32,7 @@ export function getQuickLogItems(): QuickLogItem[] {
     { kind: 'medicine', label: 'Medicine', icon: DATA_KINDS.medicine.icon, tone: tone('medicine') },
     { kind: 'latch', label: 'Latch', icon: DATA_KINDS.latch.icon, tone: tone('latch') },
     { kind: 'pump', label: 'Pump', icon: DATA_KINDS.pump.icon, tone: tone('pump') },
-    { kind: 'weight', label: 'Weight', icon: Scale, tone: tone('growth') },
+    { kind: 'weight', label: 'Measure', icon: Scale, tone: tone('growth') },
     { kind: 'temperature', label: 'Temperature', icon: Thermometer, tone: tone('growth') },
     { kind: 'note', label: 'Note', icon: DATA_KINDS.note.icon, tone: tone('note') },
   ];

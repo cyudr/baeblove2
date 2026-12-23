@@ -102,8 +102,8 @@ alter table public.routine add column if not exists stool varchar;
 alter table public.routine add column if not exists remark text;
 alter table public.routine add column if not exists feed_duration_min integer;
 alter table public.routine add column if not exists feeding_method varchar;
--- Diaper changed with a sleep, bath or activity (Dec 2026): which record it went with.
-alter table public.routine add column if not exists linked_table varchar; -- 'sleep' or 'activities'
+-- Diaper changed with a sleep, bath, activity or measure (Dec 2026): which record it went with.
+alter table public.routine add column if not exists linked_table varchar; -- 'sleep', 'activities' or 'growth'
 alter table public.routine add column if not exists linked_id bigint;     -- id of that row
 create index if not exists routine_profile_id_idx on public.routine (profile_id);
 
@@ -714,8 +714,8 @@ begin
       ('routine', 'stool', 'Stool colour code: M, G, GY, Y, BR, P, R, BL.'),
       ('routine', 'feed_duration_min', 'How long the feed took, minutes. Does not mean breastfeeding.'),
       ('routine', 'feeding_method', 'bottle, latch, cup or stringe (the saved spelling of syringe).'),
-      ('routine', 'linked_table', 'Diaper changed with a sleep, bath or activity: sleep or activities.'),
-      ('routine', 'linked_id', 'Id of that sleep or activity row.'),
+      ('routine', 'linked_table', 'Diaper changed with a sleep, bath, activity or measure: sleep, activities or growth.'),
+      ('routine', 'linked_id', 'Id of that sleep, activity or growth row.'),
       ('routine', 'name', 'Caregiver who logged it.'),
       ('routine', 'remark', 'Note.'),
       ('routine', 'client_id', 'Label the app gives each new record so a record sent twice is saved once.'),

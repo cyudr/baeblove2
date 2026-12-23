@@ -1,19 +1,20 @@
-import type { ActivityRecord, RoutineRecord, SleepRecord } from '../types';
+import type { ActivityRecord, GrowthRecord, RoutineRecord, SleepRecord } from '../types';
 import { sleepSpan } from '../utils/sleepSummary';
 import { activitySpan } from '../utils/activitySummary';
 
 /**
- * Diaper changes that went with a sleep, bath or activity (Routine Activity card forms, Records card).
+ * Diaper changes that went with a sleep, bath or activity (Routine Activity card forms, Records card)
+ * or with a measure (Growth tab).
  *
  * A diaper logged from one of those forms is an ordinary `routine` row (so every diaper count,
  * chart and summary keeps working) that also carries the record's table and id in
  * `routine.linked_table` / `routine.linked_id`. Diapers saved before those columns existed (or
  * before the owner ran the SQL) are matched by time instead: a diaper-only row whose time falls
  * inside a finished sleep, bath or activity (start and end included) goes with it, the innermost
- * one when several overlap. Pure functions only, so they can be unit tested.
+ * one when several overlap. A measure has no length, so only a saved link ties a diaper to it. Pure functions only, so they can be unit tested.
  */
 
-export type LinkedTable = 'sleep' | 'activities';
+export type LinkedTable = 'sleep' | 'activities' | 'growth';
 
 export interface LinkedRef {
   table: LinkedTable;
@@ -28,7 +29,10 @@ export const isDiaperOnly = (r: RoutineRecord) => Boolean(r.diaper || r.stool) &
 
 /** The record a diaper was saved with, from its own columns (null for an ordinary diaper). */
 export function explicitLinkedRef(row: Pick<RoutineRecord, 'linked_table' | 'linked_id'>): LinkedRef | null {
-  const table = row.linked_table === 'sleep' || row.linked_table === 'activities' ? row.linked_table : null;
+  const table =
+    row.linked_table === 'sleep' || row.linked_table === 'activities' || row.linked_table === 'growth'
+      ? row.linked_table
+      : null;
   const id = Number(row.linked_id);
   return table && Number.isFinite(id) && id > 0 ? { table, id } : null;
 }
@@ -39,11 +43,12 @@ const rowMs = (date: string | null, time: string | null): number | null => {
   return Number.isFinite(ms) ? ms : null;
 };
 
-/** Which sleep, bath or activity each diaper row went with: routine id → record. */
+/** Which sleep, bath, activity or measure each diaper row went with: routine id → record. */
 export function linkDiapers(
   routineRows: RoutineRecord[],
   sleeps: SleepRecord[],
-  activities: ActivityRecord[]
+  activities: ActivityRecord[],
+  measures: Pick<GrowthRecord, 'id'>[] = []
 ): Map<number, LinkedRef> {
   const out = new Map<number, LinkedRef>();
   const spans: Array<{ ref: LinkedRef; start: number; end: number }> = [];
@@ -58,6 +63,7 @@ export function linkDiapers(
   const known = new Set([
     ...sleeps.map((s) => linkedKey({ table: 'sleep', id: s.id })),
     ...activities.map((a) => linkedKey({ table: 'activities', id: a.id })),
+    ...measures.map((g) => linkedKey({ table: 'growth', id: g.id })),
   ]);
 
   for (const row of routineRows) {

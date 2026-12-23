@@ -35,6 +35,12 @@ import { GrowthSummaryTiles, GrowthTileMetric } from '../charts/GrowthSummaryTil
 import { GrowthTrendCard } from '../charts/GrowthTrendCard';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { AskGeminiModal } from '../modals/AskGeminiModal';
+import {
+  emptyLinkedDiaper,
+  hasDiaper,
+  useSaveLinkedDiaper,
+  type LinkedDiaperDraft,
+} from '../common/LinkedDiaperFields';
 import { TabHeader } from '../common/TabHeader';
 import type { BabyMeasurement, FetalMeasurement, GrowthRecord, ImmunisationRecord } from '../../types';
 import { GrowthNowStrip } from './growth/GrowthNowStrip';
@@ -137,6 +143,9 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   const [dailyLength, setDailyLength] = useState<string>('');
   const [temperature, setTemperature] = useState<string>('');
   const [growthRemark, setGrowthRemark] = useState<string>('');
+  // Diaper changed with this measure: its own routine row, linked to the growth row (Dec 2026).
+  const [diaper, setDiaper] = useState<LinkedDiaperDraft>(emptyLinkedDiaper);
+  const saveLinkedDiaper = useSaveLinkedDiaper();
   // Length and temperature rows stay hidden behind chips until tapped or filled (compact form, Dec 2026).
   const [showLengthField, setShowLengthField] = useState(false);
   const [showTempField, setShowTempField] = useState(false);
@@ -182,7 +191,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     });
   };
 
-  // Quick log "Weight" or "Temperature" from any tab opens the daily log form.
+  // Quick log "Measure" or "Temperature" from any tab opens the daily log form.
   useQuickLogIntent(['weight', 'temperature'], (kind) => {
     if (kind === 'temperature') setShowTempField(true);
     openDailyLogForm();
@@ -210,6 +219,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
       initialEditRecord.temperature !== null ? String(initialEditRecord.temperature) : ''
     );
     setGrowthRemark(initialEditRecord.remark ?? '');
+    setDiaper(emptyLinkedDiaper());
     setGrowthError(null);
     setRetrieveNotice(null);
     setIsLogCardExpanded(true);
@@ -474,6 +484,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     setDailyLength('');
     setTemperature('');
     setGrowthRemark('');
+    setDiaper(emptyLinkedDiaper());
     setShowLengthField(false);
     setShowTempField(false);
     setGrowthError(null);
@@ -509,6 +520,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     setDailyLength(row.daily_length !== null ? String(row.daily_length) : '');
     setTemperature(row.temperature !== null ? String(row.temperature) : '');
     setGrowthRemark(row.remark ?? '');
+    setDiaper(emptyLinkedDiaper());
     setGrowthError(null);
     setRetrieveNotice(null);
     setIsLogCardExpanded(true);
@@ -574,7 +586,11 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
       parsedTemp === null &&
       !growthRemark.trim()
     ) {
-      setGrowthError('Enter at least one measurement (weight, length, temperature, or remark).');
+      setGrowthError(
+        hasDiaper(diaper)
+          ? 'Enter a measurement too (weight, length, temperature, or remark). To log only a diaper, use Diaper in Routine.'
+          : 'Enter at least one measurement (weight, length, temperature, or remark).'
+      );
       return;
     }
 
@@ -602,6 +618,22 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
       if (res.error) {
         setGrowthError(res.error);
       } else {
+        const recordId = editingGrowthId ?? res.record?.id ?? null;
+        const diaperProblem =
+          isBaby && recordId !== null
+            ? await saveLinkedDiaper(
+                diaper,
+                { table: 'growth', id: recordId },
+                { startDate: growthDate, endDate: growthDate, endTime: growthTime },
+                loggedBy
+              )
+            : null;
+        if (diaperProblem) {
+          // The measure is saved: keep the form open on it, so a retry does not log it twice.
+          setEditingGrowthId(recordId);
+          setGrowthError(`The measure was saved. ${diaperProblem}`);
+          return;
+        }
         resetGrowthForm(editingGrowthId === null);
         if (isBaby) setIsLogCardExpanded(false);
       }
@@ -612,7 +644,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* Compact header; the log tiles under it open the weight, vaccine and visit forms */}
+      {/* Compact header; the log tiles under it open the measure, vaccine and visit forms */}
       {isBaby && activeProfile && (
         <TabHeader
           title="Growth"
@@ -660,7 +692,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 type="button"
                 onClick={() => requestEditGrowth(latestGrowthRecord)}
                 className="min-h-9 text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center gap-1 cursor-pointer"
-                title="Edit the latest weight"
+                title="Edit the latest measure"
               >
                 <Lock className="w-3 h-3" />
                 Edit last
@@ -734,6 +766,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
         clothes={clothes}
         dailyLength={dailyLength}
         dateCollision={dateCollision}
+        diaper={diaper}
         editingGrowthId={editingGrowthId}
         growthDate={growthDate}
         growthError={growthError}
@@ -758,6 +791,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
         retrieveNotice={retrieveNotice}
         scaleError={scaleError}
         setDailyLength={setDailyLength}
+        setDiaper={setDiaper}
         setGrowthDate={setGrowthDate}
         setGrowthRemark={setGrowthRemark}
         setGrowthTime={setGrowthTime}
