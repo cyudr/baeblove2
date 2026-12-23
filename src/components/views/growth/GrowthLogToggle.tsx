@@ -6,7 +6,7 @@ import { QUICK_LOG_TAB, requestQuickLog, type QuickLogKind } from '../../../lib/
 export type GrowthLogKind = 'growth' | 'visit' | 'immunisation';
 
 const ITEMS: { kind: GrowthLogKind; label?: string }[] = [
-  { kind: 'growth', label: 'Weight' },
+  { kind: 'growth' },
   { kind: 'visit' },
   { kind: 'immunisation', label: 'Vaccine' },
 ];

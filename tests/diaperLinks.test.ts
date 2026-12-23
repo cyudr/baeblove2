@@ -54,6 +54,7 @@ describe('explicitLinkedRef', () => {
   it('reads saved links and ignores anything else', () => {
     expect(explicitLinkedRef({ linked_table: 'sleep', linked_id: 4 })).toEqual({ table: 'sleep', id: 4 });
     expect(explicitLinkedRef({ linked_table: 'activities', linked_id: 9 })).toEqual({ table: 'activities', id: 9 });
+    expect(explicitLinkedRef({ linked_table: 'growth', linked_id: 3 })).toEqual({ table: 'growth', id: 3 });
     expect(explicitLinkedRef({ linked_table: 'meals', linked_id: 9 })).toBeNull();
     expect(explicitLinkedRef({ linked_table: 'sleep', linked_id: null })).toBeNull();
     expect(explicitLinkedRef({})).toBeNull();
@@ -100,6 +101,15 @@ describe('linkDiapers', () => {
     const links = linkDiapers(rows, sleeps, []);
     const grouped = diapersByRecord(rows, links).get(linkedKey({ table: 'sleep', id: 1 }));
     expect(grouped?.map((r) => r.id)).toEqual([17, 18]);
+  });
+
+  it('ties a diaper to a measure only by its saved link, never to an activity with the same id', () => {
+    const saved = diaper(10, '2026-12-23', '08:00', { linked_table: 'growth', linked_id: 1 });
+    const baths = [activity(1, '2026-12-23', '07:50', '08:10')];
+    expect(linkDiapers([saved], [], baths, [{ id: 1 }]).get(10)).toEqual({ table: 'growth', id: 1 });
+    // The measure was deleted: the diaper stands alone.
+    expect(linkDiapers([saved], [], baths, []).has(10)).toBe(false);
+    expect(linkDiapers([diaper(11, '2026-12-23', '09:00')], [], [], [{ id: 1 }]).has(11)).toBe(false);
   });
 });
 

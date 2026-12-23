@@ -35,7 +35,7 @@ import { formatDayLabel, toYmd } from '../../../utils/dayLabel';
 import { doseLine, useFeedDoseLinks } from './FeedCourseDoses';
 import { feedKey } from '../../../lib/feedDoseLinks';
 import { isDiaperOnly, linkedKey } from '../../../lib/diaperLinks';
-import { diaperLine, useLinkedDiapers } from './LinkedDiaperFields';
+import { diaperLine, useLinkedDiapers } from '../../common/LinkedDiaperFields';
 import { roundMl } from '../../../utils/mlAmount';
 
 /** Kinds counted in the Records card. Milk and meals are shown together under Feed. */
@@ -271,6 +271,8 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
   const parentOfDiaper = (it: RecordItem) => {
     if (it.kind !== 'routine' || !isDiaperOnly(it.row)) return null;
     const ref = linkedDiapers.links.get(it.row.id);
+    // A measure is listed in Growth, so its diaper keeps its own row here.
+    if (ref?.table === 'growth') return null;
     return ref ? { ref, key: `${ref.table === 'sleep' ? 's' : 'a'}${ref.id}` } : null;
   };
   const shown = listed.filter((it) => {
@@ -287,6 +289,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
   };
   /** "During the 13:00 nap" for a diaper listed on its own (its record is filtered out). */
   const parentTimeOfDiaper = (it: RecordItem): string | null => {
+    if (it.kind === 'routine' && linkedDiapers.links.get(it.row.id)?.table === 'growth') return 'With a measure';
     const p = parentOfDiaper(it);
     if (!p) return null;
     const parent = items.find((x) => x.key === p.key);

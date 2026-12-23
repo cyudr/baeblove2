@@ -11,7 +11,12 @@ import type { BabyMeasurement, GrowthRecord, ImmunisationRecord } from '../../..
 import { KindToggle } from '../../common/KindToggle';
 import { formatDayLabel } from '../../../utils/dayLabel';
 import { DayFoldHeading, TodayShowAllButton, UnfoldAllButton, countDays } from '../../common/RecordDayFold';
+import { diaperLine, useLinkedDiapers } from '../../common/LinkedDiaperFields';
+import { linkedKey } from '../../../lib/diaperLinks';
+import { useIsPendingDelete } from '../../../lib/undoStore';
+import { useHistoryNeed } from '../../../hooks/useHistoryNeed';
 import {
+  Droplets,
   Pencil,
   Trash2,
   ChevronDown,
@@ -61,7 +66,7 @@ export interface GrowthRecordsCardProps {
   unitSystem: import("../../../types").UnitSystem;
 }
 
-/** Records list of the Growth screen (weights, visits, vaccines), moved out of GrowthTabView.tsx with its code unchanged. */
+/** Records list of the Growth screen (measures, visits, vaccines), moved out of GrowthTabView.tsx with its code unchanged. */
 export const GrowthRecordsCard: React.FC<GrowthRecordsCardProps> = ({
   activeBabyMeasurements,
   activeProfile,
@@ -88,6 +93,12 @@ export const GrowthRecordsCard: React.FC<GrowthRecordsCardProps> = ({
   setLoggerFilter,
   unitSystem,
 }) => {
+  // Diapers logged with a measure are shown under it. Older days need their older diaper rows.
+  const linkedDiapers = useLinkedDiapers();
+  const isPendingDelete = useIsPendingDelete();
+  const openDates = historyDayGroups.map((g) => g.date).filter((d) => historyDayFolds.isOpen(d));
+  useHistoryNeed(isBaby && openDates.length > 0 ? openDates[openDates.length - 1] : null);
+
   return (
     <>
       {isBaby && activeProfile && (() => {
@@ -140,10 +151,10 @@ export const GrowthRecordsCard: React.FC<GrowthRecordsCardProps> = ({
                   : historyFilter[0] === 'visits'
                   ? `No pediatrician visits logged yet for ${activeProfile.name}.`
                   : historyFilter[0] === 'daily'
-                    ? 'No weights logged yet. Tap Weight to add one.'
+                    ? 'No measures logged yet. Tap Measure to add one.'
                     : historyFilter[0] === 'immunisation'
                       ? 'No vaccines recorded as given yet. Tap Vaccine to add one.'
-                      : 'Nothing logged yet. Tap Weight, Vaccine or Visit to add an entry.'}
+                      : 'Nothing logged yet. Tap Measure, Vaccine or Visit to add an entry.'}
               </div>
             ) : (
               <div className="border-t border-stone-100 dark:border-stone-800">
@@ -162,6 +173,9 @@ export const GrowthRecordsCard: React.FC<GrowthRecordsCardProps> = ({
                   if (item.kind === 'daily') {
                     const row = item.row;
                     const recordDateStr = getGrowthRecordDate(row);
+                    const diapers = (linkedDiapers.byRecord.get(linkedKey({ table: 'growth', id: row.id })) ?? []).filter(
+                      (d) => !isPendingDelete(`routine-records:r${d.id}`)
+                    );
                     const tempInfo =
                       row.temperature !== null
                         ? classifyTemperature(row.temperature, getAgeDaysOnDate(recordDateStr, activeProfile.dateOfEvent))
@@ -171,7 +185,7 @@ export const GrowthRecordsCard: React.FC<GrowthRecordsCardProps> = ({
                         <KindTile kind="growth" />
                         <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                           <div className="flex flex-wrap items-baseline gap-x-1.5">
-                            <span className="text-[0.8125rem] font-semibold text-stone-900 dark:text-white">Weight</span>
+                            <span className="text-[0.8125rem] font-semibold text-stone-900 dark:text-white">Measure</span>
                             {row.time && (
                               <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">{row.time.slice(0, 5)}</span>
                             )}
@@ -180,6 +194,20 @@ export const GrowthRecordsCard: React.FC<GrowthRecordsCardProps> = ({
                             <span className="truncate">{row.name || 'Daily log'}</span>
                             {row.remark && <RemarkTooltipCell remark={row.remark} />}
                           </div>
+                          {diapers.map((d) => (
+                            <span
+                              key={d.id}
+                              className="self-start max-w-full inline-flex items-center gap-1.5 mt-0.5 py-1 px-2 rounded-lg bg-sky-50 dark:bg-sky-950/30 text-[0.6875rem] font-semibold text-sky-800 dark:text-sky-200"
+                            >
+                              <Droplets className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              <span className="break-words">{diaperLine(d)}</span>
+                              {d.time && (
+                                <span className="font-mono font-normal whitespace-nowrap text-sky-700/80 dark:text-sky-300/80">
+                                  at {d.time.slice(0, 5)}
+                                </span>
+                              )}
+                            </span>
+                          ))}
                         </div>
                         <div className="flex flex-col items-end gap-0.5 shrink-0 text-right">
                           <span className="font-mono text-sm font-bold text-stone-900 dark:text-white">

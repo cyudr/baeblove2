@@ -248,7 +248,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
             <div>
               <h3 className="text-base font-bold text-stone-900 dark:text-white">
                 {isGrowth
-                  ? 'Edit weight'
+                  ? 'Edit measure'
                   : 'Edit entry'}
               </h3>
               <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
