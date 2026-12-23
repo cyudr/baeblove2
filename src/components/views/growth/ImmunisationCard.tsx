@@ -85,6 +85,8 @@ export const ImmunisationCard: React.FC = () => {
   const birth = activeProfile?.type === 'baby' ? activeProfile.dateOfEvent : null;
 
   const [expanded, setExpanded] = useState(false);
+  /** The stages before the next one are folded together in one row. */
+  const [pastOpen, setPastOpen] = useState(false);
   /** Stages the person folded or unfolded; the others follow the rule (only the next one is open). */
   const [stageOpen, setStageOpen] = useState<Record<string, boolean>>({});
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -385,6 +387,29 @@ export const ImmunisationCard: React.FC = () => {
     else openSheet({ kind: 'other', record });
   });
 
+  /** Stages before the next one: nothing left to give there, except skipped optional doses. */
+  const pastGroups = nextGroup ? groups.slice(0, groups.indexOf(nextGroup)) : groups;
+
+  const renderStage = (g: Group) => {
+    const isNext = g.slot.id === nextGroup?.slot.id;
+    const key = `${profileId}:${g.slot.id}`;
+    const open = stageOpen[key] ?? isNext;
+    return (
+      <VaccineStage
+        key={key}
+        group={g}
+        isNext={isNext}
+        open={open}
+        todayStr={todayStr}
+        onToggle={() => setStageOpen((prev) => ({ ...prev, [key]: !open }))}
+        onOpenItem={openItem}
+        onMarkGiven={() => openSheet({ kind: 'group', group: g })}
+        onRemind={() => openReminder(g)}
+        onAdd={() => openSheet({ kind: 'other', record: null, stage: g.slot.id })}
+      />
+    );
+  };
+
   const foldedSummary = !nextGroup
     ? 'Nothing due'
     : `Next: ${nextGroup.slot.label}${
@@ -441,25 +466,38 @@ export const ImmunisationCard: React.FC = () => {
       )}
 
       <div className="space-y-2">
-        {groups.map((g) => {
-          const isNext = g.slot.id === nextGroup?.slot.id;
-          const key = `${profileId}:${g.slot.id}`;
-          const open = stageOpen[key] ?? isNext;
-          return (
-            <VaccineStage
-              key={key}
-              group={g}
-              isNext={isNext}
-              open={open}
-              todayStr={todayStr}
-              onToggle={() => setStageOpen((prev) => ({ ...prev, [key]: !open }))}
-              onOpenItem={openItem}
-              onMarkGiven={() => openSheet({ kind: 'group', group: g })}
-              onRemind={() => openReminder(g)}
-              onAdd={() => openSheet({ kind: 'other', record: null, stage: g.slot.id })}
-            />
-          );
-        })}
+        {pastGroups.length > 0 && (
+          <section data-past-vaccines className="rounded-2xl border border-stone-200 dark:border-stone-800">
+            <button
+              type="button"
+              onClick={() => setPastOpen((v) => !v)}
+              aria-expanded={pastOpen}
+              className="w-full min-h-12 px-3 py-1.5 flex items-center gap-2 text-left cursor-pointer"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-stone-900 dark:text-white">Past vaccines</span>
+                <span className="block text-[0.6875rem] text-stone-500 dark:text-stone-400 truncate">
+                  {pastGroups.map((g) => g.slot.label).join(', ')}
+                </span>
+              </span>
+              <span
+                className={`text-right text-[0.6875rem] font-semibold ${
+                  pastGroups.every((g) => g.allGiven)
+                    ? 'text-emerald-700 dark:text-emerald-300'
+                    : 'text-stone-500 dark:text-stone-400'
+                }`}
+              >
+                {pastGroups.every((g) => g.allGiven) ? 'All given' : 'Optional left'}
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 shrink-0 text-stone-400 transition-transform ${pastOpen ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+            {pastOpen && <div className="px-2 pb-2 space-y-2">{pastGroups.map(renderStage)}</div>}
+          </section>
+        )}
+        {groups.slice(pastGroups.length).map(renderStage)}
       </div>
 
       {others.length > 0 && (
