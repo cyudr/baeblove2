@@ -4,7 +4,14 @@ import type { RoutineRecord } from '../../types';
 import { SliderNumberField, feedAmountRange } from '../common/SliderNumberField';
 import { formatDateWords } from '../../utils/formatDate';
 import { formatMl, parseMl } from '../../utils/mlAmount';
-import { clearMilkPlanDay, removeMilkPlanEdit, saveMilkPlanEdit } from '../../lib/milkPlanEdits';
+import {
+  clearMilkPlanDay,
+  removeAddedFeed,
+  removeMilkPlanEdit,
+  saveAddedFeed,
+  saveMilkPlanEdit,
+} from '../../lib/milkPlanEdits';
+import { planTimeMs, plannedFeedNear } from '../../utils/milkPlan';
 import type { PlannedFeedPick } from './RoutineTrendCharts';
 
 const OVERLAY =
@@ -29,7 +36,8 @@ function useEscape(onClose: () => void) {
 
 /**
  * Change one planned feed on the Milk intake bar (today's remaining feeds or the next-day
- * forecast): its time and amount, skip it, or go back to the suggestion.
+ * forecast): its time and amount, skip it, or go back to the suggestion. With `pick.adding` it
+ * adds a new planned feed on top of them; an added feed can be changed or removed again.
  */
 export const PlannedFeedModal: React.FC<{
   pick: PlannedFeedPick;
@@ -40,10 +48,12 @@ export const PlannedFeedModal: React.FC<{
   onClose: () => void;
 }> = ({ pick, profileId, dayHasEdits, recommendedFeedMl, onClose }) => {
   const [time, setTime] = useState(pick.time);
-  const [amount, setAmount] = useState(String(Math.round(pick.volumeMl)));
+  const [amount, setAmount] = useState(pick.volumeMl > 0 ? String(Math.round(pick.volumeMl)) : '');
   const [error, setError] = useState<string | null>(null);
   useEscape(onClose);
 
+  const adding = pick.adding === true;
+  const added = pick.added === true && pick.feedNumber !== undefined;
   const dayWords = pick.forecast ? `tomorrow, ${formatDateWords(pick.date)}` : 'today';
   const save = (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,11 +63,25 @@ export const PlannedFeedModal: React.FC<{
       return;
     }
     if (pick.afterTime && time <= pick.afterTime) {
-      setError(`Pick a time after ${pick.afterTime}. A planned feed within an hour of the last feed logged counts as that feed.`);
+      setError(`Pick a time after ${pick.afterTime}. A planned feed any closer to the last feed logged counts as that feed.`);
       return;
     }
     if (ml === null || ml <= 0) {
-      setError('Enter an amount above 0 mL, or tap "Skip this feed".');
+      setError(adding || added ? 'Enter an amount above 0 mL.' : 'Enter an amount above 0 mL, or tap "Skip this feed".');
+      return;
+    }
+    if (adding || added) {
+      const atMs = planTimeMs(pick.date, time);
+      const slots = pick.slots ?? [];
+      const near = atMs !== null ? plannedFeedNear(atMs, slots, added ? pick.feedNumber : undefined) : null;
+      if (near) {
+        const d = new Date(near.atMs);
+        const at = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        setError(`Too close to the planned feed at ${at}: the two would count as one feed. Pick another time.`);
+        return;
+      }
+      saveAddedFeed(profileId, pick.date, { time, ml }, slots, pick.nextNumber ?? 1, added ? (pick.feedNumber as number) : null);
+      onClose();
       return;
     }
     saveMilkPlanEdit(profileId, pick.date, pick.edited ? pick.time : null, { time, ml, ...seqOf(pick) });
@@ -69,6 +93,10 @@ export const PlannedFeedModal: React.FC<{
   };
   const backToSuggested = () => {
     removeMilkPlanEdit(profileId, pick.date, pick.time);
+    onClose();
+  };
+  const removeAdded = () => {
+    removeAddedFeed(profileId, pick.date, pick.feedNumber as number);
     onClose();
   };
   const undoDay = () => {
@@ -91,10 +119,10 @@ export const PlannedFeedModal: React.FC<{
             </div>
             <div className="min-w-0">
               <h3 id="bae-planned-feed-title" className="text-sm font-bold text-stone-900 dark:text-white">
-                Planned feed
+                {adding ? 'Add a planned feed' : 'Planned feed'}
               </h3>
               <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 truncate">
-                {pick.edited ? 'Changed by hand' : 'Suggested'} for {dayWords}
+                {adding ? `For ${dayWords}` : `${added ? 'Added' : pick.edited ? 'Changed' : 'Suggested'}${added || pick.edited ? ' by hand' : ''} for ${dayWords}`}
               </p>
             </div>
           </div>
@@ -138,7 +166,7 @@ export const PlannedFeedModal: React.FC<{
           />
 
           <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-relaxed">
-            The other planned feeds share what is left of the day's total. Changes are kept on this device.
+            The other planned feeds share what is left of the day's total. Changes also show on your other devices.
           </p>
 
           {error && <p className="text-[0.6875rem] font-semibold text-rose-600 dark:text-rose-400">{error}</p>}
@@ -147,17 +175,17 @@ export const PlannedFeedModal: React.FC<{
             type="submit"
             className="w-full py-2.5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer transition-colors"
           >
-            Save planned feed
+            {adding ? 'Add planned feed' : 'Save planned feed'}
           </button>
-          <div className="grid grid-cols-2 gap-2">
-            <button
+          <div className={adding ? 'grid' : 'grid grid-cols-2 gap-2'}>
+            {!adding && <button
               type="button"
-              onClick={skip}
+              onClick={added ? removeAdded : skip}
               className="py-2 rounded-2xl border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 text-[0.6875rem] font-semibold cursor-pointer hover:bg-stone-50 dark:hover:bg-stone-800"
             >
-              Skip this feed
-            </button>
-            {pick.edited ? (
+              {added ? 'Remove this feed' : 'Skip this feed'}
+            </button>}
+            {pick.edited && !added ? (
               <button
                 type="button"
                 onClick={backToSuggested}
@@ -175,7 +203,7 @@ export const PlannedFeedModal: React.FC<{
               </button>
             )}
           </div>
-          {dayHasEdits && (
+          {dayHasEdits && !adding && (
             <button
               type="button"
               onClick={undoDay}

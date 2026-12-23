@@ -648,6 +648,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           : null,
       forecast,
       feedNumber: first.feedNumber,
+      added: first.added,
+      slots: nextFeedPlan.slots,
+      nextNumber: first.feedNumber,
     };
   }, [nextFeedPlan]);
   const [nextFeedPickOpen, setNextFeedPickOpen] = useState<PlannedFeedPick | null>(null);

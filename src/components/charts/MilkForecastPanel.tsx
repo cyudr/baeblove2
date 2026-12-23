@@ -2,6 +2,7 @@ import React from 'react';
 import { APP_CONFIG } from '../../appConfig';
 import { formatDateWords } from '../../utils/formatDate';
 import type { ForecastFeed, MilkForecast } from '../../utils/milkForecast';
+import { PlanFeedButton, onEmptySpace } from './routine/PlanFeedButton';
 
 interface MilkForecastPanelProps {
   forecast: MilkForecast | null;
@@ -20,6 +21,8 @@ interface MilkForecastPanelProps {
   feedsPerDay?: number;
   /** Tap a feed on the strip bar to change it (Milk intake card). */
   onPickFeed?: (feed: ForecastFeed) => void;
+  /** Add a planned feed: the button under the strip bar, or a tap on an empty part of it. */
+  onAddFeed?: () => void;
 }
 
 /** Body of the Milk intake card when it shows tomorrow: logged feeds blended with the daily target. */
@@ -37,9 +40,10 @@ export const MilkForecastPanel: React.FC<MilkForecastPanelProps> = ({
   perFeedMaxMl = null,
   feedsPerDay,
   onPickFeed,
+  onAddFeed,
 }) => {
   if (part === 'bar') {
-    return <ForecastStripBar forecast={forecast} feeds={feeds} targetMl={targetMl} onPickFeed={onPickFeed} />;
+    return <ForecastStripBar forecast={forecast} feeds={feeds} targetMl={targetMl} onPickFeed={onPickFeed} onAddFeed={onAddFeed} />;
   }
 
   if (!forecast) {
@@ -210,7 +214,8 @@ const ForecastStripBar: React.FC<{
   feeds: ForecastFeed[];
   targetMl: number | null;
   onPickFeed?: (feed: ForecastFeed) => void;
-}> = ({ forecast, feeds, targetMl, onPickFeed }) => {
+  onAddFeed?: () => void;
+}> = ({ forecast, feeds, targetMl, onPickFeed, onAddFeed }) => {
   const totalMl = forecast?.totalMl ?? 0;
   const scale = Math.max(1, targetMl ?? 0, totalMl);
   const ebmPct = forecast && totalMl > 0 ? Math.round((forecast.ebmMl / totalMl) * 100) : 0;
@@ -227,7 +232,7 @@ const ForecastStripBar: React.FC<{
   const filledPct = Math.min(100, (totalMl / scale) * 100);
 
   return (
-    <div className="pt-3 space-y-2">
+    <div className={`pt-3 space-y-2 ${onAddFeed ? 'cursor-pointer' : ''}`} onClick={onEmptySpace(onAddFeed)}>
       <div className="flex items-center justify-between gap-2 pl-2.5 pr-3 text-[0.6875rem] font-mono tabular-nums">
         <span className="font-sans font-semibold text-stone-900 dark:text-white">Tomorrow</span>
         {!forecast ? (
@@ -302,9 +307,9 @@ const ForecastStripBar: React.FC<{
       </div>
       </div>
 
-      <div className="flex flex-nowrap items-center gap-2.5 overflow-hidden whitespace-nowrap pl-2.5 pr-3 text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
+      <div className="flex items-center justify-between gap-1 min-h-7 whitespace-nowrap pl-2.5 pr-3 text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
         {forecast && (
-          <>
+          <div className="flex flex-nowrap items-center gap-2 min-w-0 overflow-hidden">
             <span className="inline-flex items-center gap-1">
               <span className="w-2 h-2 rounded-xs bg-emerald-500/40 dark:bg-emerald-400/40" />
               EBM {ebmPct}%
@@ -313,8 +318,9 @@ const ForecastStripBar: React.FC<{
               <span className="w-2 h-2 rounded-xs bg-amber-400/40 dark:bg-amber-500/40" />
               Formula {100 - ebmPct}%
             </span>
-          </>
+          </div>
         )}
+        {onAddFeed && <PlanFeedButton onClick={onAddFeed} dayWord="tomorrow" />}
       </div>
     </div>
   );
