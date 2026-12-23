@@ -4,7 +4,7 @@ import { useApp } from '../../../context/AppContext';
 import { DATA_KINDS, type DataKind } from '../../../lib/dataKinds';
 import { formatSleepMinutes } from '../../../utils/sleepSummary';
 import { getActiveMedicines, getMedicineDoses } from '../../../lib/medicineDoses';
-import { buildImmunisationSchedule, nextStage } from '../../../lib/immunisationSchedule';
+import { OPEN_VACCINES_EVENT, buildImmunisationSchedule, nextStage } from '../../../lib/immunisationSchedule';
 import { toYmd } from '../../../utils/dayLabel';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -100,6 +100,7 @@ export const GrowthNowStrip: React.FC<{
             key={t.kind}
             type="button"
             onClick={() => {
+              if (t.kind === 'immunisation') window.dispatchEvent(new Event(OPEN_VACCINES_EVENT));
               const el = document.getElementById(t.targetId);
               if (el || !onNavigate) {
                 el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
