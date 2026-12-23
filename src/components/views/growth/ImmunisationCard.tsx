@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { GrowthLogToggle } from './GrowthLogToggle';
-import { Plus, X, Trash2, Bell, Check, ChevronDown, ExternalLink } from 'lucide-react';
+import { VaccineStage, VaccineTagChip, dateSpan, longDate, vaccineLabel, vaccineName } from './VaccineStage';
+import { Plus, X, Trash2, ChevronDown, ExternalLink } from 'lucide-react';
 import { confirmDelete } from '../../../lib/deleteConfirm';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
@@ -9,34 +10,31 @@ import type { ImmunisationRecord } from '../../../types';
 import { unlockAlarmAudio } from '../../../utils/alarmTrigger';
 import { useQuickLogIntent } from '../../../lib/quickLogIntent';
 import { useRecordEditIntent } from '../../../lib/recordEditIntent';
-import { buildImmunisationSchedule, type Group, type ScheduleItem } from '../../../lib/immunisationSchedule';
+import { buildImmunisationSchedule, nextStage, type Group, type ScheduleItem } from '../../../lib/immunisationSchedule';
 import {
   NCIS_NOTES,
-  NCIS_VACCINES,
   SG_NCIS_SOURCE,
+  VACCINE_STAGES,
+  defaultDoseTag,
   doseText,
+  isVaccineTag,
+  type VaccineTag,
 } from '../../../data/sgImmunisationSchedule';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const toDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const longDate = (date: string | null) =>
-  date
-    ? new Date(`${date}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
-    : '';
-
-/** One date, or a from-to window. */
-const dateSpan = (from: string | null, to: string | null) =>
-  from && to && to > from ? `${longDate(from)} to ${longDate(to)}` : longDate(from);
-
-const same = (a: string | null | undefined, b: string) => (a ?? '').trim().toLowerCase() === b.toLowerCase();
-
 type Sheet =
   | { kind: 'group'; group: Group }
   | { kind: 'dose'; item: ScheduleItem }
-  | { kind: 'other'; record: ImmunisationRecord | null };
+  | { kind: 'other'; record: ImmunisationRecord | null; stage?: string };
 
 interface SheetForm {
   vaccine: string;
+  tag: VaccineTag;
+  /** Stages of an own vaccine. A new one can take several: one dose is saved for each. */
+  stages: string[];
+  /** Mark a stage as given: the doses that were given (positions in the group). */
+  ticked: number[];
   doseLabel: string;
   givenDate: string;
   ownDueDate: string;
@@ -49,6 +47,12 @@ interface SheetForm {
 
 const inputClass =
   'mt-1 w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-sky-500';
+const chipClass = (on: boolean) =>
+  `h-8 px-2.5 rounded-full border text-xs font-semibold cursor-pointer ${
+    on
+      ? 'bg-sky-700 border-sky-700 text-white'
+      : 'bg-stone-50 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
+  }`;
 const labelClass = 'min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300';
 
 const Source: React.FC = () => (
@@ -70,7 +74,8 @@ const Source: React.FC = () => (
 /**
  * Growth tab immunisation record. The default list is Singapore's National Childhood
  * Immunisation Schedule from the Child Health Booklet; each dose can get its own due date,
- * be marked as given (date, clinic, batch), and other vaccines can be added. Only what the
+ * be marked as given (date, clinic, batch) and tagged, and other vaccines can be added to any
+ * stage. Stages open folded, except the next one (`VaccineStage`). Only what the
  * family records is saved, in the `immunisations` table.
  */
 export const ImmunisationCard: React.FC = () => {
@@ -79,6 +84,8 @@ export const ImmunisationCard: React.FC = () => {
   const birth = activeProfile?.type === 'baby' ? activeProfile.dateOfEvent : null;
 
   const [expanded, setExpanded] = useState(false);
+  /** Stages the person folded or unfolded; the others follow the rule (only the next one is open). */
+  const [stageOpen, setStageOpen] = useState<Record<string, boolean>>({});
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [form, setForm] = useState<SheetForm | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -94,8 +101,7 @@ export const ImmunisationCard: React.FC = () => {
     [immunisations.activeRecords, activeProfile?.gender, birth]
   );
 
-  /** First age group that still has a dose without a given date. */
-  const nextGroup = groups.find((g) => !g.allGiven) ?? null;
+  const nextGroup = nextStage(groups, birth, todayStr);
 
   const lastPlace = useMemo(
     () => immunisations.activeRecords.find((r) => r.place)?.place ?? '',
@@ -110,11 +116,22 @@ export const ImmunisationCard: React.FC = () => {
     setError(null);
     setSheet(next);
     if (next.kind === 'group') {
-      setForm({ vaccine: '', doseLabel: '', givenDate: todayStr, ownDueDate: '', ownDueDateTo: '', place: lastPlace, batch: '', caregiver: lastCaregiver, remark: '' });
+      setForm({
+        vaccine: '',
+        tag: 'recommended',
+        stages: [],
+        // Optional doses are often skipped, so they start without a tick (unless nothing else is left).
+        ticked: next.group.items.flatMap((i, n) =>
+          !i.givenDate && (i.tag !== 'optional' || next.group.openNeeded === 0) ? [n] : []
+        ),
+        doseLabel: '', givenDate: todayStr, ownDueDate: '', ownDueDateTo: '', place: lastPlace, batch: '', caregiver: lastCaregiver, remark: '' });
     } else if (next.kind === 'dose') {
       const r = next.item.record;
       setForm({
         vaccine: next.item.dose.vaccine,
+        tag: next.item.tag,
+        stages: [],
+        ticked: [],
         doseLabel: next.item.dose.dose,
         givenDate: r?.given_date ?? '',
         ownDueDate: r?.due_date ?? '',
@@ -128,6 +145,9 @@ export const ImmunisationCard: React.FC = () => {
       const r = next.record;
       setForm({
         vaccine: r?.vaccine ?? '',
+        tag: isVaccineTag(r?.tag) ? r.tag : APP_CONFIG.immunisation.defaultOwnTag,
+        stages: r ? (r.stage ? [r.stage] : []) : next.stage ? [next.stage] : [],
+        ticked: [],
         doseLabel: r?.dose_label ?? '',
         givenDate: r?.given_date ?? '',
         ownDueDate: r?.due_date ?? '',
@@ -140,10 +160,16 @@ export const ImmunisationCard: React.FC = () => {
     }
   };
 
+  const openItem = (item: ScheduleItem) =>
+    openSheet(item.isOwn ? { kind: 'other', record: item.record } : { kind: 'dose', item });
+
   const closeSheet = () => {
     setSheet(null);
     setForm(null);
   };
+
+  /** A new own vaccine put in several stages at once: one dose each, dates come later. */
+  const manySelected = sheet?.kind === 'other' && !sheet.record && (form?.stages.length ?? 0) > 1;
 
   const sheetRecord: ImmunisationRecord | null =
     sheet?.kind === 'dose' ? sheet.item.record : sheet?.kind === 'other' ? sheet.record : null;
@@ -151,11 +177,11 @@ export const ImmunisationCard: React.FC = () => {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!sheet || !form) return;
-    if (form.givenDate && form.givenDate > todayStr) {
+    if (!manySelected && form.givenDate && form.givenDate > todayStr) {
       setError('The given date is in the future. Use "Own due date" for a planned date.');
       return;
     }
-    if (form.ownDueDate && form.ownDueDateTo && form.ownDueDateTo < form.ownDueDate) {
+    if (!manySelected && form.ownDueDate && form.ownDueDateTo && form.ownDueDateTo < form.ownDueDate) {
       setError('The end of the due window is before its start.');
       return;
     }
@@ -168,16 +194,30 @@ export const ImmunisationCard: React.FC = () => {
       remark: form.remark.trim() || null,
     };
     let failed: string | null = null;
-
+    /** Set when the database has no stage/tag columns yet and left them out. */
+    let leftOut = false;
+    
     if (sheet.kind === 'group') {
       if (!form.givenDate) {
         setIsSaving(false);
         setError('Enter the date the doses were given.');
         return;
       }
-      for (const item of sheet.group.items.filter((i) => !i.givenDate)) {
+      const given = sheet.group.items.filter((_, n) => form.ticked.includes(n));
+      if (given.length === 0) {
+        setIsSaving(false);
+        setError('Tick the vaccines that were given.');
+        return;
+      }
+      // A record that is already there keeps its own clinic, caregiver and remark where the form is empty.
+      const filled = Object.fromEntries(Object.entries(shared).filter(([, v]) => v !== null));
+      const edited = new Set<number>();
+      for (const item of given) {
+        // One combined vaccine record can fill several rows: save it once.
+        if (item.record && edited.has(item.record.id)) continue;
+        if (item.record) edited.add(item.record.id);
         const res = item.record
-          ? await immunisations.edit(item.record.id, { given_date: form.givenDate, ...shared })
+          ? await immunisations.edit(item.record.id, { given_date: form.givenDate, ...filled })
           : await immunisations.add({
               vaccine: item.dose.vaccine,
               dose_label: item.dose.dose,
@@ -207,18 +247,62 @@ export const ImmunisationCard: React.FC = () => {
         batch: form.batch.trim() || null,
         ...shared,
       };
-      if (!sheetRecord && !payload.due_date && !payload.given_date) {
-        setIsSaving(false);
-        setError('Enter a given date or your own due date.');
-        return;
+      if (sheet.kind === 'dose') {
+        // Only a tag that differs from the schedule's own is stored.
+        payload.tag = form.tag === defaultDoseTag(sheet.item.dose) ? null : form.tag;
+        if (!sheetRecord && !payload.due_date && !payload.given_date && !payload.tag) {
+          setIsSaving(false);
+          setError('Enter a given date or your own due date, or change the tag.');
+          return;
+        }
+      } else {
+        payload.tag = form.tag;
+        payload.stage = form.stages[0] ?? null;
+        if (form.stages.length === 0 && !payload.due_date && !payload.given_date) {
+          setIsSaving(false);
+          setError('Pick a stage, or enter a given date or a due date.');
+          return;
+        }
       }
-      const res = sheetRecord ? await immunisations.edit(sheetRecord.id, payload) : await immunisations.add(payload);
-      if (!res.record) failed = res.error ?? 'Could not save.';
+      // Several stages: one dose for each, numbered in age order, with no dates yet.
+      const rows: Array<Partial<ImmunisationRecord>> = manySelected
+        ? VACCINE_STAGES.filter((s) => form.stages.includes(s.id)).map((s, n) => ({
+            ...payload,
+            stage: s.id,
+            dose_label: `D${n + 1}`,
+            due_date: null,
+            due_date_to: null,
+            given_date: null,
+            place: null,
+            batch: null,
+          }))
+        : [payload];
+      const savedStages: string[] = [];
+      for (const row of rows) {
+        const res = sheetRecord ? await immunisations.edit(sheetRecord.id, row) : await immunisations.add(row);
+        if (!res.record) {
+          failed = res.error ?? 'Could not save.';
+          break;
+        }
+        if (row.stage) savedStages.push(row.stage);
+        if ((row.tag ?? null) !== (res.record.tag ?? null) || (row.stage ?? null) !== (res.record.stage ?? null)) {
+          leftOut = true;
+        }
+      }
+      // Trying again after a failure must not add the doses that were saved a second time.
+      if (failed && savedStages.length > 0) {
+        setForm({ ...form, stages: form.stages.filter((id) => !savedStages.includes(id)) });
+      }
     }
     setIsSaving(false);
     if (failed) {
       setError(failed);
       return;
+    }
+    if (leftOut) {
+      setNotice(
+        'Saved, but not its stage and tag: the database needs two new columns first (supabase/schema.sql, part 9).'
+      );
     }
     closeSheet();
   };
@@ -266,7 +350,7 @@ export const ImmunisationCard: React.FC = () => {
       category: 'custom',
       snooze_minutes: alarmPreferences.defaultSnoozeMinutes,
       name: lastCaregiver || APP_CONFIG.alarms.defaultLoggedBy,
-      remark: open.map((i) => `${i.dose.vaccine} ${i.dose.dose}`).join(', '),
+      remark: open.map(vaccineLabel).join(', '),
     });
     setIsSaving(false);
     if (res.error) {
@@ -279,8 +363,6 @@ export const ImmunisationCard: React.FC = () => {
 
   if (!activeProfile || activeProfile.type === 'fetal') return null;
 
-  const vaccineName = (code: string) => NCIS_VACCINES.find((v) => v.code === code)?.name ?? code;
-
   // Log menu "Immunisation": the next group's doses, or another vaccine once the schedule is done.
   useQuickLogIntent(['immunisation'], () => {
     cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -291,16 +373,9 @@ export const ImmunisationCard: React.FC = () => {
   // Growth Records: edit a recorded dose in this card's sheet (the edit lock was passed there).
   useRecordEditIntent('immunisation', (record) => {
     const item = groups.flatMap((g) => g.items).find((i) => i.record?.id === record.id);
-    if (item) openSheet({ kind: 'dose', item });
+    if (item) openItem(item);
     else openSheet({ kind: 'other', record });
   });
-
-  const statusOf = (g: Group): { text: string; tone: string } => {
-    if (g.allGiven) return { text: 'Given', tone: 'text-emerald-700 dark:text-emerald-300' };
-    if (!g.nextDue) return { text: 'Not recorded', tone: 'text-stone-500 dark:text-stone-400' };
-    if (g.nextDue <= todayStr) return { text: 'Not recorded yet', tone: 'text-amber-700 dark:text-amber-300' };
-    return { text: `About ${dateSpan(g.nextDue, g.nextDueTo)}`, tone: 'text-stone-600 dark:text-stone-300' };
-  };
 
   return (
     <div
@@ -336,170 +411,90 @@ export const ImmunisationCard: React.FC = () => {
         </div>
       )}
 
-      {nextGroup ? (
-        <div className="rounded-2xl border border-sky-200 dark:border-sky-900/60 bg-sky-50 dark:bg-sky-950/30 p-3 space-y-2">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="text-[0.6875rem] font-semibold text-sky-800 dark:text-sky-200">Next on the schedule</div>
-              <div className="text-sm font-bold text-stone-900 dark:text-white">{nextGroup.slot.label}</div>
-              <div className="text-xs text-stone-700 dark:text-stone-200">
-                {nextGroup.items
-                  .filter((i) => !i.givenDate)
-                  .map((i) => `${i.dose.vaccine} ${i.dose.dose}`)
-                  .join(', ')}
-              </div>
-            </div>
-            <div className={`text-right text-xs font-semibold shrink-0 ${statusOf(nextGroup).tone}`}>
-              {statusOf(nextGroup).text}
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => openSheet({ kind: 'group', group: nextGroup })}
-              className="min-h-10 px-3 rounded-xl text-xs font-bold text-white bg-sky-700 hover:bg-sky-800 flex items-center gap-1.5 cursor-pointer"
-            >
-              <Check className="w-3.5 h-3.5" />
-              Mark these as given
-            </button>
-            {nextGroup.nextDue && (
-              <button
-                type="button"
-                onClick={() => openReminder(nextGroup)}
-                className="min-h-10 px-3 rounded-xl text-xs font-bold text-stone-800 dark:text-stone-100 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 flex items-center gap-1 cursor-pointer"
-              >
-                <Bell className="w-3.5 h-3.5" />
-                Set a reminder
-              </button>
-            )}
-          </div>
-        </div>
-      ) : (
+      {!nextGroup && (
         <p className="text-xs text-emerald-700 dark:text-emerald-300 font-semibold">
-          Every dose on the schedule has a given date.
+          {groups.every((g) => g.allGiven)
+            ? 'Every dose on the schedule has a given date.'
+            : 'Every dose that is not optional has a given date.'}
         </p>
+      )}
+
+      <div className="space-y-2">
+        {groups.map((g) => {
+          const isNext = g.slot.id === nextGroup?.slot.id;
+          const key = `${profileId}:${g.slot.id}`;
+          const open = stageOpen[key] ?? isNext;
+          return (
+            <VaccineStage
+              key={key}
+              group={g}
+              isNext={isNext}
+              open={open}
+              todayStr={todayStr}
+              onToggle={() => setStageOpen((prev) => ({ ...prev, [key]: !open }))}
+              onOpenItem={openItem}
+              onMarkGiven={() => openSheet({ kind: 'group', group: g })}
+              onRemind={() => openReminder(g)}
+              onAdd={() => openSheet({ kind: 'other', record: null, stage: g.slot.id })}
+            />
+          );
+        })}
+      </div>
+
+      {others.length > 0 && (
+        <div className="space-y-1">
+          <div className="text-xs font-bold text-stone-900 dark:text-white">Without a stage</div>
+          <ul className="space-y-1">
+            {others.map((r) => (
+              <li key={r.id}>
+                <button
+                  type="button"
+                  onClick={() => openSheet({ kind: 'other', record: r })}
+                  className="w-full min-h-11 px-2 rounded-xl flex items-center gap-2 text-left hover:bg-stone-50 dark:hover:bg-stone-800 cursor-pointer"
+                >
+                  <span className="min-w-0 flex-1 text-xs font-bold text-stone-900 dark:text-white break-words">
+                    {r.vaccine}
+                    {r.dose_label ? ` · ${doseText(r.dose_label)}` : ''}
+                  </span>
+                  <span className="text-[0.6875rem] text-stone-600 dark:text-stone-300 shrink-0">
+                    {r.given_date ? `Given ${longDate(r.given_date)}` : 'Tap to add a stage'}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       <button
         type="button"
-        onClick={() => setExpanded((v) => !v)}
-        aria-expanded={expanded}
-        className="w-full min-h-10 flex items-center justify-between gap-2 text-xs font-bold text-stone-800 dark:text-stone-100 cursor-pointer"
+        onClick={() => openSheet({ kind: 'other', record: null })}
+        className="w-full min-h-11 rounded-xl border border-dashed border-stone-300 dark:border-stone-600 text-xs font-bold text-sky-700 dark:text-sky-300 flex items-center justify-center gap-1.5 cursor-pointer"
       >
-        <span>Full schedule and record</span>
-        <ChevronDown className={`w-4 h-4 text-stone-400 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+        <Plus className="w-3.5 h-3.5" />
+        Add another vaccine
       </button>
 
-      {expanded && (
-        <div className="space-y-3">
-          {groups.map((g) => {
-            const status = statusOf(g);
-            return (
-              <div key={g.slot.id} className="border-t border-stone-100 dark:border-stone-800 pt-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="text-xs font-bold text-stone-900 dark:text-white">{g.slot.label}</div>
-                  <div className={`text-[0.6875rem] font-semibold ${status.tone}`}>{status.text}</div>
-                </div>
-                <ul className="mt-1 space-y-1">
-                  {g.items.map((i) => (
-                    <li key={`${i.dose.vaccine}-${i.dose.dose}`}>
-                      <button
-                        type="button"
-                        onClick={() => openSheet({ kind: 'dose', item: i })}
-                        className="w-full min-h-11 px-2 rounded-xl flex items-center gap-2 text-left hover:bg-stone-50 dark:hover:bg-stone-800 cursor-pointer"
-                      >
-                        <span
-                          className={`w-5 h-5 rounded-full shrink-0 flex items-center justify-center border ${
-                            i.givenDate
-                              ? 'bg-emerald-600 border-emerald-600 text-white'
-                              : 'border-stone-300 dark:border-stone-600'
-                          }`}
-                          aria-hidden="true"
-                        >
-                          {i.givenDate && <Check className="w-3 h-3" />}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-xs font-bold text-stone-900 dark:text-white">
-                            {i.dose.vaccine} · {doseText(i.dose.dose)}
-                            {i.dose.femalesOnly ? ' (females)' : ''}
-                          </span>
-                          <span className="block text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                            {vaccineName(i.dose.vaccine)}
-                            {i.record && !same(i.record.vaccine, i.dose.vaccine) ? ` · given as ${i.record.vaccine}` : ''}
-                          </span>
-                        </span>
-                        <span className="text-[0.6875rem] text-right text-stone-600 dark:text-stone-300 shrink-0">
-                          {i.givenDate ? (
-                            <>
-                              Given <span className="font-mono tabular-nums">{longDate(i.givenDate)}</span>
-                            </>
-                          ) : i.dueIsOwn ? (
-                            <>
-                              Your date <span className="font-mono tabular-nums">{dateSpan(i.dueDate, i.dueDateTo)}</span>
-                            </>
-                          ) : (
-                            'Tap to record'
-                          )}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-
-          <div className="border-t border-stone-100 dark:border-stone-800 pt-2 space-y-1.5">
-            <div className="text-xs font-bold text-stone-900 dark:text-white">Also on the schedule</div>
-            <ul className="space-y-1">
-              {NCIS_NOTES.map((n) => (
-                <li key={n} className="text-[0.6875rem] leading-relaxed text-stone-600 dark:text-stone-300">
-                  {n}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="border-t border-stone-100 dark:border-stone-800 pt-2">
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-xs font-bold text-stone-900 dark:text-white">Other vaccines</div>
-              <button
-                type="button"
-                onClick={() => openSheet({ kind: 'other', record: null })}
-                className="min-h-9 px-2 text-xs font-semibold text-sky-700 dark:text-sky-300 flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Add a vaccine
-              </button>
-            </div>
-            {others.length === 0 ? (
-              <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                None recorded. Use this for vaccines outside the schedule, for example influenza or travel vaccines.
-              </p>
-            ) : (
-              <ul className="mt-1 space-y-1">
-                {others.map((r) => (
-                  <li key={r.id}>
-                    <button
-                      type="button"
-                      onClick={() => openSheet({ kind: 'other', record: r })}
-                      className="w-full min-h-11 px-2 rounded-xl flex items-center gap-2 text-left hover:bg-stone-50 dark:hover:bg-stone-800 cursor-pointer"
-                    >
-                      <span className="min-w-0 flex-1 text-xs font-bold text-stone-900 dark:text-white break-words">
-                        {r.vaccine}
-                        {r.dose_label ? ` · ${r.dose_label}` : ''}
-                      </span>
-                      <span className="text-[0.6875rem] text-stone-600 dark:text-stone-300 shrink-0">
-                        {r.given_date ? `Given ${longDate(r.given_date)}` : `Due ${dateSpan(r.due_date, r.due_date_to ?? null)}`}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      )}
+      <div>
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="w-full min-h-10 flex items-center justify-between gap-2 text-xs font-bold text-stone-800 dark:text-stone-100 cursor-pointer"
+        >
+          <span>Yearly and special cases</span>
+          <ChevronDown className={`w-4 h-4 text-stone-400 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+        </button>
+        {expanded && (
+          <ul className="space-y-1">
+            {NCIS_NOTES.map((n) => (
+              <li key={n} className="text-[0.6875rem] leading-relaxed text-stone-600 dark:text-stone-300">
+                {n}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       <Source />
 
@@ -529,13 +524,10 @@ export const ImmunisationCard: React.FC = () => {
                 </h3>
                 <p className="text-xs text-stone-500 dark:text-stone-400">
                   {sheet.kind === 'group'
-                    ? sheet.group.items
-                        .filter((i) => !i.givenDate)
-                        .map((i) => `${i.dose.vaccine} ${i.dose.dose}`)
-                        .join(', ')
+                    ? 'Tick what was given on this day.'
                     : sheet.kind === 'dose'
                       ? `${vaccineName(sheet.item.dose.vaccine)}. Booklet age: ${sheet.item.slot.label.toLowerCase()}.`
-                      : 'A vaccine outside the national schedule.'}
+                      : 'Goes on the schedule with the other vaccines of its stage.'}
                 </p>
               </div>
               <button
@@ -549,6 +541,48 @@ export const ImmunisationCard: React.FC = () => {
             </div>
 
             {!sheetRecord && <GrowthLogToggle current="immunisation" onLeave={closeSheet} />}
+
+            {sheet.kind === 'group' && (
+              <ul className="space-y-0.5">
+                {sheet.group.items.map((i, n) =>
+                  i.givenDate ? null : (
+                    <li key={i.record && i.isOwn ? i.record.id : `${i.dose.vaccine}-${i.dose.dose}`}>
+                      <label className="min-h-10 flex items-center gap-2.5 text-xs font-bold text-stone-900 dark:text-white cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={form.ticked.includes(n)}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              ticked: e.target.checked ? [...form.ticked, n] : form.ticked.filter((t) => t !== n),
+                            })
+                          }
+                          className="w-5 h-5 shrink-0 accent-sky-700"
+                        />
+                        <span className="min-w-0 flex-1 break-words">{vaccineLabel(i)}</span>
+                        <VaccineTagChip tag={i.tag} />
+                      </label>
+                    </li>
+                  )
+                )}
+              </ul>
+            )}
+
+            {sheet.kind === 'other' && !sheet.record && (
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Common vaccines">
+                {APP_CONFIG.immunisation.suggestedVaccines.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={form.vaccine === name}
+                    onClick={() => setForm({ ...form, vaccine: name })}
+                    className={chipClass(form.vaccine === name)}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {sheet.kind === 'other' && (
               <div className="grid grid-cols-2 gap-2">
@@ -566,26 +600,86 @@ export const ImmunisationCard: React.FC = () => {
                   Dose (optional)
                   <input
                     type="text"
-                    value={form.doseLabel}
+                    value={manySelected ? 'One per stage' : form.doseLabel}
+                    disabled={manySelected}
                     onChange={(e) => setForm({ ...form, doseLabel: e.target.value })}
                     placeholder="For example Dose 1"
-                    className={inputClass}
+                    className={`${inputClass} disabled:opacity-50`}
                   />
                 </label>
               </div>
             )}
 
-            <label className={`${labelClass} block`}>
-              Given on
-              <input
-                type="date"
-                value={form.givenDate}
-                max={todayStr}
-                onChange={(e) => setForm({ ...form, givenDate: e.target.value })}
-                className={inputClass}
-              />
-            </label>
+            {sheet.kind === 'other' && (
+              <div>
+                <div className={`${labelClass} mb-1`}>Stage</div>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Stage">
+                  {VACCINE_STAGES.map((s) => {
+                    const on = form.stages.includes(s.id);
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() =>
+                          setForm({
+                            ...form,
+                            stages: on
+                              ? form.stages.filter((id) => id !== s.id)
+                              : sheet.record
+                                ? [s.id]
+                                : [...form.stages, s.id],
+                          })
+                        }
+                        className={chipClass(on)}
+                      >
+                        {s.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                  {sheet.record
+                    ? 'Without a stage, its date decides where it goes.'
+                    : manySelected
+                      ? `Saves ${form.stages.length} doses, one in each stage. Tap a dose later to set its dates.`
+                      : 'Pick more than one stage to add several doses at once.'}
+                </p>
+              </div>
+            )}
+
             {sheet.kind !== 'group' && (
+              <div>
+                <div className={`${labelClass} mb-1`}>Tag</div>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tag">
+                  {APP_CONFIG.immunisation.tags.map((t) => (
+                    <button
+                      key={t.value}
+                      type="button"
+                      aria-pressed={form.tag === t.value}
+                      onClick={() => setForm({ ...form, tag: t.value })}
+                      className={chipClass(form.tag === t.value)}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {!manySelected && (
+              <label className={`${labelClass} block`}>
+                Given on{sheet.kind === 'group' ? '' : ' (empty if not given yet)'}
+                <input
+                  type="date"
+                  value={form.givenDate}
+                  max={todayStr}
+                  onChange={(e) => setForm({ ...form, givenDate: e.target.value })}
+                  className={inputClass}
+                />
+              </label>
+            )}
+            {sheet.kind !== 'group' && !manySelected && (
               <div>
                 <div className="grid grid-cols-2 gap-2">
                   <label className={labelClass}>
@@ -617,6 +711,7 @@ export const ImmunisationCard: React.FC = () => {
               </div>
             )}
 
+            {!manySelected && (
             <div className="grid grid-cols-2 gap-2">
               <label className={`${labelClass} ${sheet.kind === 'group' ? 'col-span-2' : ''}`}>
                 Clinic (optional)
@@ -640,6 +735,7 @@ export const ImmunisationCard: React.FC = () => {
                 </label>
               )}
             </div>
+            )}
 
             <div>
               <div className={`${labelClass} mb-1`}>Caregiver</div>
@@ -708,7 +804,7 @@ export const ImmunisationCard: React.FC = () => {
                 <p className="text-xs text-stone-500 dark:text-stone-400">
                   {reminder.group.items
                     .filter((i) => !i.givenDate)
-                    .map((i) => `${i.dose.vaccine} ${i.dose.dose}`)
+                    .map(vaccineLabel)
                     .join(', ')}
                   {reminder.group.nextDue
                     ? `. Due about ${dateSpan(reminder.group.nextDue, reminder.group.nextDueTo)}.`

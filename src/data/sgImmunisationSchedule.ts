@@ -56,6 +56,42 @@ export const NCIS_AGE_SLOTS: NcisAgeSlot[] = [
   { id: '13y', label: '13 to 14 years', months: 156, toMonths: 168 },
 ];
 
+/**
+ * Every stage a vaccine can be placed in: the booklet's columns plus the ages between them, for
+ * vaccines the family adds. A stage without a vaccine is not shown.
+ */
+export const VACCINE_STAGES: NcisAgeSlot[] = [
+  ...NCIS_AGE_SLOTS,
+  { id: '3m', label: '3 months', months: 3 },
+  { id: '5m', label: '5 months', months: 5 },
+  { id: '7m', label: '7 months', months: 7 },
+  { id: '9m', label: '9 months', months: 9 },
+  { id: '2y', label: '2 years', months: 24 },
+  { id: '3y', label: '3 years', months: 36 },
+  { id: '4y', label: '4 years', months: 48 },
+  { id: '5y', label: '5 years', months: 60 },
+  { id: '6y', label: '6 years', months: 72 },
+  { id: '7y', label: '7 years', months: 84 },
+  { id: '8y', label: '8 years', months: 96 },
+  { id: '9y', label: '9 years', months: 108 },
+  { id: '15y', label: '15 to 17 years', months: 180, toMonths: 204 },
+].sort((a, b) => a.months - b.months);
+
+export type VaccineTag = 'required' | 'recommended' | 'optional';
+
+export function isVaccineTag(v: unknown): v is VaccineTag {
+  return v === 'required' || v === 'recommended' || v === 'optional';
+}
+
+/**
+ * Starting tag of a schedule dose; the family can change it. Diphtheria and measles vaccination
+ * is compulsory for children in Singapore (Infectious Diseases Act, cda.gov.sg/public/vaccinations),
+ * so the DTaP primary doses and MMR start as required. Everything else on the schedule is recommended.
+ */
+export function defaultDoseTag(d: Pick<NcisDose, 'vaccine' | 'dose'>): VaccineTag {
+  return d.vaccine === 'MMR' || (d.vaccine === 'DTaP' && d.dose.startsWith('D')) ? 'required' : 'recommended';
+}
+
 export interface NcisDose {
   vaccine: string;
   /** D1, D2, D3 = dose; B1, B2 = booster, as printed in the booklet. */

@@ -873,7 +873,7 @@ export async function exportProfileBackupZip(
     {
       table: 'immunisations',
       rows: dataset.immunisationRecords,
-      columns: ['vaccine', 'dose_label', 'due_date', 'due_date_to', 'given_date', 'place', 'batch'],
+      columns: ['vaccine', 'dose_label', 'due_date', 'due_date_to', 'given_date', 'place', 'batch', 'stage', 'tag'],
     },
   ];
   for (const sheet of careTableSheets) {

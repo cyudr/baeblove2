@@ -345,6 +345,8 @@ export const IMPORT_TABLES: ImportTableDef[] = [
       given_date: 'date',
       place: 'text',
       batch: 'text',
+      stage: 'text',
+      tag: 'text',
       remark: 'text',
       name: 'text',
     },
