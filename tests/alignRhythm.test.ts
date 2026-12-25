@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { indexByDay, labelStep, sequenceColour, sequenceNumbers, weekdayDays } from '../src/components/views/routine/rhythm/alignRhythmLayout';
+import { indexByDay, labelStep, sequenceBands, sequenceColour, sequenceNumbers, weekdayDays } from '../src/components/views/routine/rhythm/alignRhythmLayout';
 import { APP_CONFIG } from '../src/appConfig';
 import { pinchAxis } from '../src/hooks/usePinchZoomXY';
 import type { RoutineRecord } from '../src/types';
@@ -48,6 +48,20 @@ describe('Align chart layout', () => {
       rows
     );
     expect(Object.fromEntries(numbers)).toEqual({ 'd|milk:10': 1, 'd|milk:11': 1, 'd|milk:12': 2, 'd|diaper:20': 1, 'd|diaper:21': 2 });
+  });
+
+  it('joins the same number across days and stops where a day lacks it', () => {
+    const mark = (n: number, cx: number, y1: number, y2: number) => ({ n, cx, y1, y2 });
+    const bands = sequenceBands(
+      [
+        [mark(1, 10, 20, 24), mark(1, 10, 30, 34), mark(2, 10, 60, 62)],
+        [mark(1, 30, 22, 32)],
+        [mark(1, 50, 22, 32), mark(2, 50, 60, 70)],
+      ],
+      6
+    );
+    expect(bands).toEqual([{ key: '1:0', n: 1, path: 'M10 20C20 20 20 22 30 22C40 22 40 22 50 22L50 32C40 32 40 32 30 32C20 32 20 34 10 34Z' }]);
+    expect(sequenceBands([[mark(1, 0, 10, 10)], [mark(1, 10, 10, 10)]], 6)[0].path).toBe('M0 7C5 7 5 7 10 7L10 13C5 13 5 13 0 13Z');
   });
 
   it('shades each kind from light to dark and stops at the last step', () => {
