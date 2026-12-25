@@ -151,6 +151,15 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
     return computeNiceAxisMax(Math.max(maxData, 6), 8);
   }, [dailySeries]);
 
+  // Y axis numbers: every 2 diapers, wider steps on a taller axis. Each step divides the axis evenly.
+  const dailyTicks = useMemo(() => {
+    const step = dailyAxisMax <= 12 ? 2 : dailyAxisMax <= 30 ? 5 : 20;
+    return Array.from({ length: Math.floor(dailyAxisMax / step) + 1 }, (_, i) => i * step);
+  }, [dailyAxisMax]);
+  /** Distance from the chart's top to `value` on the axis: the 1rem row of totals, then the bars. */
+  const dailyTop = (value: number) =>
+    `calc(1rem + ${(1 - Math.min(1, value / dailyAxisMax)) * dailyBarHeightPx}px)`;
+
   const boxAxisMax = useMemo(() => {
     const maxVal = Math.max(0, ...periodBuckets.map((p) => p.diaperStats?.max ?? 0), 6);
     return computeNiceAxisMax(maxVal, 8);
@@ -326,10 +335,34 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
       >
       {/* Chart body */}
       {granularity === 'daily' ? (
+        <div className="flex items-start">
+        {/* Y axis, diapers a day: stays in place while the days scroll (owner, Dec 25 2026) */}
+        <div
+          className="relative shrink-0 w-6 select-none"
+          style={{ height: `calc(1rem + ${dailyBarHeightPx}px)` }}
+          aria-hidden="true"
+        >
+          <div
+            className="absolute right-0 top-4 border-r border-stone-200 dark:border-stone-800"
+            style={{ height: `${dailyBarHeightPx}px` }}
+          />
+          {dailyTicks.map((tick) => (
+            <div
+              key={tick}
+              className="absolute right-0 flex items-center gap-0.5 -translate-y-1/2"
+              style={{ top: dailyTop(tick) }}
+            >
+              <span className="text-[0.5625rem] leading-none font-mono tabular-nums text-stone-500 dark:text-stone-400">
+                {tick}
+              </span>
+              <span className="w-1 border-t border-stone-300 dark:border-stone-700" />
+            </div>
+          ))}
+        </div>
         <div
           ref={dailyScrollRef}
           {...(strip?.handlers ?? {})}
-          className={`w-full min-w-0 overflow-x-auto pb-1 ${strip ? 'overscroll-x-contain scrollbar-none select-none' : ''}`}
+          className={`flex-1 min-w-0 overflow-x-auto pb-1 ${strip ? 'overscroll-x-contain scrollbar-none select-none' : ''}`}
         >
           <div
             className={`relative flex items-end ${strip ? '' : 'justify-between w-full'}`}
@@ -339,11 +372,20 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
                 : { minWidth: `${dailySeries.length * routineChartCfg.dailyDiaperMinColPx}px` }
             }
           >
+            {/* Gridlines behind the bars, one per axis number */}
+            {dailyTicks.map((tick) => (
+              <div
+                key={`grid-${tick}`}
+                className="pointer-events-none absolute left-0 right-0 border-t border-stone-200/80 dark:border-stone-800"
+                style={{ top: dailyTop(tick) }}
+              />
+            ))}
+
             {/* Pediatric hydration reference line (pixel-aligned to dynamic bar plot zone) */}
             <div
               className="pointer-events-none absolute left-0 right-0 border-t border-dashed border-pink-500/80 dark:border-pink-400/80 z-20"
               style={{
-                top: `${16 + (1 - Math.min(1, hydrationBenchmark / dailyAxisMax)) * dailyBarHeightPx}px`,
+                top: dailyTop(hydrationBenchmark),
               }}
               title={`Pediatric hydration benchmark: ≥${hydrationBenchmark} wet + mixed diapers/day`}
             />
@@ -457,6 +499,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
               );
             }))}
           </div>
+        </div>
         </div>
       ) : (
         <SvgBoxPlot
