@@ -86,24 +86,6 @@ interface Mark {
   n: number;
 }
 
-/** While colour tells the number, the shape tells the kind of a dot. */
-const SHAPES: Partial<Record<LaneKind, string>> = {
-  diaper: 'M-0.86,-0.86H0.86V0.86H-0.86Z',
-  meal: 'M0,-1.15L1.15,0L0,1.15L-1.15,0Z',
-  medicine: 'M0,-1.05L1.1,0.85H-1.1Z',
-};
-/** Number ink that reads on every sequence colour. */
-const NUMBER_INK = '#1c1917';
-/** Middle of a mark's number: a bar moves it clear of the dots on top, or leaves it out (null). */
-function numberY(m: Mark, day: Mark[]): number | null {
-  if (m.halfW < NUMBER_MIN_HALF_W || m.y2 - m.y1 < 10.5) return null;
-  const mid = (m.y1 + m.y2) / 2;
-  if (m.dot) return mid;
-  const clear = (at: number) => !day.some((d) => d.dot && Math.abs(d.cx - m.cx) < d.halfW + 4 && d.y1 < at + 5 && d.y2 > at - 5);
-  return [mid, m.y1 + 7, m.y2 - 7].find(clear) ?? null;
-}
-/** Narrowest mark that has room for its number. */
-const NUMBER_MIN_HALF_W = 5.4;
 
 /**
  * Align (owner, Dec 25 2026): time of day from top to bottom, days from left to right, so the same
@@ -267,11 +249,12 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
   const marksByDay = useMemo(() => {
     const dotKinds = kinds.filter((k) => !BAR_KINDS.includes(k));
     const hasBars = dotKinds.length < kinds.length;
-    const barW = Math.max(1.5, Math.min(30, dayW * 0.74));
+    const barW = Math.max(1.5, Math.min(cfg.marks.barMaxWidth, dayW * cfg.marks.barShare));
     // Several kinds of dots stand side by side once a day is wide enough for them.
-    const spread = dotKinds.length > 1 && dayW / dotKinds.length >= 7 ? Math.min(byNumber ? 18 : 14, (dayW * 0.86) / dotKinds.length) : 0;
-    const maxR = Math.max(1.4, Math.min(byNumber ? 9 : 7, (spread || dayW * 0.8) / 2));
-    const minR = byNumber && maxR >= 6.5 ? NUMBER_MIN_HALF_W + 0.4 : Math.max(1.2, maxR * 0.45);
+    const spread = dotKinds.length > 1 && dayW / dotKinds.length >= 7 ? Math.min(14, (dayW * 0.86) / dotKinds.length) : 0;
+    const lane = spread || dayW;
+    const maxR = Math.max(1.2, Math.min(cfg.marks.dotMaxRadius, (lane * 0.8) / 2));
+    const minR = Math.max(1, maxR * 0.5);
     const size = (share: number) => minR + (maxR - minR) * Math.min(1, Math.max(0, share));
     const out = new Map<string, Mark[]>();
     for (const { date, x } of shownDays) {
@@ -284,17 +267,18 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
       for (const item of items) {
         if (!kinds.includes(item.lane)) continue;
         const n = numbers.get(item.key) ?? 1;
-        const colour = byNumber ? sequenceColour(n) : DATA_KINDS[item.lane].chart;
+        const colour = byNumber ? sequenceColour(item.lane, n) : DATA_KINDS[item.lane].chart;
         if (BAR_KINDS.includes(item.lane)) {
           const y2 = Math.max(item.x1 + 2, item.x2);
-          marks.push({ item, dot: false, cx, halfW: barW / 2, y1: item.x1, y2, fill: colour, stroke: byNumber && kinds.length - dotKinds.length > 1 ? DATA_KINDS[item.lane].chart : undefined, n, opacity: item.key.endsWith(':running') ? 0.45 : dotKinds.length ? 0.6 : 0.85 });
+          marks.push({ item, dot: false, cx, halfW: barW / 2, y1: item.x1, y2, fill: colour, stroke: byNumber ? DATA_KINDS[item.lane].chart : undefined, n, opacity: item.key.endsWith(':running') ? 0.45 : byNumber ? 0.8 : dotKinds.length ? 0.6 : 0.85 });
           continue;
         }
         const id = item.key.slice(item.key.indexOf(':') + 1);
         const at = cx + (dotKinds.indexOf(item.lane) - (dotKinds.length - 1) / 2) * spread;
         let r = size(0.6);
         let fill = colour;
-        let stroke = hasBars && maxR >= 3 ? '#ffffff' : undefined;
+        // White lifts dots off the bars under them; else the kind's own colour outlines the lightest shades.
+        let stroke = hasBars && maxR >= 3 ? '#ffffff' : byNumber ? DATA_KINDS[item.lane].chart : undefined;
         if (item.lane === 'diaper') {
           const d = data.diapers.find((row) => String(row.id) === id);
           if (d) {
@@ -487,7 +471,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
               title={active.item.title}
               rows={[
                 { label: `${formatDateWords(activeDate, { weekday: true })}${activeNumber !== null ? ` · Day ${activeNumber}` : ''}` },
-                ...(byNumber ? [{ label: `${DATA_KINDS[active.item.lane].label} number ${active.n} that day`, colour: sequenceColour(active.n) }] : []),
+                ...(byNumber ? [{ label: `${DATA_KINDS[active.item.lane].label} number ${active.n} that day`, colour: sequenceColour(active.item.lane, active.n) }] : []),
                 ...active.item.rows,
               ]}
             />
@@ -587,39 +571,21 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
               {shownDays.map(({ date }) =>
                 drawDay(date, null, () => (
                   <g key={date}>
-                    {(marksByDay.get(date) ?? []).map((m, _, day) => {
-                      const shape = byNumber && m.dot ? SHAPES[m.item.lane] : undefined;
-                      const mid = (m.y1 + m.y2) / 2;
-                      const paint = {
-                        'data-tip-key': m.item.key,
-                        fill: m.fill,
-                        opacity: m.opacity,
-                        stroke: m.stroke,
-                        strokeWidth: m.stroke ? Math.min(1.25, m.halfW * 0.35) : undefined,
-                      };
-                      const numberAt = byNumber ? numberY(m, day) : null;
-                      return (
-                        <React.Fragment key={m.item.key}>
-                          {shape ? (
-                            <path {...paint} d={shape} transform={`translate(${m.cx} ${mid}) scale(${m.halfW})`} vectorEffect="non-scaling-stroke" />
-                          ) : (
-                            <rect
-                              {...paint}
-                              x={m.cx - m.halfW}
-                              y={m.y1}
-                              width={m.halfW * 2}
-                              height={m.y2 - m.y1}
-                              rx={m.dot ? m.halfW : Math.min(3, m.halfW)}
-                            />
-                          )}
-                          {numberAt !== null && (
-                            <text x={m.cx} y={numberAt + 3} fontSize="8.5" fontWeight="700" textAnchor="middle" fill={m.dot ? NUMBER_INK : undefined} className={`pointer-events-none ${m.dot ? '' : 'fill-stone-900 dark:fill-white'}`}>
-                              {m.n}
-                            </text>
-                          )}
-                        </React.Fragment>
-                      );
-                    })}
+                    {(marksByDay.get(date) ?? []).map((m) => (
+                      <rect
+                        key={m.item.key}
+                        data-tip-key={m.item.key}
+                        x={m.cx - m.halfW}
+                        y={m.y1}
+                        width={m.halfW * 2}
+                        height={m.y2 - m.y1}
+                        rx={m.dot ? m.halfW : Math.min(3, m.halfW)}
+                        fill={m.fill}
+                        opacity={m.opacity}
+                        stroke={m.stroke}
+                        strokeWidth={m.stroke ? Math.min(1.25, m.halfW * 0.35) : undefined}
+                      />
+                    ))}
                   </g>
                 ))
               )}
@@ -664,14 +630,15 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
       </ChartTipFrame>
 
       {!any && <p className="text-xs text-stone-500 dark:text-stone-400">None of these were logged on the days in view.</p>}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.6875rem] text-stone-600 dark:text-stone-300">
-        {/* On: colours and numbers by order on the day. Off: each kind's own colour (owner, Dec 25 2026). */}
+      <div className="flex items-start gap-3 text-[0.6875rem] text-stone-600 dark:text-stone-300">
+        {/* The legend stays beside the toggle; with many rhythms it wraps in its own column (owner, Dec 25 2026).
+            On: colours by order on the day, with no numbers on the marks. Off: each kind's own colour (owner, Dec 25 2026). */}
         <button
           type="button"
           role="switch"
           aria-checked={byNumber}
           onClick={() => choose({ colour: byNumber ? 'kind' : 'number' })}
-          className="basis-full min-h-9 flex items-center gap-2 text-xs font-bold text-stone-700 dark:text-stone-200 cursor-pointer touch-manipulation"
+          className="shrink-0 min-h-9 flex items-center gap-2 text-xs font-bold text-stone-700 dark:text-stone-200 cursor-pointer touch-manipulation"
         >
           <span
             aria-hidden="true"
@@ -681,44 +648,30 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
           >
             <span className="w-5 h-5 rounded-full bg-white shadow-sm" />
           </span>
-          Sequence numbers
+          Sequence
         </button>
         {byNumber && (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1" role="img" aria-label="Colours of the first to the eighth of the day, grey for later ones">
-            {[...cfg.sequenceColours, cfg.laterColour].map((colour, i, all) => (
-              <span key={colour} className="flex items-center gap-1 font-mono tabular-nums">
-                <span className="w-2.5 h-2.5 rounded-full" style={{ background: colour }} />
-                {i === all.length - 1 ? `${i + 1}+` : i + 1}
-              </span>
-            ))}
+          <div className="flex-1 min-w-0 min-h-9 flex flex-wrap items-center content-center gap-x-2.5 gap-y-1">
+            {kinds.map((k) => {
+              const steps = cfg.sequenceSteps[k];
+              return (
+                <span key={k} role="img" aria-label={`${DATA_KINDS[k].label}: light for the first of the day, darkest from number ${steps}`} className="flex items-center gap-1">
+                  {DATA_KINDS[k].label}
+                  <span className="font-mono">1</span>
+                  <span className="flex rounded-xs overflow-hidden">
+                    {Array.from({ length: steps }, (_, i) => (
+                      <span key={i} className="w-1.5 h-2.5" style={{ background: sequenceColour(k, i + 1) }} />
+                    ))}
+                  </span>
+                  <span className="font-mono">{steps}+</span>
+                </span>
+              );
+            })}
           </div>
         )}
-        {byNumber &&
-          kinds.filter((k) => !BAR_KINDS.includes(k)).length > 1 &&
-          kinds
-            .filter((k) => !BAR_KINDS.includes(k))
-            .map((k) => (
-              <span key={k} className="flex items-center gap-1">
-                <svg width="10" height="10" viewBox="-1.3 -1.3 2.6 2.6" className="fill-stone-500 dark:fill-stone-400" aria-hidden="true">
-                  {SHAPES[k] ? <path d={SHAPES[k]} /> : <circle r="1" />}
-                </svg>
-                {DATA_KINDS[k].label}
-              </span>
-            ))}
-        {/* Several kinds of bars are told apart by their outline. */}
-        {byNumber &&
-          kinds.filter((k) => BAR_KINDS.includes(k)).length > 1 &&
-          kinds
-            .filter((k) => BAR_KINDS.includes(k))
-            .map((k) => (
-              <span key={k} className="flex items-center gap-1">
-                <span className="w-3 h-2.5 rounded-xs border-2" style={{ borderColor: DATA_KINDS[k].chart }} aria-hidden="true" />
-                {DATA_KINDS[k].label}
-              </span>
-            ))}
       </div>
       <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">
-        {byNumber && <span>Number = order on that day, from midnight</span>}
+        {byNumber && <span>Light = first of the day, darker = later</span>}
         <span className="flex items-center gap-1.5">
           <span className="w-3 h-2 rounded-xs bg-slate-500/25 dark:bg-slate-400/30" aria-hidden="true" />
           {`Night, ${cfg.night.startHour}:00 to ${cfg.night.endHour}:00`}

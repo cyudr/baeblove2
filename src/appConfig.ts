@@ -1306,12 +1306,14 @@ export const APP_CONFIG = {
       /** Shaded and labelled as night, 9 PM to 7 AM (owner, Dec 25 2026). */
       night: { startHour: 21, endHour: 7 },
       /**
-       * Colour of the 1st, 2nd, 3rd ... of a kind on a day (owner, Dec 25 2026). Neighbours were
-       * checked to stay apart on light and dark cards, also with colour blindness; keep the order.
-       * Later ones share `laterColour`.
+       * Colour by sequence number (owner, Dec 25 2026): every rhythm keeps its own colour, light for
+       * the 1st of the day and darker for each later one, reaching the darkest at this number.
        */
-      sequenceColours: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'],
-      laterColour: '#78716c',
+      sequenceSteps: { milk: 8, meal: 5, diaper: 8, sleep: 6, bath: 3, activity: 5, medicine: 5 },
+      /** Share of white in the 1st and of black in the last shade. */
+      sequenceTint: { first: 0.62, last: 0.38 },
+      /** Largest dot radius and bar width, and the bar's share of a day's width (owner, Dec 25 2026: keep marks small). */
+      marks: { dotMaxRadius: 4.5, barMaxWidth: 16, barShare: 0.45 },
       /** Pinch zoom limits: fewest and most days in one width, and how many times taller the hours get. */
       minDaysInView: 2,
       maxDaysInView: 90,

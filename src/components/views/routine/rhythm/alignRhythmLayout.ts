@@ -1,9 +1,10 @@
 import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord } from '../../../../types';
 import { APP_CONFIG } from '../../../../appConfig';
+import { DATA_KINDS } from '../../../../lib/dataKinds';
 import { activitySpan } from '../../../../utils/activitySummary';
 import { clusterFeedSessions, getRoutineRecordDate } from '../../../../utils/careInterpreter';
 import type { DayInputs, SleepSpanRow } from './dayRhythmData';
-import { isFeed, shiftYmd, ymd } from './rhythmShared';
+import { type LaneKind, isFeed, shiftYmd, ymd } from './rhythmShared';
 
 /** Layout of the Rhythms Align chart (AlignRhythm.tsx), with no screen parts. */
 
@@ -99,6 +100,22 @@ export function sequenceNumbers(items: Array<{ key: string; lane: string; x1: nu
   return out;
 }
 
-/** Colour of the nth of the day; past the last one they share a grey. */
-export const sequenceColour = (n: number) =>
-  APP_CONFIG.charts.alignRhythm.sequenceColours[n - 1] ?? APP_CONFIG.charts.alignRhythm.laterColour;
+/** `hex` mixed with white (share above 0) or black (below 0). */
+const shade = (hex: string, share: number) => {
+  const to = share > 0 ? 255 : 0;
+  const part = (at: number) => {
+    const v = parseInt(hex.slice(at, at + 2), 16);
+    return Math.round(v + (to - v) * Math.abs(share))
+      .toString(16)
+      .padStart(2, '0');
+  };
+  return `#${part(1)}${part(3)}${part(5)}`;
+};
+
+/** The kind's own colour for the nth of the day: light for the 1st, darker for each later one. */
+export function sequenceColour(kind: LaneKind, n: number): string {
+  const { sequenceSteps, sequenceTint } = APP_CONFIG.charts.alignRhythm;
+  const steps = sequenceSteps[kind];
+  const t = Math.min(1, Math.max(0, (n - 1) / (steps - 1)));
+  return shade(DATA_KINDS[kind].chart, sequenceTint.first - t * (sequenceTint.first + sequenceTint.last));
+}
