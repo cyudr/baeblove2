@@ -487,7 +487,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
               title={active.item.title}
               rows={[
                 { label: `${formatDateWords(activeDate, { weekday: true })}${activeNumber !== null ? ` · Day ${activeNumber}` : ''}` },
-                { label: `${DATA_KINDS[active.item.lane].label} number ${active.n} that day`, ...(byNumber ? { colour: sequenceColour(active.n) } : {}) },
+                ...(byNumber ? [{ label: `${DATA_KINDS[active.item.lane].label} number ${active.n} that day`, colour: sequenceColour(active.n) }] : []),
                 ...active.item.rows,
               ]}
             />
@@ -665,13 +665,24 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
 
       {!any && <p className="text-xs text-stone-500 dark:text-stone-400">None of these were logged on the days in view.</p>}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.6875rem] text-stone-600 dark:text-stone-300">
-        <div role="radiogroup" aria-label="Colour marks by" className={`${SUB_TAB_TRACK} shrink-0`}>
-          {(['number', 'kind'] as const).map((c) => (
-            <button key={c} type="button" role="radio" aria-checked={choice.colour === c} onClick={() => choose({ colour: c })} className={subTabButton(choice.colour === c)}>
-              {c === 'number' ? 'Colour by number' : 'By type'}
-            </button>
-          ))}
-        </div>
+        {/* On: colours and numbers by order on the day. Off: each kind's own colour (owner, Dec 25 2026). */}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={byNumber}
+          onClick={() => choose({ colour: byNumber ? 'kind' : 'number' })}
+          className="basis-full min-h-9 flex items-center gap-2 text-xs font-bold text-stone-700 dark:text-stone-200 cursor-pointer touch-manipulation"
+        >
+          <span
+            aria-hidden="true"
+            className={`w-10 h-6 p-0.5 rounded-full flex items-center transition-colors shrink-0 ${
+              byNumber ? 'bg-emerald-600 justify-end' : 'bg-stone-300 dark:bg-stone-700 justify-start'
+            }`}
+          >
+            <span className="w-5 h-5 rounded-full bg-white shadow-sm" />
+          </span>
+          Sequence numbers
+        </button>
         {byNumber && (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1" role="img" aria-label="Colours of the first to the eighth of the day, grey for later ones">
             {[...cfg.sequenceColours, cfg.laterColour].map((colour, i, all) => (
