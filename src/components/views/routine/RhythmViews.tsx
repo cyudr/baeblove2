@@ -10,6 +10,9 @@ export {
   lastDays,
 } from './rhythm/rhythmShared';
 export {
+  AlignRhythm,
+} from './rhythm/AlignRhythm';
+export {
   DayRhythm,
 } from './rhythm/DayRhythm';
 export {

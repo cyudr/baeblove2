@@ -1297,6 +1297,21 @@ export const APP_CONFIG = {
       /** A touch this soon after the strip moved only stops the glide. */
       afterScrollMs: 120,
     },
+    /** Rhythms, Align: time of day down, days across (owner, Dec 25 2026). */
+    alignRhythm: {
+      /** Rhythms and x axis last chosen on this device. */
+      storageKey: 'bae_align_rhythm_v1',
+      /** Height of the 24 hours before zooming. */
+      baseHeightPx: 288,
+      /** Pinch zoom limits: fewest and most days in one width, and how many times taller the hours get. */
+      minDaysInView: 2,
+      maxDaysInView: 90,
+      maxHourZoom: 8,
+      /** Each tap on the zoom buttons. */
+      buttonStep: 1.5,
+      /** Days drawn at least on each side of the days in view. */
+      renderNearbyDays: 35,
+    },
     /** Moving 24-hour milk and solid food charts under Rhythms, Feed, Both (owner, Dec 22 2026). */
     movingTotal: {
       /** Length of the moving window. */

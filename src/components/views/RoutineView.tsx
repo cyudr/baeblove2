@@ -40,7 +40,7 @@ import { requestQuickLog } from '../../lib/quickLogIntent';
 import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
 import { emptyMealDraft, type MealDraft } from './routine/MealFields';
 import { summariseMeals } from '../../utils/mealSummary';
-import { DayRhythm, MealsTrend, MedicineTrend, SleepTrend } from './routine/RhythmViews';
+import { AlignRhythm, DayRhythm, MealsTrend, MedicineTrend, SleepTrend } from './routine/RhythmViews';
 import { RhythmEditProvider } from '../charts/RhythmEdit';
 import { readTimer } from '../../lib/sleepTimerStore';
 import { readActivityTimer } from '../../lib/activityTimerStore';
@@ -1125,6 +1125,23 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               }}
               showMeals={mealsOffered}
               alwaysShowMedicine
+            />
+          ) : undefined
+        }
+        alignSlot={
+          activeProfile?.type !== 'fetal' ? (
+            <AlignRhythm
+              routine={feedCalcRecords}
+              meals={meals.activeRecords}
+              sleep={sleep.activeRecords}
+              medicine={health.activeRecords}
+              runningSleep={readTimer(activeProfile?.id)}
+              activities={activities.activeRecords}
+              runningActivities={{
+                bath: readActivityTimer(activeProfile?.id, 'bath'),
+                activity: readActivityTimer(activeProfile?.id, 'activity'),
+              }}
+              showMeals={mealsOffered}
             />
           ) : undefined
         }
