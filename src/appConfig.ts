@@ -1303,6 +1303,8 @@ export const APP_CONFIG = {
       storageKey: 'bae_align_rhythm_v1',
       /** Height of the 24 hours before zooming. */
       baseHeightPx: 288,
+      /** Shaded and labelled as night, 9 PM to 7 AM (owner, Dec 25 2026). */
+      night: { startHour: 21, endHour: 7 },
       /** Pinch zoom limits: fewest and most days in one width, and how many times taller the hours get. */
       minDaysInView: 2,
       maxDaysInView: 90,
