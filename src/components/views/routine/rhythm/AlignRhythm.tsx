@@ -347,6 +347,16 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
   // --- Drawing ---------------------------------------------------------------------------------
   const hourStep = labelStep(hoursH / 24, 30, [1, 2, 3, 6]);
   const hourMarks = Array.from({ length: 24 / hourStep + 1 }, (_, i) => i * hourStep);
+  // Night runs over midnight, so it is a band at the top and one at the bottom.
+  const nightBands = [
+    [0, cfg.night.endHour],
+    [cfg.night.startHour, 24],
+  ];
+  // Night is named beside the hours, half way between two of them; more than once so one shows when zoomed in.
+  const nightLabels = hourMarks.slice(0, -1).map((h) => h + hourStep / 2).filter((h) => {
+    const inNight = h < cfg.night.endHour || h > cfg.night.startHour;
+    return inNight && (hourStep > 1 || Math.floor(h) % 2 === 0);
+  });
   const drawDay = useItemCache([marksByDay]);
   const now = new Date();
   const nowY = y(now.getHours() * 60 + now.getMinutes());
@@ -457,6 +467,11 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
           {/* The hours stay on the left and follow the chart up and down. */}
           <div className="shrink-0 overflow-hidden" style={{ width: AXIS_W, height: viewH - LABEL_H }} aria-hidden="true">
             <svg ref={axisRef} width={AXIS_W} height={contentH} className="block select-none">
+              {nightLabels.map((h) => (
+                <text key={`night-${h}`} x={AXIS_W - 6} y={y(h * 60) + 3} fontSize="9" fontWeight="700" textAnchor="end" className="fill-slate-600 dark:fill-slate-300">
+                  Night
+                </text>
+              ))}
               {hourMarks.map((h) => (
                 <text key={h} x={AXIS_W - 6} y={y(h * 60) + 3.5} fontSize="10" textAnchor="end" className="fill-stone-500 dark:fill-stone-400 font-mono">
                   {`${h}:00`}
@@ -512,6 +527,9 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
               role="img"
               aria-label={`${kinds.map((k) => DATA_KINDS[k].label).join(', ')} by time of day, ${viewText}`}
             >
+              {nightBands.map(([from, to]) => (
+                <rect key={from} x={0} y={y(from * 60)} width={contentW} height={y(to * 60) - y(from * 60)} className="fill-slate-500/15 dark:fill-slate-400/20" />
+              ))}
               {todayX !== null && !byWeekday && (
                 <rect x={todayX + 1} y={TOP} width={Math.max(0, dayW - 2)} height={hoursH} className="fill-emerald-500/10 dark:fill-emerald-400/12" />
               )}
@@ -593,6 +611,10 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
 
       {!any && <p className="text-xs text-stone-500 dark:text-stone-400">None of these were logged on the days in view.</p>}
       <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">
+        <span className="flex items-center gap-1.5">
+          <span className="w-3 h-2 rounded-xs bg-slate-500/25 dark:bg-slate-400/30" aria-hidden="true" />
+          {`Night, ${cfg.night.startHour}:00 to ${cfg.night.endHour}:00`}
+        </span>
         {axis === 'day' && <span>Days since birth</span>}
         {byWeekday && <span>{weekday.weeks === 1 ? 'The last 7 days' : `Last ${weekday.weeks} weeks side by side, newest on the right`}</span>}
         {kinds.includes('milk') && <span>Milk dot size = volume</span>}
