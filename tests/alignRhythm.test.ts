@@ -48,7 +48,16 @@ describe('Align chart layout', () => {
       rows
     );
     expect(Object.fromEntries(numbers)).toEqual({ 'd|milk:10': 1, 'd|milk:11': 1, 'd|milk:12': 2, 'd|diaper:20': 1, 'd|diaper:21': 2 });
-    const { sequenceColours, laterColour } = APP_CONFIG.charts.alignRhythm;
-    expect([sequenceColour(1), sequenceColour(8), sequenceColour(9)]).toEqual([sequenceColours[0], sequenceColours[7], laterColour]);
+  });
+
+  it('shades each kind from light to dark and stops at the last step', () => {
+    const light = (hex: string) => [1, 3, 5].reduce((sum, at) => sum + parseInt(hex.slice(at, at + 2), 16), 0);
+    for (const [kind, steps] of Object.entries(APP_CONFIG.charts.alignRhythm.sequenceSteps)) {
+      const shades = Array.from({ length: steps }, (_, i) => sequenceColour(kind as keyof typeof APP_CONFIG.charts.alignRhythm.sequenceSteps, i + 1));
+      expect(shades.every((c) => /^#[0-9a-f]{6}$/.test(c))).toBe(true);
+      expect(shades.slice(1).every((c, i) => light(c) < light(shades[i]))).toBe(true);
+    }
+    expect(sequenceColour('milk', 20)).toBe(sequenceColour('milk', 8));
+    expect(sequenceColour('milk', 1)).not.toBe(sequenceColour('sleep', 1));
   });
 });
