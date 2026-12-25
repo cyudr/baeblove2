@@ -100,6 +100,53 @@ export function sequenceNumbers(items: Array<{ key: string; lane: string; x1: nu
   return out;
 }
 
+/**
+ * Bands joining the marks with the same number from day to day (feed 1 to feed 1, feed 2 to feed 2).
+ * `days` run from left to right. A band covers each day's marks of that number from the first to the
+ * last, is never thinner than `minHeight`, and stops at a day without that number.
+ */
+export function sequenceBands(
+  days: Array<Array<{ n: number; cx: number; y1: number; y2: number }>>,
+  minHeight: number
+): Array<{ key: string; n: number; path: string }> {
+  type Stop = { x: number; top: number; bottom: number };
+  const open = new Map<number, { from: number; stops: Stop[] }>();
+  const out: Array<{ key: string; n: number; path: string }> = [];
+  const edge = (stops: Stop[], at: 'top' | 'bottom') =>
+    stops
+      .slice(1)
+      .map((s, i) => {
+        const mid = (stops[i].x + s.x) / 2;
+        return `C${mid} ${stops[i][at]} ${mid} ${s[at]} ${s.x} ${s[at]}`;
+      })
+      .join('');
+  const close = (n: number) => {
+    const band = open.get(n);
+    open.delete(n);
+    if (!band || band.stops.length < 2) return;
+    const back = [...band.stops].reverse();
+    const start = band.stops[0];
+    out.push({ key: `${n}:${band.from}`, n, path: `M${start.x} ${start.top}${edge(band.stops, 'top')}L${back[0].x} ${back[0].bottom}${edge(back, 'bottom')}Z` });
+  };
+  days.forEach((marks, i) => {
+    const today = new Map<number, Stop>();
+    for (const m of marks) {
+      const s = today.get(m.n);
+      today.set(m.n, { x: m.cx, top: Math.min(m.y1, s?.top ?? m.y1), bottom: Math.max(m.y2, s?.bottom ?? m.y2) });
+    }
+    for (const n of [...open.keys()]) if (!today.has(n)) close(n);
+    for (const [n, s] of today) {
+      const more = Math.max(0, minHeight - (s.bottom - s.top)) / 2;
+      const stop = { x: s.x, top: s.top - more, bottom: s.bottom + more };
+      const band = open.get(n);
+      if (band) band.stops.push(stop);
+      else open.set(n, { from: i, stops: [stop] });
+    }
+  });
+  for (const n of [...open.keys()]) close(n);
+  return out;
+}
+
 /** `hex` mixed with white (share above 0) or black (below 0). */
 const shade = (hex: string, share: number) => {
   const to = share > 0 ? 255 : 0;

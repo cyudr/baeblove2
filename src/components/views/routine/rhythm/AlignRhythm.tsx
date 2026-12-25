@@ -21,7 +21,7 @@ import { ChartTipBody, ChartTipFrame } from '../../../charts/ChartTip';
 import { isEditableTarget, useRhythmEdit } from '../../../charts/RhythmEdit';
 import { KindToggle } from '../../../common/KindToggle';
 import { SUB_TAB_TRACK, subTabButton } from '../../../common/subTabStyles';
-import { type AlignAxis, WEEKDAYS, indexByDay, labelStep, sequenceColour, sequenceNumbers, weekdayDays, weekdayIndex } from './alignRhythmLayout';
+import { type AlignAxis, WEEKDAYS, indexByDay, labelStep, sequenceBands, sequenceColour, sequenceNumbers, weekdayDays, weekdayIndex } from './alignRhythmLayout';
 import { useStripSetup } from './DailyBars';
 import { WET, type DayItem, buildDayData, buildDayItems, diaperFill, diaperShare, toSleepSpanRows } from './dayRhythmData';
 import { RhythmRangeContext, zoomedInView } from './rhythmRange';
@@ -314,6 +314,16 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shownDays, dayRecords, kindKey, byNumber, dayW, y, runningBath, runningActivity, runningBath || runningActivity ? minute : 0]);
 
+  // Feed 1 joins feed 1 of the next day to the right, feed 2 joins feed 2, and so on.
+  const feedBands = useMemo(
+    () =>
+      sequenceBands(
+        [...shownDays].sort((a, b) => a.x - b.x).map(({ date }) => (marksByDay.get(date) ?? []).filter((m) => m.item.lane === 'milk')),
+        cfg.feedBand.minHeight
+      ),
+    [shownDays, marksByDay]
+  );
+
   // --- Details of a mark -----------------------------------------------------------------------
   const rhythmEdit = useRhythmEdit();
   const [hoverKey, setHoverKey] = useState<string | null>(null);
@@ -576,6 +586,9 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
                 WEEKDAYS.slice(1).map((d, i) => (
                   <line key={d} x1={slotW * (i + 1)} y1={TOP} x2={slotW * (i + 1)} y2={TOP + hoursH} strokeWidth="1" className="stroke-stone-200 dark:stroke-stone-800" />
                 ))}
+              {feedBands.map((b) => (
+                <path key={b.key} d={b.path} fill={byNumber ? sequenceColour('milk', b.n) : DATA_KINDS.milk.chart} opacity={cfg.feedBand.opacity} data-feed-band={b.n} />
+              ))}
               {shownDays.map(({ date }) =>
                 drawDay(date, null, () => (
                   <g key={date}>
@@ -703,7 +716,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
         </span>
         {axis === 'day' && <span>Days since birth</span>}
         {byWeekday && <span>{weekday.weeks === 1 ? 'The last 7 days' : `Last ${weekday.weeks} weeks side by side, newest on the right`}</span>}
-        {kinds.includes('milk') && <span>Milk dot size = volume</span>}
+        {kinds.includes('milk') && <span>Milk dot size = volume, band = same feed number each day</span>}
         {kinds.includes('diaper') && <span>Diaper size = load, outline = stool colour</span>}
         {[...marksByDay.values()].some((day) => day.some((m) => m.warning)) && <span>Red ring = pale, red or black stool</span>}
         {todayX !== null && end === today && <span>Red line = now</span>}

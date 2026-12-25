@@ -1314,6 +1314,8 @@ export const APP_CONFIG = {
       sequenceTint: { first: 0.62, last: 0.38 },
       /** Largest dot radius and bar width, and the bar's share of a day's width (owner, Dec 25 2026: keep marks small). */
       marks: { dotMaxRadius: 4.5, barMaxWidth: 16, barShare: 0.45, stoolOutline: 2 },
+      /** Bands joining the same feed number from day to day (owner, Dec 25 2026): thinnest height in px, and how solid. */
+      feedBand: { minHeight: 5, opacity: 0.45 },
       /** Pinch zoom limits: fewest and most days in one width, and how many times taller the hours get. */
       minDaysInView: 2,
       maxDaysInView: 90,
