@@ -354,7 +354,8 @@ days of loving you") to write your own; `{age}` stands for the age. Each child k
 ### Routine
 Daily care.
 - **Log tiles:** Feed, Diaper, Sleep, Medicine. A feed can be Milk, Meal or Both; the form can
-  also log a diaper change and any medicine given with the feed (folded until you open it). The
+  also log a diaper change and any medicine given with the feed (folded until you open it). When
+  editing a feed saved with a diaper, **Remove diaper, keep the feed** takes only the diaper off. The
   **EBM / Formula / Both** tabs in the milk part show one amount or both; a new feed opens on what
   the last milk feed had, and a hidden amount is not saved. Repeat last and Edit last sit
   under the tiles. On Routine, every Sleep button (the tile, the Sleep chip in a log form and
@@ -388,7 +389,8 @@ Weight, length, head size and temperature. Log tiles for Measure, Vaccine and Vi
 check-up). Measure takes the scale reading (raw weight) and the clothes weight (grams by default,
 tap the unit to use kg), and saves the baby's weight as raw minus clothes; all three are kept in
 the database. Length and temperature open from their chips in the same form,
-and a diaper change can be logged with it (it counts in Routine like any other diaper). The growth chart shows WHO 2006 or Singapore percentiles with a smoothed trend and a
+and a diaper change can be logged with it (it counts in Routine like any other diaper). When you
+edit a record, the bin next to its diaper removes only the diaper. The growth chart shows WHO 2006 or Singapore percentiles with a smoothed trend and a
 projection; pinch to zoom, tap to inspect. The Vaccines card follows the Singapore national
 schedule, one foldable row per stage with the next stage open;
 past stages, and stages more than 6 months away, are each folded together in one row, and the card itself opens folded. Add your own vaccines to any stage

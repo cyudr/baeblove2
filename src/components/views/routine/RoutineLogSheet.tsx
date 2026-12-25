@@ -1,6 +1,7 @@
 import React from 'react';
 import { APP_CONFIG } from '../../../appConfig';
 import {
+  DEFAULT_DIAPER_LOAD,
   isStoolWarning,
 } from '../../../utils/careInterpreter';
 import { StoolSelect } from '../../common/StoolSelect';
@@ -24,6 +25,7 @@ import {
   ChevronDown,
   X,
   AlertTriangle,
+  Trash2,
 } from 'lucide-react';
 import { formatDateWords } from '../../../utils/formatDate';
 import { formatMl, parseMl } from '../../../utils/mlAmount';
@@ -489,6 +491,21 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
                 </div>
                 {diaper && !DIAPER_PRESETS.includes(diaper as (typeof DIAPER_PRESETS)[number]) && (
                   <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">Diaper: {diaper}</div>
+                )}
+                {/* A feed saved with a diaper is one record: this takes the diaper off and keeps the feed. */}
+                {editingRoutineId !== null && (diaper || stool) && (ebmMl || formulaMl || feedDurationMin) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDiaper('');
+                      setDiaperLoad(DEFAULT_DIAPER_LOAD);
+                      setStool('');
+                    }}
+                    className="w-full min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-bold text-rose-700 dark:text-rose-300 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Remove diaper, keep the feed
+                  </button>
                 )}
               </div>
             )}

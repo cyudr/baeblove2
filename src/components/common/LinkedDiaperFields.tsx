@@ -1,7 +1,9 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
 import { DATA_KINDS } from '../../lib/dataKinds';
+import { confirmDelete } from '../../lib/deleteConfirm';
 import { DiaperLoadControl } from './DiaperLoadControl';
 import { StoolSelect } from './StoolSelect';
 import {
@@ -13,7 +15,7 @@ import {
   normalizeStoolValue,
   parseDiaperLoadCount,
 } from '../../utils/careInterpreter';
-import { diaperDateFor, diapersByRecord, linkDiapers, linkedKey, type LinkedRef } from '../../lib/diaperLinks';
+import { diaperDateFor, diapersByRecord, isDiaperOnly, linkDiapers, linkedKey, type LinkedRef } from '../../lib/diaperLinks';
 import type { RoutineRecord } from '../../types';
 
 /**
@@ -81,6 +83,30 @@ export function useSaveLinkedDiaper() {
   };
 }
 
+/**
+ * Removes a diaper listed in a form, after the shared confirmation; the sleep, bath, activity or
+ * measure itself is not touched. A row that also holds a feed keeps the feed and loses only its
+ * diaper. Returns an error text, or null.
+ */
+function useRemoveLinkedDiaper() {
+  const { removeRoutineRecord, editRoutineRecord } = useApp();
+  return async (r: RoutineRecord, noun: string): Promise<string | null> => {
+    const withFeed = !isDiaperOnly(r);
+    const kept = withFeed ? `The ${noun} and the feed saved with it stay.` : `The ${noun} stays.`;
+    if (!(await confirmDelete(`diaper ${hhmm(r.time)}`.trim(), kept))) return null;
+    const res = withFeed
+      ? await editRoutineRecord(r.id, {
+          diaper: null,
+          'diaper load': null,
+          stool: null,
+          linked_table: null,
+          linked_id: null,
+        })
+      : await removeRoutineRecord(r.id);
+    return res.error ?? null;
+  };
+}
+
 interface LinkedDiaperFieldsProps {
   draft: LinkedDiaperDraft;
   onChange: (next: LinkedDiaperDraft) => void;
@@ -97,6 +123,8 @@ const labelClass = 'min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:t
 export const LinkedDiaperFields: React.FC<LinkedDiaperFieldsProps> = ({ draft, onChange, defaultTime, editing, noun }) => {
   const { byRecord } = useLinkedDiapers();
   const existing = editing ? byRecord.get(linkedKey(editing)) ?? [] : [];
+  const removeDiaper = useRemoveLinkedDiaper();
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const open = hasDiaper(draft);
   const style = DATA_KINDS.diaper;
 
@@ -108,14 +136,31 @@ export const LinkedDiaperFields: React.FC<LinkedDiaperFieldsProps> = ({ draft, o
           {existing.map((r) => (
             <li
               key={r.id}
-              className={`flex items-center justify-between gap-2 px-3 min-h-9 rounded-xl text-xs font-semibold ${style.soft} ${style.text}`}
+              className={`flex items-center justify-between gap-2 pl-3 min-h-11 rounded-xl text-xs font-semibold ${style.soft} ${style.text}`}
             >
               <span className="min-w-0 break-words">{diaperLine(r)}</span>
-              <span className="font-mono tabular-nums">{hhmm(r.time)}</span>
+              <span className="flex items-center shrink-0">
+                <span className="font-mono tabular-nums">{hhmm(r.time)}</span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const problem = await removeDiaper(r, noun);
+                    setRemoveError(problem ? `Could not remove this diaper: ${problem}` : null);
+                  }}
+                  className="min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer"
+                  aria-label={`Remove diaper ${hhmm(r.time)}`.trim()}
+                  title="Remove this diaper"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </span>
             </li>
           ))}
-          <li className="text-[0.6875rem] text-stone-500 dark:text-stone-400">Edit or delete these in Routine, under Records.</li>
+          <li className="text-[0.6875rem] text-stone-500 dark:text-stone-400">To change one, edit it in Routine, under Records.</li>
         </ul>
+      )}
+      {removeError && (
+        <p role="alert" className="text-[0.6875rem] font-semibold text-rose-700 dark:text-rose-300">{removeError}</p>
       )}
       <div className="grid grid-cols-3 gap-1.5">
         {APP_CONFIG.diaper.presets.map((preset) => (
