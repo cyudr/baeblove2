@@ -47,9 +47,10 @@ export { ChartControls, useChartControlState, type SharedChartControls } from '.
 export type { PlannedFeedPick } from './routine/MilkDayPanel';
 
 /** Feed holds milk and meals, with a Milk / Meals / Both switch while the baby has both. */
-type TrendTab = 'day' | 'feed' | 'diapers' | 'sleep' | 'medicine' | 'gaps';
+type TrendTab = 'day' | 'align' | 'feed' | 'diapers' | 'sleep' | 'medicine' | 'gaps';
 const TREND_TABS: Array<{ value: TrendTab; label: string }> = [
   { value: 'day', label: 'Day' },
+  { value: 'align', label: 'Align' },
   { value: 'feed', label: 'Feed' },
   { value: 'diapers', label: 'Diapers' },
   { value: 'sleep', label: 'Sleep' },
@@ -76,6 +77,8 @@ interface RoutineSummaryAndChartsGridProps {
    * and the sleep, meals and medicine charts. A tab is shown only when its slot is given.
    */
   daySlot?: React.ReactNode;
+  /** Time of day against days (Align). */
+  alignSlot?: React.ReactNode;
   sleepSlot?: React.ReactNode;
   mealsSlot?: React.ReactNode;
   medicineSlot?: React.ReactNode;
@@ -102,6 +105,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   nextFeedRecommendation,
   milkSuggestionSlot,
   daySlot,
+  alignSlot,
   sleepSlot,
   mealsSlot,
   medicineSlot,
@@ -314,7 +318,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   const targetFeedCadenceHours =
     Number.isFinite(feedsPerDay) && feedsPerDay > 0 ? 24 / feedsPerDay : null;
   const [chosenTrendTab, setTrendTab] = useState<TrendTab | null>(null);
-  const trendSlots: Partial<Record<TrendTab, React.ReactNode>> = { day: daySlot, sleep: sleepSlot, medicine: medicineSlot };
+  const trendSlots: Partial<Record<TrendTab, React.ReactNode>> = { day: daySlot, align: alignSlot, sleep: sleepSlot, medicine: medicineSlot };
   const trendTabs = TREND_TABS.filter((t) => !(t.value in trendSlots) || Boolean(trendSlots[t.value]));
   // Opens on the day timeline when the Routine tab provides it.
   // Keep the chosen tab fully in view when the one-row tab strip scrolls sideways on a narrow phone.

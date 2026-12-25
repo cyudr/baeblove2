@@ -1,0 +1,285 @@
+import type React from 'react';
+import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../../types';
+import type { RunningActivity, TimedActivityKind } from '../../../../lib/activityTimerStore';
+import type { RunningSleep } from '../../../../lib/sleepTimerStore';
+import { activityKindOf, activitySpan, activityTitle } from '../../../../utils/activitySummary';
+import { DATA_KINDS } from '../../../../lib/dataKinds';
+import { formatSleepMinutes, getSleepSpans } from '../../../../utils/sleepSummary';
+import {
+  formatDiaperLoadText,
+  formatStoolWord,
+  getRoutineRecordDate,
+  isStoolWarning,
+  normalizeFeedingMethod,
+  parseDiaperLoadCount,
+  parseStoolValue,
+} from '../../../../utils/careInterpreter';
+import { APP_CONFIG } from '../../../../appConfig';
+import { formatChartDay } from '../../../../utils/formatDate';
+import type { ChartTipBody } from '../../../charts/ChartTip';
+import type { RhythmEditTarget } from '../../../charts/RhythmEdit';
+import { roundMl } from '../../../../utils/mlAmount';
+import { DAY_MIN, DAY_MS, type LaneKind, clockMin, isDiaper, isFeed, isMedicineDose, pad, shiftYmd, ymd } from './rhythmShared';
+
+/**
+ * What was logged on one day and what its chart tips say, shared by the Rhythms Day timeline
+ * (DayRhythm.tsx) and Align chart (AlignRhythm.tsx).
+ */
+
+type TipRow = React.ComponentProps<typeof ChartTipBody>['rows'][number];
+/** Something on the timeline that can be tapped, with where it sits (px in its day) and what its tooltip says. */
+export type DayItem = { key: string; lane: LaneKind; x1: number; x2: number; title: string; rows: TipRow[]; target?: RhythmEditTarget };
+export type SleepSpanRow = { id: string; start: number; end: number; running: boolean; night: boolean; by?: string; record?: SleepRecord };
+
+export interface DayInputs {
+  routine: RoutineRecord[];
+  meals: MealRecord[];
+  medicine: HealthRecord[];
+  sleepSpans: SleepSpanRow[];
+  activities: ActivityRecord[];
+  runningBath: RunningActivity | null;
+  runningActivity: RunningActivity | null;
+}
+
+/** Everything logged on one day, in minutes from that day's midnight. */
+export function buildDayData(date: string, inp: DayInputs) {
+  const dayStart = new Date(`${date}T00:00`).getTime();
+  const dayEnd = dayStart + DAY_MS;
+  const dayRoutine = inp.routine.filter((r) => getRoutineRecordDate(r) === date);
+  const feeds = dayRoutine
+    .filter(isFeed)
+    .map((r) => ({
+      id: r.id,
+      min: clockMin(r.time),
+      ml: roundMl((r.emb_mL ?? 0) + (r.formula_mL ?? 0)),
+      ebm: r.emb_mL ?? 0,
+      formula: r.formula_mL ?? 0,
+      durationMin: r.feed_duration_min ?? 0,
+      // Only a latch feed is a breastfeed; a duration alone is how long the feed took.
+      latch: normalizeFeedingMethod(r.feeding_method) === 'latch',
+      time: (r.time ?? '').slice(0, 5),
+      by: r.name ?? '',
+      remark: r.remark ?? '',
+      row: r,
+    }))
+    .filter((f): f is typeof f & { min: number } => f.min !== null);
+  const diapers = dayRoutine
+    .filter(isDiaper)
+    .map((r) => ({
+      id: r.id,
+      min: clockMin(r.time),
+      dirty: Boolean(r.stool) || /dirty|poo|stool|both|mixed/i.test(r.diaper ?? ''),
+      time: (r.time ?? '').slice(0, 5),
+      what: r.diaper || 'Stool',
+      stool: formatStoolWord(r.stool),
+      stoolCode: parseStoolValue(r.stool).type,
+      stoolColour: APP_CONFIG.diaper.stoolChartColours[parseStoolValue(r.stool).type] ?? null,
+      stoolWarning: isStoolWarning(r.stool),
+      load: parseDiaperLoadCount(r['diaper load'], 1),
+      by: r.name ?? '',
+      remark: r.remark ?? '',
+      row: r,
+    }))
+    .filter((d): d is typeof d & { min: number } => d.min !== null);
+  const dayMeals = inp.meals
+    .filter((m) => m.date === date)
+    .map((m) => ({
+      id: m.id,
+      min: clockMin(m.time),
+      food: m.food ?? '',
+      amount: m.amount ?? '',
+      firstTime: Boolean(m.first_time),
+      reaction: m.reaction ?? '',
+      time: (m.time ?? '').slice(0, 5),
+      by: m.name ?? '',
+      row: m,
+    }))
+    .filter((m): m is typeof m & { min: number } => m.min !== null);
+  const doses = inp.medicine
+    .filter((h) => isMedicineDose(h) && h.date === date)
+    .map((h) => ({
+      id: h.id,
+      min: clockMin(h.time),
+      time: (h.time ?? '').slice(0, 5),
+      name: (h.medicine ?? '').trim(),
+      dose: h.dose !== null && h.dose !== undefined ? `${h.dose} ${h.dose_unit ?? ''}`.trim() : '',
+      by: h.name ?? '',
+      row: h,
+    }))
+    .filter((d): d is typeof d & { min: number } => d.min !== null);
+  const now = Date.now();
+  const sleeps = inp.sleepSpans
+    .map((s) => ({ ...s, from: Math.max(s.start, dayStart), to: Math.min(s.end, dayEnd) }))
+    .filter((s) => s.to > s.from)
+    .map((s) => ({ ...s, fromMin: (s.from - dayStart) / 60_000, toMin: (s.to - dayStart) / 60_000 }));
+  const sleepMin = sleeps.reduce((a, s) => a + (s.toMin - s.fromMin), 0);
+  const totalMl = feeds.reduce((a, f) => roundMl(a + f.ml), 0);
+  const barsFor = (kind: TimedActivityKind, running: RunningActivity | null) => {
+    const list = inp.activities
+      .filter((r) => activityKindOf(r) === kind)
+      .map((r) => ({ r, span: activitySpan(r) }))
+      .filter((x): x is { r: ActivityRecord; span: { start: number; end: number } } => x.span !== null)
+      .map(({ r, span }) => ({ id: String(r.id), start: span.start, end: span.end, running: false, what: activityTitle(r), by: r.name ?? '', record: r as ActivityRecord | undefined }));
+    if (running) {
+      list.push({ id: 'running', start: running.startMs, end: now, running: true, what: running.activity || DATA_KINDS[kind].label, by: '', record: undefined });
+    }
+    return list
+      .map((s) => ({ ...s, from: Math.max(s.start, dayStart), to: Math.min(s.end, dayEnd) }))
+      .filter((s) => s.to > s.from)
+      .map((s) => ({ ...s, fromMin: (s.from - dayStart) / 60_000, toMin: (s.to - dayStart) / 60_000 }));
+  };
+  const baths = barsFor('bath', inp.runningBath);
+  const acts = barsFor('activity', inp.runningActivity);
+  const activityMin = acts.reduce((a, s) => a + (s.toMin - s.fromMin), 0);
+  return { feeds, diapers, dayMeals, doses, sleeps, sleepMin, totalMl, baths, acts, activityMin };
+}
+export type DayData = ReturnType<typeof buildDayData>;
+
+// Diaper dot: size follows the load (x1 = smallest dot, full size at chartFullSizeLoad); a dirty
+// diaper is filled with its stool colour when one was logged.
+export const diaperShare = (load: number) =>
+  Math.min(1, Math.max(0, (load - 1) / Math.max(1, APP_CONFIG.diaper.chartFullSizeLoad - 1)));
+// Any logged stool colour wins; a wet diaper is dodger blue; stool with no colour logged is grey.
+export const diaperFill = (d: { dirty: boolean; stoolColour: string | null }) =>
+  d.stoolColour ?? (d.dirty ? APP_CONFIG.diaper.stoolUnknownChartColour : APP_CONFIG.diaper.wetChartColour);
+export const WET = APP_CONFIG.diaper.wetChartColour;
+
+export function dayTotals(data: DayData): Record<LaneKind, string> {
+  return {
+    milk: data.feeds.length ? `${data.totalMl} mL (${data.feeds.length})` : '0',
+    meal: String(data.dayMeals.length),
+    diaper: String(data.diapers.length),
+    sleep: data.sleepMin > 0 ? formatSleepMinutes(data.sleepMin) : '0',
+    bath: String(data.baths.length),
+    activity: data.activityMin > 0 ? formatSleepMinutes(data.activityMin) : '0',
+    medicine: String(data.doses.length),
+  };
+}
+
+/** Tooltip items of one day; keys start with the day so a sleep across midnight stays apart. */
+export function buildDayItems(date: string, data: DayData, x: (min: number) => number): DayItem[] {
+  const clockAt = (ms: number) => {
+    const d = new Date(ms);
+    const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const day = ymd(d);
+    return day === date ? hm : `${hm} (${day === shiftYmd(date, -1) ? 'day before' : day === shiftYmd(date, 1) ? 'next day' : formatChartDay(day)})`;
+  };
+  const extra = (by: string, remark: string): TipRow[] => [
+    ...(by ? [{ label: `Logged by ${by}` }] : []),
+    ...(remark ? [{ label: remark }] : []),
+  ];
+  const k = (s: string) => `${date}|${s}`;
+  const items: DayItem[] = [];
+  for (const f of data.feeds) {
+    const rows: TipRow[] = [];
+    if (f.ebm > 0) rows.push({ label: 'Breast milk', value: `${f.ebm} mL`, colour: DATA_KINDS.milk.chart });
+    if (f.formula > 0) rows.push({ label: 'Formula', value: `${f.formula} mL`, colour: DATA_KINDS.milk.chart, opacity: 0.5 });
+    if (f.durationMin > 0) rows.push({ label: f.latch ? 'Breastfeed' : 'Duration', value: formatSleepMinutes(f.durationMin) });
+    if (rows.length === 0) rows.push({ label: f.latch ? 'Breastfeed' : 'Feed' });
+    // A feed with a duration is drawn from its start to its end, so the tip covers all of it.
+    const endMin = f.durationMin > 0 ? Math.min(DAY_MIN, f.min + f.durationMin) : f.min;
+    items.push({ key: k(`milk:${f.id}`), lane: 'milk', x1: x(f.min), x2: x(endMin), title: `${f.time} · ${DATA_KINDS.milk.label}`, rows: [...rows, ...extra(f.by, f.remark)], target: { kind: 'routine', record: f.row } });
+  }
+  for (const m of data.dayMeals) {
+    items.push({
+      key: k(`meal:${m.id}`),
+      lane: 'meal',
+      x1: x(m.min),
+      x2: x(m.min),
+      title: `${m.time} · ${DATA_KINDS.meal.label}`,
+      rows: [
+        { label: m.food || DATA_KINDS.meal.label, value: m.amount || undefined, colour: DATA_KINDS.meal.chart },
+        ...(m.firstTime ? [{ label: 'First time trying this food' }] : []),
+        ...(m.reaction ? [{ label: `Reaction: ${m.reaction}` }] : []),
+        ...extra(m.by, ''),
+      ],
+      target: { kind: 'meal', record: m.row },
+    });
+  }
+  for (const d of data.diapers) {
+    items.push({
+      key: k(`diaper:${d.id}`),
+      lane: 'diaper',
+      x1: x(d.min),
+      x2: x(d.min),
+      title: `${d.time} · ${DATA_KINDS.diaper.label}`,
+      rows: [
+        { label: d.what, value: d.load > 1 ? formatDiaperLoadText(d.load) : undefined, colour: diaperFill(d) },
+        ...(d.stool && d.stool !== d.what ? [{ label: `Stool: ${d.stool}`, colour: d.stoolColour ?? undefined }] : []),
+        ...(d.stoolWarning ? [{ label: APP_CONFIG.diaper.stoolWarningText }] : []),
+        ...extra(d.by, d.remark),
+      ],
+      target: { kind: 'routine', record: d.row },
+    });
+  }
+  for (const d of data.doses) {
+    items.push({
+      key: k(`medicine:${d.id}`),
+      lane: 'medicine',
+      x1: x(d.min),
+      x2: x(d.min),
+      title: `${d.time} · ${DATA_KINDS.medicine.label}`,
+      rows: [{ label: d.name || DATA_KINDS.medicine.label, value: d.dose || undefined, colour: DATA_KINDS.medicine.chart }, ...extra(d.by, '')],
+      target: { kind: 'medicine', record: d.row },
+    });
+  }
+  for (const s of data.sleeps) {
+    const whole = (s.end - s.start) / 60_000;
+    const onDay = s.toMin - s.fromMin;
+    items.push({
+      key: k(`sleep:${s.id}`),
+      lane: 'sleep',
+      x1: x(s.fromMin),
+      x2: x(s.toMin),
+      title: `${clockAt(s.start)} to ${s.running ? 'now' : clockAt(s.end)}`,
+      rows: [
+        {
+          label: s.night ? 'Night sleep' : 'Nap',
+          value: `${formatSleepMinutes(whole)}${s.running ? ' so far' : ''}`,
+          colour: DATA_KINDS.sleep.chart,
+          opacity: s.running ? 0.55 : 1,
+        },
+        ...(Math.round(onDay) < Math.round(whole) ? [{ label: 'On this day', value: formatSleepMinutes(onDay) }] : []),
+        ...extra(s.by ?? '', ''),
+      ],
+      target: s.record ? { kind: 'sleep', record: s.record } : undefined,
+    });
+  }
+  for (const kind of ['bath', 'activity'] as const) {
+    for (const s of kind === 'bath' ? data.baths : data.acts) {
+      items.push({
+        key: k(`${kind}:${s.id}`),
+        lane: kind,
+        x1: x(s.fromMin),
+        x2: x(s.toMin),
+        title: `${clockAt(s.start)} to ${s.running ? 'now' : clockAt(s.end)}`,
+        rows: [
+          {
+            label: s.what || DATA_KINDS[kind].label,
+            value: `${formatSleepMinutes((s.end - s.start) / 60_000)}${s.running ? ' so far' : ''}`,
+            colour: DATA_KINDS[kind].chart,
+            opacity: s.running ? 0.55 : 1,
+          },
+          ...extra(s.by, ''),
+        ],
+        target: s.record ? { kind: 'activity', record: s.record } : undefined,
+      });
+    }
+  }
+  return items;
+}
+
+/** Sleeps as spans of time, with the running timer's sleep up to now. */
+export function toSleepSpanRows(sleep: SleepRecord[], runningSleep: RunningSleep | null): SleepSpanRow[] {
+  const spans: SleepSpanRow[] = getSleepSpans(sleep).map((s) => ({
+    id: String(s.record.id),
+    start: s.span.start,
+    end: s.span.end,
+    running: false,
+    night: s.record.sleep_type === 'night',
+    by: s.record.name ?? '',
+    record: s.record,
+  }));
+  if (runningSleep) spans.push({ id: 'running', start: runningSleep.startMs, end: Date.now(), running: true, night: runningSleep.type === 'night' });
+  return spans;
+}
