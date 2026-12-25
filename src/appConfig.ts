@@ -1305,6 +1305,13 @@ export const APP_CONFIG = {
       baseHeightPx: 288,
       /** Shaded and labelled as night, 9 PM to 7 AM (owner, Dec 25 2026). */
       night: { startHour: 21, endHour: 7 },
+      /**
+       * Colour of the 1st, 2nd, 3rd ... of a kind on a day (owner, Dec 25 2026). Neighbours were
+       * checked to stay apart on light and dark cards, also with colour blindness; keep the order.
+       * Later ones share `laterColour`.
+       */
+      sequenceColours: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'],
+      laterColour: '#78716c',
       /** Pinch zoom limits: fewest and most days in one width, and how many times taller the hours get. */
       minDaysInView: 2,
       maxDaysInView: 90,

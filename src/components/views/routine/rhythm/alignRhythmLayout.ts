@@ -1,8 +1,9 @@
 import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord } from '../../../../types';
+import { APP_CONFIG } from '../../../../appConfig';
 import { activitySpan } from '../../../../utils/activitySummary';
-import { getRoutineRecordDate } from '../../../../utils/careInterpreter';
+import { clusterFeedSessions, getRoutineRecordDate } from '../../../../utils/careInterpreter';
 import type { DayInputs, SleepSpanRow } from './dayRhythmData';
-import { shiftYmd, ymd } from './rhythmShared';
+import { isFeed, shiftYmd, ymd } from './rhythmShared';
 
 /** Layout of the Rhythms Align chart (AlignRhythm.tsx), with no screen parts. */
 
@@ -75,3 +76,29 @@ export function indexByDay(
     activities: byActivity.get(date) ?? EMPTY,
   });
 }
+
+/**
+ * Which one of its day each mark is (1 = first), by item key. Every kind is counted by itself from
+ * midnight, in order of time. Milk logs within the merge gap are one feed, as everywhere in the
+ * app, so a top-up keeps its feed's number.
+ */
+export function sequenceNumbers(items: Array<{ key: string; lane: string; x1: number }>, dayRoutine: RoutineRecord[]): Map<string, number> {
+  const feedOf = new Map<string, number>();
+  const sessions = clusterFeedSessions(dayRoutine.filter(isFeed));
+  [...sessions]
+    .sort((a, b) => (a.startMs ?? 0) - (b.startMs ?? 0))
+    .forEach((s, i) => s.recordIds.forEach((id) => feedOf.set(String(id), i + 1)));
+  const seen = new Map<string, number>();
+  const out = new Map<string, number>();
+  for (const item of [...items].sort((a, b) => a.x1 - b.x1)) {
+    const feed = item.lane === 'milk' ? feedOf.get(item.key.slice(item.key.indexOf(':') + 1)) : undefined;
+    const n = feed ?? (seen.get(item.lane) ?? 0) + 1;
+    seen.set(item.lane, n);
+    out.set(item.key, n);
+  }
+  return out;
+}
+
+/** Colour of the nth of the day; past the last one they share a grey. */
+export const sequenceColour = (n: number) =>
+  APP_CONFIG.charts.alignRhythm.sequenceColours[n - 1] ?? APP_CONFIG.charts.alignRhythm.laterColour;
