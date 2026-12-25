@@ -1313,7 +1313,7 @@ export const APP_CONFIG = {
       /** Share of white in the 1st and of black in the last shade. */
       sequenceTint: { first: 0.62, last: 0.38 },
       /** Largest dot radius and bar width, and the bar's share of a day's width (owner, Dec 25 2026: keep marks small). */
-      marks: { dotMaxRadius: 4.5, barMaxWidth: 16, barShare: 0.45 },
+      marks: { dotMaxRadius: 4.5, barMaxWidth: 16, barShare: 0.45, stoolOutline: 2 },
       /** Pinch zoom limits: fewest and most days in one width, and how many times taller the hours get. */
       minDaysInView: 2,
       maxDaysInView: 90,

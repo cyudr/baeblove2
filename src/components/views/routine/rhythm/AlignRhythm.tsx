@@ -53,7 +53,7 @@ const AXES: Array<{ value: AlignAxis; label: string }> = [
   { value: 'weekday', label: 'Day of week' },
 ];
 
-/** Marks are coloured by which one of the day they are, or by their kind (stool colour for diapers). */
+/** Marks are coloured by which one of the day they are, or by their kind (diapers are outlined in their stool colour either way). */
 type ColourBy = 'number' | 'kind';
 
 function readChoice(): { kinds: LaneKind[]; axis: AlignAxis; colour: ColourBy } {
@@ -81,6 +81,10 @@ interface Mark {
   y2: number;
   fill: string;
   stroke?: string;
+  /** Stool colour around a diaper with stool: a heavier outline than the plain one. */
+  stool?: string;
+  /** Pale, red or black stool: a red ring outside the stool colour. */
+  warning?: boolean;
   opacity: number;
   /** Which one of its kind that day, counted from midnight. */
   n: number;
@@ -279,12 +283,16 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
         let fill = colour;
         // White lifts dots off the bars under them; else the kind's own colour outlines the lightest shades.
         let stroke = hasBars && maxR >= 3 ? '#ffffff' : byNumber ? DATA_KINDS[item.lane].chart : undefined;
+        let stool: string | undefined;
+        let warning = false;
         if (item.lane === 'diaper') {
           const d = data.diapers.find((row) => String(row.id) === id);
           if (d) {
             r = size(diaperShare(d.load));
-            if (!byNumber) fill = diaperFill(d);
-            stroke = d.stoolWarning ? STOOL_WARNING_RING : byNumber ? stroke : WET;
+            // The dot stays in the diaper colour; its outline is the stool colour (owner, Dec 25 2026).
+            if (!byNumber) fill = WET;
+            if (d.dirty || d.stoolColour) stool = diaperFill(d);
+            warning = d.stoolWarning;
           }
         }
         if (item.lane === 'milk') {
@@ -296,7 +304,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
             continue;
           }
         }
-        marks.push({ item, dot: true, cx: at, halfW: r, y1: item.x1 - r, y2: item.x1 + r, fill, stroke, opacity: 1, n });
+        marks.push({ item, dot: true, cx: at, halfW: r, y1: item.x1 - r, y2: item.x1 + r, fill, stroke, stool, warning, opacity: 1, n });
       }
       // Long bars first, dots on top, big dots under small ones.
       marks.sort((a, b) => Number(a.dot) - Number(b.dot) || b.halfW - a.halfW);
@@ -571,21 +579,38 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
               {shownDays.map(({ date }) =>
                 drawDay(date, null, () => (
                   <g key={date}>
-                    {(marksByDay.get(date) ?? []).map((m) => (
-                      <rect
-                        key={m.item.key}
-                        data-tip-key={m.item.key}
-                        x={m.cx - m.halfW}
-                        y={m.y1}
-                        width={m.halfW * 2}
-                        height={m.y2 - m.y1}
-                        rx={m.dot ? m.halfW : Math.min(3, m.halfW)}
-                        fill={m.fill}
-                        opacity={m.opacity}
-                        stroke={m.stroke}
-                        strokeWidth={m.stroke ? Math.min(1.25, m.halfW * 0.35) : undefined}
-                      />
-                    ))}
+                    {(marksByDay.get(date) ?? []).map((m) => {
+                      const outline = m.stool ? Math.min(cfg.marks.stoolOutline, m.halfW * 0.7) : Math.min(1.25, m.halfW * 0.35);
+                      const ring = outline / 2 + 0.75;
+                      return (
+                        <React.Fragment key={m.item.key}>
+                          {m.warning && (
+                            <rect
+                              x={m.cx - m.halfW - ring}
+                              y={m.y1 - ring}
+                              width={(m.halfW + ring) * 2}
+                              height={m.y2 - m.y1 + ring * 2}
+                              rx={m.halfW + ring}
+                              fill="none"
+                              stroke={STOOL_WARNING_RING}
+                              strokeWidth={Math.min(1.5, m.halfW * 0.4)}
+                            />
+                          )}
+                          <rect
+                            data-tip-key={m.item.key}
+                            x={m.cx - m.halfW}
+                            y={m.y1}
+                            width={m.halfW * 2}
+                            height={m.y2 - m.y1}
+                            rx={m.dot ? m.halfW : Math.min(3, m.halfW)}
+                            fill={m.fill}
+                            opacity={m.opacity}
+                            stroke={m.stool ?? m.stroke}
+                            strokeWidth={m.stool || m.stroke ? outline : undefined}
+                          />
+                        </React.Fragment>
+                      );
+                    })}
                   </g>
                 ))
               )}
@@ -679,7 +704,8 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
         {axis === 'day' && <span>Days since birth</span>}
         {byWeekday && <span>{weekday.weeks === 1 ? 'The last 7 days' : `Last ${weekday.weeks} weeks side by side, newest on the right`}</span>}
         {kinds.includes('milk') && <span>Milk dot size = volume</span>}
-        {kinds.includes('diaper') && <span>{byNumber ? 'Diaper size = load' : 'Diaper dot size = load, colour = stool'}</span>}
+        {kinds.includes('diaper') && <span>Diaper size = load, outline = stool colour</span>}
+        {[...marksByDay.values()].some((day) => day.some((m) => m.warning)) && <span>Red ring = pale, red or black stool</span>}
         {todayX !== null && end === today && <span>Red line = now</span>}
         <span>Pinch sideways for days, up and down for hours</span>
         <span>{rhythmEdit ? 'Tap a mark for details and Edit' : 'Tap a mark for details'}</span>
