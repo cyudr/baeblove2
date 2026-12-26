@@ -5,20 +5,20 @@ import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
 import { releaseFromCommitTitles, versionFromRelease } from './src/utils/versionNumber';
 
-/** Version x.xx.xx from the newest merged pull request ('' when it cannot be told, as in AI Studio). */
+/** Version #.##.###x from the newest merged pull request ('' when it cannot be told, as in AI Studio). */
 function appVersion(): string {
   // A Vercel preview knows its own pull request.
-  let release = Number(process.env.VERCEL_GIT_PULL_REQUEST_ID) || null;
-  if (!release) {
-    let titles = (process.env.VERCEL_GIT_COMMIT_MESSAGE ?? '').split('\n').slice(0, 1);
-    try {
-      const log = execSync('git log --first-parent -50 --format=%s', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-      titles = titles.concat(log.split('\n'));
-    } catch {
-      // No git history here.
-    }
-    release = releaseFromCommitTitles(titles);
+  const preview = Number(process.env.VERCEL_GIT_PULL_REQUEST_ID);
+  if (preview) return versionFromRelease({ number: preview, commitsAfter: 0 });
+  let titles: string[];
+  try {
+    const log = execSync('git log --first-parent -50 --format=%s', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    titles = log.trim().split('\n');
+  } catch {
+    // No git history here: the commit being built is all there is.
+    titles = [(process.env.VERCEL_GIT_COMMIT_MESSAGE ?? '').split('\n')[0]];
   }
+  const release = releaseFromCommitTitles(titles);
   return release ? versionFromRelease(release) : '';
 }
 

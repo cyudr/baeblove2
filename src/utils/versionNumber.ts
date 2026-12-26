@@ -1,21 +1,29 @@
 /**
- * The app's version number, x.xx.xx (owner, Dec 26 2026). Every merged pull request is a release, so
- * its number gives the version and nobody has to raise it by hand: 328 is 1.03.28. Used by
- * vite.config.ts at build time.
+ * The app's version number, #.##.###x (owner, Dec 26 2026), made at build time by vite.config.ts so
+ * nobody has to raise it by hand. Every merged pull request is a release and its number gives the
+ * digits: 329 is 1.00.329a. A commit made straight on main (AI Studio) moves the letter on: b, c ...
  */
-const MAJOR = 1;
-
-export function versionFromRelease(release: number): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const major = MAJOR + Math.floor(release / 10_000);
-  return `${major}.${pad(Math.floor(release / 100) % 100)}.${pad(release % 100)}`;
+export interface Release {
+  /** Number of the newest merged pull request. */
+  number: number;
+  /** Commits made on main after it. */
+  commitsAfter: number;
 }
 
-/** Pull request number of the newest merge in a list of commit titles (newest first), else null. */
-export function releaseFromCommitTitles(titles: string[]): number | null {
-  for (const title of titles) {
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+
+export function versionFromRelease({ number, commitsAfter }: Release): string {
+  const major = 1 + Math.floor(number / 100_000);
+  const minor = String(Math.floor(number / 1000) % 100).padStart(2, '0');
+  const patch = String(number % 1000).padStart(3, '0');
+  return `${major}.${minor}.${patch}${LETTERS[Math.min(commitsAfter, LETTERS.length - 1)]}`;
+}
+
+/** The release that a list of commit titles on main (newest first) stands at, else null. */
+export function releaseFromCommitTitles(titles: string[]): Release | null {
+  for (const [commitsAfter, title] of titles.entries()) {
     const m = /^Merge pull request #(\d+)\b/.exec(title) ?? /\(#(\d+)\)\s*$/.exec(title);
-    if (m) return Number(m[1]);
+    if (m) return { number: Number(m[1]), commitsAfter };
   }
   return null;
 }
