@@ -1,34 +1,34 @@
 /**
- * The app's version number, #.##.###x (owner, Dec 26 2026), made at build time by vite.config.ts so
- * nobody has to raise it by hand. Every merged pull request is a release and its number gives the
- * digits: 329 is 1.00.329a. A commit made straight on main (AI Studio), or
- * an older pull request merged later, moves the letter on: b, c ...
+ * The app's version number, by Semantic Versioning (https://semver.org; owner, Dec 26 2026):
+ * big change . new feature . fix. vite.config.ts makes it at build time from the history of main,
+ * so nobody raises it by hand. Each merged pull request, and each commit made straight on main, is
+ * one release. Its title says which number goes up (https://www.conventionalcommits.org):
+ *   "feat!: ..."  big change, only when the owner decides   1.4.2 -> 2.0.0
+ *   "feat: ..."   something new for the user                1.4.2 -> 1.5.0
+ *   anything else ("fix: ...", "docs: ...", no mark)        1.4.2 -> 1.4.3
  */
-export interface Release {
-  /** Highest number among the merged pull requests. */
-  number: number;
-  /** Commits and merges on main after it. */
-  commitsAfter: number;
+
+/** Where counting starts: the commit on main that is version 1.0.0 (pull request 330). */
+export const FIRST_VERSION_COMMIT = '02f36a71517a1624795c0fe893c0654ac3c090de';
+
+export interface MainCommit {
+  subject: string;
+  body: string;
 }
 
-const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
-
-export function versionFromRelease({ number, commitsAfter }: Release): string {
-  const major = 1 + Math.floor(number / 100_000);
-  const minor = String(Math.floor(number / 1000) % 100).padStart(2, '0');
-  const patch = String(number % 1000).padStart(3, '0');
-  return `${major}.${minor}.${patch}${LETTERS[Math.min(commitsAfter, LETTERS.length - 1)]}`;
+/** The title that describes a commit on main: for a merge, the pull request's title (its body). */
+function releaseTitle({ subject, body }: MainCommit): string {
+  return /^Merge pull request #\d+\b/.test(subject) ? body.split('\n')[0] : subject;
 }
 
-/**
- * The release that a list of commit titles on main (newest first) stands at, else null. The highest
- * number counts, not the newest: an older pull request merged late must not lower the version.
- */
-export function releaseFromCommitTitles(titles: string[]): Release | null {
-  let best: Release | null = null;
-  titles.forEach((title, commitsAfter) => {
-    const m = /^Merge pull request #(\d+)\b/.exec(title) ?? /\(#(\d+)\)\s*$/.exec(title);
-    if (m && (!best || Number(m[1]) > best.number)) best = { number: Number(m[1]), commitsAfter };
-  });
-  return best;
+/** The version after these commits, oldest first, counted from 1.0.0. */
+export function versionFromCommits(commits: MainCommit[]): string {
+  let [major, minor, patch] = [1, 0, 0];
+  for (const commit of commits) {
+    const mark = /^([a-z]+)(?:\([^)]*\))?(!)?:/i.exec(releaseTitle(commit));
+    if (mark?.[2]) [major, minor, patch] = [major + 1, 0, 0];
+    else if (mark?.[1].toLowerCase() === 'feat') [minor, patch] = [minor + 1, 0];
+    else patch += 1;
+  }
+  return `${major}.${minor}.${patch}`;
 }

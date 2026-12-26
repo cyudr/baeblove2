@@ -1,25 +1,43 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
 import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
-import { releaseFromCommitTitles, versionFromRelease } from './src/utils/versionNumber';
+import { FIRST_VERSION_COMMIT, versionFromCommits } from './src/utils/versionNumber';
 
-/** Version #.##.###x from the newest merged pull request ('' when it cannot be told, as in AI Studio). */
+function git(...args: string[]): string {
+  return execFileSync('git', args, {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+    timeout: 30_000,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+  }).trim();
+}
+
+/** Version such as 1.4.2 from the history of main ('' when it cannot be told, as in AI Studio). */
 function appVersion(): string {
-  // A Vercel preview knows its own pull request.
-  const preview = Number(process.env.VERCEL_GIT_PULL_REQUEST_ID);
-  if (preview) return versionFromRelease({ number: preview, commitsAfter: 0 });
-  let titles: string[];
+  const { VERCEL_ENV, VERCEL_GIT_PULL_REQUEST_ID, VERCEL_GIT_REPO_OWNER, VERCEL_GIT_REPO_SLUG } = process.env;
+  // A Vercel preview is not released yet, so it has no version of its own.
+  if (VERCEL_ENV === 'preview') return VERCEL_GIT_PULL_REQUEST_ID ? `preview ${VERCEL_GIT_PULL_REQUEST_ID}` : '';
   try {
-    const log = execSync('git log --first-parent -50 --format=%s', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-    titles = log.trim().split('\n');
+    // Vercel copies only the last few commits. Get the rest of the history (no files), or the count is short.
+    if (git('rev-parse', '--is-shallow-repository') === 'true') {
+      if (!VERCEL_GIT_REPO_OWNER || !VERCEL_GIT_REPO_SLUG) return '';
+      const url = `https://github.com/${VERCEL_GIT_REPO_OWNER}/${VERCEL_GIT_REPO_SLUG}`;
+      git('fetch', '--quiet', '--unshallow', '--filter=blob:none', url, 'main');
+    }
+    const log = git('log', '--first-parent', '--reverse', '--format=%s%x1f%b%x1e', `${FIRST_VERSION_COMMIT}..HEAD`);
+    const commits = log.split('\x1e').filter((entry) => entry.trim());
+    return versionFromCommits(
+      commits.map((entry) => {
+        const [subject, body = ''] = entry.trim().split('\x1f');
+        return { subject, body };
+      })
+    );
   } catch {
-    // No git history here: the commit being built is all there is.
-    titles = [(process.env.VERCEL_GIT_COMMIT_MESSAGE ?? '').split('\n')[0]];
+    // No git or no history: Settings shows the commit instead of a wrong number.
+    return '';
   }
-  const release = releaseFromCommitTitles(titles);
-  return release ? versionFromRelease(release) : '';
 }
 
 export default defineConfig(({ mode }) => {
