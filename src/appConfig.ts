@@ -399,7 +399,12 @@ export const APP_CONFIG = {
    * gaps, quiet hours and the automatic theme all read them through src/lib/dayTimes.ts.
    */
   dayTimes: {
-    defaults: { dayStart: '07:00', nightStart: '21:00', dayBreak: '00:00', weekStart: 1, quietHoursFollowNight: false, timeZone: 'auto' } as DayTimes,
+    defaults: { dayStart: '07:00', nightStart: '21:00', dayBreak: '00:00', weekStart: 1, feedGroupMin: 30, quietHoursFollowNight: false, timeZone: 'auto' } as DayTimes,
+    /**
+     * Choices (minutes) for `feedGroupMin`: feeds logged within this of the one before are counted and
+     * summed as one feed in every chart, average, count and prediction (owner, Dec 26 2026).
+     */
+    feedGroupChoicesMin: [10, 15, 20, 30, 45, 60, 90],
     /** Choices for the first day of the week, 0 = Sunday. */
     weekdays: [
       { id: 1, short: 'Mon', label: 'Monday' },
@@ -635,13 +640,6 @@ export const APP_CONFIG = {
 
     /** Minimum infant age in days before weight-based milk intake targets apply (Day 6+). */
     minMilkTargetAgeDays: 6,
-
-    /**
-     * Global feed-session merging gap (minutes).
-     * Consecutive feed records logged within <= 30 minutes are counted and summed
-     * as a single feeding session across all charts, averages, counts, and predictions.
-     */
-    sessionMergeGapMin: 30,
 
     /** How many ready stash bags (thawed, fridge, room) the Routine feed form offers. */
     stashChoicesInFeedForm: 4,

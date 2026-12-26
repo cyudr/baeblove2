@@ -1,6 +1,6 @@
-import { careDayOf, careDayStartMs, careTimeMs } from '../lib/dayTimes';
+import { careDayOf, careDayStartMs, careTimeMs, feedMergeGapMin } from '../lib/dayTimes';
 import { APP_CONFIG } from '../appConfig';
-import { FEED_SESSION_MERGE_GAP_MIN, formatDurationHm, type NextFeedRecommendation } from './careInterpreter';
+import { formatDurationHm, type NextFeedRecommendation } from './careInterpreter';
 
 /**
  * Planned feeds on the Milk intake bar with the changes made by hand (tap a projected slice).
@@ -48,7 +48,7 @@ export function countLoggedFeeds(dateYmd: string, loggedTimes: string[]): number
   let n = 0;
   let prev: number | null = null;
   for (const v of ms) {
-    if (prev === null || v - prev > FEED_SESSION_MERGE_GAP_MIN * 60_000) n += 1;
+    if (prev === null || v - prev > feedMergeGapMin() * 60_000) n += 1;
     prev = v;
   }
   return n;
@@ -60,7 +60,7 @@ export function countLoggedFeeds(dateYmd: string, loggedTimes: string[]): number
  */
 export function withoutTreatTimes(dateYmd: string, loggedTimes: string[], treatStartMs: number[] | undefined): string[] {
   if (!treatStartMs || treatStartMs.length === 0) return loggedTimes;
-  const spanMs = FEED_SESSION_MERGE_GAP_MIN * 60_000;
+  const spanMs = feedMergeGapMin() * 60_000;
   return loggedTimes.filter((t) => {
     const ms = t ? planTimeMs(dateYmd, t) : null;
     if (ms === null) return true;
@@ -179,7 +179,7 @@ export function computeProjectedFeedPlan(
 /** Suggested feeds that still fit before todayYmd ends (the next daily breakpoint), from the next feed on (null: no suggestion). */
 export function countFeedsLeftToday(rec: NextFeedRecommendation | null, todayYmd: string): number | null {
   if (!rec) return null;
-  const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, rec.subsequentIntervalMin) * 60_000;
+  const stepMs = Math.max(feedMergeGapMin(), rec.subsequentIntervalMin) * 60_000;
   const endMs = careDayStartMs(todayYmd, 1);
   let n = 0;
   for (let ts = rec.recommendedTimestampMs; ts < endMs && n < 48; ts += stepMs) n += 1;
@@ -193,7 +193,7 @@ export function countFeedsLeftToday(rec: NextFeedRecommendation | null, todayYmd
 export function newDayIntervalMin(rec: NextFeedRecommendation, feedCount: number): number {
   const w = Math.min(1, Math.max(0, APP_CONFIG.feeding.milkForecast.newDayCadenceWeight));
   const cadence = (24 * 60) / Math.max(1, Math.round(feedCount));
-  const learned = Math.max(FEED_SESSION_MERGE_GAP_MIN, rec.subsequentIntervalMin);
+  const learned = Math.max(feedMergeGapMin(), rec.subsequentIntervalMin);
   return Math.round((w * cadence + (1 - w) * learned) / 5) * 5;
 }
 
@@ -216,9 +216,9 @@ export function spreadDayFeedsFromNextFeed(args: {
   const n = Math.max(1, Math.round(args.feedCount));
   const endMs = careDayStartMs(args.dateYmd, 1);
   const fitMs = Math.floor((endMs - args.recMs) / n / 60_000) * 60_000;
-  const intervalMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, args.intervalMin) * 60_000;
+  const intervalMs = Math.max(feedMergeGapMin(), args.intervalMin) * 60_000;
   // A fresh day fits all its feeds before the day ends (after the first feed, planTodayFeeds keeps the gap instead).
-  const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN * 60_000, Math.min(intervalMs, fitMs));
+  const stepMs = Math.max(feedMergeGapMin() * 60_000, Math.min(intervalMs, fitMs));
   const roundTo = args.roundTo && args.roundTo > 0 ? args.roundTo : 1;
   let rest = n > 1 ? Math.max(0, args.totalMl - args.recMl) / (n - 1) : 0;
   if (args.maxPerFeedMl && args.maxPerFeedMl > 0) rest = Math.min(rest, args.maxPerFeedMl);
@@ -269,7 +269,7 @@ export function addExtraDayFeeds(args: {
   while (canAdd() && isShort(times.length)) {
     const n = times.length;
     const fitMs = Math.floor((lastOkMs - times[0]) / n / 60_000) * 60_000;
-    if (fitMs < minGapRatio * gapMs || fitMs < FEED_SESSION_MERGE_GAP_MIN * 60_000) break;
+    if (fitMs < minGapRatio * gapMs || fitMs < feedMergeGapMin() * 60_000) break;
     const stepMs = Math.min(gapMs, fitMs);
     const firstMs = times[0];
     times = Array.from({ length: n + 1 }, (_, i) => firstMs + i * stepMs);
@@ -371,7 +371,7 @@ export function planDayBySequence(args: {
     if (e.ml > 0) drafts.push({ atMs: e.atMs, ml: e.ml, edited: true, isFirst: false, num, added: true });
   // Older changes without a feed number: suggested feeds near them give way.
   const windowMs = replaceWithinMin * 60_000;
-  const mergeMs = FEED_SESSION_MERGE_GAP_MIN * 60_000;
+  const mergeMs = feedMergeGapMin() * 60_000;
   const kept = drafts.filter(
     (dr) =>
       dr.edited ||
@@ -474,14 +474,14 @@ function planTodayFeedsUnnumbered(args: {
     const ms = t ? planTimeMs(args.todayYmd, t) : null;
     if (ms !== null && (lastLoggedMs === null || ms > lastLoggedMs)) lastLoggedMs = ms;
   }
-  const earliestPlanMs = lastLoggedMs !== null ? lastLoggedMs + FEED_SESSION_MERGE_GAP_MIN * 60_000 : null;
+  const earliestPlanMs = lastLoggedMs !== null ? lastLoggedMs + feedMergeGapMin() * 60_000 : null;
   const feedTimes = withoutTreatTimes(args.todayYmd, args.loggedTimes, args.rec?.treatStartMs);
   const loggedMs = feedTimes
     .map((t) => (t ? planTimeMs(args.todayYmd, t) : null))
     .filter((ms): ms is number => ms !== null);
   const lastFeedMs = loggedMs.length > 0 ? Math.max(...loggedMs) : null;
   const useUpMs = APP_CONFIG.feeding.milkPlanEdits.replaceWithinMin * 60_000;
-  const savedSlackMs = FEED_SESSION_MERGE_GAP_MIN * 60_000;
+  const savedSlackMs = feedMergeGapMin() * 60_000;
   const loggedCount = countLoggedFeeds(args.todayYmd, feedTimes);
   const activeEdits = args.edits.filter((e) => {
     const ms = planTimeMs(args.todayYmd, e.time);
@@ -508,7 +508,7 @@ function planTodayFeedsUnnumbered(args: {
   const recMl = rec.recommendedMl !== null && rec.recommendedMl > 0 ? rec.recommendedMl : args.recommendedFeedMl;
   const goalMl = args.targetMl !== null && args.targetMl > 0 ? Math.max(0, args.targetMl - Math.max(0, args.totalMl)) : 0;
   const maxOverMl = (args.targetMl ?? 0) * APP_CONFIG.feeding.milkPlanEdits.maxOverTargetPct;
-  const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, rec.subsequentIntervalMin) * 60_000;
+  const stepMs = Math.max(feedMergeGapMin(), rec.subsequentIntervalMin) * 60_000;
   const recToday = careDayOf(rec.recommendedTimestampMs) === args.todayYmd;
   const perDay = args.feedsPerDay && args.feedsPerDay > 0 ? Math.round(args.feedsPerDay) : 0;
   // No feed logged yet today: the day starts from "feeds per day" in the milk formula settings
@@ -573,7 +573,7 @@ function planTodayFeedsUnnumbered(args: {
           let fitMs = Math.floor((lastOkMs - startMs) / (others + 1) / 60_000) * 60_000;
           // A single last feed may come closer to the day's end, at the smallest gap.
           if (others === 0 && fitMs < minGapMs && startMs + minGapMs < endMs) fitMs = Math.ceil(minGapMs / 60_000) * 60_000;
-          if (fitMs < minGapMs || fitMs < FEED_SESSION_MERGE_GAP_MIN * 60_000) break;
+          if (fitMs < minGapMs || fitMs < feedMergeGapMin() * 60_000) break;
           others += 1;
           gapMs = Math.min(stepMs, fitMs);
         }
@@ -605,7 +605,7 @@ function planTodayFeedsUnnumbered(args: {
     evenStepMl: APP_CONFIG.feeding.milkPlanEdits.shareStepMl,
     fixedCount: fromSetting,
     extraFeeds,
-    stepMs: FEED_SESSION_MERGE_GAP_MIN * 60_000,
+    stepMs: feedMergeGapMin() * 60_000,
     edits: activeEdits,
     maxPerFeedMl: args.perFeedMaxMl,
   });
@@ -750,7 +750,7 @@ export function planNextDayFeeds(
     minFeedMl: opts.extra?.minFeedMl,
     fixedCount: true,
     extraFeeds,
-    stepMs: FEED_SESSION_MERGE_GAP_MIN * 60_000,
+    stepMs: feedMergeGapMin() * 60_000,
     edits,
     maxPerFeedMl: opts.maxPerFeedMl,
     // With extra feeds the last one takes the remainder, so the day adds up to the target.
@@ -806,7 +806,7 @@ export function withAddedFeed(
 
 /** The planned feed that would count as the same feed as one at this time (within the merge gap), if any. */
 export function plannedFeedNear(atMs: number, slots: NumberedSlot[], exceptNumber?: number): NumberedSlot | null {
-  const mergeMs = FEED_SESSION_MERGE_GAP_MIN * 60_000;
+  const mergeMs = feedMergeGapMin() * 60_000;
   return (
     slots.find((s) => (exceptNumber === undefined || s.feedNumber !== exceptNumber) && Math.abs(s.atMs - atMs) <= mergeMs) ??
     null

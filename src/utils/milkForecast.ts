@@ -1,4 +1,4 @@
-import { careDayOf, toClockMinute, toDayMinute } from '../lib/dayTimes';
+import { careDayOf, feedMergeGapMin, toClockMinute, toDayMinute } from '../lib/dayTimes';
 import { APP_CONFIG } from '../appConfig';
 import { blendFeedAmount, findTreatFeedStarts, type DailyRoutineBucket } from './careInterpreter';
 
@@ -59,7 +59,7 @@ function clockToDayMinutes(time: string): number | null {
 
 /** Start minute of each bottle feed of the day, top-ups within the merge gap counted once. */
 function feedStartMinutes(bucket: DailyRoutineBucket, usualFeedMl: number | null, feedsPerDay: number): number[] {
-  const gap = APP_CONFIG.feeding.sessionMergeGapMin;
+  const gap = feedMergeGapMin();
   const feeds = bucket.feedEntries
     .map((e) => ({ min: clockToDayMinutes(e.time), ml: e.totalMl }))
     .filter((v): v is { min: number; ml: number } => v.min !== null)

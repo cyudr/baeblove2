@@ -1,6 +1,6 @@
 import React from 'react';
 import { APP_CONFIG } from '../../../appConfig';
-import { getActiveDayTimes, nightRangeText, timeInWords } from '../../../lib/dayTimes';
+import { feedMergeGapMin, getActiveDayTimes, nightRangeText, timeInWords } from '../../../lib/dayTimes';
 import { explainFeedAmount, type NextFeedRecommendation, type RoutineInterpretation } from '../../../utils/careInterpreter';
 
 /**
@@ -317,7 +317,7 @@ export const FeedFormulaExplainer: React.FC<{
           All moves together stay between {pred.minAdjustmentMin} and +{pred.maxAdjustmentMin} minutes. At night
           ({nightRangeText()}, set in Settings) a feed is never brought
           forward to catch up (a stool counts half). In the first {pred.newbornDays} days no gap is longer than{' '}
-          {pred.newbornMaxGapMin / 60} hours. Logs within 30 minutes of each other count as one feed.
+          {pred.newbornMaxGapMin / 60} hours. Logs within {feedMergeGapMin()} minutes of the one before count as one feed.
         </p>
         <Eq
           lines={[
@@ -447,7 +447,7 @@ export const FeedFormulaExplainer: React.FC<{
             wherever you move it, and the planned feeds after it move by as much.
           </li>
           <li>
-            Once that feed is logged (logs within {f.sessionMergeGapMin} minutes count as one feed), what you
+            Once that feed is logged (logs within {feedMergeGapMin()} minutes count as one feed), what you
             logged counts and the change is used up. The plan then carries on from your logged feeds.
           </li>
           <li>Skipping a feed takes it out; the feeds after it keep their times.</li>

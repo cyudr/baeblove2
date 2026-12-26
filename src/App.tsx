@@ -356,7 +356,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
         key={formulaSettings.growthStandard ?? 'who'}
         className="flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-5 lg:px-8 pt-3 sm:pt-4 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-24 transition-all">
         {activeTab === 'dashboard' && (
-          <ErrorBoundary key={`dashboard-${dayTimes.dayBreak}-${timeZone}`} area="Overview">
+          <ErrorBoundary key={`dashboard-${dayTimes.dayBreak}-${dayTimes.feedGroupMin}-${timeZone}`} area="Overview">
             <GrowthDashboardView
               onOpenLogModal={openNewLogModal}
               onNavigateTab={navigateToTab}
@@ -390,7 +390,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
         )}
 
         {activeTab === 'routine' && (
-          <ErrorBoundary key={`routine-${dayTimes.dayBreak}-${timeZone}`} area="Routine">
+          <ErrorBoundary key={`routine-${dayTimes.dayBreak}-${dayTimes.feedGroupMin}-${timeZone}`} area="Routine">
             <Suspense fallback={<TabLoading />}>
               <RoutineView
                 initialEditRecord={editingRoutineRecord}
