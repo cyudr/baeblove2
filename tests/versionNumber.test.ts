@@ -1,26 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { releaseFromCommitTitles, versionFromRelease } from '../src/utils/versionNumber';
+import { versionFromCommits } from '../src/utils/versionNumber';
+
+const direct = (subject: string) => ({ subject, body: '' });
+const merge = (title: string) => ({ subject: 'Merge pull request #331 from a/b', body: `${title}\n\nfeat: not the title` });
 
 describe('app version number', () => {
-  it('is always #.##.###x', () => {
-    const v = (number: number, commitsAfter = 0) => versionFromRelease({ number, commitsAfter });
-    expect(v(7)).toBe('1.00.007a');
-    expect(v(329)).toBe('1.00.329a');
-    expect(v(329, 2)).toBe('1.00.329c');
-    expect(v(329, 40)).toBe('1.00.329z');
-    expect(v(1000)).toBe('1.01.000a');
-    expect(v(100_000)).toBe('2.00.000a');
+  it('starts at 1.0.0', () => {
+    expect(versionFromCommits([])).toBe('1.0.0');
   });
-  it('reads the newest merged pull request and counts direct commits after it', () => {
-    expect(releaseFromCommitTitles(['Merge pull request #328 from a/b'])).toEqual({ number: 328, commitsAfter: 0 });
-    expect(releaseFromCommitTitles(['Update meals card', 'Merge pull request #328 from a/b', 'Merge pull request #327 from a/c'])).toEqual({
-      number: 328,
-      commitsAfter: 1,
-    });
-    expect(releaseFromCommitTitles(['Milk card fixes (#330)'])).toEqual({ number: 330, commitsAfter: 0 });
-    expect(releaseFromCommitTitles(['Fix #12 in the chart'])).toBeNull();
+  it('raises the middle number for a feature and the last for anything else', () => {
+    expect(versionFromCommits([merge('feat: new card')])).toBe('1.1.0');
+    expect(versionFromCommits([merge('feat: new card'), merge('fix: chart'), direct('docs: guide (#333)')])).toBe('1.1.2');
+    expect(versionFromCommits([direct('feat(charts): new line'), merge('Milk card without a mark'), merge('')])).toBe('1.1.2');
   });
-  it('does not go down when an older pull request is merged late', () => {
-    expect(releaseFromCommitTitles(['Merge pull request #328 from a/b', 'Merge pull request #329 from a/c'])).toEqual({ number: 329, commitsAfter: 1 });
+  it('sets the numbers after the raised one back to 0', () => {
+    expect(versionFromCommits([merge('fix: a'), merge('Feat: b')])).toBe('1.1.0');
+    expect(versionFromCommits([merge('feat: a'), merge('fix: b'), merge('feat(app)!: c')])).toBe('2.0.0');
+  });
+  it('never pads with zeros and goes past 9', () => {
+    expect(versionFromCommits(Array.from({ length: 12 }, () => merge('feat: x')))).toBe('1.12.0');
+  });
+  it('is not fooled by words that only look like a mark', () => {
+    expect(versionFromCommits([merge('Feature list: shorter'), merge('Rhythms Feed: bigger')])).toBe('1.0.2');
   });
 });
