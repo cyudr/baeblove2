@@ -3,6 +3,7 @@ import {
   supabase,
 } from '../supabase';
 import { getProfileNumericId } from '../entriesStorage';
+import { toActiveZone } from '../gmtTimes';
 import { roundMl } from '../../utils/mlAmount';
 import type {
   GrowthRecord,
@@ -154,7 +155,8 @@ export function toNullablePositiveOrFiniteFloat(value: unknown): number | null {
   return Number.isFinite(num) ? num : null;
 }
 
-export function normalizeGrowthRow(raw: Record<string, unknown>): GrowthRecord {
+export function normalizeGrowthRow(saved: Record<string, unknown>): GrowthRecord {
+  const raw = toActiveZone('growth', saved);
   const rawWeight = raw.daily_weight ?? raw.weight_kg ?? raw.weight;
   const rawLength = raw.daily_length ?? raw.length_cm ?? raw.length;
   const rawTemp = raw.temperature ?? raw.temp_c ?? raw.temp;
@@ -174,7 +176,8 @@ export function normalizeGrowthRow(raw: Record<string, unknown>): GrowthRecord {
   };
 }
 
-export function normalizeRoutineRow(raw: Record<string, unknown>): RoutineRecord {
+export function normalizeRoutineRow(saved: Record<string, unknown>): RoutineRecord {
+  const raw = toActiveZone('routine', saved);
   const rawEmb = raw.emb_mL ?? raw['EBM (mL)'] ?? raw.ebm_mL ?? raw.ebm_ml;
   const rawFormula = raw.formula_mL ?? raw['Formula (mL)'] ?? raw.formula_ml;
   const rawDiaper = raw.diaper ?? raw.Diaper;

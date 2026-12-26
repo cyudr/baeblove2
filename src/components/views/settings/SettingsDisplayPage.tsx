@@ -58,7 +58,7 @@ const SizeRow: React.FC<{ title: string; label: string; value: number; onChange:
   </div>
 );
 
-/** Day, units & display page of Settings: family-wide day times first, then this device's own look. */
+/** Day, units & display page of Settings: family-wide day times first, then units and the look of the app. */
 export const SettingsDisplayPage: React.FC<SettingsDisplayPageProps> = ({
   autoRefresh,
   commitCustomRefreshMinutes,
@@ -90,7 +90,7 @@ export const SettingsDisplayPage: React.FC<SettingsDisplayPageProps> = ({
             <h2 className={groupTitle}>Whole family</h2>
             <DayTimesCard />
 
-            <h2 className={`${groupTitle} pt-1`}>This device</h2>
+            <h2 className={`${groupTitle} pt-1`}>Units and look</h2>
             <section className={`${cardCls} p-4 space-y-4`}>
               <div className="space-y-1.5">
                 <div className="text-sm font-bold text-stone-900 dark:text-white">Units</div>
@@ -215,6 +215,9 @@ export const SettingsDisplayPage: React.FC<SettingsDisplayPageProps> = ({
               )}
             </section>
 
+            <p className="px-1.5 text-xs text-stone-500 dark:text-stone-400">
+              Saved for all your devices. Sizes are kept apart for phones, tablets and computers.
+            </p>
             <button
               type="button"
               onClick={resetPreferencesToDefaults}

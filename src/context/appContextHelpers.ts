@@ -363,7 +363,6 @@ export function sessionToNursingInput(
 
 export function readCachedPreferencesFromBrowser(): {
   cache: Partial<BrowserPreferencesCache> | null;
-  hasExplicitUnitSystem: boolean;
 } {
   const { storageKey, cookieName } = APP_CONFIG.ui.preferencesCache;
   let parsed: Partial<BrowserPreferencesCache> | null = null;
@@ -386,10 +385,7 @@ export function readCachedPreferencesFromBrowser(): {
     }
   }
 
-  const hasExplicitUnitSystem =
-    parsed?.unitSystem === 'metric' || parsed?.unitSystem === 'imperial';
-
-  return { cache: parsed, hasExplicitUnitSystem };
+  return { cache: parsed };
 }
 
 export function writeCachedPreferencesToBrowser(prefs: BrowserPreferencesCache): void {

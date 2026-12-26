@@ -4,6 +4,7 @@ import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord, SleepReco
 import type { RunningActivity, TimedActivityKind } from '../../../../lib/activityTimerStore';
 import type { RunningSleep } from '../../../../lib/sleepTimerStore';
 import { APP_CONFIG } from '../../../../appConfig';
+import { preferenceChanged } from '../../../../lib/syncedPreferences';
 import { careNightBands, careToday, clockHourMarks, isNightMinute, nightRangeText, toClockMinute, toDayMinute } from '../../../../lib/dayTimes';
 import { useApp } from '../../../../context/AppContext';
 import { DATA_KINDS } from '../../../../lib/dataKinds';
@@ -127,6 +128,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
     setChoice(value);
     try {
       window.localStorage.setItem(cfg.storageKey, JSON.stringify(value));
+      preferenceChanged('align_rhythm');
     } catch {
       // Private browsing: the choice lasts until the tab is closed.
     }

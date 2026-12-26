@@ -1,5 +1,6 @@
 import { APP_CONFIG } from '../appConfig';
 import type { DayTimes } from '../types';
+import { isValidTimeZone } from './timeZone';
 
 /**
  * When the day, the night and the week start (Settings, Day, units & display; saved as
@@ -36,6 +37,7 @@ export function sanitizeDayTimes(raw: Partial<DayTimes> | null | undefined): Day
     weekStart: typeof week === 'number' && Number.isInteger(week) && week >= 0 && week <= 6 ? week : def.weekStart,
     quietHoursFollowNight:
       typeof raw?.quietHoursFollowNight === 'boolean' ? raw.quietHoursFollowNight : def.quietHoursFollowNight,
+    timeZone: isValidTimeZone(raw?.timeZone) ? raw.timeZone : def.timeZone,
   };
 }
 

@@ -3,6 +3,7 @@ import {
   supabase,
   NURSING_TABLE,
 } from '../supabase';
+import { toActiveZone } from '../gmtTimes';
 import type {
   NursingRecord,
   NewNursingRecordInput,
@@ -100,7 +101,8 @@ function adaptNursingColumnsFromError(
   return changed;
 }
 
-function normalizeNursingRow(raw: Record<string, unknown>): NursingRecord {
+function normalizeNursingRow(saved: Record<string, unknown>): NursingRecord {
+  const raw = toActiveZone('nursing', saved);
   detectNursingColumnsFromRow(raw);
   const rawProfileId = raw.profile_id;
   const parsedProfileId =

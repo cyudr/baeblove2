@@ -140,6 +140,9 @@ there are not in `schema.sql` until the owner approves them.
 | `schema.sql` | Every table, column, index, access rule, Realtime setting and the recycle bin. | First setup, and after any update that changes it. Always the whole file. |
 | `push-schedule.sql` | Optional every-minute job (`pg_cron` + `pg_net`) that calls `/api/push-run`. Two placeholders: your app address and `PUSH_CRON_SECRET`. | Once, after the push variables are in Vercel (section 4). |
 
+Part 10 saves times in GMT: `logged_at`, `ended_at` and `alarm_at` hold the moment, `time_zone` the
+zone the clock was in. The older `date` and `time` columns keep the clock time as typed.
+
 Part 7 of `schema.sql` adds a short description to every table and column; they show in the
 Supabase Table Editor (in a column's details).
 
@@ -211,7 +214,7 @@ Add them in **Vercel → Project → Settings → Environment Variables**, for *
 | `VITE_REQUIRE_SIGN_IN` | `1` | Email sign-in screen, with the site password offered below it. Set it only after the accounts exist (2.4). |
 | `VITE_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Push key pair and a contact (`mailto:you@example.com`). | Reminders that arrive while the app is closed (see 4). |
 | `PUSH_CRON_SECRET` | Any long random text. | Lets the scheduler call `/api/push-run`; also forces a backup from `/api/backup-run`. |
-| `PUSH_TIMEZONE` | For example `Asia/Singapore`. | Time zone for push reminder times. |
+| `PUSH_TIMEZONE` | For example `Asia/Singapore`. | Time zone for push reminder times while Settings → Time zone is Automatic. A zone picked in Settings wins. |
 
 Despite the `VITE_` in their names, the Gemini keys are secrets: only the server reads them.
 
@@ -417,14 +420,16 @@ wishes, with photos.
   To add labels, tap the pencil next to a song. The app opens with the last saved song and
   loop. Once you press play, the song, loop, shuffle and sleep timer belong to that device until the
   app is opened again; the song list, speed and mute stay shared.
-- **Day, units & display:** for the whole family, when the day, the night and the week start,
+- **Day, units & display:** for the whole family, the time zone, when the day, the night and the week start,
   and when the daily totals start again. The night
   decides nap or night sleep, the night band in Rhythms, the pump gap at night, the next feed time
   and the automatic theme; quiet hours can follow it too. The week start is used in the weekly
   charts. **Daily totals start at** is midnight unless you change it, and is separate from day and
   night: at 7 AM, a feed at 3 AM counts on the day before in every total, feed plan, forecast and
-  chart day, while the record keeps its real date and time. For this device: metric or imperial, light, dark
-  or automatic theme, text and chart size.
+  chart day, while the record keeps its real date and time. **Time zone** is automatic (each device
+  uses its own) or one zone picked for every device; older records are then shown in that zone too.
+  Metric or imperial, light, dark or automatic theme, text and chart size and auto-reload are saved
+  for all your devices; sizes are kept apart for phones, tablets and computers.
 - **Privacy & lock:** lock the app on this device, sign out.
 
 ## 9. Good to know

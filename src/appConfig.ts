@@ -325,6 +325,19 @@ export const APP_CONFIG = {
       /** While saves are waiting and the device says it is online, try again this often. */
       retryDelayMs: 20000,
     },
+    /** Settings that used to stay on one device, saved to the database too (src/lib/syncedPreferences.ts). */
+    syncedPreferences: {
+      /** localStorage key: when each was last changed on this device (ms), so an older saved value never undoes it. */
+      changedStorageKey: 'bae_preferences_changed_v1',
+      saveDelayMs: 600,
+    },
+    /** GMT times and time zone columns (src/lib/gmtTimes.ts, supabase/schema.sql part 10). */
+    gmtTimes: {
+      /** Zone of rows saved before the time zone column existed (the family's home). */
+      olderRowsZone: 'Asia/Singapore',
+      /** localStorage key: per table, when the database last said it has no such columns. */
+      missingStateKey: 'bae_gmt_missing_v1',
+    },
     /**
      * Recent-history loading (src/lib/historyWindow.ts). When enabled, the busy tables load
      * only about the last `days` days at start; older rows load when a screen needs them.
@@ -383,7 +396,7 @@ export const APP_CONFIG = {
    * gaps, quiet hours and the automatic theme all read them through src/lib/dayTimes.ts.
    */
   dayTimes: {
-    defaults: { dayStart: '07:00', nightStart: '21:00', dayBreak: '00:00', weekStart: 1, quietHoursFollowNight: false } as DayTimes,
+    defaults: { dayStart: '07:00', nightStart: '21:00', dayBreak: '00:00', weekStart: 1, quietHoursFollowNight: false, timeZone: 'auto' } as DayTimes,
     /** Choices for the first day of the week, 0 = Sunday. */
     weekdays: [
       { id: 1, short: 'Mon', label: 'Monday' },
@@ -1597,6 +1610,8 @@ export const APP_CONFIG = {
   // 11. CARE ALARMS & REMINDERS (`public.alarms` & `public."appConfig"`)
   // ==========================================================================
   alarms: {
+    /** localStorage key: name of the Apple Shortcut that sets an alarm (also saved as `setting:apple_shortcut`). */
+    appleShortcutStorageKey: 'baelove_apple_shortcut_cfg_v1',
     /** Default caregiver name when creating an alarm. */
     defaultLoggedBy: 'Mum' as string,
     /** Default sound preset for newly created alarms. */

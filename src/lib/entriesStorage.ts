@@ -1,5 +1,6 @@
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { APP_CONFIG } from '../appConfig';
+import { entryPayloadToActiveZone, stampEntryPayload } from './gmtTimes';
 import { supabase, ENTRIES_TABLE } from './supabase';
 import { AUTO_PROFILE_ICON, isPresetProfileIcon } from '../data/profileIcons';
 import type {
@@ -36,6 +37,13 @@ export type EntryType =
 
 export type SettingKey =
   | 'theme'
+  | 'theme_preference'
+  | 'display_zoom'
+  | 'auto_refresh'
+  | 'optimize_history'
+  | 'align_rhythm'
+  | 'activity_tab'
+  | 'apple_shortcut'
   | 'units'
   | 'formula_settings'
   | 'active_profile'
@@ -69,6 +77,7 @@ export interface SettingPayload {
     | SongPlayerSettings
     | AlarmPreferences
     | DayTimes
+    | Record<string, unknown>
     | string[]
     | string;
 }
@@ -183,7 +192,7 @@ function buildEnvelope(row: EntryRow): PayloadEnvelope {
   return {
     __entry_key: row.id,
     __entry_type: row.entry_type,
-    data: row.payload,
+    data: stampEntryPayload(row.entry_type, row.payload),
   };
 }
 
@@ -275,7 +284,7 @@ function fromDbEntryRow(raw: RawDbEntryRow): EntryRow | null {
     registerIdMapping(numericId, parsedPayload.__entry_key);
     const hydrated = hydratePayloadWithColumns(
       parsedPayload.__entry_type,
-      parsedPayload.data,
+      entryPayloadToActiveZone(parsedPayload.__entry_type, parsedPayload.data),
       dbProfileName,
       dbLoggedBy,
       normalizeOptionalText(raw.icon)
@@ -577,6 +586,7 @@ export function toSettingRow(
     | SongPlayerSettings
     | AlarmPreferences
     | DayTimes
+    | Record<string, unknown>
     | string[]
     | string,
   profileName?: string | null,

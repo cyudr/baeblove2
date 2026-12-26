@@ -23,6 +23,7 @@
 --   7     Descriptions of tables and columns (notes only, shown in the Table Editor)
 --   8     songs.labels: up to 5 labels per lullaby
 --   9     immunisations.stage and tag: the family's own vaccines on the schedule
+--   10    Times in GMT (logged_at, ended_at, alarm_at) and time_zone on every app table
 --
 -- Adding to this file: append a new numbered part at the end with the month it was added,
 -- list it here, and keep every statement additive and safe to run again.
@@ -893,5 +894,111 @@ alter table public.immunisations add column if not exists stage varchar;
 alter table public.immunisations add column if not exists tag varchar;
 comment on column public.immunisations.stage is 'Stage of a vaccine the family added, for example 6m or 3y.';
 comment on column public.immunisations.tag is 'required, recommended or optional; empty follows the schedule.';
+
+notify pgrst, 'reload schema';
+
+-- 10. Times in GMT and the time zone (Dec 2026). Additive and nullable: no saved row is changed.
+--   * time_zone: the zone the clock times of the row are in, for example Asia/Singapore.
+--   * logged_at / ended_at / alarm_at: the same moment as a time stamp in GMT. The older date and
+--     time columns stay as they are: they hold the clock time as it was typed.
+-- Rows saved before this keep the new columns empty; the app reads their clock time as Singapore time.
+alter table public.entries add column if not exists time_zone varchar;
+alter table public.growth add column if not exists time_zone varchar;
+alter table public.routine add column if not exists time_zone varchar;
+alter table public.notes add column if not exists time_zone varchar;
+alter table public.nursing add column if not exists time_zone varchar;
+alter table public.songs add column if not exists time_zone varchar;
+alter table public."appConfig" add column if not exists time_zone varchar;
+alter table public.alarms add column if not exists time_zone varchar;
+alter table public.sleep add column if not exists time_zone varchar;
+alter table public.activities add column if not exists time_zone varchar;
+alter table public.meals add column if not exists time_zone varchar;
+alter table public.health add column if not exists time_zone varchar;
+alter table public.immunisations add column if not exists time_zone varchar;
+alter table public.active_timers add column if not exists time_zone varchar;
+alter table public.timer_drafts add column if not exists time_zone varchar;
+alter table public.bottle_plans add column if not exists time_zone varchar;
+alter table public.ai_messages add column if not exists time_zone varchar;
+
+alter table public.growth add column if not exists logged_at timestamptz;
+alter table public.routine add column if not exists logged_at timestamptz;
+alter table public.nursing add column if not exists logged_at timestamptz;
+alter table public.sleep add column if not exists logged_at timestamptz;
+alter table public.activities add column if not exists logged_at timestamptz;
+alter table public.meals add column if not exists logged_at timestamptz;
+alter table public.health add column if not exists logged_at timestamptz;
+alter table public.sleep add column if not exists ended_at timestamptz;
+alter table public.activities add column if not exists ended_at timestamptz;
+alter table public.alarms add column if not exists alarm_at timestamptz;
+
+-- Keeps the GMT time stamp right when a clock column is changed on its own (an older copy of the
+-- app, the Table Editor). It only touches the row being saved, and it can never stop a save.
+create or replace function public.keep_gmt_times()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  -- The trigger passes column names in threes: date, time, GMT time stamp.
+  i int := 0;
+  saved jsonb := to_jsonb(new);
+  changes jsonb := '{}';
+  clock timestamp;
+  stamp timestamptz;
+begin
+  if new.time_zone is null then
+    return new;
+  end if;
+  while i < tg_nargs loop
+    clock := (saved ->> tg_argv[i])::date + (saved ->> tg_argv[i + 1])::time;
+    stamp := (saved ->> tg_argv[i + 2])::timestamptz;
+    if clock is null then
+      changes := changes || jsonb_build_object(tg_argv[i + 2], null);
+    elsif stamp is null
+       or date_trunc('minute', stamp at time zone new.time_zone) <> date_trunc('minute', clock) then
+      changes := changes || jsonb_build_object(tg_argv[i + 2], clock at time zone new.time_zone);
+    end if;
+    i := i + 3;
+  end loop;
+  return jsonb_populate_record(new, changes);
+exception when others then
+  return new;
+end $$;
+revoke all on function public.keep_gmt_times() from public, anon, authenticated;
+
+create or replace trigger keep_gmt_times before insert or update on public.growth
+  for each row execute function public.keep_gmt_times('date', 'time', 'logged_at');
+create or replace trigger keep_gmt_times before insert or update on public.routine
+  for each row execute function public.keep_gmt_times('date', 'time', 'logged_at');
+create or replace trigger keep_gmt_times before insert or update on public.nursing
+  for each row execute function public.keep_gmt_times('date', 'time', 'logged_at');
+create or replace trigger keep_gmt_times before insert or update on public.meals
+  for each row execute function public.keep_gmt_times('date', 'time', 'logged_at');
+create or replace trigger keep_gmt_times before insert or update on public.health
+  for each row execute function public.keep_gmt_times('date', 'time', 'logged_at');
+create or replace trigger keep_gmt_times before insert or update on public.sleep
+  for each row execute function public.keep_gmt_times('date', 'time', 'logged_at', 'end_date', 'end_time', 'ended_at');
+create or replace trigger keep_gmt_times before insert or update on public.activities
+  for each row execute function public.keep_gmt_times('date', 'time', 'logged_at', 'end_date', 'end_time', 'ended_at');
+create or replace trigger keep_gmt_times before insert or update on public.alarms
+  for each row execute function public.keep_gmt_times('alarm_date', 'alarm_time', 'alarm_at');
+
+-- Descriptions, shown in the Table Editor.
+do $$
+declare c record;
+begin
+  for c in
+    select table_name, column_name from information_schema.columns
+    where table_schema = 'public' and table_name <> 'push_subscriptions'
+      and column_name in ('time_zone', 'logged_at', 'ended_at', 'alarm_at')
+      and not (table_name = 'timer_drafts' and column_name = 'ended_at')
+  loop
+    execute format('comment on column public.%I.%I is %L', c.table_name, c.column_name, case c.column_name
+      when 'time_zone' then 'Time zone of the clock times in this row, for example Asia/Singapore. Empty = older row, Singapore time.'
+      when 'logged_at' then 'The moment of date and time, in GMT.'
+      when 'ended_at' then 'The moment of end_date and end_time, in GMT.'
+      else 'The moment of alarm_date and alarm_time, in GMT (the first one, for a repeating reminder).' end);
+  end loop;
+end $$;
 
 notify pgrst, 'reload schema';
