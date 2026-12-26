@@ -365,7 +365,7 @@ Daily care.
   the last milk feed had, and a hidden amount is not saved. Repeat last and Edit last sit
   under the tiles. On Routine, every Sleep button (the tile, the Sleep chip in a log form and
   Sleep in the + menu) starts a sleep, or opens Woke up while one runs; log a past sleep with
-  **Log an activity**.
+  **Log an activity**, whose form switches between Sleep, Bath and Activity at the top.
 - **Next feed:** suggested amount and time, learnt from the baby's own rhythm, weight and recent
   diapers. Tap it to change its time or amount, or skip it (the same pop-up as the next feed on
   the Milk intake bar). While a feed is timed the card shows its clock with **Pause** and
