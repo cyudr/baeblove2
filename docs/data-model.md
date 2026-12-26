@@ -22,7 +22,7 @@
 | **Supabase Auth** | Email accounts (made by the owner) and the shared "family" user (made by the server) | Yes | `src/lib/authSession.ts`, `api/_familySession.ts` |
 | **Supabase, `entries` envelope table** | Profiles, checkups, fetal scans, milestones, kick sessions, wishes, milk stash, legacy nursing sessions, medicine courses, app settings, all as JSON in `entries.payload` | Yes (Realtime) | `src/lib/entriesStorage.ts` |
 | **Browser `localStorage` + cookies** | Device preferences, caches of DB settings, running timers (mirrored to `active_timers`), offline queue, local alarm schedule, Apple Shortcut config, site token and database session | No (one browser) | `src/context/AppContext.tsx`, `src/lib/*TimerStore.ts`, `src/lib/offlineQueue.ts`, `src/utils/alarmTrigger.ts`, `src/utils/authConfig.ts` |
-| **Browser `sessionStorage`** | Active tab and Settings page across auto-refresh | No (one tab) | `src/App.tsx` |
+| **Browser `sessionStorage`** | Active tab and Settings page across auto-refresh; the version last reloaded for (`bae_update_tried_v1`) | No (one tab) | `src/App.tsx`, `src/hooks/useAppUpdate.ts` |
 | **Memory only (lost on refresh)** | Kick counter while counting, song sleep timer | No | `FetalHubView`, `AppContext` |
 
 Every relational table has `id bigint identity`, `created_at timestamptz default now()`, `name` (= **caregiver who logged it**, not a person's name), `remark` (free text) and `profile_id bigint` (the numeric `entries.id` of the profile row; see §6.1).
