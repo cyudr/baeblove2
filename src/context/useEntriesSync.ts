@@ -1,4 +1,5 @@
 import { sanitizeDayTimes } from '../lib/dayTimes';
+import { receivePreference, receivePreferences } from '../lib/syncedPreferences';
 import React, { useEffect, useCallback } from 'react';
 import {
   ChildProfile,
@@ -6,7 +7,6 @@ import {
   FetalMeasurement,
   CompletedMilestone,
   KickSession,
-  UnitSystem,
   LoveNote,
   FormulaSettings,
   GrowthRecord,
@@ -63,11 +63,9 @@ import {
 } from './appContextHelpers';
 
 export interface UseEntriesSyncInput {
-  hasLocalUnitPrefRef: React.RefObject<boolean>;
   historyRequestedRef: React.RefObject<string | null>;
   initialBrowserPrefsRef: React.RefObject<{
         cache: Partial<BrowserPreferencesCache> | null;
-        hasExplicitUnitSystem: boolean;
     } | null>;
   setActiveProfileIdState: React.Dispatch<React.SetStateAction<string>>;
   setAlarmRecords: React.Dispatch<React.SetStateAction<AlarmRecord[]>>;
@@ -103,12 +101,10 @@ export interface UseEntriesSyncInput {
   storedSongSettingsRef: React.RefObject<SongPlayerSettings | null>;
   setSongPlayerSettingsState: React.Dispatch<React.SetStateAction<SongPlayerSettings>>;
   setSongRecords: React.Dispatch<React.SetStateAction<SongRecord[]>>;
-  setUnitSystemState: React.Dispatch<React.SetStateAction<UnitSystem>>;
 }
 
 /** Loads the entries table at start and applies live changes from other devices. Moved out of AppProvider with the code unchanged; AppProvider calls this hook at the same place. */
 export function useEntriesSync({
-  hasLocalUnitPrefRef,
   historyRequestedRef,
   initialBrowserPrefsRef,
   setActiveProfileIdState,
@@ -142,7 +138,6 @@ export function useEntriesSync({
   storedSongSettingsRef,
   setSongPlayerSettingsState,
   setSongRecords,
-  setUnitSystemState,
 }: UseEntriesSyncInput) {
   const applyRemoteUpsert = useCallback((row: EntryRow) => {
     switch (row.entry_type) {
@@ -212,11 +207,8 @@ export function useEntriesSync({
       case 'setting': {
         const setting = row.payload as SettingPayload | undefined;
         if (!setting) break;
-        if (setting.key === 'units' && (setting.value === 'metric' || setting.value === 'imperial')) {
-          if (!hasLocalUnitPrefRef.current) {
-            setUnitSystemState(setting.value);
-          }
-        } else if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
+        receivePreference(row);
+        if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
           setFormulaSettings(setting.value as FormulaSettings);
         } else if (setting.key === 'day_times' && setting.value && typeof setting.value === 'object') {
           setDayTimes(sanitizeDayTimes(setting.value as Partial<DayTimes>));
@@ -340,7 +332,6 @@ export function useEntriesSync({
         const loadedBreastfeedingSessions: BreastfeedingSession[] = [];
         const loadedMilkStashItems: MilkStashItem[] = [];
         const loadedMedicineCourses: MedicineCourse[] = [];
-        let loadedUnits: UnitSystem | null = null;
         let loadedFormulaSettings: FormulaSettings | null = null;
         let loadedBreastfeedingSchedule: BreastfeedingScheduleSettings | null = null;
         let loadedMilkFreshnessConfig: MilkFreshnessConfig | null = null;
@@ -378,9 +369,7 @@ export function useEntriesSync({
             case 'setting': {
               const setting = row.payload as SettingPayload | undefined;
               if (!setting) break;
-              if (setting.key === 'units' && (setting.value === 'metric' || setting.value === 'imperial')) {
-                loadedUnits = setting.value;
-              } else if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
+              if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
                 loadedFormulaSettings = setting.value as FormulaSettings;
               } else if (setting.key === 'day_times' && setting.value && typeof setting.value === 'object') {
                 setDayTimes(sanitizeDayTimes(setting.value as Partial<DayTimes>));
@@ -449,7 +438,7 @@ export function useEntriesSync({
         setBreastfeedingSessions(loadedBreastfeedingSessions.reverse());
         setMilkStashItems(loadedMilkStashItems.reverse());
         setMedicineCourses(loadedMedicineCourses.reverse());
-        if (loadedUnits && !hasLocalUnitPrefRef.current) setUnitSystemState(loadedUnits);
+        receivePreferences(rows);
         if (loadedFormulaSettings) setFormulaSettings(loadedFormulaSettings);
         if (loadedBreastfeedingSchedule) setBreastfeedingSchedule(loadedBreastfeedingSchedule);
         if (loadedMilkFreshnessConfig) setMilkFreshnessConfig(loadedMilkFreshnessConfig);

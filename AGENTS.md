@@ -87,6 +87,11 @@ The only markdown files at the top level are `README.md`, `AGENTS.md` and `CLAUD
    restyle it, or change how it plays in the background, without the owner asking. Which song
    plays next is decided only in `src/lib/songLabels.ts`.
 
+11. **Times.** Do not read or write `logged_at`, `ended_at`, `alarm_at` or `time_zone` in feature
+   code: `src/lib/gmtTimes.ts` adds them to every save and turns rows back into clock time. A new
+   table with clock times must be listed there. `Date` already follows the zone picked in Settings
+   (`src/lib/timeZone.ts`); never use `toISOString().slice(0, 10)` for a local date.
+
 ## Where code goes
 
 Keep files small and put new code where the next editor will look for it.

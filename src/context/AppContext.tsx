@@ -64,6 +64,8 @@ import {
 } from './appContextHelpers';
 import { type AppContextType } from './appContextTypes';
 import { isNightAt, sanitizeDayTimes, setActiveDayTimes } from '../lib/dayTimes';
+import { applyTimeZone, deviceTimeZone, refreshDeviceTimeZone } from '../lib/timeZone';
+import { usePreferenceSync } from './usePreferenceSync';
 import { useCareTableActions } from './useCareTableActions';
 import { useDataRefresh } from './useDataRefresh';
 import { useEntryActions } from './useEntryActions';
@@ -79,12 +81,10 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const initialBrowserPrefsRef = useRef<{
     cache: Partial<BrowserPreferencesCache> | null;
-    hasExplicitUnitSystem: boolean;
   } | null>(null);
   if (initialBrowserPrefsRef.current === null) {
     initialBrowserPrefsRef.current = readCachedPreferencesFromBrowser();
   }
-  const hasLocalUnitPrefRef = useRef<boolean>(initialBrowserPrefsRef.current.hasExplicitUnitSystem);
 
   const [profiles, setProfiles] = useState<ChildProfile[]>([]);
   const [activeProfileId, setActiveProfileIdState] = useState<string>('');
@@ -95,6 +95,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     sanitizeDayTimes(initialBrowserPrefsRef.current?.cache?.dayTimes)
   );
   setActiveDayTimes(dayTimes);
+
+  // The time zone clock times are shown and typed in: the device's own, or the one picked in Settings.
+  const [, setSeenDeviceZone] = useState(deviceTimeZone);
+  const timeZone = applyTimeZone(dayTimes.timeZone);
 
   // Theme detection: day = light, night = dark (the family's own day and night, see dayTimes)
   // Auto-detects based on local system time by default; user preference saved in browser cache.
@@ -181,6 +185,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     window.addEventListener(OFFLINE_SYNCED_EVENT, reload);
     return () => window.removeEventListener(OFFLINE_SYNCED_EVENT, reload);
   }, []);
+  // Another time zone (picked in Settings, on another device, or after landing): records are shown in
+  // the zone that was in use when they were read, so read them again.
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState !== 'hidden') setSeenDeviceZone(refreshDeviceTimeZone());
+    };
+    window.addEventListener('focus', look);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      window.removeEventListener('focus', look);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, []);
+  const readInZoneRef = useRef(timeZone);
+  useEffect(() => {
+    if (readInZoneRef.current === timeZone) return;
+    readInZoneRef.current = timeZone;
+    window.dispatchEvent(new CustomEvent(OFFLINE_SYNCED_EVENT));
+  }, [timeZone]);
   const [songPlayRequestTick, setSongPlayRequestTick] = useState<number>(0);
   const [songPlayerStatus, setSongPlayerStatus] = useState<string | null>(null);
   const [sleepTimerEndsAtMs, setSleepTimerEndsAtMs] = useState<number | null>(null);
@@ -329,13 +352,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   }, []);
 
+  usePreferenceSync({
+    unitSystem,
+    setUnitSystem: setUnitSystemState,
+    themePreference,
+    setThemePreference: setThemePreferenceState,
+    displayZoom,
+    setDisplayZoom: setDisplayZoomState,
+    autoRefresh,
+    setAutoRefresh: setAutoRefreshState,
+  });
+
   const resetPreferencesToDefaults = useCallback(() => {
     const defaultUnits = APP_CONFIG.ui.defaultUnitSystem;
     const defaultThemePref = APP_CONFIG.ui.defaultThemePreference;
     const defaultZoom = sanitizeZoomSettings(null);
     const defaultAutoRefresh = sanitizeAutoRefreshSettings(null);
 
-    hasLocalUnitPrefRef.current = true;
     setUnitSystemState(defaultUnits);
     setThemePreferenceState(defaultThemePref);
     setDisplayZoomState(defaultZoom);
@@ -350,7 +383,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       alarmPreferences: localAlarmPreferences,
       dayTimes,
     });
-    void upsertEntry(toSettingRow('units', defaultUnits));
   }, [songPlayerSettings, localAlarmPreferences, dayTimes]);
 
   // From the first play until the app is opened again, the song and loop belong to this device.
@@ -494,7 +526,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const {
   } = useEntriesSync({
-    hasLocalUnitPrefRef,
     historyRequestedRef,
     initialBrowserPrefsRef,
     setActiveProfileIdState,
@@ -528,7 +559,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     storedSongSettingsRef,
     setSongPlayerSettingsState,
     setSongRecords,
-    setUnitSystemState,
   });
 
   const getProfileNameById = (id: string | null | undefined): string | null => {
@@ -862,9 +892,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const setUnitSystem = (system: UnitSystem) => {
-    hasLocalUnitPrefRef.current = true;
     setUnitSystemState(system);
-    void upsertEntry(toSettingRow('units', system));
   };
 
   const updateFormulaSettings = (updates: Partial<FormulaSettings>) => {
@@ -949,7 +977,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   } = useDataRefresh({
     activities,
     handledHistoryFailures,
-    hasLocalUnitPrefRef,
     historyLoadedFrom,
     historyRequestedFrom,
     historyRequestedRef,
@@ -985,7 +1012,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setProfiles,
     setRoutineRecords,
     setSongRecords,
-    setUnitSystemState,
     sleep,
   });
 
@@ -1170,6 +1196,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         caregivers,
         updateCaregivers,
         dayTimes,
+        timeZone,
         updateDayTimes,
         breastfeedingSchedule,
         updateBreastfeedingSchedule,

@@ -42,7 +42,7 @@ export interface ScheduledAlarm {
 export type DevicePlatform = 'ios' | 'macos' | 'android' | 'windows' | 'other';
 
 const STORAGE_KEY = 'baelove_scheduled_alarms_v1';
-const SHORTCUT_CONFIG_KEY = 'baelove_apple_shortcut_cfg_v1';
+const SHORTCUT_CONFIG_KEY = APP_CONFIG.alarms.appleShortcutStorageKey;
 const PROMPT_EVENT = 'baelove:open-alarm-prompt';
 const CHANGE_EVENT = 'baelove:alarms-changed';
 

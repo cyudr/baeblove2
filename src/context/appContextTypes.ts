@@ -185,6 +185,8 @@ export interface AppContextType {
   updateCaregivers: (names: string[]) => void;
   /** When the day, night and week start (Settings, Day, units & display). */
   dayTimes: DayTimes;
+  /** The time zone in use, for example 'Asia/Singapore' (Settings; the device's own on Automatic). */
+  timeZone: string;
   updateDayTimes: (updates: Partial<DayTimes>) => void;
   breastfeedingSchedule: BreastfeedingScheduleSettings;
   updateBreastfeedingSchedule: (updates: Partial<BreastfeedingScheduleSettings>) => void;

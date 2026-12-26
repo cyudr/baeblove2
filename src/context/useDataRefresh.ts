@@ -1,4 +1,5 @@
 import { sanitizeDayTimes } from '../lib/dayTimes';
+import { receivePreferences } from '../lib/syncedPreferences';
 import React, { useEffect, useCallback, useRef } from 'react';
 import { isHistoryCovered } from '../lib/historyWindow';
 import {
@@ -7,7 +8,6 @@ import {
   FetalMeasurement,
   CompletedMilestone,
   KickSession,
-  UnitSystem,
   LoveNote,
   FormulaSettings,
   GrowthRecord,
@@ -46,7 +46,6 @@ import {
 export interface UseDataRefreshInput {
   activities: import("../hooks/useCareTable").CareTableState<import("../types").ActivityRecord>;
   handledHistoryFailures: React.RefObject<WeakSet<object>>;
-  hasLocalUnitPrefRef: React.RefObject<boolean>;
   historyLoadedFrom: string | null;
   historyRequestedFrom: string | null;
   historyRequestedRef: React.RefObject<string | null>;
@@ -86,7 +85,6 @@ export interface UseDataRefreshInput {
   setProfiles: React.Dispatch<React.SetStateAction<ChildProfile[]>>;
   setRoutineRecords: React.Dispatch<React.SetStateAction<RoutineRecord[]>>;
   setSongRecords: React.Dispatch<React.SetStateAction<SongRecord[]>>;
-  setUnitSystemState: React.Dispatch<React.SetStateAction<UnitSystem>>;
   sleep: import("../hooks/useCareTable").CareTableState<import("../types").SleepRecord>;
 }
 
@@ -94,7 +92,6 @@ export interface UseDataRefreshInput {
 export function useDataRefresh({
   activities,
   handledHistoryFailures,
-  hasLocalUnitPrefRef,
   historyLoadedFrom,
   historyRequestedFrom,
   historyRequestedRef,
@@ -130,7 +127,6 @@ export function useDataRefresh({
   setProfiles,
   setRoutineRecords,
   setSongRecords,
-  setUnitSystemState,
   sleep,
 }: UseDataRefreshInput) {
   const refreshCareTables = useCallback(async () => {
@@ -233,7 +229,6 @@ export function useDataRefresh({
         const loadedBreastfeedingSessions: BreastfeedingSession[] = [];
         const loadedMilkStashItems: MilkStashItem[] = [];
         const loadedMedicineCourses: MedicineCourse[] = [];
-        let loadedUnits: UnitSystem | null = null;
         let loadedFormulaSettings: FormulaSettings | null = null;
         let loadedBreastfeedingSchedule: BreastfeedingScheduleSettings | null = null;
         let loadedMilkFreshnessConfig: MilkFreshnessConfig | null = null;
@@ -271,9 +266,7 @@ export function useDataRefresh({
             case 'setting': {
               const setting = row.payload as SettingPayload | undefined;
               if (!setting) break;
-              if (setting.key === 'units' && (setting.value === 'metric' || setting.value === 'imperial')) {
-                loadedUnits = setting.value;
-              } else if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
+              if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
                 loadedFormulaSettings = setting.value as FormulaSettings;
               } else if (setting.key === 'day_times' && setting.value && typeof setting.value === 'object') {
                 setDayTimes(sanitizeDayTimes(setting.value as Partial<DayTimes>));
@@ -315,7 +308,7 @@ export function useDataRefresh({
         setMilkStashItems(loadedMilkStashItems.reverse());
         setMedicineCourses(loadedMedicineCourses.reverse());
 
-        if (loadedUnits && !hasLocalUnitPrefRef.current) setUnitSystemState(loadedUnits);
+        receivePreferences(rows);
         if (loadedFormulaSettings) setFormulaSettings(loadedFormulaSettings);
         if (loadedBreastfeedingSchedule) setBreastfeedingSchedule(loadedBreastfeedingSchedule);
         if (loadedMilkFreshnessConfig) setMilkFreshnessConfig(loadedMilkFreshnessConfig);

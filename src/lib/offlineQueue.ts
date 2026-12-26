@@ -1,5 +1,6 @@
 import { APP_CONFIG } from '../appConfig';
 import { canLabel, hasClientIds, isClientIdRefusal, withClientIds, withoutClientIds } from './clientId';
+import { isGmtRefusal, markGmtMissing, stampWrite, stripStamps } from './gmtTimes';
 
 /**
  * Offline logging.
@@ -379,6 +380,13 @@ async function sendOne(item: QueuedWrite, realFetch: typeof fetch): Promise<'sen
   } catch {
     /* keep the status */
   }
+  if (isGmtRefusal(item.table, res.status, answer)) {
+    // The GMT columns are not there yet (gmtTimes.ts). Nothing was saved: send the row without them.
+    markGmtMissing(item.table);
+    Object.assign(item, stripStamps(item.table, item));
+    saveQueue();
+    return sendOne(item, realFetch);
+  }
   if (labelled && (isClientIdRefusal(res.status, answer) || (res.status === 400 || res.status === 404))) {
     // A refusal saves nothing, so the plain form cannot duplicate the row.
     if (isClientIdRefusal(res.status, answer)) setLabelState('no');
@@ -514,7 +522,7 @@ export function createOfflineFetch(realFetch: typeof fetch): typeof fetch {
     if (queue.length > 0) window.setTimeout(() => void flushOfflineQueue(), cfg.startupFlushDelayMs);
   }
 
-  return async (input, init) => {
+  const send: typeof fetch = async (input, init) => {
     const p = parse(input, init);
     if (!p) return realFetch(input, init);
 
@@ -550,5 +558,23 @@ export function createOfflineFetch(realFetch: typeof fetch): typeof fetch {
       if (!cached) throw err;
       return withWaitingRows(cached, p);
     }
+  };
+
+  // Every new or edited row also carries its times in GMT and the time zone (gmtTimes.ts).
+  return async (input, init) => {
+    const p = parse(input, init);
+    const stamped = p && stampWrite(p, init?.body);
+    if (!p || !stamped) return send(input, init);
+    const res = await send(stamped.url, { ...init, body: stamped.body });
+    if (res.ok) return res;
+    let answer: unknown = null;
+    try {
+      answer = await res.clone().json();
+    } catch {
+      /* not JSON */
+    }
+    if (!isGmtRefusal(p.table, res.status, answer)) return res;
+    markGmtMissing(p.table);
+    return send(input, init);
   };
 }

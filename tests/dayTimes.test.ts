@@ -26,7 +26,7 @@ afterEach(() => setActiveDayTimes(sanitizeDayTimes(null)));
 describe('dayTimes', () => {
   it('falls back to the defaults for anything unreadable', () => {
     const def = times(null);
-    expect(def).toEqual({ dayStart: '07:00', nightStart: '21:00', dayBreak: '00:00', weekStart: 1, quietHoursFollowNight: false });
+    expect(def).toEqual({ dayStart: '07:00', nightStart: '21:00', dayBreak: '00:00', weekStart: 1, quietHoursFollowNight: false, timeZone: 'auto' });
     expect(times({ dayStart: 'x', nightStart: '25:00', weekStart: 9 })).toEqual(def);
     expect(times({ dayStart: '08:00', nightStart: '08:00' })).toEqual(def);
     expect(times({ nightStart: '19:30:00', weekStart: 0 })).toEqual({ ...def, nightStart: '19:30', weekStart: 0 });

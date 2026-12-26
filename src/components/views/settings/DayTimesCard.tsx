@@ -1,14 +1,26 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { nightRangeText, timeInWords } from '../../../lib/dayTimes';
+import { AUTO_TIME_ZONE, deviceTimeZone, listTimeZones, zoneCity, zoneOffsetLabel } from '../../../lib/timeZone';
 import type { DayTimes } from '../../../types';
 import { cardCls } from './settingsViewShared';
 
 /** Wait after the last change of a time field, so a time being typed is not saved half way. */
 const SAVE_AFTER_MS = 900;
 
-/** Settings, Day, units & display: when the day, night, daily totals and week start, saved for the whole family. */
+/** Every zone by region, for the picker. */
+function zoneGroups(): Array<{ region: string; zones: Array<{ id: string; label: string }> }> {
+  const groups = new Map<string, Array<{ id: string; label: string }>>();
+  for (const id of listTimeZones()) {
+    const region = id.includes('/') ? id.slice(0, id.indexOf('/')) : 'Other';
+    const place = id.includes('/') ? id.slice(id.indexOf('/') + 1).replace(/_/g, ' ') : id;
+    groups.set(region, [...(groups.get(region) ?? []), { id, label: `${place} (${zoneOffsetLabel(id)})` }]);
+  }
+  return [...groups].map(([region, zones]) => ({ region, zones }));
+}
+
+/** Settings, Day, units & display: the time zone, and when the day, night, daily totals and week start, saved for the whole family. */
 export const DayTimesCard: React.FC = () => {
   const { dayTimes, updateDayTimes, alarmPreferences } = useApp();
   const [draft, setDraft] = useState({ dayStart: dayTimes.dayStart, nightStart: dayTimes.nightStart, dayBreak: dayTimes.dayBreak });
@@ -49,11 +61,45 @@ export const DayTimesCard: React.FC = () => {
     </label>
   );
 
+  const zones = useMemo(zoneGroups, []);
+  const isAutoZone = dayTimes.timeZone === AUTO_TIME_ZONE;
+  const detected = deviceTimeZone();
+
   const setNow = (updates: Partial<DayTimes>) => updateDayTimes({ ...(canSave ? draft : {}), ...updates });
 
   return (
     <section className={`${cardCls} p-4 space-y-4`}>
       <div className="space-y-1.5">
+        <label className="block space-y-1.5">
+          <span className="block text-sm font-bold text-stone-900 dark:text-white">Time zone</span>
+          <select
+            value={dayTimes.timeZone}
+            onChange={(e) => setNow({ timeZone: e.target.value })}
+            className="w-full min-w-0 h-11 px-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm text-stone-900 dark:text-white"
+          >
+            <option value={AUTO_TIME_ZONE}>{`Automatic: ${zoneCity(detected)} (${zoneOffsetLabel(detected)})`}</option>
+            {!isAutoZone && !zones.some((g) => g.zones.some((z) => z.id === dayTimes.timeZone)) && (
+              <option value={dayTimes.timeZone}>{`${zoneCity(dayTimes.timeZone)} (${zoneOffsetLabel(dayTimes.timeZone)})`}</option>
+            )}
+            {zones.map((g) => (
+              <optgroup key={g.region} label={g.region}>
+                {g.zones.map((z) => (
+                  <option key={z.id} value={z.id}>
+                    {z.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        <p className="text-xs text-stone-500 dark:text-stone-400">
+          {isAutoZone
+            ? 'Each device uses its own time zone. Pick one to use it on every device, for example while travelling.'
+            : `Every device shows and logs times in ${zoneCity(dayTimes.timeZone)} time. This device is set to ${zoneCity(detected)}.`}
+        </p>
+      </div>
+
+      <div className="space-y-1.5 pt-3 border-t border-stone-100 dark:border-stone-800">
         <div className="grid grid-cols-2 gap-3">
           {timeField('dayStart', 'Day starts')}
           {timeField('nightStart', 'Night starts')}

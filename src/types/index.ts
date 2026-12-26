@@ -436,6 +436,8 @@ export interface DayTimes {
   weekStart: number;
   /** Reminder quiet hours take their times from the night instead of having their own. */
   quietHoursFollowNight: boolean;
+  /** 'auto' = the time zone of each device; or one zone for every device, for example 'Asia/Singapore'. */
+  timeZone: string;
 }
 
 export interface AlarmPreferences {

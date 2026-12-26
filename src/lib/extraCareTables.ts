@@ -1,6 +1,7 @@
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { APP_CONFIG } from '../appConfig';
 import { supabase } from './supabase';
+import { toActiveZone } from './gmtTimes';
 import { getProfileNumericId } from './entriesStorage';
 import type { SleepRecord, HealthRecord, MealRecord, ImmunisationRecord, ActivityRecord } from '../types';
 
@@ -117,7 +118,8 @@ function resolveProfileId(value: unknown): number | null {
 }
 
 export function makeCareTable<T extends CareTableRowBase>(spec: CareTableSpec) {
-  const normalize = (raw: Record<string, unknown>): T => {
+  const normalize = (saved: Record<string, unknown>): T => {
+    const raw = toActiveZone(spec.table, saved);
     const row: Record<string, unknown> = {
       id: Number(raw.id),
       created_at: String(raw.created_at ?? new Date().toISOString()),

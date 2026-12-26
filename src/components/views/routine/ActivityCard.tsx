@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Plus } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
+import { preferenceChanged } from '../../../lib/syncedPreferences';
 import { useApp } from '../../../context/AppContext';
 import { KindToggle } from '../../common/KindToggle';
 import { DATA_KINDS } from '../../../lib/dataKinds';
@@ -61,6 +62,7 @@ export const ActivityCard: React.FC = () => {
     setTabState(next);
     try {
       window.localStorage.setItem(APP_CONFIG.activities.tabStorageKey, next);
+      preferenceChanged('activity_tab');
     } catch {
       /* storage blocked: the tab is just not remembered */
     }

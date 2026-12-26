@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { APP_CONFIG } from '../../appConfig';
+import { preferenceChanged } from '../../lib/syncedPreferences';
 import { useApp } from '../../context/AppContext';
 import { EditAuthModal } from './EditAuthModal';
 import {
@@ -111,7 +112,7 @@ interface SavedJobChoice {
 
 const PRESET_IDS = new Set<string>(OPTIMIZE_PRESETS.map((p) => p.id));
 
-/** Reads the jobs picked last time on this device; falls back to every preset. */
+/** Reads the jobs picked last time (on this device, or on another one through the database); falls back to every preset. */
 function readSavedJobChoice(): SavedJobChoice {
   const fallback: SavedJobChoice = { presets: [...DEFAULT_OPTIMIZE_PRESETS], custom: '', useCustom: false };
   try {
@@ -134,6 +135,7 @@ function readSavedJobChoice(): SavedJobChoice {
 function writeSavedJobChoice(choice: SavedJobChoice) {
   try {
     localStorage.setItem(APP_CONFIG.ai.optimizeHistory.storageKey, JSON.stringify(choice));
+    preferenceChanged('optimize_history');
   } catch {
     // Private mode or full storage: the choice just isn't remembered.
   }

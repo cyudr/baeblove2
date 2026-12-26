@@ -37,6 +37,23 @@ interface SubRow {
   time_zone: string | null;
 }
 
+/** The time zone picked by hand in Settings (`setting:day_times`), or null on Automatic. */
+export function pickedTimeZone(rows: unknown): string | null {
+  for (const row of Array.isArray(rows) ? rows : []) {
+    let payload = (row as { payload?: unknown }).payload;
+    if (typeof payload === 'string') {
+      try {
+        payload = JSON.parse(payload);
+      } catch {
+        continue;
+      }
+    }
+    const zone = (payload as { data?: { value?: { timeZone?: unknown } } } | null)?.data?.value?.timeZone;
+    if (typeof zone === 'string' && zone && zone !== 'auto') return zone;
+  }
+  return null;
+}
+
 /** "Now" as wall-clock time in the family's time zone, held in a Date's UTC fields. */
 function wallClockNow(timeZone: string, now: Date): Date {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -133,7 +150,9 @@ export default async function handler(req: ApiRequest, res: ServerResponse): Pro
     const alarms = (alarmsRes.data as AlarmRow[]) ?? [];
 
     const now = new Date();
-    const timeZone = cfg.timeZone || subs.find((s) => s.time_zone)?.time_zone || DEFAULT_TIME_ZONE;
+    const settingRes = await db(cfg, 'entries?select=payload&payload->>__entry_key=eq.setting:day_times&order=updated_at.desc&limit=1');
+    const picked = settingRes.ok ? pickedTimeZone(settingRes.data) : null;
+    const timeZone = picked || cfg.timeZone || subs.find((s) => s.time_zone)?.time_zone || DEFAULT_TIME_ZONE;
     let wallNow: Date;
     try {
       wallNow = wallClockNow(timeZone, now);

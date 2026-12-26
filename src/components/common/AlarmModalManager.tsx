@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { APP_CONFIG } from '../../appConfig';
+import { preferenceChanged } from '../../lib/syncedPreferences';
 import { useApp } from '../../context/AppContext';
 import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
 import { isSupabaseConfigured } from '../../lib/supabase';
@@ -365,6 +366,7 @@ export const AlarmModalManager: React.FC = () => {
     setShortcutCfg((prev) => {
       const next = { ...prev, ...patch };
       saveAppleShortcutConfig(next);
+      preferenceChanged('apple_shortcut');
       return next;
     });
   };

@@ -205,6 +205,17 @@ Filled by the trigger `keep_old_row` on every public table except `push_subscrip
 
 ---
 
+### 2.12 Times in GMT and the time zone (Dec 2026, `schema.sql` part 10)
+
+| Column | Tables | Meaning |
+| :--- | :--- | :--- |
+| `time_zone` `varchar` | Every app table | IANA zone the clock times of the row are in, for example `Asia/Singapore`. Empty on rows saved before the column: read as `APP_CONFIG.storage.gmtTimes.olderRowsZone`. |
+| `logged_at` `timestamptz` | `growth`, `routine`, `nursing`, `sleep`, `activities`, `meals`, `health` | The moment of `date` + `time`, in GMT. |
+| `ended_at` `timestamptz` | `sleep`, `activities` | The moment of `end_date` + `end_time`, in GMT. |
+| `alarm_at` `timestamptz` | `alarms` | The moment of `alarm_date` + `alarm_time`, in GMT. Reminders ring by the clock, so they are not moved when the zone changes. |
+
+`date` and `time` stay the clock time as typed in `time_zone`. Every insert and edit is stamped in one place (`stampWrite` in `src/lib/gmtTimes.ts`, called by `offlineQueue.ts`) and every row is shown in the zone in use (`toActiveZone`). The trigger `keep_gmt_times` corrects the GMT column when only a clock column is changed. Until the SQL has run, the app saves without these columns. Milk stash items and older nursing sessions in `entries` carry the same in their JSON (`timeZone`, `expressedAt` / `loggedAt`).
+
 ## 3. Supabase `entries` table (JSON envelope)
 
 Columns: `id bigint` (52-bit hash of the logical key), `profile_id text` (logical profile id, `''` for app-wide settings), `"profile name" text`, `name text` (caregiver), `remark text`, `icon varchar` (profile rows only), `payload json`, `created_at`, `updated_at timestamptz`.
@@ -231,7 +242,11 @@ Stages tab writes (`completed_milestone`, `love_note`, `kick_session`) wait for 
 | Key | Value | Written when | Also stored |
 | :--- | :--- | :--- | :--- |
 | `units` | `metric` / `imperial` | Day, units & display change, reset | `localStorage` preferences |
-| `day_times` | `DayTimes`: `dayStart`, `nightStart` (HH:MM; night runs from `nightStart` to `dayStart`), `dayBreak` (HH:MM the daily numbers start again, default `00:00`; separate from `dayStart`, only changes how records are counted, never the records), `weekStart` (0 = Sunday … 6 = Saturday), `quietHoursFollowNight`. Read everywhere through `src/lib/dayTimes.ts`; defaults in `APP_CONFIG.dayTimes` (Dec 2026) | Settings → Day, units & display (`updateDayTimes`). With `quietHoursFollowNight` and quiet hours on, also writes `quiet_hours_start`/`quiet_hours_end` of the `"appConfig"` `alarm_settings` row | `localStorage` preferences (cache only) |
+| `theme_preference` | `auto` / `light` / `dark` | Theme changed (Dec 2026) | `localStorage` preferences |
+| `display_zoom` | `{ phone?, tablet?, laptop?, desktop?, wide? }`, each `{ overallPct, wordPct, figurePct }`: one set per kind of device (Dec 2026) | A size changed | `localStorage` preferences |
+| `auto_refresh` | `enabled`, `intervalMinutes` (Dec 2026) | Auto-reload changed | `localStorage` preferences |
+| `optimize_history`, `align_rhythm`, `activity_tab`, `apple_shortcut` | The value of the browser key of the same feature, see §4 (Dec 2026) | That choice changed | The browser key |
+| `day_times` | `DayTimes`: `dayStart`, `nightStart` (HH:MM; night runs from `nightStart` to `dayStart`), `dayBreak` (HH:MM the daily numbers start again, default `00:00`; separate from `dayStart`, only changes how records are counted, never the records), `weekStart` (0 = Sunday … 6 = Saturday), `quietHoursFollowNight`, `timeZone` (`auto` = each device's own, or one IANA zone for every device; applied by `src/lib/timeZone.ts`). Read everywhere through `src/lib/dayTimes.ts`; defaults in `APP_CONFIG.dayTimes` (Dec 2026) | Settings → Day, units & display (`updateDayTimes`). With `quietHoursFollowNight` and quiet hours on, also writes `quiet_hours_start`/`quiet_hours_end` of the `"appConfig"` `alarm_settings` row | `localStorage` preferences (cache only) |
 | `caregivers` | `string[]`: caregiver names shown as one-tap chips on the log forms (defaults to `APP_CONFIG.ui.caregiverPresets` until first edited) | Settings, Family, Caregivers: a name is added or removed (`updateCaregivers`) | none |
 | `formula_settings` | `FormulaSettings`: `fetalEfwFormula`, `gestationalMethod`, `customGestationalDays`, `growthStandard` (`who`/`sg`; type also allows `cdc`), `customFormula{…}` | Reports & backup → formulas | — |
 | `active_profile` | profile id | Profile switch / create | — |
@@ -240,6 +255,8 @@ Stages tab writes (`completed_milestone`, `love_note`, `kick_session`) wait for 
 | `song_player_settings` | `loopMode`, `playbackRate`, `volume`, `muted`, `shuffle`, `autoNext`, `sleepTimerMin`, `selectedSongId`, `loopLabels[]`, `loopLabelMatch` (`all`/`any`, used when `loopMode` is `label`) | Song player controls. Loaded once when the app opens. While the app is open, only `playbackRate` and `muted` follow other devices; once a song has played, only those two are saved, and the rest stays on the device until the app is opened again. | `localStorage` preferences (cache only: the database copy wins when the app opens) |
 | `alarm_preferences` | `AlarmPreferences` (same fields as `"appConfig"` `alarm_settings`) | Reminders → preferences | `"appConfig"` row **and** `localStorage` |
 | `theme` | `light` / `dark` | Only by the old backup restore (`importDataJSON` → `replaceAllEntries`), which no screen calls since the import review replaced it | **Never read back** (theme is device-only) |
+
+The keys from `units` to `apple_shortcut` go through `src/lib/syncedPreferences.ts`: the newest change wins, and a row older than the last change made on the device (`bae_preferences_changed_v1`) is ignored.
 
 ### 3.2 Backup files and import (no new storage)
 
@@ -257,8 +274,8 @@ Stages tab writes (`completed_milestone`, `love_note`, `kick_session`) wait for 
 | `localStorage` + cookie (365 d) | `bae_preferences_v1` | `unitSystem`, `themePreference` (`auto`/`light`/`dark`), `displayZoom{overallPct, wordPct, figurePct}`, `autoRefresh{enabled, intervalMinutes}`, `songPlayer{…}` (cache of the DB setting, with this device's own song and loop), `alarmPreferences{…}` (cache of the DB setting), `dayTimes{…}` (cache of the DB setting) | `AppContext` `read/writeCachedPreferencesToBrowser` |
 | `localStorage` + cookie | `bae_display_zoom_v1` | Legacy copy of `displayZoom` | `AppContext` (fallback read, still written) |
 | `localStorage` | `baelove_scheduled_alarms_v1` | Ringing schedule: `id`, `dbId` (→ `alarms.id`), `category`, `title`, `notes`, `sound`, `repeatRule`, `snoozeMinutes`, `quietModeApplied`, `volumePct`, `timeLabel`, `dateLabel`, `triggerAtMs`, `createdAtMs` | `utils/alarmTrigger.ts` |
-| `localStorage` | `baelove_apple_shortcut_cfg_v1` | `shortcutName`, `isConfigured` (iOS Shortcuts alarm hand-off) | `utils/alarmTrigger.ts` |
-| `localStorage` | `bae_optimize_history_v1` (`APP_CONFIG.ai.optimizeHistory.storageKey`) | Optimise History with Gemini job choice: `presets` (`notes` / `tidy` / `missing`), `custom` (own instruction, up to 600 characters), `useCustom`. This device only; no logged data. | `OptimizeHistoryModal` |
+| `localStorage` | `baelove_apple_shortcut_cfg_v1` | `shortcutName`, `isConfigured` (iOS Shortcuts alarm hand-off). Also saved as `setting:apple_shortcut`. | `utils/alarmTrigger.ts` |
+| `localStorage` | `bae_optimize_history_v1` (`APP_CONFIG.ai.optimizeHistory.storageKey`) | Optimise History with Gemini job choice: `presets` (`notes` / `tidy` / `missing`), `custom` (own instruction, up to 600 characters), `useCustom`. Also saved as a `setting:*` row (§3.1). | `OptimizeHistoryModal` |
 | `localStorage` | `bae_nursing_timer_v1` (`APP_CONFIG.breastfeeding.timerStorageKey`) | Running Nursing live timer: `latchLeft`/`latchRight`/`exprLeft`/`exprRight`/`exprTotal` clocks (`accumMs`, `runningSince`), `latchStartedAt`/`exprStartedAt` (`date`, `time`), `power{startedAtMs, stepsMin[], kinds[], pausedAtMs, modeId, label}`, `exprWasPower`. This device only. Mirrored to `active_timers` (types `latch` and `pump`, one row each), see 2.10. | `src/lib/nursingTimerStore.ts` |
 | `localStorage` | `bae_sleep_timer_v1` (`APP_CONFIG.sleep.timerStorageKey`) | Running sleep timer per profile id: `startMs`, `type` (`nap`/`night`), `place` (optional, the "Where" chips under the timer; fills the Woke up form and is saved to `sleep.place`). Cleared when the sleep is saved or cancelled. This device only. Mirrored to `active_timers` (type `sleep`), see 2.10. | `src/components/views/routine/SleepCard.tsx` |
 | `localStorage` | `bae_app_installed_v1` (`APP_CONFIG.ui.preferencesCache.installedStorageKey`) | `1` once the app detects baeblove is installed on this device (browser install accepted, or opened as the installed app); removed if the browser offers install again. `manual` when the user tapped "I have installed it" (fallback, any device); kept until site data is cleared. Either value hides the "Install app" button. This device only. | `src/hooks/useInstallPrompt.ts` |
@@ -267,10 +284,12 @@ Stages tab writes (`completed_milestone`, `love_note`, `kick_session`) wait for 
 | `localStorage` | `bae_activity_timer_v1` (`APP_CONFIG.activities.timerStorageKey`) | Running bath and activity timers per profile id: `{bath?: {startMs, activity}, activity?: {startMs, activity}}`. Cleared when saved or cancelled. Mirrored to `active_timers` (types `bath`, `activity`). | `src/lib/activityTimerStore.ts` |
 | `localStorage` | `bae_feed_timer_v1` (`APP_CONFIG.feedTimer.storageKey`) | Feed stopwatch of the Routine feed form per profile id: `{startedAt, baseMs, firstStartMs}`. Cleared when the feed is saved, reset or the minutes are set by hand. Mirrored to `active_timers` (type `feed`). | `src/lib/feedTimerStore.ts` |
 | `localStorage` | `bae_timer_drafts_v1` (`APP_CONFIG.timerDrafts.storageKey`) | Timer drafts known on this device, keyed by `draft_key`, with a `pending` flag for changes not yet in `timer_drafts`. Closed drafts are dropped once sent. | `src/lib/timerDrafts.ts` |
-| `localStorage` | `bae_activity_card_tab_v1` (`APP_CONFIG.activities.tabStorageKey`) | Last sub tab opened on the Activity card (`sleep` / `bath` / `activity`). This device only. | `src/components/views/routine/ActivityCard.tsx` |
-| `localStorage` | `bae_align_rhythm_v1` (`APP_CONFIG.charts.alignRhythm.storageKey`) | Rhythms, Align: `kinds[]` shown (`milk`, `meal`, `diaper`, `sleep`, `bath`, `activity`, `medicine`), `axis` (`date` / `day` / `weekday`) and `colour` (`number` = order on the day / `kind`; optional). This device only; no logged data. | `src/components/views/routine/rhythm/AlignRhythm.tsx` |
+| `localStorage` | `bae_activity_card_tab_v1` (`APP_CONFIG.activities.tabStorageKey`) | Last sub tab opened on the Activity card (`sleep` / `bath` / `activity`). Also saved as a `setting:*` row (§3.1). | `src/components/views/routine/ActivityCard.tsx` |
+| `localStorage` | `bae_align_rhythm_v1` (`APP_CONFIG.charts.alignRhythm.storageKey`) | Rhythms, Align: `kinds[]` shown (`milk`, `meal`, `diaper`, `sleep`, `bath`, `activity`, `medicine`), `axis` (`date` / `day` / `weekday`) and `colour` (`number` = order on the day / `kind`; optional). Also saved as a `setting:*` row (§3.1). | `src/components/views/routine/rhythm/AlignRhythm.tsx` |
 | `localStorage` | `bae_shared_sync_v1` (`APP_CONFIG.storage.sharedState.syncStorageKey`) | Per shared item (sleep, bath and activity timers of a profile, nursing timers, bottle plan): when it last changed on this device and whether that change reached the database. Bookkeeping only. This device only. | `src/lib/sharedState.ts` |
 | `localStorage` | `bae_offline_queue_v1` (`APP_CONFIG.storage.offline.queueStorageKey`) | New rows logged while the device is offline, waiting to be sent: table, request, the rows as they will be sent, and the same rows with a temporary negative `id` for display. An item is removed only after the database accepted it; refused items stay with their error. Since Dec 2026 new rows of the logging tables carry `client_id` (see §6.6), so a save with no answer within 8 seconds is also kept here and sent again without creating a duplicate. This device only. | `src/lib/offlineQueue.ts`, `src/lib/clientId.ts` |
+| `localStorage` | `bae_gmt_missing_v1` (`APP_CONFIG.storage.gmtTimes.missingStateKey`) | Per table, when the database last said it has no time zone or GMT columns (asked again after 6 hours). This device only. | `src/lib/gmtTimes.ts` |
+| `localStorage` | `bae_preferences_changed_v1` (`APP_CONFIG.storage.syncedPreferences.changedStorageKey`) | Per synced setting, when it was last changed on this device (ms). Bookkeeping only. This device only. | `src/lib/syncedPreferences.ts` |
 | `localStorage` | `bae_client_id_state_v1` (`APP_CONFIG.storage.offline.clientIdStateKey`) | Whether the database has the `client_id` column: `yes`, or `no:<time>` (asked again after 6 hours). This device only. | `src/lib/offlineQueue.ts` |
 | Cache Storage | `bae-data-v1` (last answers of database reads, used while offline), `bae-shell-v1` (the app's own files, written by `public/sw.js`) | Copies only; the database stays the source of truth. This device only. | `src/lib/offlineQueue.ts`, `public/sw.js` |
 | `localStorage` | `bae_milk_plan_edits_v1` (`APP_CONFIG.feeding.milkPlanEdits.storageKey`) | Planned feeds changed by hand on the Routine Milk intake bar (tap a projected slice for today, or a forecast slice for tomorrow), per profile id and day: `{ [profileId]: { [YYYY-MM-DD]: [{ time: 'HH:MM', ml, savedAt, seq, added }] } }`; `added` true (since Dec 23 2026) = an extra planned feed on top of the suggested ones (**Plan feed** button or a tap on an empty part of the bar), later feeds move up one number; `ml` 0 = skip that suggested feed; `savedAt` (ms, since Dec 20 2026) = when it was saved: a feed logged within 90 minutes before the planned time, after `savedAt`, uses the change up. `seq` (since Dec 20 2026) = which feed of the day it is (1 = first): once that many feeds are logged that day (top-ups within 30 minutes counted once), the change is used up, whatever the time; the time rule applies only to older changes without `seq`. Today's changes also override the Next feed card (Routine header, Overview). Days older than 2 days are dropped. No logged data. Mirrored to `active_timers` (type `milk_plan`, one row per profile), see 2.10. | `src/lib/milkPlanEdits.ts`, `src/utils/milkPlan.ts` |
@@ -285,7 +304,7 @@ Stages tab writes (`completed_milestone`, `love_note`, `kick_session`) wait for 
 
 ## 5. Proposal: database home for browser-only data
 
-**Proposal only, not in `schema.sql`**, except where marked *Done*. *Done since (Dec 2026), so no longer listed here:* running timers and the Ask Gemini chat have database homes (`active_timers`, `ai_messages`, see §2.10), and the site-unlock cookie is backed by a server-checked token and a database session (see §4). Types follow the existing schema's conventions. Each row links to the profile the same way as the other care tables (`profile_id bigint`) unless noted.
+**Proposal only, not in `schema.sql`**, except where marked *Done*. *Done another way (Dec 2026):* units, theme, sizes, auto-reload and the Apple Shortcut are saved as `setting:*` rows (§3.1), so `device_preferences` is no longer needed for them. *Done since (Dec 2026), so no longer listed here:* running timers and the Ask Gemini chat have database homes (`active_timers`, `ai_messages`, see §2.10), and the site-unlock cookie is backed by a server-checked token and a database session (see §4). Types follow the existing schema's conventions. Each row links to the profile the same way as the other care tables (`profile_id bigint`) unless noted.
 
 | Local datapoint | Proposed table | Column | Type | Recommendation |
 | :--- | :--- | :--- | :--- | :--- |
@@ -363,8 +382,7 @@ Until then, cheap wins on `entries`: change `payload` from `json` to `jsonb`, ad
 
 ### 6.5 Timestamps
 
-*Today:* care tables store local `date` + `time` without a time zone, and only `entries` has `updated_at`.
-*Proposal:* add `logged_at timestamptz` (backfilled from `date + time` in the household's zone) and `updated_at timestamptz default now()` with a trigger on every table. Keeps `date`/`time` for display, sorts and filters on one indexed column, and survives travel / daylight-saving changes.
+*Done (Dec 2026, `schema.sql` part 10):* see §2.12. Still open: `updated_at` on every table.
 
 ### 6.6 Indexes for the queries the app actually runs
 
