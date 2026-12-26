@@ -1,4 +1,5 @@
 import { SUB_TAB_TRACK, subTabButton } from '../common/subTabStyles';
+import { careToday } from '../../lib/dayTimes';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FeedPartSwitch } from '../common/FeedPartSwitch';
 import { RangeToggle, RhythmDatePicker, RhythmRangeContext } from '../views/routine/RhythmViews';
@@ -33,7 +34,6 @@ import { MilkDayPanel, type PlannedFeedPick } from './routine/MilkDayPanel';
 import { RoutineIntervalTrendChart } from './routine/RoutineIntervalTrendChart';
 import {
   ChartControls,
-  formatLocalYMD,
   formatMilkCardDateLabel,
   shiftLocalYMD,
   useChartControlState,
@@ -142,7 +142,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   // Both shows only the moving 24-hour charts (owner, Dec 22 2026); the daily ones are under Milk and Meals.
   const feedShowsMoving = feedShowsMilk && feedShowsMeals;
   const focusDate = routineInsights.todayBucket.date;
-  const todayStr = formatLocalYMD(new Date());
+  const todayStr = careToday();
   // One day past today shows the next-day forecast (src/utils/milkForecast.ts).
   const forecastDate = shiftLocalYMD(todayStr, 1);
   const maxSelectableMilkDate = focusDate > forecastDate ? focusDate : forecastDate;
@@ -342,7 +342,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     trendControls.onDailySpanChange(d as DailySpanOption);
   };
   // Rhythms date selector (owner, Dec 2026): the Day tab shows this day and every chart ends on it.
-  // null = today, so the card follows the clock past midnight.
+  // null = today, so the card follows the clock past the daily breakpoint.
   const [rhythmPickedDate, setRhythmPickedDate] = useState<string | null>(null);
   useEffect(() => {
     setRhythmPickedDate(null);
@@ -402,7 +402,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     dayTimes,
   ]);
 
-  // Remaining feeds are projected only on today, and only those that still fit before midnight.
+  // Remaining feeds are projected only on today, and only those that still fit before the day ends.
   const feedsLeftToday = useMemo(() => countFeedsLeftToday(resolvedNextFeed, todayStr), [resolvedNextFeed, todayStr]);
 
   return (

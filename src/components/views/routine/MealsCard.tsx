@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { careToday } from '../../../lib/dayTimes';
 import { Plus, X, Trash2, AlertTriangle, ChevronDown, ExternalLink } from 'lucide-react';
 import { confirmDelete } from '../../../lib/deleteConfirm';
 import { APP_CONFIG } from '../../../appConfig';
@@ -70,7 +71,7 @@ export const MealsCard: React.FC = () => {
   const [showTried, setShowTried] = useState(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
-  const todayStr = toDateStr(new Date());
+  const todayStr = careToday();
   const summary = useMemo(() => summariseMeals(meals.activeRecords, todayStr), [meals.activeRecords, todayStr]);
 
   const openForm = (next: MealForm) => {

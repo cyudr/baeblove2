@@ -1,4 +1,5 @@
 import type { HealthRecord, RoutineRecord } from '../../../../types';
+import { careDayOfDateTime, careToday } from '../../../../lib/dayTimes';
 import { type DataKind } from '../../../../lib/dataKinds';
 import { APP_CONFIG } from '../../../../appConfig';
 
@@ -33,6 +34,9 @@ export const clockMin = (time: string | null): number | null => {
   const v = Number(m[1]) * 60 + Number(m[2]);
   return v >= 0 && v < DAY_MIN ? v : null;
 };
+/** The care day (daily breakpoint to daily breakpoint) a meal, dose or other timed record counts on. */
+export const recordDay = (r: { date: string | null; time: string | null }): string | null =>
+  r.date ? careDayOfDateTime(r.date, r.time) : null;
 export const isFeed = (r: RoutineRecord) => (r.emb_mL ?? 0) > 0 || (r.formula_mL ?? 0) > 0 || (r.feed_duration_min ?? 0) > 0;
 export const isDiaper = (r: RoutineRecord) => Boolean(r.diaper || r.stool);
 /** Outline of a diaper dot whose stool colour should go to the doctor (pale, red, black). */
@@ -50,7 +54,7 @@ export type LaneKind = Extract<DataKind, 'milk' | 'meal' | 'diaper' | 'sleep' | 
 
 export const isMedicineDose = (r: HealthRecord) => (r.kind ?? 'medicine') === 'medicine' && Boolean((r.medicine ?? '').trim());
 
-export const lastDays = (n: number, end: string = ymd(new Date())): string[] =>
+export const lastDays = (n: number, end: string = careToday()): string[] =>
   Array.from({ length: n }, (_, i) => shiftYmd(end, i - (n - 1)));
 
 export const avgOfLogged = (values: DayValue[]): number | null => {

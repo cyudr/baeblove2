@@ -1,3 +1,4 @@
+import { careDayOf } from '../../lib/dayTimes';
 import { startOfWeek } from '../../lib/dayTimes';
 import {
   APP_CONFIG,
@@ -174,7 +175,7 @@ function emptyIntervalBucket(date: string): DailyRoutineIntervalBucket {
 
 /**
  * Extracts consecutive time intervals (in hours) between feeding sessions and between diaper
- * changes, bucketed by the local calendar date on which each interval completes.
+ * changes, bucketed by the care day on which each interval completes.
  * - Feeding sessions cluster split/top-up entries within sessionMergeGapMin (matching next-feed rhythm)
  *   and keep intervals between sessionMergeGapMin and 18 hours.
  * - Diaper changes ignore sub-5-minute duplicate timestamps and keep intervals up to 24 hours.
@@ -244,7 +245,7 @@ export function buildDailyRoutineIntervalSummary(records: RoutineRecord[]): Rout
       const diffMin = (diaperSessions[i] - diaperSessions[i - 1]) / 60_000;
       if (diffMin >= DIAPER_MIN_INTERVAL_MIN && diffMin <= DIAPER_MAX_INTERVAL_MIN) {
         const hours = Math.round((diffMin / 60) * 100) / 100;
-        const dateKey = formatLocalDateYMD(new Date(diaperSessions[i]));
+        const dateKey = careDayOf(diaperSessions[i]);
         ensureBucket(dateKey).diaperIntervalsHours.push(hours);
         latestDiaperIntervalHours = hours;
       }

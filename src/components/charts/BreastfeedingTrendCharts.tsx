@@ -12,7 +12,8 @@ import {
 } from '../../appConfig';
 import { parseCalendarDateUTC } from '../../utils/ageCalculator';
 import { computeNiceAxisScale, formatCompactNumber } from '../../utils/chartZoom';
-import { startOfWeek } from '../../lib/dayTimes';
+import { sessionDay } from '../../utils/nursingInsights';
+import { careToday, startOfWeek } from '../../lib/dayTimes';
 import { useApp } from '../../context/AppContext';
 import { getFigureZoomScale, useChartContainerWidth } from '../../hooks/useChartContainerWidth';
 import { formatMl, roundMl } from '../../utils/mlAmount';
@@ -130,7 +131,7 @@ interface BreastfeedingTrendChartsProps {
 }
 
 export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> = ({
-  sessions,
+  sessions: loggedSessions,
   schedule,
   stashSlot,
 }) => {
@@ -142,7 +143,12 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
   const durScrollRef = useRef<HTMLDivElement | null>(null);
   const measuredVolW = useChartContainerWidth(volScrollRef, bfChartCfg.fallbackWidthPx);
   const measuredDurW = useChartContainerWidth(durScrollRef, bfChartCfg.fallbackWidthPx);
-  const todayStr = useMemo(() => formatLocalYMD(new Date()), []);
+  const todayStr = careToday();
+  // Each session under the day it counts on (daily breakpoint to daily breakpoint).
+  const sessions = useMemo(
+    () => loggedSessions.map((s) => ({ ...s, date: sessionDay(s) })),
+    [loggedSessions, dayTimes.dayBreak]
+  );
   const [focusedDate, setFocusedDate] = useState<string>(todayStr);
 
   // Which metric the single Rhythms card shows

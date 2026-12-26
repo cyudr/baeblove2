@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { careDayOf, careDayStartMs, careToday } from '../../../lib/dayTimes';
 import type { RoutineRecord } from '../../../types';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
@@ -25,8 +26,8 @@ const AXIS_W = 34;
 const TOP = 10;
 const BOTTOM = 20;
 
-/** Local midnight at the start of a day, week (its first day) or month. */
-const periodStartMs = (key: string) => new Date(`${key.length === 7 ? `${key}-01` : key}T00:00`).getTime();
+/** The daily breakpoint at the start of a day, week (its first day) or month. */
+const periodStartMs = (key: string) => careDayStartMs(key.length === 7 ? `${key}-01` : key);
 
 interface LinePoint {
   x: number;
@@ -61,7 +62,7 @@ const stoolEdge = (mark: StoolMark) => (mark.warning ? '#dc2626' : '#a8a29e');
 
 /**
  * Moving 24-hour total (owner, Dec 22 2026): Rhythms, Feed, Both. At every moment the line shows
- * what was given in the 24 hours before it, so it does not start again at midnight like the daily
+ * what was given in the 24 hours before it, so it does not start again at the daily breakpoint like the daily
  * bars. The thick line is smoothed; the thin one behind it (days wide enough) moves with every
  * feed or meal. Same sideways strip, zoom and days in view as the other Rhythms charts.
  */
@@ -109,7 +110,7 @@ export const MovingTotalChart: React.FC<{
   const cfg = APP_CONFIG.charts.movingTotal;
   const windowMs = cfg.windowHours * HOUR_MS;
   const { granularity, dailySpan, weeklySpan, monthlySpan } = controls;
-  const { displayZoom } = useApp();
+  const { displayZoom, dayTimes } = useApp();
   const H = Math.round(cfg.baseHeightPx * getFigureZoomScale(displayZoom));
   const plotH = H - TOP - BOTTOM;
 
@@ -153,23 +154,23 @@ export const MovingTotalChart: React.FC<{
     const [y, m] = last.split('-').map(Number);
     const end =
       granularity === 'monthly'
-        ? new Date(y, m, 1).getTime()
+        ? careDayStartMs(formatLocalYMD(new Date(y, m, 1, 12)))
         : periodStartMs(shiftLocalYMD(last, granularity === 'weekly' ? 7 : 1));
     return [...keys.map(periodStartMs), end];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firstKey, keys.length, granularity]);
+  }, [firstKey, keys.length, granularity, dayTimes.dayBreak]);
 
   const targets = useMemo(() => {
     if (!firstKey || !targetFor) return [];
     const out: { ms: number; target: DailyMilkTarget }[] = [];
-    const today = formatLocalYMD(new Date(nowMs));
+    const today = careDayOf(nowMs);
     for (let d = firstKey.length === 7 ? `${firstKey}-01` : firstKey; d <= today; d = shiftLocalYMD(d, 1)) {
       const target = targetFor(d);
-      if (target) out.push({ ms: new Date(`${d}T12:00`).getTime(), target });
+      if (target) out.push({ ms: careDayStartMs(d) + 12 * HOUR_MS, target });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firstKey, targetFor, formatLocalYMD(new Date(nowMs))]);
+  }, [firstKey, targetFor, careDayOf(nowMs)]);
 
   const daysPerCol = granularity === 'daily' ? 1 : granularity === 'weekly' ? 7 : 30.4;
   const dayPx = colW / daysPerCol;
@@ -303,7 +304,7 @@ export const MovingTotalChart: React.FC<{
     everyFeedPath,
     smoothPath,
     colours,
-    formatLocalYMD(new Date()),
+    careToday(),
   ]);
   const momentAtX = (clientX: number) => {
     const svg = scrollRef.current?.querySelector('svg');
@@ -332,7 +333,7 @@ export const MovingTotalChart: React.FC<{
     if (picked === null || startMs === null || !hasLine) return null;
     const t = Math.min(nowMs, Math.max(startMs, picked));
     const date = formatLocalYMD(new Date(t));
-    const target = targetFor?.(date);
+    const target = targetFor?.(careDayOf(t));
     const targetRow = target
       ? [
           {

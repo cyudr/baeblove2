@@ -1,4 +1,5 @@
 import { APP_CONFIG } from '../appConfig';
+import { careDayOf, careDayOfDateTime, careToday } from '../lib/dayTimes';
 import type {
   BreastfeedingSession,
   ChildProfile,
@@ -15,7 +16,6 @@ import { getProfileAgeDays, getStageStops, stopIndexForAge } from './stageTimeli
 import { getSleepSpans } from './sleepSummary';
 import { activityKindOf, activityMinutes, activityTitle } from './activitySummary';
 import { summariseMeals, hasReaction } from './mealSummary';
-import { getLocalTodayDateStr } from './ageCalculator';
 
 export interface GeminiExtraInput {
   activeProfile: ChildProfile | undefined;
@@ -37,7 +37,6 @@ export interface GeminiExtraInput {
 export function buildGeminiExtraSections(input: GeminiExtraInput): string[] {
   const { activeProfile, sleepRecords, activityRecords = [], mealRecords, healthRecords, nursingSessions, stashItems, milestones } = input;
   const limits = APP_CONFIG.ai.contextLimits;
-  const today = getLocalTodayDateStr();
   const lines: string[] = [];
 
   // Stage and next checkup
@@ -65,7 +64,7 @@ export function buildGeminiExtraSections(input: GeminiExtraInput): string[] {
   } else {
     const byDay = new Map<string, { min: number; naps: number }>();
     for (const { record, span } of spans) {
-      const day = record.date ?? '';
+      const day = careDayOf(span.start);
       const cur = byDay.get(day) ?? { min: 0, naps: 0 };
       cur.min += (span.end - span.start) / 60_000;
       if (record.sleep_type !== 'night') cur.naps += 1;
@@ -84,7 +83,7 @@ export function buildGeminiExtraSections(input: GeminiExtraInput): string[] {
   } else {
     const byDay = new Map<string, Map<string, number>>();
     for (const r of activityRecords) {
-      const day = r.date ?? '';
+      const day = r.date ? careDayOfDateTime(r.date, r.time) : '';
       const label = activityKindOf(r) === 'bath' ? 'bath' : activityTitle(r);
       const cur = byDay.get(day) ?? new Map<string, number>();
       cur.set(label, (cur.get(label) ?? 0) + (activityMinutes(r) ?? 0));
@@ -97,7 +96,7 @@ export function buildGeminiExtraSections(input: GeminiExtraInput): string[] {
   }
 
   // Meals
-  const meals = summariseMeals(mealRecords, today);
+  const meals = summariseMeals(mealRecords, careToday());
   lines.push('', `=== SOLID FOOD (${meals.sorted.length} logged meals) ===`);
   if (meals.sorted.length === 0) {
     lines.push('No meals logged.');

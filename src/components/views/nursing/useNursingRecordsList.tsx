@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { careDayOfDateTime, careToday } from '../../../lib/dayTimes';
 import { matchesCaregiverFilter } from '../../../utils/caregiver';
 import { APP_CONFIG } from '../../../appConfig';
 import type {
@@ -32,7 +33,7 @@ export function useNursingRecordsList({
   const [isSessionTableExpanded, setIsSessionTableExpanded] = useState<boolean>(false);
   // Records card: the latest days are listed, each folded until tapped.
   const recordDayLimit = APP_CONFIG.ui.foldedRecordDaysCount;
-  const recordDayFolds = useDayFolds();
+  const recordDayFolds = useDayFolds(careToday());
   const loggerFilteredSessions = useMemo(
     () =>
       historyLoggerFilter.length === 0
@@ -109,7 +110,7 @@ export function useNursingRecordsList({
   const nursingRecords = useMemo<NursingRecord[]>(() => {
     const rows: NursingRecord[] = historySessions.map((s) => ({
       key: `s-${s.id}`,
-      date: s.date,
+      date: careDayOfDateTime(s.date, s.time),
       sortKey: `${s.date}T${(s.time || '00:00').slice(0, 5)}`,
       type: 'session' as const,
       s,
@@ -119,12 +120,12 @@ export function useNursingRecordsList({
       const expressionsShown = sessionFilter.length === 0 || sessionFilter.includes('expression');
       for (const e of stashEvents) {
         if (expressionsShown && e.kind === 'stored' && e.item.sourceSessionId) continue;
-        rows.push({ key: e.key, date: e.date, sortKey: `${e.date}T${e.time || '00:00'}`, type: 'stash', e });
+        rows.push({ key: e.key, date: careDayOfDateTime(e.date, e.time), sortKey: `${e.date}T${e.time || '00:00'}`, type: 'stash', e });
       }
     }
     return rows
       .filter((r) => r.type !== 'session' || !isPendingDelete(`nursing:${r.s.id}`))
-      .sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+      .sort((a, b) => b.date.localeCompare(a.date) || b.sortKey.localeCompare(a.sortKey));
   }, [historySessions, stashEvents, sessionFilter, isPendingDelete]);
 
   return {

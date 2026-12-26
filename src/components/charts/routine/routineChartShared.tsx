@@ -6,10 +6,10 @@ import { chartRangeStart } from '../../../lib/historyWindow';
 import type { RoutineRecord } from '../../../types';
 import { parseCalendarDateUTC } from '../../../utils/ageCalculator';
 import { APP_CONFIG } from '../../../appConfig';
-import { startOfWeek } from '../../../lib/dayTimes';
+import { careToday, startOfWeek } from '../../../lib/dayTimes';
 import {
   DEFAULT_MILK_FORMULA,
-  getRoutineRecordDate,
+  getRoutineCareDay,
   isMilkTargetEligibleOnDate,
   type DailyRoutineBucket,
   type DailySpanOption,
@@ -399,7 +399,7 @@ export const shiftYmdLocal = (ymd: string, days: number): string => {
 };
 /** Routine rows logged on a day that match, for the Edit button of a daily chart tip. */
 export function dayRoutineTargets(records: RoutineRecord[], date: string, match: (r: RoutineRecord) => boolean): RhythmEditTarget[] {
-  return records.filter((r) => getRoutineRecordDate(r) === date && match(r)).map((record) => ({ kind: 'routine', record }));
+  return records.filter((r) => getRoutineCareDay(r) === date && match(r)).map((record) => ({ kind: 'routine', record }));
 }
 
 export const LoggedByTipLine: React.FC<{
@@ -411,7 +411,7 @@ export const LoggedByTipLine: React.FC<{
   if (!periodKey) return null;
   const match = kind === 'feed' ? isFeedRow : kind === 'diaper' ? isDiaperRow : (r: RoutineRecord) => isFeedRow(r) || isDiaperRow(r);
   const text = loggedByText(
-    records.filter((r) => match(r) && recordInPeriod(getRoutineRecordDate(r), granularity, periodKey)).map((r) => r.name)
+    records.filter((r) => match(r) && recordInPeriod(getRoutineCareDay(r), granularity, periodKey)).map((r) => r.name)
   );
   return text ? <span className="basis-full font-sans text-stone-600 dark:text-stone-300">{text}</span> : null;
 };
@@ -571,7 +571,7 @@ export interface RoutineStripSpec {
 export const weekStartOf = (ymd: string) => formatLocalYMD(startOfWeek(new Date(`${ymd}T12:00`)));
 /** True for the week (its first day, YYYY-MM-DD) or month (YYYY-MM) that holds today. */
 export const isCurrentPeriodKey = (key: string) => {
-  const today = formatLocalYMD(new Date());
+  const today = careToday();
   return key.length === 7 ? key === today.slice(0, 7) : key === weekStartOf(today);
 };
 export const lastDayOfMonth = (ym: string) => {
@@ -586,12 +586,12 @@ export function useRoutineStripSpec(
   span: number | 'all'
 ): RoutineStripSpec | null {
   const rhythm = useRhythmDate();
-  const today = formatLocalYMD(new Date());
+  const today = careToday();
   const cfg = APP_CONFIG.charts.trendStrip;
   const firstLogged = useMemo(() => {
     let first: string | null = null;
     for (const r of records) {
-      const d = getRoutineRecordDate(r);
+      const d = getRoutineCareDay(r);
       if (d && (!first || d < first)) first = d;
     }
     return first;

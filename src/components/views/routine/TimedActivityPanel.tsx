@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { careDayOf, careDayStartMs } from '../../../lib/dayTimes';
 import { Play, Square, X, Trash2, Pencil } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
@@ -188,9 +189,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
   }, [mine, nextActivity, pickList, kind]);
 
   const today = useMemo(() => {
-    const midnight = new Date(now);
-    midnight.setHours(0, 0, 0, 0);
-    const dayStart = midnight.getTime();
+    const dayStart = careDayStartMs(careDayOf(now));
     let minutes = 0;
     let count = 0;
     const byName = new Map<string, number>();

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { careDayOf, careToday } from '../../lib/dayTimes';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
 import { APP_CONFIG } from '../../appConfig';
 import { formatProfileAge } from '../../utils/stageTimeline';
@@ -189,8 +190,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   );
   const [mealDraft, setMealDraft] = useState<MealDraft>(emptyMealDraft);
   const mealSummary = useMemo(
-    () => summariseMeals(meals.activeRecords, getCurrentDateStr()),
-    [meals.activeRecords]
+    () => summariseMeals(meals.activeRecords, careToday()),
+    [meals.activeRecords, careToday()]
   );
   // Feeding stage: milk only, milk and meals, or meals only (chosen, or by age when not chosen).
   const feeding = useFeedingStage();
@@ -606,7 +607,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   // bar overrides the suggestion, so this card and the bar always match (owner, Dec 19 2026).
   const milkPlanEdits = useMilkPlanEdits(activeProfile?.id);
   const nextFeedPlan = useMemo(() => {
-    const todayYmd = getCurrentDateStr();
+    const todayYmd = careToday();
     const bucket = routineInsights.todayBucket;
     if (!suggestedNextFeed || bucket.date !== todayYmd) return null;
     return planForNextFeed({
@@ -636,8 +637,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     if (!first) return null;
     const d = new Date(first.atMs);
     const pad = (v: number) => String(v).padStart(2, '0');
-    const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-    const forecast = date !== getCurrentDateStr();
+    const date = careDayOf(d);
+    const forecast = date !== careToday();
     const earliest = nextFeedPlan.earliestPlanMs;
     return {
       date,

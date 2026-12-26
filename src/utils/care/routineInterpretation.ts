@@ -1,3 +1,4 @@
+import { careToday } from '../../lib/dayTimes';
 import {
   APP_CONFIG,
   type MilkFormulaConfig,
@@ -137,15 +138,16 @@ export function interpretRoutineTable(
   formulaConfig: MilkFormulaConfig = DEFAULT_MILK_FORMULA,
   birthDate?: string | null
 ): RoutineInterpretation {
-  const todayStr = formatLocalDateYMD(new Date());
+  const todayStr = careToday();
   const bucketMap = buildDailyRoutineBucketMap(records);
 
   const allDatesDesc = Array.from(bucketMap.keys()).sort((a, b) => b.localeCompare(a));
   const hasToday = bucketMap.has(todayStr);
-  // Just after midnight nothing is logged yet today: still show today (a new, empty day), not
+  // Just after the daily breakpoint nothing is logged yet today: still show today (a new, empty day), not
   // yesterday as if it were still running. Older gaps in logging keep showing the last day logged.
+  const todayNoon = parseLocalDateYMD(todayStr);
   const yesterdayStr = formatLocalDateYMD(
-    new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - 1, 12)
+    new Date(todayNoon.getFullYear(), todayNoon.getMonth(), todayNoon.getDate() - 1, 12)
   );
   const focusDate =
     hasToday || allDatesDesc[0] === yesterdayStr ? todayStr : allDatesDesc[0] ?? todayStr;
@@ -231,7 +233,7 @@ export function interpretRoutineTable(
   // kept inside the per-feed range so a few big or small feeds can't push it out of bounds.
   const ownCfg = APP_CONFIG.feeding.ownFeedAmount;
   const ownFromDate = formatLocalDateYMD(
-    new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - ownCfg.lookbackDays, 12)
+    new Date(todayNoon.getFullYear(), todayNoon.getMonth(), todayNoon.getDate() - ownCfg.lookbackDays, 12)
   );
   const ownAmounts = allSessions
     .filter((sn) => !sn.hasUnmeasuredFeed && sn.totalMl > 0 && sn.dateKey >= ownFromDate && sn.dateKey < todayStr)
@@ -268,7 +270,7 @@ export function interpretRoutineTable(
         : latestSession.durationMin > 0
           ? ` (${latestSession.durationMin} min)`
           : '';
-    lastFeedLabel = `${latestSession.dateKey} · ${latestSession.time || '—'}${detailText}`;
+    lastFeedLabel = `${latestSession.startMs !== null ? formatLocalDateYMD(new Date(latestSession.startMs)) : latestSession.dateKey} · ${latestSession.time || '—'}${detailText}`;
   }
 
   const insights: string[] = [];

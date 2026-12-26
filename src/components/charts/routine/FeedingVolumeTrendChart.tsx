@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { careToday } from '../../../lib/dayTimes';
 import { editAction } from '../../views/routine/RhythmViews';
 import type { RoutineRecord } from '../../../types';
 import { UnitConverter } from '../../../data/growthStandards';
@@ -33,7 +34,6 @@ import {
   computeNiceAxisMax,
   computePeriodRecommendedMl,
   dayRoutineTargets,
-  formatLocalYMD,
   formatNum,
   getDayIndexLabel,
   getMonthIndexLabel,
@@ -149,7 +149,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
   }, [granularity, dailySeries.length]);
 
   const dailyAvgMl = useMemo(() => {
-    const liveTodayStr = formatLocalYMD(new Date());
+    const liveTodayStr = careToday();
     const active = windowSeries.filter((d) => d.date !== liveTodayStr && d.totalMl > 0);
     if (active.length === 0) return null;
     return Math.round(active.reduce((s, d) => s + d.totalMl, 0) / active.length);
@@ -322,7 +322,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
     birthDate,
     focusDate,
     recommendedFeedMl,
-    formatLocalYMD(new Date()),
+    careToday(),
   ]);
   useTouchInspect<string>(dailyScrollRef, {
     at: (cx) => columnKeyAt(dailyScrollRef.current, cx),
@@ -594,7 +594,7 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
               );
 
               // Today is marked in every Rhythms chart (owner, Dec 18 2026).
-              const isToday = bucket.date === formatLocalYMD(new Date());
+              const isToday = bucket.date === careToday();
               const dayLabel = isToday ? 'Today' : formatChartDay(bucket.date);
               const dayBadge = getDayIndexLabel(bucket.date, birthDate);
               const dayTarget = dailyTargets[idx];

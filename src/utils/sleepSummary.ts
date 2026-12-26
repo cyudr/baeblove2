@@ -1,3 +1,4 @@
+import { careDayOf, careDayStartMs } from '../lib/dayTimes';
 import type { SleepRecord } from '../types';
 import type { RunningSleep } from '../lib/sleepTimerStore';
 
@@ -43,11 +44,9 @@ export function getSleepSpans(records: SleepRecord[]): SleepSpan[] {
     .sort((a, b) => b.span.start - a.span.start);
 }
 
-/** Today's sleep (since local midnight, including a running timer) and how long the baby has been awake. */
+/** Today's sleep (since the daily breakpoint, including a running timer) and how long the baby has been awake. */
 export function summariseSleep(spans: SleepSpan[], running: RunningSleep | null, now: number) {
-  const midnight = new Date(now);
-  midnight.setHours(0, 0, 0, 0);
-  const dayStart = midnight.getTime();
+  const dayStart = careDayStartMs(careDayOf(now));
   let totalMs = 0;
   let naps = 0;
   for (const { record, span } of spans) {

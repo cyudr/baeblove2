@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { careDayOf, clockHourMarks, toDayMinute } from '../../lib/dayTimes';
 import { History, Plus, Timer } from 'lucide-react';
 import { UnitConverter } from '../../data/growthStandards';
 import type { DailyRoutineBucket, NextFeedRecommendation } from '../../utils/careInterpreter';
@@ -95,11 +96,12 @@ function ordinal(n: number): string {
   return `${r}${r % 10 > 3 ? 'th' : suffix}`;
 }
 
+/** Minutes after the daily breakpoint, where the strip and the day's totals start. */
 function parseClockMinutes(time: string): number | null {
   const m = /^(\d{1,2}):(\d{2})/.exec(time.trim());
   if (!m) return null;
   const mins = Number(m[1]) * 60 + Number(m[2]);
-  return mins >= 0 && mins < MINUTES_PER_DAY ? mins : null;
+  return mins >= 0 && mins < MINUTES_PER_DAY ? toDayMinute(mins) : null;
 }
 
 function greetingFor(hour: number): string {
@@ -140,7 +142,7 @@ const FeedStrip: React.FC<{
     .filter((u): u is typeof u & { min: number } => u.min !== null);
   const maxMl = Math.max(1, ...feeds.map((f) => f.totalMl));
   const x = (min: number) => 8 + (min / MINUTES_PER_DAY) * (W - 16);
-  const labelTimes = [0, 360, 720, 1080, 1440];
+  const labelTimes = clockHourMarks(6);
   // Dots follow the timeline's width and stay clear of their neighbours (feeds, then breastfeeds).
   const TRACK_H = 6;
   const dots = timelineDotScale(W - 16, TRACK_H, [
@@ -276,16 +278,16 @@ const FeedStrip: React.FC<{
           {l.time}
         </text>
       ))}
-      {labelTimes.map((t, i) => (
+      {labelTimes.map(({ at, hour }) => (
         <text
-          key={t}
-          x={i === 0 ? 8 : i === labelTimes.length - 1 ? W - 8 : x(t)}
+          key={at}
+          x={x(at * 60)}
           y={axisY}
           fontSize="10"
-          textAnchor={i === 0 ? 'start' : i === labelTimes.length - 1 ? 'end' : 'middle'}
+          textAnchor={at < 1 ? 'start' : at > 23 ? 'end' : 'middle'}
           className="fill-stone-500 dark:fill-stone-400 font-mono"
         >
-          {`${t / 60}:00`}
+          {`${hour}:00`}
         </text>
       ))}
     </svg>
@@ -344,11 +346,11 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
   const { mode: installMode } = useInstallPrompt();
   const reserveInstallRoom = Boolean(p.heroSlot) && installMode !== null;
   const captionText = formatOverviewCaption(p.caption, p.ageLabel);
-  const nowMin = p.isTodayBucket ? now.getHours() * 60 + now.getMinutes() : null;
-  const nextMin =
-    p.isTodayBucket && p.nextFeed && p.nextFeed.isToday ? parseClockMinutes(p.nextFeed.recommendedTime) : null;
-
   const { bucket } = p;
+  const nowMin = p.isTodayBucket ? toDayMinute(now.getHours() * 60 + now.getMinutes()) : null;
+  const nextMin =
+    p.isTodayBucket && p.nextFeed && careDayOf(p.nextFeed.recommendedTimestampMs) === bucket.date ? parseClockMinutes(p.nextFeed.recommendedTime) : null;
+
   const hasTarget = p.targetEligible && p.targetMl !== null && p.targetMl > 0;
   const ringScale = hasTarget ? Math.max(p.targetMl as number, bucket.totalMl) : bucket.totalMl;
   const gapMl = hasTarget ? Math.max(0, (p.targetMl as number) - bucket.totalMl) : null;
@@ -360,16 +362,18 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
   const avgGapMin =
     feedMins.length >= 2 ? (feedMins[feedMins.length - 1] - feedMins[0]) / (feedMins.length - 1) : null;
 
+  // A time before the daily breakpoint is late in the day, not early.
+  const byDayTime = (a: string, b: string) => (parseClockMinutes(a) ?? 0) - (parseClockMinutes(b) ?? 0);
   const lastFeedTime =
     [...bucket.feedEntries.map((f) => f.time), ...bucket.breastfeedEntries.map((f) => f.time)]
       .filter(Boolean)
-      .sort()
+      .sort(byDayTime)
       .pop() ?? null;
   // What the last feed was, shown under its time (round 3 review, U7).
   const lastFeedDetail = (() => {
-    const bottle = [...bucket.feedEntries].filter((f) => f.time).sort((x, y) => x.time.localeCompare(y.time)).pop();
-    const latch = [...bucket.breastfeedEntries].filter((f) => f.time).sort((x, y) => x.time.localeCompare(y.time)).pop();
-    if (latch && (!bottle || latch.time > bottle.time)) return `Breastfeed, ${latch.durationMin} min`;
+    const bottle = [...bucket.feedEntries].filter((f) => f.time).sort((x, y) => byDayTime(x.time, y.time)).pop();
+    const latch = [...bucket.breastfeedEntries].filter((f) => f.time).sort((x, y) => byDayTime(x.time, y.time)).pop();
+    if (latch && (!bottle || byDayTime(latch.time, bottle.time) > 0)) return `Breastfeed, ${latch.durationMin} min`;
     if (!bottle) return '';
     const kind = bottle.ebmMl > 0 && bottle.formulaMl > 0 ? 'Bottle' : bottle.formulaMl > 0 ? 'Formula' : 'EBM';
     return `${kind}, ${bottle.totalMl} mL`;

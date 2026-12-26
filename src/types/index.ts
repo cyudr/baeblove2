@@ -430,6 +430,8 @@ export interface DayTimes {
   dayStart: string;
   /** HH:MM the night starts. */
   nightStart: string;
+  /** HH:MM the daily numbers start again (totals, feed plans, chart days); its own setting. */
+  dayBreak: string;
   /** First day of the week, 0 = Sunday ... 6 = Saturday. */
   weekStart: number;
   /** Reminder quiet hours take their times from the night instead of having their own. */

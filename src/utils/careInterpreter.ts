@@ -64,6 +64,7 @@ export {
   buildMonthlyRoutineBoxPlots,
   buildWeeklyRoutineBoxPlots,
   clusterFeedSessions,
+  getRoutineCareDay,
   computeBoxPlotStats,
   withNursingLatchFeeds,
 } from './care/routineBuckets';

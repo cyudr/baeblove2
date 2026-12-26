@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { careNightBands, clockHourMarks, careToday, toDayMinute } from '../../../../lib/dayTimes';
 import { useHistoryNeed } from '../../../../hooks/useHistoryNeed';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../../types';
@@ -10,8 +11,9 @@ import { feedMark, timelineDotScale } from '../../../../utils/timelineScale';
 import { useTouchInspect } from '../../../../hooks/useTouchInspect';
 import { useItemCache } from '../../../../hooks/useItemCache';
 import { usePinchZoom } from '../../../../hooks/useTrendStrip';
-import { getRoutineRecordDate } from '../../../../utils/careInterpreter';
+import { getRoutineCareDay } from '../../../../utils/careInterpreter';
 import { APP_CONFIG } from '../../../../appConfig';
+import { useApp } from '../../../../context/AppContext';
 import type { RunningSleep } from '../../../../lib/sleepTimerStore';
 import { formatChartDay } from '../../../../utils/formatDate';
 import { ChartTipBody, ChartTipFrame } from '../../../charts/ChartTip';
@@ -42,10 +44,10 @@ import {
   STOOL_WARNING_RING,
   dayLabel,
   isMedicineDose,
+  recordDay,
   shiftYmd,
   stoolOrder,
   tinyBtn,
-  ymd,
 } from './rhythmShared';
 
 // Moved out of RhythmViews.tsx with the code unchanged.
@@ -76,7 +78,7 @@ const laneY = (i: number) => TOP + i * LANE_H + LANE_H / 2;
 /**
  * Day timeline (owner, Dec 18 2026): one continuous strip of days that scrolls sideways like the
  * Milk intake bar. Lane names stay still on the left; each day is one card width, joined to the
- * next at a midnight line with the day's name above it. The kind buttons and legend show the day
+ * next at a line (the daily breakpoint) with the day's name above it. The kind buttons and legend show the day
  * that fills most of the strip, and in the Rhythms card that day is the card's chosen day.
  */
 export const DayRhythm: React.FC<DayRhythmProps> = ({
@@ -90,7 +92,8 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   showMeals,
   alwaysShowMedicine = false,
 }) => {
-  const today = ymd(new Date());
+  const { dayTimes } = useApp();
+  const today = careToday();
   // Redraw once a minute so the now line keeps up with the clock.
   const [, setMinuteTick] = useState(0);
   useEffect(() => {
@@ -160,11 +163,11 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     const see = (d: string | null | undefined) => {
       if (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && (!first || d < first)) first = d;
     };
-    for (const r of routine) see(getRoutineRecordDate(r));
-    for (const m of meals) see(m.date);
-    for (const h of medicine) if (isMedicineDose(h)) see(h.date);
+    for (const r of routine) see(getRoutineCareDay(r));
+    for (const m of meals) see(recordDay(m));
+    for (const h of medicine) if (isMedicineDose(h)) see(recordDay(h));
     return first as string | null;
-  }, [routine, meals, medicine]);
+  }, [routine, meals, medicine, dayTimes.dayBreak]);
   const dates = useMemo(() => {
     let first = minDate ?? earliestLogged ?? today;
     if (!minDate) {
@@ -197,7 +200,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
       out.set(d, { data, items: buildDayItems(d, data, (min) => (min / DAY_MIN) * panelW), totals: dayTotals(data) });
     }
     return out;
-  }, [routine, meals, medicine, sleepSpans, activities, runningBath, runningActivity, dates, visibleIdx, panelW, nearby]);
+  }, [routine, meals, medicine, sleepSpans, activities, runningBath, runningActivity, dates, visibleIdx, panelW, nearby, dayTimes.dayBreak]);
 
   const shown = models.get(visible) ?? models.get(dates[dates.length - 1]);
   const shownData = shown?.data;
@@ -337,7 +340,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
 
   // Find the item nearest the finger or pointer, in the lane under it. Dots are small on a phone,
   // so a tap counts within `reach` pixels of a dot or bar.
-  // Marks near midnight spill over the day line, so the days on either side are searched too.
+  // Marks near the daily breakpoint spill over the day line, so the days on either side are searched too.
   const hitTest = (px: number, py: number, day: string, reach: number, keepLane = false): string | null => {
     const items: DayItem[] = [];
     for (const [nd, off] of [[day, 0], [shiftYmd(day, -1), -panelW], [shiftYmd(day, 1), panelW]] as const) {
@@ -377,13 +380,13 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     select: setPickKey,
   });
   // Tapping a mark redraws only the days it leaves and enters.
-  const drawDay = useItemCache([models, dates, lanes.join(), panelW, visible, focus, today, Math.floor(Date.now() / 60_000)]);
+  const drawDay = useItemCache([models, dayTimes, dates, lanes.join(), panelW, visible, focus, today, Math.floor(Date.now() / 60_000)]);
 
   const renderDay = (d: string, i: number) => {
     const model = models.get(d);
     if (!model) return <div key={d} className="shrink-0" style={{ width: panelW, height: H }} aria-hidden="true" />;
     const { data } = model;
-    const nowMin = d === today ? new Date().getHours() * 60 + new Date().getMinutes() : null;
+    const nowMin = d === today ? toDayMinute(new Date().getHours() * 60 + new Date().getMinutes()) : null;
     const maxMl = Math.max(1, ...data.feeds.map((f) => f.ml));
     const feedDots = timelineDotScale(panelW, TRACK_H, data.feeds.map((f) => x(f.min)));
     const mealDots = timelineDotScale(panelW, TRACK_H, data.dayMeals.map((m) => x(m.min)));
@@ -398,7 +401,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     const laneBottom = TOP + lanes.length * LANE_H;
     // Hour marks every 1, 2, 3, 6, 12 or 24 hours, whichever keeps them about 44 px apart.
     const hourStep = [1, 2, 3, 6, 12, 24].find((st) => (st * panelW) / 24 >= 44) ?? 24;
-    const hourMarks = Array.from({ length: Math.ceil(24 / hourStep) }, (_, n) => n * hourStep);
+    const hourMarks = clockHourMarks(hourStep, dayTimes).filter((m) => m.at < 24);
     // Wrapped in a div: SVG elements have no offsetLeft, which the scrolling reads.
     return (
       <div key={d} className="relative shrink-0" style={{ width: panelW }}>
@@ -422,7 +425,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         }}
       >
         {/* Today is marked by its name in green and the now line (owner, Dec 18 2026: no shading). */}
-        {/* Day name, at the midnight line where this day starts; shorter as the day narrows. */}
+        {/* Day name, at the line where this day starts; shorter as the day narrows. */}
         {panelW >= 34 && (
           <text
             x={4}
@@ -440,21 +443,25 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
             {panelW >= 150 ? dayLabel(d, today) : d === today ? 'Today' : formatChartDay(d)}
           </text>
         )}
-        {hourMarks.map((h) =>
-          h === 0 ? null : (
-            <line key={h} x1={x(h * 60)} y1={TOP} x2={x(h * 60)} y2={laneBottom} strokeWidth="1" className="stroke-stone-200 dark:stroke-stone-800" />
+        {/* The night (the family's own times) behind the lanes, as on the Align chart. */}
+        {careNightBands(dayTimes).map(([from, to]) => (
+          <rect key={from} x={x(from)} y={TOP} width={x(to) - x(from)} height={laneBottom - TOP} className="pointer-events-none fill-slate-500/10 dark:fill-slate-400/15" />
+        ))}
+        {hourMarks.map(({ at }) =>
+          at === 0 ? null : (
+            <line key={at} x1={x(at * 60)} y1={TOP} x2={x(at * 60)} y2={laneBottom} strokeWidth="1" className="stroke-stone-200 dark:stroke-stone-800" />
           )
         )}
-        {hourMarks.map((h) => (
+        {hourMarks.map(({ at, hour }) => (
           <text
-            key={h}
-            x={h === 0 ? 3 : x(h * 60)}
+            key={at}
+            x={at === 0 ? 3 : x(at * 60)}
             y={H - 4}
             fontSize="10"
-            textAnchor={h === 0 ? 'start' : 'middle'}
+            textAnchor={at === 0 ? 'start' : 'middle'}
             className="fill-stone-500 dark:fill-stone-400 font-mono"
           >
-            {`${h}:00`}
+            {`${hour}:00`}
           </text>
         ))}
         {lanes.map((k, li) => (
@@ -470,10 +477,10 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
             className="stroke-stone-100 dark:stroke-stone-800"
           />
         ))}
-        {/* Midnight: where this day joins the day before. Marks near it are drawn over it. */}
+        {/* The daily breakpoint: where this day joins the day before. Marks near it are drawn over it. */}
         {!first && <line x1={0.75} y1={2} x2={0.75} y2={laneBottom} strokeWidth="1.5" className="pointer-events-none stroke-stone-400 dark:stroke-stone-500" />}
       </svg>
-      {/* Marks sit on a layer above every day's background and may spill over midnight, so the days
+      {/* Marks sit on a layer above every day's background and may spill over it, so the days
           read as one strip (owner, Dec 19 2026). Taps go to the background layer below. */}
       <svg
         width={panelW}

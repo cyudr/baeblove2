@@ -1,3 +1,4 @@
+import { careDayOf, careToday } from '../../lib/dayTimes';
 import {
   APP_CONFIG,
   type DailySpanOption,
@@ -162,7 +163,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
   for (const ev of timedEvents) {
     if (prevRawTs === null || ev.ts - prevRawTs > FEED_SESSION_MERGE_GAP_MS) {
       const startDate = new Date(ev.ts);
-      const dateKey = formatLocalDateYMD(startDate);
+      const dateKey = careDayOf(startDate);
       const time = formatLocalHHMMFromDate(startDate);
       sessions.push({
         startMs: ev.ts,
@@ -247,9 +248,9 @@ export function withNursingLatchFeeds(
 export function buildDailyRoutineBucketMap(records: RoutineRecord[]): Map<string, DailyRoutineBucket> {
   const bucketMap = new Map<string, DailyRoutineBucket>();
 
-  // 1. Aggregate diaper outputs per calendar date (independent of feed session merging)
+  // 1. Aggregate diaper outputs per care day (independent of feed session merging)
   for (const r of records) {
-    const dateKey = getRoutineRecordDate(r);
+    const dateKey = getRoutineCareDay(r);
     const bucket = bucketMap.get(dateKey) ?? emptyBucket(dateKey);
 
     const diaperKind = classifyDiaperValue(r.diaper);
@@ -383,7 +384,7 @@ export function computeBoxPlotStats(values: number[]): BoxPlotStats | null {
 
 export function resolveRoutineFocusDate(bucketMap: Map<string, DailyRoutineBucket>, explicitFocus?: string): string {
   if (explicitFocus) return explicitFocus;
-  const todayStr = formatLocalDateYMD(new Date());
+  const todayStr = careToday();
   if (bucketMap.has(todayStr)) return todayStr;
   const allDatesDesc = Array.from(bucketMap.keys()).sort((a, b) => b.localeCompare(a));
   return allDatesDesc[0] ?? todayStr;
@@ -479,7 +480,7 @@ export function buildWeeklyRoutineBoxPlots(
     let mixedTotal = 0;
     let dirtyTotal = 0;
 
-    const liveTodayStr = formatLocalDateYMD(new Date());
+    const liveTodayStr = careToday();
 
     for (let dayIdx = 0; dayIdx < 7; dayIdx++) {
       const d = new Date(start);
@@ -594,7 +595,7 @@ export function buildMonthlyRoutineBoxPlots(
     let mixedTotal = 0;
     let dirtyTotal = 0;
 
-    const liveTodayStr = formatLocalDateYMD(new Date());
+    const liveTodayStr = careToday();
 
     for (const bucket of monthBuckets) {
       // Exclude live current date (partial day) from monthly daily-total averages & distributions
@@ -645,6 +646,12 @@ export function buildMonthlyRoutineBoxPlots(
   }
 
   return periods;
+}
+
+/** The care day a record counts on (breakpoint to breakpoint, see lib/dayTimes); its saved date is getRoutineRecordDate. */
+export function getRoutineCareDay(record: RoutineRecord): string {
+  const ms = parseRoutineRecordLocalTimestamp(record);
+  return ms === null ? getRoutineRecordDate(record) : careDayOf(ms);
 }
 
 export function parseRoutineRecordLocalTimestamp(record: RoutineRecord): number | null {

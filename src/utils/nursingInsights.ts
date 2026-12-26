@@ -1,3 +1,4 @@
+import { careDayOf, careDayOfDateTime, careDayStartMs } from '../lib/dayTimes';
 import { APP_CONFIG } from '../appConfig';
 import type { BreastfeedingSession, RoutineRecord } from '../types';
 
@@ -10,12 +11,15 @@ export function toLocalYmd(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-/** Dates (YYYY-MM-DD) of the `count` days ending `endOffset` days before today (0 = today). */
+/** The care day (breakpoint to breakpoint, see lib/dayTimes) a nursing session counts on. */
+export const sessionDay = (s: Pick<BreastfeedingSession, 'date' | 'time'>): string => careDayOfDateTime(s.date, s.time);
+
+/** Care days (YYYY-MM-DD) of the `count` days ending `endOffset` days before today (0 = today). */
 export function dayWindow(count: number, endOffset: number, now: Date = new Date()): string[] {
   const out: string[] = [];
+  const today = careDayOf(now);
   for (let i = 0; i < count; i += 1) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - endOffset - i);
-    out.push(toLocalYmd(d));
+    out.push(careDayOf(careDayStartMs(today, -endOffset - i)));
   }
   return out;
 }
@@ -24,7 +28,7 @@ function expressedByDay(sessions: BreastfeedingSession[]): Map<string, number> {
   const map = new Map<string, number>();
   for (const s of sessions) {
     if (s.sessionType !== 'expression') continue;
-    map.set(s.date, (map.get(s.date) ?? 0) + (s.volumeMl ?? 0));
+    map.set(sessionDay(s), (map.get(sessionDay(s)) ?? 0) + (s.volumeMl ?? 0));
   }
   return map;
 }
@@ -56,10 +60,11 @@ export function averageDailyEbmIntake(routine: RoutineRecord[], now: Date = new 
   const days = new Set(dayWindow(APP_CONFIG.breastfeeding.insights.intakeLookbackDays, 1, now));
   const byDay = new Map<string, number>();
   for (const r of routine) {
-    if (!r.date || !days.has(r.date)) continue;
+    const day = r.date ? careDayOfDateTime(r.date, r.time) : '';
+    if (!days.has(day)) continue;
     const ml = Number(r.emb_mL) || 0;
     if (ml <= 0) continue;
-    byDay.set(r.date, (byDay.get(r.date) ?? 0) + ml);
+    byDay.set(day, (byDay.get(day) ?? 0) + ml);
   }
   if (byDay.size === 0) return null;
   let total = 0;
@@ -81,11 +86,11 @@ export function supplyVsIntakeToday(
   routine: RoutineRecord[],
   now: Date = new Date()
 ): SupplyVsIntake | null {
-  const today = toLocalYmd(now);
+  const today = careDayOf(now);
   const expressedMl = expressedByDay(sessions).get(today) ?? 0;
   let drunkMl = 0;
   for (const r of routine) {
-    if (r.date === today) drunkMl += Number(r.emb_mL) || 0;
+    if (r.date && careDayOfDateTime(r.date, r.time) === today) drunkMl += Number(r.emb_mL) || 0;
   }
   if (expressedMl <= 0 && drunkMl <= 0) return null;
   return { expressedMl, drunkMl, netMl: expressedMl - drunkMl };
@@ -107,7 +112,7 @@ export function sideOutputSplit(sessions: BreastfeedingSession[], now: Date = ne
   let rightMl = 0;
   let count = 0;
   for (const s of sessions) {
-    if (s.sessionType !== 'expression' || !days.has(s.date)) continue;
+    if (s.sessionType !== 'expression' || !days.has(sessionDay(s))) continue;
     if (s.leftVolumeMl === undefined && s.rightVolumeMl === undefined) continue;
     leftMl += s.leftVolumeMl ?? 0;
     rightMl += s.rightVolumeMl ?? 0;
@@ -133,7 +138,7 @@ export function outputByTimeOfDay(sessions: BreastfeedingSession[], now: Date = 
   const blocks = Math.ceil(24 / hourBlockHours);
   const totals = Array.from({ length: blocks }, () => ({ ml: 0, n: 0 }));
   for (const s of sessions) {
-    if (s.sessionType !== 'expression' || !days.has(s.date)) continue;
+    if (s.sessionType !== 'expression' || !days.has(sessionDay(s))) continue;
     const ml = s.volumeMl ?? 0;
     if (ml <= 0) continue;
     const hour = parseInt((s.time || '').slice(0, 2), 10);
@@ -331,7 +336,7 @@ export function comfortSummary(sessions: BreastfeedingSession[], now: Date = new
   let engorged = 0;
   let clogged = 0;
   for (const s of sessions) {
-    if (!days.has(s.date)) continue;
+    if (!days.has(sessionDay(s))) continue;
     if (s.comfortLevel === 'tender') tender += 1;
     else if (s.comfortLevel === 'engorged') engorged += 1;
     else if (s.comfortLevel === 'clogged') clogged += 1;

@@ -1,3 +1,4 @@
+import { careDayOf, toClockMinute, toDayMinute } from '../lib/dayTimes';
 import { APP_CONFIG } from '../appConfig';
 import { blendFeedAmount, findTreatFeedStarts, type DailyRoutineBucket } from './careInterpreter';
 
@@ -26,7 +27,7 @@ export interface MilkForecast {
   perFeedMl: number;
   /** Days that were averaged, newest first. */
   basisDates: string[];
-  /** Bottle feed start times (minutes after midnight) on the averaged days, top-ups merged. */
+  /** Bottle feed start times (minutes after the daily breakpoint) on the averaged days, top-ups merged. */
   usualFeedMinutes: number[];
 }
 
@@ -48,18 +49,19 @@ function shiftYmd(ymd: string, deltaDays: number): string {
   return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
 }
 
-function clockToMinutes(time: string): number | null {
+/** Minutes after the daily breakpoint of a clock time. */
+function clockToDayMinutes(time: string): number | null {
   const m = /^(\d{1,2}):(\d{2})/.exec(time ?? '');
   if (!m) return null;
   const v = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
-  return v >= 0 && v < 24 * 60 ? v : null;
+  return v >= 0 && v < 24 * 60 ? toDayMinute(v) : null;
 }
 
 /** Start minute of each bottle feed of the day, top-ups within the merge gap counted once. */
 function feedStartMinutes(bucket: DailyRoutineBucket, usualFeedMl: number | null, feedsPerDay: number): number[] {
   const gap = APP_CONFIG.feeding.sessionMergeGapMin;
   const feeds = bucket.feedEntries
-    .map((e) => ({ min: clockToMinutes(e.time), ml: e.totalMl }))
+    .map((e) => ({ min: clockToDayMinutes(e.time), ml: e.totalMl }))
     .filter((v): v is { min: number; ml: number } => v.min !== null)
     .sort((a, b) => a.min - b.min);
   const sessions: Array<{ startMs: number; totalMl: number }> = [];
@@ -209,6 +211,11 @@ export function planForecastFeeds(
   const feedCount = forecast.feedCount;
   const perFeedMl = forecast.perFeedMl;
   const pad = (n: number) => String(n).padStart(2, '0');
+  /** Clock time of a minute after the daily breakpoint. */
+  const hhmm = (dayMin: number) => {
+    const m = toClockMinute(dayMin);
+    return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+  };
   // Prefer the times the baby usually feeds (night gaps stay long); else spread evenly.
   const usual = usualFeedTimes(forecast.usualFeedMinutes, feedCount);
   if (usual) {
@@ -218,17 +225,17 @@ export function planForecastFeeds(
     const blended = usual.map((m, i) => Math.round((w * (usual[0] + i * stepMin) + (1 - w) * m) / 5) * 5);
     const feeds = blended
       .filter((m) => m < 24 * 60)
-      .map((m) => ({ time: `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, volumeMl: perFeedMl }));
+      .map((m) => ({ time: hhmm(m), volumeMl: perFeedMl }));
     return { feeds, feedCount, perFeedMl };
   }
   let anchorMin: number | null = null;
   if (firstFeedMs !== null && intervalMin !== null && intervalMin > 0) {
     for (let k = 0, ts = firstFeedMs; k < 500; k++, ts += intervalMin * 60_000) {
       const d = new Date(ts);
-      const ymd = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      const ymd = careDayOf(d);
       if (ymd > forecast.date) break;
       if (ymd === forecast.date) {
-        anchorMin = d.getHours() * 60 + d.getMinutes();
+        anchorMin = toDayMinute(d.getHours() * 60 + d.getMinutes());
         break;
       }
     }
@@ -240,7 +247,7 @@ export function planForecastFeeds(
   for (let i = 0; i < feedCount; i++) {
     const m = Math.round(startMin + i * stepMin);
     if (m >= 24 * 60) break;
-    feeds.push({ time: `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, volumeMl: perFeedMl });
+    feeds.push({ time: hhmm(m), volumeMl: perFeedMl });
   }
   return { feeds, feedCount, perFeedMl };
 }

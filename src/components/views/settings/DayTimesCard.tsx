@@ -1,24 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
-import { nightRangeText } from '../../../lib/dayTimes';
+import { nightRangeText, timeInWords } from '../../../lib/dayTimes';
 import type { DayTimes } from '../../../types';
 import { cardCls } from './settingsViewShared';
 
 /** Wait after the last change of a time field, so a time being typed is not saved half way. */
 const SAVE_AFTER_MS = 900;
 
-/** Settings, Day, units & display: when the day, night and week start, saved for the whole family. */
+/** Settings, Day, units & display: when the day, night, daily totals and week start, saved for the whole family. */
 export const DayTimesCard: React.FC = () => {
   const { dayTimes, updateDayTimes, alarmPreferences } = useApp();
-  const [draft, setDraft] = useState({ dayStart: dayTimes.dayStart, nightStart: dayTimes.nightStart });
+  const [draft, setDraft] = useState({ dayStart: dayTimes.dayStart, nightStart: dayTimes.nightStart, dayBreak: dayTimes.dayBreak });
   // One at a time: saving one field must not undo a change being made in the other.
   useEffect(() => setDraft((prev) => ({ ...prev, dayStart: dayTimes.dayStart })), [dayTimes.dayStart]);
   useEffect(() => setDraft((prev) => ({ ...prev, nightStart: dayTimes.nightStart })), [dayTimes.nightStart]);
+  useEffect(() => setDraft((prev) => ({ ...prev, dayBreak: dayTimes.dayBreak })), [dayTimes.dayBreak]);
 
   const same = draft.dayStart === draft.nightStart;
-  const changed = draft.dayStart !== dayTimes.dayStart || draft.nightStart !== dayTimes.nightStart;
-  const canSave = changed && !same && draft.dayStart !== '' && draft.nightStart !== '';
+  const changed =
+    draft.dayStart !== dayTimes.dayStart || draft.nightStart !== dayTimes.nightStart || draft.dayBreak !== dayTimes.dayBreak;
+  const canSave = changed && !same && draft.dayStart !== '' && draft.nightStart !== '' && draft.dayBreak !== '';
   const saveRef = useRef<() => void>(() => {});
   saveRef.current = () => {
     if (canSave) updateDayTimes(draft);
@@ -31,7 +33,7 @@ export const DayTimesCard: React.FC = () => {
   // Leaving the page saves a change that is still waiting.
   useEffect(() => () => saveRef.current(), []);
 
-  const timeField = (key: 'dayStart' | 'nightStart', label: string) => (
+  const timeField = (key: 'dayStart' | 'nightStart' | 'dayBreak', label: string) => (
     <label className="block space-y-1.5 min-w-0">
       <span className="block text-sm font-bold text-stone-900 dark:text-white">{label}</span>
       <input
@@ -63,12 +65,22 @@ export const DayTimesCard: React.FC = () => {
         ) : (
           <p className="text-xs text-stone-500 dark:text-stone-400">
             Night is {nightRangeText(dayTimes)}. Used for nap or night sleep, the night band in Rhythms, the next feed
-            time, the pump gap at night and the automatic theme. Daily totals still count from midnight.
+            time, the pump gap at night and the automatic theme.
           </p>
         )}
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-1.5 pt-3 border-t border-stone-100 dark:border-stone-800">
+        {timeField('dayBreak', 'Daily totals start at')}
+        <p className="text-xs text-stone-500 dark:text-stone-400">
+          {dayTimes.dayBreak === '00:00'
+            ? 'Every daily number and chart day runs from midnight to midnight.'
+            : `Every daily number and chart day runs from ${timeInWords(dayTimes.dayBreak)} to ${timeInWords(dayTimes.dayBreak)}. Anything logged before ${timeInWords(dayTimes.dayBreak)} counts on the day before.`}{' '}
+          Used for milk, diaper, sleep, pump, meal and dose totals, feed plans and forecasts. Records keep their real date and time.
+        </p>
+      </div>
+
+      <div className="space-y-1.5 pt-3 border-t border-stone-100 dark:border-stone-800">
         <div className="text-sm font-bold text-stone-900 dark:text-white">Week starts on</div>
         <div
           role="group"

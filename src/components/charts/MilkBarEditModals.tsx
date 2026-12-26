@@ -62,7 +62,9 @@ export const PlannedFeedModal: React.FC<{
       setError('Pick a time.');
       return;
     }
-    if (pick.afterTime && time <= pick.afterTime) {
+    const chosenMs = planTimeMs(pick.date, time);
+    const afterMs = pick.afterTime ? planTimeMs(pick.date, pick.afterTime) : null;
+    if (chosenMs !== null && afterMs !== null && chosenMs <= afterMs) {
       setError(`Pick a time after ${pick.afterTime}. A planned feed any closer to the last feed logged counts as that feed.`);
       return;
     }

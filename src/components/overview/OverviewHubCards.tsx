@@ -1,4 +1,5 @@
 import { whenText } from '../../data/stageGuidance';
+import { careDayOf } from '../../lib/dayTimes';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useFeedingStage } from '../../lib/feedingStage';
 import { Baby, Moon, HeartPulse, Sparkles, BellRing, ChevronRight, Utensils } from 'lucide-react';
@@ -102,8 +103,7 @@ export const OverviewHubCards: React.FC<OverviewHubCardsProps> = ({ bucket, isTo
 
   // Meals card: follows the feeding stage (by age when not chosen: about 6 months, or once a meal is logged).
   const feeding = useFeedingStage();
-  const today = new Date(now);
-  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const todayStr = careDayOf(now);
   const mealSummary = useMemo(() => summariseMeals(meals.activeRecords, todayStr), [meals.activeRecords, todayStr]);
   const showMeals = activeProfile?.type !== 'fetal' && !meals.isMissing && feeding.meal;
   const touchpoint = ageDays !== null ? nextSgTouchpoint(ageDays) : null;

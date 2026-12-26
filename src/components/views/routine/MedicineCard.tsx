@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { careDayOf } from '../../../lib/dayTimes';
 import { Plus, X, Trash2, Bell, Check, ClipboardList, ChevronDown } from 'lucide-react';
 import { confirmDelete } from '../../../lib/deleteConfirm';
 import { APP_CONFIG } from '../../../appConfig';
@@ -117,7 +118,7 @@ export const MedicineCard: React.FC = () => {
     return out;
   }, [doses]);
 
-  const today = toDateStr(new Date(now));
+  const today = careDayOf(now);
   /** Courses that run today, for the "Courses today" list and the dose form chips. */
   const todaysCourses = useMemo(
     () => activeMedicineCourses.filter((c) => isCourseOnDay(c, today)),

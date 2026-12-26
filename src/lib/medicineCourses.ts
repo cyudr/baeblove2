@@ -1,3 +1,4 @@
+import { careDayOf, careTimeMs } from './dayTimes';
 import { APP_CONFIG } from '../appConfig';
 import type { HealthRecord, MedicineCourse } from '../types';
 import { formatDoseUnit } from './doseUnits';
@@ -102,16 +103,16 @@ export interface CourseDayStatus {
 
 /** Status of a course on the day of `atMs`, counting the doses logged that day up to `atMs`. */
 export function courseStatus(c: MedicineCourse, doses: HealthRecord[], atMs: number): CourseDayStatus {
-  const day = toDateStr(new Date(atMs));
+  const day = careDayOf(atMs);
   const mine = doses
     .filter((r) => (r.kind ?? 'medicine') === 'medicine' && sameMedicine(r.medicine, c.medicine))
     .map((r) => ({ r, ms: parseLocal(r.date, r.time) }))
     .filter((d): d is { r: HealthRecord; ms: number } => d.ms !== null && d.ms <= atMs + 5 * 60_000)
     .sort((a, b) => b.ms - a.ms);
-  const given = mine.filter((d) => d.r.date === day).length;
+  const given = mine.filter((d) => careDayOf(d.ms) === day).length;
   const planned = c.asNeeded ? null : Math.max(1, c.timesPerDay || 1);
   const remaining = planned === null ? null : Math.max(0, planned - given);
-  const times = (c.times ?? []).filter(Boolean).sort();
+  const times = (c.times ?? []).filter(Boolean).sort((a, b) => (careTimeMs(day, a) ?? 0) - (careTimeMs(day, b) ?? 0));
   const nextPlanned = remaining ? times[given] ?? null : null;
   const lastMs = mine[0]?.ms ?? null;
   let nextAllowedMs = lastMs !== null && c.intervalHours ? lastMs + c.intervalHours * HOUR : null;
@@ -150,7 +151,7 @@ export function isCourseDueAt(c: MedicineCourse, s: CourseDayStatus, atMs: numbe
   if (c.asNeeded || !s.remaining) return false;
   if (s.nextAllowedMs !== null && s.nextAllowedMs > atMs + 5 * 60_000) return false;
   if (s.nextPlanned) {
-    const plannedMs = parseLocal(toDateStr(new Date(atMs)), s.nextPlanned);
+    const plannedMs = careTimeMs(careDayOf(atMs), s.nextPlanned);
     if (plannedMs !== null && plannedMs > atMs + APP_CONFIG.medicine.courses.dueAheadMinutes * 60_000) return false;
   }
   return true;

@@ -1,6 +1,7 @@
 import React, { Suspense, useState, useEffect, useMemo, useRef } from 'react';
+import { careToday } from '../../lib/dayTimes';
 import { useMilkPlanEdits } from '../../lib/milkPlanEdits';
-import { applyPlanToNextFeed, getLocalTodayYmd, nextDayYmd, planForNextFeed } from '../../utils/milkPlan';
+import { applyPlanToNextFeed, nextDayYmd, planForNextFeed } from '../../utils/milkPlan';
 import { InstallAppButton } from '../common/InstallAppButton';
 import { BabyOverview } from '../overview/BabyOverview';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
@@ -491,7 +492,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
       perFeedMaxMl: routineInsights.perFeedMaxMl,
     }
   );
-  const overviewTodayYmd = getLocalTodayYmd();
+  const overviewTodayYmd = careToday();
   const nextFeedRec =
     routineInsights.todayBucket.date === overviewTodayYmd
       ? applyPlanToNextFeed(

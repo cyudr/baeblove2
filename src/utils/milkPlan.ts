@@ -1,3 +1,4 @@
+import { careDayOf, careDayStartMs, careTimeMs } from '../lib/dayTimes';
 import { APP_CONFIG } from '../appConfig';
 import { FEED_SESSION_MERGE_GAP_MIN, formatDurationHm, type NextFeedRecommendation } from './careInterpreter';
 
@@ -73,16 +74,11 @@ export function numberPlannedFeeds(slots: PlannedFeedSlot[], loggedCount: number
   return slots.map((s, i) => (s.feedNumber !== undefined ? s : { ...s, feedNumber: loggedCount + i + 1 }));
 }
 
-/** Local ms of HH:MM on a YYYY-MM-DD day, or null when either is not valid. */
-export function planTimeMs(dateYmd: string, hhmm: string): number | null {
-  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateYmd);
-  const t = /^(\d{1,2}):(\d{2})/.exec(hhmm);
-  if (!d || !t) return null;
-  const h = Number(t[1]);
-  const m = Number(t[2]);
-  if (h > 23 || m > 59) return null;
-  return new Date(Number(d[1]), Number(d[2]) - 1, Number(d[3]), h, m, 0, 0).getTime();
-}
+/**
+ * Local ms of HH:MM within a day (YYYY-MM-DD, breakpoint to breakpoint), or null when either is not
+ * valid. A time before the daily breakpoint is after midnight, on the next calendar date.
+ */
+export const planTimeMs = (dateYmd: string, hhmm: string): number | null => careTimeMs(dateYmd, hhmm);
 
 /**
  * Merges the suggested feeds with the hand changes for one day.
@@ -180,12 +176,11 @@ export function computeProjectedFeedPlan(
 }
 
 
-/** Suggested feeds that still fit before midnight of todayYmd, from the next feed on (null: no suggestion). */
+/** Suggested feeds that still fit before todayYmd ends (the next daily breakpoint), from the next feed on (null: no suggestion). */
 export function countFeedsLeftToday(rec: NextFeedRecommendation | null, todayYmd: string): number | null {
   if (!rec) return null;
   const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, rec.subsequentIntervalMin) * 60_000;
-  const [y, m, d] = todayYmd.split('-').map((n) => parseInt(n, 10));
-  const endMs = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime();
+  const endMs = careDayStartMs(todayYmd, 1);
   let n = 0;
   for (let ts = rec.recommendedTimestampMs; ts < endMs && n < 48; ts += stepMs) n += 1;
   return n;
@@ -205,7 +200,7 @@ export function newDayIntervalMin(rec: NextFeedRecommendation, feedCount: number
 /**
  * A day's feeds from the next feed suggestion on, before the day's first feed is logged: the
  * suggestion first (its time and amount), then the rest of "feeds per day" from the milk formula
- * settings, spaced at the suggestion's interval (closer when they would not fit before midnight),
+ * settings, spaced at the suggestion's interval (closer when they would not fit before the day ends),
  * sharing what is left of totalMl (owner, Dec 19 2026).
  */
 export function spreadDayFeedsFromNextFeed(args: {
@@ -219,11 +214,10 @@ export function spreadDayFeedsFromNextFeed(args: {
   roundTo?: number;
 }): Array<{ atMs: number; volumeMl: number }> {
   const n = Math.max(1, Math.round(args.feedCount));
-  const [y, m, d] = args.dateYmd.split('-').map((v) => parseInt(v, 10));
-  const endMs = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime();
+  const endMs = careDayStartMs(args.dateYmd, 1);
   const fitMs = Math.floor((endMs - args.recMs) / n / 60_000) * 60_000;
   const intervalMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, args.intervalMin) * 60_000;
-  // A fresh day fits all its feeds before midnight (after the first feed, planTodayFeeds keeps the gap instead).
+  // A fresh day fits all its feeds before the day ends (after the first feed, planTodayFeeds keeps the gap instead).
   const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN * 60_000, Math.min(intervalMs, fitMs));
   const roundTo = args.roundTo && args.roundTo > 0 ? args.roundTo : 1;
   let rest = n > 1 ? Math.max(0, args.totalMl - args.recMl) / (n - 1) : 0;
@@ -241,7 +235,7 @@ export function spreadDayFeedsFromNextFeed(args: {
 
 /**
  * Extra feeds for a new day: "feeds per day" is where the plan starts, not a limit (owner, Dec 22
- * 2026). Feeds are added at the usual gap while there are hours left before midnight. While the
+ * 2026). Feeds are added at the usual gap while there are hours left before the day ends. While the
  * feeds would be above the per-feed maximum, or the day would still end a feed short of the target,
  * one more at a time is added and the day is spread evenly (APP_CONFIG.feeding.milkPlanEdits.fitMilk).
  * No feed is added when that would make the feeds smaller than minShareMl.
@@ -259,13 +253,12 @@ export function addExtraDayFeeds(args: {
   minShareMl: number;
   maxPerFeedMl: number | null;
 }): number[] {
-  const { minGapRatio, lastFeedBeforeMidnightMin } = APP_CONFIG.feeding.milkPlanEdits.fitMilk;
+  const { minGapRatio, lastFeedBeforeDayEndMin } = APP_CONFIG.feeding.milkPlanEdits.fitMilk;
   const { maxProjectedSlices } = APP_CONFIG.feeding.nextFeedPrediction;
   const { gapMs, firstMl, goalForCount, targetMl, minShareMl, maxPerFeedMl } = args;
   let times = [...args.times];
   if (times.length === 0 || !(gapMs > 0)) return times;
-  const [y, m, d] = args.dateYmd.split('-').map((v) => parseInt(v, 10));
-  const lastOkMs = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime() - lastFeedBeforeMidnightMin * 60_000;
+  const lastOkMs = careDayStartMs(args.dateYmd, 1) - lastFeedBeforeDayEndMin * 60_000;
   const shareFor = (n: number) =>
     firstMl === null ? goalForCount(n) / n : n > 1 ? Math.max(0, goalForCount(n) - firstMl) / (n - 1) : 0;
   const canAdd = () => times.length < maxProjectedSlices && shareFor(times.length + 1) >= Math.max(1, minShareMl);
@@ -335,8 +328,7 @@ export function planDayBySequence(args: {
   roundTo?: number;
 }): PlannedFeedSlot[] {
   const { replaceWithinMin } = APP_CONFIG.feeding.milkPlanEdits;
-  const [y, m, d] = args.dateYmd.split('-').map((v) => parseInt(v, 10));
-  const endMs = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime();
+  const endMs = careDayStartMs(args.dateYmd, 1);
   const bySeq = new Map<number, { atMs: number; ml: number }>();
   const added = new Map<number, { atMs: number; ml: number }>();
   const legacy: Array<{ atMs: number; ml: number }> = [];
@@ -512,13 +504,12 @@ function planTodayFeedsUnnumbered(args: {
   });
   const rec = args.rec;
   if (!rec) return { slots: [], goalMl: 0, activeEdits, earliestPlanMs };
-  const [y, m, d] = args.todayYmd.split('-').map((v) => parseInt(v, 10));
-  const endMs = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime();
+  const endMs = careDayStartMs(args.todayYmd, 1);
   const recMl = rec.recommendedMl !== null && rec.recommendedMl > 0 ? rec.recommendedMl : args.recommendedFeedMl;
   const goalMl = args.targetMl !== null && args.targetMl > 0 ? Math.max(0, args.targetMl - Math.max(0, args.totalMl)) : 0;
   const maxOverMl = (args.targetMl ?? 0) * APP_CONFIG.feeding.milkPlanEdits.maxOverTargetPct;
   const stepMs = Math.max(FEED_SESSION_MERGE_GAP_MIN, rec.subsequentIntervalMin) * 60_000;
-  const recToday = rec.recommendedDate === args.todayYmd;
+  const recToday = careDayOf(rec.recommendedTimestampMs) === args.todayYmd;
   const perDay = args.feedsPerDay && args.feedsPerDay > 0 ? Math.round(args.feedsPerDay) : 0;
   // No feed logged yet today: the day starts from "feeds per day" in the milk formula settings
   // (owner, Dec 19 2026), with more feeds when hours or milk are left (owner, Dec 22 2026).
@@ -553,9 +544,9 @@ function planTodayFeedsUnnumbered(args: {
       suggestedTimes.splice(0, suggestedTimes.length, ...withExtra);
     } else if (perDay > 0 && recMl) {
       // After the first feed: feeds follow the next feed at the suggested gap (which leans on
-      // 24 hours ÷ feeds a day), as many as fit before midnight (owner, Dec 21 2026).
+      // 24 hours ÷ feeds a day), as many as fit before the day ends (owner, Dec 21 2026).
       const { maxProjectedSlices } = APP_CONFIG.feeding.nextFeedPrediction;
-      const { minGapRatio, lastFeedBeforeMidnightMin } = APP_CONFIG.feeding.milkPlanEdits.fitMilk;
+      const { minGapRatio, lastFeedBeforeDayEndMin } = APP_CONFIG.feeding.milkPlanEdits.fitMilk;
       // The first planned feed: the next feed, or the change made by hand for that feed number.
       let nextNumber = loggedCount + 1;
       while (activeEdits.some((e) => e.added && e.seq === nextNumber)) nextNumber += 1;
@@ -565,11 +556,11 @@ function planTodayFeedsUnnumbered(args: {
       const firstMl = firstEdit ? Number(firstEdit.ml) : recMl;
       // When the milk left would not fit in those feeds (each above the per-feed maximum), one
       // more feed at a time is added and the feeds are spread evenly up to a little before
-      // midnight, never closer than minGapRatio of the gap, so feeds don't get so big.
+      // the day ends, never closer than minGapRatio of the gap, so feeds don't get so big.
       let gapMs = stepMs;
       const maxMl = args.perFeedMaxMl && args.perFeedMaxMl > 0 ? args.perFeedMaxMl : null;
       const leftMl = Math.max(0, goalMl - firstMl);
-      const lastOkMs = endMs - lastFeedBeforeMidnightMin * 60_000;
+      const lastOkMs = endMs - lastFeedBeforeDayEndMin * 60_000;
       let others = Math.max(0, Math.floor((endMs - 1 - startMs) / stepMs));
       // No feed fits after the next one at the usual gap, but there is still about a small feed
       // to go: that adds a feed too (owner, Dec 22 2026).
@@ -580,15 +571,15 @@ function planTodayFeedsUnnumbered(args: {
       if (startMs < lastOkMs) {
         while (isShort() && others < maxProjectedSlices) {
           let fitMs = Math.floor((lastOkMs - startMs) / (others + 1) / 60_000) * 60_000;
-          // A single last feed may come closer to midnight, at the smallest gap.
+          // A single last feed may come closer to the day's end, at the smallest gap.
           if (others === 0 && fitMs < minGapMs && startMs + minGapMs < endMs) fitMs = Math.ceil(minGapMs / 60_000) * 60_000;
           if (fitMs < minGapMs || fitMs < FEED_SESSION_MERGE_GAP_MIN * 60_000) break;
           others += 1;
           gapMs = Math.min(stepMs, fitMs);
         }
       }
-      // Times past midnight are offered too, so a feed moved earlier by hand makes room for one
-      // more (planDayBySequence drops what stays past midnight).
+      // Times past the day's end are offered too, so a feed moved earlier by hand makes room for one
+      // more (planDayBySequence drops what stays past the day's end).
       for (let ts = rec.recommendedTimestampMs; ts < endMs + 12 * 3_600_000 && suggestedTimes.length < maxProjectedSlices; ts += gapMs)
         suggestedTimes.push(ts);
     } else {
@@ -652,8 +643,8 @@ export function applyPlanToNextFeed(
     recommendedMl: Math.round(first.volumeMl * 10) / 10,
     // Gap from the last feed to the planned feed, shown like the suggestion's (owner, Dec 19 2026).
     gapFromLastLabel: (() => {
-      const lastMs = planTimeMs(rec.lastFeedDate, rec.lastFeedTime);
-      if (lastMs === null) return null;
+      const lastMs = new Date(`${rec.lastFeedDate}T${(rec.lastFeedTime ?? '').slice(0, 5)}`).getTime();
+      if (!Number.isFinite(lastMs)) return null;
       const gapMin = Math.round((first.atMs - lastMs) / 60_000);
       return gapMin >= 1 && gapMin <= 48 * 60 ? `${formatDurationHm(gapMin)} gap` : null;
     })(),
@@ -668,7 +659,7 @@ export function getLocalTodayYmd(now: Date = new Date()): string {
 }
 
 /**
- * The next day's planned feeds. When the next feed suggestion falls on that day (after midnight),
+ * The next day's planned feeds. When the next feed suggestion falls on that day (after the next daily breakpoint),
  * the first one is the suggestion itself (its time and amount), then the rest of "feeds per day"
  * from the milk formula settings share what is left of the forecast total; otherwise the usual
  * feed times. With opts.extra, more feeds than that are planned when there are hours left or the
@@ -691,7 +682,7 @@ export function planNextDayFeeds(
     previousFeedMs?: number | null;
   }
 ): PlannedFeedSlot[] {
-  const recOnDay = rec && rec.recommendedDate === dateYmd && rec.recommendedMl !== null && rec.recommendedMl > 0;
+  const recOnDay = rec && careDayOf(rec.recommendedTimestampMs) === dateYmd && rec.recommendedMl !== null && rec.recommendedMl > 0;
   const recMs = recOnDay ? planTimeMs(dateYmd, rec.recommendedTime.slice(0, 5)) : null;
   const feedCount = opts.feedsPerDay && opts.feedsPerDay > 0 ? opts.feedsPerDay : Math.max(1, usual.length);
   let times: number[];
@@ -824,12 +815,11 @@ export function plannedFeedNear(atMs: number, slots: NumberedSlot[], exceptNumbe
 
 /**
  * The time the pop-up starts at for a feed added by hand: a usual gap after the day's last feed,
- * or, when that is past midnight, the middle of the longest gap still ahead.
+ * or, when that is past the day's end, the middle of the longest gap still ahead.
  * @param startMs planned feeds can start from here (the last feed logged, now, or the day's start)
  */
 export function defaultAddedFeedMs(dateYmd: string, startMs: number, slots: NumberedSlot[], gapMin: number): number {
-  const [y, m, d] = dateYmd.split('-').map((v) => parseInt(v, 10));
-  const endMs = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime();
+  const endMs = careDayStartMs(dateYmd, 1);
   const stepMs = 5 * 60_000;
   const round = (ms: number) => Math.min(endMs - 60_000, Math.round(ms / stepMs) * stepMs);
   const points = [startMs, ...slots.map((s) => s.atMs).filter((t) => t > startMs).sort((a, b) => a - b)];
@@ -856,7 +846,7 @@ export function planForNextFeed(args: Parameters<typeof planTodayFeeds>[0] & { n
   const rec = args.rec;
   if (today.slots.length > 0 || !rec) return today;
   const tomorrow = nextDayYmd(args.todayYmd);
-  if (rec.recommendedDate !== tomorrow) return today;
+  if (careDayOf(rec.recommendedTimestampMs) !== tomorrow) return today;
   const slots = planNextDayFeeds([], rec, args.nextDayEdits, tomorrow, rec.recommendedMl ?? 0, {
     maxPerFeedMl: args.perFeedMaxMl,
     feedsPerDay: 1,

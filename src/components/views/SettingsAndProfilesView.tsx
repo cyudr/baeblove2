@@ -18,7 +18,7 @@ import {
 import {
   doesRecordMatchProfile,
   getGrowthRecordDate,
-  getRoutineRecordDate,
+  getRoutineCareDay,
 } from '../../utils/careInterpreter';
 import { UnitConverter } from '../../data/growthStandards';
 import { findNextLiveAlarm, isAlarmLive } from '../../utils/alarmTrigger';
@@ -30,7 +30,7 @@ import { GraduateFetalModal } from '../modals/GraduateFetalModal';
 import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
 import { shiftYmd } from '../../utils/dayLabel';
 import { toLocalYmd } from '../../utils/nursingInsights';
-import { nightRangeText, startOfWeek } from '../../lib/dayTimes';
+import { careToday, nightRangeText, startOfWeek } from '../../lib/dayTimes';
 import { APP_VERSION_LABEL } from '../../utils/appVersion';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { exportProfileBackupZip } from '../../utils/profileBackupExport';
@@ -374,7 +374,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
 
   /* ---------- summaries for the home list ---------- */
 
-  const weekFirstDay = toLocalYmd(startOfWeek(new Date(), dayTimes));
+  const weekFirstDay = toLocalYmd(startOfWeek(new Date(`${careToday(dayTimes)}T12:00`), dayTimes));
 
   const profileRoutine = useMemo(
     () => (activeProfile ? routineRecords.filter((r) => doesRecordMatchProfile(r, activeProfile)) : routineRecords),
@@ -387,7 +387,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
 
   const logsThisWeek = useMemo(
     () =>
-      profileRoutine.filter((r) => getRoutineRecordDate(r) >= weekFirstDay).length +
+      profileRoutine.filter((r) => getRoutineCareDay(r) >= weekFirstDay).length +
       profileGrowth.filter((g) => getGrowthRecordDate(g) >= weekFirstDay).length,
     [profileRoutine, profileGrowth, weekFirstDay]
   );
@@ -441,7 +441,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     const gainKg = latest && before && latest.date > before.date ? latest.kg - before.kg : null;
 
     const feeds = profileRoutine.filter(
-      (r) => getRoutineRecordDate(r) >= from && ((r.formula_mL ?? 0) > 0 || (r.emb_mL ?? 0) > 0)
+      (r) => getRoutineCareDay(r) >= from && ((r.formula_mL ?? 0) > 0 || (r.emb_mL ?? 0) > 0)
     );
     const days = Math.max(
       1,
