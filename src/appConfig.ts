@@ -468,7 +468,7 @@ export const APP_CONFIG = {
     /** Pick list for the Activity sub tab; "Other" lets the parent type their own. */
     activityKinds: ['Tummy time', 'Tummy exercise', 'Play', 'Reading', 'Singing', 'Outdoor walk', 'Massage', 'Swimming'] as string[],
     /** Pick list for the Bath sub tab. */
-    bathKinds: ['Bath', 'Sponge bath', 'Hair wash', 'Shower'] as string[],
+    bathKinds: ['Bath', 'Sponge bath', 'Wipe down', 'Hair wash', 'Shower'] as string[],
   },
 
   medicine: {
