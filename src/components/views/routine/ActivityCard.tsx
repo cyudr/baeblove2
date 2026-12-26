@@ -13,11 +13,12 @@ import type { ActivityRecord } from '../../../types';
 import { activityKindOf } from '../../../utils/activitySummary';
 import { SleepCard } from './SleepCard';
 import { TimedActivityPanel } from './TimedActivityPanel';
+import { ACTIVITY_LOG_KINDS, type ActivityLogKind, type PastLogCarry, type PastLogRequest } from './ActivityLogToggle';
 import { UnfinishedDrafts, useUnfinishedDrafts } from './UnfinishedDrafts';
 import { useDraftFinishRequest, type TimerDraft } from '../../../lib/timerDrafts';
 
-type ActivityTab = 'sleep' | TimedActivityKind;
-const TABS: ActivityTab[] = ['sleep', 'bath', 'activity'];
+type ActivityTab = ActivityLogKind;
+const TABS = ACTIVITY_LOG_KINDS;
 
 function readSavedTab(): ActivityTab {
   try {
@@ -44,7 +45,7 @@ export const ActivityCard: React.FC = () => {
   const [tab, setTabState] = useState<ActivityTab>(readSavedTab);
   const [editRequest, setEditRequest] = useState<{ record: ActivityRecord; nonce: number } | null>(null);
   const nonce = useRef(0);
-  const [pastRequest, setPastRequest] = useState<Record<ActivityTab, number>>({ sleep: 0, bath: 0, activity: 0 });
+  const [pastRequest, setPastRequest] = useState<PastLogRequest | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   /** Folded by default; the header shows a short summary until it is expanded. */
   const [expanded, setExpanded] = useState(false);
@@ -57,6 +58,14 @@ export const ActivityCard: React.FC = () => {
     setTab(next);
     setExpanded(true);
   };
+
+  /** Open the past log form of a kind. Its panel must be showing, so the card moves to that sub tab. */
+  const openPast = (kind: ActivityLogKind, carry?: PastLogCarry) => {
+    openOn(kind);
+    nonce.current += 1;
+    setPastRequest({ kind, nonce: nonce.current, carry });
+  };
+  const pastFor = (kind: ActivityLogKind) => (pastRequest?.kind === kind ? pastRequest : null);
 
   const setTab = (next: ActivityTab) => {
     setTabState(next);
@@ -152,14 +161,12 @@ export const ActivityCard: React.FC = () => {
         </button>
         <button
           type="button"
-          onClick={() => {
-            setExpanded(true);
-            setPastRequest((p) => ({ ...p, [tab]: p[tab] + 1 }));
-          }}
+          onClick={() => openPast(tab)}
           className={`min-h-9 px-3 rounded-full text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0 ${DATA_KINDS[tab].solid}`}
         >
           <Plus className="w-3.5 h-3.5" />
-          {/* One label for the whole card (owner, Dec 20 2026); it opens the log form of the open sub tab. */}
+          {/* One label for the whole card (owner, Dec 20 2026); its form
+              starts on the open sub tab and can switch between Sleep, Bath and Activity. */}
           Log an activity
         </button>
       </div>
@@ -197,15 +204,16 @@ export const ActivityCard: React.FC = () => {
               openOn('sleep');
               scrollToCard();
             }}
-            pastRequest={pastRequest.sleep}
+            pastRequest={pastFor('sleep')}
+            onSwitchKind={openPast}
             draftRequest={draftRequest?.draft.form === 'sleep' ? draftRequest : null}
           />
         </div>
         <div hidden={tab !== 'bath'}>
-          <TimedActivityPanel kind="bath" editRequest={editRequest} pastRequest={pastRequest.bath} stopRequest={stopRequest.bath} draftRequest={draftRequest} />
+          <TimedActivityPanel kind="bath" editRequest={editRequest} pastRequest={pastFor('bath')} onSwitchKind={openPast} stopRequest={stopRequest.bath} draftRequest={draftRequest} />
         </div>
         <div hidden={tab !== 'activity'}>
-          <TimedActivityPanel kind="activity" editRequest={editRequest} pastRequest={pastRequest.activity} stopRequest={stopRequest.activity} draftRequest={draftRequest} />
+          <TimedActivityPanel kind="activity" editRequest={editRequest} pastRequest={pastFor('activity')} onSwitchKind={openPast} stopRequest={stopRequest.activity} draftRequest={draftRequest} />
         </div>
       </div>
     </div>
