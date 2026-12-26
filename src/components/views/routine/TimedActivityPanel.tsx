@@ -11,6 +11,7 @@ import {
   type LinkedDiaperDraft,
 } from '../../common/LinkedDiaperFields';
 import { DATA_KINDS } from '../../../lib/dataKinds';
+import { ActivityLogToggle, pastLogCarry, type ActivityLogKind, type PastLogCarry, type PastLogRequest } from './ActivityLogToggle';
 import { deleteWithUndo } from '../../../lib/undoStore';
 import type { ActivityRecord } from '../../../types';
 import {
@@ -64,6 +65,10 @@ interface ActivityForm {
   fromTimer: boolean;
   /** Unfinished timer draft this form completes (Activity card "Finish"). */
   draftKey?: string | null;
+  /** Opened by the Activity card's "Log an activity" button: shows the Sleep / Bath / Activity choice. */
+  pickKind?: boolean;
+  /** The times were changed by hand, so they are kept when switching to another kind. */
+  timesTouched?: boolean;
   /** Diaper changed with this bath or activity (its own routine row, linked to this one). */
   diaper: LinkedDiaperDraft;
 }
@@ -108,8 +113,10 @@ interface TimedActivityPanelProps {
   kind: TimedActivityKind;
   /** A record to open in the edit form (from Records or Settings History); `nonce` repeats a request. */
   editRequest: { record: ActivityRecord; nonce: number } | null;
-  /** Bumped by the Activity card's "Log an activity" button while this sub tab is open. */
-  pastRequest: number;
+  /** The Activity card's "Log an activity" button, or a switch from another kind's form, asks for the past form. */
+  pastRequest: PastLogRequest | null;
+  /** Another kind was picked in the past form: the Activity card opens that kind's form. */
+  onSwitchKind: (kind: ActivityLogKind, carry: PastLogCarry) => void;
   /** Bumped by a quick log request: opens the Done form when this timer is running. */
   stopRequest: number;
   /** Activity card "Finish" on an unfinished draft of this sub tab: open the form filled from it. */
@@ -124,6 +131,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
   kind,
   editRequest,
   pastRequest,
+  onSwitchKind,
   stopRequest,
   draftRequest = null,
 }) => {
@@ -290,20 +298,24 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
     });
   };
 
-  const openPast = () => {
+  const openPast = (carry?: PastLogCarry) => {
     const end = new Date();
     const start = new Date(end.getTime() - APP_CONFIG.activities.defaultPastMinutes[kind] * MINUTE);
     openForm({
       editingId: null,
-      startDate: toDateStr(start),
-      startTime: toTimeStr(start),
-      endDate: toDateStr(end),
-      endTime: toTimeStr(end),
+      ...(carry?.times ?? {
+        startDate: toDateStr(start),
+        startTime: toTimeStr(start),
+        endDate: toDateStr(end),
+        endTime: toTimeStr(end),
+      }),
       ...splitName(pickedName(nextActivity, nextOther)),
-      caregiver: lastCaregiver,
-      remark: '',
+      caregiver: carry?.caregiver ?? lastCaregiver,
+      remark: carry?.remark ?? '',
       fromTimer: false,
-      diaper: emptyLinkedDiaper(),
+      pickKind: true,
+      timesTouched: Boolean(carry?.times),
+      diaper: carry?.diaper ?? emptyLinkedDiaper(),
     });
   };
 
@@ -335,11 +347,11 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
   }, [editRequest, kind]);
 
   // The Activity card's header button asks for the past form.
-  const handledPast = useRef(pastRequest);
+  const handledPast = useRef(pastRequest?.nonce ?? 0);
   useEffect(() => {
-    if (pastRequest === handledPast.current) return;
-    handledPast.current = pastRequest;
-    openPast();
+    if (!pastRequest || pastRequest.nonce === handledPast.current) return;
+    handledPast.current = pastRequest.nonce;
+    openPast(pastRequest.carry);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pastRequest]);
 
@@ -660,6 +672,17 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
               </button>
             </div>
 
+            {form.editingId === null && form.pickKind && (
+              <ActivityLogToggle
+                selected={kind}
+                onSwitch={(next) => {
+                  if (isSaving) return;
+                  setForm(null);
+                  onSwitchKind(next, pastLogCarry(form));
+                }}
+              />
+            )}
+
             <div>
               <div className={`${labelClass} mb-1`}>{kind === 'bath' ? 'Kind of bath' : 'Activity'}</div>
               {renderPicker(form.choice, form.otherText, (next) => setForm({ ...form, ...next }), `${kind}-form`)}
@@ -671,7 +694,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
                 <input
                   type="date"
                   value={form.startDate}
-                  onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                  onChange={(e) => setForm({ ...form, startDate: e.target.value, timesTouched: true })}
                   className={inputClass}
                 />
               </label>
@@ -680,7 +703,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
                 <input
                   type="time"
                   value={form.startTime}
-                  onChange={(e) => setForm({ ...form, startTime: e.target.value })}
+                  onChange={(e) => setForm({ ...form, startTime: e.target.value, timesTouched: true })}
                   className={inputClass}
                 />
               </label>
@@ -689,7 +712,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
                 <input
                   type="date"
                   value={form.endDate}
-                  onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                  onChange={(e) => setForm({ ...form, endDate: e.target.value, timesTouched: true })}
                   className={inputClass}
                 />
               </label>
@@ -698,7 +721,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
                 <input
                   type="time"
                   value={form.endTime}
-                  onChange={(e) => setForm({ ...form, endTime: e.target.value })}
+                  onChange={(e) => setForm({ ...form, endTime: e.target.value, timesTouched: true })}
                   className={inputClass}
                 />
               </label>

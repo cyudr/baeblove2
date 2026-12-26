@@ -10,6 +10,7 @@ import { readTimers, writeTimer, type RunningSleep, type SleepType } from '../..
 import { closeTimerDraft, type DraftEnd, type TimerDraft } from '../../../lib/timerDrafts';
 import { requestQuickLog, useQuickLogIntent } from '../../../lib/quickLogIntent';
 import { RoutineLogToggle, ROUTINE_LOG_OPENS } from './RoutineLogToggle';
+import { ActivityLogToggle, pastLogCarry, type ActivityLogKind, type PastLogCarry, type PastLogRequest } from './ActivityLogToggle';
 import { formatSleepMinutes, getSleepSpans, parseLocal, summariseSleep } from '../../../utils/sleepSummary';
 import {
   emptyLinkedDiaper,
@@ -77,6 +78,10 @@ interface SleepForm {
   fromTimer: boolean;
   /** Unfinished timer draft this form completes (Activity card "Finish"). */
   draftKey?: string | null;
+  /** Opened by the Activity card's "Log an activity" button: shows the Sleep / Bath / Activity choice. */
+  pickKind?: boolean;
+  /** The times were changed by hand, so they are kept when switching to another kind. */
+  timesTouched?: boolean;
   /** Diaper changed with this sleep (saved as its own routine row, linked to the sleep). */
   diaper: LinkedDiaperDraft;
 }
@@ -102,13 +107,15 @@ interface SleepCardProps {
   embedded?: boolean;
   /** Called when a quick log or a Records edit needs this panel (the Activity card shows the Sleep sub tab). */
   onActivate?: () => void;
-  /** Bumped by the Activity card's "Log an activity" button while the Sleep sub tab is open. */
-  pastRequest?: number;
+  /** The Activity card's "Log an activity" button, or a switch from another kind's form, asks for the past form. */
+  pastRequest?: PastLogRequest | null;
+  /** Another kind was picked in the past form: the Activity card opens that kind's form. */
+  onSwitchKind?: (kind: ActivityLogKind, carry: PastLogCarry) => void;
   /** Activity card "Finish" on an unfinished sleep draft: open the form filled from it. */
   draftRequest?: { draft: TimerDraft; nonce: number } | null;
 }
 
-export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActivate, pastRequest = 0, draftRequest = null }) => {
+export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActivate, pastRequest = null, onSwitchKind, draftRequest = null }) => {
   const { activeProfile, sleep } = useApp();
   const profileId = activeProfile?.id ?? '';
 
@@ -237,7 +244,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
             parseLocal(startDate, startTime),
           )
         : form.type;
-    setForm({ ...form, startDate, startTime, type });
+    setForm({ ...form, startDate, startTime, type, timesTouched: true });
   };
 
   const openForm = (next: SleepForm) => {
@@ -264,21 +271,27 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
     });
   };
 
-  const openPast = () => {
+  const openPast = (pickKind = false, carry?: PastLogCarry) => {
     const end = new Date();
     const start = new Date(end.getTime() - 60 * MINUTE);
-    openForm({
-      editingId: null,
+    const times = carry?.times ?? {
       startDate: toDateStr(start),
       startTime: toTimeStr(start),
       endDate: toDateStr(end),
       endTime: toTimeStr(end),
-      type: defaultType(start),
+    };
+    const startMs = parseLocal(times.startDate, times.startTime);
+    openForm({
+      editingId: null,
+      ...times,
+      type: defaultType(startMs === null ? start : new Date(startMs)),
       place: APP_CONFIG.sleep.defaultPlace,
-      caregiver: recent[0]?.record.name ?? '',
-      remark: '',
+      caregiver: carry?.caregiver ?? recent[0]?.record.name ?? '',
+      remark: carry?.remark ?? '',
       fromTimer: false,
-      diaper: emptyLinkedDiaper(),
+      pickKind,
+      timesTouched: Boolean(carry?.times),
+      diaper: carry?.diaper ?? emptyLinkedDiaper(),
     });
   };
 
@@ -369,11 +382,11 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
   };
 
   // The Activity card's "Log an activity" header button: same as this card's own "Log a past sleep".
-  const handledPast = useRef(pastRequest);
+  const handledPast = useRef(pastRequest?.nonce ?? 0);
   useEffect(() => {
-    if (pastRequest === handledPast.current) return;
-    handledPast.current = pastRequest;
-    openPast();
+    if (!pastRequest || pastRequest.nonce === handledPast.current) return;
+    handledPast.current = pastRequest.nonce;
+    openPast(true, pastRequest.carry);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pastRequest]);
 
@@ -435,7 +448,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
         <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Sleep</h3>
         <button
           type="button"
-          onClick={openPast}
+          onClick={() => openPast()}
           className="min-h-9 px-3 rounded-full text-xs font-bold text-white bg-indigo-700 hover:bg-indigo-800 flex items-center gap-1 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
@@ -599,8 +612,19 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
               </button>
             </div>
 
-            {/* Same toggle as the Routine log form: another kind hands the form over. */}
-            {form.editingId === null && !form.fromTimer && (
+            {/* From the Activity card: Sleep / Bath / Activity. */}
+            {form.editingId === null && form.pickKind && (
+              <ActivityLogToggle
+                selected="sleep"
+                onSwitch={(next) => {
+                  if (isSaving) return;
+                  setForm(null);
+                  onSwitchKind?.(next, pastLogCarry(form));
+                }}
+              />
+            )}
+            {/* Otherwise the same toggle as the Routine log form: another kind hands the form over. */}
+            {form.editingId === null && !form.fromTimer && !form.pickKind && (
               <RoutineLogToggle
                 selected={['sleep']}
                 onToggle={(kind) => {
@@ -635,7 +659,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                 <input
                   type="date"
                   value={form.endDate}
-                  onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                  onChange={(e) => setForm({ ...form, endDate: e.target.value, timesTouched: true })}
                   className={inputClass}
                 />
               </label>
@@ -644,7 +668,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                 <input
                   type="time"
                   value={form.endTime}
-                  onChange={(e) => setForm({ ...form, endTime: e.target.value })}
+                  onChange={(e) => setForm({ ...form, endTime: e.target.value, timesTouched: true })}
                   className={inputClass}
                 />
               </label>
