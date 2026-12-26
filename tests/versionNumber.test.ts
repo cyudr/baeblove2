@@ -20,4 +20,7 @@ describe('app version number', () => {
     expect(releaseFromCommitTitles(['Milk card fixes (#330)'])).toEqual({ number: 330, commitsAfter: 0 });
     expect(releaseFromCommitTitles(['Fix #12 in the chart'])).toBeNull();
   });
+  it('does not go down when an older pull request is merged late', () => {
+    expect(releaseFromCommitTitles(['Merge pull request #328 from a/b', 'Merge pull request #329 from a/c'])).toEqual({ number: 329, commitsAfter: 1 });
+  });
 });
