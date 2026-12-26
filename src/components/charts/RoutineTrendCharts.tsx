@@ -302,7 +302,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     return milkDates.slice(end - n + 1, end + 1);
   }, [milkDates, visibleMilkIdx, stripCfg.rulerDays]);
 
-  const { activeGrowthFormulaConfig } = useApp();
+  const { activeGrowthFormulaConfig, dayTimes } = useApp();
 
   const resolveWeightForDate = useMemo(
     () =>
@@ -399,6 +399,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     routineInsights.recommendedFeedMl,
     routineInsights.estimatedTargetMl,
     feedsPerDay,
+    dayTimes,
   ]);
 
   // Remaining feeds are projected only on today, and only those that still fit before midnight.

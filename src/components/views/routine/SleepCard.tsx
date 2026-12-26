@@ -17,7 +17,8 @@ import {
   useSaveLinkedDiaper,
   type LinkedDiaperDraft,
 } from '../../common/LinkedDiaperFields';
-import { formatHour12, sleepTypeAt } from '../../../utils/sleepType';
+import { sleepTypeAt } from '../../../utils/sleepType';
+import { nightRangeText } from '../../../lib/dayTimes';
 
 const MINUTE = 60_000;
 
@@ -28,7 +29,7 @@ const toDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pa
 const toTimeStr = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 const defaultType = (at: Date): SleepType => sleepTypeAt(at);
-const typeHint = `Picked from the time: night ${formatHour12(APP_CONFIG.sleep.nightStartHour)} to ${formatHour12(APP_CONFIG.sleep.nightEndHour)}, nap otherwise. Tap to change.`;
+const typeHint = () => `Picked from the time: night ${nightRangeText()}, nap otherwise. Tap to change.`;
 
 /**
  * A new start time re-picks the type, unless the family already changed it by hand (the type no
@@ -673,7 +674,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                 {form.editingId === null && (
                   <span
                     className="self-center text-[0.6875rem] text-stone-500 dark:text-stone-400"
-                    title={typeHint}
+                    title={typeHint()}
                   >
                     Set by the time, tap to change
                   </span>

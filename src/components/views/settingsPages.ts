@@ -17,6 +17,6 @@ export const SETTINGS_PAGE_LABELS: Record<Exclude<SettingsSubTab, 'home'>, strin
   clinical: 'Reports & backup',
   alarms: 'Reminders',
   songs: 'Lullabies',
-  preferences: 'Display & units',
+  preferences: 'Day, units & display',
   security: 'Privacy & lock',
 };

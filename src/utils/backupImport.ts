@@ -580,6 +580,7 @@ const SETTINGS_JSON_KEYS = [
   'milkFormulaRecords',
   'songPlayerSettings',
   'breastfeedingSchedule',
+  'dayTimes',
   'milkFreshnessConfig',
   'unitSystem',
 ];

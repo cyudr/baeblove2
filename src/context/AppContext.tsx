@@ -24,6 +24,7 @@ import {
   MilkStashItem,
   MedicineCourse,
   BreastfeedingScheduleSettings,
+  DayTimes,
   MilkFreshnessConfig,
   DisplayZoomSettings,
   AutoRefreshSettings,
@@ -62,6 +63,7 @@ import {
   writeCachedPreferencesToBrowser,
 } from './appContextHelpers';
 import { type AppContextType } from './appContextTypes';
+import { isNightAt, sanitizeDayTimes, setActiveDayTimes } from '../lib/dayTimes';
 import { useCareTableActions } from './useCareTableActions';
 import { useDataRefresh } from './useDataRefresh';
 import { useEntryActions } from './useEntryActions';
@@ -69,9 +71,7 @@ import { useSongPlayback } from './useSongPlayback';
 import { useEntriesSync } from './useEntriesSync';
 
 export function getSystemOrTimeTheme(): ThemeMode {
-  const hour = new Date().getHours();
-  const { dayStartHour, nightStartHour } = APP_CONFIG.ui.themeSchedule;
-  return hour >= dayStartHour && hour < nightStartHour ? 'light' : 'dark';
+  return isNightAt(new Date()) ? 'dark' : 'light';
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -89,7 +89,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [profiles, setProfiles] = useState<ChildProfile[]>([]);
   const [activeProfileId, setActiveProfileIdState] = useState<string>('');
 
-  // Theme detection: daytime (6am-7pm) = light, night (7pm-6am) = dark
+  // When the day, night and week start. Calculations outside components read them from
+  // lib/dayTimes.ts, so set them during render, before anything below uses them.
+  const [dayTimes, setDayTimes] = useState<DayTimes>(() =>
+    sanitizeDayTimes(initialBrowserPrefsRef.current?.cache?.dayTimes)
+  );
+  setActiveDayTimes(dayTimes);
+
+  // Theme detection: day = light, night = dark (the family's own day and night, see dayTimes)
   // Auto-detects based on local system time by default; user preference saved in browser cache.
   const [systemOrTimeTheme, setSystemOrTimeTheme] = useState<ThemeMode>(() =>
     getSystemOrTimeTheme()
@@ -200,6 +207,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return prev === next ? prev : next;
       });
     };
+    syncTimeTheme();
     const intervalId = window.setInterval(syncTimeTheme, APP_CONFIG.ui.themeSchedule.pollIntervalMs);
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState !== 'hidden') {
@@ -213,7 +221,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       window.removeEventListener('focus', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
-  }, []);
+  }, [dayTimes]);
 
   const clampZoomPct = useCallback((value: unknown, fallback: number): number => {
     const n = Number(value);
@@ -263,6 +271,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           autoRefresh,
           songPlayer: songPlayerSettings,
           alarmPreferences: localAlarmPreferences,
+          dayTimes,
         });
       }
       return;
@@ -274,6 +283,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       autoRefresh,
       songPlayer: songPlayerSettings,
       alarmPreferences: localAlarmPreferences,
+      dayTimes,
     });
   }, [
     unitSystem,
@@ -282,6 +292,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     autoRefresh,
     songPlayerSettings,
     localAlarmPreferences,
+    dayTimes,
   ]);
 
   const updateDisplayZoom = useCallback(
@@ -337,9 +348,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       autoRefresh: defaultAutoRefresh,
       songPlayer: songPlayerSettings,
       alarmPreferences: localAlarmPreferences,
+      dayTimes,
     });
     void upsertEntry(toSettingRow('units', defaultUnits));
-  }, [songPlayerSettings, localAlarmPreferences]);
+  }, [songPlayerSettings, localAlarmPreferences, dayTimes]);
 
   // From the first play until the app is opened again, the song and loop belong to this device.
   useEffect(() => {
@@ -522,6 +534,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveProfileIdState,
     setAlarmRecords,
     setBabyMeasurements,
+    setDayTimes,
     setBreastfeedingSchedule,
     setBreastfeedingSessions,
     setCaregivers,
@@ -714,7 +727,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         latestAlarmSettingsRow.auto_cleanup_enabled !== null)
   );
 
-  const alarmPreferences: AlarmPreferences = hasAppConfigAlarmRow && latestAlarmSettingsRow
+  const storedAlarmPreferences: AlarmPreferences = hasAppConfigAlarmRow && latestAlarmSettingsRow
     ? sanitizeAlarmPreferences({
         defaultSound: (latestAlarmSettingsRow.default_alarm_sound ??
           localAlarmPreferences.defaultSound) as AlarmPreferences['defaultSound'],
@@ -737,6 +750,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           latestAlarmSettingsRow.auto_cleanup_hours ?? localAlarmPreferences.autoCleanupHours,
       })
     : localAlarmPreferences;
+  // Quiet hours can take their times from the night (Settings, Day, units & display).
+  // Kept as one object until a value changes, so an open preferences form is not reset.
+  const alarmPreferencesKey = JSON.stringify(
+    dayTimes.quietHoursFollowNight
+      ? { ...storedAlarmPreferences, quietHoursStart: dayTimes.nightStart, quietHoursEnd: dayTimes.dayStart }
+      : storedAlarmPreferences
+  );
+  const alarmPreferences = useMemo(() => JSON.parse(alarmPreferencesKey) as AlarmPreferences, [alarmPreferencesKey]);
 
   const alarmPreferencesSyncTarget: 'appConfig' | 'entries-fallback' =
     hasAppConfigAlarmRow && !appConfigAlarmColumnsMissing ? 'appConfig' : 'entries-fallback';
@@ -973,6 +994,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveProfileIdState,
     setAlarmRecords,
     setBabyMeasurements,
+    setDayTimes,
     setBreastfeedingSchedule,
     setBreastfeedingSessions,
     setCaregivers,
@@ -1053,6 +1075,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     songPlayerSettings,
     updateSongPlayerSettings,
   });
+
+  const updateDayTimes = (updates: Partial<DayTimes>) => {
+    const next = sanitizeDayTimes({ ...dayTimes, ...updates });
+    setDayTimes(next);
+    void upsertEntry(toSettingRow('day_times', next));
+    // Reminders sent to a closed phone read the quiet hours from their own row, so keep it in step.
+    if (
+      next.quietHoursFollowNight &&
+      alarmPreferences.quietHoursEnabled &&
+      (alarmPreferences.quietHoursStart !== next.nightStart ||
+        alarmPreferences.quietHoursEnd !== next.dayStart ||
+        !dayTimes.quietHoursFollowNight)
+    ) {
+      void saveAlarmPreferences({ quietHoursStart: next.nightStart, quietHoursEnd: next.dayStart });
+    }
+  };
+
   const exportDataJSON = (): string => {
     const fullData = {
       version: '1.0.0',
@@ -1072,6 +1111,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       medicineCourses,
       breastfeedingSchedule,
       milkFreshnessConfig,
+      dayTimes,
       growthRecords,
       routineRecords,
       noteRecords,
@@ -1163,6 +1203,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteMedicineCourse,
         caregivers,
         updateCaregivers,
+        dayTimes,
+        updateDayTimes,
         breastfeedingSchedule,
         updateBreastfeedingSchedule,
         milkFreshnessConfig,

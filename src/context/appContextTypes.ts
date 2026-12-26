@@ -30,6 +30,7 @@ import {
   MilkStashItem,
   MedicineCourse,
   BreastfeedingScheduleSettings,
+  DayTimes,
   MilkFreshnessConfig,
   DisplayZoomSettings,
   AutoRefreshSettings,
@@ -182,6 +183,9 @@ export interface AppContextType {
   /** Caregiver chips on every log form; edited in Settings, Family. */
   caregivers: string[];
   updateCaregivers: (names: string[]) => void;
+  /** When the day, night and week start (Settings, Day, units & display). */
+  dayTimes: DayTimes;
+  updateDayTimes: (updates: Partial<DayTimes>) => void;
   breastfeedingSchedule: BreastfeedingScheduleSettings;
   updateBreastfeedingSchedule: (updates: Partial<BreastfeedingScheduleSettings>) => void;
 

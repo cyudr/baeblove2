@@ -78,7 +78,7 @@ export const SettingsPrivacyPage: React.FC<SettingsPrivacyPageProps> = ({
               <AccountCard email={signedInEmail} onSignOut={onSignOut} cardCls={cardCls} subtleBtn={subtleBtn} darkBtn={darkBtn} />
             )}
 
-            <section className={`${cardCls} px-4 divide-y divide-stone-100 dark:divide-stone-800`}>
+            <section className={`${cardCls} px-4`}>
               <div className="min-h-16 py-3 flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-stone-900 dark:text-white">Site password</div>
@@ -103,27 +103,11 @@ export const SettingsPrivacyPage: React.FC<SettingsPrivacyPageProps> = ({
                   </span>
                 )}
               </div>
-              <div className="min-h-16 py-3 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-stone-900 dark:text-white">Deleting a profile</div>
-                  <div className="text-xs text-stone-500 dark:text-stone-400">Always asks for confirmation first</div>
-                </div>
-                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 shrink-0">
-                  Protected
-                </span>
-              </div>
-              <div className="min-h-16 py-3 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-stone-900 dark:text-white">Where data is kept</div>
-                  <div className="text-xs text-stone-500 dark:text-stone-400">
-                    Logs sync to the cloud database. Display choices stay on this device.
-                  </div>
-                </div>
-                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 shrink-0">
-                  Cloud
-                </span>
-              </div>
             </section>
+            <p className="px-1 text-xs text-stone-500 dark:text-stone-400">
+              Logs sync to the cloud database. Theme and text sizes stay on this device. Deleting always asks for
+              confirmation first.
+            </p>
           </div>
         )}
     </>

@@ -1,24 +1,20 @@
-import { describe, expect, it } from 'vitest';
-import { formatHour12, sleepTypeAt } from '../src/utils/sleepType';
+import { afterEach, describe, expect, it } from 'vitest';
+import { sanitizeDayTimes, setActiveDayTimes } from '../src/lib/dayTimes';
+import { sleepTypeAt } from '../src/utils/sleepType';
 
 const at = (h: number, m = 0) => new Date(2026, 11, 18, h, m);
 
 describe('sleepTypeAt', () => {
-  it('picks night from 9 PM to before 4 AM', () => {
-    expect(sleepTypeAt(at(21))).toBe('night');
-    expect(sleepTypeAt(at(23, 59))).toBe('night');
-    expect(sleepTypeAt(at(0))).toBe('night');
-    expect(sleepTypeAt(at(3, 59))).toBe('night');
+  afterEach(() => setActiveDayTimes(sanitizeDayTimes(null)));
+
+  it('picks night from 9 PM to before 7 AM until the family changes it', () => {
+    expect([at(21), at(23, 59), at(0), at(6, 59)].map(sleepTypeAt)).toEqual(['night', 'night', 'night', 'night']);
+    expect([at(7), at(13), at(20, 59)].map(sleepTypeAt)).toEqual(['nap', 'nap', 'nap']);
   });
-  it('picks nap otherwise', () => {
-    expect(sleepTypeAt(at(4))).toBe('nap');
-    expect(sleepTypeAt(at(13))).toBe('nap');
-    expect(sleepTypeAt(at(20, 59))).toBe('nap');
-  });
-  it('formats hours', () => {
-    expect(formatHour12(21)).toBe('9 PM');
-    expect(formatHour12(4)).toBe('4 AM');
-    expect(formatHour12(0)).toBe('12 AM');
-    expect(formatHour12(12)).toBe('12 PM');
+  it('follows the saved night', () => {
+    setActiveDayTimes(sanitizeDayTimes({ nightStart: '19:30', dayStart: '06:00' }));
+    expect(sleepTypeAt(at(19, 29))).toBe('nap');
+    expect(sleepTypeAt(at(19, 30))).toBe('night');
+    expect(sleepTypeAt(at(6))).toBe('nap');
   });
 });

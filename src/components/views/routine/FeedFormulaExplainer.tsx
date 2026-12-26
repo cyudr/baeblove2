@@ -1,5 +1,6 @@
 import React from 'react';
 import { APP_CONFIG } from '../../../appConfig';
+import { nightRangeText } from '../../../lib/dayTimes';
 import { explainFeedAmount, type NextFeedRecommendation, type RoutineInterpretation } from '../../../utils/careInterpreter';
 
 /**
@@ -311,8 +312,8 @@ export const FeedFormulaExplainer: React.FC<{
           </li>
         </ul>
         <p>
-          All moves together stay between {pred.minAdjustmentMin} and +{pred.maxAdjustmentMin} minutes. Between{' '}
-          {pred.nightStartHour}:00 and {String(pred.nightEndHour).padStart(2, '0')}:00 a feed is never brought
+          All moves together stay between {pred.minAdjustmentMin} and +{pred.maxAdjustmentMin} minutes. At night
+          ({nightRangeText()}, set in Settings) a feed is never brought
           forward to catch up (a stool counts half). In the first {pred.newbornDays} days no gap is longer than{' '}
           {pred.newbornMaxGapMin / 60} hours. Logs within 30 minutes of each other count as one feed.
         </p>

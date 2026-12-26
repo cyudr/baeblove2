@@ -4,7 +4,6 @@ import { fetchAutoBackupStatus, runAutoBackupNow, type AutoBackupStatus } from '
 import { formatDateWords } from '../../../utils/formatDate';
 
 interface AutoBackupCardProps {
-  cardCls: string;
   subtleBtn: string;
 }
 
@@ -14,10 +13,10 @@ const formatSize = (bytes: number | null) => {
 };
 
 /**
- * Settings, Reports & backup: the weekly backup the server makes by itself, with the date of
+ * Settings, Reports & backup, inside the Backup card: the weekly backup the server makes by itself, with the date of
  * the latest one, a download and "Back up now". Hidden when the server is not set up for it.
  */
-export const AutoBackupCard: React.FC<AutoBackupCardProps> = ({ cardCls, subtleBtn }) => {
+export const AutoBackupCard: React.FC<AutoBackupCardProps> = ({ subtleBtn }) => {
   const [status, setStatus] = useState<AutoBackupStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -41,9 +40,9 @@ export const AutoBackupCard: React.FC<AutoBackupCardProps> = ({ cardCls, subtleB
 
   const latest = status.latest;
   return (
-    <section className={`${cardCls} p-4 space-y-3`}>
+    <div className="space-y-3 pt-3 border-t border-stone-100 dark:border-stone-800">
       <div>
-        <h2 className="text-base font-bold text-stone-900 dark:text-white">Automatic backup</h2>
+        <h3 className="text-sm font-bold text-stone-900 dark:text-white">Automatic backup</h3>
         <p className="text-xs text-stone-500 dark:text-stone-400">
           Once a week the whole database is saved as one file in a private storage area. The newest 60 are kept.
         </p>
@@ -86,6 +85,6 @@ export const AutoBackupCard: React.FC<AutoBackupCardProps> = ({ cardCls, subtleB
           {message?.text ?? status.error}
         </p>
       )}
-    </section>
+    </div>
   );
 };

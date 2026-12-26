@@ -1,3 +1,4 @@
+import { sanitizeDayTimes } from '../lib/dayTimes';
 import React, { useEffect, useCallback, useRef } from 'react';
 import { isHistoryCovered } from '../lib/historyWindow';
 import {
@@ -20,6 +21,7 @@ import {
   MilkStashItem,
   MedicineCourse,
   BreastfeedingScheduleSettings,
+  DayTimes,
   MilkFreshnessConfig,
 } from '../types';
 import { APP_CONFIG } from '../appConfig';
@@ -57,6 +59,7 @@ export interface UseDataRefreshInput {
   setActiveProfileIdState: React.Dispatch<React.SetStateAction<string>>;
   setAlarmRecords: React.Dispatch<React.SetStateAction<AlarmRecord[]>>;
   setBabyMeasurements: React.Dispatch<React.SetStateAction<BabyMeasurement[]>>;
+  setDayTimes: React.Dispatch<React.SetStateAction<DayTimes>>;
   setBreastfeedingSchedule: React.Dispatch<React.SetStateAction<BreastfeedingScheduleSettings>>;
   setBreastfeedingSessions: React.Dispatch<React.SetStateAction<BreastfeedingSession[]>>;
   setCaregivers: React.Dispatch<React.SetStateAction<string[]>>;
@@ -102,6 +105,7 @@ export function useDataRefresh({
   setActiveProfileIdState,
   setAlarmRecords,
   setBabyMeasurements,
+  setDayTimes,
   setBreastfeedingSchedule,
   setBreastfeedingSessions,
   setCaregivers,
@@ -271,6 +275,8 @@ export function useDataRefresh({
                 loadedUnits = setting.value;
               } else if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
                 loadedFormulaSettings = setting.value as FormulaSettings;
+              } else if (setting.key === 'day_times' && setting.value && typeof setting.value === 'object') {
+                setDayTimes(sanitizeDayTimes(setting.value as Partial<DayTimes>));
               } else if (setting.key === 'caregivers') {
                 const list = normalizeCaregiverList(setting.value);
                 if (list) setCaregivers(list);

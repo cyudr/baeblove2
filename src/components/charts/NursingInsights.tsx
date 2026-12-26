@@ -43,7 +43,7 @@ export const NursingInsights: React.FC<{
 
       {week && (
         <div className="space-y-1">
-          <div className={label}>This week</div>
+          <div className={label}>Last 7 days</div>
           <div className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-2xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
               {week.thisAvgMl}

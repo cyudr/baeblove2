@@ -1,3 +1,4 @@
+import { startOfWeek } from '../../lib/dayTimes';
 import {
   APP_CONFIG,
   type DailySpanOption,
@@ -17,7 +18,6 @@ import {
   clusterFeedSessions,
   computeBoxPlotStats,
   formatLocalDateYMD,
-  getMondayOfWeek,
   parseLocalDateYMD,
   parseRoutineRecordLocalTimestamp,
   resolveRoutineFocusDate,
@@ -307,7 +307,7 @@ export function buildWeeklyRoutineIntervalBoxPlots(
   const routineBucketMap = buildDailyRoutineBucketMap(records);
   const { dailyMap } = buildDailyRoutineIntervalSummary(records);
   const endDateStr = resolveRoutineFocusDate(routineBucketMap, focusDate);
-  const endMonday = getMondayOfWeek(parseLocalDateYMD(endDateStr));
+  const endWeek = startOfWeek(parseLocalDateYMD(endDateStr));
 
   let weekCount: number;
   if (span === 'all') {
@@ -317,9 +317,9 @@ export function buildWeeklyRoutineIntervalBoxPlots(
     if (allDatesAsc.length === 0) {
       weekCount = 4;
     } else {
-      const startMonday = getMondayOfWeek(parseLocalDateYMD(allDatesAsc[0]));
+      const startWeek = startOfWeek(parseLocalDateYMD(allDatesAsc[0]));
       const diffWeeks =
-        Math.round((endMonday.getTime() - startMonday.getTime()) / (7 * 86_400_000)) + 1;
+        Math.round((endWeek.getTime() - startWeek.getTime()) / (7 * 86_400_000)) + 1;
       weekCount = Math.max(4, Math.min(52, diffWeeks));
     }
   } else {
@@ -329,7 +329,7 @@ export function buildWeeklyRoutineIntervalBoxPlots(
   const periods: PeriodRoutineIntervalBucket[] = [];
 
   for (let w = weekCount - 1; w >= 0; w--) {
-    const start = new Date(endMonday);
+    const start = new Date(endWeek);
     start.setDate(start.getDate() - w * 7);
     const end = new Date(start);
     end.setDate(end.getDate() + 6);
