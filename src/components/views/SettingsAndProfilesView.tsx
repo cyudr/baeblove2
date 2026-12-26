@@ -29,6 +29,8 @@ import { DeleteProfileModal } from '../modals/DeleteProfileModal';
 import { GraduateFetalModal } from '../modals/GraduateFetalModal';
 import { AttachedPrenatalHistoryModal } from '../modals/AttachedPrenatalHistoryModal';
 import { shiftYmd } from '../../utils/dayLabel';
+import { toLocalYmd } from '../../utils/nursingInsights';
+import { nightRangeText, startOfWeek } from '../../lib/dayTimes';
 import { APP_VERSION_LABEL } from '../../utils/appVersion';
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { exportProfileBackupZip } from '../../utils/profileBackupExport';
@@ -114,7 +116,6 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     setUnitSystem,
     displayZoom,
     updateDisplayZoom,
-    resetDisplayZoom,
     autoRefresh,
     isSongPlaying,
     currentSong,
@@ -148,6 +149,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     milkStashItems,
     medicineCourses,
     breastfeedingSchedule,
+    dayTimes,
     milkFreshnessConfig,
     songPlayerSettings,
     alarmPreferences,
@@ -277,6 +279,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
         milkStashItems,
         medicineCourses,
         breastfeedingSchedule,
+        dayTimes,
         milkFreshnessConfig,
         formulaSettings,
         songPlayerSettings,
@@ -349,8 +352,6 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     ? `${formulaSettings.fetalEfwFormula.toUpperCase()} EFW · ${formulaSettings.gestationalMethod} dating`
     : `${formulaSettings.growthStandard === 'sg' ? 'Singapore (HPB booklet)' : 'WHO 2006'} growth percentiles · daily feeding targets`;
 
-  const formatScheduleHour = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
-
   const getProfileAgeSummary = (p: ChildProfile): string => {
     if (p.type === 'baby') {
       const exact = computeExactAgeFromBirth(p.dateOfEvent, todayStr);
@@ -373,9 +374,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
 
   /* ---------- summaries for the home list ---------- */
 
-  const weekAgoStr = useMemo(() => {
-    return shiftYmd(todayStr, -6);
-  }, [todayStr]);
+  const weekFirstDay = toLocalYmd(startOfWeek(new Date(), dayTimes));
 
   const profileRoutine = useMemo(
     () => (activeProfile ? routineRecords.filter((r) => doesRecordMatchProfile(r, activeProfile)) : routineRecords),
@@ -388,9 +387,9 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
 
   const logsThisWeek = useMemo(
     () =>
-      profileRoutine.filter((r) => getRoutineRecordDate(r) >= weekAgoStr).length +
-      profileGrowth.filter((g) => getGrowthRecordDate(g) >= weekAgoStr).length,
-    [profileRoutine, profileGrowth, weekAgoStr]
+      profileRoutine.filter((r) => getRoutineRecordDate(r) >= weekFirstDay).length +
+      profileGrowth.filter((g) => getGrowthRecordDate(g) >= weekFirstDay).length,
+    [profileRoutine, profileGrowth, weekFirstDay]
   );
 
   const liveAlarmCount = activeAlarms.filter((a) => isAlarmLive(a)).length;
@@ -411,7 +410,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
 
   const themeLabel =
     themePreference === 'auto' ? 'Auto theme' : themePreference === 'dark' ? 'Dark' : 'Light';
-  const displaySummary = `${themeLabel} · ${unitSystem === 'metric' ? 'kg, cm' : 'lb, in'} · text ${displayZoom.overallPct}%`;
+  const displaySummary = `Night ${nightRangeText(dayTimes)} · ${unitSystem === 'metric' ? 'kg, cm' : 'lb, in'} · ${themeLabel}`;
 
   /* ---------- visit summary numbers for Reports ---------- */
 
@@ -479,7 +478,6 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     clinical: activeProfile?.name ?? '',
     alarms: `${liveAlarmCount} on`,
     songs: `${activeSongs.length} of ${APP_CONFIG.songs.maxSongs} saved`,
-    preferences: 'this device',
   };
 
   const homeGroups: Array<{
@@ -777,19 +775,18 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
           subtleBtn={subtleBtn}
         />
 
-        {/* ============================ DISPLAY & UNITS ============================ */}
+        {/* ============================ DAY, UNITS & DISPLAY ============================ */}
         <SettingsDisplayPage
           autoRefresh={autoRefresh}
           commitCustomRefreshMinutes={commitCustomRefreshMinutes}
           customRefreshDraft={customRefreshDraft}
+          dayTimes={dayTimes}
           displayZoom={displayZoom}
-          formatScheduleHour={formatScheduleHour}
           formattedNextRefreshTime={formattedNextRefreshTime}
           isAdvancedOpen={isAdvancedOpen}
           isAllPreferencesDefault={isAllPreferencesDefault}
           isSongPlaying={isSongPlaying}
           isThemeOverridden={isThemeOverridden}
-          resetDisplayZoom={resetDisplayZoom}
           resetPreferencesToDefaults={resetPreferencesToDefaults}
           setCustomRefreshDraft={setCustomRefreshDraft}
           setIsAdvancedOpen={setIsAdvancedOpen}

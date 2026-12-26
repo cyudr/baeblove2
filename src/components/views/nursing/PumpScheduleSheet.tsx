@@ -4,6 +4,8 @@ import {
   X,
 } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
+import { nightRangeText } from '../../../lib/dayTimes';
+import { SETTINGS_PAGE_LABELS } from '../settingsPages';
 import { toLocalYmd } from '../../../utils/nursingInsights';
 import { NURSING_GUIDANCE, NURSING_SOURCES } from '../../../data/nursingGuidance';
 import type {
@@ -148,11 +150,7 @@ export const PumpScheduleSheet: React.FC<PumpScheduleSheetProps> = ({
                       const d = APP_CONFIG.breastfeeding.nightInterval;
                       updateBreastfeedingSchedule(
                         e.target.checked
-                          ? {
-                              nightIntervalHours: d.defaultHours,
-                              nightStart: breastfeedingSchedule.nightStart ?? d.defaultStart,
-                              nightEnd: breastfeedingSchedule.nightEnd ?? d.defaultEnd,
-                            }
+                          ? { nightIntervalHours: d.defaultHours }
                           : { nightIntervalHours: 0 }
                       );
                     }}
@@ -179,24 +177,9 @@ export const PumpScheduleSheet: React.FC<PumpScheduleSheetProps> = ({
                         className="mt-1 w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
                       />
                     </label>
-                    {(
-                      [
-                        { key: 'nightStart', label: 'Night from' },
-                        { key: 'nightEnd', label: 'Night to' },
-                      ] as const
-                    ).map((f) => (
-                      <label key={f.key} className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300">
-                        {f.label}
-                        <input
-                          type="time"
-                          value={breastfeedingSchedule[f.key] ?? APP_CONFIG.breastfeeding.nightInterval[f.key === 'nightStart' ? 'defaultStart' : 'defaultEnd']}
-                          onChange={(e) => {
-                            if (e.target.value) updateBreastfeedingSchedule({ [f.key]: e.target.value });
-                          }}
-                          className="mt-1 w-full px-2 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
-                        />
-                      </label>
-                    ))}
+                    <p className="col-span-2 self-end pb-2 text-xs text-stone-500 dark:text-stone-400">
+                      Night is {nightRangeText()}. Change it in Settings, {SETTINGS_PAGE_LABELS.preferences}.
+                    </p>
                   </div>
                 )}
               </div>

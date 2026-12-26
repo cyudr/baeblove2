@@ -1,5 +1,6 @@
 import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord } from '../../../../types';
 import { APP_CONFIG } from '../../../../appConfig';
+import { getActiveDayTimes, weekdayPosition } from '../../../../lib/dayTimes';
 import { DATA_KINDS } from '../../../../lib/dataKinds';
 import { activitySpan } from '../../../../utils/activitySummary';
 import { clusterFeedSessions, getRoutineRecordDate } from '../../../../utils/careInterpreter';
@@ -11,10 +12,13 @@ import { type LaneKind, isFeed, shiftYmd, ymd } from './rhythmShared';
 /** What the days are lined up by. */
 export type AlignAxis = 'date' | 'day' | 'weekday';
 
-export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** 0 = Monday ... 6 = Sunday. */
-export const weekdayIndex = (date: string) => (new Date(`${date}T12:00`).getDay() + 6) % 7;
+/** Short day names from the day the week starts on. */
+export const weekdayNames = () => WEEKDAY_NAMES.map((_, i) => WEEKDAY_NAMES[(getActiveDayTimes().weekStart + i) % 7]);
+
+/** 0 = the day the week starts on ... 6 = the last day of the week. */
+export const weekdayIndex = (date: string) => weekdayPosition(new Date(`${date}T12:00`));
 
 /**
  * Whole weeks ending on `end`, for the Day of week axis: every weekday column holds the same

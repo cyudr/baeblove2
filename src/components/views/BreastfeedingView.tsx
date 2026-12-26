@@ -85,6 +85,7 @@ export const BreastfeedingView: React.FC = () => {
     addMilkStashItem,
     updateMilkStashItem,
     deleteMilkStashItem,
+    dayTimes,
     breastfeedingSchedule,
     updateBreastfeedingSchedule,
     milkFreshnessConfig,
@@ -239,7 +240,11 @@ export const BreastfeedingView: React.FC = () => {
   // Gap to the next expression: the night interval applies after one that starts in the night window.
   const effectiveIntervalHours = intervalHoursAfter(
     breastfeedingSchedule.intervalHours,
-    breastfeedingSchedule,
+    {
+      nightIntervalHours: breastfeedingSchedule.nightIntervalHours,
+      nightStart: dayTimes.nightStart,
+      nightEnd: dayTimes.dayStart,
+    },
     latestExpression?.time ?? getCurrentTimeStr()
   );
   // Weaning lowers the sessions target step by step.

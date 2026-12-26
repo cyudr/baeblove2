@@ -144,6 +144,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     sleep,
     activities,
     health,
+    dayTimes,
   } = useApp();
 
   const [loggerFilter, setLoggerFilter] = useState<string[]>([]);
@@ -597,6 +598,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       routineInsights.perFeedMaxMl,
       routineInsights.feedsPerDay,
       nowTick,
+      dayTimes,
     ]
   );
 

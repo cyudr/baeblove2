@@ -424,6 +424,18 @@ export type AlarmCategoryType =
 
 export type QuietHoursMode = 'visual-only' | 'gentle-low';
 
+/** When the day, the night and the week start, for the whole family (Settings, Day, units & display). */
+export interface DayTimes {
+  /** HH:MM the day starts, which is also when the night ends. */
+  dayStart: string;
+  /** HH:MM the night starts. */
+  nightStart: string;
+  /** First day of the week, 0 = Sunday ... 6 = Saturday. */
+  weekStart: number;
+  /** Reminder quiet hours take their times from the night instead of having their own. */
+  quietHoursFollowNight: boolean;
+}
+
 export interface AlarmPreferences {
   defaultSound: AlarmSoundPreset;
   defaultVolumePct: number; // 0-100
@@ -652,10 +664,11 @@ export interface BreastfeedingScheduleSettings {
   powerPumpStepsMin?: number[];
   /** Named power pump recipes the owner saved (up to 3). */
   powerPumpRecipes?: PowerPumpRecipe[];
-  /** Longer gap after expressions that start in the night window (e.g. 5h between 23:00 and 06:00). */
+  /** Longer gap after expressions that start in the night (DayTimes: Settings, Day, units & display). */
   nightIntervalHours?: number;
-  nightStart?: string; // HH:MM
-  nightEnd?: string; // HH:MM
+  /** Night times of this schedule before Dec 2026; kept in saved rows, no longer read. */
+  nightStart?: string;
+  nightEnd?: string;
   /** Weaning: one session fewer from `startDate`, then one fewer every `stepDays`. */
   weaning?: { startDate: string; stepDays: number; fromSessions: number } | null;
   /** Last chosen power pump mode (id from APP_CONFIG.breastfeeding.powerPump.modes, a recipe id, or the older "custom"). */
@@ -688,6 +701,7 @@ export interface BrowserPreferencesCache {
   autoRefresh: AutoRefreshSettings;
   songPlayer?: SongPlayerSettings;
   alarmPreferences?: AlarmPreferences;
+  dayTimes?: DayTimes;
 }
 
 /** Row of `public.sleep` (Routine sleep log). `date`/`time` = when sleep started. */

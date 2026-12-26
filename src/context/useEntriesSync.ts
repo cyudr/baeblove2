@@ -1,3 +1,4 @@
+import { sanitizeDayTimes } from '../lib/dayTimes';
 import React, { useEffect, useCallback } from 'react';
 import {
   ChildProfile,
@@ -21,6 +22,7 @@ import {
   MilkStashItem,
   MedicineCourse,
   BreastfeedingScheduleSettings,
+  DayTimes,
   MilkFreshnessConfig,
   BrowserPreferencesCache,
 } from '../types';
@@ -70,6 +72,7 @@ export interface UseEntriesSyncInput {
   setActiveProfileIdState: React.Dispatch<React.SetStateAction<string>>;
   setAlarmRecords: React.Dispatch<React.SetStateAction<AlarmRecord[]>>;
   setBabyMeasurements: React.Dispatch<React.SetStateAction<BabyMeasurement[]>>;
+  setDayTimes: React.Dispatch<React.SetStateAction<DayTimes>>;
   setBreastfeedingSchedule: React.Dispatch<React.SetStateAction<BreastfeedingScheduleSettings>>;
   setBreastfeedingSessions: React.Dispatch<React.SetStateAction<BreastfeedingSession[]>>;
   setCaregivers: React.Dispatch<React.SetStateAction<string[]>>;
@@ -111,6 +114,7 @@ export function useEntriesSync({
   setActiveProfileIdState,
   setAlarmRecords,
   setBabyMeasurements,
+  setDayTimes,
   setBreastfeedingSchedule,
   setBreastfeedingSessions,
   setCaregivers,
@@ -214,6 +218,8 @@ export function useEntriesSync({
           }
         } else if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
           setFormulaSettings(setting.value as FormulaSettings);
+        } else if (setting.key === 'day_times' && setting.value && typeof setting.value === 'object') {
+          setDayTimes(sanitizeDayTimes(setting.value as Partial<DayTimes>));
         } else if (setting.key === 'caregivers') {
           const list = normalizeCaregiverList(setting.value);
           if (list) setCaregivers(list);
@@ -376,6 +382,8 @@ export function useEntriesSync({
                 loadedUnits = setting.value;
               } else if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
                 loadedFormulaSettings = setting.value as FormulaSettings;
+              } else if (setting.key === 'day_times' && setting.value && typeof setting.value === 'object') {
+                setDayTimes(sanitizeDayTimes(setting.value as Partial<DayTimes>));
               } else if (setting.key === 'caregivers') {
                 const list = normalizeCaregiverList(setting.value);
                 if (list) setCaregivers(list);

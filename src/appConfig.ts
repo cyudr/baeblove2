@@ -35,6 +35,7 @@ import type {
   SongPlayerSettings,
   ThemePreference,
   UnitSystem,
+  DayTimes,
 } from './types';
 
 // ----------------------------------------------------------------------------
@@ -105,12 +106,8 @@ export const APP_CONFIG = {
       installedStorageKey: 'bae_app_installed_v1',
     },
 
-    /** Local clock schedule for automatic Light / Dark theme switching. */
+    /** Automatic Light / Dark theme: light by day, dark at night (times: `dayTimes`). */
     themeSchedule: {
-      /** Local hour (0–23, inclusive) when automatic Light mode starts (06:00). */
-      dayStartHour: 6,
-      /** Local hour (0–23, inclusive) when automatic Dark mode starts (19:00). */
-      nightStartHour: 19,
       /** Interval (ms) to re-check local time while the app stays open (1 minute). */
       pollIntervalMs: 60_000,
     },
@@ -379,15 +376,29 @@ export const APP_CONFIG = {
   // ==========================================================================
   // 5. FEEDING, MILK TARGETS & FORMULA PREPARATION
   // ==========================================================================
+  /**
+   * When the day, night and week start (owner, Dec 26 2026). The family changes them in Settings,
+   * Day, units & display (saved as `setting:day_times`); these are the values before that. The one
+   * place for night hours: nap or night sleep, the night band in Rhythms Align, next feed, pump
+   * gaps, quiet hours and the automatic theme all read them through src/lib/dayTimes.ts.
+   */
+  dayTimes: {
+    defaults: { dayStart: '07:00', nightStart: '21:00', weekStart: 1, quietHoursFollowNight: false } as DayTimes,
+    /** Choices for the first day of the week, 0 = Sunday. */
+    weekdays: [
+      { id: 1, short: 'Mon', label: 'Monday' },
+      { id: 2, short: 'Tue', label: 'Tuesday' },
+      { id: 3, short: 'Wed', label: 'Wednesday' },
+      { id: 4, short: 'Thu', label: 'Thursday' },
+      { id: 5, short: 'Fri', label: 'Friday' },
+      { id: 6, short: 'Sat', label: 'Saturday' },
+      { id: 0, short: 'Sun', label: 'Sunday' },
+    ],
+  },
+
   sleep: {
     /** Running sleep timer, per profile, on this device only (survives refresh and a locked phone). */
     timerStorageKey: 'bae_sleep_timer_v1',
-    /**
-     * A sleep that starts at or after this hour, or before nightEndHour, is picked as "night";
-     * any other start is a "nap". The family can tap to change it (owner ask Dec 18 2026).
-     */
-    nightStartHour: 21,
-    nightEndHour: 4,
     /** How many recent sleeps the Routine sleep card lists. */
     recentCount: 5,
     /**
@@ -584,7 +595,7 @@ export const APP_CONFIG = {
       /**
        * A stool since the last feed brings the next feed earlier: perLoadMin for each diaper load
        * (x1 10 minutes, x2 20, x3 30), at most maxPullMin. Full while the stool is under freshHours
-       * old, fading to nothing at fadeHours. At night (nextFeedPrediction night hours) half as much.
+       * old, fading to nothing at fadeHours. At night (dayTimes) half as much.
        */
       stoolPull: {
         perLoadMin: 10,
@@ -659,12 +670,6 @@ export const APP_CONFIG = {
     nextFeedPrediction: {
       /** Upper bound for valid inter-feed rhythm intervals (10 hours). */
       maxIntervalMin: 600,
-      /**
-       * Night hours (local, start inclusive, end exclusive). A feed logged in this window never
-       * has its next feed brought forward to catch up on the day's milk total.
-       */
-      nightStartHour: 22,
-      nightEndHour: 6,
       /** Under this age (days) no suggested gap is longer than newbornMaxGapMin (4 hours). */
       newbornDays: 28,
       newbornMaxGapMin: 240,
@@ -960,7 +965,7 @@ export const APP_CONFIG = {
     /** Cluster feeding note: this many latches within the window. */
     clusterFeeding: { windowHours: 2, minLatches: 3 },
     /** Night interval and weaning defaults for Nursing → Schedule. */
-    nightInterval: { defaultHours: 5, defaultStart: '23:00', defaultEnd: '06:00' },
+    nightInterval: { defaultHours: 5 },
     weaning: { defaultStepDays: 5, minStepDays: 2, maxStepDays: 30, holdDays: 3 },
     /** Windows used by the Nursing insights card and the stash planner. */
     insights: {
@@ -1320,8 +1325,6 @@ export const APP_CONFIG = {
       storageKey: 'bae_align_rhythm_v1',
       /** Height of the 24 hours before zooming. */
       baseHeightPx: 288,
-      /** Shaded and labelled as night, 9 PM to 7 AM (owner, Dec 25 2026). */
-      night: { startHour: 21, endHour: 7 },
       /**
        * Colour by sequence number (owner, Dec 25 2026): every rhythm keeps its own colour, light for
        * the 1st of the day and darker for each later one, reaching the darkest at this number.

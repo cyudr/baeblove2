@@ -124,9 +124,8 @@ export const SettingsReportsPage: React.FC<SettingsReportsPageProps> = ({
               <div>
                 <h2 className="text-base font-bold text-stone-900 dark:text-white">Backup</h2>
                 <p className="text-xs text-stone-500 dark:text-stone-400">
-                  Everything for all profiles as one JSON file. Spreadsheet export per child is under Family. Import
-                  reads either one, or your own spreadsheet, and shows new, duplicate and conflicting rows before
-                  adding anything.
+                  One file with every profile. Import reads it, or a spreadsheet, and lets you review before adding
+                  anything. Spreadsheets per child are under Family.
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -148,9 +147,8 @@ export const SettingsReportsPage: React.FC<SettingsReportsPageProps> = ({
                   {backupStatus.text}
                 </p>
               )}
+              <AutoBackupCard subtleBtn={subtleBtn} />
             </section>
-
-            <AutoBackupCard cardCls={cardCls} subtleBtn={subtleBtn} />
 
             <button
               type="button"

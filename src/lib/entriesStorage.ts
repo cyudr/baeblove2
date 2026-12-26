@@ -16,6 +16,7 @@ import type {
   MilkStashItem,
   MedicineCourse,
   BreastfeedingScheduleSettings,
+  DayTimes,
   MilkFreshnessConfig,
   SongPlayerSettings,
   AlarmPreferences,
@@ -42,7 +43,8 @@ export type SettingKey =
   | 'breastfeeding_freshness'
   | 'song_player_settings'
   | 'alarm_preferences'
-  | 'caregivers';
+  | 'caregivers'
+  | 'day_times';
 
 export interface EntryRow {
   id: string;
@@ -66,6 +68,7 @@ export interface SettingPayload {
     | MilkFreshnessConfig
     | SongPlayerSettings
     | AlarmPreferences
+    | DayTimes
     | string[]
     | string;
 }
@@ -573,6 +576,7 @@ export function toSettingRow(
     | MilkFreshnessConfig
     | SongPlayerSettings
     | AlarmPreferences
+    | DayTimes
     | string[]
     | string,
   profileName?: string | null,

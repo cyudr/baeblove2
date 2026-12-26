@@ -7,6 +7,7 @@ import {
 import type {
   RoutineRecord,
 } from '../../types';
+import { startOfWeek } from '../../lib/dayTimes';
 import { roundMl } from '../mlAmount';
 import {
   type BoxPlotStats,
@@ -437,14 +438,6 @@ export const FULL_MONTHS = [
   'December',
 ];
 
-export function getMondayOfWeek(date: Date): Date {
-  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0, 0);
-  const day = d.getDay(); // 0 = Sun, 1 = Mon, ...
-  const diffToMonday = day === 0 ? -6 : 1 - day;
-  d.setDate(d.getDate() + diffToMonday);
-  return d;
-}
-
 export function buildWeeklyRoutineBoxPlots(
   records: RoutineRecord[],
   span: WeeklySpanOption = 4,
@@ -452,7 +445,7 @@ export function buildWeeklyRoutineBoxPlots(
 ): RoutinePeriodBoxPlotBucket[] {
   const bucketMap = buildDailyRoutineBucketMap(records);
   const endDateStr = resolveRoutineFocusDate(bucketMap, focusDate);
-  const endMonday = getMondayOfWeek(parseLocalDateYMD(endDateStr));
+  const endWeek = startOfWeek(parseLocalDateYMD(endDateStr));
 
   let weekCount: number;
   if (span === 'all') {
@@ -460,8 +453,8 @@ export function buildWeeklyRoutineBoxPlots(
     if (allDatesAsc.length === 0) {
       weekCount = 4;
     } else {
-      const startMonday = getMondayOfWeek(parseLocalDateYMD(allDatesAsc[0]));
-      const diffWeeks = Math.round((endMonday.getTime() - startMonday.getTime()) / (7 * 86_400_000)) + 1;
+      const startWeek = startOfWeek(parseLocalDateYMD(allDatesAsc[0]));
+      const diffWeeks = Math.round((endWeek.getTime() - startWeek.getTime()) / (7 * 86_400_000)) + 1;
       weekCount = Math.max(4, Math.min(52, diffWeeks));
     }
   } else {
@@ -471,7 +464,7 @@ export function buildWeeklyRoutineBoxPlots(
   const periods: RoutinePeriodBoxPlotBucket[] = [];
 
   for (let w = weekCount - 1; w >= 0; w--) {
-    const start = new Date(endMonday);
+    const start = new Date(endWeek);
     start.setDate(start.getDate() - w * 7);
     const end = new Date(start);
     end.setDate(end.getDate() + 6);

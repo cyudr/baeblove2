@@ -5,6 +5,7 @@ import type {
   AlarmRecord,
   BabyMeasurement,
   BreastfeedingScheduleSettings,
+  DayTimes,
   BreastfeedingSession,
   ChildProfile,
   CompletedMilestone,
@@ -52,6 +53,7 @@ export interface ProfileBackupDataset {
   milkStashItems: MilkStashItem[];
   medicineCourses?: MedicineCourse[];
   breastfeedingSchedule: BreastfeedingScheduleSettings;
+  dayTimes: DayTimes;
   milkFreshnessConfig: MilkFreshnessConfig;
   formulaSettings: FormulaSettings;
   songPlayerSettings: SongPlayerSettings;
@@ -168,6 +170,7 @@ export async function exportProfileBackupZip(
     breastfeedingSessions,
     milkStashItems,
     breastfeedingSchedule,
+    dayTimes,
     milkFreshnessConfig,
     formulaSettings,
     songPlayerSettings,
@@ -905,6 +908,9 @@ export async function exportProfileBackupZip(
     { setting: 'gestationalMethod', value: formulaSettings.gestationalMethod },
     { setting: 'customGestationalDays', value: formulaSettings.customGestationalDays },
     { setting: 'growthStandard', value: formulaSettings.growthStandard },
+    { setting: 'dayStart', value: dayTimes.dayStart },
+    { setting: 'nightStart', value: dayTimes.nightStart },
+    { setting: 'weekStart (0 = Sunday)', value: dayTimes.weekStart },
     { setting: 'milkFreshnessCalculationMode', value: milkFreshnessConfig.calculationMode },
   ];
   XLSX.utils.book_append_sheet(

@@ -25,7 +25,7 @@ const AXIS_W = 34;
 const TOP = 10;
 const BOTTOM = 20;
 
-/** Local midnight at the start of a day, week (its Monday) or month. */
+/** Local midnight at the start of a day, week (its first day) or month. */
 const periodStartMs = (key: string) => new Date(`${key.length === 7 ? `${key}-01` : key}T00:00`).getTime();
 
 interface LinePoint {

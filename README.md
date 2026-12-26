@@ -416,7 +416,11 @@ wishes, with photos.
   To add labels, tap the pencil next to a song. The app opens with the last saved song and
   loop. Once you press play, the song, loop, shuffle and sleep timer belong to that device until the
   app is opened again; the song list, speed and mute stay shared.
-- **Display & units:** metric or imperial, light, dark or automatic theme, text and chart size.
+- **Day, units & display:** for the whole family, when the day, the night and the week start. The night
+  decides nap or night sleep, the night band in Rhythms, the pump gap at night, the next feed time
+  and the automatic theme; quiet hours can follow it too. The week start is used in the weekly
+  charts. Daily totals always count from midnight. For this device: metric or imperial, light, dark
+  or automatic theme, text and chart size.
 - **Privacy & lock:** lock the app on this device, sign out.
 
 ## 9. Good to know

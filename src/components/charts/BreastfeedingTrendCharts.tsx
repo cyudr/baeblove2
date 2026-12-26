@@ -12,6 +12,7 @@ import {
 } from '../../appConfig';
 import { parseCalendarDateUTC } from '../../utils/ageCalculator';
 import { computeNiceAxisScale, formatCompactNumber } from '../../utils/chartZoom';
+import { startOfWeek } from '../../lib/dayTimes';
 import { useApp } from '../../context/AppContext';
 import { getFigureZoomScale, useChartContainerWidth } from '../../hooks/useChartContainerWidth';
 import { formatMl, roundMl } from '../../utils/mlAmount';
@@ -55,19 +56,19 @@ function formatShortDateAxis(ymd: string): string {
   return `${d}/${m}`;
 }
 
-function getIsoWeekKey(ymd: string): { key: string; label: string } {
+/** The week holding a day: sorted by its first day, numbered by its middle day. */
+function getWeekKey(ymd: string): { key: string; label: string } {
   const utc = parseCalendarDateUTC(ymd);
   if (utc === null) return { key: ymd, label: ymd };
-  const d = new Date(utc);
+  const first = startOfWeek(new Date(`${ymd.slice(0, 10)}T12:00`));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const key = `${first.getFullYear()}-${pad(first.getMonth() + 1)}-${pad(first.getDate())}`;
+  const d = new Date(Date.UTC(first.getFullYear(), first.getMonth(), first.getDate() + 3));
   const dayNum = d.getUTCDay() || 7;
   d.setUTCDate(d.getUTCDate() + 4 - dayNum);
   const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1);
   const weekNo = Math.ceil(((d.getTime() - yearStart) / 86_400_000 + 1) / 7);
-  const yr = d.getUTCFullYear();
-  return {
-    key: `${yr}-W${String(weekNo).padStart(2, '0')}`,
-    label: `W${weekNo}`,
-  };
+  return { key, label: `W${weekNo}` };
 }
 
 function getMonthKey(ymd: string): { key: string; label: string } {
@@ -135,7 +136,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
 }) => {
   const bfChartCfg = APP_CONFIG.charts.responsive.breastfeeding;
   const bfSpanDefaults = APP_CONFIG.breastfeeding.defaultChartSpans;
-  const { displayZoom } = useApp();
+  const { displayZoom, dayTimes } = useApp();
   const figureScale = getFigureZoomScale(displayZoom);
   const volScrollRef = useRef<HTMLDivElement | null>(null);
   const durScrollRef = useRef<HTMLDivElement | null>(null);
@@ -391,7 +392,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
       // Weekly or Monthly grouping
       const bucketDaysMap = new Map<string, Set<string>>();
       for (const s of relevantSessions) {
-        const meta = granularity === 'weekly' ? getIsoWeekKey(s.date) : getMonthKey(s.date);
+        const meta = granularity === 'weekly' ? getWeekKey(s.date) : getMonthKey(s.date);
         const bucket = ensureBucket(meta.key, meta.label, meta.key);
         let dateSet = bucketDaysMap.get(meta.key);
         if (!dateSet) {
@@ -431,7 +432,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
 
       return sorted.slice(-Math.max(1, limit));
     };
-  }, [sessions, todayStr, bfSpanDefaults.daily, bfSpanDefaults.maxAllDailyDays]);
+  }, [sessions, todayStr, bfSpanDefaults.daily, bfSpanDefaults.maxAllDailyDays, dayTimes.weekStart]);
 
   const volBuckets = useMemo(
     () => buildBuckets('expression', volGranularity, volDailySpan, volWeeklySpan, volMonthlySpan),

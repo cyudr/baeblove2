@@ -65,7 +65,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
   birthDate = null,
   sharedControls,
 }) => {
-  const { displayZoom } = useApp();
+  const { displayZoom, dayTimes } = useApp();
   const rhythmEdit = useRhythmEdit();
   const figureScale = getFigureZoomScale(displayZoom);
   const localControls = useChartControlState();
@@ -116,7 +116,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
     }
     return [];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [records, granularity, weeklySpan, monthlySpan, focusDate, endDate, stripSpec?.keys.length, stripSpec?.today]);
+  }, [records, granularity, weeklySpan, monthlySpan, focusDate, endDate, stripSpec?.keys.length, stripSpec?.today, dayTimes.weekStart]);
   // The weeks or months in one width (in the strip: the ones ending on the chosen day).
   const windowPeriods =
     stripSpec && granularity !== 'daily' ? periodBuckets.slice(stripSpec.windowFrom, stripSpec.windowTo + 1) : periodBuckets;

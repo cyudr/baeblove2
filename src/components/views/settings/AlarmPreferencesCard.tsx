@@ -1,3 +1,5 @@
+import { useApp } from '../../../context/AppContext';
+import { SETTINGS_PAGE_LABELS } from '../settingsPages';
 import React from 'react';
 import {
   Check,
@@ -56,6 +58,7 @@ export const AlarmPreferencesCard: React.FC<AlarmPreferencesCardProps> = ({
   setIsPrefsCardExpanded,
   setPrefsDraft,
 }) => {
+  const quietFollowsNight = useApp().dayTimes.quietHoursFollowNight;
   return (
     <>
       <section
@@ -276,11 +279,12 @@ export const AlarmPreferencesCard: React.FC<AlarmPreferencesCardProps> = ({
                 </label>
                 <input
                   type="time"
+                  disabled={quietFollowsNight}
                   value={prefsDraft.quietHoursStart}
                   onChange={(e) =>
                     setPrefsDraft((prev) => ({ ...prev, quietHoursStart: e.target.value }))
                   }
-                  className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 font-mono text-xs font-bold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 font-mono text-xs font-bold text-stone-900 dark:text-white disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                 />
               </div>
 
@@ -290,11 +294,12 @@ export const AlarmPreferencesCard: React.FC<AlarmPreferencesCardProps> = ({
                 </label>
                 <input
                   type="time"
+                  disabled={quietFollowsNight}
                   value={prefsDraft.quietHoursEnd}
                   onChange={(e) =>
                     setPrefsDraft((prev) => ({ ...prev, quietHoursEnd: e.target.value }))
                   }
-                  className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 font-mono text-xs font-bold text-stone-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  className="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 font-mono text-xs font-bold text-stone-900 dark:text-white disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                 />
               </div>
 
@@ -320,6 +325,11 @@ export const AlarmPreferencesCard: React.FC<AlarmPreferencesCardProps> = ({
                 </select>
               </div>
             </div>
+            {quietFollowsNight && (
+              <p className="text-xs text-stone-500 dark:text-stone-400">
+                These times follow the night. Change it in Settings, {SETTINGS_PAGE_LABELS.preferences}.
+              </p>
+            )}
           </div>
 
           <hr className="border-stone-100 dark:border-stone-800" />

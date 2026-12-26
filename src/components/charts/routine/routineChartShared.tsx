@@ -6,6 +6,7 @@ import { chartRangeStart } from '../../../lib/historyWindow';
 import type { RoutineRecord } from '../../../types';
 import { parseCalendarDateUTC } from '../../../utils/ageCalculator';
 import { APP_CONFIG } from '../../../appConfig';
+import { startOfWeek } from '../../../lib/dayTimes';
 import {
   DEFAULT_MILK_FORMULA,
   getRoutineRecordDate,
@@ -168,8 +169,8 @@ export function getDayIndexLabel(dateStr: string, birthDate?: string | null): Pe
   return { short: `D${dayOfYear}`, full: `Day ${dayOfYear}` };
 }
 
-export function getWeekIndexLabel(mondayStr: string, birthDate?: string | null): PeriodIndexBadge | null {
-  const startUtc = parseCalendarDateUTC(mondayStr);
+export function getWeekIndexLabel(weekStartStr: string, birthDate?: string | null): PeriodIndexBadge | null {
+  const startUtc = parseCalendarDateUTC(weekStartStr);
   if (startUtc === null) return null;
 
   const birthUtc = birthDate ? parseCalendarDateUTC(birthDate) : null;
@@ -182,7 +183,8 @@ export function getWeekIndexLabel(mondayStr: string, birthDate?: string | null):
     return { short: `W${weekNum}`, full: `Week ${weekNum}` };
   }
 
-  const isoWeek = getIsoWeekNumber(mondayStr);
+  // Numbered by the middle of the week, so any week start gets the number most of its days have.
+  const isoWeek = getIsoWeekNumber(shiftLocalYMD(weekStartStr, 3));
   return { short: `W${isoWeek}`, full: `Week ${isoWeek}` };
 }
 
@@ -549,7 +551,7 @@ export function useChartControlState(): SharedChartControls {
  */
 export interface RoutineStripSpec {
   granularity: RoutineChartGranularity;
-  /** Period keys, oldest first: YYYY-MM-DD (day, or a week's Monday) or YYYY-MM (month). */
+  /** Period keys, oldest first: YYYY-MM-DD (day, or a week's first day) or YYYY-MM (month). */
   keys: string[];
   /** How many periods fit in one width (whole, for the summaries) and exactly, after a pinch. */
   inView: number;
@@ -565,16 +567,12 @@ export interface RoutineStripSpec {
   today: string;
 }
 
-export const mondayOf = (ymd: string) => {
-  const d = new Date(`${ymd}T12:00`);
-  const day = d.getDay();
-  d.setDate(d.getDate() + (day === 0 ? -6 : 1 - day));
-  return formatLocalYMD(d);
-};
-/** True for the week (its Monday, YYYY-MM-DD) or month (YYYY-MM) that holds today. */
+/** First day of the week holding `ymd` (the family's own week start). */
+export const weekStartOf = (ymd: string) => formatLocalYMD(startOfWeek(new Date(`${ymd}T12:00`)));
+/** True for the week (its first day, YYYY-MM-DD) or month (YYYY-MM) that holds today. */
 export const isCurrentPeriodKey = (key: string) => {
   const today = formatLocalYMD(new Date());
-  return key.length === 7 ? key === today.slice(0, 7) : key === mondayOf(today);
+  return key.length === 7 ? key === today.slice(0, 7) : key === weekStartOf(today);
 };
 export const lastDayOfMonth = (ym: string) => {
   const [y, m] = ym.split('-').map(Number);
@@ -607,8 +605,8 @@ export function useRoutineStripSpec(
     }
     const out: string[] = [];
     if (granularity === 'weekly') {
-      const d = new Date(`${mondayOf(today)}T12:00`);
-      const stop = mondayOf(first);
+      const d = new Date(`${weekStartOf(today)}T12:00`);
+      const stop = weekStartOf(first);
       while (out.length < cfg.maxWeeks && (out.length < min || formatLocalYMD(d) >= stop)) {
         out.push(formatLocalYMD(d));
         d.setDate(d.getDate() - 7);
@@ -624,11 +622,12 @@ export function useRoutineStripSpec(
       }
     }
     return out.reverse();
-  }, [birthDate, firstLogged, today, span, granularity, cfg.minDays, cfg.maxDays, cfg.maxWeeks, cfg.maxMonths]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [birthDate, firstLogged, today, span, granularity, weekStartOf(today), cfg.minDays, cfg.maxDays, cfg.maxWeeks, cfg.maxMonths]);
   const zoom = useRhythmZoom();
   if (!rhythm) return null;
   const [date, setDate] = rhythm;
-  const endKey = granularity === 'daily' ? date : granularity === 'weekly' ? mondayOf(date) : date.slice(0, 7);
+  const endKey = granularity === 'daily' ? date : granularity === 'weekly' ? weekStartOf(date) : date.slice(0, 7);
   const setEndKey = (key: string) => {
     const d = granularity === 'daily' ? key : granularity === 'weekly' ? shiftLocalYMD(key, 6) : lastDayOfMonth(key);
     setDate(d > today ? today : d);

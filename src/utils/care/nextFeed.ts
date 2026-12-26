@@ -11,6 +11,7 @@ import {
   formatLocalDateYMD,
   parseRoutineRecordLocalTimestamp,
 } from './routineBuckets';
+import { isNightAt } from '../../lib/dayTimes';
 import { DEFAULT_MILK_FORMULA, classifyDiaperValue, formatDiaperLoadText, parseDiaperLoadCount } from './routineValues';
 
 // Moved out of careInterpreter.ts with the code unchanged.
@@ -528,13 +529,8 @@ export function computeNextFeedRecommendation(
   }
 
   // Night guard: never bring a feed forward to catch up on the day's total overnight.
-  const { nightStartHour, nightEndHour } = predCfg;
-  const isNightHour = (h: number) =>
-    nightStartHour > nightEndHour
-      ? h >= nightStartHour || h < nightEndHour
-      : h >= nightStartHour && h < nightEndHour;
-  const baselineNextHour = new Date(latestSessionMs + baselineIntervalMin * 60_000).getHours();
-  if (rawDailyGapAdjMin < 0 && (isNightHour(latestSessionDate.getHours()) || isNightHour(baselineNextHour))) {
+  const nightNow = isNightAt(latestSessionDate) || isNightAt(new Date(latestSessionMs + baselineIntervalMin * 60_000));
+  if (rawDailyGapAdjMin < 0 && nightNow) {
     rawDailyGapAdjMin = 0;
   }
 
@@ -555,7 +551,6 @@ export function computeNextFeedRecommendation(
   // Diaper output: few wet diapers (or, in the first weeks, no stool for a day) brings the
   // next feed a little earlier, except at night.
   const output = computeOutputSignal(records, now.getTime(), targetGapContext?.ageDays ?? null, latestSessionMs, latestSession.durationMin);
-  const nightNow = isNightHour(latestSessionDate.getHours()) || isNightHour(baselineNextHour);
   const outputAdjMin =
     (output.earlierMin > 0 && !nightNow ? -output.earlierMin : 0) -
     Math.round((output.stoolPullMin * (nightNow ? APP_CONFIG.feeding.outputSignal.stoolPull.nightFactor : 1)) / 5) * 5;

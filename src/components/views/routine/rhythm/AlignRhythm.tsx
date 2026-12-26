@@ -4,6 +4,7 @@ import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord, SleepReco
 import type { RunningActivity, TimedActivityKind } from '../../../../lib/activityTimerStore';
 import type { RunningSleep } from '../../../../lib/sleepTimerStore';
 import { APP_CONFIG } from '../../../../appConfig';
+import { isNightMinute, nightBands, nightRangeText } from '../../../../lib/dayTimes';
 import { useApp } from '../../../../context/AppContext';
 import { DATA_KINDS } from '../../../../lib/dataKinds';
 import { getFigureZoomScale } from '../../../../hooks/useChartContainerWidth';
@@ -21,7 +22,7 @@ import { ChartTipBody, ChartTipFrame } from '../../../charts/ChartTip';
 import { isEditableTarget, useRhythmEdit } from '../../../charts/RhythmEdit';
 import { KindToggle } from '../../../common/KindToggle';
 import { SUB_TAB_TRACK, subTabButton } from '../../../common/subTabStyles';
-import { type AlignAxis, WEEKDAYS, indexByDay, labelStep, sequenceBands, sequenceColour, sequenceNumbers, weekdayDays, weekdayIndex } from './alignRhythmLayout';
+import { type AlignAxis, indexByDay, labelStep, sequenceBands, sequenceColour, sequenceNumbers, weekdayDays, weekdayIndex, weekdayNames } from './alignRhythmLayout';
 import { useStripSetup } from './DailyBars';
 import { WET, type DayItem, buildDayData, buildDayItems, diaperFill, diaperShare, toSleepSpanRows } from './dayRhythmData';
 import { RhythmRangeContext, zoomedInView } from './rhythmRange';
@@ -114,7 +115,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
     const id = window.setInterval(() => setMinute(Math.floor(Date.now() / 60_000)), 60_000);
     return () => window.clearInterval(id);
   }, []);
-  const { displayZoom } = useApp();
+  const { displayZoom, dayTimes } = useApp();
   const ctx = React.useContext(RhythmRangeContext);
   const birthDate = ctx?.min ?? null;
   const days = ctx?.days ?? 7;
@@ -173,7 +174,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
   const viewH = TOP + plotH + BOTTOM + LABEL_H;
   const y = useCallback((min: number) => TOP + (min / DAY_MIN) * hoursH, [hoursH]);
 
-  const weekday = useMemo(() => weekdayDays(end, zoomed.exact), [end, zoomed.exact]);
+  const weekday = useMemo(() => weekdayDays(end, zoomed.exact), [end, zoomed.exact, dayTimes.weekStart]);
   const daysInView = byWeekday ? weekday.weeks * 7 : Math.round(zoomed.exact);
   const slotW = byWeekday ? viewW / 7 : viewW / zoomed.exact;
   /** Width of one day: in the Day of week view the weeks share a weekday's column. */
@@ -378,15 +379,12 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
   // --- Drawing ---------------------------------------------------------------------------------
   const hourStep = labelStep(hoursH / 24, 30, [1, 2, 3, 6]);
   const hourMarks = Array.from({ length: 24 / hourStep + 1 }, (_, i) => i * hourStep);
-  // Night runs over midnight, so it is a band at the top and one at the bottom.
-  const nightBands = [
-    [0, cfg.night.endHour],
-    [cfg.night.startHour, 24],
-  ];
+  // Night usually runs over midnight: a band at the top and one at the bottom.
+  const nights = nightBands(dayTimes);
+  const weekdays = weekdayNames();
   // Night is named beside the hours, half way between two of them; more than once so one shows when zoomed in.
   const nightLabels = hourMarks.slice(0, -1).map((h) => h + hourStep / 2).filter((h) => {
-    const inNight = h < cfg.night.endHour || h > cfg.night.startHour;
-    return inNight && (hourStep > 1 || Math.floor(h) % 2 === 0);
+    return isNightMinute(h * 60, dayTimes) && (hourStep > 1 || Math.floor(h) % 2 === 0);
   });
   const drawDay = useItemCache([marksByDay]);
   const now = new Date();
@@ -395,7 +393,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
   const labelEvery = labelStep(slotW, axis === 'day' ? 26 : 40, axis === 'day' ? [1, 2, 5, 10, 20] : [1, 2, 7, 14, 28]);
   const dayNumber = (date: string) => getAgeDaysOnDate(date, birthDate);
   const labels = byWeekday
-    ? WEEKDAYS.map((text, i) => ({ key: text, x: slotW * (i + 0.5), text, on: weekdayIndex(today) === i }))
+    ? weekdays.map((text, i) => ({ key: text, x: slotW * (i + 0.5), text, on: weekdayIndex(today) === i }))
     : shownDays.flatMap(({ date, x }) => {
         const n = dayNumber(date);
         const isToday = date === today;
@@ -565,8 +563,8 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
               role="img"
               aria-label={`${kinds.map((k) => DATA_KINDS[k].label).join(', ')} by time of day, ${viewText}`}
             >
-              {nightBands.map(([from, to]) => (
-                <rect key={from} x={0} y={y(from * 60)} width={contentW} height={y(to * 60) - y(from * 60)} className="fill-slate-500/15 dark:fill-slate-400/20" />
+              {nights.map(([from, to]) => (
+                <rect key={from} x={0} y={y(from)} width={contentW} height={y(to) - y(from)} className="fill-slate-500/15 dark:fill-slate-400/20" />
               ))}
               {todayX !== null && !byWeekday && (
                 <rect x={todayX + 1} y={TOP} width={Math.max(0, dayW - 2)} height={hoursH} className="fill-emerald-500/10 dark:fill-emerald-400/12" />
@@ -583,7 +581,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
                 />
               ))}
               {byWeekday &&
-                WEEKDAYS.slice(1).map((d, i) => (
+                weekdays.slice(1).map((d, i) => (
                   <line key={d} x1={slotW * (i + 1)} y1={TOP} x2={slotW * (i + 1)} y2={TOP + hoursH} strokeWidth="1" className="stroke-stone-200 dark:stroke-stone-800" />
                 ))}
               {feedBands.map((b) => (
@@ -712,7 +710,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
         {byNumber && <span>Light = first of the day, darker = later</span>}
         <span className="flex items-center gap-1.5">
           <span className="w-3 h-2 rounded-xs bg-slate-500/25 dark:bg-slate-400/30" aria-hidden="true" />
-          {`Night, ${cfg.night.startHour}:00 to ${cfg.night.endHour}:00`}
+          {`Night, ${nightRangeText(dayTimes)}`}
         </span>
         {axis === 'day' && <span>Days since birth</span>}
         {byWeekday && <span>{weekday.weeks === 1 ? 'The last 7 days' : `Last ${weekday.weeks} weeks side by side, newest on the right`}</span>}
