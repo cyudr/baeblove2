@@ -155,7 +155,7 @@ One table for both sub tabs, so a new kind of activity never needs a schema chan
 | `end_date`, `end_time` | `date`, `time` | When it ended. |
 | `duration_min` | `integer` | Length in minutes (saved with the row). |
 | `kind` | `varchar` | `bath` / `activity` (which sub tab logged it). |
-| `activity` | `varchar` | What it was: `APP_CONFIG.activities.activityKinds` (Tummy time, Tummy exercise, Play, Reading, Singing, Outdoor walk, Massage, Swimming) or `bathKinds` (Bath, Sponge bath, Hair wash, Shower), or a name typed under Other. |
+| `activity` | `varchar` | What it was: `APP_CONFIG.activities.activityKinds` (Tummy time, Tummy exercise, Play, Reading, Singing, Outdoor walk, Massage, Swimming) or `bathKinds` (Bath, Sponge bath, Wipe down, Hair wash, Shower), or a name typed under Other. |
 | `name`, `remark`, `profile_id` | | Caregiver, notes, profile. |
 
 Shown in: Activity card (today's total, last one), Routine Records (Baths, Activities chips), Settings Data and History timeline, Ask Gemini context, backups (`activities.xlsx`, JSON key `activityRecords`) and backup import (insert only).
