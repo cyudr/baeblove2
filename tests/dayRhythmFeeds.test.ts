@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { buildDayData, buildDayItems } from '../src/components/views/routine/rhythm/dayRhythmData';
+import type { RoutineRecord } from '../src/types';
+
+const DATE = '2026-12-25';
+const feed = (id: number, time: string, more: Partial<RoutineRecord> = {}) => ({ id, date: DATE, time, formula_mL: 30, ...more }) as RoutineRecord;
+const day = (routine: RoutineRecord[]) =>
+  buildDayData(DATE, { routine, meals: [], medicine: [], sleepSpans: [], activities: [], runningBath: null, runningActivity: null });
+const milk = (routine: RoutineRecord[]) => buildDayItems(DATE, day(routine), (min) => min).filter((i) => i.lane === 'milk');
+
+describe('Feeds on the Rhythms Day and Align charts', () => {
+  it('shows logs counted as the same feed as one mark that lists each of them', () => {
+    const rows = [feed(3, '10:45', { emb_mL: 20, formula_mL: null, name: 'Mum' }), feed(1, '10:00'), feed(2, '10:20', { remark: 'Sleepy' }), feed(4, '13:00')];
+    const data = day(rows);
+    expect(data.feeds.map((f) => [f.id, f.ml])).toEqual([[1, 80], [4, 30]]);
+    expect(data.totalMl).toBe(110);
+    const [group, single] = milk(rows);
+    expect(group).toMatchObject({ key: `${DATE}|milk:1`, title: '10:00 to 10:45 · Milk', x1: 600, x2: 600 });
+    expect(group.target).toBeUndefined();
+    expect(group.rows.map((r) => [r.label, r.value])).toEqual([['3 feeds counted as one', '80 mL'], ['Breast milk', '20 mL'], ['Formula', '60 mL']]);
+    expect(group.parts?.map((p) => [p.time, p.what, p.detail, p.target.record.id])).toEqual([
+      ['10:00', 'Formula 30 mL', '', 1],
+      ['10:20', 'Formula 30 mL', 'Sleepy', 2],
+      ['10:45', 'Breast milk 20 mL', 'Logged by Mum', 3],
+    ]);
+    expect(single).toMatchObject({ title: '13:00 · Milk', target: { kind: 'routine', record: { id: 4 } } });
+    expect(single.parts).toBeUndefined();
+  });
+
+  it('stretches a combined feed to the end of its last log only when a duration was logged', () => {
+    const [group] = milk([feed(1, '10:00', { feed_duration_min: 10 }), feed(2, '10:20', { feed_duration_min: 15 })]);
+    expect([group.x1, group.x2]).toEqual([600, 635]);
+  });
+
+  it('keeps feeds further apart than the merge gap as their own marks', () => {
+    expect(milk([feed(1, '10:00'), feed(2, '10:31')])).toHaveLength(2);
+  });
+});

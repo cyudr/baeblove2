@@ -7,6 +7,7 @@ import { activityKindOf, activitySpan, activityTitle } from '../../../../utils/a
 import { DATA_KINDS } from '../../../../lib/dataKinds';
 import { formatSleepMinutes, getSleepSpans } from '../../../../utils/sleepSummary';
 import {
+  clusterFeedSessions,
   formatDiaperLoadText,
   formatStoolWord,
   getRoutineCareDay,
@@ -19,7 +20,7 @@ import { APP_CONFIG } from '../../../../appConfig';
 import { formatChartDay } from '../../../../utils/formatDate';
 import type { ChartTipBody } from '../../../charts/ChartTip';
 import type { RhythmEditTarget } from '../../../charts/RhythmEdit';
-import { roundMl } from '../../../../utils/mlAmount';
+import { formatMl, roundMl } from '../../../../utils/mlAmount';
 import { DAY_MIN, type LaneKind, clockMin, isDiaper, isFeed, isMedicineDose, pad, recordDay, shiftYmd, ymd } from './rhythmShared';
 
 /**
@@ -29,7 +30,9 @@ import { DAY_MIN, type LaneKind, clockMin, isDiaper, isFeed, isMedicineDose, pad
 
 type TipRow = React.ComponentProps<typeof ChartTipBody>['rows'][number];
 /** Something on the timeline that can be tapped, with where it sits (px in its day) and what its tooltip says. */
-export type DayItem = { key: string; lane: LaneKind; x1: number; x2: number; title: string; rows: TipRow[]; target?: RhythmEditTarget };
+export type DayItem = { key: string; lane: LaneKind; x1: number; x2: number; title: string; rows: TipRow[]; target?: RhythmEditTarget; parts?: DayItemPart[] };
+/** One of the logs behind a mark that stands for several: the smaller feeds counted as one feed. */
+export type DayItemPart = { key: string; time: string; what: string; detail: string; target: RhythmEditTarget };
 export type SleepSpanRow = { id: string; start: number; end: number; running: boolean; night: boolean; by?: string; record?: SleepRecord };
 
 export interface DayInputs {
@@ -51,7 +54,7 @@ export function buildDayData(date: string, inp: DayInputs) {
     return min === null ? null : toDayMinute(min);
   };
   const dayRoutine = inp.routine.filter((r) => getRoutineCareDay(r) === date);
-  const feeds = dayRoutine
+  const feedLogs = dayRoutine
     .filter(isFeed)
     .map((r) => ({
       id: r.id,
@@ -68,6 +71,16 @@ export function buildDayData(date: string, inp: DayInputs) {
       row: r,
     }))
     .filter((f): f is typeof f & { min: number } => f.min !== null);
+  // Logs counted as the same feed (within the merge gap, as everywhere in the app) are one mark at
+  // the feed's start, under its first log's id (owner, Dec 26 2026).
+  const logOf = new Map(feedLogs.map((f) => [f.id, f]));
+  const feeds = clusterFeedSessions(feedLogs.map((f) => f.row)).map((s) => {
+    const logs = s.recordIds.flatMap((id) => logOf.get(id) ?? []);
+    const { id, min, time } = logs[0];
+    // Only a feed with a duration has a length: from its start to the end of its last log.
+    const endMin = s.durationMin > 0 ? Math.min(DAY_MIN, Math.max(...logs.map((f) => f.min + f.durationMin))) : min;
+    return { id, min, endMin, time, ml: s.totalMl, ebm: s.ebmMl, formula: s.formulaMl, logs };
+  });
   const diapers = dayRoutine
     .filter(isDiaper)
     .map((r) => ({
@@ -176,14 +189,39 @@ export function buildDayItems(date: string, data: DayData, x: (min: number) => n
   const k = (s: string) => `${date}|${s}`;
   const items: DayItem[] = [];
   for (const f of data.feeds) {
+    const [first, ...more] = f.logs;
     const rows: TipRow[] = [];
-    if (f.ebm > 0) rows.push({ label: 'Breast milk', value: `${f.ebm} mL`, colour: DATA_KINDS.milk.chart });
-    if (f.formula > 0) rows.push({ label: 'Formula', value: `${f.formula} mL`, colour: DATA_KINDS.milk.chart, opacity: 0.5 });
-    if (f.durationMin > 0) rows.push({ label: f.latch ? 'Breastfeed' : 'Duration', value: formatSleepMinutes(f.durationMin) });
-    if (rows.length === 0) rows.push({ label: f.latch ? 'Breastfeed' : 'Feed' });
+    if (more.length > 0) {
+      rows.push({ label: `${f.logs.length} feeds counted as one`, value: f.ebm > 0 && f.formula > 0 ? `${formatMl(f.ml)} mL` : undefined });
+    }
+    if (f.ebm > 0) rows.push({ label: 'Breast milk', value: `${formatMl(f.ebm)} mL`, colour: DATA_KINDS.milk.chart });
+    if (f.formula > 0) rows.push({ label: 'Formula', value: `${formatMl(f.formula)} mL`, colour: DATA_KINDS.milk.chart, opacity: 0.5 });
     // A feed with a duration is drawn from its start to its end, so the tip covers all of it.
-    const endMin = f.durationMin > 0 ? Math.min(DAY_MIN, f.min + f.durationMin) : f.min;
-    items.push({ key: k(`milk:${f.id}`), lane: 'milk', x1: x(f.min), x2: x(endMin), title: `${f.time} · ${DATA_KINDS.milk.label}`, rows: [...rows, ...extra(f.by, f.remark)], target: { kind: 'routine', record: f.row } });
+    const mark = { key: k(`milk:${f.id}`), lane: 'milk' as const, x1: x(f.min), x2: x(f.endMin) };
+    if (more.length > 0) {
+      items.push({
+        ...mark,
+        title: `${f.time} to ${f.logs[f.logs.length - 1].time} · ${DATA_KINDS.milk.label}`,
+        rows,
+        parts: f.logs.map((log) => ({
+          key: String(log.id),
+          time: log.time,
+          what:
+            [
+              log.ebm > 0 ? `Breast milk ${formatMl(log.ebm)} mL` : '',
+              log.formula > 0 ? `Formula ${formatMl(log.formula)} mL` : '',
+              log.durationMin > 0 ? `${log.latch ? 'Breastfeed ' : ''}${formatSleepMinutes(log.durationMin)}` : '',
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          detail: [log.by ? `Logged by ${log.by}` : '', log.remark].filter(Boolean).join(' · '),
+          target: { kind: 'routine', record: log.row },
+        })),
+      });
+      continue;
+    }
+    if (first.durationMin > 0) rows.push({ label: first.latch ? 'Breastfeed' : 'Duration', value: formatSleepMinutes(first.durationMin) });
+    items.push({ ...mark, title: `${f.time} · ${DATA_KINDS.milk.label}`, rows: [...rows, ...extra(first.by, first.remark)], target: { kind: 'routine', record: first.row } });
   }
   for (const m of data.dayMeals) {
     items.push({

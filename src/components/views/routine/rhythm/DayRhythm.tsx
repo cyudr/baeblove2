@@ -16,7 +16,7 @@ import { APP_CONFIG } from '../../../../appConfig';
 import { useApp } from '../../../../context/AppContext';
 import type { RunningSleep } from '../../../../lib/sleepTimerStore';
 import { formatChartDay } from '../../../../utils/formatDate';
-import { ChartTipBody, ChartTipFrame } from '../../../charts/ChartTip';
+import { ChartTipFrame } from '../../../charts/ChartTip';
 import { isEditableTarget, useRhythmEdit } from '../../../charts/RhythmEdit';
 
 /**
@@ -25,6 +25,7 @@ import { isEditableTarget, useRhythmEdit } from '../../../charts/RhythmEdit';
  * meals and medicine doses.
  * Shown as tabs of the Routine "Rhythms" card. Plain SVG, sized from the card's width.
  */
+import { DayItemTip } from './DayItemTip';
 import { RhythmRangeContext, useRhythmDate, useRhythmZoom } from './rhythmRange';
 import {
   WET,
@@ -218,6 +219,11 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     shownData.feeds.length + shownData.diapers.length + shownData.dayMeals.length + shownData.sleeps.length + shownData.doses.length + shownData.baths.length + shownData.acts.length === 0;
   const faded = (k: LaneKind) => (focus !== null && focus !== k ? 0.25 : 1);
   const activeItem = activeKey ? models.get(activeKey.split('|')[0])?.items.find((it) => it.key === activeKey) ?? null : null;
+
+  const closeTip = () => {
+    setPickKey(null);
+    setHoverKey(null);
+  };
 
   // --- Scrolling -----------------------------------------------------------------------------
   // A glide to a chosen day: days passed on the way don't become the chosen day.
@@ -497,7 +503,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
                   // Owner (Dec 19 2026): a feed with a duration stretches over it; its area shows the amount.
                   const mark = feedMark(
                     x(f.min),
-                    x(Math.min(DAY_MIN, f.min + Math.max(0, f.durationMin))),
+                    x(f.endMin),
                     feedDots.size(f.ml / maxMl)
                   );
                   const fr = feedDots.radius(f.ml / maxMl, n);
@@ -690,11 +696,8 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
       <ChartTipFrame
         activeKey={activeItem ? activeItem.key : null}
         placement="above"
-        onDismiss={() => {
-          setPickKey(null);
-          setHoverKey(null);
-        }}
-        tip={activeItem ? <ChartTipBody title={activeItem.title} rows={activeItem.rows} /> : null}
+        onDismiss={closeTip}
+        tip={activeItem ? <DayItemTip item={activeItem} onClose={closeTip} /> : null}
         action={
           rhythmEdit && activeItem?.target && isEditableTarget(activeItem.target)
             ? {
@@ -738,7 +741,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
       </ChartTipFrame>
 
       <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">
-        <span>Milk dot size = volume</span>
+        <span>Milk dot size = volume, feeds within {APP_CONFIG.feeding.sessionMergeGapMin} min are one dot</span>
         <span className="flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full" style={{ background: WET }} />
           Wet
