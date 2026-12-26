@@ -18,7 +18,7 @@ export interface MainCommit {
 
 /** The title that describes a commit on main: for a merge, the pull request's title (its body). */
 function releaseTitle({ subject, body }: MainCommit): string {
-  return /^Merge pull request #\d+\b/.test(subject) ? body.trim().split('\n')[0] : subject;
+  return /^Merge pull request #\d+\b/.test(subject) ? body.split('\n')[0] : subject;
 }
 
 /** The version after these commits, oldest first, counted from 1.0.0. */
