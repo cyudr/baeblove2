@@ -64,6 +64,11 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 
+/** True while a delete waits in the undo window (closing or reloading the app now would drop it). */
+export function hasPendingDeletes(): boolean {
+  return timers.size > 0;
+}
+
 export function usePendingDeletes(): PendingAction[] {
   return useSyncExternalStore(subscribe, () => pending, () => pending);
 }

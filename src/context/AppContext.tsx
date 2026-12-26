@@ -35,7 +35,7 @@ import { useCareTable } from '../hooks/useCareTable';
 import { OFFLINE_SYNCED_EVENT } from '../lib/offlineQueue';
 import { sleepTable, activitiesTable, healthTable, mealsTable, immunisationsTable } from '../lib/extraCareTables';
 import { APP_CONFIG, type MilkFormulaConfig, type ScoopPrepRow } from '../appConfig';
-import { parseFeedTimer } from '../lib/feedTimerStore';
+import { isReloadUnsafe, isTypingInField } from '../utils/reloadGuard';
 import { getJSONCookie } from '../utils/cookieUtils';
 import { DEFAULT_FORMULA_SETTINGS } from '../data/formulaSources';
 import { setActiveGrowthStandard } from '../data/growthStandards';
@@ -431,46 +431,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let lastSoftRefreshAt = Date.now();
     setNextAutoRefreshAt(targetTimestamp);
 
-    const isActivelyTyping = (): boolean => {
-      const el = document.activeElement;
-      if (!el) return false;
-      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
-        return !el.readOnly && !el.disabled;
-      }
-      if (el instanceof HTMLSelectElement) {
-        return !el.disabled;
-      }
-      return (el as HTMLElement).isContentEditable === true;
-    };
-
-    const isMediaActivelyPlaying = (): boolean => {
-      if (isSongPlayingRef.current) return true;
-      const audioEls = document.querySelectorAll('audio');
-      for (const el of Array.from(audioEls)) {
-        if (!el.paused && !el.ended) return true;
-      }
-      return false;
-    };
-
-    // A feed being timed (running or paused in the feed form): a reload would close the form.
-    const isFeedTimerActive = (): boolean => {
-      try {
-        const raw = window.localStorage.getItem(APP_CONFIG.feedTimer.storageKey);
-        const all = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-        return Object.values(all).some((v) => parseFeedTimer(v) !== null);
-      } catch {
-        return false;
-      }
-    };
-
     const checkAndReload = () => {
       if (document.visibilityState !== 'visible') return;
       const now = Date.now();
       if (now < targetTimestamp) return;
-      // A log form is open (it closes itself after a while of no use): a reload would lose what was entered.
-      const isLogFormOpen = document.querySelector('[data-bae-open-form]') !== null;
-      if (isMediaActivelyPlaying() || isFeedTimerActive() || isLogFormOpen) {
-        // Never hard-reload while a song is playing, a feed is being timed or a log form is open; silently sync data instead
+      if (isReloadUnsafe(isSongPlayingRef.current)) {
+        // Never hard-reload while a song is playing, a feed is being timed or a form is open; silently sync data instead
         if (now - lastSoftRefreshAt >= intervalMs) {
           lastSoftRefreshAt = now;
           void refreshAllDataRef.current?.();
@@ -479,7 +445,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setNextAutoRefreshAt(targetTimestamp);
         return;
       }
-      if (isActivelyTyping()) {
+      if (isTypingInField()) {
         targetTimestamp = now + APP_CONFIG.ui.autoRefresh.typingDeferMs;
         setNextAutoRefreshAt(targetTimestamp);
         return;

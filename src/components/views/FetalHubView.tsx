@@ -528,7 +528,11 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
 
           {/* Timer Display */}
           {kickOpen && (
-          <div className="flex items-center gap-3">
+          <div
+            className="flex items-center gap-3"
+            // A count under way is only kept on screen: no automatic reload until it is saved.
+            data-bae-open-form={isCounting || kickCount > 0 ? '' : undefined}
+          >
             <div className="flex items-center gap-1.5 font-mono text-sm font-semibold bg-stone-100 dark:bg-stone-800 px-3 py-1.5 rounded-lg text-stone-800 dark:text-stone-200">
               <Timer className="w-4 h-4 text-stone-500 dark:text-stone-400" />
               <span>{formatTimer(elapsedSeconds)}</span>
