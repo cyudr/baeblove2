@@ -106,6 +106,9 @@ export const APP_CONFIG = {
       installedStorageKey: 'bae_app_installed_v1',
     },
 
+    /** Sections the top bar settings menu shows at once; the rest are reached by scrolling. */
+    settingsMenuVisibleItems: 5,
+
     /** Automatic Light / Dark theme: light by day, dark at night (times: `dayTimes`). */
     themeSchedule: {
       /** Interval (ms) to re-check local time while the app stays open (1 minute). */

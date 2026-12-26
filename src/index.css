@@ -132,6 +132,23 @@ html:has(.bae-overlay) .bae-scroll {
   scrollbar-gutter: stable;
 }
 
+/* Menus that drop down from the top bar (Navbar.tsx). The page does not scroll, so a menu taller
+   than the screen must scroll itself. It ends above the bottom tab bar, which is drawn over it
+   on phones (MobileTabBar.tsx, hidden from 48rem / Tailwind's md). */
+.bae-menu {
+  --bae-menu-below: 1rem;
+  max-height: calc(100vh - 3.5rem - var(--bae-menu-below) - env(safe-area-inset-bottom));
+  max-height: calc(100dvh - 3.5rem - var(--bae-menu-below) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 47.99rem) {
+  .bae-menu {
+    --bae-menu-below: 4.5rem;
+  }
+}
+
 /* Two-thumb range (FeedWindowSlider): two range inputs stacked on one track; only the thumbs take touches. */
 .bae-dual-range {
   position: absolute;

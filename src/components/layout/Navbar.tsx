@@ -38,6 +38,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { MenuScrollList } from './MenuScrollList';
 import { ProfileIcon } from '../common/ProfileIcon';
 import { DeleteProfileModal } from '../modals/DeleteProfileModal';
 import { GraduateFetalModal } from '../modals/GraduateFetalModal';
@@ -276,7 +277,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   className="fixed inset-0 z-10"
                   onClick={() => setProfileDropdownOpen(false)}
                 />
-                <div className="absolute left-0 mt-2 w-64 bg-white dark:bg-stone-800 rounded-2xl shadow-xl border border-stone-200 dark:border-stone-700 py-2 z-20 animate-in fade-in zoom-in-95 duration-150">
+                <div className="bae-menu absolute left-0 mt-2 w-64 bg-white dark:bg-stone-800 rounded-2xl shadow-xl border border-stone-200 dark:border-stone-700 py-2 z-20 animate-in fade-in zoom-in-95 duration-150">
                   <div className="px-3.5 py-1 text-[0.625rem] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
                     Switch Profile
                   </div>
@@ -756,7 +757,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div
                   role="menu"
                   aria-label="Settings & Profiles sections"
-                  className="absolute right-0 mt-2 w-64 bg-white dark:bg-stone-800 rounded-2xl shadow-xl border border-stone-200 dark:border-stone-700 p-2 z-20 animate-in fade-in zoom-in-95 duration-150"
+                  className="bae-menu absolute right-0 mt-2 w-64 bg-white dark:bg-stone-800 rounded-2xl shadow-xl border border-stone-200 dark:border-stone-700 p-2 z-20 animate-in fade-in zoom-in-95 duration-150"
                 >
                   <button
                     type="button"
@@ -770,7 +771,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <span>All settings</span>
                     <ChevronRight className="w-3 h-3" />
                   </button>
-                  <div className="space-y-1">
+                  <MenuScrollList visibleItems={APP_CONFIG.ui.settingsMenuVisibleItems}>
                     {settingsSubTabItems.map((item) => {
                       const Icon = item.icon;
                       const isActive = activeTab === 'settings' && settingsSubTab === item.id;
@@ -779,6 +780,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           key={item.id}
                           type="button"
                           role="menuitem"
+                          aria-current={isActive ? 'page' : undefined}
                           onClick={() => {
                             setSettingsDropdownOpen(false);
                             onSelectSettingsSubTab(item.id);
@@ -816,7 +818,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         </button>
                       );
                     })}
-                  </div>
+                  </MenuScrollList>
 
                   {/* Quick Percent Zoom Controls (Saved to Browser Cache & Cookies) */}
                   <div className="mt-2 pt-2 border-t border-stone-200/80 dark:border-stone-700/80 px-1">
