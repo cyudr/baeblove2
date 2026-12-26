@@ -19,13 +19,14 @@ import { activityKindOf } from '../../../../utils/activitySummary';
 import { getAgeDaysOnDate, getRoutineCareDay } from '../../../../utils/careInterpreter';
 import { formatChartDay, formatDateWords } from '../../../../utils/formatDate';
 import { feedMark } from '../../../../utils/timelineScale';
-import { ChartTipBody, ChartTipFrame } from '../../../charts/ChartTip';
+import { ChartTipFrame } from '../../../charts/ChartTip';
 import { isEditableTarget, useRhythmEdit } from '../../../charts/RhythmEdit';
 import { KindToggle } from '../../../common/KindToggle';
 import { SUB_TAB_TRACK, subTabButton } from '../../../common/subTabStyles';
 import { type AlignAxis, indexByDay, labelStep, sequenceBands, sequenceColour, sequenceNumbers, weekdayDays, weekdayIndex, weekdayNames } from './alignRhythmLayout';
 import { useStripSetup } from './DailyBars';
 import { WET, type DayItem, buildDayData, buildDayItems, diaperFill, diaperShare, toSleepSpanRows } from './dayRhythmData';
+import { DayItemTip } from './DayItemTip';
 import { RhythmRangeContext, zoomedInView } from './rhythmRange';
 import { DAY_MIN, type LaneKind, STOOL_WARNING_RING, firstDate, isMedicineDose, oneDecimal, recordDay, shiftYmd, tinyBtn } from './rhythmShared';
 
@@ -339,6 +340,11 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
     setHoverKey(null);
   }, [kindKey, axis]);
 
+  const closeTip = () => {
+    setPickKey(null);
+    setHoverKey(null);
+  };
+
   const markAt = (clientX: number, clientY: number, reach: number): string | null => {
     const strip = scroller.ref.current;
     if (!strip) return null;
@@ -480,18 +486,15 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
       <ChartTipFrame
         activeKey={active ? active.item.key : null}
         placement="side"
-        onDismiss={() => {
-          setPickKey(null);
-          setHoverKey(null);
-        }}
+        onDismiss={closeTip}
         tip={
           active && activeDate ? (
-            <ChartTipBody
-              title={active.item.title}
-              rows={[
+            <DayItemTip
+              item={active.item}
+              onClose={closeTip}
+              before={[
                 { label: `${formatDateWords(activeDate, { weekday: true })}${activeNumber !== null ? ` · Day ${activeNumber}` : ''}` },
                 ...(byNumber ? [{ label: `${DATA_KINDS[active.item.lane].label} number ${active.n} that day`, colour: sequenceColour(active.item.lane, active.n) }] : []),
-                ...active.item.rows,
               ]}
             />
           ) : null
@@ -717,7 +720,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
         </span>
         {axis === 'day' && <span>Days since birth</span>}
         {byWeekday && <span>{weekday.weeks === 1 ? 'The last 7 days' : `Last ${weekday.weeks} weeks side by side, newest on the right`}</span>}
-        {kinds.includes('milk') && <span>Milk dot size = volume, band = same feed number each day</span>}
+        {kinds.includes('milk') && <span>Milk dot size = volume, feeds within {APP_CONFIG.feeding.sessionMergeGapMin} min are one dot, band = same feed number each day</span>}
         {kinds.includes('diaper') && <span>Diaper size = load, outline = stool colour</span>}
         {[...marksByDay.values()].some((day) => day.some((m) => m.warning)) && <span>Red ring = pale, red or black stool</span>}
         {todayX !== null && end === today && <span>Red line = now</span>}
