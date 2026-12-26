@@ -1,7 +1,26 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { execSync } from 'child_process';
 import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
+import { releaseFromCommitTitles, versionFromRelease } from './src/utils/versionNumber';
+
+/** Version #.##.###x from the newest merged pull request ('' when it cannot be told, as in AI Studio). */
+function appVersion(): string {
+  // A Vercel preview knows its own pull request.
+  const preview = Number(process.env.VERCEL_GIT_PULL_REQUEST_ID);
+  if (preview) return versionFromRelease({ number: preview, commitsAfter: 0 });
+  let titles: string[];
+  try {
+    const log = execSync('git log --first-parent -50 --format=%s', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    titles = log.trim().split('\n');
+  } catch {
+    // No git history here: the commit being built is all there is.
+    titles = [(process.env.VERCEL_GIT_COMMIT_MESSAGE ?? '').split('\n')[0]];
+  }
+  const release = releaseFromCommitTitles(titles);
+  return release ? versionFromRelease(release) : '';
+}
 
 export default defineConfig(({ mode }) => {
   // Load environment variables with custom prefixes
@@ -24,6 +43,7 @@ export default defineConfig(({ mode }) => {
       __BAEPASS_KEY__: JSON.stringify(baepassKey),
       __BAE_HAS_KEYS__: JSON.stringify(hasBaeKey),
       // Shown in Settings so a phone can be checked against the latest deploy. Not secrets.
+      __APP_VERSION__: JSON.stringify(appVersion()),
       __APP_COMMIT__: JSON.stringify((process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7)),
       __APP_BUILT_ON__: JSON.stringify(new Date().toISOString().slice(0, 10)),
     },

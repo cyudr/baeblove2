@@ -306,7 +306,8 @@ npx vite build        # production build (also: bun run build)
 
 Rules for changing the code, for people and AI tools alike, are in [`AGENTS.md`](AGENTS.md), including
 where each kind of code goes and how versions and upgrades are handled. Which build a phone
-runs is shown in Settings as "Version <commit> · built <date>". An open app reloads itself into a new
+runs is shown in Settings as "Version #.##.###x · built <date>"; the
+number is that of the newest merged pull request (329 is 1.00.329a). An open app reloads itself into a new
 version when it is opened again or left alone for a minute, never while a form is open or a song plays.
 Google AI Studio can also edit this app: it commits to `main`, and needs the same variables
 under **AI Studio → Settings → Secrets**.

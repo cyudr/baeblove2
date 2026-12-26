@@ -108,7 +108,9 @@ Keep files small and put new code where the next editor will look for it.
 ## Versions and upgrades
 
 - **App version.** Every merge to `main` is a release. Settings shows
-  "Version <commit> · built <date>" (`src/utils/appVersion.ts`); the list of merged pull
+  "Version #.##.###x · built <date>" (`src/utils/appVersion.ts`). The number comes from the
+  newest merged pull request (329 is 1.00.329a, `src/utils/versionNumber.ts`) and the letter
+  moves on with each direct commit after it, so never raise it by hand; the list of merged pull
   requests is the change log, so give each pull request a title that says what changed for
   the user. The `version` field in `package.json` is not used.
 - **Database version.** `supabase/schema.sql` is the only description of the database. New
