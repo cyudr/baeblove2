@@ -30,6 +30,7 @@ import type { SettingsSubTab } from './components/views/SettingsAndProfilesView'
 import { GlobalSongPlayer } from './components/common/GlobalSongPlayer';
 import { AlarmModalManager } from './components/common/AlarmModalManager';
 import { PullToRefresh } from './components/common/PullToRefresh';
+import { useAppUpdate } from './hooks/useAppUpdate';
 import { useSwipeBack } from './hooks/useSwipeBack';
 import { PasswordGate } from './components/auth/PasswordGate';
 import { SignInGate } from './components/auth/SignInGate';
@@ -83,7 +84,8 @@ const GEMINI_FOCUS_BY_TAB: Record<string, GeminiChatFocus> = {
 };
 
 function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOut }: AppContentProps) {
-  const { activeProfile, formulaSettings } = useApp();
+  const { activeProfile, formulaSettings, isSongPlaying } = useApp();
+  useAppUpdate(isSongPlaying);
   useSharedStateSync(activeProfile);
   useEffect(() => preloadLazyViews(), []);
 

@@ -219,6 +219,23 @@ export const APP_CONFIG = {
       typingDeferMs: 15_000,
     },
 
+    /** Reload by itself into a new version (hooks/useAppUpdate.ts). */
+    appUpdate: {
+      /** How often to ask the server while the app stays open (15 minutes). */
+      checkEveryMs: 15 * 60_000,
+      /** Shortest time between two checks when the app is opened again and again. */
+      minCheckGapMs: 60_000,
+      checkTimeoutMs: 8_000,
+      /** How often a waiting update looks for a quiet moment. */
+      tickMs: 15_000,
+      /** The screen must be left alone this long before a reload while it stays open. */
+      idleBeforeReloadMs: 60_000,
+      /** Wait this long before reloading for the same version again. */
+      retryAfterMs: 10 * 60_000,
+      /** sessionStorage: the version last reloaded for. */
+      triedStorageKey: 'bae_update_tried_v1',
+    },
+
     /** Minutes of inactivity before expanded Log Daily Growth / Routine / Nursing cards auto-fold. */
     logFormAutoFoldMinutes: 15,
   },
