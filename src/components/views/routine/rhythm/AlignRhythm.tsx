@@ -5,7 +5,7 @@ import type { RunningActivity, TimedActivityKind } from '../../../../lib/activit
 import type { RunningSleep } from '../../../../lib/sleepTimerStore';
 import { APP_CONFIG } from '../../../../appConfig';
 import { preferenceChanged } from '../../../../lib/syncedPreferences';
-import { careNightBands, careToday, clockHourMarks, isNightMinute, nightRangeText, toClockMinute, toDayMinute } from '../../../../lib/dayTimes';
+import { careNightBands, careToday, clockHourMarks, feedMergeGapMin, isNightMinute, nightRangeText, toClockMinute, toDayMinute } from '../../../../lib/dayTimes';
 import { useApp } from '../../../../context/AppContext';
 import { DATA_KINDS } from '../../../../lib/dataKinds';
 import { getFigureZoomScale } from '../../../../hooks/useChartContainerWidth';
@@ -720,7 +720,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
         </span>
         {axis === 'day' && <span>Days since birth</span>}
         {byWeekday && <span>{weekday.weeks === 1 ? 'The last 7 days' : `Last ${weekday.weeks} weeks side by side, newest on the right`}</span>}
-        {kinds.includes('milk') && <span>Milk dot size = volume, feeds within {APP_CONFIG.feeding.sessionMergeGapMin} min are one dot, band = same feed number each day</span>}
+        {kinds.includes('milk') && <span>Milk dot size = volume, feeds within {feedMergeGapMin()} min are one dot, band = same feed number each day</span>}
         {kinds.includes('diaper') && <span>Diaper size = load, outline = stool colour</span>}
         {[...marksByDay.values()].some((day) => day.some((m) => m.warning)) && <span>Red ring = pale, red or black stool</span>}
         {todayX !== null && end === today && <span>Red line = now</span>}

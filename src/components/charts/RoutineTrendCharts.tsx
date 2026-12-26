@@ -1,5 +1,5 @@
 import { SUB_TAB_TRACK, subTabButton } from '../common/subTabStyles';
-import { careToday } from '../../lib/dayTimes';
+import { careToday, feedMergeGapMin } from '../../lib/dayTimes';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FeedPartSwitch } from '../common/FeedPartSwitch';
 import { RangeToggle, RhythmDatePicker, RhythmRangeContext } from '../views/routine/RhythmViews';
@@ -612,7 +612,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
           <RhythmDatePicker date={rhythmDate} today={todayStr} min={birthDate} onChange={setRhythmDate} />
           {((trendTab === 'feed' && feedShowsMilk) || trendTab === 'gaps') && (
             <span className="basis-full text-[0.6875rem] text-stone-500 dark:text-stone-400">
-              Feeds within {APP_CONFIG.feeding.sessionMergeGapMin} min count as one
+              Feeds within {feedMergeGapMin()} min count as one
             </span>
           )}
         </div>

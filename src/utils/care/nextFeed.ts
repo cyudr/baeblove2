@@ -1,4 +1,4 @@
-import { careDayOf, careDayStartMs } from '../../lib/dayTimes';
+import { careDayOf, careDayStartMs, feedMergeGapMin } from '../../lib/dayTimes';
 import {
   APP_CONFIG,
 } from '../../appConfig';
@@ -7,7 +7,6 @@ import type {
 } from '../../types';
 import {
   type ClusteredFeedSession,
-  FEED_SESSION_MERGE_GAP_MIN,
   clusterFeedSessions,
   formatLocalDateYMD,
   parseRoutineRecordLocalTimestamp,
@@ -352,8 +351,8 @@ export interface NextFeedTargetGapContext {
  * Predicts the next feeding time from the baby's past feeding rhythm, configured target feed count
  * (feedsPerDay that the per-feed volume target is derived from), latest feed, and current feed target gap,
  * paired with the existing calculated per-feed recommended milk volume (mL).
- * - Clusters split/top-up logs within sessionMergeGapMin into a single feed session (start-to-start).
- * - Uses valid inter-feed gaps (sessionMergeGapMin to 10 hours) from recent history (14-day window, up to 30 gaps).
+ * - Clusters split/top-up logs within the same-feed window into a single feed session (start-to-start).
+ * - Uses valid inter-feed gaps (the same-feed window to 10 hours) from recent history (14-day window, up to 30 gaps).
  * - Blends observed rhythm (time-of-day matched or recent median) with the configured feedsPerDay cadence
  *   (24h / feedsPerDay) so timing and per-feed mL target stay aligned with the chosen daily feed count.
  * - Adjusts timing gently using today's remaining feed count (feedsPerDay - todayFeedCount),
@@ -385,7 +384,7 @@ export function computeNextFeedRecommendation(
 
   // Extract valid inter-feed intervals (from APP_CONFIG.feeding.nextFeedPrediction)
   const predCfg = APP_CONFIG.feeding.nextFeedPrediction;
-  const MIN_INTERVAL_MIN = FEED_SESSION_MERGE_GAP_MIN;
+  const MIN_INTERVAL_MIN = feedMergeGapMin();
   const MAX_INTERVAL_MIN = predCfg.maxIntervalMin;
   const allIntervals: Array<{ startHour: number; diffMin: number; endMs: number }> = [];
 

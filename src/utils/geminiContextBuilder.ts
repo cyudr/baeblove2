@@ -29,7 +29,7 @@ import {
   getLocalTodayDateStr,
 } from './ageCalculator';
 import { calculateGestationalAge } from '../data/fetalStandards';
-import { getActiveDayTimes, nightRangeText } from '../lib/dayTimes';
+import { feedMergeGapMin, getActiveDayTimes, nightRangeText } from '../lib/dayTimes';
 import { calculatePercentile, getActiveGrowthStandard } from '../data/growthStandards';
 
 export type GeminiChatFocus = 'growth' | 'routine' | 'overview' | 'nursing' | 'stages';
@@ -88,7 +88,7 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
   lines.push('');
   lines.push(`=== CURRENT DATE & PREFERENCES ===`);
   lines.push(`Today: ${today}`);
-  lines.push(`Daily totals run from ${getActiveDayTimes().dayBreak} to the same time the next day. Night: ${nightRangeText()}.`);
+  lines.push(`Daily totals run from ${getActiveDayTimes().dayBreak} to the same time the next day. Night: ${nightRangeText()}. Feeds logged within ${feedMergeGapMin()} minutes of the one before count as one feed.`);
   lines.push(`Preferred Display Unit System: ${unitSystem}`);
 
   lines.push('');

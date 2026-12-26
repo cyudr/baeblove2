@@ -426,7 +426,8 @@ wishes, with photos.
   and the automatic theme; quiet hours can follow it too. The week start is used in the weekly
   charts. **Daily totals start at** is midnight unless you change it, and is separate from day and
   night: at 7 AM, a feed at 3 AM counts on the day before in every total, feed plan, forecast and
-  chart day, while the record keeps its real date and time. **Time zone** is automatic (each device
+  chart day, while the record keeps its real date and time. **Count feeds as one within** (30 minutes
+  unless you change it) sets how close small feeds must be to count as the same feed. **Time zone** is automatic (each device
   uses its own) or one zone picked for every device; older records are then shown in that zone too.
   Metric or imperial, light, dark or automatic theme, text and chart size and auto-reload are saved
   for all your devices; sizes are kept apart for phones, tablets and computers.

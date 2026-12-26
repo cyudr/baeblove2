@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { buildDayData, buildDayItems } from '../src/components/views/routine/rhythm/dayRhythmData';
+import { sanitizeDayTimes, setActiveDayTimes } from '../src/lib/dayTimes';
+import { clusterFeedSessions } from '../src/utils/careInterpreter';
 import type { RoutineRecord } from '../src/types';
 
 const DATE = '2026-12-25';
@@ -7,6 +9,8 @@ const feed = (id: number, time: string, more: Partial<RoutineRecord> = {}) => ({
 const day = (routine: RoutineRecord[]) =>
   buildDayData(DATE, { routine, meals: [], medicine: [], sleepSpans: [], activities: [], runningBath: null, runningActivity: null });
 const milk = (routine: RoutineRecord[]) => buildDayItems(DATE, day(routine), (min) => min).filter((i) => i.lane === 'milk');
+
+afterEach(() => setActiveDayTimes(sanitizeDayTimes(null)));
 
 describe('Feeds on the Rhythms Day and Align charts', () => {
   it('shows logs counted as the same feed as one mark that lists each of them', () => {
@@ -34,5 +38,15 @@ describe('Feeds on the Rhythms Day and Align charts', () => {
 
   it('keeps feeds further apart than the merge gap as their own marks', () => {
     expect(milk([feed(1, '10:00'), feed(2, '10:31')])).toHaveLength(2);
+  });
+
+  it('follows the window chosen in Settings, and ignores one that makes no sense', () => {
+    const rows = [feed(1, '10:00'), feed(2, '10:40')];
+    setActiveDayTimes(sanitizeDayTimes({ feedGroupMin: 45 }));
+    expect(milk(rows)).toHaveLength(1);
+    expect(clusterFeedSessions(rows)).toHaveLength(1);
+    setActiveDayTimes(sanitizeDayTimes({ feedGroupMin: 20 }));
+    expect(clusterFeedSessions([feed(1, '10:00'), feed(2, '10:25')])).toHaveLength(2);
+    for (const bad of [0, -5, 1000, NaN, '45' as unknown as number]) expect(sanitizeDayTimes({ feedGroupMin: bad }).feedGroupMin).toBe(30);
   });
 });

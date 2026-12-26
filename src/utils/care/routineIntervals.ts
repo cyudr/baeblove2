@@ -1,4 +1,4 @@
-import { careDayOf } from '../../lib/dayTimes';
+import { careDayOf, feedMergeGapMin } from '../../lib/dayTimes';
 import { startOfWeek } from '../../lib/dayTimes';
 import {
   APP_CONFIG,
@@ -12,7 +12,6 @@ import type {
 import { formatDurationHm } from './nextFeed';
 import {
   type ClusteredFeedSession,
-  FEED_SESSION_MERGE_GAP_MIN,
   FULL_MONTHS,
   SHORT_MONTHS,
   buildDailyRoutineBucketMap,
@@ -176,8 +175,8 @@ function emptyIntervalBucket(date: string): DailyRoutineIntervalBucket {
 /**
  * Extracts consecutive time intervals (in hours) between feeding sessions and between diaper
  * changes, bucketed by the care day on which each interval completes.
- * - Feeding sessions cluster split/top-up entries within sessionMergeGapMin (matching next-feed rhythm)
- *   and keep intervals between sessionMergeGapMin and 18 hours.
+ * - Feeding sessions cluster split/top-up entries within the same-feed window (matching next-feed rhythm)
+ *   and keep intervals between that window and 18 hours.
  * - Diaper changes ignore sub-5-minute duplicate timestamps and keep intervals up to 24 hours.
  */
 export function buildDailyRoutineIntervalSummary(records: RoutineRecord[]): RoutineIntervalSummary {
@@ -204,7 +203,7 @@ export function buildDailyRoutineIntervalSummary(records: RoutineRecord[]): Rout
   };
 
   // Cluster feeds within configured gap into sessions anchored at session start
-  const FEED_MIN_INTERVAL_MIN = FEED_SESSION_MERGE_GAP_MIN;
+  const FEED_MIN_INTERVAL_MIN = feedMergeGapMin();
   const FEED_MAX_INTERVAL_MIN = APP_CONFIG.feeding.intervalSummary.feedMaxIntervalMin;
   let latestFeedIntervalHours: number | null = null;
 

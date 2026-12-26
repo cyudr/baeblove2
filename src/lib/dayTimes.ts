@@ -30,11 +30,15 @@ export function sanitizeDayTimes(raw: Partial<DayTimes> | null | undefined): Day
     night = minutesOf(def.nightStart)!;
   }
   const week = raw?.weekStart;
+  const group = raw?.feedGroupMin;
+  const groups = APP_CONFIG.dayTimes.feedGroupChoicesMin;
   return {
     dayStart: hhmmOf(day),
     nightStart: hhmmOf(night),
     dayBreak: hhmmOf(minutesOf(raw?.dayBreak) ?? minutesOf(def.dayBreak)!),
     weekStart: typeof week === 'number' && Number.isInteger(week) && week >= 0 && week <= 6 ? week : def.weekStart,
+    feedGroupMin:
+      typeof group === 'number' && group >= Math.min(...groups) && group <= Math.max(...groups) ? Math.round(group) : def.feedGroupMin,
     quietHoursFollowNight:
       typeof raw?.quietHoursFollowNight === 'boolean' ? raw.quietHoursFollowNight : def.quietHoursFollowNight,
     timeZone: isValidTimeZone(raw?.timeZone) ? raw.timeZone : def.timeZone,
@@ -48,6 +52,9 @@ export function setActiveDayTimes(next: DayTimes): void {
 }
 
 export const getActiveDayTimes = (): DayTimes => active;
+
+/** Feeds logged within this many minutes of the one before are the same feed (Settings, Day, units & display). */
+export const feedMergeGapMin = (): number => active.feedGroupMin;
 
 /** True when the clock time (minutes since midnight) is in the night. */
 export function isNightMinute(min: number, times: DayTimes = active): boolean {

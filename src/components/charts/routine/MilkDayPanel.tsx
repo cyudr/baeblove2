@@ -1,9 +1,8 @@
 import React, { useMemo } from 'react';
-import { careDayOf, careDayStartMs } from '../../../lib/dayTimes';
+import { careDayOf, careDayStartMs, feedMergeGapMin } from '../../../lib/dayTimes';
 import { APP_CONFIG } from '../../../appConfig';
 import {
   DEFAULT_MILK_FORMULA,
-  FEED_SESSION_MERGE_GAP_MIN,
   isMilkTargetEligibleOnDate,
   type DailyFeedEntry,
   type DailyRoutineBucket,
@@ -551,7 +550,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
             milkForecast,
             resolvedNextFeed?.recommendedTimestampMs ?? null,
             resolvedNextFeed
-              ? Math.max(FEED_SESSION_MERGE_GAP_MIN, resolvedNextFeed.subsequentIntervalMin)
+              ? Math.max(feedMergeGapMin(), resolvedNextFeed.subsequentIntervalMin)
               : null
           )
         : { feeds: [], feedCount: 0, perFeedMl: 0 },
@@ -650,7 +649,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
     const startMs = isForecastDay
       ? careDayStartMs(activeMilkDate)
       : Math.max(Date.now(), earliestPlanMs ?? 0);
-    const gapMin = Math.max(FEED_SESSION_MERGE_GAP_MIN, resolvedNextFeed.subsequentIntervalMin);
+    const gapMin = Math.max(feedMergeGapMin(), resolvedNextFeed.subsequentIntervalMin);
     onPickPlannedFeed({
       date: activeMilkDate,
       time: formatLocalHHMM(new Date(defaultAddedFeedMs(activeMilkDate, startMs, slots, gapMin))),

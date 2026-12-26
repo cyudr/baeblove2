@@ -1,6 +1,5 @@
-import { careDayOf, careToday } from '../../lib/dayTimes';
+import { careDayOf, careToday, feedMergeGapMin } from '../../lib/dayTimes';
 import {
-  APP_CONFIG,
   type DailySpanOption,
   type MonthlySpanOption,
   type WeeklySpanOption,
@@ -59,9 +58,6 @@ export function parseLocalDateYMD(ymd: string): Date {
   return new Date(y, m - 1, d, 12, 0, 0, 0);
 }
 
-export const FEED_SESSION_MERGE_GAP_MIN = APP_CONFIG.feeding.sessionMergeGapMin;
-const FEED_SESSION_MERGE_GAP_MS = FEED_SESSION_MERGE_GAP_MIN * 60_000;
-
 export interface ClusteredFeedSession {
   startMs: number | null;
   lastRawMs: number | null;
@@ -90,7 +86,7 @@ function formatLocalHHMMFromDate(date: Date): string {
 }
 
 /**
- * Clusters consecutive feed records logged within APP_CONFIG.feeding.sessionMergeGapMin (<= gap)
+ * Clusters consecutive feed records logged within the family's same-feed window (feedMergeGapMin, <= gap)
  * into a single feeding session anchored at the session's start time and date.
  */
 export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSession[] {
@@ -105,6 +101,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
     name: string;
   }
 
+  const mergeGapMs = feedMergeGapMin() * 60_000;
   const timedEvents: RawFeedEvent[] = [];
   const untimedSessions: ClusteredFeedSession[] = [];
 
@@ -161,7 +158,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
   let prevRawTs: number | null = null;
 
   for (const ev of timedEvents) {
-    if (prevRawTs === null || ev.ts - prevRawTs > FEED_SESSION_MERGE_GAP_MS) {
+    if (prevRawTs === null || ev.ts - prevRawTs > mergeGapMs) {
       const startDate = new Date(ev.ts);
       const dateKey = careDayOf(startDate);
       const time = formatLocalHHMMFromDate(startDate);
@@ -210,6 +207,7 @@ export function withNursingLatchFeeds(
   records: RoutineRecord[],
   sessions: { sessionType: string; date: string; time: string; durationMin: number; id: string }[]
 ): RoutineRecord[] {
+  const mergeGapMs = feedMergeGapMin() * 60_000;
   const latchRowTimes: number[] = [];
   for (const r of records) {
     const method = (r.feeding_method ?? '').toLowerCase();
@@ -239,7 +237,7 @@ export function withNursingLatchFeeds(
       feeding_method: 'latch',
     };
     const ts = parseRoutineRecordLocalTimestamp(row);
-    if (ts !== null && latchRowTimes.some((t) => Math.abs(t - ts) <= FEED_SESSION_MERGE_GAP_MS)) continue;
+    if (ts !== null && latchRowTimes.some((t) => Math.abs(t - ts) <= mergeGapMs)) continue;
     extra.push(row);
   }
   return extra.length > 0 ? [...records, ...extra] : records;

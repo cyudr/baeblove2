@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { careNightBands, clockHourMarks, careToday, toDayMinute } from '../../../../lib/dayTimes';
+import { careNightBands, careToday, clockHourMarks, feedMergeGapMin, toDayMinute } from '../../../../lib/dayTimes';
 import { useHistoryNeed } from '../../../../hooks/useHistoryNeed';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../../types';
@@ -741,7 +741,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
       </ChartTipFrame>
 
       <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">
-        <span>Milk dot size = volume, feeds within {APP_CONFIG.feeding.sessionMergeGapMin} min are one dot</span>
+        <span>Milk dot size = volume, feeds within {feedMergeGapMin()} min are one dot</span>
         <span className="flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full" style={{ background: WET }} />
           Wet

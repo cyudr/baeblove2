@@ -127,6 +127,27 @@ export const DayTimesCard: React.FC = () => {
       </div>
 
       <div className="space-y-1.5 pt-3 border-t border-stone-100 dark:border-stone-800">
+        <label className="block space-y-1.5">
+          <span className="block text-sm font-bold text-stone-900 dark:text-white">Count feeds as one within</span>
+          <select
+            value={dayTimes.feedGroupMin}
+            onChange={(e) => setNow({ feedGroupMin: Number(e.target.value) })}
+            className="w-full min-w-0 h-11 px-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm text-stone-900 dark:text-white"
+          >
+            {[...new Set([...APP_CONFIG.dayTimes.feedGroupChoicesMin, dayTimes.feedGroupMin])]
+              .sort((a, b) => a - b)
+              .map((min) => (
+                <option key={min} value={min}>{`${min} minutes`}</option>
+              ))}
+          </select>
+        </label>
+        <p className="text-xs text-stone-500 dark:text-stone-400">
+          A feed logged within {dayTimes.feedGroupMin} minutes of the one before is the same feed. Used for the feed count,
+          the Rhythms charts, the gaps between feeds, the next feed and the feed plan. Records stay as logged.
+        </p>
+      </div>
+
+      <div className="space-y-1.5 pt-3 border-t border-stone-100 dark:border-stone-800">
         <div className="text-sm font-bold text-stone-900 dark:text-white">Week starts on</div>
         <div
           role="group"

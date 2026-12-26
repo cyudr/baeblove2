@@ -1,5 +1,5 @@
 import React, { Suspense, useState, useEffect, useMemo, useRef } from 'react';
-import { careToday } from '../../lib/dayTimes';
+import { careToday, feedMergeGapMin } from '../../lib/dayTimes';
 import { useMilkPlanEdits } from '../../lib/milkPlanEdits';
 import { applyPlanToNextFeed, nextDayYmd, planForNextFeed } from '../../utils/milkPlan';
 import { InstallAppButton } from '../common/InstallAppButton';
@@ -633,7 +633,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                         ? ` Daily weight-calibrated target is ${routineInsights.estimatedTargetMl} ml (${routineInsights.targetProgressPct ?? 0}% reached).`
                         : ''
                     }`,
-                    `Feeds logged within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are consolidated as a single feeding session. Daily fluid needs are calibrated using pediatric weight-based intake (${activeMilkFormulaConfig.minMlPerKg}–${activeMilkFormulaConfig.maxMlPerKg} ml/kg/day) once past Day ${APP_CONFIG.feeding.minMilkTargetAgeDays}.`,
+                    `Feeds logged within ${feedMergeGapMin()} minutes are consolidated as a single feeding session. Daily fluid needs are calibrated using pediatric weight-based intake (${activeMilkFormulaConfig.minMlPerKg}–${activeMilkFormulaConfig.maxMlPerKg} ml/kg/day) once past Day ${APP_CONFIG.feeding.minMilkTargetAgeDays}.`,
                     [
                       'Offer responsive feeds on early hunger cues (rooting, lip smacking, hands to mouth)',
                       'Track EBM and formula splits to review tolerance and daily energy consistency',
@@ -702,10 +702,10 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                           nextFeedRec.recommendedMl !== null ? ` with an estimated ${nextFeedRec.recommendedMl} ml` : ''
                         }, based on the last feed at ${nextFeedRec.lastFeedTime} (${nextFeedRec.lastFeedMl} ml) and your baby's feeding cadence.`
                       : 'Log a feed in the Routine tab to compute your baby’s next recommended feed window and cadence.',
-                    `Timing adapts to both your baby's observed feed gap and daily feeding schedule (~${routineInsights.feedsPerDay} feeds a day). Separate logs within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are grouped as one feeding session so top-ups do not distort intervals.`,
+                    `Timing adapts to both your baby's observed feed gap and daily feeding schedule (~${routineInsights.feedsPerDay} feeds a day). Separate logs within ${feedMergeGapMin()} minutes are grouped as one feeding session so top-ups do not distort intervals.`,
                     [
                       'Watch for early hunger cues even if slightly ahead of the suggested clock time',
-                      `Top-up bottles within ${APP_CONFIG.feeding.sessionMergeGapMin} minutes are automatically counted as the same feed`,
+                      `Top-up bottles within ${feedMergeGapMin()} minutes are automatically counted as the same feed`,
                       'Review the Milk Preparation Reference in the Routine tab for exact scoop-to-water ratios',
                     ],
                     'If your newborn sleeps beyond 4 hours without feeding in the early weeks, or shows weak sucking and low energy, check in with your pediatrician.',

@@ -58,7 +58,6 @@ export {
 } from './care/routineValues';
 export {
   type ClusteredFeedSession,
-  FEED_SESSION_MERGE_GAP_MIN,
   buildDailyRoutineBucketMap,
   buildDailyRoutineSeries,
   buildMonthlyRoutineBoxPlots,
