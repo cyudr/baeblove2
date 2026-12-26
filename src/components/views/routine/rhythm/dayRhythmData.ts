@@ -1,4 +1,5 @@
 import type React from 'react';
+import { careDayStartMs, toDayMinute } from '../../../../lib/dayTimes';
 import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../../types';
 import type { RunningActivity, TimedActivityKind } from '../../../../lib/activityTimerStore';
 import type { RunningSleep } from '../../../../lib/sleepTimerStore';
@@ -8,7 +9,7 @@ import { formatSleepMinutes, getSleepSpans } from '../../../../utils/sleepSummar
 import {
   formatDiaperLoadText,
   formatStoolWord,
-  getRoutineRecordDate,
+  getRoutineCareDay,
   isStoolWarning,
   normalizeFeedingMethod,
   parseDiaperLoadCount,
@@ -19,7 +20,7 @@ import { formatChartDay } from '../../../../utils/formatDate';
 import type { ChartTipBody } from '../../../charts/ChartTip';
 import type { RhythmEditTarget } from '../../../charts/RhythmEdit';
 import { roundMl } from '../../../../utils/mlAmount';
-import { DAY_MIN, DAY_MS, type LaneKind, clockMin, isDiaper, isFeed, isMedicineDose, pad, shiftYmd, ymd } from './rhythmShared';
+import { DAY_MIN, type LaneKind, clockMin, isDiaper, isFeed, isMedicineDose, pad, recordDay, shiftYmd, ymd } from './rhythmShared';
 
 /**
  * What was logged on one day and what its chart tips say, shared by the Rhythms Day timeline
@@ -41,16 +42,20 @@ export interface DayInputs {
   runningActivity: RunningActivity | null;
 }
 
-/** Everything logged on one day, in minutes from that day's midnight. */
+/** Everything logged on one day, in minutes after the daily breakpoint the day starts at. */
 export function buildDayData(date: string, inp: DayInputs) {
-  const dayStart = new Date(`${date}T00:00`).getTime();
-  const dayEnd = dayStart + DAY_MS;
-  const dayRoutine = inp.routine.filter((r) => getRoutineRecordDate(r) === date);
+  const dayStart = careDayStartMs(date);
+  const dayEnd = careDayStartMs(date, 1);
+  const dayMin = (time: string | null): number | null => {
+    const min = clockMin(time);
+    return min === null ? null : toDayMinute(min);
+  };
+  const dayRoutine = inp.routine.filter((r) => getRoutineCareDay(r) === date);
   const feeds = dayRoutine
     .filter(isFeed)
     .map((r) => ({
       id: r.id,
-      min: clockMin(r.time),
+      min: dayMin(r.time),
       ml: roundMl((r.emb_mL ?? 0) + (r.formula_mL ?? 0)),
       ebm: r.emb_mL ?? 0,
       formula: r.formula_mL ?? 0,
@@ -67,7 +72,7 @@ export function buildDayData(date: string, inp: DayInputs) {
     .filter(isDiaper)
     .map((r) => ({
       id: r.id,
-      min: clockMin(r.time),
+      min: dayMin(r.time),
       dirty: Boolean(r.stool) || /dirty|poo|stool|both|mixed/i.test(r.diaper ?? ''),
       time: (r.time ?? '').slice(0, 5),
       what: r.diaper || 'Stool',
@@ -82,10 +87,10 @@ export function buildDayData(date: string, inp: DayInputs) {
     }))
     .filter((d): d is typeof d & { min: number } => d.min !== null);
   const dayMeals = inp.meals
-    .filter((m) => m.date === date)
+    .filter((m) => recordDay(m) === date)
     .map((m) => ({
       id: m.id,
-      min: clockMin(m.time),
+      min: dayMin(m.time),
       food: m.food ?? '',
       amount: m.amount ?? '',
       firstTime: Boolean(m.first_time),
@@ -96,10 +101,10 @@ export function buildDayData(date: string, inp: DayInputs) {
     }))
     .filter((m): m is typeof m & { min: number } => m.min !== null);
   const doses = inp.medicine
-    .filter((h) => isMedicineDose(h) && h.date === date)
+    .filter((h) => isMedicineDose(h) && recordDay(h) === date)
     .map((h) => ({
       id: h.id,
-      min: clockMin(h.time),
+      min: dayMin(h.time),
       time: (h.time ?? '').slice(0, 5),
       name: (h.medicine ?? '').trim(),
       dose: h.dose !== null && h.dose !== undefined ? `${h.dose} ${h.dose_unit ?? ''}`.trim() : '',
@@ -156,7 +161,7 @@ export function dayTotals(data: DayData): Record<LaneKind, string> {
   };
 }
 
-/** Tooltip items of one day; keys start with the day so a sleep across midnight stays apart. */
+/** Tooltip items of one day; keys start with the day so a sleep over the daily breakpoint stays apart. */
 export function buildDayItems(date: string, data: DayData, x: (min: number) => number): DayItem[] {
   const clockAt = (ms: number) => {
     const d = new Date(ms);

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { careToday } from '../../../../lib/dayTimes';
 import { useElementWidth } from '../../../../hooks/useElementWidth';
 import { stripDays, usePinchZoom, useTrendStrip } from '../../../../hooks/useTrendStrip';
 import { columnKeyAt, useTouchInspect } from '../../../../hooks/useTouchInspect';
@@ -23,7 +24,7 @@ import {
   useRhythmZoom,
   zoomedInView,
 } from './rhythmRange';
-import { shiftYmd, ymd } from './rhythmShared';
+import { shiftYmd } from './rhythmShared';
 
 // Moved out of RhythmViews.tsx with the code unchanged.
 
@@ -77,7 +78,7 @@ export const DailyBars: React.FC<{
   const barW = Math.max(2, Math.min(22, slot * 0.62));
   const y = (v: number) => TOP + plotH - (v / max) * plotH;
   const labelEvery = inView > 10 ? 7 : 1;
-  const todayYmd = ymd(new Date());
+  const todayYmd = careToday();
   const scroller = useTrendStrip({
     keys,
     colW: slot,
@@ -252,7 +253,7 @@ export const DailyBars: React.FC<{
 export function useStripSetup(firstLogged: string | null, days: number) {
   const ctx = React.useContext(RhythmRangeContext);
   const shared = useRhythmDate();
-  const today = ymd(new Date());
+  const today = careToday();
   const cfg = APP_CONFIG.charts.trendStrip;
   const first = ctx?.min ?? firstLogged ?? today;
   const atLeast = shiftYmd(today, -(Math.max(days, cfg.minDays) - 1));

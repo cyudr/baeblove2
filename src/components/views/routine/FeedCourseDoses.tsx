@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { careDayOfDateTime, careDayStartMs } from '../../../lib/dayTimes';
 import { ChevronDown, Pill, Plus, Trash2, X } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
@@ -111,14 +112,14 @@ export function useFeedCourseDoses(
     if (!enabled || !date) return [];
     const feedAt = feedMs(date, time);
     return activeMedicineCourses
-      .filter((c) => c.feedTiming !== 'none' && isCourseOnDay(c, date))
+      .filter((c) => c.feedTiming !== 'none' && isCourseOnDay(c, careDayOfDateTime(date, time)))
       .filter((c) => !(alreadyLinked ?? []).some((d) => sameMedicine(d.medicine, c.medicine)))
       .map((course) => {
         // Status at the dose's own time (for example 30 minutes before the feed).
         const at = doseTimeForFeed(course, feedAt, null);
         const status = courseStatus(course, health.activeRecords, at);
         // A past feed: doses already logged later that day count too, so a given dose is not ticked twice.
-        const endOfDay = new Date(`${date}T23:59`).getTime();
+        const endOfDay = careDayStartMs(careDayOfDateTime(date, time), 1) - 60_000;
         const dayLeft = courseStatus(course, health.activeRecords, Number.isFinite(endOfDay) ? endOfDay : at).remaining;
         const due = isCourseDueAt(course, status, at) && (dayLeft === null || dayLeft > 0);
         return { course, status, due, checked: overrides[course.id] ?? (autoTick && due), at };

@@ -4,7 +4,7 @@ import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord, SleepReco
 import type { RunningActivity, TimedActivityKind } from '../../../../lib/activityTimerStore';
 import type { RunningSleep } from '../../../../lib/sleepTimerStore';
 import { APP_CONFIG } from '../../../../appConfig';
-import { isNightMinute, nightBands, nightRangeText } from '../../../../lib/dayTimes';
+import { careNightBands, careToday, clockHourMarks, isNightMinute, nightRangeText, toClockMinute, toDayMinute } from '../../../../lib/dayTimes';
 import { useApp } from '../../../../context/AppContext';
 import { DATA_KINDS } from '../../../../lib/dataKinds';
 import { getFigureZoomScale } from '../../../../hooks/useChartContainerWidth';
@@ -15,7 +15,7 @@ import { usePinchZoomXY } from '../../../../hooks/usePinchZoomXY';
 import { useTouchInspect } from '../../../../hooks/useTouchInspect';
 import { useTrendStrip } from '../../../../hooks/useTrendStrip';
 import { activityKindOf } from '../../../../utils/activitySummary';
-import { getAgeDaysOnDate, getRoutineRecordDate } from '../../../../utils/careInterpreter';
+import { getAgeDaysOnDate, getRoutineCareDay } from '../../../../utils/careInterpreter';
 import { formatChartDay, formatDateWords } from '../../../../utils/formatDate';
 import { feedMark } from '../../../../utils/timelineScale';
 import { ChartTipBody, ChartTipFrame } from '../../../charts/ChartTip';
@@ -26,7 +26,7 @@ import { type AlignAxis, indexByDay, labelStep, sequenceBands, sequenceColour, s
 import { useStripSetup } from './DailyBars';
 import { WET, type DayItem, buildDayData, buildDayItems, diaperFill, diaperShare, toSleepSpanRows } from './dayRhythmData';
 import { RhythmRangeContext, zoomedInView } from './rhythmRange';
-import { DAY_MIN, type LaneKind, STOOL_WARNING_RING, firstDate, isMedicineDose, oneDecimal, shiftYmd, tinyBtn, ymd } from './rhythmShared';
+import { DAY_MIN, type LaneKind, STOOL_WARNING_RING, firstDate, isMedicineDose, oneDecimal, recordDay, shiftYmd, tinyBtn } from './rhythmShared';
 
 interface AlignRhythmProps {
   routine: RoutineRecord[];
@@ -87,7 +87,7 @@ interface Mark {
   /** Pale, red or black stool: a red ring outside the stool colour. */
   warning?: boolean;
   opacity: number;
-  /** Which one of its kind that day, counted from midnight. */
+  /** Which one of its kind that day, counted from the daily breakpoint. */
   n: number;
 }
 
@@ -109,7 +109,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
   runningActivities,
   showMeals,
 }) => {
-  const today = ymd(new Date());
+  const today = careToday();
   const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60_000));
   useEffect(() => {
     const id = window.setInterval(() => setMinute(Math.floor(Date.now() / 60_000)), 60_000);
@@ -154,13 +154,13 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
   const firstLogged = useMemo(
     () =>
       firstDate([
-        ...routine.map((r) => getRoutineRecordDate(r)),
-        ...meals.map((m) => m.date),
-        ...sleep.map((s) => s.date),
-        ...activities.map((a) => a.date),
-        ...medicine.filter(isMedicineDose).map((h) => h.date),
+        ...routine.map((r) => getRoutineCareDay(r)),
+        ...meals.map(recordDay),
+        ...sleep.map(recordDay),
+        ...activities.map(recordDay),
+        ...medicine.filter(isMedicineDose).map(recordDay),
       ]),
-    [routine, meals, sleep, activities, medicine]
+    [routine, meals, sleep, activities, medicine, dayTimes.dayBreak]
   );
   const setup = useStripSetup(firstLogged, days);
   const keys = useMemo(() => setup?.keys ?? [], [setup?.keys]);
@@ -248,7 +248,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
     () => indexByDay(routine, meals, medicine, toSleepSpanRows(sleep, runningSleep), activities),
     // A running sleep grows with the clock.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [routine, meals, medicine, sleep, runningSleep, activities, runningSleep ? minute : 0]
+    [routine, meals, medicine, sleep, runningSleep, activities, runningSleep ? minute : 0, dayTimes.dayBreak]
   );
   const kindKey = kinds.join();
   const marksByDay = useMemo(() => {
@@ -313,7 +313,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shownDays, dayRecords, kindKey, byNumber, dayW, y, runningBath, runningActivity, runningBath || runningActivity ? minute : 0]);
+  }, [shownDays, dayRecords, kindKey, byNumber, dayW, y, runningBath, runningActivity, runningBath || runningActivity ? minute : 0, dayTimes.dayBreak]);
 
   // Feed 1 joins feed 1 of the next day to the right, feed 2 joins feed 2, and so on.
   const feedBands = useMemo(
@@ -378,17 +378,18 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
 
   // --- Drawing ---------------------------------------------------------------------------------
   const hourStep = labelStep(hoursH / 24, 30, [1, 2, 3, 6]);
-  const hourMarks = Array.from({ length: 24 / hourStep + 1 }, (_, i) => i * hourStep);
-  // Night usually runs over midnight: a band at the top and one at the bottom.
-  const nights = nightBands(dayTimes);
+  // Whole clock hours, as hours after the daily breakpoint, which is the top of the chart.
+  const hourMarks = clockHourMarks(hourStep, dayTimes);
+  // A night that runs over the daily breakpoint has a band at the top and one at the bottom.
+  const nights = careNightBands(dayTimes);
   const weekdays = weekdayNames();
   // Night is named beside the hours, half way between two of them; more than once so one shows when zoomed in.
-  const nightLabels = hourMarks.slice(0, -1).map((h) => h + hourStep / 2).filter((h) => {
-    return isNightMinute(h * 60, dayTimes) && (hourStep > 1 || Math.floor(h) % 2 === 0);
-  });
+  const nightLabels = hourMarks
+    .map((m) => ({ at: m.at + hourStep / 2, hour: m.hour }))
+    .filter((m) => m.at < 24 && isNightMinute(toClockMinute(m.at * 60, dayTimes), dayTimes) && (hourStep > 1 || m.hour % 2 === 0));
   const drawDay = useItemCache([marksByDay]);
   const now = new Date();
-  const nowY = y(now.getHours() * 60 + now.getMinutes());
+  const nowY = y(toDayMinute(now.getHours() * 60 + now.getMinutes(), dayTimes));
   const todayX = shownDays.find((d) => d.date === today)?.x ?? null;
   const labelEvery = labelStep(slotW, axis === 'day' ? 26 : 40, axis === 'day' ? [1, 2, 5, 10, 20] : [1, 2, 7, 14, 28]);
   const dayNumber = (date: string) => getAgeDaysOnDate(date, birthDate);
@@ -503,14 +504,14 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
           {/* The hours stay on the left and follow the chart up and down. */}
           <div className="shrink-0 overflow-hidden" style={{ width: AXIS_W, height: viewH - LABEL_H }} aria-hidden="true">
             <svg ref={axisRef} width={AXIS_W} height={contentH} className="block select-none">
-              {nightLabels.map((h) => (
-                <text key={`night-${h}`} x={AXIS_W - 6} y={y(h * 60) + 3} fontSize="9" fontWeight="700" textAnchor="end" className="fill-slate-600 dark:fill-slate-300">
+              {nightLabels.map(({ at }) => (
+                <text key={`night-${at}`} x={AXIS_W - 6} y={y(at * 60) + 3} fontSize="9" fontWeight="700" textAnchor="end" className="fill-slate-600 dark:fill-slate-300">
                   Night
                 </text>
               ))}
-              {hourMarks.map((h) => (
-                <text key={h} x={AXIS_W - 6} y={y(h * 60) + 3.5} fontSize="10" textAnchor="end" className="fill-stone-500 dark:fill-stone-400 font-mono">
-                  {`${h}:00`}
+              {hourMarks.map(({ at, hour }) => (
+                <text key={at} x={AXIS_W - 6} y={y(at * 60) + 3.5} fontSize="10" textAnchor="end" className="fill-stone-500 dark:fill-stone-400 font-mono">
+                  {`${hour}:00`}
                 </text>
               ))}
             </svg>
@@ -569,15 +570,15 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
               {todayX !== null && !byWeekday && (
                 <rect x={todayX + 1} y={TOP} width={Math.max(0, dayW - 2)} height={hoursH} className="fill-emerald-500/10 dark:fill-emerald-400/12" />
               )}
-              {hourMarks.map((h) => (
+              {hourMarks.map(({ at, hour }) => (
                 <line
-                  key={h}
+                  key={at}
                   x1={0}
-                  y1={y(h * 60)}
+                  y1={y(at * 60)}
                   x2={contentW}
-                  y2={y(h * 60)}
+                  y2={y(at * 60)}
                   strokeWidth="1"
-                  className={h % 12 === 0 ? 'stroke-stone-300 dark:stroke-stone-600' : 'stroke-stone-200 dark:stroke-stone-800'}
+                  className={hour % 12 === 0 ? 'stroke-stone-300 dark:stroke-stone-600' : 'stroke-stone-200 dark:stroke-stone-800'}
                 />
               ))}
               {byWeekday &&

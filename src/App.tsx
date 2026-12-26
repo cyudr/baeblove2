@@ -84,7 +84,7 @@ const GEMINI_FOCUS_BY_TAB: Record<string, GeminiChatFocus> = {
 };
 
 function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOut }: AppContentProps) {
-  const { activeProfile, formulaSettings, isSongPlaying } = useApp();
+  const { activeProfile, dayTimes, formulaSettings, isSongPlaying } = useApp();
   useAppUpdate(isSongPlaying);
   useSharedStateSync(activeProfile);
   useEffect(() => preloadLazyViews(), []);
@@ -350,12 +350,13 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
       {/* Main Content Area */}
       {/* The only scrolling area: it starts under the top bar, so nothing scrolls over or under the bar. */}
       <div id={APP_SCROLL_ID} className="bae-scroll flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden">
+      {/* Tabs with daily numbers are keyed on the daily breakpoint too. */}
       {/* Keyed on the growth standard so every chart and percentile recomputes when it changes. */}
       <main
         key={formulaSettings.growthStandard ?? 'who'}
         className="flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-5 lg:px-8 pt-3 sm:pt-4 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-24 transition-all">
         {activeTab === 'dashboard' && (
-          <ErrorBoundary key="dashboard" area="Overview">
+          <ErrorBoundary key={`dashboard-${dayTimes.dayBreak}`} area="Overview">
             <GrowthDashboardView
               onOpenLogModal={openNewLogModal}
               onNavigateTab={navigateToTab}
@@ -389,7 +390,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
         )}
 
         {activeTab === 'routine' && (
-          <ErrorBoundary key="routine" area="Routine">
+          <ErrorBoundary key={`routine-${dayTimes.dayBreak}`} area="Routine">
             <Suspense fallback={<TabLoading />}>
               <RoutineView
                 initialEditRecord={editingRoutineRecord}
@@ -400,7 +401,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
         )}
 
         {activeTab === 'breastfeeding' && (
-          <ErrorBoundary key="breastfeeding" area="Nursing">
+          <ErrorBoundary key={`breastfeeding-${dayTimes.dayBreak}`} area="Nursing">
             <Suspense fallback={<TabLoading />}>
               <BreastfeedingView />
             </Suspense>

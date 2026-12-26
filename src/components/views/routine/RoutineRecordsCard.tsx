@@ -1,4 +1,5 @@
 import { OlderHistoryNote } from '../../common/OlderHistoryNote';
+import { careDayOfDateTime, careToday } from '../../../lib/dayTimes';
 import { deleteWithUndo, useIsPendingDelete } from '../../../lib/undoStore';
 import React, { useMemo, useState } from 'react';
 import { DraftRecords } from './DraftRecords';
@@ -31,7 +32,7 @@ import { formatAgeFromBirthDate } from '../../../utils/ageCalculator';
 import { formatSleepMinutes, sleepSpan } from '../../../utils/sleepSummary';
 import { hasReaction } from '../../../utils/mealSummary';
 import { activityKindOf, activityMinutes, activitySpan, activityTitle } from '../../../utils/activitySummary';
-import { formatDayLabel, toYmd } from '../../../utils/dayLabel';
+import { formatDayLabel } from '../../../utils/dayLabel';
 import { doseLine, useFeedDoseLinks } from './FeedCourseDoses';
 import { feedKey } from '../../../lib/feedDoseLinks';
 import { isDiaperOnly, linkedKey } from '../../../lib/diaperLinks';
@@ -144,8 +145,8 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [pendingEdit, setPendingEdit] = useState<RoutineEditTarget | null>(null);
   const dayLimit = APP_CONFIG.ui.foldedRecordDaysCount;
-  const dayFolds = useDayFolds();
-  const today = toYmd(new Date());
+  const dayFolds = useDayFolds(careToday());
+  const today = careToday();
 
   const loggers = useMemo(() => {
     const set = new Set(routineLoggers);
@@ -221,7 +222,10 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
         sortKey: `${row.date}T${hhmm(row.time) || '00:00'}#${String(row.id).padStart(10, '0')}`,
       });
     }
-    return list.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+    // Listed under the day they count on, like every daily total (newest first by real date and time).
+    return list
+      .map((it) => ({ ...it, date: careDayOfDateTime(it.date, it.row.time) }))
+      .sort((a, b) => b.date.localeCompare(a.date) || b.sortKey.localeCompare(a.sortKey));
   }, [routineRows, sleep.activeRecords, activities.activeRecords, meals.activeRecords, health.activeRecords, mealsOffered, loggerFilter]);
 
   const counts = useMemo(() => {

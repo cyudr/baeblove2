@@ -1,6 +1,6 @@
 import React from 'react';
 import { APP_CONFIG } from '../../../appConfig';
-import { nightRangeText } from '../../../lib/dayTimes';
+import { getActiveDayTimes, nightRangeText, timeInWords } from '../../../lib/dayTimes';
 import { explainFeedAmount, type NextFeedRecommendation, type RoutineInterpretation } from '../../../utils/careInterpreter';
 
 /**
@@ -68,6 +68,8 @@ export const FeedFormulaExplainer: React.FC<{
   /** Where the target sits in the range (0–100). */
   targetPct?: number | null;
 }> = ({ insights, next, weightKg = null, targetPct = null }) => {
+  /** When the day's numbers start again: "midnight", or the time set in Settings. */
+  const dayEnd = timeInWords(getActiveDayTimes().dayBreak);
   const f = APP_CONFIG.feeding;
   const amt = f.nextFeedAmount;
   const pred = f.nextFeedPrediction;
@@ -180,7 +182,7 @@ export const FeedFormulaExplainer: React.FC<{
             the usual feed ({pct(amt.usualWeight)});
           </li>
           <li>
-            what is left of today's target, shared over the feeds that still fit before midnight (
+            what is left of today's target, shared over the feeds that still fit before {dayEnd} (
             {pct(amt.todayWeight)});
           </li>
           <li>
@@ -218,7 +220,7 @@ export const FeedFormulaExplainer: React.FC<{
           ]}
         />
         <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-          T = daily target, F{sub('left')} = feeds that still fit before midnight, G{sub('24h')} = target × b − milk
+          T = daily target, F{sub('left')} = feeds that still fit before {dayEnd}, G{sub('24h')} = target × b − milk
           in the last 24 hours, b = share of feeds that were bottles, Y = yesterday's total − target, L = last feed,
           d = diaper boost (0 to {out.maxBoostPct}), round{sub('5')} = to the nearest 5 mL.
         </p>
@@ -368,13 +370,13 @@ export const FeedFormulaExplainer: React.FC<{
           always the next feed above, at its time and amount, so the bar and the Next feed card match. Once
           the day's first feed is logged, the rest follow it at the whole-day gap (d below: your baby's gap
           over the whole day blended with plain 24 hours ÷ feeds a day, without the time-of-day shape, which
-          only belongs to the next feed), as many as fit before midnight. The day may end up with more or
+          only belongs to the next feed), as many as fit before {dayEnd}. The day may end up with more or
           fewer feeds than your feeds a day ({N}). When the milk left would make those feeds bigger than the
           per-feed maximum, or no other feed fits after the next one while about a small feed is still
           to go, one more feed at a time is added and the feeds are spread evenly up to{' '}
-          {f.milkPlanEdits.fitMilk.lastFeedBeforeMidnightMin} minutes before midnight, never closer than{' '}
+          {f.milkPlanEdits.fitMilk.lastFeedBeforeDayEndMin} minutes before {dayEnd}, never closer than{' '}
           {pct(f.milkPlanEdits.fitMilk.minGapRatio)} of d (or of 24 hours ÷ feeds a day, when that is shorter). A single last feed may
-          come closer to midnight than that, to keep this gap. Today's per-feed target on the card follows too:
+          come closer to {dayEnd} than that, to keep this gap. Today's per-feed target on the card follows too:
           daily target ÷ (feeds logged + feeds planned).
         </p>
         <ul className="list-disc pl-4 space-y-0.5">
@@ -393,8 +395,8 @@ export const FeedFormulaExplainer: React.FC<{
             Before the day's first feed is logged, the day starts from your feeds a day ({N}), from the next
             feed on, {pct(f.milkForecast.newDayCadenceWeight)} at 24 hours ÷ feeds a day apart and{' '}
             {pct(1 - f.milkForecast.newDayCadenceWeight)} at your baby's own gap (closer if they would not fit
-            before midnight). That is a starting point, not a limit: more feeds are added while there are hours
-            left before midnight, or while the feeds would be above the per-feed maximum, as long as none drops
+            before {dayEnd}). That is a starting point, not a limit: more feeds are added while there are hours
+            left before {dayEnd}, or while the feeds would be above the per-feed maximum, as long as none drops
             below the smallest planned feed. Once the first feed is logged, it adjusts as above.
           </li>
           <li>
@@ -407,7 +409,7 @@ export const FeedFormulaExplainer: React.FC<{
           lines={[
             <>R = T − logged today − your planned feeds − A</>,
             <>d = {pred.rhythmWeightHighSamples} m{sub('all')} + {r1(1 - pred.rhythmWeightHighSamples)} × (1440 ÷ N) + Δ{sub('pace')}</>,
-            <>k = feeds that fit before midnight at gap d after the first planned feed</>,
+            <>k = feeds that fit before {dayEnd} at gap d after the first planned feed</>,
             <>while R ÷ k &gt; Max: k + 1, if the even gap stays ≥ {f.milkPlanEdits.fitMilk.minGapRatio} × min(d, 1440 ÷ N)</>,
             <>fewer if R ÷ k &lt; {f.milkPlanEdits.minShareRatio} U</>,
             <>Each other feed = min(R ÷ k, Max ÷ N)</>,
@@ -419,10 +421,10 @@ export const FeedFormulaExplainer: React.FC<{
         <p>
           Tomorrow uses the same amount calculation for a fresh day: the usual feed, the target shared over your
           feeds a day, the last 24 hours, and where today is heading. That amount × feeds a day is the total,
-          never above {f.maxDailyMilkMl} mL. Tomorrow starts from your feeds a day ({N}). When there are hours left before midnight, or the total is
+          never above {f.maxDailyMilkMl} mL. Tomorrow starts from your feeds a day ({N}). When there are hours left before {dayEnd}, or the total is
           at least one small feed short of the target, more feeds are added, up to the target. Times lean{' '}
           {pct(f.milkForecast.newDayCadenceWeight)} toward an even 24 hours ÷ feeds a day spacing, and the rest
-          follows when your baby usually fed on recent days. When the next feed falls after midnight, it is
+          follows when your baby usually fed on recent days. When the next feed falls after {dayEnd}, it is
           tomorrow's first feed, and the rest follow it at that same blended gap. The first feed also waits at
           least that gap after today's last planned feed.
         </p>

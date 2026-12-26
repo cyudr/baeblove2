@@ -174,7 +174,7 @@ export const NursingRecordsCard: React.FC<NursingRecordsCardProps> = ({
                     return (
                       <li>
                         <DayFoldHeading
-                          label={formatDayLabel(rec.date)}
+                          label={formatDayLabel(rec.date, recordDayFolds.today)}
                           ageLabel={age}
                           totals={totals}
                           count={nursingRecords.filter((r) => r.date === rec.date).length}

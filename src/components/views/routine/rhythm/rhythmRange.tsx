@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { careToday } from '../../../../lib/dayTimes';
 import { formatDateWords } from '../../../../utils/formatDate';
 import { isEditableTarget, useRhythmEdit, type RhythmEditTarget } from '../../../charts/RhythmEdit';
 
@@ -8,7 +9,6 @@ import { isEditableTarget, useRhythmEdit, type RhythmEditTarget } from '../../..
  * meals and medicine doses.
  * Shown as tabs of the Routine "Rhythms" card. Plain SVG, sized from the card's width.
  */
-import { ymd } from './rhythmShared';
 
 // Moved out of RhythmViews.tsx with the code unchanged.
 
@@ -68,7 +68,7 @@ export function useRhythmDate(): [string, (d: string) => void] | null {
 
 /** Last day the 7 / 14 / 30 day charts show: the Rhythms card's chosen day, else today. */
 export function useRhythmEnd(): string {
-  return useRhythmDate()?.[0] ?? ymd(new Date());
+  return useRhythmDate()?.[0] ?? careToday();
 }
 
 export function useRhythmDays(): [number, (d: number) => void, boolean] {
@@ -132,7 +132,7 @@ export const TrendLayout: React.FC<{
     )}
     <div className="space-y-2">
       <div className="flex items-center gap-2 min-w-0">
-        <span className="text-xs font-bold text-stone-700 dark:text-stone-200">{`${days}-day ${title.toLowerCase()}${endDate && endDate !== ymd(new Date()) ? ` to ${formatDateWords(endDate)}` : ''}`}</span>
+        <span className="text-xs font-bold text-stone-700 dark:text-stone-200">{`${days}-day ${title.toLowerCase()}${endDate && endDate !== careToday() ? ` to ${formatDateWords(endDate)}` : ''}`}</span>
         {summary && <span className="text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 truncate">· {summary}</span>}
       </div>
       {children}

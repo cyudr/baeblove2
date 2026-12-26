@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { careDayOf, careDayStartMs } from '../../../lib/dayTimes';
 import { APP_CONFIG } from '../../../appConfig';
 import {
   DEFAULT_MILK_FORMULA,
@@ -261,6 +262,8 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
       ? Math.min(200, Math.round((totalMl / targetMl) * 100))
       : null;
   const gapMl = targetMl !== null && targetMl > 0 ? targetMl - totalMl : null;
+  /** The day the next feed counts on. */
+  const nextFeedDay = resolvedNextFeed ? careDayOf(resolvedNextFeed.recommendedTimestampMs) : null;
   const showProjectedForMilkDay = activeMilkDate === todayStr;
   // Today's remaining feeds, worked out like the Next feed card's (src/utils/milkPlan.ts), so the two match.
   const todayPlan = useMemo(
@@ -524,7 +527,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
             rollingPaceMl: resolvedNextFeed?.rollingPaceMl ?? null,
             outputBoostPct: resolvedNextFeed?.output?.boostPct ?? null,
             projectedTodayMl:
-              resolvedNextFeed && resolvedNextFeed.recommendedDate === todayStr
+              resolvedNextFeed && nextFeedDay === todayStr
                 ? resolvedNextFeed.projectedDayTotalMl
                 : null,
           })
@@ -557,7 +560,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
 
   // Today's last planned feed, so tomorrow's first one keeps a proper gap from it.
   const lastPlannedTodayMs = useMemo(() => {
-    if (!isForecastDay || resolvedNextFeed?.recommendedDate !== todayStr) return null;
+    if (!isForecastDay || nextFeedDay !== todayStr) return null;
     const bucket = routineBucketMap.get(todayStr);
     const { slots } = planTodayFeeds({
       rec: resolvedNextFeed,
@@ -590,7 +593,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
   // usual feeds; changes by hand override. Totals follow them (src/utils/milkPlan.ts).
   const plannedForecast = useMemo(() => {
     if (!milkForecast || !isForecastDay) return { forecast: milkForecast, feeds: forecastPlan.feeds };
-    const recOnDay = resolvedNextFeed?.recommendedDate === activeMilkDate;
+    const recOnDay = nextFeedDay === activeMilkDate;
     if (!recOnDay && forecastPlan.feeds.length === 0 && (!planEdits || planEdits.length === 0)) return { forecast: milkForecast, feeds: forecastPlan.feeds };
     const planned = planNextDayFeeds(forecastPlan.feeds, resolvedNextFeed, planEdits ?? [], activeMilkDate, milkForecast.totalMl, {
       maxPerFeedMl: routineInsights.perFeedMaxMl,
@@ -645,7 +648,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
     if (!onPickPlannedFeed || !resolvedNextFeed) return;
     const slots = isForecastDay ? forecastSlots : (todayPlan?.slots ?? []);
     const startMs = isForecastDay
-      ? (planTimeMs(activeMilkDate, '00:00') ?? 0)
+      ? careDayStartMs(activeMilkDate)
       : Math.max(Date.now(), earliestPlanMs ?? 0);
     const gapMin = Math.max(FEED_SESSION_MERGE_GAP_MIN, resolvedNextFeed.subsequentIntervalMin);
     onPickPlannedFeed({

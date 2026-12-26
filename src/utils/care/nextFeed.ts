@@ -1,3 +1,4 @@
+import { careDayOf, careDayStartMs } from '../../lib/dayTimes';
 import {
   APP_CONFIG,
 } from '../../appConfig';
@@ -76,7 +77,7 @@ export interface NextFeedRecommendation {
   recommendedMl: number | null;
   /** The usual per-feed amount the next feed amount starts from. */
   baseFeedMl: number | null;
-  /** Feeds that fit between the next feed and midnight at the current rhythm. */
+  /** Feeds that fit between the next feed and the next daily breakpoint at the current rhythm. */
   feedsLeftToday: number;
   /** Yesterday's bottle total minus the daily target (mL; positive = over). Null when unknown. */
   yesterdayDiffMl: number | null;
@@ -487,7 +488,7 @@ export function computeNextFeedRecommendation(
   const lastFeedDate = formatLocalDateYMD(latestSessionDate);
   const lastFeedIsToday = lastFeedDate === todayStr;
 
-  const todayFeedCount = sessions.filter((s) => s.dateKey === todayStr).length;
+  const todayFeedCount = sessions.filter((s) => s.dateKey === careDayOf(now)).length;
   const remainingFeedsCount = Math.max(0, Number((safeFeedsPerDay - todayFeedCount).toFixed(1)));
 
   const dailyTargetMl =
@@ -495,7 +496,7 @@ export function computeNextFeedRecommendation(
       ? targetGapContext.dailyTargetMl
       : null;
 
-  // Rolling 24 hours (ending at the latest feed) instead of since midnight, so late evening
+  // Rolling 24 hours (ending at the latest feed) instead of since the daily breakpoint, so late evening
   // feeds are not squeezed to "finish the day". A breastfeed has no millilitres: on mixed
   // feeding only the bottle share of the target is compared with the bottle millilitres.
   const windowStartMs = latestSessionMs - 24 * 3_600_000;
@@ -611,11 +612,9 @@ export function computeNextFeedRecommendation(
   const nextFeedMs = latestSessionMs + (adjustedIntervalMin + treatShiftMin) * 60_000;
 
   // Next feed amount: dynamic, from the usual amount (recommendedFeedMl), what is left of today's
-  // target over the feeds that still fit before midnight at the current rhythm, and the last feed.
-  const endOfNextDayMs = (() => {
-    const d = new Date(nextFeedMs);
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).getTime();
-  })();
+  // target over the feeds that still fit before the next daily breakpoint at the current rhythm, and the last feed.
+  const nextDayKey = careDayOf(nextFeedMs);
+  const endOfNextDayMs = careDayStartMs(nextDayKey, 1);
   let feedsLeftToday = 0;
   for (let ts = nextFeedMs; ts < endOfNextDayMs && feedsLeftToday < 48; ts += subsequentIntervalMin * 60_000) {
     feedsLeftToday += 1;
@@ -627,7 +626,6 @@ export function computeNextFeedRecommendation(
   let projectedDayTotalMl: number | null = null;
   let amountInputs: FeedAmountInputs | null = null;
   if (recommendedFeedMl !== null && recommendedFeedMl > 0) {
-    const nextDayKey = formatLocalDateYMD(new Date(nextFeedMs));
     const daySessions = allSessions.filter((s) => s.dateKey === nextDayKey);
     const breastfedThatDay = daySessions.some((s) => s.hasUnmeasuredFeed);
     const dayLoggedMl = daySessions.reduce((sum, s) => sum + s.totalMl, 0);
@@ -641,8 +639,7 @@ export function computeNextFeedRecommendation(
           dailyTargetMl / safeFeedsPerDay + dailyGapMl / Math.max(1, safeFeedsPerDay * bottleShare)
         );
       }
-      const nd = new Date(nextFeedMs);
-      const yKey = formatLocalDateYMD(new Date(nd.getFullYear(), nd.getMonth(), nd.getDate() - 1, 12));
+      const yKey = careDayOf(careDayStartMs(nextDayKey, -1));
       const ySessions = allSessions.filter((s) => s.dateKey === yKey);
       if (ySessions.length > 0 && !ySessions.some((s) => s.hasUnmeasuredFeed)) {
         yesterdayDiffMl = Math.round(ySessions.reduce((sum, s) => sum + s.totalMl, 0) - dailyTargetMl);

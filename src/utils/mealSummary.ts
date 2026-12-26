@@ -1,3 +1,4 @@
+import { careDayOfDateTime } from '../lib/dayTimes';
 import { APP_CONFIG } from '../appConfig';
 import type { MealRecord } from '../types';
 
@@ -67,9 +68,9 @@ export function summariseMeals(records: MealRecord[], todayStr: string): MealSum
   const weekAgoStr = `${weekAgo.getFullYear()}-${pad(weekAgo.getMonth() + 1)}-${pad(weekAgo.getDate())}`;
   return {
     sorted,
-    todayCount: sorted.filter((r) => r.date === todayStr).length,
+    todayCount: sorted.filter((r) => r.date && careDayOfDateTime(r.date, r.time) === todayStr).length,
     tried,
-    newThisWeek: tried.filter((t) => (t.firstDate ?? '') >= weekAgoStr && (t.firstDate ?? '') <= todayStr).length,
+    newThisWeek: tried.filter((t) => (t.firstDate ?? '') >= weekAgoStr).length,
     allergensTried: [...new Set(sorted.map((r) => r.allergen).filter((a): a is string => Boolean(a)))],
     reactions: sorted.filter(hasReaction),
   };

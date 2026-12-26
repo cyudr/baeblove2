@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { careToday } from '../../../lib/dayTimes';
 import { editAction } from '../../views/routine/RhythmViews';
 import type { RoutineRecord } from '../../../types';
 import { useApp } from '../../../context/AppContext';
@@ -27,7 +28,6 @@ import {
   type SharedChartControls,
   computeNiceAxisMax,
   dayRoutineTargets,
-  formatLocalYMD,
   formatNum,
   getDayIndexLabel,
   getMonthIndexLabel,
@@ -140,7 +140,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
   );
 
   const dailyAvgDiapers = useMemo(() => {
-    const liveTodayStr = formatLocalYMD(new Date());
+    const liveTodayStr = careToday();
     const active = windowSeries.filter((d) => d.date !== liveTodayStr && d.totalDiapers > 0);
     if (active.length === 0) return null;
     return Math.round((active.reduce((s, d) => s + d.totalDiapers, 0) / active.length) * 10) / 10;
@@ -175,7 +175,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
     return periodBuckets.find((p) => p.key === activeKey) ?? null;
   }, [granularity, activeKey, periodBuckets]);
 
-  const drawColumn = useItemCache([dailySeries, dailyAxisMax, dailyBarHeightPx, dailyContainerW, strip?.colW, birthDate, formatLocalYMD(new Date())]);
+  const drawColumn = useItemCache([dailySeries, dailyAxisMax, dailyBarHeightPx, dailyContainerW, strip?.colW, birthDate, careToday()]);
   useTouchInspect<string>(dailyScrollRef, {
     at: (cx) => columnKeyAt(dailyScrollRef.current, cx),
     current: selectedKey,
@@ -400,7 +400,7 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
               const otherDiapers = Math.max(0, bucket.totalDiapers - bucket.wetDiapers - stoolTotal);
               const otherHeight = Math.round((otherDiapers / dailyAxisMax) * 100);
               // Today is marked in every Rhythms chart (owner, Dec 18 2026).
-              const isToday = bucket.date === formatLocalYMD(new Date());
+              const isToday = bucket.date === careToday();
               const dayLabel = isToday ? 'Today' : formatChartDay(bucket.date);
               const dayBadge = getDayIndexLabel(bucket.date, birthDate);
               const isSelected = activeKey === bucket.date;

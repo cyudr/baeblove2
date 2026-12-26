@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { careToday } from '../../../lib/dayTimes';
 import { editAction } from '../../views/routine/RhythmViews';
 import type { RoutineRecord } from '../../../types';
 import { computeNiceAxisScale, formatCompactNumber } from '../../../utils/chartZoom';
@@ -27,7 +28,6 @@ import {
   type SharedChartControls,
   dayRoutineTargets,
   formatHoursHm,
-  formatLocalYMD,
   formatNum,
   getDayIndexLabel,
   getMonthIndexLabel,
@@ -361,7 +361,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
     showFeeds,
     showDiapers,
     birthDate,
-    formatLocalYMD(new Date()),
+    careToday(),
   ]);
   useTouchInspect<string>(scrollRef, {
     at: (cx) => columnKeyAt(scrollRef.current, cx),
@@ -654,7 +654,7 @@ export const RoutineIntervalTrendChart: React.FC<RoutineIntervalTrendChartProps>
                 const cx = padLeft + idx * colStep + colStep / 2;
                 const isSelected = activeKey === bucket.date;
                 // Today is marked in every Rhythms chart (owner, Dec 18 2026).
-              const isToday = bucket.date === formatLocalYMD(new Date());
+              const isToday = bucket.date === careToday();
               const dayLabel = isToday ? 'Today' : formatChartDay(bucket.date);
                 const dayBadge = getDayIndexLabel(bucket.date, birthDate);
                 const feedX = cx - dailyOffset;

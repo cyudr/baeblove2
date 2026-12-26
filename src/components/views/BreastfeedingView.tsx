@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { careToday } from '../../lib/dayTimes';
 import { useQuickLogIntent } from '../../lib/quickLogIntent';
 import { useRecordEditIntent } from '../../lib/recordEditIntent';
 import {
@@ -22,7 +23,7 @@ import {
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { BreastfeedingTrendCharts } from '../charts/BreastfeedingTrendCharts';
 import { NursingInsights } from '../charts/NursingInsights';
-import { averageDailyEbmIntake, intervalHoursAfter, weaningStatus } from '../../utils/nursingInsights';
+import { sessionDay, averageDailyEbmIntake, intervalHoursAfter, weaningStatus } from '../../utils/nursingInsights';
 import { StashTrend } from './nursing/StashTrend';
 import { TabHeader, TAB_TOOL_BUTTON } from '../common/TabHeader';
 import { AskGeminiModal } from '../modals/AskGeminiModal';
@@ -775,6 +776,7 @@ export const BreastfeedingView: React.FC = () => {
   // Redesigned layout: quick-log sheet, today strip, compact stash, day log
   // =========================================================================
   const todayStr = getCurrentDateStr();
+  const countingDay = careToday();
 
   const ageLine = activeProfile?.type === 'baby' ? formatProfileAge(activeProfile) : null;
 
@@ -796,7 +798,7 @@ export const BreastfeedingView: React.FC = () => {
     let leftMin = 0;
     let rightMin = 0;
     for (const s of activeBreastfeedingSessions) {
-      if (s.date !== todayStr) continue;
+      if (sessionDay(s) !== countingDay) continue;
       if (s.sessionType === 'expression') {
         exprCount += 1;
         pumpedMl = roundMl(pumpedMl + (s.volumeMl ?? 0));
@@ -816,7 +818,7 @@ export const BreastfeedingView: React.FC = () => {
       avgMl: exprCount > 0 ? Math.round(pumpedMl / exprCount) : null,
       leftPct: lrTotal > 0 ? Math.round((leftMin / lrTotal) * 100) : null,
     };
-  }, [activeBreastfeedingSessions, todayStr]);
+  }, [activeBreastfeedingSessions, countingDay]);
 
   const openLogSheet = (type: BreastfeedingSessionType) => {
     resetSessionForm(true);

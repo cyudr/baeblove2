@@ -1,11 +1,11 @@
 import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord } from '../../../../types';
 import { APP_CONFIG } from '../../../../appConfig';
-import { getActiveDayTimes, weekdayPosition } from '../../../../lib/dayTimes';
+import { careDayOf, getActiveDayTimes, weekdayPosition } from '../../../../lib/dayTimes';
 import { DATA_KINDS } from '../../../../lib/dataKinds';
 import { activitySpan } from '../../../../utils/activitySummary';
-import { clusterFeedSessions, getRoutineRecordDate } from '../../../../utils/careInterpreter';
+import { clusterFeedSessions, getRoutineCareDay } from '../../../../utils/careInterpreter';
 import type { DayInputs, SleepSpanRow } from './dayRhythmData';
-import { type LaneKind, isFeed, shiftYmd, ymd } from './rhythmShared';
+import { type LaneKind, isFeed, recordDay, shiftYmd } from './rhythmShared';
 
 /** Layout of the Rhythms Align chart (AlignRhythm.tsx), with no screen parts. */
 
@@ -63,14 +63,14 @@ export function indexByDay(
   /** Every day a span touches. */
   const spanDays = (span: { start: number; end: number } | null) => {
     if (!span) return [];
-    const last = ymd(new Date(span.end));
+    const last = careDayOf(span.end);
     const out: string[] = [];
-    for (let d = ymd(new Date(span.start)); d <= last && out.length < 8; d = shiftYmd(d, 1)) out.push(d);
+    for (let d = careDayOf(span.start); d <= last && out.length < 8; d = shiftYmd(d, 1)) out.push(d);
     return out;
   };
-  const byRoutine = group(routine, (r) => one(getRoutineRecordDate(r)));
-  const byMeal = group(meals, (m) => one(m.date));
-  const byMedicine = group(medicine, (h) => one(h.date));
+  const byRoutine = group(routine, (r) => one(getRoutineCareDay(r)));
+  const byMeal = group(meals, (m) => one(recordDay(m)));
+  const byMedicine = group(medicine, (h) => one(recordDay(h)));
   const bySleep = group(sleepSpans, spanDays);
   const byActivity = group(activities, (a) => spanDays(activitySpan(a)));
   return (date) => ({
@@ -84,7 +84,7 @@ export function indexByDay(
 
 /**
  * Which one of its day each mark is (1 = first), by item key. Every kind is counted by itself from
- * midnight, in order of time. Milk logs within the merge gap are one feed, as everywhere in the
+ * the daily breakpoint, in order of time. Milk logs within the merge gap are one feed, as everywhere in the
  * app, so a top-up keeps its feed's number.
  */
 export function sequenceNumbers(items: Array<{ key: string; lane: string; x1: number }>, dayRoutine: RoutineRecord[]): Map<string, number> {

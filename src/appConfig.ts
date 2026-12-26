@@ -383,7 +383,7 @@ export const APP_CONFIG = {
    * gaps, quiet hours and the automatic theme all read them through src/lib/dayTimes.ts.
    */
   dayTimes: {
-    defaults: { dayStart: '07:00', nightStart: '21:00', weekStart: 1, quietHoursFollowNight: false } as DayTimes,
+    defaults: { dayStart: '07:00', nightStart: '21:00', dayBreak: '00:00', weekStart: 1, quietHoursFollowNight: false } as DayTimes,
     /** Choices for the first day of the week, 0 = Sunday. */
     weekdays: [
       { id: 1, short: 'Mon', label: 'Monday' },
@@ -560,7 +560,7 @@ export const APP_CONFIG = {
      */
     /**
      * Next feed amount (mL), all per feed: a weighted blend of the usual amount (usualWeight),
-     * what is left of today's target ÷ feeds that still fit before midnight (todayWeight), and
+     * what is left of today's target ÷ feeds that still fit before the day ends (todayWeight), and
      * the per-feed target plus the moving 24 hour shortfall ÷ feeds a day (rollingWeight). Then
      * yesterdayCarry × (target − yesterday's total) ÷ feeds a day is added, and lastFeedWeight ×
      * (usual − last feed). Kept inside the per-feed range and rounded to 5 mL.
@@ -769,8 +769,8 @@ export const APP_CONFIG = {
       fitMilk: {
         /** Never closer together than this share of the suggested gap. */
         minGapRatio: 0.75,
-        /** The last added feed is at least this long before midnight. */
-        lastFeedBeforeMidnightMin: 30,
+        /** The last added feed is at least this long before the day ends (the next daily breakpoint). */
+        lastFeedBeforeDayEndMin: 30,
       },
     },
 
