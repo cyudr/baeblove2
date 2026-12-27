@@ -10,6 +10,7 @@ import {
   GROWTH_SMOOTHING_OPTIONS,
   getGrowthSmoothingFullLabel,
 } from '../../../utils/growthSmoothing';
+import { trendOptions } from '../../../utils/weightTrend';
 import {
   GrowthSmoothingMethod,
 } from '../../../types';
@@ -80,6 +81,10 @@ export interface FormulaBabySectionProps {
   unitSystem: import("../../../types").UnitSystem;
   updateFormulaSettings: (updates: Partial<import("../../../types").FormulaSettings>) => void;
   velocityDaysInput: string;
+  /** Days of fitted trend the weight projection follows; 0 = off. */
+  trendDaysInput: number;
+  setTrendDaysInput: (days: number) => void;
+  savedTrendDays: number;
 }
 
 /** Baby and toddler formulas section of the formula pop-up, moved out of FormulaSourceModal.tsx with its code unchanged. */
@@ -124,6 +129,9 @@ export const FormulaBabySection: React.FC<FormulaBabySectionProps> = ({
   unitSystem,
   updateFormulaSettings,
   velocityDaysInput,
+  trendDaysInput,
+  setTrendDaysInput,
+  savedTrendDays,
 }) => {
   return (
     <>
@@ -287,10 +295,25 @@ export const FormulaBabySection: React.FC<FormulaBabySectionProps> = ({
                             : `(1 / n) · Σ zᵢ  within [t₁ − ${activeGrowthFormulaConfig.growthDays}d, t₁]`}
                     </div>
                     <div>r(t₁, t₂) = [ (t₁ + 1) / (t₂ + 1) ]^0.42  (age t in months)</div>
-                    <div>ẑ(t₂ | t₁) = μ_channel + r(t₁, t₂) · (z_smooth(t₁) − μ_channel)</div>
+                    <div>
+                      ẑ(t₂ | t₁) = μ_channel + r(t₁, t₂) · (z_smooth(t₁) − μ_channel)
+                      {savedTrendDays > 0 ? ' + trend(d)' : ''}
+                    </div>
+                    {savedTrendDays > 0 && (
+                      <div>
+                        trend(d) = b · {savedTrendDays} · (1 − e^(−d / {savedTrendDays})), d = days ahead, b = slope of
+                        z_smooth per day over [t₁ − {savedTrendDays}d, t₁]
+                      </div>
+                    )}
                     <div>SE_z(t₂ | t₁) = √(1 − r(t₁, t₂)²)</div>
                     <div>Ŵ(t) = M(t) · [ 1 + L(t) · S(t) · ẑ(t) ]^(1 / L(t))</div>
                   </div>
+                  {savedTrendDays > 0 && (
+                    <p>
+                      The recent trend is included: if the fitted weight has been climbing or slipping through the
+                      percentiles, the projection carries on that way and slowly levels off. Few weigh-ins count for less.
+                    </p>
+                  )}
                   <p className="text-stone-600 dark:text-stone-400">
                     The shaded ±1 SE band maps ẑ(t) ± SE_z(t) back into kg/lb through the WHO LMS inverse function, launching directly from the smoothed weight anchor at the latest measurement date.
                   </p>
@@ -311,7 +334,7 @@ export const FormulaBabySection: React.FC<FormulaBabySectionProps> = ({
                         Synced to Supabase <code className="font-mono">appConfig</code> (
                         <code className="font-mono">growthSmooth</code>,{' '}
                         <code className="font-mono">growthDays</code>,{' '}
-                        <code className="font-mono">velocityDays</code>). Anchors both Cole projection and daily milk targets.
+                        <code className="font-mono">velocityDays</code>). Anchors both Cole projection and daily milk targets. The projection trend is synced too, for all devices.
                       </p>
                     </div>
                     <button
@@ -325,7 +348,7 @@ export const FormulaBabySection: React.FC<FormulaBabySectionProps> = ({
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label
                         htmlFor="growth-smooth-method"
@@ -384,6 +407,27 @@ export const FormulaBabySection: React.FC<FormulaBabySectionProps> = ({
                         className="w-full px-2.5 py-1.5 text-xs bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                       />
                     </div>
+
+                    <div>
+                      <label
+                        htmlFor="projection-trend-days"
+                        className="block text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-300 mb-1"
+                      >
+                        Weight Projection Follows
+                      </label>
+                      <select
+                        id="projection-trend-days"
+                        value={trendDaysInput}
+                        onChange={(e) => setTrendDaysInput(Number(e.target.value))}
+                        className="w-full px-2.5 py-1.5 text-xs bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                      >
+                        {trendOptions(trendDaysInput).map((o) => (
+                          <option key={o.days} value={o.days}>
+                            {o.text}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -399,7 +443,7 @@ export const FormulaBabySection: React.FC<FormulaBabySectionProps> = ({
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:text-stone-950 rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
                     >
                       <Check className="w-3.5 h-3.5" />
-                      <span>{isSavingGrowthFormula ? 'Saving...' : 'Save to appConfig'}</span>
+                      <span>{isSavingGrowthFormula ? 'Saving...' : 'Save'}</span>
                     </button>
                   </div>
 

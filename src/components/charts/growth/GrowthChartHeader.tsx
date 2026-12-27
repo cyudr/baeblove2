@@ -8,6 +8,7 @@ import {
   AgeAxisScaleMode,
   AgeAxisUnit,
 } from '../../../utils/ageCalculator';
+import { sanitizeTrendDays, trendOptions, trendWindowLabel } from '../../../utils/weightTrend';
 import { TrendingUp, Sliders, BookOpen, Calendar, Settings2, Stethoscope } from 'lucide-react';
 import {
   type GrowthZoomMode,
@@ -97,6 +98,7 @@ export const GrowthChartHeader: React.FC<GrowthChartHeaderProps> = ({
   weightProjection,
   zoomMode,
 }) => {
+  const trendDays = sanitizeTrendDays(formulaSettings.projectionTrendDays);
   return (
     <>
       <div className="flex flex-col gap-3">
@@ -109,7 +111,7 @@ export const GrowthChartHeader: React.FC<GrowthChartHeaderProps> = ({
               {standard.short} {profile.gender === 'boy' ? 'boys' : 'girls'} · {rangeSummaryLabel}
               {isCustomZoomed ? ' · Zoomed' : ''}
               {metric === 'weight' && weightProjection
-                ? ' · fitted from daily logs (visits excluded)'
+                ? ` · fitted from daily logs (visits excluded)${weightProjection.trendDays > 0 ? ` · projection follows the ${trendWindowLabel(weightProjection.trendDays).toLowerCase()}` : ''}`
                 : ''}
             </p>
           </div>
@@ -214,6 +216,24 @@ export const GrowthChartHeader: React.FC<GrowthChartHeaderProps> = ({
                 </button>
               )}
             </div>
+            {metric === 'weight' && (
+              <label className="flex flex-wrap items-center gap-2">
+                <span className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">
+                  Projection follows
+                </span>
+                <select
+                  value={trendDays}
+                  onChange={(e) => updateFormulaSettings({ projectionTrendDays: Number(e.target.value) })}
+                  className="px-2.5 py-1.5 text-xs bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                >
+                  {trendOptions(trendDays).map((o) => (
+                    <option key={o.days} value={o.days}>
+                      {o.text}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
 <div role="group" aria-label="Chart layers" className="flex flex-wrap items-center gap-1.5">
               <span className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">Show</span>
               <button

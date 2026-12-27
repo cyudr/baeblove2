@@ -88,6 +88,8 @@ export interface WeightProjectionResult {
   smoothingFullLabel: string;
   windowDays: number;
   windowCount: number;
+  /** Days of fitted trend carried into the projection; 0 = off or too few weigh-ins. */
+  trendDays: number;
   anchorWeightKg: number;
   movingAveragePoints: MovingAveragePoint[];
   evaluateMovingAverageAtDay: (day: number) => MovingAveragePoint | null;

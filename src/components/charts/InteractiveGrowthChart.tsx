@@ -38,6 +38,7 @@ import {
   weightFromWHOLMS,
   zScoreFromWHOLMS,
 } from '../../utils/growthSmoothing';
+import { computeWeightTrend, sanitizeTrendDays, trendZShift } from '../../utils/weightTrend';
 import { Info } from 'lucide-react';
 import {
   GESTURE_HINT_KEY,
@@ -337,6 +338,8 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     return unitSystem === 'imperial' ? 'in' : 'cm';
   }, [metric, unitSystem]);
 
+  const trendDays = sanitizeTrendDays(formulaSettings.projectionTrendDays);
+
   // Compute literature-based weight projection line & ±1 SE standard error zone
   // using the Cole (1995) Conditional WHO 2006 LMS Growth Model (Arch Dis Child 73:8-16).
   const weightProjection = useMemo<WeightProjectionResult | null>(() => {
@@ -449,6 +452,9 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       channelZ = shrinkage * meanRecentZ;
     }
 
+    // Recent trend of the fitted line (owner's setting, 1 month by default)
+    const trend = computeWeightTrend(movingAveragePoints, startDay, trendDays);
+
     const evaluateAtDay = (day: number): WeightProjectionPoint | null => {
       if (day < startDay - 1e-6 || day > endDay + 1e-6) return null;
       const clampedDay = Math.max(startDay, day);
@@ -458,7 +464,8 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       // z_hat(t2 | t1) = channelZ + r(t1, t2) * (z1 - channelZ), where z1 is the smoothed weight Z-score
       // SE_z(t2 | t1)  = sqrt(1 - r(t1, t2)^2)
       const r = coleWeightCorrelation(startMonth, targetMonth);
-      const zHat = channelZ + r * (z1 - channelZ);
+      // plus the recent trend, fading with distance.
+      const zHat = channelZ + r * (z1 - channelZ) + trendZShift(trend, clampedDay - startDay, trendDays);
       const seZ = clampedDay <= startDay + 1e-6 ? 0 : Math.sqrt(Math.max(0, 1 - r * r));
 
       const whoPt = interpolateWHOPoint(rawCurve, targetMonth);
@@ -524,6 +531,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       smoothingFullLabel,
       windowDays,
       windowCount,
+      trendDays: trend ? trendDays : 0,
       anchorWeightKg: startWeight,
       movingAveragePoints,
       evaluateMovingAverageAtDay,
@@ -537,6 +545,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     xMaxDays,
     activeGrowthFormulaConfig.growthSmooth,
     activeGrowthFormulaConfig.growthDays,
+    trendDays,
   ]);
 
   // Compute exact, round Y-axis scale in display units so gridlines & tick labels match 100%
