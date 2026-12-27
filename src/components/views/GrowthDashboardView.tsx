@@ -41,6 +41,8 @@ import {
   getAgeDaysOnDate,
   computeLastDiaperSummary,
   computeNextFeedRecommendation,
+  nextFeedTimeText,
+  nightRangeStatus,
   doesRecordMatchProfile,
   getGrowthRecordDate,
   interpretRoutineTable,
@@ -682,6 +684,8 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                       ? 'No recent feed'
                       : nextFeedRec.isDue
                       ? 'Due now'
+                      : nightRangeStatus(nextFeedRec)
+                      ? `Any time until ${nextFeedRec.nightRange?.toTime}`
                       : nextFeedDeltaMin !== null && nextFeedDeltaMin > 0
                         ? `In ${formatCountdownMin(nextFeedDeltaMin)}`
                         : nextFeedRec.isTomorrow
@@ -698,7 +702,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                   openPointerModal(
                     'Next Feed & Feeding Rhythm',
                     nextFeedRec
-                      ? `Recommended next feed at ${nextFeedRec.recommendedTime} (${statusLabel})${
+                      ? `Recommended next feed at ${nextFeedTimeText(nextFeedRec)} (${statusLabel})${
                           nextFeedRec.recommendedMl !== null ? ` with an estimated ${nextFeedRec.recommendedMl} ml` : ''
                         }, based on the last feed at ${nextFeedRec.lastFeedTime} (${nextFeedRec.lastFeedMl} ml) and your baby's feeding cadence.`
                       : 'Log a feed in the Routine tab to compute your baby’s next recommended feed window and cadence.',
@@ -714,7 +718,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                     [
                       {
                         label: 'Recommended Time',
-                        value: nextFeedRec ? nextFeedRec.recommendedTime : '—',
+                        value: nextFeedRec ? nextFeedTimeText(nextFeedRec) : '—',
                         sub: statusLabel,
                       },
                       {

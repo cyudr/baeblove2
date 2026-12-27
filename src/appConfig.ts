@@ -725,6 +725,22 @@ export const APP_CONFIG = {
       rhythmWeightHighSamples: 0.35,
       /** Blend weight for observed rhythm vs configured `feedsPerDay` cadence (1–2 samples). */
       rhythmWeightLowSamples: 0.25,
+      /**
+       * At night the gap to the next feed varies by hours, so the Next feed card shows a range
+       * (owner, Dec 27 2026): the suggested time up to the longer of the gaps after feeds that
+       * started at about this time (windowHours either way) in the last nights. "Due" waits for its end.
+       */
+      nightRange: {
+        lookbackDays: 10,
+        windowHours: 1.5,
+        minSamples: 4,
+        /** The range ends at this quantile of those gaps. */
+        toQuantile: 0.85,
+        /** Ends are rounded to this many minutes. */
+        roundMin: 15,
+        /** A narrower range than this is shown as one time. */
+        minWidthMin: 45,
+      },
       /** Floor for safe adjusted feeding interval (minutes). */
       minSafeIntervalMin: 90,
       /** Lower clamp (minutes) for combined daily-gap + last-feed timing adjustment. */

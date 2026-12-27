@@ -849,7 +849,9 @@ export function applyPlanToNextFeed(
     recommendedDate: ymd,
     isToday: ymd === todayYmd,
     isTomorrow: ymd > todayYmd,
-    isDue: first.atMs <= nowMs,
+    // A plan at another time, or set by hand, is one exact time.
+    nightRange: sameTime && !first.edited ? rec.nightRange : null,
+    isDue: sameTime && !first.edited ? rec.isDue : first.atMs <= nowMs,
     recommendedMl: Math.round(first.volumeMl * 10) / 10,
     // Gap from the last feed to the planned feed, shown like the suggestion's (owner, Dec 19 2026).
     gapFromLastLabel: (() => {

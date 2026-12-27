@@ -8,6 +8,7 @@ import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
 import {
   computeLastDiaperSummary,
   computeNextFeedRecommendation,
+  nightRangeStatus,
   DEFAULT_DIAPER_LOAD,
   DEFAULT_MILK_FORMULA,
   detectDefaultFeedingMethod,
@@ -809,6 +810,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const nextFeedCountdown = (() => {
     if (!nextFeedRecommendation || nextFeedStale || feedingNow) return null;
     if (nextFeedRecommendation.isDue) return 'due now';
+    const inRange = nightRangeStatus(nextFeedRecommendation, nowTick);
+    if (inRange) return inRange;
     const target = parseLocalDateTime(
       nextFeedRecommendation.recommendedDate,
       nextFeedRecommendation.recommendedTime

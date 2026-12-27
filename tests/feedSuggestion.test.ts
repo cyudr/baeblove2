@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RoutineRecord } from '../src/types';
 import { buildFeedSizeNote, parseFeedSizeNote, sanitizeFeedSizeLimits } from '../src/utils/feedSizeLimits';
-import { blendFeedAmount, computeNextFeedRecommendation, computeOutputSignal, interpretRoutineTable } from '../src/utils/careInterpreter';
+import { blendFeedAmount, computeNextFeedRecommendation, computeOutputSignal, interpretRoutineTable, nightRangeStatus } from '../src/utils/careInterpreter';
 
 let nextId = 1;
 const feed = (date: string, time: string, ml: number, durationMin = 0): RoutineRecord => ({
@@ -116,6 +116,33 @@ describe('next feed suggestion (src/utils/careInterpreter.ts)', () => {
     const recs = [...steadyHistory(), feed(day, '22:30', 120)];
     const r = computeNextFeedRecommendation(recs, 120, 8, at('22:40'), { dailyTargetMl: 960, todayTotalMl: 120 })!;
     expect(r.intervalMin).toBeGreaterThanOrEqual(r.baselineIntervalMin);
+  });
+});
+
+describe('night range (nextFeedPrediction.nightRange)', () => {
+  // Full feeds at 23:30, then a first morning feed that comes 4.5 to 7 hours later.
+  const nights = (mornings: string[]) =>
+    mornings.flatMap((m, i) => {
+      const d = `2026-03-${String(4 + i).padStart(2, '0')}`;
+      return [feed(d, m, 160), ...['10:00', '13:00', '16:00', '20:00', '23:30'].map((t) => feed(d, t, 160))];
+    });
+  const varied = nights(['06:30', '04:00', '06:15', '04:15', '06:30', '05:00']);
+  const run = (recs: RoutineRecord[], now: Date) => computeNextFeedRecommendation(recs, 160, 7, now, { dailyTargetMl: 960, ageDays: 55 })!;
+
+  it('gives a range after a late feed when night gaps vary, and is due only after it ends', () => {
+    const r = run(varied, new Date('2026-03-09T23:59:00'));
+    expect(r.nightRange).not.toBeNull();
+    expect(r.nightRange!.toMs).toBeGreaterThan(r.recommendedTimestampMs);
+    expect(['06:00', '06:15', '06:30']).toContain(r.nightRange!.toTime);
+    const inside = run(varied, new Date(r.recommendedTimestampMs + 20 * 60_000));
+    expect(inside.isDue).toBe(false);
+    expect(nightRangeStatus(inside, r.recommendedTimestampMs + 20 * 60_000)).toBe(`any time until ${r.nightRange!.toTime}`);
+    expect(run(varied, new Date(r.nightRange!.toMs + 60_000)).isDue).toBe(true);
+  });
+
+  it('keeps one time by day, and at night with few nights logged', () => {
+    expect(run([...varied, feed('2026-03-10', '05:30', 160), feed('2026-03-10', '10:00', 160)], new Date('2026-03-10T10:30:00')).nightRange).toBeNull();
+    expect(run(nights(['06:30', '04:00']), new Date('2026-03-05T23:59:00')).nightRange).toBeNull();
   });
 });
 
