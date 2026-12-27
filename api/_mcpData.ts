@@ -7,7 +7,7 @@ import type { DayTimes, RoutineRecord, SleepRecord } from '../src/types/index.ts
 import { computeExactAgeFromBirth, formatAgeWords } from '../src/utils/ageCalculator.ts';
 import { buildDailyRoutineBucketMap, withNursingLatchFeeds } from '../src/utils/care/routineBuckets.ts';
 import { formatStoolWord } from '../src/utils/care/routineValues.ts';
-import { getSleepSpans } from '../src/utils/sleepSummary.ts';
+import { getSleepSpans, joinSleeps } from '../src/utils/sleepSummary.ts';
 import { getPushConfig } from './_push.ts';
 
 /**
@@ -496,6 +496,7 @@ export async function getDailyTotals(q: { child?: string; from?: string; to?: st
     }));
     const buckets = buildDailyRoutineBucketMap(withNursingLatchFeeds(routine.map(toRoutineRecord), sessions));
     const spans = getSleepSpans(sleep as unknown as SleepRecord[]);
+    const joined = joinSleeps(spans);
     const dayOfRow = (r: { date?: unknown; time?: unknown }): string => {
       const day = dayOf(r.date);
       const time = text(r.time).slice(0, 5);
@@ -509,7 +510,7 @@ export async function getDailyTotals(q: { child?: string; from?: string; to?: st
       const end = Math.min(careDayStartMs(day, 1), now);
       let sleepMs = 0;
       for (const { span } of spans) sleepMs += Math.max(0, Math.min(span.end, end) - Math.max(span.start, start));
-      const naps = spans.filter((s) => s.record.sleep_type === 'nap' && careDayOf(s.span.start) === day).length;
+      const naps = joined.filter((s) => s.nap && careDayOf(s.start) === day).length;
       const pumped = sessions.filter((s) => s.sessionType === 'expression' && dayOfRow(s) === day);
       const acts = activities.filter((r) => dayOfRow(r) === day);
       const count = (rows: Row[]) => rows.filter((r) => dayOfRow(r) === day).length || null;

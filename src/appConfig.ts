@@ -427,6 +427,11 @@ export const APP_CONFIG = {
      * yesterday (a sleep that crossed midnight), allowed only up to this many hours back.
      */
     maxRunningEditHours: 16,
+    /**
+     * A sleep that starts within this many minutes of the last one ending is the same sleep, moved
+     * to another place (bouncer, then arms, then bed): nap counts take them as one.
+     */
+    joinGapMin: 2,
     types: [
       { id: 'nap', label: 'Nap' },
       { id: 'night', label: 'Night' },

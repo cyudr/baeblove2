@@ -4,6 +4,7 @@ import { careDayOf, getActiveDayTimes, weekdayPosition } from '../../../../lib/d
 import { DATA_KINDS } from '../../../../lib/dataKinds';
 import { activitySpan } from '../../../../utils/activitySummary';
 import { clusterFeedSessions, getRoutineCareDay } from '../../../../utils/careInterpreter';
+import { groupContinuing } from '../../../../utils/sleepSummary';
 import type { DayInputs, SleepSpanRow } from './dayRhythmData';
 import { type LaneKind, isFeed, recordDay, shiftYmd } from './rhythmShared';
 
@@ -85,9 +86,15 @@ export function indexByDay(
 /**
  * Which one of its day each mark is (1 = first), by item key. Every kind is counted by itself from
  * the daily breakpoint, in order of time. Milk logs within the merge gap are one feed, as everywhere in the
- * app, so a top-up keeps its feed's number.
+ * app, so a top-up keeps its feed's number; a sleep moved to another place keeps its number too.
  */
-export function sequenceNumbers(items: Array<{ key: string; lane: string; x1: number }>, dayRoutine: RoutineRecord[]): Map<string, number> {
+export function sequenceNumbers(
+  items: Array<{ key: string; lane: string; x1: number }>,
+  dayRoutine: RoutineRecord[],
+  daySleeps: Array<{ id: string; start: number; end: number }> = []
+): Map<string, number> {
+  const sleepOf = new Map<string, number>();
+  groupContinuing(daySleeps, (s) => s).forEach((g, i) => g.parts.forEach((s) => sleepOf.set(s.id, i + 1)));
   const feedOf = new Map<string, number>();
   const sessions = clusterFeedSessions(dayRoutine.filter(isFeed));
   [...sessions]
@@ -96,8 +103,9 @@ export function sequenceNumbers(items: Array<{ key: string; lane: string; x1: nu
   const seen = new Map<string, number>();
   const out = new Map<string, number>();
   for (const item of [...items].sort((a, b) => a.x1 - b.x1)) {
-    const feed = item.lane === 'milk' ? feedOf.get(item.key.slice(item.key.indexOf(':') + 1)) : undefined;
-    const n = feed ?? (seen.get(item.lane) ?? 0) + 1;
+    const id = item.key.slice(item.key.indexOf(':') + 1);
+    const known = item.lane === 'milk' ? feedOf.get(id) : item.lane === 'sleep' ? sleepOf.get(id) : undefined;
+    const n = known ?? (seen.get(item.lane) ?? 0) + 1;
     seen.set(item.lane, n);
     out.set(item.key, n);
   }

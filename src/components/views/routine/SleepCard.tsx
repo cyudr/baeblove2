@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Play, Square, Plus, X, Trash2, Pencil, ArrowLeftRight } from 'lucide-react';
+import { MapPin, Play, Square, Plus, X, Trash2, Pencil, ArrowLeftRight } from 'lucide-react';
 import { confirmDelete } from '../../../lib/deleteConfirm';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
@@ -11,7 +11,7 @@ import { closeTimerDraft, type DraftEnd, type TimerDraft } from '../../../lib/ti
 import { requestQuickLog, useQuickLogIntent } from '../../../lib/quickLogIntent';
 import { RoutineLogToggle, ROUTINE_LOG_OPENS } from './RoutineLogToggle';
 import { ActivityLogToggle, pastLogCarry, type ActivityLogKind, type PastLogCarry, type PastLogRequest } from './ActivityLogToggle';
-import { formatSleepMinutes, getSleepSpans, parseLocal, summariseSleep } from '../../../utils/sleepSummary';
+import { formatSleepMinutes, getSleepSpans, joinSleeps, parseLocal, summariseSleep } from '../../../utils/sleepSummary';
 import {
   emptyLinkedDiaper,
   LinkedDiaperFields,
@@ -128,6 +128,10 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
   const [isSaving, setIsSaving] = useState(false);
   const [editingStart, setEditingStart] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  /** "Moved" tapped: asks where to. */
+  const [moving, setMoving] = useState(false);
+  const [moveError, setMoveError] = useState<string | null>(null);
+  const [isMoving, setIsMoving] = useState(false);
   /** Place picked on the panel before the timer starts; the timer then carries it. */
   const [nextPlace, setNextPlace] = useState<string>(APP_CONFIG.sleep.defaultPlace);
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -159,10 +163,18 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
   useEffect(() => {
     if (!running) setEditingStart(false);
     setStartError(null);
+    setMoving(false);
+    setMoveError(null);
   }, [running]);
 
   const spans = useMemo(() => getSleepSpans(sleep.activeRecords), [sleep.activeRecords]);
   const { today, awakeMs } = useMemo(() => summariseSleep(spans, running, now), [spans, running, now]);
+  /** The sleep this one carries on from, when baby was moved ("Moved"). */
+  const movedFrom = useMemo(() => {
+    if (!running) return null;
+    const last = joinSleeps(spans).at(-1);
+    return last && Math.abs(running.startMs - last.end) <= APP_CONFIG.sleep.joinGapMin * MINUTE ? last : null;
+  }, [spans, running]);
   const recent = spans.slice(0, APP_CONFIG.sleep.recentCount);
 
   const startTimer = () => {
@@ -231,6 +243,51 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
     } else {
       setNextPlace(place);
     }
+  };
+
+  /**
+   * "Moved": baby is still asleep in another place. Saves the part so far with its own place and
+   * carries on with a new timer from now; counts take the parts as one sleep (joinSleeps).
+   */
+  const moveTo = async (place: string) => {
+    if (!profileId || !running || isMoving || !place) return;
+    const from = running;
+    const nowMs = Date.now();
+    // Whole clock minutes, as saved in the record's times.
+    const minutes = Math.floor(nowMs / MINUTE) - Math.floor(from.startMs / MINUTE);
+    if (minutes < 1) {
+      // Nothing worth a record of its own yet: only the place changes.
+      changePanelPlace(place);
+      setMoving(false);
+      return;
+    }
+    setIsMoving(true);
+    setMoveError(null);
+    const start = new Date(from.startMs);
+    const end = new Date(nowMs);
+    const res = await sleep.add({
+      date: toDateStr(start),
+      time: toTimeStr(start),
+      end_date: toDateStr(end),
+      end_time: toTimeStr(end),
+      duration_min: minutes,
+      sleep_type: from.type,
+      place: from.place?.trim() || null,
+      name: recent[0]?.record.name || null,
+      remark: null,
+    });
+    setIsMoving(false);
+    if (!res.record) {
+      setMoveError(res.error ?? 'Could not save the sleep so far. The timer keeps running.');
+      return;
+    }
+    // Stopped meanwhile, here or on another phone: do not start it again.
+    if (readTimers()[profileId]?.startMs !== from.startMs) return;
+    writeTimer(profileId, null, { status: 'completed', recordTable: 'sleep', recordId: res.record.id });
+    const value: RunningSleep = { startMs: nowMs, type: from.type, place };
+    writeTimer(profileId, value);
+    setRunning(value);
+    setNow(Date.now());
   };
 
   /** New start date/time in the form; a new sleep re-picks its type unless changed by hand. */
@@ -537,6 +594,51 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
             <Play className="w-5 h-5" />
             Start sleep
           </button>
+        </div>
+      )}
+
+      {running && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setMoving((v) => !v);
+              setMoveError(null);
+            }}
+            aria-expanded={moving}
+            className="min-h-9 px-3 rounded-full text-xs font-bold border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-200 inline-flex items-center gap-1 cursor-pointer"
+          >
+            <MapPin className="w-3.5 h-3.5" />
+            Moved
+          </button>
+          {movedFrom && (
+            <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+              Asleep since <span className="font-mono tabular-nums">{toTimeStr(new Date(movedFrom.start))}</span>, counted
+              as one sleep
+            </span>
+          )}
+        </div>
+      )}
+
+      {running && moving && (
+        <div
+          role="group"
+          aria-label="Moved to"
+          className="px-3 py-2.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/60 space-y-1.5"
+        >
+          <div className="text-xs font-semibold text-stone-700 dark:text-stone-200">Still asleep, moved to</div>
+          <div className="flex flex-wrap gap-1.5">
+            {APP_CONFIG.sleep.places
+              .filter((p) => p !== running.place)
+              .map((p) => (
+                <button key={p} type="button" disabled={isMoving} onClick={() => void moveTo(p)} className={`${chipClass(false)} disabled:opacity-50`}>
+                  {p}
+                </button>
+              ))}
+          </div>
+          <div className={`text-[0.6875rem] ${moveError ? 'text-rose-700 dark:text-rose-300' : 'text-stone-500 dark:text-stone-400'}`}>
+            {moveError ?? `Saves the time in ${running.place || 'this place'} and keeps timing.`}
+          </div>
         </div>
       )}
 
