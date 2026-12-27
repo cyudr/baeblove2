@@ -329,7 +329,7 @@ export const FeedFormulaExplainer: React.FC<{
           lines={[
             <>R = {pred.timeOfDayMedianWeight} m{sub('now')} + {r1(1 - pred.timeOfDayMedianWeight)} m{sub('all')}</>,
             <>k = clamp(1 + {pred.dayShapeStrength} × (m{sub('now')} ÷ m{sub('all')} − 1), 0.4, 2.5)</>,
-            <>g = {pred.rhythmWeightHighSamples} R + {r1(1 - pred.rhythmWeightHighSamples)} × (1440 ÷ N) × k</>,
+            <>g = {pred.rhythmWeightHighSamples} R + {Math.round((1 - pred.rhythmWeightHighSamples) * 100) / 100} × (1440 ÷ N) × k</>,
             <>Δ = clamp(Δ{sub('pace')} + Δ{sub('last')} + Δ{sub('diapers')} + Δ{sub('stool')}, {pred.minAdjustmentMin}, +{pred.maxAdjustmentMin})</>,
             <>t = {pred.treatFeed.nextFeedWeight} × min(1, treat mL ÷ U) × (treat time − last full feed)</>,
             <>Next feed = last full feed + g + Δ + t</>,
@@ -374,14 +374,15 @@ export const FeedFormulaExplainer: React.FC<{
         <p>
           The faded slices after today's logged feeds are the plan for the rest of the day. The first one is
           always the next feed above, at its time and amount, so the bar and the Next feed card match. Once
-          the day's first feed is logged, the rest follow it at the whole-day gap (d below: your baby's gap
-          over the whole day blended with plain 24 hours ÷ feeds a day, without the time-of-day shape, which
-          only belongs to the next feed), as many as fit before {dayEnd}. The day may end up with more or
-          fewer feeds than your feeds a day ({N}). When the milk left would make those feeds bigger than the
-          per-feed maximum, or no other feed fits after the next one while about a small feed is still
-          to go, one more feed at a time is added and the feeds are spread evenly up to{' '}
+          the day's first feed is logged, each feed after it waits the usual gap for its own time of day (d
+          below, worked out like the next feed's: your baby's gaps around that hour blended with 24 hours ÷
+          feeds a day in the same shape), as many as fit before {dayEnd}. So daytime feeds stay closer
+          together and the long night stretch stays long. The day may end up with more or
+          fewer feeds than your feeds a day ({N}). When those feeds at the per-feed maximum would still leave the day more than{' '}
+          {pct(f.milkPlanEdits.maxUnderTargetPct)} short of the target, or no other feed fits after the next one while about a small feed is still
+          to go, one more feed at a time is added and the feeds move closer together, up to{' '}
           {f.milkPlanEdits.fitMilk.lastFeedBeforeDayEndMin} minutes before {dayEnd}, never closer than{' '}
-          {pct(f.milkPlanEdits.fitMilk.minGapRatio)} of d (or of 24 hours ÷ feeds a day, when that is shorter). A single last feed may
+          {pct(f.milkPlanEdits.fitMilk.minGapRatio)} of the usual gaps (or of 24 hours ÷ feeds a day, when that is shorter). A single last feed may
           come closer to {dayEnd} than that, to keep this gap. Today's per-feed target on the card follows too:
           daily target ÷ (feeds logged + feeds planned).
         </p>
@@ -399,9 +400,7 @@ export const FeedFormulaExplainer: React.FC<{
           </li>
           <li>
             Before the day's first feed is logged, the day starts from your feeds a day ({N}), from the next
-            feed on, {pct(f.milkForecast.newDayCadenceWeight)} at 24 hours ÷ feeds a day apart and{' '}
-            {pct(1 - f.milkForecast.newDayCadenceWeight)} at your baby's own gap (closer if they would not fit
-            before {dayEnd}). That is a starting point, not a limit: more feeds are added while there are hours
+            feed on, at the same usual gaps (closer if they would not fit before {dayEnd}). That is a starting point, not a limit: more feeds are added while there are hours
             left before {dayEnd}, or while the feeds would be above the per-feed maximum, as long as none drops
             below the smallest planned feed. Once the first feed is logged, it adjusts as above.
           </li>
@@ -414,9 +413,16 @@ export const FeedFormulaExplainer: React.FC<{
         <Eq
           lines={[
             <>R = T − logged today − your planned feeds − A</>,
-            <>d = {pred.rhythmWeightHighSamples} m{sub('all')} + {r1(1 - pred.rhythmWeightHighSamples)} × (1440 ÷ N) + Δ{sub('pace')}</>,
-            <>k = feeds that fit before {dayEnd} at gap d after the first planned feed</>,
-            <>while R ÷ k &gt; Max: k + 1, if the even gap stays ≥ {f.milkPlanEdits.fitMilk.minGapRatio} × min(d, 1440 ÷ N)</>,
+            <>
+              d{sub('hour')} = {pred.rhythmWeightHighSamples} m{sub('hour')} + {Math.round((1 - pred.rhythmWeightHighSamples) * 100) / 100} × (1440 ÷ N) × (1 +{' '}
+              {pred.dayShapeStrength} × (m{sub('hour')} ÷ m{sub('all')} − 1)), m{sub('hour')} = gaps started within{' '}
+              {pred.timeOfDayWindowHours} hours
+            </>,
+            <>k = feeds that fit before {dayEnd}, each d{sub('hour')} after the one before</>,
+            <>
+              while R − k × Max &gt; {f.milkPlanEdits.maxUnderTargetPct} T: k + 1, if the gaps stay ≥{' '}
+              {f.milkPlanEdits.fitMilk.minGapRatio} × min(d, 1440 ÷ N)
+            </>,
             <>fewer if R ÷ k &lt; {f.milkPlanEdits.minShareRatio} U</>,
             <>Each other feed = min(R ÷ k, Max ÷ N)</>,
           ]}
@@ -428,11 +434,11 @@ export const FeedFormulaExplainer: React.FC<{
           Tomorrow uses the same amount calculation for a fresh day: the usual feed, the target shared over your
           feeds a day, the last 24 hours, and where today is heading. That amount × feeds a day is the total,
           never above {f.maxDailyMilkMl} mL. Tomorrow starts from your feeds a day ({N}). When there are hours left before {dayEnd}, or the total is
-          at least one small feed short of the target, more feeds are added, up to the target. Times lean{' '}
-          {pct(f.milkForecast.newDayCadenceWeight)} toward an even 24 hours ÷ feeds a day spacing, and the rest
-          follows when your baby usually fed on recent days. When the next feed falls after {dayEnd}, it is
-          tomorrow's first feed, and the rest follow it at that same blended gap. The first feed also waits at
-          least that gap after today's last planned feed.
+          at least one small feed short of the target, more feeds are added, up to the target. The first feed comes a usual
+          gap after today's last planned feed, with the longer night gap when that is what your baby does, or it
+          is the next feed itself when that falls after {dayEnd}. The rest follow at the usual gaps of step 5.
+          With no feed planned today, the times lean {pct(f.milkForecast.newDayCadenceWeight)} toward an even 24
+          hours ÷ feeds a day spacing, and the rest follows when your baby usually fed on recent days.
         </p>
         <Eq
           lines={[
@@ -449,12 +455,25 @@ export const FeedFormulaExplainer: React.FC<{
         </p>
         <ul className="list-disc pl-4 space-y-0.5">
           <li>
-            A change is kept by feed number (the 5th feed of the day, say), not by time. It replaces that feed
-            wherever you move it, and the planned feeds after it move by as much.
+            Every other planned time adjusts around the feeds you set, moved or added, also when yours is the
+            first or the last of the day. The feeds before it are spread up to it in the shape of the usual gaps,
+            squeezed to {pct(f.milkPlanEdits.aroundHand.minSqueeze)} of them at most, with one feed fewer when
+            that fits better. The feeds after it follow at the usual gaps, and so does tomorrow's first feed
+            after today's last one.
+          </li>
+          <li>
+            The next feed keeps its time when there is room. When it would be too close to the feed you set, it
+            comes forward, or gives way to yours.
+          </li>
+          <li>
+            A moved feed replaces the feed with its number (the 5th feed of the day, say) wherever you move it.
+            An added feed comes on top of the others.
           </li>
           <li>
             Once that feed is logged (logs within {feedMergeGapMin()} minutes count as one feed), what you
-            logged counts and the change is used up. The plan then carries on from your logged feeds.
+            logged counts and the change is used up. The plan then carries on from your logged feeds. An added
+            feed stays while it is at least {pct(f.milkPlanEdits.keepAfterGapRatio)} of the usual gap after the
+            last feed logged.
           </li>
           <li>Skipping a feed takes it out; the feeds after it keep their times.</li>
           <li>

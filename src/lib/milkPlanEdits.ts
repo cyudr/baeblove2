@@ -124,14 +124,12 @@ export function saveMilkPlanEdit(
   edit: MilkPlanEdit
 ) {
   const current = readAll()[profileId]?.[dateYmd] ?? [];
-  const rest = current.filter(
-    (e) => e.time !== edit.time && e.time !== replaceTime && (edit.seq === undefined || e.seq !== edit.seq)
-  );
+  const rest = current.filter((e) => e.time !== edit.time && e.time !== replaceTime);
   setDayEdits(profileId, dateYmd, [...rest, { ...edit, savedAt: edit.savedAt ?? Date.now() }]);
 }
 
 /**
- * Adds an extra planned feed, or changes one added before (`replaceSeq` = its feed number).
+ * Adds an extra planned feed, or changes one added before (`replaceTime` = its time).
  * `slots` are the day's planned feeds as shown, `nextNumber` the number of the day's next feed.
  */
 export function saveAddedFeed(
@@ -140,16 +138,16 @@ export function saveAddedFeed(
   feed: { time: string; ml: number },
   slots: NumberedSlot[],
   nextNumber: number,
-  replaceSeq: number | null = null
+  replaceTime: string | null = null
 ) {
   const current = readAll()[profileId]?.[dateYmd] ?? [];
   const edit = { ...feed, savedAt: Date.now() };
-  setDayEdits(profileId, dateYmd, withAddedFeed(current, edit, dateYmd, slots, nextNumber, replaceSeq));
+  setDayEdits(profileId, dateYmd, withAddedFeed(current, edit, dateYmd, slots, nextNumber, replaceTime));
 }
 
 /** Takes an added feed out again. */
-export function removeAddedFeed(profileId: string, dateYmd: string, seq: number) {
-  setDayEdits(profileId, dateYmd, withoutAddedFeed(readAll()[profileId]?.[dateYmd] ?? [], seq));
+export function removeAddedFeed(profileId: string, dateYmd: string, time: string) {
+  setDayEdits(profileId, dateYmd, withoutAddedFeed(readAll()[profileId]?.[dateYmd] ?? [], time));
 }
 
 /** Takes one change back, so the suggested feeds fill that time again. */

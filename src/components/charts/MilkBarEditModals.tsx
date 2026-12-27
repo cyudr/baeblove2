@@ -53,7 +53,7 @@ export const PlannedFeedModal: React.FC<{
   useEscape(onClose);
 
   const adding = pick.adding === true;
-  const added = pick.added === true && pick.feedNumber !== undefined;
+  const added = pick.added === true;
   const dayWords = pick.forecast ? `tomorrow, ${formatDateWords(pick.date)}` : 'today';
   const save = (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,14 +75,14 @@ export const PlannedFeedModal: React.FC<{
     if (adding || added) {
       const atMs = planTimeMs(pick.date, time);
       const slots = pick.slots ?? [];
-      const near = atMs !== null ? plannedFeedNear(atMs, slots, added ? pick.feedNumber : undefined) : null;
+      const near = atMs !== null ? plannedFeedNear(atMs, slots, added ? planTimeMs(pick.date, pick.time) : null) : null;
       if (near) {
         const d = new Date(near.atMs);
         const at = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
         setError(`Too close to the planned feed at ${at}: the two would count as one feed. Pick another time.`);
         return;
       }
-      saveAddedFeed(profileId, pick.date, { time, ml }, slots, pick.nextNumber ?? 1, added ? (pick.feedNumber as number) : null);
+      saveAddedFeed(profileId, pick.date, { time, ml }, slots, pick.nextNumber ?? 1, added ? pick.time : null);
       onClose();
       return;
     }
@@ -98,7 +98,7 @@ export const PlannedFeedModal: React.FC<{
     onClose();
   };
   const removeAdded = () => {
-    removeAddedFeed(profileId, pick.date, pick.feedNumber as number);
+    removeAddedFeed(profileId, pick.date, pick.time);
     onClose();
   };
   const undoDay = () => {
@@ -168,7 +168,7 @@ export const PlannedFeedModal: React.FC<{
           />
 
           <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-relaxed">
-            {adding || added ? 'The other planned feeds move around it and share' : 'The other planned feeds share'} what is left of the day's total. Changes also show on your other devices.
+            The other planned feeds move around it and share what is left of the day's total. Changes also show on your other devices.
           </p>
 
           {error && <p className="text-[0.6875rem] font-semibold text-rose-600 dark:text-rose-400">{error}</p>}

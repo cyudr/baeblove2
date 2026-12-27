@@ -28,6 +28,14 @@ export interface LatestLoggedFeed {
   elapsedLabel: string | null;
 }
 
+/** The usual gap (minutes) after a feed at this time, moving smoothly from one hour's gap to the next. */
+export function gapAtTimeMin(gapByHour: number[], atMs: number): number {
+  const at = new Date(atMs);
+  const h = at.getHours();
+  const share = at.getMinutes() / 60;
+  return gapByHour[h] * (1 - share) + gapByHour[(h + 1) % 24] * share;
+}
+
 export interface NextFeedRecommendation {
   recommendedTime: string;
   recommendedDate: string;
@@ -40,6 +48,8 @@ export interface NextFeedRecommendation {
   intervalMin: number;
   intervalLabel: string;
   subsequentIntervalMin: number;
+  /** Usual gap (minutes) after a feed that starts at each hour of the clock (0 to 23). */
+  gapByHour: number[];
   rhythmIntervalMin: number;
   rhythmIntervalLabel: string;
   cadenceIntervalMin: number;
@@ -609,6 +619,19 @@ export function computeNextFeedRecommendation(
   );
   const gapAdjustmentMin = adjustedIntervalMin - baselineIntervalMin;
 
+  // The usual gap after a feed at each hour, worked out like the next feed's: the feeds after the
+  // next one are projected with the gap of their own time of day (owner, Dec 27 2026).
+  const gapByHour = Array.from({ length: 24 }, (_, hour) => {
+    let min = overallRhythmMin !== null ? rhythmWeight * overallRhythmMin + (1 - rhythmWeight) * rawCadenceMin : rawCadenceMin;
+    const near = activePool.filter((iv) => circularHourDistance(iv.startHour, hour) <= predCfg.timeOfDayWindowHours);
+    if (overallRhythmMin !== null && overallRhythmMin > 0 && near.length >= predCfg.minTimeOfDaySamples) {
+      const own = weightedMedian(near);
+      const shape = Math.min(2.5, Math.max(0.4, 1 + (own / overallRhythmMin - 1) * predCfg.dayShapeStrength));
+      min = rhythmWeight * own + (1 - rhythmWeight) * rawCadenceMin * shape;
+    }
+    return Math.max(minSafeInterval, Math.min(maxGapMin, Math.round(min)));
+  });
+
   // A treat since the last full feed moves the next feed a little later, by its timing and size:
   // a full-size feed would restart the gap from its own time; a treat does so only in part
   // (treatFeed.nextFeedWeight × its share of the usual feed), owner Dec 21 2026.
@@ -656,7 +679,7 @@ export function computeNextFeedRecommendation(
   const nextDayKey = careDayOf(nextFeedMs);
   const endOfNextDayMs = careDayStartMs(nextDayKey, 1);
   let feedsLeftToday = 0;
-  for (let ts = nextFeedMs; ts < endOfNextDayMs && feedsLeftToday < 48; ts += subsequentIntervalMin * 60_000) {
+  for (let ts = nextFeedMs; ts < endOfNextDayMs && feedsLeftToday < 48; ts += gapAtTimeMin(gapByHour, ts) * 60_000) {
     feedsLeftToday += 1;
   }
   let nextAmountMl: number | null = recommendedFeedMl;
@@ -752,6 +775,7 @@ export function computeNextFeedRecommendation(
     intervalMin: adjustedIntervalMin,
     intervalLabel: formatDurationHm(adjustedIntervalMin),
     subsequentIntervalMin,
+    gapByHour,
     rhythmIntervalMin,
     rhythmIntervalLabel: formatDurationHm(rhythmIntervalMin),
     cadenceIntervalMin,

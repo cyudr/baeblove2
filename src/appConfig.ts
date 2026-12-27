@@ -816,13 +816,23 @@ export const APP_CONFIG = {
       storageKey: 'bae_milk_plan_edits_v1',
       /** Changes for days older than this many days before today are dropped. */
       keepDays: 2,
-      /** A suggested feed this close (minutes) to a changed one is replaced by it. */
+      /** A planned feed this close (minutes) after a feed logged since is that feed: the plan is used up. */
       replaceWithinMin: 90,
       /**
-       * Suggested feeds before a feed added by hand are spread evenly up to it, never closer than
-       * this share of the usual gap (owner, Dec 27 2026: all projected times adjust).
+       * An added feed whose number is already logged stays while it is at least this share of the
+       * usual gap after the last feed logged: it comes on top of the other feeds (Dec 27 2026).
        */
-      spreadMinGapRatio: 0.5,
+      keepAfterGapRatio: 0.75,
+      /**
+       * Suggested feeds before a feed set by hand are squeezed or stretched to end at it (owner,
+       * Dec 27 2026: all projected times adjust).
+       */
+      aroundHand: {
+        /** Never closer together than this share of the usual gaps. */
+        minSqueeze: 0.65,
+        /** Squeezing one more feed in must fit the usual gaps nearly this well compared with stretching. */
+        squeezeBias: 0.9,
+      },
       /** A projected feed is never planned below this share of the usual feed (no tiny leftovers). */
       minShareRatio: 0.5,
       /**
@@ -830,6 +840,11 @@ export const APP_CONFIG = {
        * that closes a gap (owner, Dec 22 2026: slightly over the target is fine).
        */
       maxOverTargetPct: 0.05,
+      /**
+       * The day may end this share of the target short before one more feed is squeezed in: in the
+       * real records the feeds stay a usual gap apart rather than closer (Dec 27 2026).
+       */
+      maxUnderTargetPct: 0.05,
       /**
        * Today's shared planned feeds are rounded to this step (mL); the last one takes what is
        * left, so sizes can differ slightly but add up (owner, Dec 21 2026).
@@ -866,9 +881,8 @@ export const APP_CONFIG = {
        */
       targetWeight: 0.4,
       /**
-       * A new day's planned feeds (tomorrow, and today before its first feed): weight of the
-       * 24 hours ÷ feeds a day gap against the baby's learned gap (owner, Dec 21 2026). Tomorrow's
-       * times also lean this much toward an even feeds-a-day spacing from the baby's usual times.
+       * Tomorrow's usual feed times, used when no feed is planned today to follow on from: how much
+       * they lean toward an even feeds-a-day spacing (owner, Dec 21 2026).
        */
       newDayCadenceWeight: 0.7,
     },
