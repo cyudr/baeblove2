@@ -16,6 +16,8 @@ import {
 } from '../../../types';
 import { Check, Calculator, Sliders, Sparkles, RotateCcw } from 'lucide-react';
 
+const TREND = APP_CONFIG.clinical.weightProjection.trend;
+
 export interface FormulaBabySectionProps {
   activeGrowthFormulaConfig: import("../../../types").GrowthFormulaConfig;
   activeMilkFormulaConfig: import("../../../appConfig").MilkFormulaConfig;
@@ -267,7 +269,7 @@ export const FormulaBabySection: React.FC<FormulaBabySectionProps> = ({
                 <div className="p-4 bg-indigo-50/50 dark:bg-indigo-950/25 rounded-2xl border border-indigo-200/70 dark:border-indigo-900/40 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h4 className="text-sm font-bold text-indigo-950 dark:text-indigo-200">
-                      Conditional Weight Projection &amp; ±1 SE Zone (Cole, 1995)
+                      Weight Projection &amp; Likely Range (Cole, 1995)
                     </h4>
                     <span className="text-[0.6875rem] font-medium text-indigo-800 dark:text-indigo-300">
                       Arch Dis Child 1995;73(1):8–16
@@ -287,7 +289,7 @@ export const FormulaBabySection: React.FC<FormulaBabySectionProps> = ({
                     <div>
                       z_smooth(t₁) ={' '}
                       {activeGrowthFormulaConfig.growthSmooth === 'loess'
-                        ? `LOESS(z, bandwidth = ${activeGrowthFormulaConfig.growthDays}d)`
+                        ? `robust LOESS(z, bandwidth = ${activeGrowthFormulaConfig.growthDays}d)`
                         : activeGrowthFormulaConfig.growthSmooth === 'ewma'
                           ? `EWMA(z, span = ${activeGrowthFormulaConfig.growthDays}d)`
                           : activeGrowthFormulaConfig.growthSmooth === 'none'
@@ -301,21 +303,21 @@ export const FormulaBabySection: React.FC<FormulaBabySectionProps> = ({
                     </div>
                     {savedTrendDays > 0 && (
                       <div>
-                        trend(d) = b · {savedTrendDays} · (1 − e^(−d / {savedTrendDays})), d = days ahead, b = slope of
-                        z_smooth per day over [t₁ − {savedTrendDays}d, t₁]
+                        trend(d) = b · {TREND.fadeDays} · (1 − e^(−d / {TREND.fadeDays})), d = days ahead, b = slope of z_smooth per day over
+                        [t₁ − {savedTrendDays}d, t₁], newer days counting for more
                       </div>
                     )}
-                    <div>SE_z(t₂ | t₁) = √(1 − r(t₁, t₂)²)</div>
+                    <div>range(t₂) = √( scatter² + k² · (1 − r(t₁, t₂)²) )</div>
                     <div>Ŵ(t) = M(t) · [ 1 + L(t) · S(t) · ẑ(t) ]^(1 / L(t))</div>
                   </div>
                   {savedTrendDays > 0 && (
                     <p>
                       The recent trend is included: if the fitted weight has been climbing or slipping through the
-                      percentiles, the projection carries on that way and slowly levels off. Few weigh-ins count for less.
+                      percentiles, the projection carries on that way and levels off within a few weeks. Few weigh-ins count for less.
                     </p>
                   )}
                   <p className="text-stone-600 dark:text-stone-400">
-                    The shaded ±1 SE band maps ẑ(t) ± SE_z(t) back into kg/lb through the WHO LMS inverse function, launching directly from the smoothed weight anchor at the latest measurement date.
+                    The shaded range is where about 2 in 3 weigh-ins are expected. Scatter is how far single weigh-ins usually fall from the fitted line, and k is how well this method would have predicted your baby&apos;s earlier weigh-ins (1 = as for babies in general). It narrows as you log more. Weigh-ins are placed by clock time, and checkup weights are left out because clinic scales differ.
                   </p>
                 </div>
 

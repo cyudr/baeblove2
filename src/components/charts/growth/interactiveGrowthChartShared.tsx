@@ -45,22 +45,6 @@ export const interpolateWHOPoint = interpolateWHOPointFromCurve;
 /** Browser key: set once the chart's pinch-to-zoom hint has been shown. */
 export const GESTURE_HINT_KEY = 'bae_growth_chart_hint_seen_v1';
 
-// Cole (1995) / Argyle (2003) log-age weight Z-score autocorrelation kernel for infants & toddlers:
-// r(t1, t2) = [(t1 + t0) / (t2 + t0)]^k, where t1 <= t2 in months, t0 = 1.0 mo, k = 0.42.
-// Matches Cole TJ, Arch Dis Child 1995;73(1):8-16 empirical infant weight correlations.
-const COLE_LOG_AGE_OFFSET_MONTHS = APP_CONFIG.clinical.weightProjection.coleLogAgeOffsetMonths;
-const COLE_AUTOCORR_DECAY_K = APP_CONFIG.clinical.weightProjection.coleAutocorrDecayK;
-
-export function coleWeightCorrelation(t1Months: number, t2Months: number): number {
-  const a = Math.max(0, Math.min(t1Months, t2Months));
-  const b = Math.max(0, Math.max(t1Months, t2Months));
-  if (b <= a + 1e-9) return 1;
-  return Math.pow(
-    (a + COLE_LOG_AGE_OFFSET_MONTHS) / (b + COLE_LOG_AGE_OFFSET_MONTHS),
-    COLE_AUTOCORR_DECAY_K
-  );
-}
-
 export interface MovingAveragePoint {
   day: number;
   val: number;

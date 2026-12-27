@@ -225,9 +225,11 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
   // Weight velocity (g/day) looking back `velocityDays` from `appConfig`
   const weightVelocityInfo = useMemo(() => {
     if (!isBaby) return null;
+    const weights = mergedBabyMeasurements.filter((m) => m.weightKg !== undefined && m.weightKg > 0);
+    // Clinic scales differ from the one at home, so checkup weights count only when there are no others.
+    const home = weights.filter((m) => !m.pediatricianVisit);
     const res = computeWeightVelocity(
-      mergedBabyMeasurements
-        .filter((m) => m.weightKg !== undefined && m.weightKg > 0)
+      (home.length > 0 ? home : weights)
         .map((m) => ({ date: m.date, weightKg: m.weightKg as number })),
       activeGrowthFormulaConfig.velocityDays
     );

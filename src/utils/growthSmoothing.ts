@@ -13,6 +13,8 @@ import {
   parseCalendarDateUTC,
 } from './ageCalculator';
 
+const LOESS = APP_CONFIG.clinical.weightProjection.loess;
+
 export const DEFAULT_GROWTH_FORMULA_CONFIG: GrowthFormulaConfig = {
   growthSmooth: APP_CONFIG.clinical.weightProjection.defaultGrowthSmooth,
   growthDays: APP_CONFIG.clinical.weightProjection.defaultGrowthDays,
@@ -38,7 +40,7 @@ export const GROWTH_SMOOTHING_OPTIONS: GrowthSmoothingOption[] = [
     label: 'LOESS (Local Regression)',
     shortLabel: 'LOESS',
     description:
-      'Tricube-weighted local linear regression (Cleveland, 1979) using an N-day bandwidth.',
+      'Tricube-weighted local linear regression (Cleveland, 1979) using an N-day bandwidth. Readings far off their neighbours count for little.',
   },
   {
     id: 'ewma',
@@ -186,8 +188,21 @@ export function getGrowthSmoothingFullLabel(
 }
 
 export interface ZScoreObservation {
+  /** Age in days on the chart; the fitted value is given for this day. */
   day: number;
+  /** The same with the clock time (see `clockDayOffset`), when it was logged. */
+  at?: number;
   zScore: number;
+}
+
+/**
+ * Clock time "HH:MM" as a part of a day from noon, -0.5 to 0.5; 0 when not logged. A newborn gains
+ * about 40 g a day, so a morning and an evening weigh-in are not one full day apart in weight.
+ */
+export function clockDayOffset(time: string | null | undefined): number {
+  const m = /^(\d{1,2}):(\d{2})/.exec(time ?? '');
+  if (!m) return 0;
+  return (Number(m[1]) * 60 + Number(m[2])) / (24 * 60) - 0.5;
 }
 
 export interface SmoothedZPoint {
@@ -196,41 +211,43 @@ export interface SmoothedZPoint {
   sampleCount: number;
 }
 
+/** Where a reading sits in time: its clock time when known, otherwise its day. */
+const at = (p: ZScoreObservation) => p.at ?? p.day;
+
 /**
- * Evaluates a tricube-weighted local linear regression (LOESS / Cleveland 1979)
- * at target day `x0` using bandwidth `halfWidthDays`.
- * Adapts the neighborhood span if fewer than 3 observations fall inside `halfWidthDays`
- * so sparse longitudinal checkups never produce NaN or singular matrices.
+ * Tricube-weighted local straight line (LOESS, Cleveland 1979) at day `x0`, bandwidth `halfWidthDays`,
+ * each reading also weighted by `trust`. Widens when fewer than 3 readings are near, so sparse
+ * checkups never give NaN.
  */
 function evaluateLoessZAtDay(
   obs: ZScoreObservation[],
   x0: number,
-  halfWidthDays: number
+  halfWidthDays: number,
+  trust: number[]
 ): { zScore: number; sampleCount: number } {
   const n = obs.length;
   if (n === 0) return { zScore: 0, sampleCount: 0 };
   if (n === 1) return { zScore: obs[0].zScore, sampleCount: 1 };
 
-  const distances = obs.map((p) => Math.abs(p.day - x0));
+  const distances = obs.map((p) => Math.abs(at(p) - x0));
   const sortedDists = [...distances].sort((a, b) => a - b);
   // Ensure at least 3 neighbors (or all points if n < 3) contribute non-zero weight
-  const kIdx = Math.min(n - 1, 2);
-  const adaptiveBandwidth = Math.max(halfWidthDays, sortedDists[kIdx] * 1.05, 1e-3);
+  const bandwidth = Math.max(halfWidthDays, sortedDists[Math.min(n - 1, 2)] * 1.05, 1e-3);
 
   let sumW = 0;
   let sumWX = 0;
   let sumWZ = 0;
-  let sumWXX = 0;
+  let sumWXX: number = LOESS.slopeRidge;
   let sumWXZ = 0;
   let sampleCount = 0;
-
+  let minZ = Infinity;
+  let maxZ = -Infinity;
   for (let i = 0; i < n; i++) {
-    const u = distances[i] / adaptiveBandwidth;
+    const u = distances[i] / bandwidth;
     if (u >= 1) continue;
     const t = 1 - u * u * u;
-    const w = t * t * t; // Tricube kernel: (1 - |u|^3)^3
-    if (w <= 1e-12) continue;
-    const dx = obs[i].day - x0;
+    const w = t * t * t * trust[i]; // Tricube kernel: (1 - |u|^3)^3
+    const dx = at(obs[i]) - x0;
     const z = obs[i].zScore;
     sumW += w;
     sumWX += w * dx;
@@ -238,43 +255,31 @@ function evaluateLoessZAtDay(
     sumWXX += w * dx * dx;
     sumWXZ += w * dx * z;
     sampleCount += 1;
+    minZ = Math.min(minZ, z);
+    maxZ = Math.max(maxZ, z);
   }
 
-  if (sumW <= 1e-12) {
-    // Fallback to nearest observation
-    let nearestIdx = 0;
-    for (let i = 1; i < n; i++) {
-      if (distances[i] < distances[nearestIdx]) nearestIdx = i;
-    }
-    return { zScore: obs[nearestIdx].zScore, sampleCount: 1 };
+  if (sumW <= 1e-9) {
+    const nearest = distances.indexOf(sortedDists[0]);
+    return { zScore: obs[nearest].zScore, sampleCount: 1 };
   }
-
-  // Solve 2x2 normal equations for local linear fit centered at x0:
-  //   sumW  * a + sumWX  * b = sumWZ
-  //   sumWX * a + sumWXX * b = sumWXZ
-  // We only need intercept `a` (value at dx = 0).
+  // Intercept of the local line at x0, kept within its neighbours' range +/- 1 SD
   const det = sumW * sumWXX - sumWX * sumWX;
-  if (Math.abs(det) > 1e-9) {
-    const a = (sumWXX * sumWZ - sumWX * sumWXZ) / det;
-    if (Number.isFinite(a)) {
-      // Guard against runaway edge extrapolation by clamping within local neighborhood min/max +/- 1 SD
-      let minZ = Infinity;
-      let maxZ = -Infinity;
-      for (let i = 0; i < n; i++) {
-        if (distances[i] < adaptiveBandwidth) {
-          if (obs[i].zScore < minZ) minZ = obs[i].zScore;
-          if (obs[i].zScore > maxZ) maxZ = obs[i].zScore;
-        }
-      }
-      const clamped =
-        Number.isFinite(minZ) && Number.isFinite(maxZ)
-          ? Math.max(minZ - 1, Math.min(maxZ + 1, a))
-          : a;
-      return { zScore: clamped, sampleCount };
-    }
-  }
+  const fit = Math.abs(det) > 1e-9 ? (sumWXX * sumWZ - sumWX * sumWXZ) / det : sumWZ / sumW;
+  return { zScore: Math.max(minZ - 1, Math.min(maxZ + 1, fit)), sampleCount };
+}
 
-  return { zScore: sumWZ / sumW, sampleCount };
+/** How far each reading is trusted, 0 to 1: far off its neighbours counts for little (Cleveland's bisquare). */
+function loessTrust(obs: ZScoreObservation[], halfWidthDays: number): number[] {
+  let trust = obs.map(() => 1);
+  if (obs.length < LOESS.robustMinPoints) return trust;
+  for (let pass = 0; pass < LOESS.robustPasses; pass++) {
+    const off = obs.map((p) => Math.abs(p.zScore - evaluateLoessZAtDay(obs, at(p), halfWidthDays, trust).zScore));
+    const middle = [...off].sort((a, b) => a - b)[Math.floor(off.length / 2)];
+    const limit = Math.max(LOESS.minOutlierZ, 6 * middle);
+    trust = off.map((d) => (d >= limit ? 1e-4 : (1 - (d / limit) ** 2) ** 2));
+  }
+  return trust;
 }
 
 /**
@@ -298,8 +303,9 @@ export function computeSmoothedZSeries(
   }
 
   if (method === 'loess') {
+    const trust = loessTrust(obs, safeDays);
     return obs.map((o) => {
-      const { zScore, sampleCount } = evaluateLoessZAtDay(obs, o.day, safeDays);
+      const { zScore, sampleCount } = evaluateLoessZAtDay(obs, o.day, safeDays, trust);
       return {
         day: o.day,
         zScore,
@@ -555,7 +561,7 @@ export function computeSmoothedWeightTimeline(
   config: GrowthFormulaConfig = DEFAULT_GROWTH_FORMULA_CONFIG
 ): SmoothedWeightTimeline {
   const safeCfg = sanitizeGrowthFormulaConfig(config);
-  const byDate = new Map<string, { weightKg: number; priority: number; createdAt: string }>();
+  const byDate = new Map<string, { weightKg: number; priority: number; createdAt: string; time?: string | null }>();
 
   const birthDate =
     profile?.type === 'baby' && profile.dateOfEvent
@@ -600,6 +606,7 @@ export function computeSmoothedWeightTimeline(
         weightKg: g.daily_weight,
         priority: 3,
         createdAt: sortStamp,
+        time: g.time,
       });
     }
   }
@@ -609,6 +616,7 @@ export function computeSmoothedWeightTimeline(
       date,
       utcMs: parseCalendarDateUTC(date) ?? 0,
       weightKg: info.weightKg,
+      offset: clockDayOffset(info.time),
     }))
     .filter((p) => p.utcMs > 0)
     .sort((a, b) => a.utcMs - b.utcMs);
@@ -635,7 +643,7 @@ export function computeSmoothedWeightTimeline(
     if (canUseWho && birthDate) {
       const exact = computeExactAgeFromBirth(birthDate, item.date);
       day = exact ? Math.max(0, exact.totalDays) : Math.max(0, day);
-      const whoPt = interpolateWHOPointFromCurve(whoCurve, day / DAYS_PER_MONTH);
+      const whoPt = interpolateWHOPointFromCurve(whoCurve, Math.max(0, day + item.offset) / DAYS_PER_MONTH);
       rawZScore = zScoreFromWHOLMS(whoPt, item.weightKg);
     }
     return {
@@ -648,6 +656,7 @@ export function computeSmoothedWeightTimeline(
   // Smooth in WHO LMS Z-space when available, otherwise smooth directly in kg
   const seriesInput: ZScoreObservation[] = obs.map((o) => ({
     day: o.day,
+    at: Math.max(0, o.day + o.offset),
     zScore: canUseWho && o.rawZScore !== null ? o.rawZScore : o.weightKg,
   }));
   const smoothed = computeSmoothedZSeries(seriesInput, safeCfg.growthSmooth, safeCfg.growthDays);
