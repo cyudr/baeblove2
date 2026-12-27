@@ -60,6 +60,8 @@ export interface MilkDayPanelProps {
   planEdits?: MilkPlanEdit[];
   /** Today's changes by hand: tomorrow's first feed keeps a gap from today's last planned feed. */
   todayPlanEdits?: MilkPlanEdit[];
+  /** Tomorrow's: a feed added soon after midnight moves today's last feeds. */
+  tomorrowPlanEdits?: MilkPlanEdit[];
   /** Tap a logged slice of the bar: edit that feed. */
   onPickLoggedFeed?: (entry: DailyFeedEntry) => void;
   /** Tap a planned slice of the bar: change that planned feed. Also opens the pop-up for a new one. */
@@ -111,6 +113,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
   roundLeft = false,
   planEdits,
   todayPlanEdits,
+  tomorrowPlanEdits,
   onPickLoggedFeed,
   onPickPlannedFeed,
 }: MilkDayPanelProps) {
@@ -281,10 +284,11 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
               ...(milkBucket.breastfeedEntries ?? []).map((e) => e.time),
             ],
             edits: planEdits ?? [],
+            nextDayEdits: tomorrowPlanEdits,
             feedsPerDay,
           })
         : null,
-    [showProjectedForMilkDay, resolvedNextFeed, activeMilkDate, totalMl, targetMl, milkTargets.recommendedFeedMl, milkTargets.perFeedMaxMl, routineInsights.minFeedSettingMl, milkBucket.feedEntries, milkBucket.breastfeedEntries, planEdits, feedsPerDay]
+    [showProjectedForMilkDay, resolvedNextFeed, activeMilkDate, totalMl, targetMl, milkTargets.recommendedFeedMl, milkTargets.perFeedMaxMl, routineInsights.minFeedSettingMl, milkBucket.feedEntries, milkBucket.breastfeedEntries, planEdits, tomorrowPlanEdits, feedsPerDay]
   );
   const earliestPlanMs = todayPlan?.earliestPlanMs ?? null;
   // Today's per-feed target follows the day's feeds (logged, treats left out, plus planned), so
@@ -557,9 +561,10 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
     [milkForecast, resolvedNextFeed]
   );
 
-  // Today's last planned feed, so tomorrow's first one keeps a proper gap from it.
+  // Today's last planned feed, so tomorrow's first one keeps a proper gap from it. When the next feed
+  // is already tomorrow, only a feed set by hand is still planned today.
   const lastPlannedTodayMs = useMemo(() => {
-    if (!isForecastDay || nextFeedDay !== todayStr) return null;
+    if (!isForecastDay || nextFeedDay === null || nextFeedDay < todayStr) return null;
     const bucket = routineBucketMap.get(todayStr);
     const { slots } = planTodayFeeds({
       rec: resolvedNextFeed,
@@ -571,6 +576,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
       minFeedMl: routineInsights.minFeedSettingMl,
       loggedTimes: [...(bucket?.feedEntries ?? []), ...(bucket?.breastfeedEntries ?? [])].map((e) => e.time),
       edits: todayPlanEdits ?? [],
+      nextDayEdits: tomorrowPlanEdits,
       feedsPerDay,
     });
     return slots.length > 0 ? slots[slots.length - 1].atMs : null;
@@ -584,6 +590,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
     routineInsights.perFeedMaxMl,
     routineInsights.minFeedSettingMl,
     todayPlanEdits,
+    tomorrowPlanEdits,
     feedsPerDay,
   ]);
 
@@ -635,6 +642,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
   const forecastSlots = plannedForecast.feeds.map((f, i) => ({
     atMs: planTimeMs(activeMilkDate, f.time) ?? 0,
     feedNumber: f.feedNumber ?? i + 1,
+    edited: 'edited' in f && f.edited === true,
   }));
   const canAddFeed =
     part === 'bar' &&
