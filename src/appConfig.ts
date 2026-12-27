@@ -432,6 +432,11 @@ export const APP_CONFIG = {
      * to another place (bouncer, then arms, then bed): nap counts take them as one.
      */
     joinGapMin: 2,
+    /**
+     * With no sleep logged for longer than this, the cards say so instead of "awake": a sleep was
+     * most likely not logged (owner, Dec 27 2026).
+     */
+    unloggedAfterHours: 4,
     types: [
       { id: 'nap', label: 'Nap' },
       { id: 'night', label: 'Night' },

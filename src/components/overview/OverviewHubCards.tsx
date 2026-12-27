@@ -7,7 +7,7 @@ import type { LucideIcon } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { DailyRoutineBucket } from '../../utils/careInterpreter';
 import { readTimer } from '../../lib/sleepTimerStore';
-import { formatSleepMinutes, getSleepSpans, summariseSleep } from '../../utils/sleepSummary';
+import { formatSleepMinutes, getSleepSpans, noSleepSinceText, summariseSleep } from '../../utils/sleepSummary';
 import { getProfileAgeDays, getStageStops, stopIndexForAge } from '../../utils/stageTimeline';
 import { nextSgTouchpoint } from '../../data/sgChildHealthBooklet';
 import { findNextLiveAlarm } from '../../utils/alarmTrigger';
@@ -145,7 +145,12 @@ export const OverviewHubCards: React.FC<OverviewHubCardsProps> = ({ bucket, isTo
           <>
             <Big>{formatSleepMinutes(sleepSummary.today.totalMin)}</Big>
             <Sub>
-              today{sleepSummary.awakeMs !== null ? ` · awake ${formatSleepMinutes(sleepSummary.awakeMs / 60_000)}` : ''}
+              today
+              {sleepSummary.noSleepSinceMs !== null
+                ? ` · none logged since ${noSleepSinceText(sleepSummary.noSleepSinceMs)}`
+                : sleepSummary.awakeMs !== null
+                  ? ` · awake ${formatSleepMinutes(sleepSummary.awakeMs / 60_000)}`
+                  : ''}
             </Sub>
           </>
         )}
