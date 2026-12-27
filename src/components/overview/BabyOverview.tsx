@@ -14,6 +14,7 @@ import { formatOverviewCaption } from '../../lib/overviewCaption';
 import { feedMark, timelineDotScale } from '../../utils/timelineScale';
 import { useElementWidth } from '../../hooks/useElementWidth';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
+import { roundMl } from '../../utils/mlAmount';
 import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
 import { isNextDueStale, nothingSinceLabel } from '../../utils/nextDue';
 
@@ -353,7 +354,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
 
   const hasTarget = p.targetEligible && p.targetMl !== null && p.targetMl > 0;
   const ringScale = hasTarget ? Math.max(p.targetMl as number, bucket.totalMl) : bucket.totalMl;
-  const gapMl = hasTarget ? Math.max(0, (p.targetMl as number) - bucket.totalMl) : null;
+  const gapMl = hasTarget ? Math.max(0, roundMl((p.targetMl as number) - bucket.totalMl)) : null;
 
   const feedMins = bucket.feedEntries
     .map((f) => parseClockMinutes(f.time))
