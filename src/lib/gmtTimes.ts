@@ -1,5 +1,5 @@
-import { APP_CONFIG } from '../appConfig';
-import { activeTimeZone, utcMsToZoned, zonedToUtcMs } from './timeZone';
+import { APP_CONFIG } from '../appConfig.ts';
+import { activeTimeZone, utcMsToZoned, zonedToUtcMs } from './timeZone.ts';
 
 /**
  * Times in GMT in the database (owner, Dec 26 2026).

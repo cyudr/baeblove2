@@ -101,6 +101,16 @@ async function createApp() {
       }
     });
   }
+  // The Claude connector: one handler for the connector and its sign-in steps (see vercel.json).
+  const mcpPaths = ['/api/mcp', '/api/mcp/:step', '/.well-known/oauth-protected-resource*', '/.well-known/oauth-authorization-server*'];
+  app.all(mcpPaths, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const mod = await import('./api/mcp.ts');
+      await mod.default(req, res);
+    } catch (err) {
+      next(err);
+    }
+  });
   app.all('/api/gemini', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const handler = await getGeminiHandler();

@@ -10,6 +10,18 @@
   },
   "rewrites": [
     {
+      "source": "/api/mcp/:step",
+      "destination": "/api/mcp?step=:step"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/:path*",
+      "destination": "/api/mcp?step=resource-metadata"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server/:path*",
+      "destination": "/api/mcp?step=server-metadata"
+    },
+    {
       "source": "/((?!api/|assets/).*)",
       "destination": "/index.html"
     }

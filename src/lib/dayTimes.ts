@@ -1,6 +1,6 @@
-import { APP_CONFIG } from '../appConfig';
+import { APP_CONFIG } from '../appConfig.ts';
 import type { DayTimes } from '../types';
-import { isValidTimeZone } from './timeZone';
+import { isValidTimeZone } from './timeZone.ts';
 
 /**
  * When the day, the night and the week start (Settings, Day, units & display; saved as

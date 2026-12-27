@@ -1,4 +1,4 @@
-import { APP_CONFIG } from '../appConfig';
+import { APP_CONFIG } from '../appConfig.ts';
 
 export interface AutoZoomOptions {
   domainMin: number;

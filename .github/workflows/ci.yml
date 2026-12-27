@@ -28,6 +28,7 @@ jobs:
           bae_Key: LEAKCHECK
           SUPABASE_SERVICE_ROLE_KEY: LEAKCHECK
           PUSH_CRON_SECRET: LEAKCHECK
+          BAEBLOVE_MCP_SECRET: LEAKCHECK
       - name: No secret in the built files
         run: |
           if grep -rl LEAKCHECK dist/; then
