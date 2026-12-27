@@ -1,5 +1,6 @@
 import { APP_CONFIG } from '../appConfig.ts';
 import { careDayOf, careDayStartMs } from '../lib/dayTimes.ts';
+import { formatRecentDate } from './formatDate.ts';
 import type { SleepRecord } from '../types';
 import type { RunningSleep } from '../lib/sleepTimerStore';
 
@@ -72,6 +73,15 @@ export function groupContinuing<T>(
 export const joinSleeps = (spans: SleepSpan[]) =>
   groupContinuing(spans, (s) => s.span).map((g) => ({ ...g, nap: g.parts[0].record.sleep_type === 'nap' }));
 
+/** "16:00", "yesterday, 16:00" or "25 December, 16:00": when the last logged sleep ended. */
+export function noSleepSinceText(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const day = formatRecentDate(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return day === 'Today' ? time : `${day === 'Yesterday' ? 'yesterday' : day}, ${time}`;
+}
+
 /** Today's sleep (since the daily breakpoint, including a running timer) and how long the baby has been awake. */
 export function summariseSleep(spans: SleepSpan[], running: RunningSleep | null, now: number) {
   const dayStart = careDayStartMs(careDayOf(now));
@@ -87,5 +97,7 @@ export function summariseSleep(spans: SleepSpan[], running: RunningSleep | null,
   }
   const lastWake = spans.length ? Math.max(...spans.map((s) => s.span.end)) : null;
   const awakeMs = !running && lastWake !== null && lastWake <= now ? now - lastWake : null;
-  return { today: { totalMin: totalMs / MINUTE, naps }, awakeMs };
+  // Too long to be one awake stretch: when the last logged sleep ended, so the cards can say so.
+  const noSleepSinceMs = awakeMs !== null && awakeMs > APP_CONFIG.sleep.unloggedAfterHours * 60 * MINUTE ? lastWake : null;
+  return { today: { totalMin: totalMs / MINUTE, naps }, awakeMs, noSleepSinceMs };
 }

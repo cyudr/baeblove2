@@ -11,7 +11,7 @@ import { closeTimerDraft, type DraftEnd, type TimerDraft } from '../../../lib/ti
 import { requestQuickLog, useQuickLogIntent } from '../../../lib/quickLogIntent';
 import { RoutineLogToggle, ROUTINE_LOG_OPENS } from './RoutineLogToggle';
 import { ActivityLogToggle, pastLogCarry, type ActivityLogKind, type PastLogCarry, type PastLogRequest } from './ActivityLogToggle';
-import { formatSleepMinutes, getSleepSpans, joinSleeps, parseLocal, summariseSleep } from '../../../utils/sleepSummary';
+import { formatSleepMinutes, getSleepSpans, joinSleeps, noSleepSinceText, parseLocal, summariseSleep } from '../../../utils/sleepSummary';
 import {
   emptyLinkedDiaper,
   LinkedDiaperFields,
@@ -80,6 +80,8 @@ interface SleepForm {
   draftKey?: string | null;
   /** Opened by the Activity card's "Log an activity" button: shows the Sleep / Bath / Activity choice. */
   pickKind?: boolean;
+  /** Opened by "Add sleep": the times are the whole unlogged stretch, still to be set. */
+  fillIn?: boolean;
   /** The times were changed by hand, so they are kept when switching to another kind. */
   timesTouched?: boolean;
   /** Diaper changed with this sleep (saved as its own routine row, linked to the sleep). */
@@ -168,7 +170,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
   }, [running]);
 
   const spans = useMemo(() => getSleepSpans(sleep.activeRecords), [sleep.activeRecords]);
-  const { today, awakeMs } = useMemo(() => summariseSleep(spans, running, now), [spans, running, now]);
+  const { today, awakeMs, noSleepSinceMs } = useMemo(() => summariseSleep(spans, running, now), [spans, running, now]);
   /** The sleep this one carries on from, when baby was moved ("Moved"). */
   const movedFrom = useMemo(() => {
     if (!running) return null;
@@ -301,7 +303,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
             parseLocal(startDate, startTime),
           )
         : form.type;
-    setForm({ ...form, startDate, startTime, type, timesTouched: true });
+    setForm({ ...form, startDate, startTime, type, timesTouched: true, fillIn: false });
   };
 
   const openForm = (next: SleepForm) => {
@@ -328,7 +330,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
     });
   };
 
-  const openPast = (pickKind = false, carry?: PastLogCarry) => {
+  const openPast = (pickKind = false, carry?: PastLogCarry, fillIn = false) => {
     const end = new Date();
     const start = new Date(end.getTime() - 60 * MINUTE);
     const times = carry?.times ?? {
@@ -346,10 +348,24 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
       caregiver: carry?.caregiver ?? recent[0]?.record.name ?? '',
       remark: carry?.remark ?? '',
       fromTimer: false,
+      fillIn,
       pickKind,
       timesTouched: Boolean(carry?.times),
       diaper: carry?.diaper ?? emptyLinkedDiaper(),
     });
+  };
+
+  /** "Add sleep" when nothing was logged for hours: the form over that time, to be set to the real one. */
+  const addMissingSleep = () => {
+    if (noSleepSinceMs === null) return;
+    const from = new Date(noSleepSinceMs);
+    const to = new Date();
+    openPast(false, {
+      times: { startDate: toDateStr(from), startTime: toTimeStr(from), endDate: toDateStr(to), endTime: toTimeStr(to) },
+      caregiver: recent[0]?.record.name ?? '',
+      remark: '',
+      diaper: emptyLinkedDiaper(),
+    }, true);
   };
 
   const openEdit = (r: SleepRecord) => {
@@ -578,12 +594,28 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                 {today.naps} {today.naps === 1 ? 'nap' : 'naps'}
               </div>
             </div>
-            <div>
-              <div className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">Awake for</div>
-              <div className="text-lg font-black font-mono tabular-nums text-stone-900 dark:text-white">
-                {awakeMs !== null ? formatSleepMinutes(awakeMs / MINUTE) : 'No sleep yet'}
+            {noSleepSinceMs !== null ? (
+              <div>
+                <div className="text-[0.6875rem] font-semibold text-amber-700 dark:text-amber-300">
+                  No sleep logged since {noSleepSinceText(noSleepSinceMs)}
+                </div>
+                <button
+                  type="button"
+                  onClick={addMissingSleep}
+                  className="mt-1 min-h-9 px-3 rounded-full text-xs font-bold border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Add sleep
+                </button>
               </div>
-            </div>
+            ) : (
+              <div>
+                <div className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">Awake for</div>
+                <div className="text-lg font-black font-mono tabular-nums text-stone-900 dark:text-white">
+                  {awakeMs !== null ? formatSleepMinutes(awakeMs / MINUTE) : 'No sleep yet'}
+                </div>
+              </div>
+            )}
           </div>
           <button
             type="button"
@@ -761,7 +793,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                 <input
                   type="date"
                   value={form.endDate}
-                  onChange={(e) => setForm({ ...form, endDate: e.target.value, timesTouched: true })}
+                  onChange={(e) => setForm({ ...form, endDate: e.target.value, timesTouched: true, fillIn: false })}
                   className={inputClass}
                 />
               </label>
@@ -770,7 +802,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                 <input
                   type="time"
                   value={form.endTime}
-                  onChange={(e) => setForm({ ...form, endTime: e.target.value, timesTouched: true })}
+                  onChange={(e) => setForm({ ...form, endTime: e.target.value, timesTouched: true, fillIn: false })}
                   className={inputClass}
                 />
               </label>
@@ -780,6 +812,11 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
               <span className="font-bold font-mono tabular-nums">
                 {formMinutes !== null ? formatSleepMinutes(formMinutes) : '–'}
               </span>
+              {form.fillIn && (
+                <span className="block text-amber-700 dark:text-amber-300">
+                  This is the whole time with no sleep logged. Change it to when baby really slept.
+                </span>
+              )}
             </div>
 
             <div>

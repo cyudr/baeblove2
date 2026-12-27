@@ -22,6 +22,15 @@ describe('sleeps that carry on in another place', () => {
     expect(parts([rec('07:30', '08:01'), rec('08:00', '10:40')])).toEqual([2]);
   });
 
+  it('says no sleep was logged instead of awake after 4 hours', () => {
+    const spans = getSleepSpans(moved);
+    const at = (t: string) => summariseSleep(spans, null, new Date(t).getTime());
+    expect(at('2026-12-26T23:30').noSleepSinceMs).toBeNull();
+    expect(at('2026-12-26T23:40').noSleepSinceMs).toBe(new Date('2026-12-26T19:36').getTime());
+    const running = { startMs: new Date('2026-12-26T23:35').getTime(), type: 'night' as const };
+    expect(summariseSleep(spans, running, new Date('2026-12-26T23:50').getTime()).noSleepSinceMs).toBeNull();
+  });
+
   it('is a night sleep when it started as one', () => {
     const [g] = joinSleeps(getSleepSpans([rec('06:00', '07:10', 'night'), rec('07:10', '08:00')]));
     expect(g.nap).toBe(false);
