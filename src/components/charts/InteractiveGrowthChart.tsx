@@ -32,13 +32,14 @@ import {
 } from '../../utils/ageCalculator';
 import { APP_CONFIG } from '../../appConfig';
 import {
-  computeSmoothedZSeries,
+  clockDayOffset,
   getGrowthSmoothingBadgeLabel,
   getGrowthSmoothingFullLabel,
   weightFromWHOLMS,
   zScoreFromWHOLMS,
 } from '../../utils/growthSmoothing';
-import { computeWeightTrend, sanitizeTrendDays, trendZShift } from '../../utils/weightTrend';
+import { projectWeightZ } from '../../utils/weightProjection';
+import { sanitizeTrendDays } from '../../utils/weightTrend';
 import { Info } from 'lucide-react';
 import {
   GESTURE_HINT_KEY,
@@ -47,7 +48,6 @@ import {
   RECENT_WINDOW_DAYS,
   type WeightProjectionPoint,
   type WeightProjectionResult,
-  coleWeightCorrelation,
   domainMaxDays,
   interpolateWHOPoint,
 } from './growth/interactiveGrowthChartShared';
@@ -340,13 +340,12 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
 
   const trendDays = sanitizeTrendDays(formulaSettings.projectionTrendDays);
 
-  // Compute literature-based weight projection line & ±1 SE standard error zone
-  // using the Cole (1995) Conditional WHO 2006 LMS Growth Model (Arch Dis Child 73:8-16).
-  const weightProjection = useMemo<WeightProjectionResult | null>(() => {
+  // Fit and projection in z-scores. Kept apart from the drawing below, which runs again on every zoom step.
+  const fittedProjection = useMemo(() => {
     if (metric !== 'weight' || rawCurve.length === 0) return null;
 
     // Group weights by day bucket (0.25d precision) to avoid same-day duplicate bias
-    const byDay = new Map<number, { day: number; sum: number; count: number }>();
+    const byDay = new Map<number, { day: number; clock: number; sum: number; count: number }>();
     for (const m of enrichedMeasurements) {
       if (typeof m.weightKg !== 'number' || !Number.isFinite(m.weightKg) || m.weightKg <= 0) {
         continue;
@@ -357,9 +356,10 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       const existing = byDay.get(key);
       if (existing) {
         existing.sum += m.weightKg;
+        existing.clock += clockDayOffset(m.time);
         existing.count += 1;
       } else {
-        byDay.set(key, { day: m.exactDays, sum: m.weightKg, count: 1 });
+        byDay.set(key, { day: m.exactDays, clock: clockDayOffset(m.time), sum: m.weightKg, count: 1 });
       }
     }
 
@@ -367,14 +367,32 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       .map((b) => {
         const day = b.day;
         const weightKg = b.sum / b.count;
-        const month = day / DAYS_PER_MONTH;
-        const whoPt = interpolateWHOPoint(rawCurve, month);
-        const zScore = zScoreFromWHOLMS(whoPt, weightKg);
-        return { day, month, weightKg, zScore };
+        // Compared with the curve at the clock time of the weigh-in; drawn on its day.
+        const at = Math.max(0, day + b.clock / b.count);
+        const zScore = zScoreFromWHOLMS(interpolateWHOPoint(rawCurve, at / DAYS_PER_MONTH), weightKg);
+        return { day, at, month: day / DAYS_PER_MONTH, zScore };
       })
       .sort((a, b) => a.day - b.day);
 
-    if (obs.length === 0) return null;
+    const projection = projectWeightZ(obs, {
+      method: activeGrowthFormulaConfig.growthSmooth,
+      smoothingDays: activeGrowthFormulaConfig.growthDays,
+      trendDays,
+    });
+    return projection && { obs, projection };
+  }, [
+    metric,
+    rawCurve,
+    enrichedMeasurements,
+    trendDays,
+    activeGrowthFormulaConfig.growthSmooth,
+    activeGrowthFormulaConfig.growthDays,
+  ]);
+
+  // The weight projection line and its likely range (src/utils/weightProjection.ts)
+  const weightProjection = useMemo<WeightProjectionResult | null>(() => {
+    if (metric !== 'weight' || rawCurve.length === 0 || !fittedProjection) return null;
+    const { obs, projection } = fittedProjection;
 
     const lastObs = obs[obs.length - 1];
     const totalObsSpan = lastObs.day - obs[0].day;
@@ -388,12 +406,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     const smoothingBadgeLabel = getGrowthSmoothingBadgeLabel(smoothingMethod, windowDays);
     const smoothingFullLabel = getGrowthSmoothingFullLabel(smoothingMethod, windowDays);
 
-    // Compute smoothed trajectory in age-normalized WHO LMS Z-space (`moving_average`, `loess`, `ewma`, or `none`)
-    const smoothedZSeries = computeSmoothedZSeries(
-      obs.map((o) => ({ day: o.day, zScore: o.zScore })),
-      smoothingMethod,
-      windowDays
-    );
+    const { fitted: smoothedZSeries, channelZ, trend } = projection;
 
     const movingAveragePoints: MovingAveragePoint[] = obs.map((o, idx) => {
       const sm = smoothedZSeries[idx];
@@ -408,7 +421,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
       };
     });
 
-    // Anchor Cole (1995) conditional projection directly on the smoothed weight at startDay
+    // The projection starts from the smoothed weight at startDay
     const lastSmoothedPt = movingAveragePoints[movingAveragePoints.length - 1];
     const z1 = lastSmoothedPt ? lastSmoothedPt.zScore : lastObs.zScore;
     const startWeight = lastSmoothedPt
@@ -426,47 +439,13 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     const endDay = Math.min(xMaxDays, domainMaxDays(), startDay + maxForwardDays);
     if (endDay <= startDay + 0.5) return null;
 
-    // Estimate child's individual tracking channel (Empirical Bayes shrinkage toward WHO population mean 0)
-    // using the smoothed Z-score series within the configured window when >= 2 readings exist.
-    const windowSmoothed = movingAveragePoints.filter((p) => startDay - p.day <= windowDays);
-    let channelZ = 0;
-    if (movingAveragePoints.length >= 2) {
-      const recentSmoothed = movingAveragePoints.filter(
-        (p) => startDay - p.day <= projCfg.recentLookbackDays
-      );
-      const pool =
-        windowSmoothed.length >= 2
-          ? windowSmoothed
-          : recentSmoothed.length >= 2
-            ? recentSmoothed
-            : movingAveragePoints;
-      let weightedZ = 0;
-      let sumW = 0;
-      for (const p of pool) {
-        const w = coleWeightCorrelation(p.day / DAYS_PER_MONTH, startMonth);
-        weightedZ += w * p.zScore;
-        sumW += w;
-      }
-      const meanRecentZ = sumW > 0 ? weightedZ / sumW : z1;
-      const shrinkage = sumW / (sumW + projCfg.channelShrinkagePriorWeight);
-      channelZ = shrinkage * meanRecentZ;
-    }
-
-    // Recent trend of the fitted line (owner's setting, 1 month by default)
-    const trend = computeWeightTrend(movingAveragePoints, startDay, trendDays);
-
     const evaluateAtDay = (day: number): WeightProjectionPoint | null => {
       if (day < startDay - 1e-6 || day > endDay + 1e-6) return null;
       const clampedDay = Math.max(startDay, day);
       const targetMonth = clampedDay / DAYS_PER_MONTH;
 
-      // Cole (1995) conditional expectation and conditional standard error in WHO LMS Z-space:
-      // z_hat(t2 | t1) = channelZ + r(t1, t2) * (z1 - channelZ), where z1 is the smoothed weight Z-score
-      // SE_z(t2 | t1)  = sqrt(1 - r(t1, t2)^2)
-      const r = coleWeightCorrelation(startMonth, targetMonth);
-      // plus the recent trend, fading with distance.
-      const zHat = channelZ + r * (z1 - channelZ) + trendZShift(trend, clampedDay - startDay, trendDays);
-      const seZ = clampedDay <= startDay + 1e-6 ? 0 : Math.sqrt(Math.max(0, 1 - r * r));
+      const zHat = projection.zAt(clampedDay);
+      const seZ = projection.seAt(clampedDay);
 
       const whoPt = interpolateWHOPoint(rawCurve, targetMonth);
       const val = Math.max(0.2, weightFromWHOLMS(whoPt, zHat));
@@ -541,7 +520,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
   }, [
     metric,
     rawCurve,
-    enrichedMeasurements,
+    fittedProjection,
     xMaxDays,
     activeGrowthFormulaConfig.growthSmooth,
     activeGrowthFormulaConfig.growthDays,
@@ -737,7 +716,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
     );
   }, [allMetricMeasurements, xMinDays, xMaxDays, showVisits]);
 
-  // SVG paths for weight projection center line, ±1 SE zone, and the 14-day moving average curve
+  // SVG paths for weight projection centre line, likely range, and the fitted curve
   const projectionPaths = useMemo(() => {
     if (metric !== 'weight' || !showProjection || !weightProjection) return null;
     const pts = weightProjection.points;
@@ -1287,7 +1266,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
           {projectionPaths && (
             <span className="flex items-center gap-1">
               <span className="w-3.5 border-t-2 border-dashed border-indigo-600 dark:border-indigo-400"></span>
-              Projection ±1 SE
+              Projection and likely range
             </span>
           )}
           {showGestureHint && (

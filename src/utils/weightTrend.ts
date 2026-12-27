@@ -47,7 +47,7 @@ export function trendOptions(current: number): { days: number; text: string }[] 
 }
 
 /**
- * Straight line (least squares) through the fitted z-scores of the last `windowDays` before `atDay`.
+ * Straight line (least squares, newer points counting for more) through the fitted z-scores of the last `windowDays` before `atDay`.
  * Null when the trend is off or there is too little to go on: the projection then uses the level only.
  */
 export function computeWeightTrend(points: FittedZPoint[], atDay: number, windowDays: number): WeightTrend | null {
@@ -59,14 +59,17 @@ export function computeWeightTrend(points: FittedZPoint[], atDay: number, window
   const spanDays = Math.max(...days) - Math.min(...days);
   if (spanDays < cfg.minSpanDays) return null;
 
-  const meanDay = days.reduce((a, d) => a + d, 0) / recent.length;
-  const meanZ = recent.reduce((a, p) => a + p.zScore, 0) / recent.length;
+  // Newer points count for more: a baby's pace changes within weeks.
+  const weights = days.map((d) => Math.pow(0.5, (atDay - d) / cfg.halfLifeDays));
+  const total = weights.reduce((a, w) => a + w, 0);
+  const meanDay = recent.reduce((a, p, i) => a + weights[i] * p.day, 0) / total;
+  const meanZ = recent.reduce((a, p, i) => a + weights[i] * p.zScore, 0) / total;
   let sxx = 0;
   let sxz = 0;
-  for (const p of recent) {
-    sxx += (p.day - meanDay) ** 2;
-    sxz += (p.day - meanDay) * (p.zScore - meanZ);
-  }
+  recent.forEach((p, i) => {
+    sxx += weights[i] * (p.day - meanDay) ** 2;
+    sxz += weights[i] * (p.day - meanDay) * (p.zScore - meanZ);
+  });
   // Few weigh-ins, or records covering only part of the window, count for less.
   const trust =
     (recent.length / (recent.length + cfg.priorPoints)) * Math.min(1, spanDays / windowDays);
@@ -74,11 +77,11 @@ export function computeWeightTrend(points: FittedZPoint[], atDay: number, window
 }
 
 /**
- * What the trend adds to the projected z-score `daysAhead` days on. It fades over the same number of
- * days it was measured on (a damped trend), so a month of quick gain is not drawn on forever.
+ * What the trend adds to the projected z-score `daysAhead` days on. It fades within weeks (a damped
+ * trend): on real daily weigh-ins, a trend carried on for longer predicted worse.
  */
-export function trendZShift(trend: WeightTrend | null, daysAhead: number, windowDays: number): number {
-  if (!trend || windowDays <= 0 || daysAhead <= 0) return 0;
-  const shift = trend.zPerDay * windowDays * (1 - Math.exp(-daysAhead / windowDays));
+export function trendZShift(trend: WeightTrend | null, daysAhead: number): number {
+  if (!trend || daysAhead <= 0) return 0;
+  const shift = trend.zPerDay * cfg.fadeDays * (1 - Math.exp(-daysAhead / cfg.fadeDays));
   return Math.max(-cfg.maxShiftZ, Math.min(cfg.maxShiftZ, shift));
 }

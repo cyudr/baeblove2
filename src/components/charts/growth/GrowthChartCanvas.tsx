@@ -205,7 +205,7 @@ export const GrowthChartCanvas: React.FC<GrowthChartCanvasProps> = ({
               <stop offset="0%" stopColor={isDark ? '#292524' : '#f4f4f5'} stopOpacity={isDark ? '0.75' : '0.8'} />
               <stop offset="100%" stopColor={isDark ? '#292524' : '#f4f4f5'} stopOpacity={isDark ? '0.35' : '0.4'} />
             </linearGradient>
-            {/* Soft gradient for ±1 SE weight projection standard error zone */}
+            {/* Soft gradient for the likely range of the projection */}
             <linearGradient id="projSeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stopColor={isDark ? '#818cf8' : '#6366f1'} stopOpacity={isDark ? '0.26' : '0.22'} />
               <stop offset="100%" stopColor={isDark ? '#818cf8' : '#6366f1'} stopOpacity={isDark ? '0.12' : '0.10'} />
@@ -384,7 +384,7 @@ export const GrowthChartCanvas: React.FC<GrowthChartCanvasProps> = ({
             </>
           )}
 
-          {/* Weight Projection Line & ±1 SE Standard Error Zone */}
+          {/* Weight projection line and its likely range */}
           {projectionPaths && (
             <g clipPath="url(#whoPlotAreaClip)" className="pointer-events-none">
               <path d={projectionPaths.seZonePath} fill="url(#projSeGrad)" />

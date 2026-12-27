@@ -145,6 +145,7 @@ export function mergeProfileGrowthMeasurements(
         id: `supabase-growth-${g.id}`,
         profileId: profile.id,
         date: dateStr,
+        time: g.time ?? undefined,
         ageInDays: totalDays,
         ageInMonths: totalDays / DAYS_PER_MONTH,
         ageInWeeks: totalDays / DAYS_PER_WEEK,

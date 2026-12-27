@@ -378,6 +378,15 @@ medicine until its dose is logged, the next medicine dose allowed, a timeline of
 and small cards that open each tab. Tap the words under the day number (by default "3 months 26
 days of loving you") to write your own; `{age}` stands for the age. Each child keeps their own words.
 
+**Reports** at the bottom (also in Settings, Reports & backup) opens the **daily** and the **weekly**
+report. Daily opens on yesterday: totals against what is usual (middle of the 7 days before), a
+timeline, every feed, sleep, diapers, meals, medicine, measurements and notes. Weekly opens on the last
+full week (the running week on its last day): averages per day against the week before, a bar for each
+day (tap one for its daily report), the weight change and medicine doses. Fever, reactions and
+unusual stool colours come first. The arrows go to other days and weeks. **Share as text** sends it
+to another caregiver; **Print or PDF** prints the report alone. Items that were not logged are said to be
+not logged, never counted as zero.
+
 ### Routine
 Daily care.
 - **Log tiles:** Feed, Diaper, Sleep, Medicine. A feed can be Milk, Meal or Both; the form can
@@ -425,7 +434,8 @@ the database. Length and temperature open from their chips in the same form,
 and a diaper change can be logged with it (it counts in Routine like any other diaper). When you
 edit a record, the bin next to its diaper removes only the diaper. The growth chart shows WHO 2006 or Singapore percentiles with a smoothed trend and a
 projection; pinch to zoom, tap to inspect. The weight projection also follows the trend of the
-fitted weight over the last month; pick another window, or turn it off, under Projection
+fitted weight over the last month, and the shaded range around it shows where about 2 in 3
+weigh-ins are expected, judged by how well earlier ones could be predicted; pick another window, or turn it off, under Projection
 follows in the chart settings (saved for all devices). The Vaccines card follows the Singapore national
 schedule, one foldable row per stage with the next stage open;
 past stages, and stages more than 6 months away, are each folded together in one row, and the card itself opens folded. Add your own vaccines to any stage

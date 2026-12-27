@@ -27,7 +27,7 @@ describe('computeWeightTrend', () => {
   it('looks only at the chosen window', () => {
     const points = line(0).map((p) => (p.day < 70 ? { ...p, zScore: 3 } : p));
     expect(computeWeightTrend(points, 100, 30)!.zPerDay).toBeCloseTo(0);
-    expect(computeWeightTrend(points, 100, 61)!.zPerDay).toBeLessThan(-0.01);
+    expect(computeWeightTrend(points, 100, 61)!.zPerDay).toBeLessThan(-0.005);
   });
   it('is not used when off, or with too few or too close weigh-ins', () => {
     expect(computeWeightTrend(line(0.02), 100, 0)).toBeNull();
@@ -39,14 +39,14 @@ describe('computeWeightTrend', () => {
 describe('trendZShift', () => {
   it('starts at nothing, grows, and levels off', () => {
     const t = { zPerDay: 0.01, sampleCount: 30, spanDays: 30 };
-    expect(trendZShift(t, 0, 30)).toBe(0);
-    expect(trendZShift(t, 1, 30)).toBeCloseTo(0.0098, 3);
-    expect(trendZShift(t, 1000, 30)).toBeCloseTo(0.3);
-    expect(trendZShift(null, 10, 30)).toBe(0);
+    expect(trendZShift(t, 0)).toBe(0);
+    expect(trendZShift(t, 1)).toBeCloseTo(0.0095, 3);
+    expect(trendZShift(t, 1000)).toBeCloseTo(0.1);
+    expect(trendZShift(null, 10)).toBe(0);
   });
   it('is capped both ways', () => {
-    expect(trendZShift({ zPerDay: 0.5, sampleCount: 30, spanDays: 30 }, 90, 30)).toBe(1);
-    expect(trendZShift({ zPerDay: -0.5, sampleCount: 30, spanDays: 30 }, 90, 30)).toBe(-1);
+    expect(trendZShift({ zPerDay: 0.5, sampleCount: 30, spanDays: 30 }, 90)).toBe(1);
+    expect(trendZShift({ zPerDay: -0.5, sampleCount: 30, spanDays: 30 }, 90)).toBe(-1);
   });
 });
 

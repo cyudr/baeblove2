@@ -237,3 +237,47 @@ html:has(.bae-overlay) .bae-scroll {
 .bae-back-in {
   animation: bae-back-in 280ms cubic-bezier(0.2, 0, 0, 1);
 }
+
+/* A printed daily or weekly report (components/reports/printReport.ts): a copy of the report goes
+   straight on the page, and the app, which scrolls inside a fixed frame, is left out. */
+#bae-print {
+  display: none;
+}
+
+@media print {
+  html.bae-printing,
+  html.bae-printing body {
+    overflow: visible !important;
+    height: auto !important;
+    background: #fff !important;
+    font-size: 11pt;
+  }
+  html.bae-printing body > :not(#bae-print) {
+    display: none !important;
+  }
+  html.bae-printing #bae-print {
+    display: block;
+    max-width: 34rem;
+    margin: 0 auto;
+    color: #1c1917;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  #bae-print > h1 {
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+  #bae-print > p {
+    margin-bottom: 0.75rem;
+    font-size: 0.75rem;
+    color: #57534e;
+  }
+  #bae-print .bae-report-chart {
+    width: 100%;
+    height: auto;
+  }
+  #bae-print .bae-report-section,
+  #bae-print li {
+    break-inside: avoid;
+  }
+}
