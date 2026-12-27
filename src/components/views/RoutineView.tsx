@@ -31,6 +31,7 @@ import { AskGeminiModal } from '../modals/AskGeminiModal';
 import { TabHeader } from '../common/TabHeader';
 import { MilkPrepReferenceModal } from '../modals/MilkPrepReferenceModal';
 import { useFeedTimer } from './routine/FeedTimer';
+import { restOfFeedMl } from '../../utils/restOfFeed';
 import { feedQuickAmounts } from '../../utils/feedQuickAmounts';
 import { ActivityCard } from './routine/ActivityCard';
 import { MealsCard } from './routine/MealsCard';
@@ -666,7 +667,15 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   // The next feed's own amount (adjusts to what is left today and the last feed), else the usual amount.
   const nextFeedAmountMl = nextFeedRecommendation?.recommendedMl ?? routineInsights.recommendedFeedMl;
   // The suggested amount as a quick chip in the feed form (new feeds only).
-  const suggestedChipMl = editingRoutineId === null && nextFeedAmountMl !== null && nextFeedAmountMl > 0 ? nextFeedAmountMl : null;
+  // Soon after a small first bottle it is the rest of that feed instead.
+  const restChipMl = useMemo(
+    () =>
+      editingRoutineId === null
+        ? restOfFeedMl(profileRoutineRecords, routineInsights.recommendedFeedMl, parseLocalDateTime(routineDate, routineTime)?.getTime() ?? NaN)
+        : null,
+    [editingRoutineId, profileRoutineRecords, routineInsights.recommendedFeedMl, routineDate, routineTime]
+  );
+  const suggestedChipMl = restChipMl !== null ? restChipMl : editingRoutineId === null && nextFeedAmountMl !== null && nextFeedAmountMl > 0 ? nextFeedAmountMl : null;
 
   const lastDiaperSummary = useMemo(
     () => computeLastDiaperSummary(profileRoutineRecords, new Date(nowTick)),
@@ -1111,6 +1120,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         stashPlaceLabel={stashPlaceLabel}
         stool={stool}
         suggestedChipMl={suggestedChipMl}
+        suggestedChipIsRest={restChipMl !== null}
         toggleSheetKind={toggleSheetKind}
       />
 

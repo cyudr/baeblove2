@@ -31,6 +31,8 @@ interface SliderNumberFieldProps {
   suggestions?: readonly number[];
   /** One of the suggestions to mark as the suggested next amount (shown first, outlined). */
   highlight?: number | null;
+  /** Words on that chip; default "suggested". */
+  highlightLabel?: string;
   /** Extra content under the label row, above the slider (for example a timer). */
   children?: React.ReactNode;
   /** Called when the person changes the value themselves (slider, −/+, keyboard or chip). */
@@ -75,6 +77,7 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
   emptyIsZero = false,
   suggestions,
   highlight,
+  highlightLabel,
   children,
   onUserChange,
   compact = true,
@@ -238,10 +241,10 @@ export const SliderNumberField: React.FC<SliderNumberFieldProps> = ({
                       ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-400 dark:border-emerald-600'
                       : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700'
                 }`}
-                aria-label={marked ? `${fmt(n)}, suggested next feed` : undefined}
+                aria-label={marked ? `${fmt(n)}, ${highlightLabel ?? 'suggested next feed'}` : undefined}
               >
                 {fmt(n)}
-                {marked && <span className="ml-1 font-sans font-bold">suggested</span>}
+                {marked && <span className="ml-1 font-sans font-bold">{highlightLabel ?? 'suggested'}</span>}
               </button>
             );
           })}

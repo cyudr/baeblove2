@@ -130,6 +130,8 @@ export interface RoutineLogSheetProps {
   stashPlaceLabel: (it: (import("../../../types").MilkStashItem[])[number]) => "Fridge" | "Room" | "Thawed";
   stool: string;
   suggestedChipMl: number | null;
+  /** The suggested amount is the rest of a feed begun with a small bottle. */
+  suggestedChipIsRest: boolean;
   toggleSheetKind: (kind: DataKind) => void;
 }
 
@@ -200,6 +202,7 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
   stashPlaceLabel,
   stool,
   suggestedChipMl,
+  suggestedChipIsRest,
   toggleSheetKind,
 }) => {
   const diaperDate =
@@ -323,6 +326,7 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
                         : quickFeedMl[f.key]
                     }
                     highlight={suggestedChipMl}
+                    highlightLabel={suggestedChipIsRest ? 'rest of this feed' : undefined}
                   />
                 ))}
                 {editingRoutineId === null && stashCountsLine !== '' && showsMilk(milkPart, 'ebm') && (
@@ -408,9 +412,9 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
                   {routineInsights.recommendedFeedMl !== null && (
                     <span>
                       {' '}
-                      · recommended{' '}
+                      · {suggestedChipIsRest ? 'rest of this feed' : 'recommended'}{' '}
                       <span className="font-mono text-emerald-700 dark:text-emerald-400">
-                        {routineInsights.recommendedFeedMl} mL
+                        {suggestedChipIsRest ? suggestedChipMl : routineInsights.recommendedFeedMl} mL
                       </span>
                     </span>
                   )}

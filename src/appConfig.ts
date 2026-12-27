@@ -682,6 +682,20 @@ export const APP_CONFIG = {
     },
 
     /**
+     * A feed in two bottles: soon after a small bottle the feed form suggests the rest of that feed
+     * instead of a full one (owner, Dec 27 2026).
+     */
+    restOfFeed: {
+      /** Minutes after the small bottle's start. */
+      withinMin: 40,
+      /** Small = under this share of the usual feed. */
+      smallRatio: 0.6,
+      /** A small bottle this soon after a full feed is a top-up, not a first bottle. */
+      topUpWithinMin: 120,
+      roundToMl: 5,
+    },
+
+    /**
      * Feed duration in the feed form: slider range (minutes) and the built-in timer.
      * The slider grows to fit a longer typed or timed duration.
      */
