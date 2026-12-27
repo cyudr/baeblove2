@@ -15,6 +15,7 @@ import { DAYS_PER_MONTH } from '../../utils/ageCalculator';
 import {
   DEFAULT_GROWTH_FORMULA_CONFIG,
 } from '../../utils/growthSmoothing';
+import { sanitizeTrendDays } from '../../utils/weightTrend';
 import {
   FetalFormulaId,
   GestationalMethodId,
@@ -120,6 +121,8 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
   const [velocityDaysInput, setVelocityDaysInput] = useState<string>(
     String(activeGrowthFormulaConfig.velocityDays)
   );
+  const savedTrendDays = sanitizeTrendDays(formulaSettings.projectionTrendDays);
+  const [trendDaysInput, setTrendDaysInput] = useState<number>(savedTrendDays);
   const [isSavingGrowthFormula, setIsSavingGrowthFormula] = useState(false);
   const [growthFormulaFeedback, setGrowthFormulaFeedback] = useState<{
     type: 'success' | 'error';
@@ -137,9 +140,11 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
     setGrowthSmoothInput(activeGrowthFormulaConfig.growthSmooth);
     setGrowthDaysInput(String(activeGrowthFormulaConfig.growthDays));
     setVelocityDaysInput(String(activeGrowthFormulaConfig.velocityDays));
+    setTrendDaysInput(savedTrendDays);
     setGrowthFormulaFeedback(null);
   }, [
     isOpen,
+    savedTrendDays,
     activeGrowthFormulaConfig.growthSmooth,
     activeGrowthFormulaConfig.growthDays,
     activeGrowthFormulaConfig.velocityDays,
@@ -167,6 +172,8 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
     setGrowthDaysInput(String(parsedGrowthDays));
     setVelocityDaysInput(String(parsedVelocityDays));
 
+    if (trendDaysInput !== savedTrendDays) updateFormulaSettings({ projectionTrendDays: trendDaysInput });
+
     setIsSavingGrowthFormula(true);
     try {
       const res = await saveGrowthFormulaConfig({
@@ -179,7 +186,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
       } else {
         setGrowthFormulaFeedback({
           type: 'success',
-          message: 'Saved growth smoothing & velocity parameters to appConfig.',
+          message: 'Saved growth smoothing, velocity and projection settings.',
         });
       }
     } finally {
@@ -189,6 +196,9 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
 
   const handleResetGrowthFormula = async () => {
     setGrowthFormulaFeedback(null);
+    const defaultTrendDays = sanitizeTrendDays(undefined);
+    setTrendDaysInput(defaultTrendDays);
+    if (savedTrendDays !== defaultTrendDays) updateFormulaSettings({ projectionTrendDays: defaultTrendDays });
     setIsSavingGrowthFormula(true);
     try {
       const res = await resetGrowthFormulaConfigToDefaults();
@@ -462,6 +472,9 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
           unitSystem={unitSystem}
           updateFormulaSettings={updateFormulaSettings}
           velocityDaysInput={velocityDaysInput}
+          trendDaysInput={trendDaysInput}
+          setTrendDaysInput={setTrendDaysInput}
+          savedTrendDays={savedTrendDays}
         />
 
         {/* Footer */}

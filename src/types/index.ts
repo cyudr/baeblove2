@@ -85,6 +85,8 @@ export interface FormulaSettings {
   gestationalMethod: GestationalMethodId;
   customGestationalDays: number;
   growthStandard: GrowthStandardId;
+  /** Days of fitted weight whose trend the weight projection follows; 0 = off. Missing = default. */
+  projectionTrendDays?: number;
   customFormula: CustomFormulaConfig;
 }
 

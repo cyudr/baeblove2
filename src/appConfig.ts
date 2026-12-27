@@ -1173,6 +1173,7 @@ export const APP_CONFIG = {
       gestationalMethod: 'naegele',
       customGestationalDays: 280,
       growthStandard: 'who',
+      projectionTrendDays: 30,
       customFormula: {
         name: 'Custom Clinic Fit',
         equationDescription: 'Custom polynomial fit for EFW',
@@ -1214,6 +1215,29 @@ export const APP_CONFIG = {
       forwardSpanMultiplier: 1.5,
       recentLookbackDays: 180,
       channelShrinkagePriorWeight: 2.0,
+      /**
+       * Recent trend of the fitted weight carried into the projection (src/utils/weightTrend.ts).
+       * The days looked back are a setting (`formula_settings.projectionTrendDays`).
+       */
+      trend: {
+        defaultDays: 30,
+        maxDays: 365,
+        choices: [
+          { days: 0, label: 'Off' },
+          { days: 14, label: 'Last 2 weeks' },
+          { days: 30, label: 'Last month' },
+          { days: 61, label: 'Last 2 months' },
+          { days: 91, label: 'Last 3 months' },
+          { days: 183, label: 'Last 6 months' },
+        ],
+        /** Fewer fitted points, or a shorter stretch, than this: no trend is used. */
+        minPoints: 3,
+        minSpanDays: 7,
+        /** The trend counts for points / (points + this). */
+        priorPoints: 2,
+        /** The trend never moves the projection by more than this many z-scores. */
+        maxShiftZ: 1,
+      },
     },
   },
 

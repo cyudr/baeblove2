@@ -908,6 +908,7 @@ export async function exportProfileBackupZip(
     { setting: 'gestationalMethod', value: formulaSettings.gestationalMethod },
     { setting: 'customGestationalDays', value: formulaSettings.customGestationalDays },
     { setting: 'growthStandard', value: formulaSettings.growthStandard },
+    { setting: 'projectionTrendDays', value: formulaSettings.projectionTrendDays ?? null },
     { setting: 'dayStart', value: dayTimes.dayStart },
     { setting: 'nightStart', value: dayTimes.nightStart },
     { setting: 'weekStart (0 = Sunday)', value: dayTimes.weekStart },
