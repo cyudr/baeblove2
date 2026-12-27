@@ -372,8 +372,9 @@ their accounts as in 2.4). Each phone then sees the same records, running timers
 The round **+** button at the bottom right logs anything from any tab.
 
 ### Overview
-Today at a glance: the next feed (amount and time), milk so far against the daily target, the
-latest weight, the next medicine dose allowed, a timeline of today's feeds, diapers and sleep,
+Today at a glance: the next feed (amount and time), milk so far against the daily target and
+against what is usual by this time of day (middle of the last 7 days), the latest weight, a daily
+medicine until its dose is logged, the next medicine dose allowed, a timeline of today's feeds, diapers and sleep,
 and small cards that open each tab. Tap the words under the day number (by default "3 months 26
 days of loving you") to write your own; `{age}` stands for the age. Each child keeps their own words.
 
@@ -400,7 +401,7 @@ Daily care.
   planned feed to change or skip it. The **+** (**Plan feed**) under the bar, or a tap on an empty part of
   today's or tomorrow's bar, adds an extra planned feed; the suggested feed times adjust around it. The formula behind the numbers is in the **How it works**
   tab of its pop-up.
-- **Activity:** Sleep, Bath and Activity timers and logs. A timer keeps running if you close the
+- **Activity:** Sleep, Bath and Activity timers and logs. Logging a feed or diaper while a sleep timer runs asks whether the baby woke then. A timer keeps running if you close the
   app and shows on the other phones. If your sleeping baby changes place, tap **Moved** and pick the new
   place: each place keeps its own record, and together they count as one nap. After 4 hours
   without a logged sleep the card says so, with **Add sleep** to fill it in. **Finish later** keeps an unfinished log to complete later.
@@ -412,7 +413,8 @@ Daily care.
 ### Nursing
 Pumping and latching. Live timers for left and right, a guided power pump, the pump schedule and
 daily goal, and the **milk stash**: bags and bottles with where they are kept, how long they stay
-good (CDC/AAP guidance), moving and thawing, and a "bottles for tomorrow" plan. A night mode dims
+good (CDC/AAP guidance), one button to discard everything expired (the feed form never offers
+expired milk), moving and thawing, and a "bottles for tomorrow" plan. A night mode dims
 the screen during night feeds.
 
 ### Growth

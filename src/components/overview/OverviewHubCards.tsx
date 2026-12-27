@@ -8,6 +8,7 @@ import { useApp } from '../../context/AppContext';
 import type { DailyRoutineBucket } from '../../utils/careInterpreter';
 import { readTimer } from '../../lib/sleepTimerStore';
 import { formatSleepMinutes, getSleepSpans, noSleepSinceText, summariseSleep } from '../../utils/sleepSummary';
+import { isStashUsableAt } from '../../utils/stashFreshness';
 import { getProfileAgeDays, getStageStops, stopIndexForAge } from '../../utils/stageTimeline';
 import { nextSgTouchpoint } from '../../data/sgChildHealthBooklet';
 import { findNextLiveAlarm } from '../../utils/alarmTrigger';
@@ -77,7 +78,7 @@ interface OverviewHubCardsProps {
 }
 
 export const OverviewHubCards: React.FC<OverviewHubCardsProps> = ({ bucket, isTodayBucket, onNavigateTab }) => {
-  const { activeProfile, sleep, meals, activeBreastfeedingSessions, activeMilkStashItems, activeAlarms } = useApp();
+  const { activeProfile, sleep, meals, activeBreastfeedingSessions, activeMilkStashItems, milkFreshnessConfig, activeAlarms } = useApp();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -93,7 +94,7 @@ export const OverviewHubCards: React.FC<OverviewHubCardsProps> = ({ bucket, isTo
   const lastLatch = activeBreastfeedingSessions.find((s) => s.sessionType === 'latch') ?? null;
   const lastPump = activeBreastfeedingSessions.find((s) => s.sessionType === 'expression') ?? null;
   const stashMl = activeMilkStashItems
-    .filter((s) => s.status === 'available' || s.status === 'thawing')
+    .filter((s) => isStashUsableAt(s, now, milkFreshnessConfig))
     .reduce((sum, s) => roundMl(sum + (s.remainingVolumeMl || 0)), 0);
 
   // This week

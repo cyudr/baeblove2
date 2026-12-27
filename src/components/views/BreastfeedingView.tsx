@@ -866,7 +866,7 @@ export const BreastfeedingView: React.FC = () => {
   // Compact stash: next batch to use (FIFO by earliest expiry) and the full-panel toggle
   const [isStashPanelOpen, setIsStashPanelOpen] = useState<boolean>(false);
   const [isAskGeminiOpen, setIsAskGeminiOpen] = useState(false);
-  const nextStashEntry = activeStashEntries[0] ?? null;
+  const nextStashEntry = activeStashEntries.find(({ freshness }) => freshness.state !== 'expired') ?? null;
 
   // Baby's logged feeds for the active profile (stash planner and insights).
   const profileRoutineRecords = useMemo(
