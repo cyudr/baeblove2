@@ -215,6 +215,7 @@ Add them in **Vercel → Project → Settings → Environment Variables**, for *
 | `VITE_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Push key pair and a contact (`mailto:you@example.com`). | Reminders that arrive while the app is closed (see 4). |
 | `PUSH_CRON_SECRET` | Any long random text. | Lets the scheduler call `/api/push-run`; also forces a backup from `/api/backup-run`. |
 | `PUSH_TIMEZONE` | For example `Asia/Singapore`. | Time zone for push reminder times while Settings → Time zone is Automatic. A zone picked in Settings wins. |
+| `BAEBLOVE_MCP_SECRET` | Long random text, at least 24 characters. | The read-only Claude connector (see 5b). |
 
 Despite the `VITE_` in their names, the Gemini keys are secrets: only the server reads them.
 
@@ -234,6 +235,7 @@ every visitor downloads; everything else stays on the server.
 | `VITE_VAPID_PUBLIC_KEY` | `src/lib/pushClient.ts`, `api/_push.ts` | **Public** (bundled) | Web push public key. |
 | `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | `api/_push.ts` | Server only | Web push signing key and contact. |
 | `PUSH_CRON_SECRET`, `PUSH_TIMEZONE` | `api/push-run.ts`, `api/backup-run.ts` | Server only | Scheduler secret; time zone for reminder times. |
+| `BAEBLOVE_MCP_SECRET` | `api/_mcpAuth.ts` | Server only | Key typed once when connecting Claude; also signs the connector's tokens. |
 | `APP_URL`, `DISABLE_HMR`, `PORT` | AI Studio / `server.ts` / `vite.config.ts` | Server/build | AI Studio runtime settings. |
 
 After adding or changing a variable, redeploy: **Deployments → … on the latest → Redeploy**.
@@ -285,6 +287,25 @@ Reminders always ring while the app is open. To also get them when it is closed:
 (Sunday 02:00 in Singapore). With `SUPABASE_SERVICE_ROLE_KEY` set, it saves a compressed copy of
 every table into the private `backups` bucket and keeps the newest 60. See them, download one or
 make one now under **Settings → Reports & backup**.
+
+## 5b. Optional: ask Claude about your data (connector)
+
+The app can act as a **read-only connector** for Claude, so you can ask things like "how did feeds
+go this week?" in any Claude chat with your own Claude plan. Claude can look at records (feeds,
+diapers, sleep, nursing, growth, medicine, meals, vaccines, milestones, journal notes and so on)
+and can never add, change or delete one.
+
+1. In Vercel, set `BAEBLOVE_MCP_SECRET` to a long random text (24 characters or more) and redeploy.
+2. In Claude on the web, open **Customize → Connectors → Add custom connector**. Name: `baeblove`.
+   Address: `https://YOUR-APP-ADDRESS/api/mcp`. Leave the OAuth client fields empty and choose **Add**.
+3. Choose **Connect**. A baeblove page opens: paste the value of `BAEBLOVE_MCP_SECRET` there.
+4. In a chat, check that the connector is on (**+ → Connectors**) and ask. It also works in the
+   Claude phone app after this.
+
+What Claude reads becomes part of that chat. To disconnect everything, change or remove
+`BAEBLOVE_MCP_SECRET` and redeploy; the connector then asks for the new key. Previews on Vercel ask
+for a Vercel sign-in, so use the live address. Code: `api/mcp.ts`, `api/_mcpAuth.ts` (sign-in),
+`api/_mcpData.ts` (reading), `api/_mcpTools.ts` (what Claude can ask).
 
 ## 6. Run it on your own computer (developers)
 

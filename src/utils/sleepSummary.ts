@@ -1,4 +1,4 @@
-import { careDayOf, careDayStartMs } from '../lib/dayTimes';
+import { careDayOf, careDayStartMs } from '../lib/dayTimes.ts';
 import type { SleepRecord } from '../types';
 import type { RunningSleep } from '../lib/sleepTimerStore';
 

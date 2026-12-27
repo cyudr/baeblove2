@@ -3,6 +3,7 @@ import { createECDH } from 'node:crypto';
 import { checkSitePassword, getServerSitePasswords } from './_siteAuth.ts';
 import { createGeminiClient, getConfiguredGeminiKeys, getErrorStatus } from './_geminiKeys.ts';
 import { getFamilySession } from './_familySession.ts';
+import { mcpSetupProblem } from './_mcpAuth.ts';
 import { getPushConfig, sendJson, type ApiRequest } from './_push.ts';
 
 /**
@@ -138,6 +139,15 @@ function checkEnv(): Item[] {
   );
   items.push(keyItem('VAPID_SUBJECT', 'Contact address shown to push services.', false, 'Not set. A placeholder address is used.'));
   items.push(keyItem('PUSH_TIMEZONE', 'Time zone for reminder times.', false, "Not set. The first device's time zone is used."));
+  const connectorProblem = mcpSetupProblem();
+  items.push({
+    id: 'BAEBLOVE_MCP_SECRET',
+    label: 'BAEBLOVE_MCP_SECRET',
+    state: !has('BAEBLOVE_MCP_SECRET') ? 'optional' : connectorProblem ? 'problem' : 'ok',
+    note: !has('BAEBLOVE_MCP_SECRET')
+      ? 'Not set. The Claude connector stays switched off.'
+      : connectorProblem ?? 'Set. Key for the read-only Claude connector.',
+  });
   return items;
 }
 

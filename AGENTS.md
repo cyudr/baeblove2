@@ -67,6 +67,9 @@ The only markdown files at the top level are `README.md`, `AGENTS.md` and `CLAUD
    `handler(req, res)` using plain Node `IncomingMessage`/`ServerResponse` (works on both
    Vercel and Express). Register new routes in `server.ts` too, so AI Studio previews work.
    Vercel caps request bodies at ~4.5 MB.
+   A `src/` file that `api/` uses must import other files with their ending (`'./timeZone.ts'`): the
+   server does not find them without it, and only fails once it runs.
+   `api/mcp.ts` (the Claude connector) is read only: `api/_mcpData.ts` may only send GET.
 6. **Must build:** `bun run lint` (tsc), `bun run test` (Vitest) and `bun run build` must pass.
    CI (`.github/workflows/ci.yml`) runs all three on every pull request.
 7. **Sizes scale with the device.** `src/utils/deviceScale.ts` detects the device and

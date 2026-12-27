@@ -1,10 +1,10 @@
 import {
   APP_CONFIG,
   type MilkFormulaConfig,
-} from '../../appConfig';
+} from '../../appConfig.ts';
 import {
   parseCalendarDateUTC,
-} from '../ageCalculator';
+} from '../ageCalculator.ts';
 import type {
   RoutineRecord,
 } from '../../types';

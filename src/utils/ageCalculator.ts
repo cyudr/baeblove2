@@ -1,5 +1,5 @@
-import { APP_CONFIG } from '../appConfig';
-import { formatCompactNumber } from './chartZoom';
+import { APP_CONFIG } from '../appConfig.ts';
+import { formatCompactNumber } from './chartZoom.ts';
 
 export const DAYS_PER_WEEK = APP_CONFIG.calendar.daysPerWeek;
 export const DAYS_PER_MONTH = APP_CONFIG.calendar.daysPerMonth;

@@ -1,14 +1,14 @@
-import { careDayOf, careToday, feedMergeGapMin } from '../../lib/dayTimes';
+import { careDayOf, careToday, feedMergeGapMin } from '../../lib/dayTimes.ts';
 import {
   type DailySpanOption,
   type MonthlySpanOption,
   type WeeklySpanOption,
-} from '../../appConfig';
+} from '../../appConfig.ts';
 import type {
   RoutineRecord,
 } from '../../types';
-import { startOfWeek } from '../../lib/dayTimes';
-import { roundMl } from '../mlAmount';
+import { startOfWeek } from '../../lib/dayTimes.ts';
+import { roundMl } from '../mlAmount.ts';
 import {
   type BoxPlotStats,
   type DailyRoutineBucket,
@@ -18,7 +18,7 @@ import {
   normalizeFeedingMethod,
   normalizeRoutineTimeHHMM,
   parseStoolValue,
-} from './routineValues';
+} from './routineValues.ts';
 
 // Moved out of careInterpreter.ts with the code unchanged.
 
