@@ -303,7 +303,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
             parseLocal(startDate, startTime),
           )
         : form.type;
-    setForm({ ...form, startDate, startTime, type, timesTouched: true });
+    setForm({ ...form, startDate, startTime, type, timesTouched: true, fillIn: false });
   };
 
   const openForm = (next: SleepForm) => {
@@ -793,7 +793,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                 <input
                   type="date"
                   value={form.endDate}
-                  onChange={(e) => setForm({ ...form, endDate: e.target.value, timesTouched: true })}
+                  onChange={(e) => setForm({ ...form, endDate: e.target.value, timesTouched: true, fillIn: false })}
                   className={inputClass}
                 />
               </label>
@@ -802,7 +802,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                 <input
                   type="time"
                   value={form.endTime}
-                  onChange={(e) => setForm({ ...form, endTime: e.target.value, timesTouched: true })}
+                  onChange={(e) => setForm({ ...form, endTime: e.target.value, timesTouched: true, fillIn: false })}
                   className={inputClass}
                 />
               </label>
