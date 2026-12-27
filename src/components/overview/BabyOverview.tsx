@@ -11,6 +11,7 @@ import { comparedWithUsual } from '../../utils/milkByNow';
 import { GrowthNowStrip } from '../views/growth/GrowthNowStrip';
 import { OverviewHubCards } from './OverviewHubCards';
 import { OverviewToday } from './OverviewToday';
+import { ReportsCard } from '../reports/ReportsCard';
 import { OverviewCaptionModal } from './OverviewCaptionModal';
 import { formatOverviewCaption } from '../../lib/overviewCaption';
 import { feedMark, timelineDotScale } from '../../utils/timelineScale';
@@ -674,6 +675,8 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
 
       {/* HUB: one small card per area, each opens its tab */}
       <OverviewHubCards bucket={bucket} isTodayBucket={p.isTodayBucket} onNavigateTab={p.onNavigateTab} />
+
+      <ReportsCard className="shadow-xs" />
 
       {p.onSaveCaption && (
         <OverviewCaptionModal

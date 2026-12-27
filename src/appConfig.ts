@@ -417,6 +417,22 @@ export const APP_CONFIG = {
     ],
   },
 
+  /** Daily and weekly reports (Overview and Settings, Reports & backup; src/lib/careReport.ts). */
+  reports: {
+    /** "Usual" in the daily report: the middle value of this many days before it. */
+    usualDays: 7,
+    /** With fewer logged days than this, nothing is called usual. */
+    usualMinDays: 3,
+    /** Milk within this share of the usual amount counts as about the same. */
+    milkCloseRatio: 0.1,
+    /** Sleep within this many minutes of the usual counts as about the same. */
+    sleepCloseMin: 30,
+    /** The weekly weight change looks back at most this many days before the week for a weigh-in. */
+    weightLookbackDays: 10,
+    /** Remarks written on records that a report lists before "and N more". */
+    maxRemarks: 8,
+  },
+
   sleep: {
     /** Running sleep timer, per profile, on this device only (survives refresh and a locked phone). */
     timerStorageKey: 'bae_sleep_timer_v1',
