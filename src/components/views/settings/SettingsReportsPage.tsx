@@ -3,6 +3,7 @@ import type {
   ChildProfile,
 } from '../../../types';
 import { AutoBackupCard } from './AutoBackupCard';
+import { ReportsCard } from '../../reports/ReportsCard';
 import {
   BookOpen,
   ChevronRight,
@@ -71,6 +72,7 @@ export const SettingsReportsPage: React.FC<SettingsReportsPageProps> = ({
     <>
         {subTab === 'clinical' && (
           <div className="space-y-3">
+            <ReportsCard />
             <section className={`${cardCls} p-4 space-y-3`}>
               <div>
                 <div className="text-xs font-bold text-amber-700 dark:text-amber-400">For the pediatrician</div>

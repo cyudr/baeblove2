@@ -378,6 +378,15 @@ medicine until its dose is logged, the next medicine dose allowed, a timeline of
 and small cards that open each tab. Tap the words under the day number (by default "3 months 26
 days of loving you") to write your own; `{age}` stands for the age. Each child keeps their own words.
 
+**Reports** at the bottom (also in Settings, Reports & backup) opens the **daily** and the **weekly**
+report. Daily opens on yesterday: totals against what is usual (middle of the 7 days before), a
+timeline, every feed, sleep, diapers, meals, medicine, measurements and notes. Weekly opens on the last
+full week (the running week on its last day): averages per day against the week before, a bar for each
+day (tap one for its daily report), the weight change and medicine doses. Fever, reactions and
+unusual stool colours come first. The arrows go to other days and weeks. **Share as text** sends it
+to another caregiver; **Print or PDF** prints the report alone. Items that were not logged are said to be
+not logged, never counted as zero.
+
 ### Routine
 Daily care.
 - **Log tiles:** Feed, Diaper, Sleep, Medicine. A feed can be Milk, Meal or Both; the form can
