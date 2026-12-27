@@ -13,7 +13,7 @@ import type {
 import { milestoneTitle } from './milestoneTitle';
 import { nextSgTouchpoint } from '../data/sgChildHealthBooklet';
 import { getProfileAgeDays, getStageStops, stopIndexForAge } from './stageTimeline';
-import { getSleepSpans } from './sleepSummary';
+import { getSleepSpans, joinSleeps } from './sleepSummary';
 import { activityKindOf, activityMinutes, activityTitle } from './activitySummary';
 import { summariseMeals, hasReaction } from './mealSummary';
 
@@ -63,12 +63,15 @@ export function buildGeminiExtraSections(input: GeminiExtraInput): string[] {
     lines.push('No sleep logged.');
   } else {
     const byDay = new Map<string, { min: number; naps: number }>();
-    for (const { record, span } of spans) {
+    for (const { span } of spans) {
       const day = careDayOf(span.start);
       const cur = byDay.get(day) ?? { min: 0, naps: 0 };
       cur.min += (span.end - span.start) / 60_000;
-      if (record.sleep_type !== 'night') cur.naps += 1;
       byDay.set(day, cur);
+    }
+    for (const j of joinSleeps(spans)) {
+      const cur = byDay.get(careDayOf(j.start));
+      if (cur && j.parts[0].record.sleep_type !== 'night') cur.naps += 1;
     }
     lines.push('Sleep per start date (newest first):');
     for (const [day, v] of [...byDay.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, limits.maxSleepDays)) {

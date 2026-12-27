@@ -271,7 +271,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
       const cx = x + dayW / 2;
       const marks: Mark[] = [];
       const items = buildDayItems(date, data, y);
-      const numbers = sequenceNumbers(items, dayRecords(date).routine);
+      const numbers = sequenceNumbers(items, dayRecords(date).routine, data.sleeps);
       for (const item of items) {
         if (!kinds.includes(item.lane)) continue;
         const n = numbers.get(item.key) ?? 1;

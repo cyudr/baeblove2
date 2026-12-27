@@ -50,6 +50,17 @@ describe('Align chart layout', () => {
     expect(Object.fromEntries(numbers)).toEqual({ 'd|milk:10': 1, 'd|milk:11': 1, 'd|milk:12': 2, 'd|diaper:20': 1, 'd|diaper:21': 2 });
   });
 
+  it('gives a sleep moved to another place one number', () => {
+    const min = 60_000;
+    const sleeps = [
+      { id: '1', start: 0, end: 40 * min },
+      { id: '2', start: 40 * min, end: 63 * min },
+      { id: '3', start: 100 * min, end: 120 * min },
+    ];
+    const items = sleeps.map((s) => ({ key: `d|sleep:${s.id}`, lane: 'sleep', x1: s.start }));
+    expect([...sequenceNumbers(items, [], sleeps).values()]).toEqual([1, 1, 2]);
+  });
+
   it('joins the same number across days and stops where a day lacks it', () => {
     const mark = (n: number, cx: number, y1: number, y2: number) => ({ n, cx, y1, y2 });
     const bands = sequenceBands(

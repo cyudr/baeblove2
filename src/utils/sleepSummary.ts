@@ -1,3 +1,4 @@
+import { APP_CONFIG } from '../appConfig.ts';
 import { careDayOf, careDayStartMs } from '../lib/dayTimes.ts';
 import type { SleepRecord } from '../types';
 import type { RunningSleep } from '../lib/sleepTimerStore';
@@ -44,18 +45,42 @@ export function getSleepSpans(records: SleepRecord[]): SleepSpan[] {
     .sort((a, b) => b.span.start - a.span.start);
 }
 
+/**
+ * Groups spans that carry on from each other: one that starts within joinGapMin of the end of those
+ * before it belongs to the same sleep, moved to another place. Oldest first.
+ */
+export function groupContinuing<T>(
+  items: T[],
+  spanOf: (item: T) => { start: number; end: number },
+  joinGapMin: number = APP_CONFIG.sleep.joinGapMin
+): Array<{ start: number; end: number; parts: T[] }> {
+  const groups: Array<{ start: number; end: number; parts: T[] }> = [];
+  for (const item of [...items].sort((a, b) => spanOf(a).start - spanOf(b).start)) {
+    const { start, end } = spanOf(item);
+    const last = groups[groups.length - 1];
+    if (last && start - last.end <= joinGapMin * MINUTE) {
+      last.end = Math.max(last.end, end);
+      last.parts.push(item);
+    } else {
+      groups.push({ start, end, parts: [item] });
+    }
+  }
+  return groups;
+}
+
+/** Sleeps as the baby slept them, for counting naps. The records are not changed; the first part decides nap or night. */
+export const joinSleeps = (spans: SleepSpan[]) =>
+  groupContinuing(spans, (s) => s.span).map((g) => ({ ...g, nap: g.parts[0].record.sleep_type === 'nap' }));
+
 /** Today's sleep (since the daily breakpoint, including a running timer) and how long the baby has been awake. */
 export function summariseSleep(spans: SleepSpan[], running: RunningSleep | null, now: number) {
   const dayStart = careDayStartMs(careDayOf(now));
   let totalMs = 0;
-  let naps = 0;
-  for (const { record, span } of spans) {
+  for (const { span } of spans) {
     const overlap = Math.min(span.end, now) - Math.max(span.start, dayStart);
-    if (overlap > 0) {
-      totalMs += overlap;
-      if (record.sleep_type === 'nap') naps += 1;
-    }
+    if (overlap > 0) totalMs += overlap;
   }
+  const naps = joinSleeps(spans).filter((j) => j.nap && Math.min(j.end, now) > Math.max(j.start, dayStart)).length;
   if (running) {
     const overlap = now - Math.max(running.startMs, dayStart);
     if (overlap > 0) totalMs += overlap;
