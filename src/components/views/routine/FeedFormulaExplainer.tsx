@@ -1,7 +1,7 @@
 import React from 'react';
 import { APP_CONFIG } from '../../../appConfig';
 import { feedMergeGapMin, getActiveDayTimes, nightRangeText, timeInWords } from '../../../lib/dayTimes';
-import { explainFeedAmount, type NextFeedRecommendation, type RoutineInterpretation } from '../../../utils/careInterpreter';
+import { explainFeedAmount, nextFeedTimeText, type NextFeedRecommendation, type RoutineInterpretation } from '../../../utils/careInterpreter';
 
 /**
  * "How it works" sub tab of the Milk Intake Formula & Configuration pop-up: the daily target,
@@ -319,6 +319,12 @@ export const FeedFormulaExplainer: React.FC<{
           forward to catch up (a stool counts half). In the first {pred.newbornDays} days no gap is longer than{' '}
           {pred.newbornMaxGapMin / 60} hours. Logs within {feedMergeGapMin()} minutes of the one before count as one feed.
         </p>
+        <p>
+          When both feeds are at night, the card shows a range instead of one time, because night gaps vary by hours.
+          It runs from the time worked out here to the longer of your baby's gaps after feeds at about this hour in
+          the last {pred.nightRange.lookbackDays} days ({Math.round(pred.nightRange.toQuantile * 100)} in 100 of them are
+          shorter). The feed counts as due after the range ends. The bar and the alarm use the start of the range.
+        </p>
         <Eq
           lines={[
             <>R = {pred.timeOfDayMedianWeight} m{sub('now')} + {r1(1 - pred.timeOfDayMedianWeight)} m{sub('all')}</>,
@@ -359,7 +365,7 @@ export const FeedFormulaExplainer: React.FC<{
             <Row label="24 hours ÷ feeds a day" value={next.cadenceIntervalLabel} />
             <Row label="Blended gap" value={next.baselineIntervalLabel} />
             <Row label="Moves" value={`${signed(next.gapAdjustmentMin)} min`} />
-            <Row label="Next feed" value={`${next.recommendedTime} (${next.intervalLabel} after ${next.lastFeedTime})`} />
+            <Row label="Next feed" value={`${nextFeedTimeText(next)} (${next.intervalLabel} after ${next.lastFeedTime})`} />
           </div>
         )}
       </Section>

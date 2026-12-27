@@ -389,7 +389,8 @@ Daily care.
   Sleep in the + menu) starts a sleep, or opens Woke up while one runs; log a past sleep with
   **Log an activity**, whose form switches between Sleep, Bath and Activity at the top.
 - **Next feed:** suggested amount and time, learnt from the baby's own rhythm, weight and recent
-  diapers. Tap it to change its time or amount, or skip it (the same pop-up as the next feed on
+  diapers. At night, when the gaps between feeds vary by hours, it shows a range such as 04:00 to 06:45
+  and is due only after the range ends. Tap it to change its time or amount, or skip it (the same pop-up as the next feed on
   the Milk intake bar). While a feed is timed the card shows its clock with **Pause** and
   **Finish**, which stops the clock and opens the feed to check the amount and save.
 - **Milk intake:** today's total against the target range (weight × mL per kg per day), a

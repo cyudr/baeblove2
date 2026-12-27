@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   getDiaperBadgeClass,
+  nextFeedTimeText,
   getDiaperLoadBadgeClass,
   getStoolBadgeClass,
   formatStoolWord,
@@ -136,7 +137,7 @@ export const RoutineStatusCards: React.FC<RoutineStatusCardsProps> = ({
                 ) : nextFeedRecommendation ? (
                   <div className="flex flex-wrap items-baseline gap-x-2">
                     <span
-                      className={`text-3xl font-black font-mono tabular-nums ${
+                      className={`${nextFeedRecommendation.nightRange ? 'text-2xl' : 'text-3xl'} font-black font-mono tabular-nums ${
                         nextFeedRecommendation.isDue
                           ? 'text-amber-700 dark:text-amber-300'
                           : 'text-sky-900 dark:text-sky-200'
@@ -145,13 +146,13 @@ export const RoutineStatusCards: React.FC<RoutineStatusCardsProps> = ({
                       {nextFeedRecommendation.isTomorrow ? (
                         <>
                           <span className="text-base font-bold mr-1.5">Tomorrow</span>
-                          {nextFeedRecommendation.recommendedTime}
+                          {nextFeedTimeText(nextFeedRecommendation)}
                         </>
                       ) : nextFeedRecommendation.isToday
-                          ? nextFeedRecommendation.recommendedTime
+                          ? nextFeedTimeText(nextFeedRecommendation)
                           : `${formatDateWords(nextFeedRecommendation.recommendedDate)} ${nextFeedRecommendation.recommendedTime}`}
                     </span>
-                    {nextFeedRecommendation.gapFromLastLabel && (
+                    {nextFeedRecommendation.gapFromLastLabel && !nextFeedRecommendation.nightRange && (
                       <span className="text-xs font-mono text-stone-500 dark:text-stone-400">
                         ({nextFeedRecommendation.gapFromLastLabel})
                       </span>

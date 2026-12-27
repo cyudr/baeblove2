@@ -9,6 +9,7 @@ import {
   type ClusteredFeedSession,
   clusterFeedSessions,
   formatLocalDateYMD,
+  interpolateQuantile,
   parseRoutineRecordLocalTimestamp,
 } from './routineBuckets';
 import { isNightAt } from '../../lib/dayTimes';
@@ -33,6 +34,8 @@ export interface NextFeedRecommendation {
   recommendedTimestampMs: number;
   isToday: boolean;
   isTomorrow: boolean;
+  /** At night: the feed is usual any time from recommendedTime to here (nextFeedPrediction.nightRange). */
+  nightRange: { toMs: number; toTime: string } | null;
   isDue: boolean;
   intervalMin: number;
   intervalLabel: string;
@@ -94,6 +97,20 @@ export interface NextFeedRecommendation {
   dayShapeRatio: number;
   /** Share of the baby's own rhythm in the blended gap (the rest is the setting's shaped gap). */
   rhythmWeight: number;
+}
+
+/** "04:00 to 06:45" at night when the gaps vary, else the suggested time. */
+export function nextFeedTimeText(rec: Pick<NextFeedRecommendation, 'recommendedTime' | 'nightRange'>): string {
+  return rec.nightRange ? `${rec.recommendedTime} to ${rec.nightRange.toTime}` : rec.recommendedTime;
+}
+
+/** Inside the night range now: "any time until 06:45". Null outside it. */
+export function nightRangeStatus(
+  rec: Pick<NextFeedRecommendation, 'recommendedTimestampMs' | 'nightRange'>,
+  nowMs: number = Date.now()
+): string | null {
+  const r = rec.nightRange;
+  return r && nowMs >= rec.recommendedTimestampMs && nowMs < r.toMs ? `any time until ${r.toTime}` : null;
 }
 
 export function formatDurationHm(totalMinutes: number): string {
@@ -610,6 +627,30 @@ export function computeNextFeedRecommendation(
 
   const nextFeedMs = latestSessionMs + (adjustedIntervalMin + treatShiftMin) * 60_000;
 
+  // At night one exact time is often hours out, so a range from the last nights goes with it. It
+  // starts no later than the suggestion, so the card, the bar and the alarm keep the same time.
+  let nightRange: { toMs: number; toTime: string } | null = null;
+  const rangeCfg = predCfg.nightRange;
+  if (isNightAt(latestSessionDate) && isNightAt(new Date(nextFeedMs))) {
+    const lastHour = latestSessionDate.getHours() + latestSessionDate.getMinutes() / 60;
+    const gaps = allIntervals
+      .filter(
+        (iv) =>
+          latestSessionMs - iv.endMs <= rangeCfg.lookbackDays * APP_CONFIG.calendar.msPerDay &&
+          circularHourDistance(iv.startHour, lastHour) <= rangeCfg.windowHours
+      )
+      .map((iv) => iv.diffMin)
+      .sort((a, b) => a - b);
+    if (gaps.length >= rangeCfg.minSamples) {
+      const step = rangeCfg.roundMin * 60_000;
+      const toMs = Math.round((latestSessionMs + Math.min(maxGapMin, interpolateQuantile(gaps, rangeCfg.toQuantile)) * 60_000) / step) * step;
+      if (toMs - nextFeedMs >= rangeCfg.minWidthMin * 60_000) {
+        const to = new Date(toMs);
+        nightRange = { toMs, toTime: `${String(to.getHours()).padStart(2, '0')}:${String(to.getMinutes()).padStart(2, '0')}` };
+      }
+    }
+  }
+
   // Next feed amount: dynamic, from the usual amount (recommendedFeedMl), what is left of today's
   // target over the feeds that still fit before the next daily breakpoint at the current rhythm, and the last feed.
   const nextDayKey = careDayOf(nextFeedMs);
@@ -673,7 +714,7 @@ export function computeNextFeedRecommendation(
 
   const isToday = recommendedDate === todayStr;
   const isTomorrow = recommendedDate === tomorrowStr;
-  const isDue = now.getTime() >= nextFeedMs && now.getTime() - latestSessionMs <= 24 * 3_600_000;
+  const isDue = now.getTime() >= (nightRange?.toMs ?? nextFeedMs) && now.getTime() - latestSessionMs <= 24 * 3_600_000;
 
   const elapsedMinSince = (startMs: number): number | null => {
     const min = Math.floor((now.getTime() - startMs) / 60_000);
@@ -706,6 +747,7 @@ export function computeNextFeedRecommendation(
     recommendedTimestampMs: nextFeedMs,
     isToday,
     isTomorrow,
+    nightRange,
     isDue,
     intervalMin: adjustedIntervalMin,
     intervalLabel: formatDurationHm(adjustedIntervalMin),

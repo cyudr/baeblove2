@@ -3,6 +3,7 @@ import { careDayOf, clockHourMarks, toDayMinute } from '../../lib/dayTimes';
 import { History, Plus, Timer } from 'lucide-react';
 import { UnitConverter } from '../../data/growthStandards';
 import type { DailyRoutineBucket, NextFeedRecommendation } from '../../utils/careInterpreter';
+import { nextFeedTimeText, nightRangeStatus } from '../../utils/careInterpreter';
 import type { SmoothedWeightPoint } from '../../utils/growthSmoothing';
 import { FITTED_VALUE_CARD_LABEL } from '../../utils/growthSmoothing';
 import { QuickLogRow, startQuickLog } from '../common/QuickLogButton';
@@ -391,6 +392,8 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
     ? null
     : p.nextFeed.isDue
       ? 'due now'
+      : nightRangeStatus(p.nextFeed)
+        ? nightRangeStatus(p.nextFeed)
       : p.nextFeedDeltaMin !== null && p.nextFeedDeltaMin > 0
         ? `in ${formatCountdown(p.nextFeedDeltaMin)}`
         : `at ${p.nextFeed.recommendedTime}`;
@@ -464,7 +467,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
               <div className="text-xs text-emerald-200">Next feed · tap to log it</div>
               <div className="text-base font-bold">{nextFeedStatus.charAt(0).toUpperCase() + nextFeedStatus.slice(1)}</div>
               <div className="text-xs font-medium font-mono tabular-nums text-emerald-200">
-                around {p.nextFeed.recommendedTime}
+                {p.nextFeed.nightRange ? '' : 'around '}{nextFeedTimeText(p.nextFeed)}
                 {p.nextFeed.recommendedMl ? ` · ${p.nextFeed.recommendedMl} mL` : ''}
               </div>
             </div>

@@ -84,6 +84,8 @@ export {
   explainFeedAmount,
   findTreatFeedStarts,
   formatDurationHm,
+  nextFeedTimeText,
+  nightRangeStatus,
 } from './care/nextFeed';
 export {
   type DailyRoutineIntervalBucket,
