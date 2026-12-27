@@ -24,6 +24,7 @@ import {
   getLocalNowTimeStr as getCurrentTimeStr,
 } from '../../../utils/ageCalculator';
 import type { DraftEnd } from '../../../lib/timerDrafts';
+import { bottleAfterSessionEdit } from '../../../utils/stashTake';
 import { parseMl } from '../../../utils/mlAmount';
 import {
   formatStorageLocationLabel,
@@ -32,6 +33,7 @@ import {
 } from './nursingHelpers';
 
 export interface UseNursingSessionActionsInput {
+  activeMilkStashItems: MilkStashItem[];
   activeProfile: import("../../../types").ChildProfile | undefined;
   addBreastfeedingSession: (session: Omit<BreastfeedingSession, 'id' | 'profileId'>) => Promise<{
         session?: BreastfeedingSession;
@@ -108,10 +110,14 @@ export interface UseNursingSessionActionsInput {
   updateBreastfeedingSession: (id: string, updates: Partial<BreastfeedingSession>) => Promise<{
         error?: string;
     }>;
+  updateMilkStashItem: (id: string, updates: Partial<MilkStashItem>) => Promise<{
+        error?: string;
+    }>;
 }
 
 /** Saving, editing and deleting nursing and pumping sessions. Moved unchanged from BreastfeedingView. */
 export function useNursingSessionActions({
+  activeMilkStashItems,
   activeProfile,
   addBreastfeedingSession,
   addMilkStashItem,
@@ -168,6 +174,7 @@ export function useNursingSessionActions({
   setTimerNotice,
   timerLatchAlsoLogRoutine,
   updateBreastfeedingSession,
+  updateMilkStashItem,
 }: UseNursingSessionActionsInput) {
   const handleSaveSessionForm = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -234,9 +241,21 @@ export function useNursingSessionActions({
           setFormError(res.error);
           return;
         }
+        // The bottle this pump made follows the correction, as long as nobody has used it.
+        const bottle = activeMilkStashItems.find((it) => it.sourceSessionId === editingSessionId);
+        const change = sessionType === 'expression' ? bottleAfterSessionEdit(bottle, payload) : null;
+        const moved = bottle && change ? await updateMilkStashItem(bottle.id, change) : null;
         resetSessionForm(false);
         setIsLogFormExpanded(false);
-        setFormNotice('Session updated.');
+        setFormNotice(
+          !moved
+            ? 'Session updated.'
+            : moved.error
+              ? `Session updated, but its stash bottle was not: ${moved.error}`
+              : change?.status === 'used'
+                ? 'Session updated and its bottle taken out of the stash.'
+                : 'Session and its stash bottle updated.'
+        );
       } else {
         const res = await addBreastfeedingSession(payload);
         if (res.error) {

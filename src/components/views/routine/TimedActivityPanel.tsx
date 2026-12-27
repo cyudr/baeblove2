@@ -1,3 +1,4 @@
+import { DuringSleepHint } from '../../common/TimeHints';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { careDayOf, careDayStartMs } from '../../../lib/dayTimes';
 import { Play, Square, X, Trash2, Pencil } from 'lucide-react';
@@ -732,6 +733,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
                 {formMinutes !== null ? formatSleepMinutes(formMinutes) : '–'}
               </span>
             </div>
+            <DuringSleepHint startMs={formStart} endMs={formEnd} />
 
             <LinkedDiaperFields
               draft={form.diaper}

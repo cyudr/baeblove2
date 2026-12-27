@@ -4,7 +4,6 @@ import {
   nextFeedTimeText,
   getDiaperLoadBadgeClass,
   getStoolBadgeClass,
-  formatStoolWord,
 } from '../../../utils/careInterpreter';
 import { clock } from './FeedTimer';
 import { type PlannedFeedPick } from '../../charts/RoutineTrendCharts';
@@ -320,9 +319,9 @@ export const RoutineStatusCards: React.FC<RoutineStatusCardsProps> = ({
                           {lastDiaperSummary.diaperLoadLabel}
                         </span>
                       )}
-                      {lastDiaperSummary.stool && (
+                      {lastDiaperSummary.stoolText && (
                         <span className={`font-semibold ${getStoolBadgeClass(lastDiaperSummary.stool)}`}>
-                          {formatStoolWord(lastDiaperSummary.stool)}
+                          {lastDiaperSummary.stoolText}
                         </span>
                       )}
                       {lastDiaperSummary.elapsedSinceLastLabel && (

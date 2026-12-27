@@ -200,6 +200,7 @@ export function normalizeRoutineRow(saved: Record<string, unknown>): RoutineReco
         : null
     ),
     stool: raw.stool !== null && raw.stool !== undefined ? String(raw.stool) : null,
+    stool_texture: raw.stool_texture !== null && raw.stool_texture !== undefined ? toNullableText(String(raw.stool_texture)) : null,
     name: raw.name !== null && raw.name !== undefined ? String(raw.name) : null,
     remark: raw.remark !== null && raw.remark !== undefined ? String(raw.remark) : null,
     feed_duration_min:

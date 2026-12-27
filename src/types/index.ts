@@ -215,6 +215,8 @@ export interface RoutineRecord {
   diaper: string | null;
   'diaper load': number | null;
   stool: string | null;
+  /** 'watery', 'loose', 'soft', 'firm' or 'hard' (APP_CONFIG.diaper.stoolTextures). */
+  stool_texture?: string | null;
   name: string | null;
   remark: string | null;
   feed_duration_min: number | null;
@@ -234,6 +236,7 @@ export interface NewRoutineRecordInput {
   diaper?: string | null;
   'diaper load'?: number | null;
   stool?: string | null;
+  stool_texture?: string | null;
   name?: string | null;
   remark?: string | null;
   feed_duration_min?: number | null;

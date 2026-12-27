@@ -1,3 +1,4 @@
+import { stoolWords } from '../../../utils/stoolTexture';
 import React from 'react';
 import {
   formatDiaperLoadText,
@@ -7,7 +8,6 @@ import {
   getFeedingMethodBadgeClass,
   getRoutineRecordDate,
   getStoolBadgeClass,
-  formatStoolWord,
 } from '../../../utils/careInterpreter';
 import {
   Plus,
@@ -217,11 +217,11 @@ export const HistoryRoutineTable: React.FC<HistoryRoutineTableProps> = ({
                       )}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
-                      {row.stool ? (
+                      {stoolWords(row) ? (
                         <span
                           className={`inline-block font-bold ${getStoolBadgeClass(row.stool)}`}
                         >
-                          {formatStoolWord(row.stool)}
+                          {stoolWords(row)}
                         </span>
                       ) : (
                         '—'

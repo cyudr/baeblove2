@@ -1,3 +1,4 @@
+import { SleepClashHint } from '../../common/TimeHints';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MapPin, Play, Square, Plus, X, Trash2, Pencil, ArrowLeftRight } from 'lucide-react';
 import { confirmDelete } from '../../../lib/deleteConfirm';
@@ -818,6 +819,16 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                 </span>
               )}
             </div>
+            <SleepClashHint
+              startMs={formStart}
+              endMs={formEnd}
+              editingId={form.editingId}
+              onFix={(field, date, time) =>
+                field === 'start'
+                  ? setFormStart(date, time)
+                  : setForm({ ...form, endDate: date, endTime: time, timesTouched: true, fillIn: false })
+              }
+            />
 
             <div>
               <div className={`${labelClass} mb-1`}>Type</div>

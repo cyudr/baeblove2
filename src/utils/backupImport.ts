@@ -109,6 +109,7 @@ export const IMPORT_TABLES: ImportTableDef[] = [
       diaper: 'text',
       'diaper load': 'int',
       stool: 'text',
+      stool_texture: 'text',
       feed_duration_min: 'int',
       feeding_method: 'text',
       remark: 'text',

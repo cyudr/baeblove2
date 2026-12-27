@@ -17,6 +17,8 @@ import {
   parseDiaperLoadCount,
 } from '../../utils/careInterpreter';
 import { StoolSelect } from '../common/StoolSelect';
+import { holdsStool, StoolTextureChips } from '../common/StoolTextureChips';
+import { splitTextureRemark, stoolTextureOf } from '../../utils/stoolTexture';
 import { DiaperLoadControl } from '../common/DiaperLoadControl';
 import { DiaperTimeField, SavedDiapers } from '../common/LinkedDiaperFields';
 import { diaperDateNearFeed, splitFeedDiaper } from '../../lib/diaperLinks';
@@ -65,6 +67,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
   const [diaper, setDiaper] = useState('');
   const [diaperLoad, setDiaperLoad] = useState(DEFAULT_DIAPER_LOAD);
   const [stool, setStool] = useState('');
+  const [stoolTexture, setStoolTexture] = useState('');
   /** The diaper's own time when it is saved with a feed; empty = the feed's time. */
   const [diaperTime, setDiaperTime] = useState('');
 
@@ -115,8 +118,9 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
       setDiaper(routineRecord.diaper ?? '');
       setDiaperLoad(normalizeDiaperLoad(routineRecord['diaper load'], DEFAULT_DIAPER_LOAD));
       setStool(normalizeStoolValue(routineRecord.stool));
+      setStoolTexture(stoolTextureOf(routineRecord));
       setDiaperTime('');
-      setRemark(routineRecord.remark ?? '');
+      setRemark(splitTextureRemark(routineRecord.remark).rest);
     }
   }, [growthRecord, routineRecord]);
 
@@ -225,6 +229,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
           diaper: diaper.trim() || null,
           'diaper load': hasDiaperContext ? loadCount : null,
           stool: cleanStool,
+          stool_texture: (holdsStool(diaper, stool) && stoolTexture) || null,
           name: loggedBy.trim() || null,
           remark: remark.trim() || null,
         };
@@ -244,6 +249,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
           setDiaper('');
           setDiaperLoad(DEFAULT_DIAPER_LOAD);
           setStool('');
+          setStoolTexture('');
           setDiaperTime('');
         }
 
@@ -520,6 +526,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                   />
                 )}
               </div>
+              {holdsStool(diaper, stool) && <StoolTextureChips value={stoolTexture} onChange={setStoolTexture} />}
               <SavedDiapers of={routineRecord ? { table: 'routine', id: routineRecord.id } : null} noun="feed" />
 
               <div>

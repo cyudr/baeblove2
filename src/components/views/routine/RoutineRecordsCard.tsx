@@ -1,3 +1,4 @@
+import { stoolWords } from '../../../utils/stoolTexture';
 import { OlderHistoryNote } from '../../common/OlderHistoryNote';
 import { careDayOfDateTime, careToday } from '../../../lib/dayTimes';
 import { deleteWithUndo, useIsPendingDelete } from '../../../lib/undoStore';
@@ -21,7 +22,6 @@ import { CaregiverFilter } from '../../common/CaregiverFilter';
 import {
   formatDiaperLoadText,
   formatFeedingMethodLabel,
-  formatStoolWord,
   getDiaperBadgeClass,
   getDiaperLoadBadgeClass,
   getRoutineRecordDate,
@@ -427,7 +427,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
             {formatDiaperLoadText(row['diaper load'])}
           </span>
         )}
-        {row.stool && <span className={`font-bold ${getStoolBadgeClass(row.stool)}`}>{formatStoolWord(row.stool)}</span>}
+        {stoolWords(row) && <span className={`font-bold ${getStoolBadgeClass(row.stool)}`}>{stoolWords(row)}</span>}
       </span>
     );
   };

@@ -6,11 +6,12 @@ import { DATA_KINDS } from '../../lib/dataKinds';
 import { confirmDelete } from '../../lib/deleteConfirm';
 import { DiaperLoadControl } from './DiaperLoadControl';
 import { StoolSelect } from './StoolSelect';
+import { holdsStool, StoolTextureChips } from './StoolTextureChips';
+import { splitTextureRemark, stoolWords } from '../../utils/stoolTexture';
 import {
   DEFAULT_DIAPER_LOAD,
   doesRecordMatchProfile,
   formatDiaperLoadText,
-  formatStoolWord,
   isStoolWarning,
   normalizeStoolValue,
   parseDiaperLoadCount,
@@ -32,11 +33,12 @@ export interface LinkedDiaperDraft {
   diaper: string;
   load: string;
   stool: string;
+  texture: string;
   /** Empty until the person picks a time: then the record's end time is used. */
   time: string;
 }
 
-export const emptyLinkedDiaper = (): LinkedDiaperDraft => ({ diaper: '', load: DEFAULT_DIAPER_LOAD, stool: '', time: '' });
+export const emptyLinkedDiaper = (): LinkedDiaperDraft => ({ diaper: '', load: DEFAULT_DIAPER_LOAD, stool: '', texture: '', time: '' });
 
 export const hasDiaper = (d: LinkedDiaperDraft) => Boolean(d.diaper || normalizeStoolValue(d.stool));
 
@@ -46,7 +48,7 @@ const hhmm = (t: string | null) => (t ?? '').slice(0, 5);
 export function diaperLine(r: RoutineRecord): string {
   const parts: string[] = [r.diaper || 'Diaper'];
   if (r['diaper load'] !== null && r['diaper load'] > 1) parts[0] += ` ${formatDiaperLoadText(r['diaper load'])}`;
-  if (r.stool) parts.push(formatStoolWord(r.stool));
+  if (stoolWords(r)) parts.push(stoolWords(r));
   return parts.join(' · ');
 }
 
@@ -78,6 +80,7 @@ export function useSaveLinkedDiaper() {
       diaper: draft.diaper || null,
       'diaper load': parseDiaperLoadCount(draft.load, 1),
       stool: normalizeStoolValue(draft.stool) || null,
+      ...(draft.texture && holdsStool(draft.diaper, draft.stool) ? { stool_texture: draft.texture } : {}),
       name: caregiver.trim() || null,
       linked_table: ref.table,
       linked_id: ref.id,
@@ -111,6 +114,8 @@ function useRemoveLinkedDiaper() {
           diaper: null,
           'diaper load': null,
           stool: null,
+          stool_texture: null,
+          remark: splitTextureRemark(r.remark).rest || null,
           linked_table: null,
           linked_id: null,
         })
@@ -241,6 +246,9 @@ export const LinkedDiaperFields: React.FC<LinkedDiaperFieldsProps> = ({ draft, o
           </div>
           <DiaperTimeField value={draft.time} defaultTime={defaultTime} onChange={(time) => onChange({ ...draft, time })} />
         </div>
+      )}
+      {open && holdsStool(draft.diaper, draft.stool) && (
+        <StoolTextureChips value={draft.texture} onChange={(texture) => onChange({ ...draft, texture })} />
       )}
       {open && isStoolWarning(draft.stool) && (
         <p role="note" className="text-xs font-semibold text-red-700 dark:text-red-300">

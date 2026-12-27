@@ -1,4 +1,9 @@
 import React from 'react';
+import { DuringSleepHint, FeedEndHint } from '../../common/TimeHints';
+import { holdsStool, StoolTextureChips } from '../../common/StoolTextureChips';
+import { stashTakeText, type StashTake } from '../../../utils/stashTake';
+import { parseLocalDateTimeMs } from '../../../utils/stashFreshness';
+import { NOT_FROM_STASH } from './useRoutineLogForm';
 import { APP_CONFIG } from '../../../appConfig';
 import {
   DEFAULT_DIAPER_LOAD,
@@ -118,17 +123,21 @@ export interface RoutineLogSheetProps {
   setStashItemId: React.Dispatch<React.SetStateAction<string>>;
   setStashOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setStool: React.Dispatch<React.SetStateAction<string>>;
+  setStoolTexture: React.Dispatch<React.SetStateAction<string>>;
   sheetFeedOn: boolean;
   sheetFeedPart: FeedPart;
   sheetTitle: string;
   sheetToggleKinds: RoutineLogKind[];
   /** The form holds a feed and a diaper: the diaper can have its own time. */
   showDiaperTime: boolean;
+  /** The oldest usable bottles this feed's EBM would come from, when no bottle is picked. */
+  oldestFirst: StashTake[] | null;
   stashCountsLine: string;
   stashItemId: string;
   stashOpen: boolean;
   stashPlaceLabel: (it: (import("../../../types").MilkStashItem[])[number]) => "Fridge" | "Room" | "Thawed";
   stool: string;
+  stoolTexture: string;
   suggestedChipMl: number | null;
   /** The suggested amount is the rest of a feed begun with a small bottle. */
   suggestedChipIsRest: boolean;
@@ -191,22 +200,27 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
   setStashItemId,
   setStashOpen,
   setStool,
+  setStoolTexture,
   sheetFeedOn,
   sheetFeedPart,
   sheetTitle,
   sheetToggleKinds,
   showDiaperTime,
+  oldestFirst,
   stashCountsLine,
   stashItemId,
   stashOpen,
   stashPlaceLabel,
   stool,
+  stoolTexture,
   suggestedChipMl,
   suggestedChipIsRest,
   toggleSheetKind,
 }) => {
   const diaperDate =
     diaperTime && routineTime && routineDate ? diaperDateNearFeed(diaperTime, routineDate, routineTime) : routineDate;
+  const feedMinutes = parseInt(feedDurationMin, 10) || 0;
+  const feedStartMs = parseLocalDateTimeMs(routineDate, routineTime);
   return (
     <>
       {logSheetMode !== null && (
@@ -283,6 +297,21 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
               }}
             />
 
+            {sheetFeedOn && editingRoutineId === null && (
+              <FeedEndHint
+                date={routineDate}
+                time={routineTime}
+                durationMin={feedDurationMin}
+                onStart={(d, t) => {
+                  setRoutineDate(d);
+                  setRoutineTime(t);
+                }}
+              />
+            )}
+            {sheetFeedOn && (parseMl(ebmMl) || parseMl(formulaMl) || feedMinutes > 0) ? (
+              <DuringSleepHint startMs={feedStartMs} endMs={feedStartMs === null ? null : feedStartMs + feedMinutes * 60_000} />
+            ) : null}
+
             <div>
               <div className="text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">Caregiver</div>
               <CaregiverChips value={loggedBy} onChange={setLoggedBy} />
@@ -342,8 +371,10 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
                           EBM from the stash
                         </span>
                         {!stashOpen && (
-                          <span className="block text-xs text-stone-500 dark:text-stone-400 tabular-nums truncate">
+                          <span className="block text-xs text-stone-500 dark:text-stone-400 tabular-nums">
                             {(() => {
+                              if (stashItemId === NOT_FROM_STASH) return 'Not from the stash · ';
+                              if (!stashItemId && oldestFirst) return `${stashTakeText(oldestFirst)} · `;
                               const bag = feedableStash.find((it) => it.id === stashItemId);
                               return bag ? `Using ${stashPlaceLabel(bag).toLowerCase()} ${bag.remainingVolumeMl} mL · ` : '';
                             })()}
@@ -360,12 +391,26 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
                         <div className="text-xs text-stone-500 dark:text-stone-400 tabular-nums mb-1.5">{stashCountsLine}</div>
                         {feedableStash.length > 0 ? (
                           <div className="flex flex-wrap gap-1.5">
+                        {oldestFirst && (
+                          <button
+                            type="button"
+                            onClick={() => setStashItemId('')}
+                            aria-pressed={stashItemId === ''}
+                            className={`min-h-[2.25rem] px-3 rounded-full border text-xs font-semibold cursor-pointer tabular-nums ${
+                              stashItemId === ''
+                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700'
+                            }`}
+                          >
+                            {stashTakeText(oldestFirst)}
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => setStashItemId('')}
-                          aria-pressed={stashItemId === ''}
+                          onClick={() => setStashItemId(NOT_FROM_STASH)}
+                          aria-pressed={stashItemId === NOT_FROM_STASH || (stashItemId === '' && !oldestFirst)}
                           className={`min-h-[2.25rem] px-3 rounded-full border text-xs font-semibold cursor-pointer ${
-                            stashItemId === ''
+                            stashItemId === NOT_FROM_STASH || (stashItemId === '' && !oldestFirst)
                               ? 'bg-stone-900 text-white border-stone-900 dark:bg-white dark:text-stone-900 dark:border-white'
                               : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700'
                           }`}
@@ -513,6 +558,7 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
                     />
                   )}
                 </div>
+                {holdsStool(diaper, stool) && <StoolTextureChips value={stoolTexture} onChange={setStoolTexture} />}
                 {diaper && !DIAPER_PRESETS.includes(diaper as (typeof DIAPER_PRESETS)[number]) && (
                   <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">Diaper: {diaper}</div>
                 )}
@@ -524,6 +570,7 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
                       setDiaper('');
                       setDiaperLoad(DEFAULT_DIAPER_LOAD);
                       setStool('');
+                      setStoolTexture('');
                       setDiaperTime('');
                     }}
                     className="w-full min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-bold text-rose-700 dark:text-rose-300 cursor-pointer"

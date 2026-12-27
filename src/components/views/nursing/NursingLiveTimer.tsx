@@ -9,6 +9,7 @@ import {
 import {
   openAlarmPrompt,
 } from '../../../utils/alarmTrigger';
+import { LeftoverTimers } from './LeftoverTimers';
 import { PowerPumpCourseLine, PowerPumpRunBanner, PowerPumpSetupSheet } from './PowerPump';
 import {
   setExprBoth,
@@ -136,6 +137,15 @@ export const NursingLiveTimer: React.FC<NursingLiveTimerProps> = ({
             ))}
           </div>
         </div>
+
+        <LeftoverTimers
+          sessions={activeBreastfeedingSessions}
+          onFinish={(form) => {
+            setTimerMode(form === 'latch' ? 'latch' : 'expression');
+            void (form === 'latch' ? saveLatchTimerSession(true) : saveExprTimerSession(true));
+          }}
+          onClear={(form) => (form === 'latch' ? resetLatchTimer() : resetExprTimer())}
+        />
 
         {timerMode === 'latch' ? (
           <div className="grid grid-cols-2 gap-2">

@@ -24,6 +24,7 @@
 --   8     songs.labels: up to 5 labels per lullaby
 --   9     immunisations.stage and tag: the family's own vaccines on the schedule
 --   10    Times in GMT (logged_at, ended_at, alarm_at) and time_zone on every app table
+--   11    routine.stool_texture: how the stool was (Dec 2026)
 --
 -- Adding to this file: append a new numbered part at the end with the month it was added,
 -- list it here, and keep every statement additive and safe to run again.
@@ -1000,5 +1001,12 @@ begin
       else 'The moment of alarm_date and alarm_time, in GMT (the first one, for a repeating reminder).' end);
   end loop;
 end $$;
+
+
+-- ============================================================================
+-- 11. How the stool was (December 2026): watery, loose, soft, firm or hard, next to its colour
+-- ============================================================================
+alter table public.routine add column if not exists stool_texture varchar;
+comment on column public.routine.stool_texture is 'How the stool was: watery, loose, soft, firm or hard.';
 
 notify pgrst, 'reload schema';
