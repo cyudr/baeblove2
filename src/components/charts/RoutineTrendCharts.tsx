@@ -26,6 +26,7 @@ import { useMilkPlanEdits } from '../../lib/milkPlanEdits';
 import { LoggedFeedPicker, PlannedFeedModal } from './MilkBarEditModals';
 import {
   countFeedsLeftToday,
+  nextDayYmd,
 } from '../../utils/milkPlan';
 import { DiaperOutputTrendChart } from './routine/DiaperOutputTrendChart';
 import { FeedingVolumeTrendChart } from './routine/FeedingVolumeTrendChart';
@@ -479,6 +480,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                 part="top"
                 planEdits={planEditsByDay[visibleMilkDate]}
                 todayPlanEdits={planEditsByDay[todayStr]}
+                tomorrowPlanEdits={planEditsByDay[nextDayYmd(todayStr)]}
                 activeMilkDate={visibleMilkDate}
                 focusDate={focusDate}
                 todayStr={todayStr}
@@ -559,6 +561,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
                     roundLeft={i === 0}
                     planEdits={planEditsByDay[d]}
                     todayPlanEdits={planEditsByDay[todayStr]}
+                    tomorrowPlanEdits={planEditsByDay[nextDayYmd(todayStr)]}
                     onPickLoggedFeed={onEditFeedRecord ? handlePickLoggedFeed : undefined}
                     onPickPlannedFeed={profile?.id ? handlePickPlannedFeed : undefined}
                     activeMilkDate={d}

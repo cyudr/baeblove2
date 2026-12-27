@@ -566,7 +566,7 @@ describe('planned feeds added by hand', () => {
     expect(edits).toEqual([{ time: '13:30', ml: 60, seq: 4, added: true }]);
     const { slots } = planTodayFeeds({ ...base, edits });
     expect(slots).toHaveLength(before.length + 1);
-    expect(slots.map((s) => hhmm(s.atMs)).slice(0, 3)).toEqual(['12:00', '13:30', '15:00']);
+    expect(slots.map((s) => hhmm(s.atMs)).slice(0, 3)).toEqual(['12:00', '13:30', '16:30']);
     expect(slots.map((s) => s.feedNumber)).toEqual(slots.map((_, i) => i + 3));
     expect(slots[0].volumeMl).toBe(110);
     expect(slots.reduce((n, s) => n + s.volumeMl, 0)).toBe(500);
@@ -598,8 +598,10 @@ describe('planned feeds added by hand', () => {
   it('a suggested feed that would count as the same feed gives way', () => {
     const edits = [{ time: '12:20', ml: 60, seq: 4, added: true }];
     expect(planTodayFeeds({ ...base, edits }).slots.map((s) => hhmm(s.atMs))).not.toContain('12:00');
-    expect(plannedFeedNear(at('12:20'), before)?.feedNumber).toBe(3);
-    expect(plannedFeedNear(at('13:30'), before)).toBeNull();
+    expect(plannedFeedNear(at('12:20'), before)).toBeNull();
+    const slots = [{ atMs: at('12:00'), feedNumber: 3, edited: true }];
+    expect(plannedFeedNear(at('12:20'), slots)?.feedNumber).toBe(3);
+    expect(plannedFeedNear(at('13:30'), slots)).toBeNull();
   });
 
   it('works on the next day and on a day with nothing planned', () => {
@@ -613,5 +615,87 @@ describe('planned feeds added by hand', () => {
   it('starts at a usual gap after the last feed, else in the longest gap ahead', () => {
     expect(hhmm(defaultAddedFeedMs(day, at('10:00'), [{ atMs: at('12:00') }], 180))).toBe('15:00');
     expect(hhmm(defaultAddedFeedMs(day, at('10:00'), [{ atMs: at('12:00') }, { atMs: at('18:00') }, { atMs: at('22:00') }], 180))).toBe('15:00');
+  });
+
+  describe('every projected time adjusts around an added feed (owner, Dec 27 2026)', () => {
+    const times = (slots: Array<{ atMs: number }>) => slots.map((s) => hhmm(s.atMs));
+    const next = '2026-12-31';
+    const plan = (feed: { time: string; ml: number }, extra = {}) =>
+      planTodayFeeds({ ...base, edits: withAddedFeed([], feed, day, before, 3), ...extra }).slots;
+
+    it('starts from 12:00, 15:00, 18:00, 21:00', () => expect(times(before)).toEqual(['12:00', '15:00', '18:00', '21:00']));
+
+    it('first of the day: the rest follow it at the usual gap', () => {
+      const slots = plan({ time: '10:30', ml: 60 });
+      expect(times(slots)).toEqual(['10:30', '13:30', '16:30', '19:30', '22:30']);
+      expect(slots.reduce((n, s) => n + s.volumeMl, 0)).toBe(500);
+    });
+
+    it('last of the day: the feeds before it spread evenly up to it, the next feed stays', () => {
+      const slots = plan({ time: '23:00', ml: 60 });
+      expect(times(slots)).toEqual(['12:00', '14:45', '17:30', '20:15', '23:00']);
+      expect(slots.map((s) => s.feedNumber)).toEqual([3, 4, 5, 6, 7]);
+      expect(slots.reduce((n, s) => n + s.volumeMl, 0)).toBe(500);
+    });
+
+    it('close to a suggested feed: that one makes room, before or after it', () => {
+      expect(times(plan({ time: '20:50', ml: 60 }))).toEqual(['12:00', '14:56', '17:52', '20:50', '23:50']);
+      expect(times(plan({ time: '21:20', ml: 60 }))).toEqual(['12:00', '15:06', '18:12', '21:20']);
+      expect(times(plan({ time: '12:20', ml: 60 }))).toEqual(['12:20', '15:20', '18:20', '21:20']);
+    });
+
+    it('moving an added feed gives sensible times both ways', () => {
+      const last = withAddedFeed([], { time: '23:00', ml: 60 }, day, before, 3);
+      const earlier = withAddedFeed(last, { time: '20:30', ml: 60 }, day, planTodayFeeds({ ...base, edits: last }).slots, 3, 7);
+      expect(times(planTodayFeeds({ ...base, edits: earlier }).slots).slice(0, 4)).toEqual(['12:00', '14:50', '17:40', '20:30']);
+      const first = withAddedFeed([], { time: '10:30', ml: 60 }, day, before, 3);
+      const later = withAddedFeed(first, { time: '23:00', ml: 60 }, day, planTodayFeeds({ ...base, edits: first }).slots, 3, 3);
+      expect(times(planTodayFeeds({ ...base, edits: later }).slots)).toEqual(['12:00', '14:45', '17:30', '20:15', '23:00']);
+    });
+
+    it('leaves no hole when the milk left needs fewer feeds', () => {
+      const slots = plan({ time: '23:00', ml: 280 });
+      expect(times(slots)).toEqual(['12:00', '15:40', '19:20', '23:00']);
+    });
+
+    it('two added feeds: the times between them are even', () => {
+      const one = withAddedFeed([], { time: '10:30', ml: 60 }, day, before, 3);
+      const slots = planTodayFeeds({ ...base, edits: one }).slots;
+      const two = withAddedFeed(one, { time: '23:30', ml: 60 }, day, slots, 3);
+      expect(times(planTodayFeeds({ ...base, edits: two }).slots)).toEqual(['10:30', '13:06', '15:42', '18:18', '20:54', '23:30']);
+    });
+
+    it('taking the added feed out brings the old times back', () => {
+      const edits = withAddedFeed([], { time: '23:00', ml: 60 }, day, before, 3);
+      expect(planTodayFeeds({ ...base, edits: withoutAddedFeed(edits, 7) }).slots).toEqual(before);
+    });
+
+    it('keeps feeds below the maximum by using a shorter gap', () => {
+      const slots = plan({ time: '10:30', ml: 60 }, { targetMl: 860, perFeedMaxMl: 150 });
+      expect(Math.max(...slots.map((s) => s.volumeMl))).toBeLessThanOrEqual(150);
+      expect(slots.reduce((n, s) => n + s.volumeMl, 0)).toBe(660);
+    });
+
+    it('a feed added just after midnight moves the last feeds of today', () => {
+      const nextDayEdits = [{ time: '00:30', ml: 60, seq: 1, added: true }];
+      expect(times(planTodayFeeds({ ...base, edits: [], nextDayEdits }).slots)).toEqual(['12:00', '15:07', '18:14', '21:21']);
+    });
+
+    it('a new day: first and last added feeds move the other feeds', () => {
+      const usual = ['06:00', '10:00', '14:00', '18:00', '22:00'].map((time) => ({ time, volumeMl: 100 }));
+      const opts = { feedsPerDay: 6 };
+      const slots = planNextDayFeeds(usual, null, [], next, 600, opts);
+      const first = withAddedFeed([], { time: '03:00', ml: 100 }, next, slots, 1);
+      expect(times(planNextDayFeeds(usual, null, first, next, 600, opts))).toEqual(['03:00', '07:00', '11:00', '15:00', '19:00', '23:00']);
+      const last = withAddedFeed([], { time: '23:30', ml: 100 }, next, slots, 1);
+      expect(times(planNextDayFeeds(usual, null, last, next, 600, opts))).toEqual(['06:00', '09:30', '13:00', '16:30', '20:00', '23:30']);
+    });
+
+    it('a feed added late today moves a next feed that falls after midnight', () => {
+      const rec2 = { ...rec, recommendedTimestampMs: new Date(`${next}T00:30`).getTime(), recommendedTime: '00:30', recommendedDate: next } as NextFeedRecommendation;
+      const opts = { feedsPerDay: 6, previousFeedMs: at('23:00') };
+      const slots = planNextDayFeeds([], rec2, [], next, 600, opts);
+      expect(slots[0].atMs - at('23:00')).toBeGreaterThanOrEqual(180 * 60_000);
+    });
   });
 });

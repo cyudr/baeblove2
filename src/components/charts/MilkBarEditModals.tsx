@@ -168,7 +168,7 @@ export const PlannedFeedModal: React.FC<{
           />
 
           <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 leading-relaxed">
-            The other planned feeds share what is left of the day's total. Changes also show on your other devices.
+            {adding || added ? 'The other planned feeds move around it and share' : 'The other planned feeds share'} what is left of the day's total. Changes also show on your other devices.
           </p>
 
           {error && <p className="text-[0.6875rem] font-semibold text-rose-600 dark:text-rose-400">{error}</p>}

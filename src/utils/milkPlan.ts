@@ -293,6 +293,114 @@ export interface TodayFeedPlan {
   earliestPlanMs: number | null;
 }
 
+interface HandFeed {
+  atMs: number;
+  /** 0 = that feed is skipped: its number and place stay used up. */
+  ml: number;
+}
+
+/** Where the suggested feeds go around the feeds set by hand, see layoutAroundHandFeeds. */
+interface HandLayoutArgs {
+  /** The first suggested feed (the next feed suggestion, or the new day's first feed). */
+  firstMs: number;
+  firstNumber: number;
+  /** The usual gap between feeds. */
+  gapMs: number;
+  /** Feeds set by hand, by feed number. */
+  hand: Map<number, HandFeed>;
+  /** How many suggested feeds the day has (null: as many as fit at the gap). */
+  feedCount: number | null;
+  /** With feedCount: more feeds may follow at the gap while there are hours left. */
+  allowExtra?: boolean;
+  endMs: number;
+  /** A feed added early the next day: today's last feeds keep a proper gap from it. */
+  nextDayFeedMs?: number | null;
+  /** Suggested feeds from this number on are left out. */
+  beforeNumber?: number;
+}
+
+/**
+ * Times of the suggested feeds on a day with a feed added by hand (owner, Dec 27 2026: every
+ * projected time adjusts, also when the added feed is the first or last of the day). Feeds after a
+ * feed set by hand follow it at the usual gap. Feeds before it are spread evenly up to it; the next
+ * feed suggestion itself keeps its time, because it comes from the last feed logged. A feed there
+ * is no room for before it is left out.
+ */
+function layoutAroundHandFeeds(args: HandLayoutArgs): { feeds: Array<{ atMs: number; num: number; isFirst: boolean }>; extra: number } {
+  const { minGapRatio, lastFeedBeforeDayEndMin } = APP_CONFIG.feeding.milkPlanEdits.fitMilk;
+  const { spreadMinGapRatio } = APP_CONFIG.feeding.milkPlanEdits;
+  const { maxProjectedSlices } = APP_CONFIG.feeding.nextFeedPrediction;
+  const { firstMs, gapMs, hand, endMs } = args;
+  const mergeMs = feedMergeGapMin() * 60_000;
+  const toMinute = (ms: number) => Math.floor(ms / 60_000) * 60_000;
+  const lastOkMs = endMs - lastFeedBeforeDayEndMin * 60_000;
+  const cutNumber = args.beforeNumber ?? Infinity;
+  const anchors = [...hand].filter(([, h]) => h.ml > 0).sort((a, b) => a[1].atMs - b[1].atMs);
+  const anchorNumbers = new Set(anchors.map(([num]) => num));
+  const feeds: Array<{ atMs: number; num: number; isFirst: boolean }> = [];
+  let left = args.feedCount ?? Infinity;
+  let nextNum = args.firstNumber;
+  /** The hand feed before the feeds being placed (null: none yet, they start at firstMs). */
+  let prevMs: number | null = null;
+
+  const place = (num: number, atMs: number) => {
+    left -= 1;
+    if (!hand.has(num) && atMs < endMs) feeds.push({ atMs, num, isFirst: atMs === firstMs && prevMs === null });
+  };
+  /** Up to `count` feeds spread evenly before untilMs, fewer when they would be too close. */
+  const spreadUntil = (untilMs: number, count: number): number[] => {
+    const minStepMs = Math.max(mergeMs, spreadMinGapRatio * gapMs);
+    if (prevMs === null) {
+      if (count < 1 || untilMs - firstMs <= mergeMs) return [];
+      const n = Math.max(1, Math.min(count, Math.floor((untilMs - firstMs) / minStepMs)));
+      const stepMs = toMinute((untilMs - firstMs) / n);
+      return Array.from({ length: n }, (_, i) => firstMs + i * stepMs);
+    }
+    const fromMs = prevMs;
+    const n = Math.max(0, Math.min(count, Math.floor((untilMs - fromMs) / minStepMs) - 1));
+    const stepMs = toMinute((untilMs - fromMs) / (n + 1));
+    return Array.from({ length: n }, (_, i) => fromMs + (i + 1) * stepMs);
+  };
+
+  for (const [seq, h] of anchors) {
+    const nums: number[] = [];
+    for (let n = nextNum; n < seq && n < cutNumber; n++) if (!anchorNumbers.has(n)) nums.push(n);
+    spreadUntil(h.atMs, Math.min(nums.length, left)).forEach((t, i) => place(nums[i], t));
+    nextNum = Math.max(nextNum, seq + 1);
+    prevMs = h.atMs;
+  }
+
+  const placeNext = (atMs: number): boolean => {
+    while (anchorNumbers.has(nextNum)) nextNum += 1;
+    if (nextNum >= cutNumber || feeds.length >= maxProjectedSlices) return false;
+    place(nextNum, atMs);
+    nextNum += 1;
+    return true;
+  };
+  const baseMs: number = prevMs ?? firstMs;
+  if (args.nextDayFeedMs) {
+    const gaps = Math.round((args.nextDayFeedMs - baseMs) / gapMs);
+    const count = Math.min(left, prevMs === null ? Math.max(1, gaps) : gaps - 1);
+    for (const t of spreadUntil(args.nextDayFeedMs, count)) if (!placeNext(t)) break;
+    return { feeds, extra: 0 };
+  }
+  // After the last hand feed: at the usual gap, a little closer when a set number has to fit.
+  let atMs = prevMs === null ? firstMs : prevMs + gapMs;
+  let stepMs = gapMs;
+  if (args.feedCount !== null && left > 0) {
+    const steps = prevMs === null ? left - 1 : left;
+    if (steps > 0) stepMs = toMinute(Math.min(gapMs, Math.max(minGapRatio * gapMs, (lastOkMs - baseMs) / steps)));
+    if (prevMs !== null) atMs = prevMs + stepMs;
+  }
+  while (left > 0 && atMs < endMs && placeNext(atMs)) atMs += stepMs;
+  let extra = 0;
+  while (args.allowExtra && args.feedCount !== null && left <= 0 && atMs <= lastOkMs && placeNext(atMs)) {
+    extra += 1;
+    atMs += stepMs;
+  }
+  return { feeds, extra };
+}
+
 /**
  * One day's planned feeds, tracked by feed number (owner, Dec 20 2026). Suggested slots are
  * numbered from firstNumber; a change saved for a feed number replaces that feed (its time and
@@ -301,8 +409,8 @@ export interface TodayFeedPlan {
  * suggested feeds share what is left of goalMl. Unless fixedCount, only as many of them are kept
  * as the amount left needs (at about typicalMl each, never under minShareRatio of it), so no
  * tiny leftover feed is planned. Older changes without a feed number replace by time. A feed added
- * by hand takes its number and the suggested feeds from there on move up one; a suggested feed that
- * would count as the same feed (within the session merge gap) gives way to it.
+ * by hand takes its number and the suggested feeds from there on move up one; all suggested times
+ * then follow the feeds set by hand (layoutAroundHandFeeds).
  */
 export function planDayBySequence(args: {
   dateYmd: string;
@@ -323,6 +431,12 @@ export function planDayBySequence(args: {
   /** With fixedCount: how many of the suggested feeds are extra, dropped first when shares get too small. */
   extraFeeds?: number;
   stepMs: number;
+  /** The usual gap between the day's feeds, for the times around a feed added by hand. */
+  gapMs: number;
+  /** With fixedCount: more feeds may be planned when an added feed leaves hours over. */
+  allowExtra?: boolean;
+  /** A feed added early the next day, which today's last feeds make room for (local ms). */
+  nextDayFeedMs?: number | null;
   edits: MilkPlanEdit[];
   maxPerFeedMl?: number | null;
   roundTo?: number;
@@ -341,13 +455,30 @@ export function planDayBySequence(args: {
     } else legacy.push({ atMs, ml });
   }
   type Draft = { atMs: number; ml: number; edited: boolean; isFirst: boolean; num?: number; added?: boolean };
-  const drafts: Draft[] = [];
+  let drafts: Draft[] = [];
+  let extraFeeds = args.extraFeeds ?? 0;
+  const layoutArgs: HandLayoutArgs | null =
+    (added.size > 0 || args.nextDayFeedMs) && args.suggestedTimes.length > 0
+      ? {
+          firstMs: args.suggestedTimes[0],
+          firstNumber: args.firstNumber,
+          gapMs: args.gapMs,
+          hand: new Map([...bySeq, ...added]),
+          feedCount: args.fixedCount ? args.suggestedTimes.length : null,
+          allowExtra: args.allowExtra,
+          endMs,
+          nextDayFeedMs: args.nextDayFeedMs,
+        }
+      : null;
   let lastMs: number | null = null;
   // A feed moved by hand moves the suggested feeds after it by as much (they follow in sequence).
   let shiftMs = 0;
   let nextNum = args.firstNumber;
-  args.suggestedTimes.forEach((t, i) => {
-    while (added.has(nextNum)) nextNum += 1;
+  if (layoutArgs) {
+    const layout = layoutAroundHandFeeds(layoutArgs);
+    drafts = layout.feeds.map((f) => ({ ...f, ml: 0, edited: false }));
+    extraFeeds += layout.extra;
+  } else args.suggestedTimes.forEach((t, i) => {
     const num = nextNum;
     nextNum += 1;
     const e = bySeq.get(num);
@@ -405,9 +536,9 @@ export function planDayBySequence(args: {
       leftMl = minShare;
     }
     count = Math.min(count, need);
-  } else if (args.extraFeeds && args.extraFeeds > 0) {
+  } else if (extraFeeds > 0) {
     const minShare = minPlannedShareMl(args.minShareMl, args.minFeedMl);
-    if (minShare > 0) count = Math.min(count, Math.max(count - args.extraFeeds, Math.floor(leftMl / minShare)));
+    if (minShare > 0) count = Math.min(count, Math.max(count - extraFeeds, Math.floor(leftMl / minShare)));
   }
   const maxMl = args.maxPerFeedMl && args.maxPerFeedMl > 0 ? args.maxPerFeedMl : null;
   let share = count > 0 ? leftMl / count : 0;
@@ -416,6 +547,13 @@ export function planDayBySequence(args: {
   share = Math.round(share / roundTo) * roundTo;
   if (share <= 0) count = 0;
   const keepOthers = new Set(others.slice(0, count));
+  // Feeds left out for lack of milk: the ones that stay are spread again, so no hole is left.
+  if (layoutArgs && count < others.length) {
+    const times = new Map(
+      layoutAroundHandFeeds({ ...layoutArgs, beforeNumber: others[count].num }).feeds.map((f) => [f.num, f.atMs])
+    );
+    for (const k of keepOthers) k.atMs = times.get(k.num as number) ?? k.atMs;
+  }
   // Easy amounts: with evenStepMl the shared feeds are rounded to that step and the last one takes
   // what is left, so sizes may differ slightly but still add up (owner, Dec 21 2026).
   const step = args.evenStepMl && args.evenStepMl > 0 ? args.evenStepMl : 0;
@@ -466,6 +604,8 @@ function planTodayFeedsUnnumbered(args: {
   loggedTimes: string[];
   /** Today's changes by hand. */
   edits: MilkPlanEdit[];
+  /** Tomorrow's changes by hand: a feed added soon after today ends moves today's last feeds. */
+  nextDayEdits?: MilkPlanEdit[];
   /** "Feeds per day" from the milk formula settings: the day's plan until its first feed is logged. */
   feedsPerDay?: number | null;
 }): TodayFeedPlan {
@@ -517,10 +657,14 @@ function planTodayFeedsUnnumbered(args: {
     lastFeedMs === null && recToday && !!args.feedsPerDay && args.feedsPerDay > 0 && !!recMl && goalMl > 0;
   const suggestedTimes: number[] = [];
   let extraFeeds = 0;
+  let dayGapMs = stepMs;
+  const hasAdded = activeEdits.some((e) => e.added);
+  const nextDayFeedMs = recToday ? earlyAddedFeedMs(args.nextDayEdits, nextDayYmd(args.todayYmd), endMs, stepMs) : null;
   if (recToday) {
     if (fromSetting) {
       const dayMl = Math.max(goalMl, recMl as number);
       const intervalMin = newDayIntervalMin(rec, args.feedsPerDay as number);
+      dayGapMs = intervalMin * 60_000;
       for (const f of spreadDayFeedsFromNextFeed({
         recMs: rec.recommendedTimestampMs,
         recMl: recMl as number,
@@ -542,15 +686,30 @@ function planTodayFeedsUnnumbered(args: {
       });
       extraFeeds = withExtra.length - suggestedTimes.length;
       suggestedTimes.splice(0, suggestedTimes.length, ...withExtra);
+    } else if (hasAdded || nextDayFeedMs !== null) {
+      // The times follow the feeds added by hand (layoutAroundHandFeeds, from planDayBySequence).
+      suggestedTimes.push(rec.recommendedTimestampMs);
+      if (perDay > 0 && recMl)
+        dayGapMs = gapAroundHandFeeds({
+          firstMs: rec.recommendedTimestampMs,
+          firstNumber: loggedCount + 1,
+          edits: activeEdits,
+          dateYmd: args.todayYmd,
+          nextDayFeedMs,
+          gapMs: stepMs,
+          minGapMs:
+            APP_CONFIG.feeding.milkPlanEdits.fitMilk.minGapRatio * Math.min(stepMs, (24 * 3_600_000) / perDay),
+          firstMl: recMl,
+          goalMl,
+          maxPerFeedMl: args.perFeedMaxMl,
+        });
     } else if (perDay > 0 && recMl) {
       // After the first feed: feeds follow the next feed at the suggested gap (which leans on
       // 24 hours ÷ feeds a day), as many as fit before the day ends (owner, Dec 21 2026).
       const { maxProjectedSlices } = APP_CONFIG.feeding.nextFeedPrediction;
       const { minGapRatio, lastFeedBeforeDayEndMin } = APP_CONFIG.feeding.milkPlanEdits.fitMilk;
       // The first planned feed: the next feed, or the change made by hand for that feed number.
-      let nextNumber = loggedCount + 1;
-      while (activeEdits.some((e) => e.added && e.seq === nextNumber)) nextNumber += 1;
-      const firstEdit = activeEdits.find((e) => !e.added && e.seq === nextNumber && Number(e.ml) > 0);
+      const firstEdit = activeEdits.find((e) => e.seq === loggedCount + 1 && Number(e.ml) > 0);
       const firstEditMs = firstEdit ? planTimeMs(args.todayYmd, firstEdit.time) : null;
       const startMs = firstEditMs ?? rec.recommendedTimestampMs;
       const firstMl = firstEdit ? Number(firstEdit.ml) : recMl;
@@ -606,10 +765,61 @@ function planTodayFeedsUnnumbered(args: {
     fixedCount: fromSetting,
     extraFeeds,
     stepMs: feedMergeGapMin() * 60_000,
+    gapMs: dayGapMs,
+    allowExtra: fromSetting,
+    nextDayFeedMs,
     edits: activeEdits,
     maxPerFeedMl: args.perFeedMaxMl,
   });
   return { slots, goalMl, activeEdits, earliestPlanMs };
+}
+
+/** The first feed added by hand on the next day, when it is too soon after dayEndMs for another feed between. */
+function earlyAddedFeedMs(edits: MilkPlanEdit[] | undefined, dateYmd: string, dayEndMs: number, gapMs: number): number | null {
+  const times = (edits ?? [])
+    .filter((e) => e.added && Number(e.ml) > 0)
+    .map((e) => planTimeMs(dateYmd, e.time))
+    .filter((ms): ms is number => ms !== null && ms - dayEndMs < APP_CONFIG.feeding.milkPlanEdits.fitMilk.minGapRatio * gapMs);
+  return times.length > 0 ? Math.min(...times) : null;
+}
+
+/**
+ * The gap for today's feeds around the ones added by hand: the usual gap, or a shorter one (never
+ * below minGapMs) when the milk left would make the suggested feeds larger than the maximum.
+ */
+function gapAroundHandFeeds(args: {
+  firstMs: number;
+  firstNumber: number;
+  edits: MilkPlanEdit[];
+  dateYmd: string;
+  nextDayFeedMs: number | null;
+  gapMs: number;
+  minGapMs: number;
+  firstMl: number;
+  goalMl: number;
+  maxPerFeedMl: number | null;
+}): number {
+  const maxMl = args.maxPerFeedMl && args.maxPerFeedMl > 0 ? args.maxPerFeedMl : null;
+  if (maxMl === null) return args.gapMs;
+  const hand = new Map<number, HandFeed>();
+  for (const e of args.edits) {
+    const atMs = planTimeMs(args.dateYmd, e.time);
+    if (atMs !== null && e.seq) hand.set(e.seq, { atMs, ml: Math.max(0, Number(e.ml) || 0) });
+  }
+  const handMl = [...hand.values()].reduce((sum, h) => sum + h.ml, 0);
+  const endMs = careDayStartMs(args.dateYmd, 1);
+  const lastOkMs = endMs - APP_CONFIG.feeding.milkPlanEdits.fitMilk.lastFeedBeforeDayEndMin * 60_000;
+  let best = { gapMs: args.gapMs, count: -1 };
+  for (let gapMs = args.gapMs; gapMs >= Math.min(args.gapMs, args.minGapMs); gapMs -= 5 * 60_000) {
+    const { feeds } = layoutAroundHandFeeds({ ...args, gapMs, hand, feedCount: null, endMs });
+    if (gapMs < args.gapMs && feeds.some((f) => f.atMs > lastOkMs)) continue;
+    const first = feeds.some((f) => f.isFirst) ? 1 : 0;
+    const count = feeds.length - first;
+    if (count > best.count) best = { gapMs, count };
+    const leftMl = args.goalMl - handMl - first * args.firstMl;
+    if (leftMl <= count * maxMl) break;
+  }
+  return best.gapMs;
 }
 
 /**
@@ -678,7 +888,11 @@ export function planNextDayFeeds(
     feedsPerDay?: number | null;
     /** Allows more feeds than feeds per day, heading for targetMl. */
     extra?: { targetMl: number | null; usualFeedMl: number | null; minFeedMl?: number | null };
-    /** The last feed planned the evening before (local ms): the day's first feed keeps a full gap from it. */
+    /**
+     * The last feed planned the evening before (local ms): the day's first feed keeps a full gap from
+     * it. When the next feed suggestion is on this day, that is a feed set by hand before it, and the
+     * suggestion follows it.
+     */
     previousFeedMs?: number | null;
   }
 ): PlannedFeedSlot[] {
@@ -690,9 +904,11 @@ export function planNextDayFeeds(
   let gapMin: number;
   if (rec && recMs !== null) {
     // The next feed first, then the rest of "feeds per day" (milk formula settings).
-    firstMl = rec.recommendedMl as number;
     gapMin = newDayIntervalMin(rec, feedCount);
-    times = spreadDayFeedsFromNextFeed({ recMs, recMl: firstMl, dateYmd, feedCount, totalMl, intervalMin: gapMin }).map(
+    const followsMs = opts.previousFeedMs ? opts.previousFeedMs + gapMin * 60_000 : null;
+    if (followsMs === null) firstMl = rec.recommendedMl as number;
+    const startMs = followsMs !== null ? Math.max(followsMs, careDayStartMs(dateYmd)) : recMs;
+    times = spreadDayFeedsFromNextFeed({ recMs: startMs, recMl: rec.recommendedMl as number, dateYmd, feedCount, totalMl, intervalMin: gapMin }).map(
       (f) => f.atMs
     );
   } else {
@@ -751,6 +967,8 @@ export function planNextDayFeeds(
     fixedCount: true,
     extraFeeds,
     stepMs: feedMergeGapMin() * 60_000,
+    gapMs: gapMin * 60_000,
+    allowExtra: !!opts.extra,
     edits,
     maxPerFeedMl: opts.maxPerFeedMl,
     // With extra feeds the last one takes the remainder, so the day adds up to the target.
@@ -759,7 +977,7 @@ export function planNextDayFeeds(
 }
 
 /** A day's planned feeds as the pop-up for adding a feed needs them. */
-export type NumberedSlot = Pick<PlannedFeedSlot, 'atMs' | 'feedNumber'>;
+export type NumberedSlot = Pick<PlannedFeedSlot, 'atMs' | 'feedNumber'> & { edited?: boolean };
 
 /** Takes an added feed out again: the feeds after it move back one number. */
 export function withoutAddedFeed(edits: MilkPlanEdit[], seq: number): MilkPlanEdit[] {
@@ -770,7 +988,8 @@ export function withoutAddedFeed(edits: MilkPlanEdit[], seq: number): MilkPlanEd
 
 /**
  * Adds an extra feed to a day's changes. It gets the number of the first planned feed after it, and
- * changes saved for that feed and later ones move up one number, so they stay with their feed.
+ * changes saved for that feed and later ones move up one number, so they stay with their feed. A
+ * suggested feed it would count as the same feed with goes after it, whichever is first.
  * @param slots the day's planned feeds before the change
  * @param nextNumber the number of the day's next feed (feeds logged + 1), for a day with no plan
  * @param replaceSeq the added feed being moved or resized, if any
@@ -786,14 +1005,19 @@ export function withAddedFeed(
   const atMs = planTimeMs(dateYmd, feed.time);
   if (atMs === null) return edits;
   let base = edits;
-  let others = slots.filter((s) => s.feedNumber !== undefined) as Array<{ atMs: number; feedNumber: number }>;
+  let others = slots.filter((s) => s.feedNumber !== undefined) as Array<{ atMs: number; feedNumber: number; edited?: boolean }>;
   if (replaceSeq !== null) {
     base = withoutAddedFeed(edits, replaceSeq);
     others = others
       .filter((s) => s.feedNumber !== replaceSeq)
       .map((s) => (s.feedNumber > replaceSeq ? { ...s, feedNumber: s.feedNumber - 1 } : s));
   }
-  const later = others.filter((s) => s.atMs > atMs).map((s) => s.feedNumber);
+  const mergeMs = feedMergeGapMin() * 60_000;
+  // An added feed moved later passes the suggested feed it lands on (that one was timed after it).
+  const old = replaceSeq !== null ? edits.find((e) => e.added && e.seq === replaceSeq) : undefined;
+  const oldMs = old ? planTimeMs(dateYmd, old.time) : null;
+  const nearMs = oldMs !== null && atMs > oldMs ? -mergeMs : mergeMs;
+  const later = others.filter((s) => (s.edited ? s.atMs > atMs : s.atMs >= atMs - nearMs)).map((s) => s.feedNumber);
   const seq =
     later.length > 0
       ? Math.min(...later)
@@ -804,11 +1028,14 @@ export function withAddedFeed(
   ];
 }
 
-/** The planned feed that would count as the same feed as one at this time (within the merge gap), if any. */
+/**
+ * The feed set by hand that would count as the same feed as one at this time (within the merge gap),
+ * if any. Suggested feeds don't count: they move out of the way (owner, Dec 27 2026).
+ */
 export function plannedFeedNear(atMs: number, slots: NumberedSlot[], exceptNumber?: number): NumberedSlot | null {
   const mergeMs = feedMergeGapMin() * 60_000;
   return (
-    slots.find((s) => (exceptNumber === undefined || s.feedNumber !== exceptNumber) && Math.abs(s.atMs - atMs) <= mergeMs) ??
+    slots.find((s) => s.edited && (exceptNumber === undefined || s.feedNumber !== exceptNumber) && Math.abs(s.atMs - atMs) <= mergeMs) ??
     null
   );
 }
