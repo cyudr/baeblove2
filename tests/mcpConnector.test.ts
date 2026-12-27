@@ -4,6 +4,8 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import handler from '../api/mcp.ts';
 import { isAllowedRedirect } from '../api/_mcpAuth.ts';
+import { RECORD_KINDS } from '../api/_mcpData.ts';
+import { APP_CONFIG } from '../src/appConfig.ts';
 
 const SECRET = 'unit-test-secret-0123456789abcdef';
 const CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
@@ -19,6 +21,14 @@ const TABLES: Record<string, unknown[]> = {
     row(4, { profile_id: 99, date: '2026-12-10', time: '09:00:00', emb_mL: 500 }),
   ],
   sleep: [row(1, { date: '2026-12-10', time: '06:00:00', end_date: '2026-12-10', end_time: '08:00:00', duration_min: 120 })],
+  appConfig: [
+    { id: 1, profile_id: 7, remark: 'milk_formula_config', maxMlPerKg: 150, waterMl: null },
+    { id: 2, profile_id: 7, remark: 'scoop_prep_row', waterMl: 60, scoops: 2, created_at: '2026-12-01T00:00:00Z' },
+    { id: 3, profile_id: 99, remark: 'milk_formula_config', maxMlPerKg: 1 },
+  ],
+  timer_drafts: [
+    { id: 5, profile_id: null, form: 'pump', status: 'completed', started_at: '2026-12-10T20:00:00+00:00', ended_at: '2026-12-10T20:15:00+00:00', state: { runs: 1 } },
+  ],
 };
 const ENTRIES: Record<string, unknown[]> = {
   profile: [{ id: 7, payload: { __entry_type: 'profile', data: { id: 'p', name: 'Test', type: 'baby', dateOfEvent: '2026-11-01' } } }],
@@ -153,6 +163,27 @@ describe('Claude connector data', () => {
       next_offset: 1,
       records: [{ date: '2026-12-11', time: '03:00', ebm_mL: 80 }],
     });
+  });
+
+  it('covers every table the app loads', () => {
+    const covered = new Set<string>(Object.values(RECORD_KINDS).map((k) => k.table));
+    expect(Object.values(APP_CONFIG.storage.tables).filter((t) => !covered.has(t))).toEqual([]);
+    expect(covered.has('push_subscriptions')).toBe(false);
+  });
+
+  it('gives settings, the preparation table, timers and all saved fields', async () => {
+    const { access_token } = await signIn();
+    const read = async (name: string, args = {}) => JSON.parse((await ask(access_token, name, args)).content[0].text);
+    expect(await read('baeblove_get_settings')).toMatchObject({
+      family_settings: { day_times: { dayBreak: '07:00' } },
+      child_settings: [{ setting: 'milk_formula_config', maxMlPerKg: 150 }],
+    });
+    const records = async (kind: string, more = {}) => (await read('baeblove_get_records', { kind, ...more })).records;
+    expect(await records('milk_prep_table')).toMatchObject([{ waterMl: 60, scoops: 2 }]);
+    // 8 PM GMT is 4 AM the next day in Singapore.
+    expect(await records('timer_history')).toMatchObject([{ date: '2026-12-11', time: '04:00', ended: '2026-12-11 04:15', status: 'completed' }]);
+    expect(await records('timer_history', { all_fields: true })).toMatchObject([{ id: 5, state: { runs: 1 }, started_at: '2026-12-10T20:00:00+00:00' }]);
+    expect(calls.every((c) => c.method === 'GET')).toBe(true);
   });
 
   it('cannot reach other tables', async () => {

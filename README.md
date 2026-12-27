@@ -292,8 +292,8 @@ make one now under **Settings → Reports & backup**.
 
 The app can act as a **read-only connector** for Claude, so you can ask things like "how did feeds
 go this week?" in any Claude chat with your own Claude plan. Claude can look at records (feeds,
-diapers, sleep, nursing, growth, medicine, meals, vaccines, milestones, journal notes and so on)
-and can never add, change or delete one.
+diapers, sleep, nursing, growth, medicine, meals, vaccines, milestones, journal notes, reminders,
+timers, lullabies, Ask Gemini chats, settings: everything the app loads from the database) and can never add, change or delete one.
 
 1. In Vercel, set `BAEBLOVE_MCP_SECRET` to a long random text (24 characters or more) and redeploy.
 2. In Claude on the web, open **Customize → Connectors → Add custom connector**. Name: `baeblove`.

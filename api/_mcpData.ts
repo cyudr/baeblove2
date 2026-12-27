@@ -14,8 +14,12 @@ import { getPushConfig } from './_push.ts';
  * What the Claude connector (api/mcp.ts) can read.
  *
  * READ ONLY, and it must stay so: `readRows` is the only call to the database and it always sends
- * GET, which Supabase runs in a read-only transaction. Only the tables in RECORD_KINDS plus
- * `entries` (profiles, settings) and `active_timers` are reachable. Do not add another request here.
+ * GET, which Supabase runs in a read-only transaction. Do not add another request here.
+ *
+ * It covers everything the app loads from the database (owner, Dec 27 2026): RECORD_KINDS, the
+ * profiles and the settings. A new table in APP_CONFIG.storage.tables needs a kind here;
+ * tests/mcpConnector.test.ts fails until it has one. The server-only table push_subscriptions
+ * and the recycle bin are not loaded by the app and stay out.
  *
  * Daily numbers come from the same functions the app's own charts use, so both always agree.
  */
@@ -200,6 +204,7 @@ export const today = (family: Family): string => asTheApp<string>(family, () => 
 // Children
 // ---------------------------------------------------------------------------
 
+const SHOWN_DETAILS = new Set(['name', 'type', 'gender', 'dateOfEvent', 'birthWeightKg', 'birthLengthCm', 'birthHeadCircumferenceCm', 'notes', 'archived']);
 const TIMER_KINDS = ['sleep', 'bath', 'activity', 'feed', 'latch', 'pump'];
 
 export async function describeFamily(family: Family): Promise<Row> {
@@ -228,6 +233,7 @@ export async function describeFamily(family: Family): Promise<Row> {
         birth_length_cm: d.birthLengthCm,
         birth_head_circumference_cm: d.birthHeadCircumferenceCm,
         notes: d.notes,
+        other_details: Object.fromEntries(Object.entries(d).filter(([key]) => !SHOWN_DETAILS.has(key))),
         timers_open_now: timers
           .filter((t) => belongsTo(t, c, true))
           .map((t) => {
@@ -254,10 +260,20 @@ interface KindSpec {
   shared?: boolean;
   /** Many rows a day: without a period, only the last week is read. */
   busy?: boolean;
+  /** No clock columns: the day and time are the ones of this time stamp. */
+  stamp?: string;
+  /** Rows of the table that are something else. */
+  only?: (r: Row) => boolean;
   date: (r: Row) => unknown;
 }
 
 const byDate = (r: Row) => r.date;
+/** `appConfig` holds the formula preparation table and several kinds of settings, told apart by `remark`. */
+const isPrepRow = (r: Row) =>
+  r.remark === 'scoop_prep_row' ||
+  // Older rows without the mark: the same rule as isScoopPrepTableRow in AppContext.
+  (!['alarm_settings', 'growth_formula_config', 'milk_formula_config'].includes(String(r.remark)) &&
+    [r.scoops, r.waterMl, r.powderG, r.resultantMl, r.caloriesKcal].some((v) => v !== null && v !== undefined));
 
 export const RECORD_KINDS = {
   feeds_and_diapers: { table: 'routine', busy: true, date: byDate, about: 'milk feeds (ebm_mL = expressed breast milk, formula_mL) and diaper changes; one row can hold both' },
@@ -271,12 +287,19 @@ export const RECORD_KINDS = {
   doctor_checkups: { table: 'entries', entryType: 'baby_measurement', date: byDate, about: 'weight, length and head size from checkups' },
   vaccines: { table: 'immunisations', date: (r) => r.given_date ?? r.due_date, about: 'vaccines the family recorded (given_date empty = not given yet); the standard schedule is not in here' },
   milestones: { table: 'entries', entryType: 'completed_milestone', date: (r) => r.dateAchieved, about: 'milestones reached' },
-  notes: { table: 'notes', shared: true, date: byDate, about: 'journal notes' },
+  notes: { table: 'notes', shared: true, stamp: 'created_at', date: byDate, about: 'journal notes' },
   wishes: { table: 'entries', entryType: 'love_note', date: byDate, about: 'wishes and messages to the child' },
   milk_stash: { table: 'entries', entryType: 'milk_stash_item', shared: true, date: (r) => r.expressedDate, about: 'stored breast milk, with place and what is left' },
   reminders: { table: 'alarms', shared: true, date: (r) => r.alarm_date, about: 'reminders and alarms' },
   pregnancy_scans: { table: 'entries', entryType: 'fetal_measurement', date: byDate, about: 'scan measurements in pregnancy' },
   kick_counts: { table: 'entries', entryType: 'kick_session', date: byDate, about: 'baby kick counting in pregnancy' },
+  older_nursing: { table: 'entries', entryType: 'breastfeeding_session', date: byDate, about: 'nursing sessions saved before the nursing kind existed' },
+  timer_history: { table: 'timer_drafts', shared: true, stamp: 'started_at', date: byDate, about: 'every timer run (sleep, bath, activity, feed, latch, pump) and whether it is running, stopped and unfinished, completed or discarded' },
+  running_timers_and_feed_plan: { table: 'active_timers', shared: true, stamp: 'updated_at', date: byDate, about: 'timers open now, and the planned feeds changed by hand (timer_type milk_plan); numbers ending in Ms are milliseconds since 1970 GMT' },
+  bottle_plan: { table: 'bottle_plans', shared: true, stamp: 'updated_at', date: byDate, about: 'the "Bottles for tomorrow" plan' },
+  milk_prep_table: { table: 'appConfig', shared: true, stamp: 'created_at', only: isPrepRow, date: byDate, about: 'water, scoops and powder amounts for making formula' },
+  lullabies: { table: 'songs', shared: true, stamp: 'created_at', date: byDate, about: 'songs with link, volume and labels' },
+  ask_gemini_chats: { table: 'ai_messages', shared: true, stamp: 'created_at', date: byDate, about: 'messages of the Ask Gemini chats in the app' },
 } satisfies Record<string, KindSpec>;
 
 export type RecordKind = keyof typeof RECORD_KINDS;
@@ -285,12 +308,17 @@ export type RecordKind = keyof typeof RECORD_KINDS;
 const HIDDEN = new Set([
   'id', 'profile_id', 'profileId', 'client_id', 'created_at', 'createdAt', 'updated_at', 'time_zone', 'timeZone', 'logged_at', 'loggedAt',
   'ended_at', 'alarm_at', 'expressedAt', 'push_sent_at', 'linked_id', 'feed_id', 'recipe_id', 'stashItemId', 'sourceSessionId', 'photoUrl',
-  'movementHistory', 'alarm_sound', 'alarmVolume', 'snooze_minutes',
+  'started_at', 'draft_key', 'record_id', 'movementHistory', 'alarm_sound', 'alarmVolume', 'snooze_minutes',
 ]);
 
 const NAMES: Record<string, string> = {
   emb_mL: 'ebm_mL', name: 'logged_by', loggedBy: 'logged_by', 'diaper load': 'diaper_load', daily_weight: 'weight_kg', raw_weight: 'scale_weight_kg',
   clothes_weight: 'clothes_weight_kg', daily_length: 'length_cm', temperature: 'temperature_c', linked_table: 'logged_together_with',
+};
+
+const stampText = (stamp: string, zone: string): string => {
+  const at = utcMsToZoned(Date.parse(stamp), zone);
+  return `${at.date} ${at.time.slice(0, 5)}`;
 };
 
 /** Without empty fields. */
@@ -300,12 +328,17 @@ function tidy(row: Row): Row {
   );
 }
 
-function toReadable(row: Row): Row {
+const isStamp = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:?\d{2})$/.test(v);
+
+/** Every saved column under its own name, only without empty ones. Time stamps stay in GMT, as saved. */
+const allFields = (row: Row): Row => tidy(row);
+
+function toReadable(row: Row, zone: string): Row {
   const out: Row = {};
   for (const [key, value] of Object.entries(row)) {
     if (HIDDEN.has(key)) continue;
     const isClock = /(^|_)time$/i.test(key) && typeof value === 'string' && /^\d{2}:\d{2}:\d{2}/.test(value);
-    out[NAMES[key] ?? key] = key === 'stool' ? formatStoolWord(String(value ?? '')) : isClock ? value.slice(0, 5) : value;
+    out[NAMES[key] ?? key] = key === 'stool' ? formatStoolWord(String(value ?? '')) : isClock ? value.slice(0, 5) : isStamp(value) ? stampText(value, zone) : value;
   }
   return tidy(out);
 }
@@ -325,11 +358,11 @@ async function readKind(family: Family, child: Child, spec: KindSpec, from?: str
   if (spec.busy && from) filters.push(['date', `gte.${addDays(from, -1)}`]);
   if (spec.busy && to) filters.push(['date', `lte.${addDays(to, 1)}`]);
   return (await readRows(spec.table, filters))
-    .filter((r) => belongsTo(r, child, spec.shared === true))
+    .filter((r) => belongsTo(r, child, spec.shared === true) && (!spec.only || spec.only(r)))
     .map((r) => {
-      if (spec.table !== 'notes') return toActiveZone(spec.table, r, family.zone);
-      const at = utcMsToZoned(Date.parse(String(r.created_at)), family.zone);
-      return { date: at.date, time: at.time, ...r };
+      if (!spec.stamp) return toActiveZone(spec.table, r, family.zone);
+      const ms = Date.parse(String(r[spec.stamp] ?? r.created_at));
+      return Number.isNaN(ms) ? r : { ...utcMsToZoned(ms, family.zone), ...r, ...(r.ended_at ? { ended: r.ended_at } : {}) };
     });
 }
 
@@ -340,6 +373,7 @@ export interface RecordQuery {
   child?: string;
   from?: string;
   to?: string;
+  allFields?: boolean;
   limit: number;
   offset: number;
 }
@@ -365,7 +399,7 @@ export async function getRecords(q: RecordQuery): Promise<Row> {
   const records: Row[] = [];
   let size = 0;
   for (const { row } of found.slice(q.offset, q.offset + q.limit)) {
-    const readable = toReadable(row);
+    const readable = q.allFields ? allFields(row) : toReadable(row, family.zone);
     size += JSON.stringify(readable).length;
     if (records.length > 0 && size > MAX_ANSWER) break;
     records.push(readable);
@@ -382,6 +416,27 @@ export async function getRecords(q: RecordQuery): Promise<Row> {
     records: records.length ? records : 'No records in this period.',
     next_offset: next < found.length ? next : null,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+
+export async function getSettings(childName?: string): Promise<Row> {
+  const [family, settingRows] = await Promise.all([loadFamily(), readEntries('setting')]);
+  const child = pickChild(family, childName);
+  const rows = (await readRows('appConfig', [childFilter(child)])).filter((r) => belongsTo(r, child, true) && !isPrepRow(r));
+  return {
+    time_zone: family.zone,
+    family_settings: Object.fromEntries(
+      settingRows
+        .map(entryData)
+        .filter((d): d is Row => d !== null && typeof d.key === 'string')
+        .map((d) => [d.key, d.value])
+    ),
+    child: child.name,
+    child_settings: rows.map((r) => ({ setting: r.remark ?? 'other', ...toReadable({ ...r, remark: null }, family.zone) })),
+  };
 }
 
 // ---------------------------------------------------------------------------
