@@ -329,7 +329,7 @@ export const FeedFormulaExplainer: React.FC<{
           lines={[
             <>R = {pred.timeOfDayMedianWeight} m{sub('now')} + {r1(1 - pred.timeOfDayMedianWeight)} m{sub('all')}</>,
             <>k = clamp(1 + {pred.dayShapeStrength} × (m{sub('now')} ÷ m{sub('all')} − 1), 0.4, 2.5)</>,
-            <>g = {pred.rhythmWeightHighSamples} R + {r1(1 - pred.rhythmWeightHighSamples)} × (1440 ÷ N) × k</>,
+            <>g = {pred.rhythmWeightHighSamples} R + {Math.round((1 - pred.rhythmWeightHighSamples) * 100) / 100} × (1440 ÷ N) × k</>,
             <>Δ = clamp(Δ{sub('pace')} + Δ{sub('last')} + Δ{sub('diapers')} + Δ{sub('stool')}, {pred.minAdjustmentMin}, +{pred.maxAdjustmentMin})</>,
             <>t = {pred.treatFeed.nextFeedWeight} × min(1, treat mL ÷ U) × (treat time − last full feed)</>,
             <>Next feed = last full feed + g + Δ + t</>,
@@ -414,7 +414,7 @@ export const FeedFormulaExplainer: React.FC<{
           lines={[
             <>R = T − logged today − your planned feeds − A</>,
             <>
-              d{sub('hour')} = {pred.rhythmWeightHighSamples} m{sub('hour')} + {r1(1 - pred.rhythmWeightHighSamples)} × (1440 ÷ N) × (1 +{' '}
+              d{sub('hour')} = {pred.rhythmWeightHighSamples} m{sub('hour')} + {Math.round((1 - pred.rhythmWeightHighSamples) * 100) / 100} × (1440 ÷ N) × (1 +{' '}
               {pred.dayShapeStrength} × (m{sub('hour')} ÷ m{sub('all')} − 1)), m{sub('hour')} = gaps started within{' '}
               {pred.timeOfDayWindowHours} hours
             </>,
