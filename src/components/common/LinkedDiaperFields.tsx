@@ -17,6 +17,9 @@ import {
 } from '../../utils/careInterpreter';
 import { diaperDateFor, diapersByRecord, isDiaperOnly, linkDiapers, linkedKey, type LinkedRef } from '../../lib/diaperLinks';
 import type { RoutineRecord } from '../../types';
+import { readTimer } from '../../lib/sleepTimerStore';
+import { noteBabyUp } from '../../lib/wakePrompt';
+import { parseLocalDateTimeMs } from '../../utils/stashFreshness';
 
 /**
  * "Diaper change" section of the sleep, bath and activity forms (owner ask, Dec 18 2026) and of the
@@ -79,6 +82,15 @@ export function useSaveLinkedDiaper() {
       linked_table: ref.table,
       linked_id: ref.id,
     });
+    if (res.record && activeProfile && ref.table !== 'sleep') {
+      const at = parseLocalDateTimeMs(res.record.date ?? '', time);
+      if (at !== null) {
+        noteBabyUp(
+          { profileId: activeProfile.id, kind: 'diaper', atMs: at, caregiver: caregiver.trim() },
+          readTimer(activeProfile.id)
+        );
+      }
+    }
     return res.record ? null : res.error ?? 'Could not save the diaper.';
   };
 }

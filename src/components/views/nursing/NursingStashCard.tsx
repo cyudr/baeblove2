@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
 import { RemarkTooltipCell } from '../../common/RemarkTooltipCell';
+import { ExpiredStashLine } from './ExpiredStashLine';
 import { StashPlanner } from './StashPlanner';
 import { StashBatchBar } from './StashBatchBar';
 import { NURSING_GUIDANCE } from '../../../data/nursingGuidance';
@@ -79,7 +80,7 @@ export interface NursingStashCardProps {
   nextStashEntry: {
         item: MilkStashItem;
         freshness: import("./nursingHelpers").StashFreshnessInfo;
-    };
+    } | null;
   openEditStash: (item: MilkStashItem) => void;
   openStashAction: (item: MilkStashItem, action: 'use' | 'move') => void;
   resetStashForm: () => void;
@@ -399,9 +400,14 @@ export const NursingStashCard: React.FC<NursingStashCardProps> = ({
             })()
           ) : (
             <p className="text-xs text-stone-500 dark:text-stone-400">
-              No milk in the stash. Choose Fridge or Freezer when you log a pump, or tap + to add a batch.
+              {stashTotals.expiredCount > 0 ? 'No fresh milk in the stash.' : 'No milk in the stash.'} Choose Fridge or Freezer when you log a pump, or tap + to add a batch.
             </p>
           )}
+
+          <ExpiredStashLine
+            expired={activeStashEntries.filter(({ freshness }) => freshness.state === 'expired').map(({ item }) => item)}
+            updateMilkStashItem={updateMilkStashItem}
+          />
 
           {milkFreshnessConfig.roomIsWarm && stashTotals.byLoc.room.ml > 0 && (
             <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">

@@ -7,6 +7,7 @@ import { nextFeedTimeText, nightRangeStatus } from '../../utils/careInterpreter'
 import type { SmoothedWeightPoint } from '../../utils/growthSmoothing';
 import { FITTED_VALUE_CARD_LABEL } from '../../utils/growthSmoothing';
 import { QuickLogRow, startQuickLog } from '../common/QuickLogButton';
+import { comparedWithUsual } from '../../utils/milkByNow';
 import { GrowthNowStrip } from '../views/growth/GrowthNowStrip';
 import { OverviewHubCards } from './OverviewHubCards';
 import { OverviewToday } from './OverviewToday';
@@ -48,6 +49,8 @@ export interface BabyOverviewProps {
   isTodayBucket: boolean;
   activeDateLabel: string;
   bucket: DailyRoutineBucket;
+  /** Milk usually logged by this time of day (null: too few days logged). */
+  usualMlByNow: number | null;
   targetEligible: boolean;
   targetMl: number | null;
   targetMinMl: number | null;
@@ -557,6 +560,12 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                 {bucket.breastfeedCount > 0 ? `${bucket.breastfeedMin} min, not in mL` : 'mL'}
               </div>
             </div>
+            {p.isTodayBucket && p.usualMlByNow !== null && p.usualMlByNow > 0 && (
+              <div className="col-span-3 text-xs text-stone-600 dark:text-stone-300">
+                Usually <span className="font-mono tabular-nums font-bold">{p.usualMlByNow} mL</span> by this time,{' '}
+                {comparedWithUsual(bucket.totalMl, p.usualMlByNow)}
+              </div>
+            )}
           </button>
             <button
               type="button"

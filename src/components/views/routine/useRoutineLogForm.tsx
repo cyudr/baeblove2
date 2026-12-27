@@ -13,6 +13,8 @@ import {
   normalizeStoolValue,
   parseDiaperLoadCount,
 } from '../../../utils/careInterpreter';
+import { readTimer } from '../../../lib/sleepTimerStore';
+import { noteBabyUp, type UpEventKind } from '../../../lib/wakePrompt';
 import { readFeedTimer } from '../../../lib/feedTimerStore';
 import { ROUTINE_LOG_OPENS } from './RoutineLogToggle';
 import { requestQuickLog, takeRepeatRequest, useQuickLogIntent } from '../../../lib/quickLogIntent';
@@ -29,6 +31,7 @@ import { formatDayLabel } from '../../../utils/dayLabel';
 import { parseMl, roundMl } from '../../../utils/mlAmount';
 import { splitFeedDiaper } from '../../../lib/diaperLinks';
 import { milkPartFor, type MilkPart } from '../../../utils/milkPart';
+import { isStashUsableAt, parseLocalDateTimeMs } from '../../../utils/stashFreshness';
 
 export interface UseRoutineLogFormInput {
   activeMilkStashItems: import("../../../types").MilkStashItem[];
@@ -64,6 +67,7 @@ export interface UseRoutineLogFormInput {
   meals: import("../../../hooks/useCareTable").CareTableState<import("../../../types").MealRecord>;
   mealsOffered: boolean;
   methodTouched: boolean;
+  milkFreshnessConfig: import("../../../types").MilkFreshnessConfig;
   profileRoutineRecords: RoutineRecord[];
   routineDate: string;
   routineRemark: string;
@@ -124,6 +128,7 @@ export function useRoutineLogForm({
   meals,
   mealsOffered,
   methodTouched,
+  milkFreshnessConfig,
   profileRoutineRecords,
   routineDate,
   routineRemark,
@@ -368,23 +373,29 @@ export function useRoutineLogForm({
     setPendingAuthRecord(row);
   };
 
+  // Milk past its storage limit is never offered. A feed logged afterwards is checked at its own time.
+  const stashCheckMs = Math.min(parseLocalDateTimeMs(routineDate, routineTime) ?? Date.now(), Date.now());
+  const stashCheckMinute = Math.floor(stashCheckMs / 60_000);
+  const usableStash = useMemo(
+    () => activeMilkStashItems.filter((it) => isStashUsableAt(it, stashCheckMinute * 60_000, milkFreshnessConfig)),
+    [activeMilkStashItems, stashCheckMinute, milkFreshnessConfig]
+  );
   // Bags ready to feed: thawing first, then fridge and room, oldest first. Frozen bags are left out.
   const feedableStash = useMemo(
     () =>
-      activeMilkStashItems
-        .filter(
-          (it) =>
-            (it.status === 'available' || it.status === 'thawing') &&
-            it.remainingVolumeMl > 0 &&
-            (it.status === 'thawing' || it.location === 'fridge' || it.location === 'room')
-        )
+      usableStash
+        .filter((it) => it.status === 'thawing' || it.location === 'fridge' || it.location === 'room')
         .sort((a, b) => {
           if ((a.status === 'thawing') !== (b.status === 'thawing')) return a.status === 'thawing' ? -1 : 1;
           return `${a.expressedDate}T${a.expressedTime}`.localeCompare(`${b.expressedDate}T${b.expressedTime}`);
         })
         .slice(0, APP_CONFIG.feeding.stashChoicesInFeedForm),
-    [activeMilkStashItems]
+    [usableStash]
   );
+  // A picked bag that is no longer offered (its time ran out, or the feed time changed) is let go.
+  useEffect(() => {
+    if (stashItemId && !feedableStash.some((it) => it.id === stashItemId)) setStashItemId('');
+  }, [stashItemId, feedableStash, setStashItemId]);
   const stashPlaceLabel = (it: (typeof activeMilkStashItems)[number]) =>
     it.status === 'thawing' ? 'Thawed' : it.location === 'room' ? 'Room' : 'Fridge';
   // Folded stash line in the feed form: bags on hand per place, frozen ones included.
@@ -392,8 +403,7 @@ export function useRoutineLogForm({
   const stashCountsLine = useMemo(() => {
     const order = ['Thawed', 'Fridge', 'Room', 'Freezer', 'Deep freezer'] as const;
     const counts = new Map<string, number>();
-    for (const it of activeMilkStashItems) {
-      if ((it.status !== 'available' && it.status !== 'thawing') || it.remainingVolumeMl <= 0) continue;
+    for (const it of usableStash) {
       const place =
         it.status === 'thawing'
           ? 'Thawed'
@@ -406,11 +416,17 @@ export function useRoutineLogForm({
                 : 'Freezer';
       counts.set(place, (counts.get(place) ?? 0) + 1);
     }
-    return order
-      .filter((p) => counts.has(p))
-      .map((p) => `${p} ${counts.get(p)} ${counts.get(p) === 1 ? 'bag' : 'bags'}`)
-      .join(' · ');
-  }, [activeMilkStashItems]);
+    const onHand = activeMilkStashItems.filter(
+      (it) => (it.status === 'available' || it.status === 'thawing') && it.remainingVolumeMl > 0
+    ).length;
+    const expired = onHand - usableStash.length;
+    return [
+      ...order
+        .filter((p) => counts.has(p))
+        .map((p) => `${p} ${counts.get(p)} ${counts.get(p) === 1 ? 'bag' : 'bags'}`),
+      ...(expired > 0 ? [`${expired} expired, not offered`] : []),
+    ].join(' · ');
+  }, [activeMilkStashItems, usableStash]);
 
   const handleSaveRoutine = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -557,6 +573,21 @@ export function useRoutineLogForm({
           editingRoutineId === null
             ? await saveSplitDiaper(res.record && res.record.id > 0 ? res.record.id : null)
             : null;
+        // Logged while a sleep timer runs: ask whether baby woke then (WakePrompt).
+        const askIfAwake = (kind: UpEventKind, date: string | null, time: string | null) => {
+          const at = parseLocalDateTimeMs(date ?? '', time ?? '');
+          if (!activeProfile || !time || at === null) return;
+          noteBabyUp(
+            { profileId: activeProfile.id, kind, atMs: at, caregiver: loggedBy.trim() },
+            readTimer(activeProfile.id)
+          );
+        };
+        if (editingRoutineId === null) {
+          const { main } = split;
+          const isFeed = (parsedEbm ?? 0) > 0 || (parsedFormula ?? 0) > 0 || (parsedDuration ?? 0) > 0;
+          if (isFeed || main.diaper || main.stool) askIfAwake(isFeed ? 'feed' : 'diaper', main.date ?? null, main.time ?? null);
+          if (split.diaper && !diaperProblem) askIfAwake('diaper', split.diaper.date ?? null, split.diaper.time ?? null);
+        }
         // A new feed timed with the stopwatch: its draft record is complete now.
         if (savedMilk) {
           feedTimer.reset({

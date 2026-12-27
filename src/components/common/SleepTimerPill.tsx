@@ -5,6 +5,8 @@ import { readTimer } from '../../lib/sleepTimerStore';
 import { useNursingTimerState, isClockRunning } from '../../lib/nursingTimerStore';
 import { formatSleepMinutes } from '../../utils/sleepSummary';
 import { startQuickLog } from './QuickLogButton';
+import { isInsideSleep, useBabyUp } from '../../lib/wakePrompt';
+import { WakePrompt } from './WakePrompt';
 
 /**
  * "Asleep" pill on every tab, Routine included, while a sleep timer runs, like the nursing timer
@@ -16,6 +18,7 @@ export const SleepTimerPill: React.FC<{ onNavigate: (tab: string) => void }> = (
   const nursing = useNursingTimerState();
   const nursingShown =
     isClockRunning(nursing.latchLeft) || isClockRunning(nursing.latchRight) || isClockRunning(nursing.exprTotal) || nursing.power !== null;
+  const up = useBabyUp();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -33,14 +36,19 @@ export const SleepTimerPill: React.FC<{ onNavigate: (tab: string) => void }> = (
   if (!running) return null;
   const minutes = Math.max(0, (now - running.startMs) / 60_000);
 
+  const positionClass = nursingShown
+    ? 'bottom-[calc(8rem+env(safe-area-inset-bottom))] md:bottom-20'
+    : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6';
+  if (up && up.profileId === activeProfile?.id && isInsideSleep(up, running, Date.now())) {
+    return <WakePrompt event={up} running={running} positionClass={positionClass} onNavigate={onNavigate} />;
+  }
+
   return (
     <button
       type="button"
       onClick={() => startQuickLog('sleep', onNavigate)}
       aria-label={`Asleep for ${formatSleepMinutes(minutes)}. Tap when baby wakes up`}
-      className={`fixed z-40 left-1/2 -translate-x-1/2 ${
-        nursingShown ? 'bottom-[calc(8rem+env(safe-area-inset-bottom))] md:bottom-20' : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6'
-      } h-11 pl-3 pr-4 rounded-full shadow-lg flex items-center gap-2 text-sm font-bold text-white bg-indigo-700 cursor-pointer`}
+      className={`fixed z-40 left-1/2 -translate-x-1/2 ${positionClass} h-11 pl-3 pr-4 rounded-full shadow-lg flex items-center gap-2 text-sm font-bold text-white bg-indigo-700 cursor-pointer`}
     >
       <Moon className="w-4 h-4 shrink-0" />
       <span className="whitespace-nowrap">Asleep {formatSleepMinutes(minutes)}</span>

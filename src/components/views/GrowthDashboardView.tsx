@@ -4,6 +4,8 @@ import { useMilkPlanEdits } from '../../lib/milkPlanEdits';
 import { applyPlanToNextFeed, nextDayYmd, planForNextFeed } from '../../utils/milkPlan';
 import { InstallAppButton } from '../common/InstallAppButton';
 import { BabyOverview } from '../overview/BabyOverview';
+import { usualMilkByNow } from '../../utils/milkByNow';
+import { milkAmounts } from '../../utils/movingTotal';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
 import { useApp } from '../../context/AppContext';
 import { isNextDueStale } from '../../utils/nextDue';
@@ -482,6 +484,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     activeMilkFormulaConfig,
     isBaby ? activeProfile.dateOfEvent : null
   );
+  const usualMlByNow = isBaby ? usualMilkByNow(milkAmounts(feedCalcRecords), Date.now()) : null;
   const suggestedNextFeedRec = computeNextFeedRecommendation(
     feedCalcRecords,
     routineInsights.recommendedFeedMl,
@@ -783,6 +786,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
             isTodayBucket={routineInsights.isToday}
             activeDateLabel={routineInsights.activeDateLabel}
             bucket={routineInsights.todayBucket}
+            usualMlByNow={usualMlByNow}
             targetEligible={routineInsights.milkTargetEligible}
             targetMl={routineInsights.estimatedTargetMl}
             targetMinMl={routineInsights.targetMinMl}
