@@ -399,7 +399,7 @@ Daily care.
   sideways-scrolling timeline of past days and tomorrow's plan. The plan can hold more feeds than
   your feeds per day when hours or milk are left. Tap a feed to edit it; tap a
   planned feed to change or skip it. The **+** (**Plan feed**) under the bar, or a tap on an empty part of
-  today's or tomorrow's bar, adds an extra planned feed; the suggested feed times adjust around it. The formula behind the numbers is in the **How it works**
+  today's or tomorrow's bar, adds an extra planned feed. The suggested feed times adjust around every feed you move or add, also the first and last of the day, and keep your baby's usual gap for each time of day. The formula behind the numbers is in the **How it works**
   tab of its pop-up.
 - **Activity:** Sleep, Bath and Activity timers and logs. Logging a feed or diaper while a sleep timer runs asks whether the baby woke then. A timer keeps running if you close the
   app and shows on the other phones. If your sleeping baby changes place, tap **Moved** and pick the new
