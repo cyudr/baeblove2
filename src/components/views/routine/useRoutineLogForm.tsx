@@ -27,6 +27,7 @@ import {
 } from '../../../utils/ageCalculator';
 import { formatDayLabel } from '../../../utils/dayLabel';
 import { parseMl, roundMl } from '../../../utils/mlAmount';
+import { splitFeedDiaper } from '../../../lib/diaperLinks';
 import { milkPartFor, type MilkPart } from '../../../utils/milkPart';
 
 export interface UseRoutineLogFormInput {
@@ -38,6 +39,7 @@ export interface UseRoutineLogFormInput {
     }>;
   diaper: string;
   diaperLoad: string;
+  diaperTime: string;
   ebmMl: string;
   editRoutineRecord: (id: number, updates: import("../../../types").NewRoutineRecordInput) => Promise<{
         record: RoutineRecord | null;
@@ -68,6 +70,7 @@ export interface UseRoutineLogFormInput {
   routineTime: string;
   setDiaper: React.Dispatch<React.SetStateAction<string>>;
   setDiaperLoad: React.Dispatch<React.SetStateAction<string>>;
+  setDiaperTime: React.Dispatch<React.SetStateAction<string>>;
   setEbmMl: React.Dispatch<React.SetStateAction<string>>;
   setEditingRoutineId: React.Dispatch<React.SetStateAction<number | null>>;
   setFeedDurationMin: React.Dispatch<React.SetStateAction<string>>;
@@ -102,6 +105,7 @@ export function useRoutineLogForm({
   addRoutineRecord,
   diaper,
   diaperLoad,
+  diaperTime,
   ebmMl,
   editRoutineRecord,
   editingRoutineId,
@@ -126,6 +130,7 @@ export function useRoutineLogForm({
   routineTime,
   setDiaper,
   setDiaperLoad,
+  setDiaperTime,
   setEbmMl,
   setEditingRoutineId,
   setFeedDurationMin,
@@ -259,6 +264,7 @@ export function useRoutineLogForm({
     setDiaper('');
     setDiaperLoad(DEFAULT_DIAPER_LOAD);
     setStool('');
+    setDiaperTime('');
     setRoutineRemark('');
     setRoutineError(null);
     setRetrieveNotice(null);
@@ -307,6 +313,7 @@ export function useRoutineLogForm({
     setDiaper(latestRoutineRecord.diaper ?? '');
     setDiaperLoad(normalizeDiaperLoad(latestRoutineRecord['diaper load'], DEFAULT_DIAPER_LOAD));
     setStool(normalizeStoolValue(latestRoutineRecord.stool));
+    setDiaperTime('');
     setRoutineRemark(latestRoutineRecord.remark ?? '');
     setRoutineError(null);
     const lastDate = getRoutineRecordDate(latestRoutineRecord);
@@ -346,6 +353,7 @@ export function useRoutineLogForm({
     setDiaper(row.diaper ?? '');
     setDiaperLoad(normalizeDiaperLoad(row['diaper load'], DEFAULT_DIAPER_LOAD));
     setStool(normalizeStoolValue(row.stool));
+    setDiaperTime('');
     setRoutineRemark(row.remark ?? '');
     setRoutineError(null);
     setRetrieveNotice(null);
@@ -516,14 +524,39 @@ export function useRoutineLogForm({
         feeding_method: cleanMethod,
       };
 
+      // A diaper with its own time is saved as its own row, linked to the feed.
+      const split = splitFeedDiaper(payload, showDiaperTime ? diaperTime : '');
+      const saveSplitDiaper = async (feedRowId: number | null): Promise<string | null> => {
+        if (!split.diaper) return null;
+        const saved = await addRoutineRecord({
+          ...split.diaper,
+          ...(feedRowId !== null ? { linked_table: 'routine', linked_id: feedRowId } : {}),
+        });
+        return saved.record ? null : saved.error ?? 'Could not save the diaper.';
+      };
+      if (editingRoutineId !== null && split.diaper) {
+        // The new diaper row first, so the diaper is never lost if one of the two saves fails.
+        const problem = await saveSplitDiaper(editingRoutineId);
+        if (problem) {
+          setRoutineError(problem);
+          return;
+        }
+        // Saved on its own now: a retry of the feed must not add it again.
+        clearDiaperFields();
+      }
+
       const res =
         editingRoutineId !== null
-          ? await editRoutineRecord(editingRoutineId, payload)
-          : await addRoutineRecord(payload);
+          ? await editRoutineRecord(editingRoutineId, split.main)
+          : await addRoutineRecord(split.main);
 
       if (res.error) {
         setRoutineError(res.error);
       } else {
+        const diaperProblem =
+          editingRoutineId === null
+            ? await saveSplitDiaper(res.record && res.record.id > 0 ? res.record.id : null)
+            : null;
         // A new feed timed with the stopwatch: its draft record is complete now.
         if (savedMilk) {
           feedTimer.reset({
@@ -551,9 +584,12 @@ export function useRoutineLogForm({
             // The milk or diaper part is saved: keep only the meal open so a retry cannot double it.
             // A feed still being timed (this save had no milk) carries on.
             clearMilkFields(!savedMilk);
-            clearDiaperFields();
-            setLogSheetMode('meal');
-            setRoutineError(`Saved, except the meal. ${problem}`);
+            if (diaperProblem) setLogSheetMode('diaper');
+            else {
+              clearDiaperFields();
+              setLogSheetMode('meal');
+            }
+            setRoutineError(`Saved, except the meal${diaperProblem ? ' and the diaper' : ''}. ${problem}`);
             return;
           }
         }
@@ -569,10 +605,25 @@ export function useRoutineLogForm({
             // The feed is saved: clear it so a retry cannot double it, and keep the message open.
             // A feed still being timed (this save had no milk) carries on.
             clearMilkFields(!savedMilk);
-            clearDiaperFields();
+            if (!diaperProblem) clearDiaperFields();
             setMealOn(false);
           }
-          setRoutineError(`The feed was saved. ${medProblem}`);
+          setRoutineError(`The feed was saved. ${diaperProblem ? `The diaper was not: ${diaperProblem} ` : ''}${medProblem}`);
+          return;
+        }
+        if (diaperProblem && split.diaper) {
+          // Everything else is saved: keep only the diaper open, at its own time, for a retry.
+          clearMilkFields(!savedMilk);
+          setMealOn(false);
+          setMealDraft(emptyMealDraft());
+          feedCourses.reset();
+          setStashItemId('');
+          setRoutineRemark('');
+          setRoutineDate(split.diaper.date ?? routineDate);
+          setRoutineTime(split.diaper.time ?? routineTime);
+          setDiaperTime('');
+          setLogSheetMode('diaper');
+          setRoutineError(`Saved, except the diaper. ${diaperProblem}`);
           return;
         }
         resetRoutineForm(editingRoutineId === null, !savedMilk);
@@ -601,6 +652,7 @@ export function useRoutineLogForm({
     setDiaper('');
     setDiaperLoad(DEFAULT_DIAPER_LOAD);
     setStool('');
+    setDiaperTime('');
   };
 
   const openLogSheet = (mode: LogSheetMode, withMeal = mode === 'meal') => {
@@ -618,6 +670,7 @@ export function useRoutineLogForm({
       setRoutineTime(`${p2(at.getHours())}:${p2(at.getMinutes())}`);
     }
     if (mode === 'feed' || mode === 'meal') clearDiaperFields();
+    setDiaperTime('');
     if (mode === 'diaper' || mode === 'meal') clearMilkFields(true);
     setMealOn(withMeal);
     setMealDraft(emptyMealDraft());
@@ -634,6 +687,12 @@ export function useRoutineLogForm({
   const sheetMilkOn = logSheetMode === 'feed' || logSheetMode === 'both';
   const sheetDiaperOn = logSheetMode === 'diaper' || logSheetMode === 'both';
   const sheetFeedOn = sheetMilkOn || mealOn;
+  // A diaper logged with a feed can have its own time. A saved entry without a feed has one time only.
+  const showDiaperTime =
+    sheetDiaperOn &&
+    (editingRoutineId === null
+      ? sheetFeedOn
+      : (parseMl(ebmMl) ?? 0) > 0 || (parseMl(formulaMl) ?? 0) > 0 || (parseInt(feedDurationMin, 10) || 0) > 0);
   // Medicine with the feed: course doses due with it (never pre-ticked) and any added medicine.
   // When editing a feed, the doses already saved with it can be changed or deleted, and their courses are left out.
   const feedDoseLinks = useFeedDoseLinks();
@@ -765,6 +824,7 @@ export function useRoutineLogForm({
     sheetFeedOn,
     sheetFeedPart,
     sheetKinds,
+    showDiaperTime,
     stashCountsLine,
     stashOpen,
     stashPlaceLabel,

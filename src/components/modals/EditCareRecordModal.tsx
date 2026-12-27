@@ -18,6 +18,9 @@ import {
 } from '../../utils/careInterpreter';
 import { StoolSelect } from '../common/StoolSelect';
 import { DiaperLoadControl } from '../common/DiaperLoadControl';
+import { DiaperTimeField, SavedDiapers } from '../common/LinkedDiaperFields';
+import { diaperDateNearFeed, splitFeedDiaper } from '../../lib/diaperLinks';
+import { formatDateWords } from '../../utils/formatDate';
 import { FeedingMethodSelect } from '../common/FeedingMethodSelect';
 import type { GrowthRecord, RoutineRecord } from '../../types';
 import { parseMl } from '../../utils/mlAmount';
@@ -35,7 +38,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
   routineRecord,
   onClose,
 }) => {
-  const { editGrowthRecord, editRoutineRecord } = useApp();
+  const { editGrowthRecord, editRoutineRecord, addRoutineRecord } = useApp();
 
   // Shared fields
   const [date, setDate] = useState('');
@@ -62,6 +65,8 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
   const [diaper, setDiaper] = useState('');
   const [diaperLoad, setDiaperLoad] = useState(DEFAULT_DIAPER_LOAD);
   const [stool, setStool] = useState('');
+  /** The diaper's own time when it is saved with a feed; empty = the feed's time. */
+  const [diaperTime, setDiaperTime] = useState('');
 
   const [isSaving, setIsSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -110,6 +115,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
       setDiaper(routineRecord.diaper ?? '');
       setDiaperLoad(normalizeDiaperLoad(routineRecord['diaper load'], DEFAULT_DIAPER_LOAD));
       setStool(normalizeStoolValue(routineRecord.stool));
+      setDiaperTime('');
       setRemark(routineRecord.remark ?? '');
     }
   }, [growthRecord, routineRecord]);
@@ -128,6 +134,9 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
   if (!growthRecord && !routineRecord) return null;
 
   const isGrowth = Boolean(growthRecord);
+  const showDiaperTime =
+    (parseMl(ebmMl) ?? 0) > 0 || (parseMl(formulaMl) ?? 0) > 0 || (parseInt(feedDurationMin, 10) || 0) > 0;
+  const diaperDate = diaperTime && date && time ? diaperDateNearFeed(diaperTime, date, time) : date;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -206,7 +215,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
           return;
         }
 
-        const res = await editRoutineRecord(routineRecord.id, {
+        const payload = {
           date: date || null,
           time: time || null,
           emb_mL: parsedEbm,
@@ -218,7 +227,27 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
           stool: cleanStool,
           name: loggedBy.trim() || null,
           remark: remark.trim() || null,
-        });
+        };
+        // A diaper with its own time becomes its own row, saved first so it is never lost.
+        const split = splitFeedDiaper(payload, showDiaperTime ? diaperTime : '');
+        if (split.diaper) {
+          const saved = await addRoutineRecord({
+            ...split.diaper,
+            profile_id: routineRecord.profile_id,
+            linked_table: 'routine',
+            linked_id: routineRecord.id,
+          });
+          if (!saved.record) {
+            setErrorMsg(saved.error ?? 'Could not save the diaper.');
+            return;
+          }
+          setDiaper('');
+          setDiaperLoad(DEFAULT_DIAPER_LOAD);
+          setStool('');
+          setDiaperTime('');
+        }
+
+        const res = await editRoutineRecord(routineRecord.id, split.main);
 
         if (res.error) {
           setErrorMsg(res.error);
@@ -482,7 +511,16 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
                   </label>
                   <DiaperLoadControl value={diaperLoad} onChange={setDiaperLoad} />
                 </div>
+                {showDiaperTime && (
+                  <DiaperTimeField
+                    value={diaperTime}
+                    defaultTime={time}
+                    onChange={setDiaperTime}
+                    hint={diaperDate !== date ? `On ${formatDateWords(diaperDate)}` : undefined}
+                  />
+                )}
               </div>
+              <SavedDiapers of={routineRecord ? { table: 'routine', id: routineRecord.id } : null} noun="feed" />
 
               <div>
                 <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">

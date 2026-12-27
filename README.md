@@ -359,7 +359,8 @@ days of loving you") to write your own; `{age}` stands for the age. Each child k
 ### Routine
 Daily care.
 - **Log tiles:** Feed, Diaper, Sleep, Medicine. A feed can be Milk, Meal or Both; the form can
-  also log a diaper change and any medicine given with the feed (folded until you open it). When
+  also log a diaper change and any medicine given with the feed (folded until you open it). The
+  diaper has its own time, **Changed at**, which follows the feed's time until you change it. When
   editing a feed saved with a diaper, **Remove diaper, keep the feed** takes only the diaper off. The
   **EBM / Formula / Both** tabs in the milk part show one amount or both; a new feed opens on what
   the last milk feed had, and a hidden amount is not saved. Repeat last and Edit last sit

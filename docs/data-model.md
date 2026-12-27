@@ -65,7 +65,7 @@ Reads also accept legacy spellings `weight_kg`/`weight`, `length_cm`/`length`, `
 | `"diaper load"` | `smallint` | `'diaper load'` | Load multiplier (x1, x2 …). Column name has a space. |
 | `stool` | `varchar` | `stool` | Stool colour code `M` / `G` / `GY` / `Y` / `BR` / `P` / `R` / `BL` (`APP_CONFIG.diaper.stoolTypeOptions`; shown as words via `stoolTypeWords`; `P`, `R`, `BL` show a talk-to-your-doctor note). |
 | `name`, `remark`, `profile_id` | | | Caregiver, note, profile. |
-| `linked_table`, `linked_id` | `varchar`, `bigint` | same | Diaper changed with a sleep, bath, activity or measure (logged from that form): `sleep`, `activities` or `growth` and that row's id. Diaper-only rows without a link are matched by time (inside a finished sleep, bath or activity; a measure needs the saved link). See `src/lib/diaperLinks.ts`. Until the SQL is run, writes skip these columns. Backup import does not restore them (row ids change); the time match covers those rows. |
+| `linked_table`, `linked_id` | `varchar`, `bigint` | same | Diaper changed with a sleep, bath, activity, measure or feed (logged from that form): `sleep`, `activities`, `growth` or `routine` and that row's id. A diaper logged with a feed at the same time stays on the feed's row; one with its own time is a row of its own, linked to the feed. Diaper-only rows without a link are matched by time (inside a finished sleep, bath or activity; a measure or feed needs the saved link). See `src/lib/diaperLinks.ts`. Until the SQL is run, writes skip these columns. Backup import does not restore them (row ids change); the time match covers those rows. |
 
 ### 2.3 `nursing` — latch and expression sessions (Nursing tab)
 
@@ -445,7 +445,7 @@ Full DDL: `supabase/schema.sql`. Domain types: `src/types/index.ts`. Mapping cod
 | `nursing."stashItemId"` | `stashItemId` | Links to a `milk_stash_item:<id>` envelope in `entries`. |
 | `nursing.*Min` | numbers | `smallint`: minutes rounded on write; exact seconds in `"durationSec"`, `"leftDurationSec"`, `"rightDurationSec"`. |
 | `nursing.*Ml`, `routine."emb_mL"`, `"formula_mL"` | mL | `numeric(10,1)`: one decimal (Dec 2026). |
-| `routine.linked_table` / `linked_id` | diaper link | A diaper logged with a sleep, bath, activity or measure points to that row. |
+| `routine.linked_table` / `linked_id` | diaper link | A diaper logged with a sleep, bath, activity or measure, or with a feed but at its own time, points to that row. |
 | `health.feed_table` / `feed_id` | dose link | A medicine dose given with a feed points to that `routine` or `meals` row. |
 | `*.client_id` | — | Random UUID per new row, unique; stops duplicate saves. Old rows are empty. |
 | `songs.labels` | `labels` (`string[]`) | `jsonb` list; also accepts comma-separated text, as written by the spreadsheet export. |

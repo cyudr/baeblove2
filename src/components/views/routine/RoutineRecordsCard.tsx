@@ -270,14 +270,14 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     const ref = feedDoseLinks.links.get(it.row.id);
     return ref ? { ref, key: recordKeyOfFeed(ref.table, ref.id) } : null;
   };
-  // A diaper changed with a sleep, bath or activity is shown under that record, while it is in the list.
+  // A diaper changed with a sleep, bath, activity or feed is shown under that record, while it is in the list.
   const linkedDiapers = useLinkedDiapers();
   const parentOfDiaper = (it: RecordItem) => {
     if (it.kind !== 'routine' || !isDiaperOnly(it.row)) return null;
     const ref = linkedDiapers.links.get(it.row.id);
     // A measure is listed in Growth, so its diaper keeps its own row here.
     if (ref?.table === 'growth') return null;
-    return ref ? { ref, key: `${ref.table === 'sleep' ? 's' : 'a'}${ref.id}` } : null;
+    return ref ? { ref, key: `${ref.table === 'sleep' ? 's' : ref.table === 'routine' ? 'r' : 'a'}${ref.id}` } : null;
   };
   const shown = listed.filter((it) => {
     const f = feedOfDose(it);
@@ -285,10 +285,11 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     const p = parentOfDiaper(it);
     return !p || !listedKeys.has(p.key);
   });
-  /** Diapers to show under a sleep, bath or activity row (whatever the kind filter). */
+  /** Diapers to show under a sleep, bath, activity or feed row (whatever the kind filter). */
   const diapersUnder = (it: RecordItem): RoutineRecord[] => {
-    if (it.kind !== 'sleep' && it.kind !== 'bath' && it.kind !== 'activity') return [];
-    const list = linkedDiapers.byRecord.get(linkedKey({ table: it.kind === 'sleep' ? 'sleep' : 'activities', id: it.row.id })) ?? [];
+    if (it.kind === 'medicine' || it.kind === 'meal') return [];
+    const table = it.kind === 'sleep' ? 'sleep' : it.kind === 'routine' ? 'routine' : 'activities';
+    const list = linkedDiapers.byRecord.get(linkedKey({ table, id: it.row.id })) ?? [];
     return list.filter((d) => isDiaperOnly(d) && !isPendingDelete(`routine-records:r${d.id}`));
   };
   /** "During the 13:00 nap" for a diaper listed on its own (its record is filtered out). */
@@ -297,6 +298,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     const p = parentOfDiaper(it);
     if (!p) return null;
     const parent = items.find((x) => x.key === p.key);
+    if (parent?.kind === 'routine') return `With the ${normalizeRoutineTimeHHMM(parent.row.time)} feed`;
     if (!parent || (parent.kind !== 'sleep' && parent.kind !== 'bath' && parent.kind !== 'activity')) return null;
     const t = hhmm(parent.row.time);
     const what =
@@ -430,7 +432,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     );
   };
 
-  /** Diapers changed with this sleep, bath or activity; tapping one edits it. */
+  /** Diapers changed with this sleep, bath, activity or feed; tapping one edits it. */
   const renderDiapers = (it: RecordItem) => {
     const list = diapersUnder(it);
     if (list.length === 0) return null;

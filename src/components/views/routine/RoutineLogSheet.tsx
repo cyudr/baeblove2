@@ -6,6 +6,8 @@ import {
 } from '../../../utils/careInterpreter';
 import { StoolSelect } from '../../common/StoolSelect';
 import { DiaperLoadControl } from '../../common/DiaperLoadControl';
+import { DiaperTimeField, SavedDiapers } from '../../common/LinkedDiaperFields';
+import { diaperDateNearFeed } from '../../../lib/diaperLinks';
 import { FeedingMethodChips } from '../../common/FeedingMethodSelect';
 import { TimeShortcuts } from '../../common/TimeShortcuts';
 import { CaregiverChips } from '../../common/CaregiverChips';
@@ -43,6 +45,7 @@ export interface RoutineLogSheetProps {
     } | null;
   diaper: string;
   diaperLoad: string;
+  diaperTime: string;
   ebmMl: string;
   editingFeedDoses: import("../../../types").HealthRecord[];
   editingRoutineId: number | null;
@@ -100,6 +103,7 @@ export interface RoutineLogSheetProps {
   routineTime: string;
   setDiaper: React.Dispatch<React.SetStateAction<string>>;
   setDiaperLoad: React.Dispatch<React.SetStateAction<string>>;
+  setDiaperTime: React.Dispatch<React.SetStateAction<string>>;
   setEbmMl: React.Dispatch<React.SetStateAction<string>>;
   setFeedDurationMin: React.Dispatch<React.SetStateAction<string>>;
   setFeedingMethod: React.Dispatch<React.SetStateAction<string>>;
@@ -118,6 +122,8 @@ export interface RoutineLogSheetProps {
   sheetFeedPart: FeedPart;
   sheetTitle: string;
   sheetToggleKinds: RoutineLogKind[];
+  /** The form holds a feed and a diaper: the diaper can have its own time. */
+  showDiaperTime: boolean;
   stashCountsLine: string;
   stashItemId: string;
   stashOpen: boolean;
@@ -135,6 +141,7 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
   dateTimeCollision,
   diaper,
   diaperLoad,
+  diaperTime,
   ebmMl,
   editingFeedDoses,
   editingRoutineId,
@@ -167,6 +174,7 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
   routineTime,
   setDiaper,
   setDiaperLoad,
+  setDiaperTime,
   setEbmMl,
   setFeedDurationMin,
   setFeedingMethod,
@@ -185,6 +193,7 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
   sheetFeedPart,
   sheetTitle,
   sheetToggleKinds,
+  showDiaperTime,
   stashCountsLine,
   stashItemId,
   stashOpen,
@@ -193,6 +202,8 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
   suggestedChipMl,
   toggleSheetKind,
 }) => {
+  const diaperDate =
+    diaperTime && routineTime && routineDate ? diaperDateNearFeed(diaperTime, routineDate, routineTime) : routineDate;
   return (
     <>
       {logSheetMode !== null && (
@@ -453,6 +464,7 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
 
             {(logSheetMode === 'diaper' || logSheetMode === 'both') && (
               <div className="space-y-2.5">
+                <SavedDiapers of={editingRoutineId !== null ? { table: 'routine', id: editingRoutineId } : null} noun="feed" />
                 <div className="grid grid-cols-3 gap-1.5">
                   {DIAPER_PRESETS.map((preset) => (
                     <button
@@ -488,6 +500,14 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
                       )}
                     </div>
                   </div>
+                  {showDiaperTime && (
+                    <DiaperTimeField
+                      value={diaperTime}
+                      defaultTime={routineTime}
+                      onChange={setDiaperTime}
+                      hint={diaperDate !== routineDate ? `On ${formatDateWords(diaperDate)}` : undefined}
+                    />
+                  )}
                 </div>
                 {diaper && !DIAPER_PRESETS.includes(diaper as (typeof DIAPER_PRESETS)[number]) && (
                   <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">Diaper: {diaper}</div>
@@ -500,6 +520,7 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
                       setDiaper('');
                       setDiaperLoad(DEFAULT_DIAPER_LOAD);
                       setStool('');
+                      setDiaperTime('');
                     }}
                     className="w-full min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-bold text-rose-700 dark:text-rose-300 cursor-pointer"
                   >

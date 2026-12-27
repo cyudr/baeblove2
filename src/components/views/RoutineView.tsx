@@ -169,6 +169,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const [diaper, setDiaper] = useState<string>('');
   const [diaperLoad, setDiaperLoad] = useState<string>(DEFAULT_DIAPER_LOAD);
   const [stool, setStool] = useState<string>('');
+  /** The diaper's own time in a feed form; empty = same time as the feed. */
+  const [diaperTime, setDiaperTime] = useState<string>('');
   const [routineRemark, setRoutineRemark] = useState<string>('');
   const [routineError, setRoutineError] = useState<string | null>(null);
   const [retrieveNotice, setRetrieveNotice] = useState<string | null>(null);
@@ -325,6 +327,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setDiaper(initialEditRecord.diaper ?? '');
     setDiaperLoad(normalizeDiaperLoad(initialEditRecord['diaper load'], DEFAULT_DIAPER_LOAD));
     setStool(normalizeStoolValue(initialEditRecord.stool));
+    setDiaperTime('');
     setRoutineRemark(initialEditRecord.remark ?? '');
     setRoutineError(null);
     setRetrieveNotice(null);
@@ -722,6 +725,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     sheetFeedOn,
     sheetFeedPart,
     sheetKinds,
+    showDiaperTime,
     stashCountsLine,
     stashOpen,
     stashPlaceLabel,
@@ -732,6 +736,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     addRoutineRecord,
     diaper,
     diaperLoad,
+    diaperTime,
     ebmMl,
     editRoutineRecord,
     editingRoutineId,
@@ -756,6 +761,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     routineTime,
     setDiaper,
     setDiaperLoad,
+    setDiaperTime,
     setEbmMl,
     setEditingRoutineId,
     setFeedDurationMin,
@@ -1043,6 +1049,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         dateTimeCollision={dateTimeCollision}
         diaper={diaper}
         diaperLoad={diaperLoad}
+        diaperTime={diaperTime}
         ebmMl={ebmMl}
         editingFeedDoses={editingFeedDoses}
         editingRoutineId={editingRoutineId}
@@ -1075,6 +1082,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         routineTime={routineTime}
         setDiaper={setDiaper}
         setDiaperLoad={setDiaperLoad}
+        setDiaperTime={setDiaperTime}
         setEbmMl={setEbmMl}
         setFeedDurationMin={setFeedDurationMin}
         setFeedingMethod={setFeedingMethod}
@@ -1093,6 +1101,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         sheetFeedPart={sheetFeedPart}
         sheetTitle={sheetTitle}
         sheetToggleKinds={sheetToggleKinds}
+        showDiaperTime={showDiaperTime}
         stashCountsLine={stashCountsLine}
         stashItemId={stashItemId}
         stashOpen={stashOpen}
