@@ -29,6 +29,7 @@ import {
 import { clampPerFeedRange } from '../../../utils/feedSizeLimits';
 import { loggedByText } from '../../../utils/caregiver';
 import { ageDaysOnDate, computeDailyMilkRange } from '../../../utils/milkTargets';
+import { roundMl } from '../../../utils/mlAmount';
 import {
   computeLoggedFeedBoundariesMl,
   formatLocalHHMM,
@@ -263,7 +264,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
     targetMl !== null && targetMl > 0
       ? Math.min(200, Math.round((totalMl / targetMl) * 100))
       : null;
-  const gapMl = targetMl !== null && targetMl > 0 ? targetMl - totalMl : null;
+  const gapMl = targetMl !== null && targetMl > 0 ? roundMl(targetMl - totalMl) : null;
   /** The day the next feed counts on. */
   const nextFeedDay = resolvedNextFeed ? careDayOf(resolvedNextFeed.recommendedTimestampMs) : null;
   const showProjectedForMilkDay = activeMilkDate === todayStr;
