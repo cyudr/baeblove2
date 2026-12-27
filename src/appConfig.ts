@@ -433,6 +433,40 @@ export const APP_CONFIG = {
     maxRemarks: 8,
   },
 
+  /** Hints in the log forms when two times cannot both be right. */
+  timeChecks: {
+    /** A feed may end this many minutes after now before the form asks about its start. */
+    feedAheadMin: 5,
+    /** Overlaps with a sleep shorter than this are rounding, not a mistake. */
+    overlapMin: 3,
+  },
+
+  /** "Worth checking" card on Overview: shown only when the last 24 hours differ from the usual. */
+  worthChecking: {
+    /** Older children vary too much from day to day. */
+    maxAgeDays: 365,
+    windowHours: 24,
+    /** "Usual" is the middle of this many 24-hour stretches before, each ending at the same time of day. */
+    usualDays: 7,
+    usualMinDays: 3,
+    /** Milk below this share of the usual. */
+    lowMilkRatio: 0.85,
+    /** Wet diapers (wet or mixed) in 24 hours at or below this, when the usual is higher. */
+    lowWetCount: 4,
+    /** Nothing logged for this long: the records say nothing about today. */
+    quietHours: 8,
+    /** Recent vaccines are named on the card for this many days. */
+    vaccineDays: 7,
+    /**
+     * NHS, Dehydration (read 27 Dec 2026): in a baby, fewer wet nappies than usual and being drowsy
+     * are signs; a sunken soft spot or few tears need an urgent appointment, and being hard to wake
+     * needs emergency help. https://www.nhs.uk/conditions/dehydration/
+     */
+    fluidAdvice:
+      'Less milk, watery stool or fewer wet diapers can dry a baby out. Call your doctor if it goes on. Get help at once if baby is hard to wake, or the soft spot on the head sinks in.' as string,
+    hiddenStorageKey: 'bae_worth_checking_hidden_v1',
+  },
+
   sleep: {
     /** Running sleep timer, per profile, on this device only (survives refresh and a locked phone). */
     timerStorageKey: 'bae_sleep_timer_v1',
@@ -975,6 +1009,8 @@ export const APP_CONFIG = {
     /** Browser storage key for the running live timer (so it survives tab switches, refresh and screen lock). */
     timerStorageKey: 'bae_nursing_timer_v1',
     /** A timer left running by mistake stops counting after this many minutes per run. */
+    /** A paused latch or pump timer older than this is shown as never saved. */
+    leftoverTimerHours: 12,
     timerMaxRunMinutes: 180,
     /**
      * Power pump: minutes per step, alternating pump, rest, pump, ... (the pattern lactation
@@ -1186,6 +1222,14 @@ export const APP_CONFIG = {
      */
     stoolWarningCodes: ['P', 'R', 'BL'] as string[],
     stoolWarningText: 'Pale, white, red or black stool: talk to your doctor soon.' as string,
+    /** How the stool was, saved in `routine.stool_texture`; picked next to the colour. */
+    stoolTextures: [
+      { id: 'watery', label: 'Watery' },
+      { id: 'loose', label: 'Loose' },
+      { id: 'soft', label: 'Soft' },
+      { id: 'firm', label: 'Firm' },
+      { id: 'hard', label: 'Hard' },
+    ] as Array<{ id: string; label: string }>,
     /**
      * Fill colour of a diaper dot on the Rhythms day timeline, by stool code. Any logged stool
      * colour wins; a wet diaper is diaper blue; stool with no colour logged uses

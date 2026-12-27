@@ -278,6 +278,7 @@ export function useCareTableActions({
                 'diaper load':
                   'diaper load' in updates ? (updates['diaper load'] ?? null) : r['diaper load'],
                 stool: 'stool' in updates ? (updates.stool ?? null) : r.stool,
+                stool_texture: 'stool_texture' in updates ? (updates.stool_texture ?? null) : r.stool_texture,
                 name: 'name' in updates ? (updates.name ?? null) : r.name,
                 remark: 'remark' in updates ? (updates.remark ?? null) : r.remark,
                 feed_duration_min:

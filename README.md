@@ -387,6 +387,10 @@ unusual stool colours come first. The arrows go to other days and weeks. **Share
 to another caregiver; **Print or PDF** prints the report alone. Items that were not logged are said to be
 not logged, never counted as zero.
 
+**Worth checking** shows only when the last 24 hours differ from the baby's own usual (first year): less milk
+than usual, fewer wet diapers, watery stool, a pale, red or black stool, or a fever, with what to do. The x hides
+it until the next day, or until something new turns up.
+
 ### Routine
 Daily care.
 - **Log tiles:** Feed, Diaper, Sleep, Medicine. A feed can be Milk, Meal or Both; the form can
@@ -399,6 +403,9 @@ Daily care.
   under the tiles. On Routine, every Sleep button (the tile, the Sleep chip in a log form and
   Sleep in the + menu) starts a sleep, or opens Woke up while one runs; log a past sleep with
   **Log an activity**, whose form switches between Sleep, Bath and Activity at the top.
+  A diaper with stool can also say how it was: **watery, loose, soft, firm or hard**. EBM comes out of
+  the stash by itself, oldest bottle first, unless you pick a bottle or **Not from stash**. The forms point out
+  times that cannot both be right (a feed that would end in the future, a sleep over a bath or feed), with one tap to correct them.
 - **Next feed:** suggested amount and time, learnt from the baby's own rhythm, weight and recent
   diapers. At night, when the gaps between feeds vary by hours, it shows a range such as 04:00 to 06:45
   and is due only after the range ends. Tap it to change its time or amount, or skip it (the same pop-up as the next feed on
@@ -423,7 +430,8 @@ Daily care.
 Pumping and latching. Live timers for left and right, a guided power pump, the pump schedule and
 daily goal, and the **milk stash**: bags and bottles with where they are kept, how long they stay
 good (CDC/AAP guidance), one button to discard everything expired (the feed form never offers
-expired milk), moving and thawing, and a "bottles for tomorrow" plan. A night mode dims
+expired milk), moving and thawing, and a "bottles for tomorrow" plan. Correcting a pump also corrects its
+unused bottle, and a timer that was never saved is shown until you save or clear it. A night mode dims
 the screen during night feeds.
 
 ### Growth

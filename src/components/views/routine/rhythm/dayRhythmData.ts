@@ -1,3 +1,4 @@
+import { stoolWords } from '../../../../utils/stoolTexture';
 import type React from 'react';
 import { careDayStartMs, toDayMinute } from '../../../../lib/dayTimes';
 import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../../types';
@@ -248,7 +249,7 @@ export function buildDayItems(date: string, data: DayData, x: (min: number) => n
       title: `${d.time} · ${DATA_KINDS.diaper.label}`,
       rows: [
         { label: d.what, value: d.load > 1 ? formatDiaperLoadText(d.load) : undefined, colour: diaperFill(d) },
-        ...(d.stool && d.stool !== d.what ? [{ label: `Stool: ${d.stool}`, colour: d.stoolColour ?? undefined }] : []),
+        ...(stoolWords(d.row) && stoolWords(d.row) !== d.what ? [{ label: `Stool: ${stoolWords(d.row)}`, colour: d.stoolColour ?? undefined }] : []),
         ...(d.stoolWarning ? [{ label: APP_CONFIG.diaper.stoolWarningText }] : []),
         ...extra(d.by, d.remark),
       ],

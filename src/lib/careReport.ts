@@ -1,3 +1,4 @@
+import { isWateryStool } from '../utils/stoolTexture';
 import { APP_CONFIG } from '../appConfig';
 import type {
   ActivityRecord,
@@ -267,6 +268,18 @@ function collectEvents(from: string, to: string, inp: ReportInputs): ReportEvent
     const date = getRoutineCareDay(r);
     if (!inRange(date) || !isStoolWarning(r.stool)) continue;
     out.push({ kind: 'stool', warn: true, date, time: hhmm(r.time), text: `Stool colour: ${formatStoolWord(r.stool)}`, detail: APP_CONFIG.diaper.stoolWarningText });
+  }
+  // One line a day: several watery diapers belong together.
+  const watery = new Map<string, { count: number; time: string }>();
+  for (const r of inp.routine) {
+    const date = getRoutineCareDay(r);
+    if (!inRange(date) || !isWateryStool(r)) continue;
+    const seen = watery.get(date);
+    const time = hhmm(r.time);
+    watery.set(date, { count: (seen?.count ?? 0) + 1, time: seen && seen.time < time ? seen.time : time });
+  }
+  for (const [date, { count, time }] of watery) {
+    out.push({ kind: 'stool', warn: false, date, time, text: count === 1 ? 'Watery stool' : `Watery stool, ${count} times` });
   }
   for (const m of inp.meals) {
     const date = recordDay(m);

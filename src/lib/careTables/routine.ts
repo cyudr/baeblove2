@@ -26,6 +26,8 @@ import {
   toNullableTime,
 } from './shared';
 
+import { withTextureRemark } from '../../utils/stoolTexture';
+
 // Moved out of careTablesStorage.ts with the code unchanged.
 
 // ============================================================================
@@ -57,6 +59,27 @@ export async function fetchRoutineRecords(sinceYmd?: string | null): Promise<Rou
  */
 const ROUTINE_OPTIONAL_COLUMNS = ['linked_table', 'linked_id'] as const;
 
+/**
+ * `stool_texture` came later still. While that SQL has not been run the word is kept at the start of
+ * the remark ("Watery stool"), so nothing picked in the form is lost. Found out on the first refused save.
+ */
+let textureColumnMissing = false;
+
+function routineTexturePayload(input: NewRoutineRecordInput): Record<string, unknown> {
+  if (!('stool_texture' in input)) return {};
+  // An update that says nothing about the remark must not write over it.
+  if (textureColumnMissing) return !('remark' in input) ? {} : { remark: toNullableText(withTextureRemark(input.remark, input.stool_texture)) };
+  return { stool_texture: toNullableText(input.stool_texture) };
+}
+
+/** True once: the refused save named the texture column, so it is tried again without it. */
+function isTextureColumnMissing(error: { message?: string; details?: string | null; code?: string | null } | null): boolean {
+  if (textureColumnMissing || !isMissingColumnError(error)) return false;
+  if (!`${error?.message ?? ''} ${error?.details ?? ''}`.includes('stool_texture')) return false;
+  textureColumnMissing = true;
+  return true;
+}
+
 function withoutRoutineOptional<T extends Record<string, unknown>>(payload: T): T {
   const out = { ...payload };
   for (const col of ROUTINE_OPTIONAL_COLUMNS) delete out[col];
@@ -86,6 +109,7 @@ function buildRoutinePayload(input: NewRoutineRecordInput, nonNullProfileId = fa
     remark: toNullableText(input.remark),
     feed_duration_min: toNullableInt(input.feed_duration_min),
     feeding_method: toNullableText(input.feeding_method),
+    ...(input.stool_texture ? routineTexturePayload(input) : {}),
   };
 }
 
@@ -103,6 +127,10 @@ export async function insertRoutineRecord(
     .insert([payload])
     .select('*');
   if (isWholeNumberColumnError(firstAttempt.error, 'routine')) {
+    payload = buildRoutinePayload(input, false);
+    firstAttempt = await supabase.from(ROUTINE_TABLE).insert([payload]).select('*');
+  }
+  if (isTextureColumnMissing(firstAttempt.error)) {
     payload = buildRoutinePayload(input, false);
     firstAttempt = await supabase.from(ROUTINE_TABLE).insert([payload]).select('*');
   }
@@ -173,6 +201,10 @@ export async function insertRoutineRecordsBulk(
 
   let firstAttempt = await supabase.from(ROUTINE_TABLE).insert(payloads).select('*');
   if (isWholeNumberColumnError(firstAttempt.error, 'routine')) {
+    payloads = inputs.map((input) => buildRoutinePayload(input, false));
+    firstAttempt = await supabase.from(ROUTINE_TABLE).insert(payloads).select('*');
+  }
+  if (isTextureColumnMissing(firstAttempt.error)) {
     payloads = inputs.map((input) => buildRoutinePayload(input, false));
     firstAttempt = await supabase.from(ROUTINE_TABLE).insert(payloads).select('*');
   }
@@ -267,7 +299,7 @@ export async function updateRoutineRecord(
   if ('feeding_method' in updates) {
     payload.feeding_method = toNullableText(updates.feeding_method);
   }
-  Object.assign(payload, routineLinkPayload(updates));
+  Object.assign(payload, routineLinkPayload(updates), routineTexturePayload(updates));
 
   if (!supabase) {
     return { record: null, error: MISSING_SUPABASE_ERROR };
@@ -280,6 +312,11 @@ export async function updateRoutineRecord(
     .select('*');
   if (isWholeNumberColumnError(error, 'routine')) {
     setMl();
+    ({ data, error } = await supabase.from(ROUTINE_TABLE).update(payload).eq('id', id).select('*'));
+  }
+  if (isTextureColumnMissing(error)) {
+    delete payload.stool_texture;
+    Object.assign(payload, routineTexturePayload(updates));
     ({ data, error } = await supabase.from(ROUTINE_TABLE).update(payload).eq('id', id).select('*'));
   }
   if (isMissingColumnError(error) && ROUTINE_OPTIONAL_COLUMNS.some((c) => c in payload)) {

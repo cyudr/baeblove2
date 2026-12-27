@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { splitTextureRemark, stoolTextureOf } from '../../utils/stoolTexture';
 import { careDayOf, careToday } from '../../lib/dayTimes';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
 import { APP_CONFIG } from '../../appConfig';
@@ -172,6 +173,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const [diaper, setDiaper] = useState<string>('');
   const [diaperLoad, setDiaperLoad] = useState<string>(DEFAULT_DIAPER_LOAD);
   const [stool, setStool] = useState<string>('');
+  const [stoolTexture, setStoolTexture] = useState<string>('');
   /** The diaper's own time in a feed form; empty = same time as the feed. */
   const [diaperTime, setDiaperTime] = useState<string>('');
   const [routineRemark, setRoutineRemark] = useState<string>('');
@@ -330,8 +332,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setDiaper(initialEditRecord.diaper ?? '');
     setDiaperLoad(normalizeDiaperLoad(initialEditRecord['diaper load'], DEFAULT_DIAPER_LOAD));
     setStool(normalizeStoolValue(initialEditRecord.stool));
+    setStoolTexture(stoolTextureOf(initialEditRecord));
     setDiaperTime('');
-    setRoutineRemark(initialEditRecord.remark ?? '');
+    setRoutineRemark(splitTextureRemark(initialEditRecord.remark).rest);
     setRoutineError(null);
     setRetrieveNotice(null);
     setLogSheetMode('both');
@@ -728,6 +731,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     openFeedSheet,
     openLogSheet,
     finishRunningFeed,
+    oldestFirst,
     openRunningFeedSheet,
     requestEditRoutine,
     resetRoutineForm,
@@ -742,6 +746,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     stashPlaceLabel,
     toggleSheetKind,
   } = useRoutineLogForm({
+    activeBreastfeedingSessions,
     activeMilkStashItems,
     activeProfile,
     addRoutineRecord,
@@ -794,8 +799,10 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setRoutineTime,
     setStashItemId,
     setStool,
+    setStoolTexture,
     stashItemId,
     stool,
+    stoolTexture,
     updateMilkStashItem,
   });
 
@@ -1082,6 +1089,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         mealDraft={mealDraft}
         mealOn={mealOn}
         mealSummary={mealSummary}
+        oldestFirst={oldestFirst}
         meals={meals}
         milkPart={milkPart}
         quickFeedMl={quickFeedMl}
@@ -1111,6 +1119,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         setStashItemId={setStashItemId}
         setStashOpen={setStashOpen}
         setStool={setStool}
+        setStoolTexture={setStoolTexture}
         sheetFeedOn={sheetFeedOn}
         sheetFeedPart={sheetFeedPart}
         sheetTitle={sheetTitle}
@@ -1121,6 +1130,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         stashOpen={stashOpen}
         stashPlaceLabel={stashPlaceLabel}
         stool={stool}
+        stoolTexture={stoolTexture}
         suggestedChipMl={suggestedChipMl}
         suggestedChipIsRest={restChipMl !== null}
         toggleSheetKind={toggleSheetKind}

@@ -1,3 +1,4 @@
+import { stoolWords } from '../stoolTexture.ts';
 import { careDayOf, feedMergeGapMin } from '../../lib/dayTimes';
 import { startOfWeek } from '../../lib/dayTimes';
 import {
@@ -78,6 +79,8 @@ export interface LastDiaperSummary {
   diaperLoadCount: number | null;
   diaperLoadLabel: string | null;
   stool: string | null;
+  /** "Green, watery"; empty without stool details. */
+  stoolText: string;
   elapsedSinceLastMin: number | null;
   elapsedSinceLastLabel: string | null;
 }
@@ -157,6 +160,7 @@ export function computeLastDiaperSummary(
     diaperLoadCount,
     diaperLoadLabel,
     stool: normalizedStool,
+    stoolText: stoolWords(latestRecord),
     elapsedSinceLastMin,
     elapsedSinceLastLabel,
   };

@@ -153,7 +153,7 @@ export function splitFeedDiaper(
     (row.emb_mL ?? 0) > 0 || (row.formula_mL ?? 0) > 0 || (row.feed_duration_min ?? 0) > 0 || Boolean(row.feeding_method);
   if (!hasFeed) return { main: { ...row, date, time: diaperTime }, diaper: null };
   return {
-    main: { ...row, diaper: null, 'diaper load': null, stool: null },
+    main: { ...row, diaper: null, 'diaper load': null, stool: null, ...('stool_texture' in row ? { stool_texture: null } : {}) },
     diaper: {
       profile_id: row.profile_id,
       date,
@@ -161,6 +161,7 @@ export function splitFeedDiaper(
       diaper: row.diaper,
       'diaper load': row['diaper load'],
       stool: row.stool,
+      ...(row.stool_texture ? { stool_texture: row.stool_texture } : {}),
       name: row.name,
     },
   };

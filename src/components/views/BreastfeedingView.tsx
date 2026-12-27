@@ -599,6 +599,8 @@ export const BreastfeedingView: React.FC = () => {
     toggleExprSide,
     toggleLatchSide,
   } = useNursingSessionActions({
+    activeMilkStashItems,
+    updateMilkStashItem,
     activeProfile,
     addBreastfeedingSession,
     addMilkStashItem,

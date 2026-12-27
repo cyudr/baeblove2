@@ -1,3 +1,4 @@
+import { stoolTextureOf, stoolWords } from '../../utils/stoolTexture';
 import { OlderHistoryNote } from '../common/OlderHistoryNote';
 import React, { useEffect, useMemo, useState } from 'react';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
@@ -277,7 +278,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
         const loadStr = row['diaper load'] !== null ? ` (${formatDiaperLoadText(row['diaper load'])})` : '';
         parts.push(`Diaper: ${row.diaper}${loadStr}`);
       }
-      if (row.stool) parts.push(`Stool: ${row.stool}`);
+      if (stoolWords(row)) parts.push(`Stool: ${stoolWords(row)}`);
       if (row.remark?.trim()) parts.push(`"${row.remark.trim()}"`);
 
       const fingerprint = JSON.stringify([
@@ -288,6 +289,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
         (row.diaper ?? '').trim().toLowerCase(),
         row['diaper load'] ?? null,
         (row.stool ?? '').trim().toLowerCase(),
+        stoolTextureOf(row),
         (row.remark ?? '').trim().toLowerCase(),
       ]);
 
@@ -600,7 +602,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
       const diaper = row.diaper
         ? `Diaper ${row.diaper}${row['diaper load'] !== null ? ` (${formatDiaperLoadText(row['diaper load'])})` : ''}`
         : '';
-      if (row.stool) extra.push(`Stool ${row.stool}`);
+      if (stoolWords(row)) extra.push(`Stool ${stoolWords(row)}`);
       const title = feed.length > 0 ? feed.join(' + ') : diaper || 'Routine entry';
       if (feed.length > 0 && diaper) extra.unshift(diaper);
       if (row.remark?.trim()) extra.push(row.remark.trim());

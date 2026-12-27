@@ -29,11 +29,15 @@ import {
 } from '../../../utils/ageCalculator';
 import { formatDayLabel } from '../../../utils/dayLabel';
 import { parseMl, roundMl } from '../../../utils/mlAmount';
+import { splitTextureRemark, stoolTextureOf, stoolWords } from '../../../utils/stoolTexture';
+import { takeFromStash, wasPumpedFresh, type StashTake } from '../../../utils/stashTake';
+import { holdsStool } from '../../common/StoolTextureChips';
 import { splitFeedDiaper } from '../../../lib/diaperLinks';
 import { milkPartFor, type MilkPart } from '../../../utils/milkPart';
 import { isStashUsableAt, parseLocalDateTimeMs } from '../../../utils/stashFreshness';
 
 export interface UseRoutineLogFormInput {
+  activeBreastfeedingSessions: import("../../../types").BreastfeedingSession[];
   activeMilkStashItems: import("../../../types").MilkStashItem[];
   activeProfile: import("../../../types").ChildProfile | undefined;
   addRoutineRecord: (input: import("../../../types").NewRoutineRecordInput) => Promise<{
@@ -95,15 +99,21 @@ export interface UseRoutineLogFormInput {
   setRoutineTime: React.Dispatch<React.SetStateAction<string>>;
   setStashItemId: React.Dispatch<React.SetStateAction<string>>;
   setStool: React.Dispatch<React.SetStateAction<string>>;
+  setStoolTexture: React.Dispatch<React.SetStateAction<string>>;
   stashItemId: string;
   stool: string;
+  stoolTexture: string;
   updateMilkStashItem: (id: string, updates: Partial<import("../../../types").MilkStashItem>) => Promise<{
         error?: string;
     }>;
 }
 
+/** `stashItemId` when the person said the milk is not from the stash ('' = the oldest bottles, by themselves). */
+export const NOT_FROM_STASH = 'none';
+
 /** Routine log form: clash check, reset, repeat last, edit, milk stash lines, saving, and which kinds the log sheet shows. Moved unchanged from RoutineView. */
 export function useRoutineLogForm({
+  activeBreastfeedingSessions,
   activeMilkStashItems,
   activeProfile,
   addRoutineRecord,
@@ -156,8 +166,10 @@ export function useRoutineLogForm({
   setRoutineTime,
   setStashItemId,
   setStool,
+  setStoolTexture,
   stashItemId,
   stool,
+  stoolTexture,
   updateMilkStashItem,
 }: UseRoutineLogFormInput) {
   // Detect potentially duplicated or conflicting routine entry strictly by Date & Time
@@ -202,7 +214,7 @@ export function useRoutineLogForm({
       const recMethod = normalizeFeedingMethod(rec.feeding_method);
       const recDiaper = (rec.diaper || '').trim().toLowerCase();
       const recStool = normalizeStoolValue(rec.stool).toLowerCase();
-      const recRemark = (rec.remark || '').trim().toLowerCase();
+      const recRemark = splitTextureRemark(rec.remark).rest.trim().toLowerCase();
 
       const summaryParts: string[] = [recDate];
       if (recTime) summaryParts.push(recTime);
@@ -212,7 +224,7 @@ export function useRoutineLogForm({
       if (rec.feeding_method) summaryParts.push(formatFeedingMethodLabel(rec.feeding_method));
       if (rec.diaper) summaryParts.push(rec.diaper);
       if (rec['diaper load'] !== null) summaryParts.push(formatDiaperLoadText(rec['diaper load']));
-      if (rec.stool) summaryParts.push(`Stool ${rec.stool}`);
+      if (stoolWords(rec)) summaryParts.push(`Stool ${stoolWords(rec)}`);
 
       const allMatch =
         hasEnteredData &&
@@ -223,6 +235,7 @@ export function useRoutineLogForm({
         cleanDiaper === recDiaper &&
         effectiveLoad === rec['diaper load'] &&
         cleanStool === recStool &&
+        stoolTexture === stoolTextureOf(rec) &&
         cleanRemark === recRemark;
 
       return {
@@ -243,6 +256,7 @@ export function useRoutineLogForm({
     diaper,
     diaperLoad,
     stool,
+    stoolTexture,
     routineRemark,
     profileRoutineRecords,
     editingRoutineId,
@@ -269,6 +283,7 @@ export function useRoutineLogForm({
     setDiaper('');
     setDiaperLoad(DEFAULT_DIAPER_LOAD);
     setStool('');
+    setStoolTexture('');
     setDiaperTime('');
     setRoutineRemark('');
     setRoutineError(null);
@@ -318,8 +333,9 @@ export function useRoutineLogForm({
     setDiaper(latestRoutineRecord.diaper ?? '');
     setDiaperLoad(normalizeDiaperLoad(latestRoutineRecord['diaper load'], DEFAULT_DIAPER_LOAD));
     setStool(normalizeStoolValue(latestRoutineRecord.stool));
+    setStoolTexture('');
     setDiaperTime('');
-    setRoutineRemark(latestRoutineRecord.remark ?? '');
+    setRoutineRemark(splitTextureRemark(latestRoutineRecord.remark).rest);
     setRoutineError(null);
     const lastDate = getRoutineRecordDate(latestRoutineRecord);
     const whenLabel = [
@@ -358,8 +374,9 @@ export function useRoutineLogForm({
     setDiaper(row.diaper ?? '');
     setDiaperLoad(normalizeDiaperLoad(row['diaper load'], DEFAULT_DIAPER_LOAD));
     setStool(normalizeStoolValue(row.stool));
+    setStoolTexture(stoolTextureOf(row));
     setDiaperTime('');
-    setRoutineRemark(row.remark ?? '');
+    setRoutineRemark(splitTextureRemark(row.remark).rest);
     setRoutineError(null);
     setRetrieveNotice(null);
     setLogSheetMode('both');
@@ -381,20 +398,27 @@ export function useRoutineLogForm({
     [activeMilkStashItems, stashCheckMinute, milkFreshnessConfig]
   );
   // Bags ready to feed: thawing first, then fridge and room, oldest first. Frozen bags are left out.
-  const feedableStash = useMemo(
+  const readyStash = useMemo(
     () =>
       usableStash
         .filter((it) => it.status === 'thawing' || it.location === 'fridge' || it.location === 'room')
         .sort((a, b) => {
           if ((a.status === 'thawing') !== (b.status === 'thawing')) return a.status === 'thawing' ? -1 : 1;
           return `${a.expressedDate}T${a.expressedTime}`.localeCompare(`${b.expressedDate}T${b.expressedTime}`);
-        })
-        .slice(0, APP_CONFIG.feeding.stashChoicesInFeedForm),
+        }),
     [usableStash]
   );
+  const feedableStash = useMemo(() => readyStash.slice(0, APP_CONFIG.feeding.stashChoicesInFeedForm), [readyStash]);
+  // No bottle picked: the milk is taken from the oldest ones, unless it was just pumped and fed fresh.
+  const oldestFirst = useMemo<StashTake[] | null>(() => {
+    if (editingRoutineId !== null) return null;
+    if (wasPumpedFresh(activeBreastfeedingSessions, stashCheckMinute * 60_000)) return null;
+    return takeFromStash(parseMl(ebmMl) ?? 0, readyStash);
+  }, [editingRoutineId, activeBreastfeedingSessions, stashCheckMinute, ebmMl, readyStash]);
+  const stashTake = stashItemId ? null : oldestFirst;
   // A picked bag that is no longer offered (its time ran out, or the feed time changed) is let go.
   useEffect(() => {
-    if (stashItemId && !feedableStash.some((it) => it.id === stashItemId)) setStashItemId('');
+    if (stashItemId && stashItemId !== NOT_FROM_STASH && !feedableStash.some((it) => it.id === stashItemId)) setStashItemId('');
   }, [stashItemId, feedableStash, setStashItemId]);
   const stashPlaceLabel = (it: (typeof activeMilkStashItems)[number]) =>
     it.status === 'thawing' ? 'Thawed' : it.location === 'room' ? 'Room' : 'Fridge';
@@ -446,6 +470,7 @@ export function useRoutineLogForm({
           feedDurationMin: parsedDuration,
         }) || null;
     const cleanStool = normalizeStoolValue(stool) || null;
+    const cleanTexture = (holdsStool(diaper, stool) && stoolTexture) || null;
     const loadCount = parseDiaperLoadCount(diaperLoad, 1);
     const loadChanged = loadCount !== 1;
     const hasDiaperContext = Boolean(diaper.trim() || cleanStool || loadChanged);
@@ -527,6 +552,7 @@ export function useRoutineLogForm({
         diaper: diaper.trim() || null,
         'diaper load': hasDiaperContext ? loadCount : null,
         stool: cleanStool,
+        ...(cleanTexture || editingRoutineId !== null ? { stool_texture: cleanTexture } : {}),
         name: loggedBy.trim() || null,
         remark:
           routineRemark.trim() ||
@@ -601,6 +627,18 @@ export function useRoutineLogForm({
           editingRoutineId === null && stashItemId && (parsedEbm ?? 0) > 0
             ? activeMilkStashItems.find((it) => it.id === stashItemId)
             : undefined;
+        const usedAt = `${routineDate || getCurrentDateStr()}T${routineTime || getCurrentTimeStr()}`;
+        let stashProblem: string | null = null;
+        for (const { item, ml } of bag ? [] : stashTake ?? []) {
+          const left = Math.max(0, roundMl(item.remainingVolumeMl - ml));
+          const taken = await updateMilkStashItem(item.id, {
+            remainingVolumeMl: left,
+            status: left <= 0 ? 'used' : item.status,
+            usedAt: left <= 0 ? usedAt : item.usedAt,
+          });
+          stashProblem = stashProblem ?? taken.error ?? null;
+        }
+        if (stashProblem) console.error('The feed was saved, but the stash was not updated:', stashProblem);
         if (bag) {
           const left = Math.max(0, roundMl(bag.remainingVolumeMl - (parsedEbm ?? 0)));
           await updateMilkStashItem(bag.id, {
@@ -683,6 +721,7 @@ export function useRoutineLogForm({
     setDiaper('');
     setDiaperLoad(DEFAULT_DIAPER_LOAD);
     setStool('');
+    setStoolTexture('');
     setDiaperTime('');
   };
 
@@ -847,6 +886,7 @@ export function useRoutineLogForm({
     handleSaveRoutine,
     openFeedSheet,
     openLogSheet,
+    oldestFirst,
     openRunningFeedSheet,
     requestEditRoutine,
     resetRoutineForm,

@@ -1,3 +1,4 @@
+import { stoolTextureOf } from './stoolTexture';
 import {
   APP_CONFIG,
   type MilkFormulaConfig,
@@ -263,6 +264,7 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
         parts.push(`load=${formatDiaperLoad(r['diaper load'])}`);
       }
       if (r.stool) parts.push(`stool=${r.stool}`);
+      if (stoolTextureOf(r)) parts.push(`stool texture=${stoolTextureOf(r)}`);
       if (r.remark) parts.push(`remark="${r.remark}"`);
       if (r.name) parts.push(`by=${r.name}`);
       lines.push(`- ${parts.join(' | ')}`);
