@@ -42,7 +42,7 @@ const cfg = APP_CONFIG.reports;
 const MINUTE = 60_000;
 
 export interface ReportInputs {
-  /** The child's feeds and diapers, with latch sessions from Nursing added (withNursingLatchFeeds). */
+  /** The child's feeds and diapers. A latch logged only in Nursing is not a feed. */
   routine: RoutineRecord[];
   sleeps: SleepRecord[];
   runningSleep: RunningSleep | null;

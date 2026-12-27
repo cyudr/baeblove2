@@ -69,8 +69,8 @@ export interface ClusteredFeedSession {
   durationMin: number;
   recordCount: number;
   sortKey: string;
-  /** True when the session holds a breastfeed: a record whose feeding method is latch (picked
-   *  in the form, or a Nursing latch session). A duration alone never makes a breastfeed. */
+  /** True when the session holds a breastfeed: a record whose feeding method is latch (a latch
+   *  logged only in Nursing is not a feed). A duration alone never makes a breastfeed. */
   hasBreastfeed: boolean;
   /** True when the session holds a feed with minutes but no millilitres (amount not known):
    *  a breastfeed, or a feed logged with only how long it took. Amount maths leaves these out. */
@@ -195,52 +195,6 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
   }
 
   return [...sessions, ...untimedSessions];
-}
-
-/**
- * Adds latch sessions from the Nursing tab as breastfeeds (duration, no millilitres) so Routine
- * and Overview count every feed. A latch that already has a Routine "latch" row within the
- * feed merge gap (the Nursing "also log to Routine" copy) is skipped, so nothing counts twice.
- * The extra rows are for calculations only (negative ids); they are never saved or listed.
- */
-export function withNursingLatchFeeds(
-  records: RoutineRecord[],
-  sessions: { sessionType: string; date: string; time: string; durationMin: number; id: string }[]
-): RoutineRecord[] {
-  const mergeGapMs = feedMergeGapMin() * 60_000;
-  const latchRowTimes: number[] = [];
-  for (const r of records) {
-    const method = (r.feeding_method ?? '').toLowerCase();
-    if (!method.includes('latch')) continue;
-    const ts = parseRoutineRecordLocalTimestamp(r);
-    if (ts !== null) latchRowTimes.push(ts);
-  }
-  const extra: RoutineRecord[] = [];
-  let syntheticId = -1;
-  for (const s of sessions) {
-    if (s.sessionType !== 'latch' || !s.date || !(s.durationMin > 0)) continue;
-    const time = (s.time || '').slice(0, 5);
-    const row: RoutineRecord = {
-      id: syntheticId--,
-      created_at: '',
-      profile_id: null,
-      date: s.date,
-      time: time ? `${time}:00` : null,
-      emb_mL: null,
-      formula_mL: null,
-      diaper: null,
-      'diaper load': null,
-      stool: null,
-      name: null,
-      remark: null,
-      feed_duration_min: Math.round(s.durationMin),
-      feeding_method: 'latch',
-    };
-    const ts = parseRoutineRecordLocalTimestamp(row);
-    if (ts !== null && latchRowTimes.some((t) => Math.abs(t - ts) <= mergeGapMs)) continue;
-    extra.push(row);
-  }
-  return extra.length > 0 ? [...records, ...extra] : records;
 }
 
 export function buildDailyRoutineBucketMap(records: RoutineRecord[]): Map<string, DailyRoutineBucket> {

@@ -9,7 +9,6 @@ import {
   doesRecordMatchProfile,
   getAgeDaysOnDate,
   isMilkTargetEligibleOnDate,
-  withNursingLatchFeeds,
 } from '../../utils/careInterpreter';
 import { shiftYmd, toYmd } from '../../utils/dayLabel';
 import { milestoneTitle } from '../../utils/milestoneTitle';
@@ -47,7 +46,7 @@ export function useReportInputs(from: string, to: string, nowMs: number): Report
     const growth = mine(growthRecords);
     const weightOn = buildDailyWeightResolver(growth, activeBabyMeasurements, activeProfile, activeGrowthFormulaConfig);
     return {
-      routine: withNursingLatchFeeds(mine(near(routineRecords)), near(activeBreastfeedingSessions)),
+      routine: mine(near(routineRecords)),
       sleeps: near(sleep.activeRecords),
       runningSleep: readTimer(activeProfile?.id),
       meals: near(meals.activeRecords),

@@ -18,7 +18,6 @@ import {
   getRoutineRecordDate,
   formatStoolWord,
   interpretRoutineTable,
-  withNursingLatchFeeds,
   normalizeDiaperLoad,
   normalizeFeedingMethod,
   normalizeStoolValue,
@@ -556,39 +555,23 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     }
   };
 
-  // Latch sessions from Nursing count as breastfeeds in every Routine calculation (never listed).
-  const feedCalcRecords = useMemo(
-    () =>
-      withNursingLatchFeeds(
-        filteredRoutine,
-        activeBreastfeedingSessions.filter(
-          (s) => loggerFilter.length === 0 || matchesCaregiverFilter(s.loggedBy ?? null, loggerFilter)
-        )
-      ),
-    [filteredRoutine, activeBreastfeedingSessions, loggerFilter]
-  );
-  const allFeedCalcRecords = useMemo(
-    () => withNursingLatchFeeds(profileRoutineRecords, activeBreastfeedingSessions),
-    [profileRoutineRecords, activeBreastfeedingSessions]
-  );
-
   const routineInsights = useMemo(
     () =>
       // All records, whatever the caregiver filter: the filter changes the lists, never the suggestion.
       interpretRoutineTable(
-        allFeedCalcRecords,
+        profileRoutineRecords,
         currentWeightKg,
         milkFormulaConfig,
         activeProfile?.type === 'baby' ? activeProfile.dateOfEvent : null
       ),
-    [allFeedCalcRecords, currentWeightKg, milkFormulaConfig, activeProfile]
+    [profileRoutineRecords, currentWeightKg, milkFormulaConfig, activeProfile]
   );
 
   // The suggestion alone (formula explainer, the Milk intake card works the plan out itself).
   const suggestedNextFeed = useMemo(
     () =>
       computeNextFeedRecommendation(
-        allFeedCalcRecords,
+        profileRoutineRecords,
         routineInsights.recommendedFeedMl,
         routineInsights.feedsPerDay,
         new Date(nowTick),
@@ -600,7 +583,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         }
       ),
     [
-      allFeedCalcRecords,
+      profileRoutineRecords,
       routineInsights.recommendedFeedMl,
       routineInsights.estimatedTargetMl,
       routineInsights.focusAgeDays,
@@ -1016,7 +999,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         <RoutineSummaryAndChartsGrid
           part="milk"
           onEditFeedRecord={requestEditRoutine}
-          records={feedCalcRecords}
+          records={filteredRoutine}
           routineInsights={routineInsights}
           profile={activeProfile}
           growthRecords={profileGrowthRecords}
@@ -1140,7 +1123,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           Tap a dot or day, then Edit in its tip to open that record's form. */}
       <RhythmEditProvider onEditRoutine={requestEditRoutine}>
       <RoutineSummaryAndChartsGrid
-        records={feedCalcRecords}
+        records={filteredRoutine}
         routineInsights={routineInsights}
         profile={activeProfile}
         growthRecords={profileGrowthRecords}
@@ -1150,7 +1133,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         daySlot={
           activeProfile?.type !== 'fetal' ? (
             <DayRhythm
-              routine={feedCalcRecords}
+              routine={filteredRoutine}
               meals={meals.activeRecords}
               sleep={sleep.activeRecords}
               medicine={health.activeRecords}
@@ -1168,7 +1151,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         alignSlot={
           activeProfile?.type !== 'fetal' ? (
             <AlignRhythm
-              routine={feedCalcRecords}
+              routine={filteredRoutine}
               meals={meals.activeRecords}
               sleep={sleep.activeRecords}
               medicine={health.activeRecords}

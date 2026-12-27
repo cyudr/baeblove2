@@ -22,7 +22,7 @@ const readHidden = (): string => {
  * day. Hidden with x until the next day, or until something new turns up.
  */
 export const WorthCheckingCard: React.FC<{ ageDays: number | null }> = ({ ageDays }) => {
-  const { activeProfile, routineRecords, growthRecords, immunisations, activeBreastfeedingSessions } = useApp();
+  const { activeProfile, routineRecords, growthRecords, immunisations } = useApp();
   const [now, setNow] = useState(() => Date.now());
   const [hidden, setHidden] = useState(readHidden);
 
@@ -36,10 +36,9 @@ export const WorthCheckingCard: React.FC<{ ageDays: number | null }> = ({ ageDay
       activeProfile ? rows.filter((r) => doesRecordMatchProfile(r, activeProfile)) : [];
     const routine = mine(routineRecords);
     const dayAgo = now - 24 * 3_600_000;
-    const latched =
-      activeBreastfeedingSessions.some(
-        (s) => s.sessionType === 'latch' && (parseLocalDateTimeMs(s.date, s.time) ?? 0) > dayAgo - 24 * 3_600_000 && s.durationMin >= 20
-      ) || routine.some((r) => r.feeding_method === 'latch' && (parseLocalDateTimeMs(r.date ?? '', r.time ?? '') ?? 0) > dayAgo);
+    const latched = routine.some(
+      (r) => r.feeding_method === 'latch' && (parseLocalDateTimeMs(r.date ?? '', r.time ?? '') ?? 0) > dayAgo
+    );
     return findWorthChecking({
       routine,
       growth: mine(growthRecords),
@@ -48,7 +47,7 @@ export const WorthCheckingCard: React.FC<{ ageDays: number | null }> = ({ ageDay
       breastfeeds: latched,
       nowMs: now,
     });
-  }, [activeProfile, routineRecords, growthRecords, immunisations.activeRecords, activeBreastfeedingSessions, ageDays, now]);
+  }, [activeProfile, routineRecords, growthRecords, immunisations.activeRecords, ageDays, now]);
 
   const key = `${activeProfile?.id ?? ''}|${careToday()}|`;
   const ids = found.items.map((i) => i.id);

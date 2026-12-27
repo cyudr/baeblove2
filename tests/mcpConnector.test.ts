@@ -20,6 +20,10 @@ const TABLES: Record<string, unknown[]> = {
     row(3, { date: '2026-12-11', time: '03:00:00', emb_mL: 80 }),
     row(4, { profile_id: 99, date: '2026-12-10', time: '09:00:00', emb_mL: 500 }),
   ],
+  // Logged only in Nursing: never counted as a feed.
+  nursing: [
+    row(1, { profile_id: null, date: '2026-12-10', time: '13:00:00', sessionType: 'latch', side: 'right', durationMin: 15 }),
+  ],
   sleep: [row(1, { date: '2026-12-10', time: '06:00:00', end_date: '2026-12-10', end_time: '08:00:00', duration_min: 120 })],
   appConfig: [
     { id: 1, profile_id: 7, remark: 'milk_formula_config', maxMlPerKg: 150, waterMl: null },
