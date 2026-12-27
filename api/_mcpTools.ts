@@ -43,7 +43,7 @@ export function createMcpServer(): McpServer {
     {
       title: 'Daily totals',
       description:
-        `Totals per day for one child: feeds, milk (ebm_mL = expressed breast milk, formula_mL), breastfeeds, diapers, sleep, naps, meals, medicine doses, baths, activities and pumping, plus the average per day. At most ${MAX_TOTAL_DAYS} days per call. ` +
+        `Totals per day for one child: feeds, milk (ebm_mL = expressed breast milk, formula_mL), breastfeeds (only those logged as a feed; a latch only in nursing is not counted), diapers, sleep, naps, meals, medicine doses, baths, activities and pumping, plus the average per day. At most ${MAX_TOTAL_DAYS} days per call. ` +
         'Feeds close together count as one feed, as in the app. Use this for "how did feeds go this week?" or "is the baby sleeping more?".',
       inputSchema: z.strictObject({
         child,

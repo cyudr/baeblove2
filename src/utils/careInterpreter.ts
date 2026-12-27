@@ -65,7 +65,6 @@ export {
   clusterFeedSessions,
   getRoutineCareDay,
   computeBoxPlotStats,
-  withNursingLatchFeeds,
 } from './care/routineBuckets';
 export {
   type ResolvedDailyWeight,

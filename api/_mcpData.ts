@@ -5,7 +5,7 @@ import { logicalKeyToInt8 } from '../src/lib/logicalKey.ts';
 import { applyTimeZone, isValidTimeZone, utcMsToZoned } from '../src/lib/timeZone.ts';
 import type { DayTimes, RoutineRecord, SleepRecord } from '../src/types/index.ts';
 import { computeExactAgeFromBirth, formatAgeWords } from '../src/utils/ageCalculator.ts';
-import { buildDailyRoutineBucketMap, withNursingLatchFeeds } from '../src/utils/care/routineBuckets.ts';
+import { buildDailyRoutineBucketMap } from '../src/utils/care/routineBuckets.ts';
 import { formatStoolWord } from '../src/utils/care/routineValues.ts';
 import { getSleepSpans, joinSleeps } from '../src/utils/sleepSummary.ts';
 import { getPushConfig } from './_push.ts';
@@ -494,7 +494,7 @@ export async function getDailyTotals(q: { child?: string; from?: string; to?: st
       durationMin: num(r.durationMin) ?? 0,
       volumeMl: num(r.volumeMl ?? r.volumeMI) ?? 0,
     }));
-    const buckets = buildDailyRoutineBucketMap(withNursingLatchFeeds(routine.map(toRoutineRecord), sessions));
+    const buckets = buildDailyRoutineBucketMap(routine.map(toRoutineRecord));
     const spans = getSleepSpans(sleep as unknown as SleepRecord[]);
     const joined = joinSleeps(spans);
     const dayOfRow = (r: { date?: unknown; time?: unknown }): string => {

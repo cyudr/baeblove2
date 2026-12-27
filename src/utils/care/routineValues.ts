@@ -207,7 +207,7 @@ function parsePositiveMetric(value: number | string | null | undefined): number 
  * Auto-detect default feeding method from feeding inputs:
  * - EBM (mL) or Formula (mL) detected -> "bottle"
  * - Otherwise -> "" (a duration alone is how long the feed took, not a sign of breastfeeding;
- *   only a method the user picks, or a Nursing latch session, makes a feed a breastfeed)
+ *   only a feed logged in Routine with the latch method is a breastfeed)
  */
 export function detectDefaultFeedingMethod(params: {
   ebmMl?: number | string | null;

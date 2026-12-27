@@ -48,7 +48,6 @@ import {
   doesRecordMatchProfile,
   getGrowthRecordDate,
   interpretRoutineTable,
-  withNursingLatchFeeds,
   mergeProfileGrowthMeasurements,
 } from '../../utils/careInterpreter';
 import {
@@ -107,7 +106,6 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     unitSystem,
     formulaSettings,
     theme,
-    activeBreastfeedingSessions,
     updateProfile,
   } = useApp();
 
@@ -478,17 +476,15 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
   // Routine calculations for the single Routine Overview card (milk targets anchored on smoothed weight)
   const smoothedWeightForMilkKg =
     smoothedWeightTimeline.latest?.smoothedWeightKg ?? resolvedWeightKg ?? null;
-  // Latch sessions from Nursing count as breastfeeds in the feed numbers (calculation only).
-  const feedCalcRecords = withNursingLatchFeeds(profileRoutineRecords, activeBreastfeedingSessions);
   const routineInsights = interpretRoutineTable(
-    feedCalcRecords,
+    profileRoutineRecords,
     smoothedWeightForMilkKg,
     activeMilkFormulaConfig,
     isBaby ? activeProfile.dateOfEvent : null
   );
-  const usualMlByNow = isBaby ? usualMilkByNow(milkAmounts(feedCalcRecords), Date.now()) : null;
+  const usualMlByNow = isBaby ? usualMilkByNow(milkAmounts(profileRoutineRecords), Date.now()) : null;
   const suggestedNextFeedRec = computeNextFeedRecommendation(
-    feedCalcRecords,
+    profileRoutineRecords,
     routineInsights.recommendedFeedMl,
     routineInsights.feedsPerDay,
     new Date(),
@@ -524,7 +520,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
         )
       : suggestedNextFeedRec;
   const lastDiaperSummary = computeLastDiaperSummary(profileRoutineRecords);
-  const intervalSummary = buildDailyRoutineIntervalSummary(feedCalcRecords);
+  const intervalSummary = buildDailyRoutineIntervalSummary(profileRoutineRecords);
   const focusIntervalBucket = intervalSummary.dailyMap.get(routineInsights.todayBucket.date);
 
   const wetPlusMixed =
@@ -913,7 +909,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
         currentBabyMonth={currentBabyMonth}
         currentBabyWeeks={currentBabyWeeks}
         customPointerData={customPointerData}
-        feedCalcRecords={feedCalcRecords}
+        feedCalcRecords={profileRoutineRecords}
         gestationalAgeInfo={gestationalAgeInfo}
         hcPct={hcPct}
         isDark={isDark}
