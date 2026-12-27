@@ -279,7 +279,7 @@ export const GrowthChartSummaryStrip: React.FC<GrowthChartSummaryStripProps> = (
                     Projected: {displayValue(scrubberState.projected.val)} ({scrubberState.projected.percentile}%)
                   </span>
                   <span className="text-[0.625rem] font-mono tabular-nums text-indigo-700 dark:text-indigo-300 shrink-0 whitespace-nowrap">
-                    ±SE: {displayValue(scrubberState.projected.low)}–{displayValue(scrubberState.projected.high)}
+                    Likely: {displayValue(scrubberState.projected.low)}–{displayValue(scrubberState.projected.high)}
                   </span>
                 </>
               ) : (
@@ -304,7 +304,7 @@ export const GrowthChartSummaryStrip: React.FC<GrowthChartSummaryStripProps> = (
                       Projected: {displayValue(scrubberState.projected.val)} ({scrubberState.projected.percentile}%)
                     </span>
                     <span className="text-[0.625rem] font-mono tabular-nums text-indigo-700 dark:text-indigo-300 shrink-0 whitespace-nowrap">
-                      ±SE: {displayValue(scrubberState.projected.low)}–{displayValue(scrubberState.projected.high)}
+                      Likely: {displayValue(scrubberState.projected.low)}–{displayValue(scrubberState.projected.high)}
                     </span>
                   </>
                 ) : (

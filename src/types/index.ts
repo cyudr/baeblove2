@@ -54,6 +54,8 @@ export interface BabyMeasurement {
   id: string;
   profileId: string;
   date: string;
+  /** Clock time of a home weigh-in, when logged. Filled in when records are merged, never saved. */
+  time?: string;
   ageInDays?: number;
   ageInMonths: number;
   ageInWeeks?: number;

@@ -210,7 +210,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
         setVelocityDaysInput(String(DEFAULT_GROWTH_FORMULA_CONFIG.velocityDays));
         setGrowthFormulaFeedback({
           type: 'success',
-          message: `Restored defaults (${DEFAULT_GROWTH_FORMULA_CONFIG.growthDays}d Moving Avg, ${DEFAULT_GROWTH_FORMULA_CONFIG.velocityDays}d Velocity).`,
+          message: `Restored defaults (${DEFAULT_GROWTH_FORMULA_CONFIG.growthDays}-day LOESS, ${DEFAULT_GROWTH_FORMULA_CONFIG.velocityDays}d Velocity).`,
         });
       }
     } finally {

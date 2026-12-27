@@ -1244,8 +1244,19 @@ export const APP_CONFIG = {
       coleLogAgeOffsetMonths: 1.0,
       coleAutocorrDecayK: 0.42,
       movingAverageWindowDays: 14,
-      defaultGrowthSmooth: 'moving_average' as const,
-      defaultGrowthDays: 14,
+      /** LOESS over 7 days: a trailing average lags behind a growing baby (checked on real weigh-ins). */
+      defaultGrowthSmooth: 'loess' as const,
+      defaultGrowthDays: 7,
+      /** LOESS: a weigh-in far off its neighbours (typing slip, other scale) counts for little. */
+      loess: {
+        robustPasses: 3,
+        /** With fewer readings than this every one counts in full. */
+        robustMinPoints: 6,
+        /** Readings within this many z-scores of the line are never treated as far off. */
+        minOutlierZ: 0.2,
+        /** Steadies the end of the line, where readings are on one side only. */
+        slopeRidge: 10,
+      },
       defaultVelocityDays: 14,
       minWindowDays: 1,
       maxWindowDays: 365,
@@ -1275,8 +1286,26 @@ export const APP_CONFIG = {
         minSpanDays: 7,
         /** The trend counts for points / (points + this). */
         priorPoints: 2,
+        /** A fitted point this many days old counts half as much as today's. */
+        halfLifeDays: 7,
+        /** The trend levels off over about this many days ahead. */
+        fadeDays: 10,
         /** The trend never moves the projection by more than this many z-scores. */
         maxShiftZ: 1,
+      },
+      /** Likely range around the projection, sized by replaying earlier weigh-ins. */
+      range: {
+        /** Earlier days replayed. */
+        historyDays: 60,
+        minHistoryPoints: 6,
+        /** Each replay is compared with weigh-ins this many days later (from, to). */
+        checkAheadDays: [3, 21],
+        /** Neighbouring replays overlap: this many count as one. */
+        overlap: 10,
+        /** Cole's range for babies in general counts as this many checks. */
+        priorChecks: 1,
+        /** The range is never narrower than this share of Cole's. */
+        minScale: 0.15,
       },
     },
   },
