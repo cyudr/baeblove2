@@ -47,7 +47,7 @@ export function diaperLine(r: RoutineRecord): string {
   return parts.join(' · ');
 }
 
-/** Diapers linked to each sleep, bath, activity or measure of the active profile (linkedKey → rows). */
+/** Diapers linked to each sleep, bath, activity, measure or feed of the active profile (linkedKey → rows). */
 export function useLinkedDiapers(): { links: Map<number, LinkedRef>; byRecord: Map<string, RoutineRecord[]> } {
   const { routineRecords, growthRecords, activeProfile, sleep, activities } = useApp();
   return useMemo(() => {
@@ -120,17 +120,40 @@ interface LinkedDiaperFieldsProps {
 
 const labelClass = 'min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300';
 
-export const LinkedDiaperFields: React.FC<LinkedDiaperFieldsProps> = ({ draft, onChange, defaultTime, editing, noun }) => {
+interface DiaperTimeFieldProps {
+  /** Empty until a time is picked: then `defaultTime` is shown and used. */
+  value: string;
+  defaultTime: string;
+  onChange: (time: string) => void;
+  /** Small line under the field, for example the date when it differs from the record's. */
+  hint?: string;
+}
+
+/** "Changed at": the diaper's own time, in every form that logs a diaper with something else. */
+export const DiaperTimeField: React.FC<DiaperTimeFieldProps> = ({ value, defaultTime, onChange, hint }) => (
+  <label className={labelClass}>
+    Changed at
+    <input
+      type="time"
+      value={value || hhmm(defaultTime)}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label="Diaper change time"
+      className="mt-1 w-full min-w-0 px-2 h-9 text-xs font-mono tabular-nums bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-sky-500"
+    />
+    {hint && <span className="mt-1 block font-normal text-stone-500 dark:text-stone-400">{hint}</span>}
+  </label>
+);
+
+/** Diapers already saved with the record being edited, each with a bin. */
+export const SavedDiapers: React.FC<{ of: LinkedRef | null; noun: string }> = ({ of, noun }) => {
   const { byRecord } = useLinkedDiapers();
-  const existing = editing ? byRecord.get(linkedKey(editing)) ?? [] : [];
+  const existing = of ? byRecord.get(linkedKey(of)) ?? [] : [];
   const removeDiaper = useRemoveLinkedDiaper();
   const [removeError, setRemoveError] = useState<string | null>(null);
-  const open = hasDiaper(draft);
   const style = DATA_KINDS.diaper;
 
   return (
-    <div className="space-y-2" role="group" aria-label={`Diaper change with this ${noun}`}>
-      <div className={labelClass}>Diaper change</div>
+    <>
       {existing.length > 0 && (
         <ul className="space-y-1">
           {existing.map((r) => (
@@ -162,6 +185,17 @@ export const LinkedDiaperFields: React.FC<LinkedDiaperFieldsProps> = ({ draft, o
       {removeError && (
         <p role="alert" className="text-[0.6875rem] font-semibold text-rose-700 dark:text-rose-300">{removeError}</p>
       )}
+    </>
+  );
+};
+
+export const LinkedDiaperFields: React.FC<LinkedDiaperFieldsProps> = ({ draft, onChange, defaultTime, editing, noun }) => {
+  const open = hasDiaper(draft);
+
+  return (
+    <div className="space-y-2" role="group" aria-label={`Diaper change with this ${noun}`}>
+      <div className={labelClass}>Diaper change</div>
+      <SavedDiapers of={editing} noun={noun} />
       <div className="grid grid-cols-3 gap-1.5">
         {APP_CONFIG.diaper.presets.map((preset) => (
           <button
@@ -193,16 +227,7 @@ export const LinkedDiaperFields: React.FC<LinkedDiaperFieldsProps> = ({ draft, o
               <StoolSelect value={draft.stool} onChange={(stool) => onChange({ ...draft, stool })} />
             </div>
           </div>
-          <label className={labelClass}>
-            Changed at
-            <input
-              type="time"
-              value={draft.time || hhmm(defaultTime)}
-              onChange={(e) => onChange({ ...draft, time: e.target.value })}
-              aria-label="Diaper change time"
-              className="mt-1 w-full min-w-0 px-2 h-9 text-xs font-mono tabular-nums bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-sky-500"
-            />
-          </label>
+          <DiaperTimeField value={draft.time} defaultTime={defaultTime} onChange={(time) => onChange({ ...draft, time })} />
         </div>
       )}
       {open && isStoolWarning(draft.stool) && (

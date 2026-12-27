@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { diaperDateFor, diapersByRecord, explicitLinkedRef, linkDiapers, linkedKey } from '../src/lib/diaperLinks';
+import {
+  diaperDateFor,
+  diaperDateNearFeed,
+  diapersByRecord,
+  explicitLinkedRef,
+  linkDiapers,
+  linkedKey,
+  splitFeedDiaper,
+} from '../src/lib/diaperLinks';
 import type { ActivityRecord, RoutineRecord, SleepRecord } from '../src/types';
 
 const diaper = (id: number, date: string, time: string, extra: Partial<RoutineRecord> = {}): RoutineRecord => ({
@@ -110,6 +118,59 @@ describe('linkDiapers', () => {
     // The measure was deleted: the diaper stands alone.
     expect(linkDiapers([saved], [], baths, []).has(10)).toBe(false);
     expect(linkDiapers([diaper(11, '2026-12-23', '09:00')], [], [], [{ id: 1 }]).has(11)).toBe(false);
+  });
+});
+
+describe('a diaper with its own time in a feed form', () => {
+  const feed = {
+    profile_id: '1',
+    date: '2026-12-27',
+    time: '08:00',
+    emb_mL: 90,
+    diaper: 'Wet',
+    'diaper load': 2,
+    stool: null,
+    name: 'Mum',
+    remark: 'Sleepy',
+  };
+
+  it('stays one row when the time is the same or not picked', () => {
+    expect(splitFeedDiaper(feed, '')).toEqual({ main: feed, diaper: null });
+    expect(splitFeedDiaper(feed, '08:00')).toEqual({ main: feed, diaper: null });
+    expect(splitFeedDiaper({ ...feed, diaper: null }, '08:20').diaper).toBeNull();
+  });
+
+  it('splits into a feed and a diaper when the time differs', () => {
+    const { main, diaper: own } = splitFeedDiaper(feed, '08:20');
+    expect(main).toEqual({ ...feed, diaper: null, 'diaper load': null, stool: null });
+    expect(own).toEqual({
+      profile_id: '1',
+      date: '2026-12-27',
+      time: '08:20',
+      diaper: 'Wet',
+      'diaper load': 2,
+      stool: null,
+      name: 'Mum',
+    });
+  });
+
+  it('moves a row that holds no feed (diaper with a meal) to the diaper time', () => {
+    const res = splitFeedDiaper({ ...feed, emb_mL: null }, '08:20');
+    expect(res.diaper).toBeNull();
+    expect(res.main).toMatchObject({ time: '08:20', diaper: 'Wet', remark: 'Sleepy' });
+  });
+
+  it('crosses midnight only when both times are close to it', () => {
+    expect(diaperDateNearFeed('23:55', '2026-01-01', '00:10')).toBe('2025-12-31');
+    expect(diaperDateNearFeed('00:10', '2026-12-31', '23:50')).toBe('2027-01-01');
+    expect(diaperDateNearFeed('20:00', '2026-12-27', '08:00')).toBe('2026-12-27');
+  });
+
+  it('is tied to the feed by its saved link, and stands alone once the feed is gone', () => {
+    const milk = diaper(20, '2026-12-27', '08:00', { diaper: null, emb_mL: 90 });
+    const own = diaper(21, '2026-12-27', '08:20', { linked_table: 'routine', linked_id: 20 });
+    expect(linkDiapers([milk, own], [], []).get(21)).toEqual({ table: 'routine', id: 20 });
+    expect(linkDiapers([own], [], []).has(21)).toBe(false);
   });
 });
 
