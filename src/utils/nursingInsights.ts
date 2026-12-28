@@ -290,6 +290,14 @@ export function intervalHoursAfter(dayIntervalHours: number, night: NightInterva
   return dayIntervalHours;
 }
 
+/**
+ * The session the next pump is timed from: the last expression, or, when latches count, whichever
+ * of latch and expression was last. `sessions` is newest first.
+ */
+export function nextPumpAnchor<T extends { sessionType: string }>(sessions: readonly T[], countLatches: boolean): T | null {
+  return sessions.find((s) => s.sessionType === 'expression' || (countLatches && s.sessionType === 'latch')) ?? null;
+}
+
 export interface WeaningPlan {
   startDate: string;
   stepDays: number;
