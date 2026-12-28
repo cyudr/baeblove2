@@ -111,25 +111,27 @@ export function layoutRowLabelPositions(
   if (items.length === 0) return map;
 
   const sorted = [...items].sort((a, b) => a.anchorPct - b.anchorPct);
-  const pos = sorted.map((it) => Math.max(5, Math.min(95, it.anchorPct)));
-
-  for (let i = 1; i < pos.length; i++) {
-    if (pos[i] - pos[i - 1] < minGapPct) {
-      pos[i] = pos[i - 1] + minGapPct;
+  const lo = 5;
+  const hi = 95;
+  const gap = items.length > 1 ? Math.min(minGapPct, (hi - lo) / (items.length - 1)) : 0;
+  // Labels too close together move apart both ways, so each stays as near its own slice as it can:
+  // a run that touches is centred over its anchors.
+  const runs: { sum: number; count: number }[] = [];
+  sorted.forEach((it, i) => {
+    runs.push({ sum: it.anchorPct - i * gap, count: 1 });
+    while (runs.length > 1) {
+      const last = runs[runs.length - 1];
+      const prev = runs[runs.length - 2];
+      if (prev.sum / prev.count <= last.sum / last.count) break;
+      runs.pop();
+      prev.sum += last.sum;
+      prev.count += last.count;
     }
-  }
-
-  const overflow = pos[pos.length - 1] - 95;
-  if (overflow > 0) {
-    for (let i = 0; i < pos.length; i++) {
-      pos[i] = Math.max(4, pos[i] - overflow);
-    }
-    for (let i = pos.length - 2; i >= 0; i--) {
-      if (pos[i + 1] - pos[i] < minGapPct) {
-        pos[i] = Math.max(4, pos[i + 1] - minGapPct);
-      }
-    }
-  }
+  });
+  const maxStart = hi - (items.length - 1) * gap;
+  const pos = runs
+    .flatMap((run) => Array<number>(run.count).fill(Math.max(lo, Math.min(maxStart, run.sum / run.count))))
+    .map((start, i) => start + i * gap);
 
   sorted.forEach((it, idx) => {
     map.set(it.id, pos[idx]);

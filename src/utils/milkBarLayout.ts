@@ -1,5 +1,5 @@
 import { APP_CONFIG } from '../appConfig';
-import type { DailyFeedEntry, DailyRoutineBucket } from './careInterpreter';
+import type { DailyRoutineBucket } from './careInterpreter';
 
 /**
  * Height of the rows above and below the bar: a time, and a breastfeed's minutes beyond it. The same
@@ -15,44 +15,90 @@ export interface BreastfeedSlot {
   time: string;
   /** Minutes at the breast (0 when not logged). */
   durationMin: number;
-  /** Milk from a bottle in the same feed, mL (0 for a breastfeed alone). */
-  withMl: number;
   loggedBy: string[];
   recordIds: number[];
 }
 
-/** The day's breastfeeds in time order, also those that were followed by a bottle in the same feed. */
-export function breastfeedSlots(bucket: Pick<DailyRoutineBucket, 'feedEntries' | 'breastfeedEntries'>): BreastfeedSlot[] {
-  const slots: Array<BreastfeedSlot & { sortKey: string }> = [];
-  const feeds: DailyFeedEntry[] = bucket.feedEntries ?? [];
-  const mlBefore = (sortKey: string) =>
-    feeds.reduce((sum, f) => (f.sortKey < sortKey ? sum + Math.max(0, f.totalMl) : sum), 0);
-  for (const b of bucket.breastfeedEntries ?? []) {
-    slots.push({
-      key: `alone-${b.sortKey}`,
-      sortKey: b.sortKey,
-      atMl: mlBefore(b.sortKey),
-      time: b.time,
-      durationMin: b.durationMin,
-      withMl: 0,
-      loggedBy: b.loggedBy ?? [],
-      recordIds: b.recordIds ?? [],
-    });
+/** Milk on the bar given in one go: a feed, or the part of it before or after a breastfeed. */
+export interface MilkSlice {
+  key: string;
+  startMl: number;
+  endMl: number;
+  time: string;
+  loggedBy: string[];
+  recordIds: number[];
+}
+
+/** What the bar draws from left to right, each with its own time. */
+export type MilkBarItem = { kind: 'milk'; slice: MilkSlice } | { kind: 'breast'; slot: BreastfeedSlot };
+
+/**
+ * The day's bottles and breastfeeds in time order. A feed that holds both (they count as one feed)
+ * is taken apart, so every slice and every label keeps the time its own record was logged at.
+ */
+export function milkBarItems(bucket: Pick<DailyRoutineBucket, 'feedEntries' | 'breastfeedEntries'>): MilkBarItem[] {
+  const feeds = [
+    ...(bucket.feedEntries ?? []).map((feed) => ({ sortKey: feed.sortKey, feed, latch: null })),
+    ...(bucket.breastfeedEntries ?? []).map((latch) => ({ sortKey: latch.sortKey, feed: null, latch })),
+  ].sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+  const items: MilkBarItem[] = [];
+  let ml = 0;
+  const addMilk = (slice: Omit<MilkSlice, 'startMl' | 'endMl'>, amount: number) => {
+    items.push({ kind: 'milk', slice: { ...slice, startMl: ml, endMl: ml + amount } });
+    ml += amount;
+  };
+  for (const { sortKey, feed, latch } of feeds) {
+    if (latch) {
+      const { time, durationMin, loggedBy = [], recordIds = [] } = latch;
+      items.push({ kind: 'breast', slot: { key: sortKey, atMl: ml, time, durationMin, loggedBy, recordIds } });
+      continue;
+    }
+    if (!feed || feed.totalMl <= 0) continue;
+    if (!feed.parts) {
+      const { time, loggedBy = [], recordIds = [] } = feed;
+      addMilk({ key: sortKey, time, loggedBy, recordIds }, feed.totalMl);
+      continue;
+    }
+    const firstOfFeed = items.length;
+    for (const part of feed.parts) {
+      const key = `${sortKey}-${part.id}`;
+      const loggedBy = part.name ? [part.name] : [];
+      const last = items.length > firstOfFeed ? items[items.length - 1] : null;
+      if (part.isLatch) {
+        if (last?.kind === 'breast') {
+          // One side, then the other: one breastfeed.
+          last.slot.durationMin += part.breastMin;
+          last.slot.recordIds.push(part.id);
+          last.slot.loggedBy.push(...loggedBy);
+        } else {
+          items.push({
+            kind: 'breast',
+            slot: { key, atMl: ml, time: part.time, durationMin: part.breastMin, loggedBy, recordIds: [part.id] },
+          });
+        }
+      }
+      if (part.ml <= 0) continue;
+      if (!part.isLatch && last?.kind === 'milk') {
+        last.slice.endMl += part.ml;
+        ml += part.ml;
+        last.slice.recordIds.push(part.id);
+        last.slice.loggedBy.push(...loggedBy);
+      } else {
+        addMilk({ key: `${key}-milk`, time: part.time, loggedBy: [...loggedBy], recordIds: [part.id] }, part.ml);
+      }
+    }
   }
-  for (const f of feeds) {
-    if (!f.hasBreastfeed) continue;
-    slots.push({
-      key: `with-${f.sortKey}`,
-      sortKey: f.sortKey,
-      atMl: mlBefore(f.sortKey),
-      time: f.time,
-      durationMin: f.breastfeedMin ?? 0,
-      withMl: f.totalMl,
-      loggedBy: f.loggedBy ?? [],
-      recordIds: f.recordIds ?? [],
-    });
-  }
-  return slots.sort((a, b) => a.sortKey.localeCompare(b.sortKey)).map(({ sortKey: _sortKey, ...slot }) => slot);
+  return items;
+}
+
+/** The breastfeeds among the items, in time order. */
+export function breastfeedSlots(items: MilkBarItem[]): BreastfeedSlot[] {
+  return items.flatMap((item) => (item.kind === 'breast' ? [item.slot] : []));
+}
+
+/** The bottles among the items, in time order. */
+export function milkSlices(items: MilkBarItem[]): MilkSlice[] {
+  return items.flatMap((item) => (item.kind === 'milk' ? [item.slice] : []));
 }
 
 export interface MilkBarScale {

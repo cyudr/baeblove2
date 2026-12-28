@@ -9,9 +9,7 @@ const LatchIcon = DATA_KINDS.latch.icon;
 /** "Breastfeed 09:00, 12 min (amount not measured) · Mum" */
 export function latchText(slot: BreastfeedSlot): string {
   const by = loggedByText(slot.loggedBy);
-  return `Breastfeed ${slot.time.slice(0, 5)}${slot.durationMin > 0 ? `, ${slot.durationMin} min` : ''} ${
-    slot.withMl > 0 ? `with a ${slot.withMl} mL bottle` : '(amount not measured)'
-  }${by ? ` · ${by}` : ''}`;
+  return `Breastfeed ${slot.time.slice(0, 5)}${slot.durationMin > 0 ? `, ${slot.durationMin} min` : ''} (amount not measured)${by ? ` · ${by}` : ''}`;
 }
 
 interface SlotsProps {

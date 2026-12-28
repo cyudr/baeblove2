@@ -28,7 +28,7 @@ import {
 } from '../../../utils/milkPlan';
 import { clampPerFeedRange } from '../../../utils/feedSizeLimits';
 import { loggedByText } from '../../../utils/caregiver';
-import { MILK_BAR_LABEL_ROW, breastfeedSlots, milkBarScale } from '../../../utils/milkBarLayout';
+import { MILK_BAR_LABEL_ROW, breastfeedSlots, milkBarItems, milkBarScale, milkSlices } from '../../../utils/milkBarLayout';
 import { BreastfeedBarMarks, BreastfeedMinutes, BreastfeedTapTargets, latchText } from './BreastfeedMarks';
 import { MilkBarLegend } from './MilkBarLegend';
 import { DATA_KINDS } from '../../../lib/dataKinds';
@@ -343,7 +343,9 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
       : Math.max(1, totalMl);
   // Breastfeeds have no millilitres, so each gets a violet slot of its own at its place among the
   // feeds; without it the next feed time looked too late for no reason (owner, Dec 28 2026).
-  const latchSlots = useMemo(() => breastfeedSlots(milkBucket), [milkBucket]);
+  const barItems = useMemo(() => milkBarItems(milkBucket), [milkBucket]);
+  const latchSlots = useMemo(() => breastfeedSlots(barItems), [barItems]);
+  const loggedSlices = useMemo(() => milkSlices(barItems), [barItems]);
   const latchMin = latchSlots.reduce((sum, s) => sum + s.durationMin, 0);
   const barScale = useMemo(() => milkBarScale(latchSlots, progressScaleMax), [latchSlots, progressScaleMax]);
   const ebmBarPct = ebmMl > 0 ? barScale.endPct(ebmMl) : 0;
@@ -374,47 +376,38 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
     }
 
     const raw: Array<Omit<BarTimeMarker, 'row'>> = [];
-    const latchMarker = (idx: number): Omit<BarTimeMarker, 'row'> => ({
-      id: `breast-${idx}`,
-      kind: 'breast',
-      timeLabel: latchSlots[idx].time.slice(0, 5),
-      tooltip: latchText(latchSlots[idx]),
-      anchorPct: Math.max(1, Math.min(99, barScale.slotLeftPct(idx) + barScale.slotPct(idx) / 2)),
-      isDue: false,
-      breastMin: latchSlots[idx].durationMin,
-    });
-    // A breastfeed with a bottle in the same feed shares that feed's time label.
-    const ownLabel = latchSlots.map((s, idx) => ({ s, idx })).filter(({ s }) => s.withMl <= 0 && s.time);
-    let nextLatch = 0;
-
-    // 1. Actual logged feeds positioned at each feed slice midpoint
-    let cumMl = 0;
-    const entries = milkBucket.feedEntries ?? [];
-    entries.forEach((entry, idx) => {
-      const vol = Math.max(0, entry.totalMl);
-      if (vol <= 0) return;
-      const startMl = cumMl;
-      const endMl = cumMl + vol;
-      cumMl = endMl;
-      while (nextLatch < ownLabel.length && ownLabel[nextLatch].s.atMl <= startMl + 0.01) raw.push(latchMarker(ownLabel[nextLatch++].idx));
-      const anchorPct = Math.max(1, Math.min(99, (barScale.startPct(startMl) + barScale.endPct(endMl)) / 2));
-      const cleanTime = entry.time ? entry.time.slice(0, 5) : '';
-      if (!cleanTime) return;
+    // 1. Logged bottles and breastfeeds, each over the middle of its own slice with its own time
+    let latchIdx = 0;
+    let bottleNo = 0;
+    for (const item of barItems) {
+      if (item.kind === 'breast') {
+        const idx = latchIdx++;
+        if (!item.slot.time) continue;
+        raw.push({
+          id: `breast-${idx}`,
+          kind: 'breast',
+          timeLabel: item.slot.time.slice(0, 5),
+          tooltip: latchText(item.slot),
+          anchorPct: Math.max(1, Math.min(99, barScale.slotLeftPct(idx) + barScale.slotPct(idx) / 2)),
+          isDue: false,
+          breastMin: item.slot.durationMin,
+        });
+        continue;
+      }
+      const { startMl, endMl, time, loggedBy } = item.slice;
+      bottleNo += 1;
+      const cleanTime = time.slice(0, 5);
+      if (!cleanTime) continue;
+      const by = loggedByText(loggedBy);
       raw.push({
-        id: `actual-${idx}-${cleanTime}`,
+        id: `actual-${bottleNo}-${cleanTime}`,
         kind: 'actual',
         timeLabel: cleanTime,
-        tooltip: (() => {
-          const by = loggedByText(entry.loggedBy ?? []);
-          return `Logged feed #${idx + 1} · ${cleanTime} (${vol} mL)${by ? ` · ${by}` : ''}`;
-        })(),
-        anchorPct,
+        tooltip: `Logged bottle #${bottleNo} · ${cleanTime} (${roundMl(endMl - startMl)} mL)${by ? ` · ${by}` : ''}`,
+        anchorPct: Math.max(1, Math.min(99, (barScale.startPct(startMl) + barScale.endPct(endMl)) / 2)),
         isDue: false,
-        breastMin: entry.breastfeedMin,
       });
-    });
-
-    while (nextLatch < ownLabel.length) raw.push(latchMarker(ownLabel[nextLatch++].idx));
+    }
 
     // 2. Projected remaining feeds aligned with Next Feed suggestion & formula cadence
     const canShowProjectedTimes =
@@ -468,11 +461,10 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
       labelPct: (m.row === 'top' ? topLayout.get(m.id) : bottomLayout.get(m.id)) ?? m.anchorPct,
     }));
   }, [
-    milkBucket.feedEntries,
+    barItems,
     showProjectedForMilkDay,
     activeMilkDate,
     barScale,
-    latchSlots,
     projectedBarPlan.segments,
     resolvedNextFeed,
   ]);
@@ -490,28 +482,21 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
     const segs: Array<{
       id: string;
       kind: 'actual' | 'projected';
-      /** Index in feedEntries (actual) or projectedBarPlan.segments (projected). */
+      /** Index in loggedSlices (actual) or projectedBarPlan.segments (projected). */
       index: number;
       volumeMl: number;
       leftPct: number;
       widthPct: number;
     }> = [];
 
-    let cumMl = 0;
-    const entries = milkBucket.feedEntries ?? [];
-    entries.forEach((entry, idx) => {
-      const vol = Math.max(0, entry.totalMl);
-      if (vol <= 0) return;
-      const startMl = cumMl;
-      const endMl = cumMl + vol;
-      cumMl = endMl;
+    loggedSlices.forEach(({ startMl, endMl }, idx) => {
       const leftPct = barScale.startPct(startMl);
       const widthPct = barScale.endPct(endMl) - leftPct;
       segs.push({
         id: `vol-actual-${idx}`,
         kind: 'actual',
         index: idx,
-        volumeMl: Math.round(vol),
+        volumeMl: Math.round(endMl - startMl),
         leftPct,
         widthPct,
       });
@@ -532,7 +517,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
     });
 
     return segs;
-  }, [milkBucket.feedEntries, barScale, projectedBarPlan.segments]);
+  }, [loggedSlices, barScale, projectedBarPlan.segments]);
 
   const loggedFillTotalPct = Math.min(100, ebmBarPct + formulaBarPct);
   const projectedBarWidthPct =
@@ -792,9 +777,9 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
             <>
               {' (including '}
               <strong className={`font-mono ${DATA_KINDS.latch.text}`}>
-                {latchSlots.length}
+                {milkBucket.breastfeedCount}
               </strong>
-              {` breastfeed${latchSlots.length === 1 ? '' : 's'}, ${formatDurationHm(latchMin)}, not measured in mL)`}
+              {` breastfeed${milkBucket.breastfeedCount === 1 ? '' : 's'}, ${formatDurationHm(latchMin)}, not measured in mL)`}
             </>
           )}
         </div>
@@ -857,15 +842,15 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
           barVolumeSegments.map((seg) => {
             if (seg.widthPct <= 0) return null;
             if (seg.kind === 'actual') {
-              const entry = (milkBucket.feedEntries ?? [])[seg.index];
-              if (!entry || !onPickLoggedFeed || !(entry.recordIds ?? []).some((id) => id > 0)) return null;
+              const entry = loggedSlices[seg.index];
+              if (!entry || !onPickLoggedFeed || !entry.recordIds.some((id) => id > 0)) return null;
               return (
                 <button
                   key={`tap-${seg.id}`}
                   type="button"
                   onClick={() => onPickLoggedFeed(entry)}
-                  aria-label={`Edit the feed logged at ${entry.time.slice(0, 5)}, ${entry.totalMl} mL`}
-                  title={`Feed ${entry.time.slice(0, 5)} (${entry.totalMl} mL). Tap to edit.`}
+                  aria-label={`Edit the feed logged at ${entry.time.slice(0, 5)}, ${roundMl(entry.endMl - entry.startMl)} mL`}
+                  title={`Feed ${entry.time.slice(0, 5)} (${roundMl(entry.endMl - entry.startMl)} mL). Tap to edit.`}
                   style={{ left: `${seg.leftPct}%`, width: `${seg.widthPct}%` }}
                   className="absolute inset-y-0 z-30 cursor-pointer touch-manipulation rounded-md hover:bg-stone-900/5 dark:hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-emerald-500"
                 />
