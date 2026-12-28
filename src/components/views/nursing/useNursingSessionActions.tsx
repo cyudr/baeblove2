@@ -25,6 +25,8 @@ import {
 } from '../../../utils/ageCalculator';
 import type { DraftEnd } from '../../../lib/timerDrafts';
 import { bottleAfterSessionEdit } from '../../../utils/stashTake';
+import { followSessionEdit, removeFeedFromRow, routineFeedFor } from '../../../lib/nursingLinks';
+import { confirmDelete } from '../../../lib/deleteConfirm';
 import { parseMl } from '../../../utils/mlAmount';
 import {
   formatStorageLocationLabel,
@@ -48,6 +50,10 @@ export interface UseNursingSessionActionsInput {
         error?: string;
     }>;
   defaultLoggedBy: string;
+  editRoutineRecord: (id: number, updates: import("../../../types").NewRoutineRecordInput) => Promise<{ error?: string }>;
+  /** The session being edited as it was saved, and its feed in Routine (src/lib/nursingLinks.ts). */
+  editingSession: BreastfeedingSession | null;
+  editingRoutineRow: import("../../../types").RoutineRecord | null;
   editingSessionId: string | null;
   exprMethod: ExpressionMethod;
   exprQuickMl: string;
@@ -77,6 +83,7 @@ export interface UseNursingSessionActionsInput {
   formVolumeMl: string;
   minutesSignature: (total: number, left?: number, right?: number) => string;
   pendingTimerReset: BreastfeedingSessionType | null;
+  removeRoutineRecord: (id: number) => Promise<{ error?: string }>;
   resetSessionForm: (refreshClock?: boolean) => void;
   sessionType: BreastfeedingSessionType;
   setEditingSessionId: React.Dispatch<React.SetStateAction<string | null>>;
@@ -123,6 +130,9 @@ export function useNursingSessionActions({
   addMilkStashItem,
   addRoutineRecord,
   defaultLoggedBy,
+  editRoutineRecord,
+  editingRoutineRow,
+  editingSession,
   editingSessionId,
   exprMethod,
   exprQuickMl,
@@ -147,6 +157,7 @@ export function useNursingSessionActions({
   formVolumeMl,
   minutesSignature,
   pendingTimerReset,
+  removeRoutineRecord,
   resetSessionForm,
   sessionType,
   setEditingSessionId,
@@ -245,16 +256,37 @@ export function useNursingSessionActions({
         const bottle = activeMilkStashItems.find((it) => it.sourceSessionId === editingSessionId);
         const change = sessionType === 'expression' ? bottleAfterSessionEdit(bottle, payload) : null;
         const moved = bottle && change ? await updateMilkStashItem(bottle.id, change) : null;
+        // The feed logged with it in Routine follows too, or is added when that was ticked.
+        let routineProblem: string | null = null;
+        let addedToRoutine = false;
+        if (editingRoutineRow && editingSession) {
+          const follow = followSessionEdit(editingSession, payload, editingRoutineRow);
+          const saved = follow ? await editRoutineRecord(editingRoutineRow.id, follow) : null;
+          routineProblem = saved?.error ?? null;
+        } else if (formAlsoLogRoutine) {
+          const feed = routineFeedFor(payload, editingSession?.dbId, activeProfile?.id ?? null);
+          const saved = feed ? await addRoutineRecord(feed) : null;
+          addedToRoutine = Boolean(saved?.record);
+          routineProblem = saved && !saved.record ? saved.error ?? 'Could not save the feed.' : null;
+        }
         resetSessionForm(false);
         setIsLogFormExpanded(false);
-        setFormNotice(
+        const sessionNotice =
           !moved
             ? 'Session updated.'
             : moved.error
               ? `Session updated, but its stash bottle was not: ${moved.error}`
               : change?.status === 'used'
                 ? 'Session updated and its bottle taken out of the stash.'
-                : 'Session and its stash bottle updated.'
+                : 'Session and its stash bottle updated.';
+        setFormNotice(
+          [
+            sessionNotice,
+            addedToRoutine ? 'Added to Routine.' : null,
+            routineProblem ? `Routine was not updated: ${routineProblem}` : null,
+          ]
+            .filter(Boolean)
+            .join(' ')
         );
       } else {
         const res = await addBreastfeedingSession(payload);
@@ -293,31 +325,12 @@ export function useNursingSessionActions({
           }
         }
 
-        // Optional sync to Routine table
-        if (formAlsoLogRoutine) {
-          if (sessionType === 'expression' && formStorage === 'fed-fresh' && (volumeMl ?? 0) > 0) {
-            await addRoutineRecord({
-              profile_id: activeProfile?.id ?? null,
-              date: payload.date,
-              time: payload.time,
-              emb_mL: volumeMl ?? 0,
-              feeding_method: 'bottle',
-              name: payload.loggedBy ?? null,
-              remark: payload.notes ? `Fresh EBM · ${payload.notes}` : 'Fresh EBM',
-            });
-          } else if (sessionType === 'latch' && durationMin > 0) {
-            await addRoutineRecord({
-              profile_id: activeProfile?.id ?? null,
-              date: payload.date,
-              time: payload.time,
-              feed_duration_min: durationMin,
-              feeding_method: 'latch',
-              name: payload.loggedBy ?? null,
-              remark: payload.notes
-                ? `Latch (${formatSideLabel(formSide)}) · ${payload.notes}`
-                : `Latch (${formatSideLabel(formSide)})`,
-            });
-          }
+        // Optional feed in Routine, linked to this session
+        let routineProblem: string | null = null;
+        const feed = formAlsoLogRoutine ? routineFeedFor(payload, savedSession?.dbId, activeProfile?.id ?? null) : null;
+        if (feed) {
+          const saved = await addRoutineRecord(feed);
+          if (!saved.record) routineProblem = saved.error ?? 'Could not save the feed.';
         }
 
         const savedDraft = { status: 'completed' as const, recordTable: 'nursing', recordId: savedSession?.id ?? null };
@@ -327,14 +340,29 @@ export function useNursingSessionActions({
         resetSessionForm(true);
         setIsLogFormExpanded(false);
         setFormNotice(
-          sessionType === 'expression' && formAddToStash && formStorage !== 'fed-fresh' && (volumeMl ?? 0) > 0
-            ? `Pump saved and ${volumeMl} mL added to the ${formatStorageLocationLabel(formStorage).toLowerCase()} stash.`
-            : 'Session logged.'
+          routineProblem
+            ? `Session logged, but not in Routine: ${routineProblem}`
+            : sessionType === 'expression' && formAddToStash && formStorage !== 'fed-fresh' && (volumeMl ?? 0) > 0
+              ? `Pump saved and ${volumeMl} mL added to the ${formatStorageLocationLabel(formStorage).toLowerCase()} stash.`
+              : 'Session logged.'
         );
       }
     } finally {
       setIsSavingForm(false);
     }
+  };
+
+  /** Takes the feed out of Routine after the shared confirmation; the session stays. Returns an error, or null. */
+  const removeLinkedFeed = async (): Promise<string | null> => {
+    const row = editingRoutineRow;
+    if (!row || !editingSession) return null;
+    const change = removeFeedFromRow(editingSession, row);
+    const kept = `The ${editingSession.sessionType === 'latch' ? 'latch' : 'pump'} stays in Nursing${
+      change === 'delete' ? '' : ', and what else is on that Routine record stays too'
+    }.`;
+    if (!(await confirmDelete(`feed ${(row.time ?? '').slice(0, 5)} in Routine`, kept))) return null;
+    const res = change === 'delete' ? await removeRoutineRecord(row.id) : await editRoutineRecord(row.id, change);
+    return res.error ?? null;
   };
 
   // =========================================================================
@@ -409,15 +437,8 @@ export function useNursingSessionActions({
         setTimerNotice(res.error);
       } else {
         if (timerLatchAlsoLogRoutine && totalMin > 0) {
-          await addRoutineRecord({
-            profile_id: activeProfile?.id ?? null,
-            date: startDate,
-            time: startTime,
-            feed_duration_min: totalMin,
-            feeding_method: 'latch',
-            name: resolvedLogger,
-            remark: `Latch (${formatSideLabel(side)})`,
-          });
+          const feed = res.session && routineFeedFor(res.session, res.session.dbId, activeProfile?.id ?? null);
+          if (feed) await addRoutineRecord(feed);
         }
         resetLatchTimer({ status: 'completed', recordTable: 'nursing', recordId: res.session?.id ?? null });
         setTimerNotice(
@@ -540,6 +561,7 @@ export function useNursingSessionActions({
 
   return {
     handleSaveSessionForm,
+    removeLinkedFeed,
     resetExprTimer,
     resetLatchTimer,
     saveExprTimerSession,

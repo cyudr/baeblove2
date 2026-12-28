@@ -12,6 +12,8 @@ import {
 import { APP_CONFIG } from '../../appConfig';
 import { formatProfileAge } from '../../utils/stageTimeline';
 import { useApp } from '../../context/AppContext';
+import { useHistoryNeed } from '../../hooks/useHistoryNeed';
+import { linkedRoutineRow, sessionsInRoutine } from '../../lib/nursingLinks';
 import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
 import {
   findActiveDbAlarmForCategory,
@@ -93,6 +95,8 @@ export const BreastfeedingView: React.FC = () => {
     updateMilkFreshnessConfig,
     resetMilkFreshnessConfig,
     addRoutineRecord,
+    editRoutineRecord,
+    removeRoutineRecord,
     routineRecords,
     activeAlarms,
     isEditUnlocked,
@@ -559,6 +563,7 @@ export const BreastfeedingView: React.FC = () => {
     setFormComfort(s.comfortLevel || 'comfortable');
     setFormNotes(s.notes || '');
     setFormError(null);
+    setFormNotice(null);
     setIsLogFormExpanded(true);
   };
 
@@ -590,8 +595,29 @@ export const BreastfeedingView: React.FC = () => {
     setFormNotice('Filled in from your last session, with the time set to now.');
   };
 
+  // Baby's logged feeds for the active profile (linked feeds, stash planner and insights).
+  const profileRoutineRecords = useMemo(
+    () => (activeProfile ? routineRecords.filter((r) => doesRecordMatchProfile(r, activeProfile)) : routineRecords),
+    [routineRecords, activeProfile]
+  );
+  // The session open in the form as it was saved, and the feed logged with it in Routine.
+  const editingSession = editingSessionId
+    ? activeBreastfeedingSessions.find((s) => s.id === editingSessionId) ?? null
+    : null;
+  const editingRoutineRow = useMemo(
+    () => (editingSession ? linkedRoutineRow(editingSession, profileRoutineRecords) : null),
+    [editingSession, profileRoutineRecords]
+  );
+  // An old session: its feed may be in Routine rows that are not loaded yet.
+  const { ready: routineLoaded } = useHistoryNeed(editingSession?.date ?? null);
+  const routineSessionIds = useMemo(
+    () => sessionsInRoutine(activeBreastfeedingSessions, profileRoutineRecords),
+    [activeBreastfeedingSessions, profileRoutineRecords]
+  );
+
   const {
     handleSaveSessionForm,
+    removeLinkedFeed,
     resetExprTimer,
     resetLatchTimer,
     saveExprTimerSession,
@@ -606,6 +632,9 @@ export const BreastfeedingView: React.FC = () => {
     addMilkStashItem,
     addRoutineRecord,
     defaultLoggedBy,
+    editRoutineRecord,
+    editingRoutineRow,
+    editingSession,
     editingSessionId,
     exprMethod,
     exprQuickMl,
@@ -630,6 +659,7 @@ export const BreastfeedingView: React.FC = () => {
     formVolumeMl,
     minutesSignature,
     pendingTimerReset,
+    removeRoutineRecord,
     resetSessionForm,
     sessionType,
     setEditingSessionId,
@@ -870,11 +900,6 @@ export const BreastfeedingView: React.FC = () => {
   const [isAskGeminiOpen, setIsAskGeminiOpen] = useState(false);
   const nextStashEntry = activeStashEntries.find(({ freshness }) => freshness.state !== 'expired') ?? null;
 
-  // Baby's logged feeds for the active profile (stash planner and insights).
-  const profileRoutineRecords = useMemo(
-    () => (activeProfile ? routineRecords.filter((r) => doesRecordMatchProfile(r, activeProfile)) : routineRecords),
-    [routineRecords, activeProfile]
-  );
   const avgDailyEbmMl = useMemo(() => averageDailyEbmIntake(profileRoutineRecords), [profileRoutineRecords]);
 
   const openStashAction = (item: MilkStashItem, action: 'use' | 'move') => {
@@ -1037,6 +1062,7 @@ export const BreastfeedingView: React.FC = () => {
       <NursingLogSheet
         availableLoggers={availableLoggers}
         closeLogSheet={closeLogSheet}
+        editingRoutineRow={editingRoutineRow}
         editingSessionId={editingSessionId}
         formAddToStash={formAddToStash}
         formAlsoLogRoutine={formAlsoLogRoutine}
@@ -1063,7 +1089,9 @@ export const BreastfeedingView: React.FC = () => {
         handleSaveSessionForm={handleSaveSessionForm}
         isLogFormExpanded={isLogFormExpanded}
         isSavingForm={isSavingForm}
+        removeLinkedFeed={removeLinkedFeed}
         resetNursingAutoFold={resetNursingAutoFold}
+        routineLoaded={routineLoaded}
         sessionType={sessionType}
         setFormAddToStash={setFormAddToStash}
         setFormAlsoLogRoutine={setFormAlsoLogRoutine}
@@ -1270,6 +1298,7 @@ export const BreastfeedingView: React.FC = () => {
         openEditStash={openEditStash}
         recordDayFolds={recordDayFolds}
         recordDayLimit={recordDayLimit}
+        routineSessionIds={routineSessionIds}
         runWithEditAuth={runWithEditAuth}
         sessionFilter={sessionFilter}
         setHistoryLoggerFilter={setHistoryLoggerFilter}

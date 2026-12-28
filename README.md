@@ -427,12 +427,14 @@ Daily care.
   caregiver).
 
 ### Nursing
-Pumping and latching. Live timers for left and right, a guided power pump, the pump schedule and
+Pumping and latching. Live timers for left and right with Pause, Resume and Finish (tap **Started** to
+set when it really began, and the minutes follow), a guided power pump, the pump schedule and
 daily goal, and the **milk stash**: bags and bottles with where they are kept, how long they stay
 good (CDC/AAP guidance), one button to discard everything expired (the feed form never offers
 expired milk), moving and thawing, and a "bottles for tomorrow" plan. Correcting a pump also corrects its
 unused bottle, and a timer that was never saved is shown until you save or clear it. A night mode dims
-the screen during night feeds.
+the screen during night feeds. A latch, or milk fed fresh, can also be logged as a feed in Routine; edit
+the session to add that feed later or take it out again.
 
 ### Growth
 Weight, length, head size and temperature. Log tiles for Measure, Vaccine and Visit (paediatric
