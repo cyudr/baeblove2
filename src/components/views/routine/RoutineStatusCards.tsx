@@ -206,6 +206,11 @@ export const RoutineStatusCards: React.FC<RoutineStatusCardsProps> = ({
                       </strong>
                     </span>
                   )}
+                  {nextFeedRecommendation?.breastfeedSkipped && !nextFeedStale && (
+                    <span className="block text-stone-500 dark:text-stone-400">
+                      timed from the {nextFeedRecommendation.lastFeedTime} {nextFeedRecommendation.lastFeedMl > 0 ? 'bottle' : 'feed'}
+                    </span>
+                  )}
                 </div>
                 )}
               </NextFeedArea>

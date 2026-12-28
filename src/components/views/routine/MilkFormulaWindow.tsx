@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 
 export interface MilkFormulaWindowProps {
+  breastfeedsCountInput: boolean;
   currentWeightInfo: {
         weightKg: number | null;
         rawWeightKg: number | null;
@@ -50,6 +51,7 @@ export interface MilkFormulaWindowProps {
   minRateInput: string;
   resetMilkFormula: () => Promise<void>;
   routineInsights: import("../../../utils/careInterpreter").RoutineInterpretation;
+  setBreastfeedsCountInput: React.Dispatch<React.SetStateAction<boolean>>;
   setFeedsPerDayInput: React.Dispatch<React.SetStateAction<string>>;
   setFormulaTab: React.Dispatch<React.SetStateAction<"how" | "settings">>;
   setIsFormulaModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -64,6 +66,7 @@ export interface MilkFormulaWindowProps {
 
 /** Part of the Routine screen, moved out of RoutineView.tsx with its code unchanged. */
 export const MilkFormulaWindow: React.FC<MilkFormulaWindowProps> = ({
+  breastfeedsCountInput,
   currentWeightInfo,
   currentWeightKg,
   feedsPerDayInput,
@@ -84,6 +87,7 @@ export const MilkFormulaWindow: React.FC<MilkFormulaWindowProps> = ({
   minRateInput,
   resetMilkFormula,
   routineInsights,
+  setBreastfeedsCountInput,
   setFeedsPerDayInput,
   setFormulaTab,
   setIsFormulaModalOpen,
@@ -342,6 +346,24 @@ export const MilkFormulaWindow: React.FC<MilkFormulaWindowProps> = ({
                     </p>
                   )}
                 </div>
+              </div>
+
+              {/* Whether a breastfeed moves the next feed (owner, Dec 28 2026). */}
+              <div>
+                <label className="flex items-center gap-2.5 min-h-11 text-xs font-semibold text-stone-800 dark:text-stone-100 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={breastfeedsCountInput}
+                    onChange={(e) => setBreastfeedsCountInput(e.target.checked)}
+                    className="w-4 h-4 rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  Count a breastfeed towards the next feed time
+                </label>
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  {breastfeedsCountInput
+                    ? 'The next feed is timed from the last breastfeed or bottle, whichever is later.'
+                    : 'The next feed is timed from the last bottle only. After 24 hours without a bottle, breastfeeds count again.'}
+                </p>
               </div>
 
               {/* Full Formula Reference */}

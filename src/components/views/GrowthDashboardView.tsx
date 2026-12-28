@@ -1,7 +1,7 @@
 import React, { Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { careToday, feedMergeGapMin } from '../../lib/dayTimes';
 import { useMilkPlanEdits } from '../../lib/milkPlanEdits';
-import { applyPlanToNextFeed, nextDayYmd, planForNextFeed } from '../../utils/milkPlan';
+import { applyPlanToNextFeed, loggedFeedTimes, nextDayYmd, planForNextFeed } from '../../utils/milkPlan';
 import { InstallAppButton } from '../common/InstallAppButton';
 import { BabyOverview } from '../overview/BabyOverview';
 import { usualMilkByNow } from '../../utils/milkByNow';
@@ -480,6 +480,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
       ageDays: routineInsights.focusAgeDays,
       perFeedMinMl: routineInsights.perFeedMinMl,
       perFeedMaxMl: routineInsights.perFeedMaxMl,
+      breastfeedsCount: routineInsights.breastfeedsCountForNextFeed,
     }
   );
   const overviewTodayYmd = careToday();
@@ -495,10 +496,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
             recommendedFeedMl: routineInsights.recommendedFeedMl,
             perFeedMaxMl: routineInsights.perFeedMaxMl,
             minFeedMl: routineInsights.minFeedSettingMl,
-            loggedTimes: [
-              ...routineInsights.todayBucket.feedEntries.map((e) => e.time),
-              ...routineInsights.todayBucket.breastfeedEntries.map((e) => e.time),
-            ],
+            loggedTimes: loggedFeedTimes(routineInsights.todayBucket, suggestedNextFeedRec),
             edits: milkPlanEdits[overviewTodayYmd] ?? [],
       nextDayEdits: milkPlanEdits[nextDayYmd(overviewTodayYmd)] ?? [],
       feedsPerDay: routineInsights.feedsPerDay,

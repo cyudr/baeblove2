@@ -18,6 +18,7 @@ import {
   computeProjectedFeedPlan,
   countLoggedFeeds,
   defaultAddedFeedMs,
+  loggedFeedTimes,
   planNextDayFeeds,
   planTimeMs,
   planTodayFeeds,
@@ -282,10 +283,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
             recommendedFeedMl: milkTargets.recommendedFeedMl,
             perFeedMaxMl: milkTargets.perFeedMaxMl,
             minFeedMl: routineInsights.minFeedSettingMl,
-            loggedTimes: [
-              ...(milkBucket.feedEntries ?? []).map((e) => e.time),
-              ...(milkBucket.breastfeedEntries ?? []).map((e) => e.time),
-            ],
+            loggedTimes: loggedFeedTimes(milkBucket, resolvedNextFeed),
             edits: planEdits ?? [],
             nextDayEdits: tomorrowPlanEdits,
             feedsPerDay,
@@ -300,10 +298,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
   const perFeedTarget = useMemo(() => {
     const setting = { ml: milkTargets.targetFeedMl, feeds: feedsPerDay };
     if (!todayPlan || todayPlan.slots.length === 0 || targetMl === null || targetMl <= 0) return setting;
-    const times = [
-      ...(milkBucket.feedEntries ?? []).map((e) => e.time),
-      ...(milkBucket.breastfeedEntries ?? []).map((e) => e.time),
-    ];
+    const times = loggedFeedTimes(milkBucket, resolvedNextFeed);
     const logged = countLoggedFeeds(activeMilkDate, withoutTreatTimes(activeMilkDate, times, resolvedNextFeed?.treatStartMs));
     const feeds = logged + todayPlan.slots.length;
     return feeds > 0 ? { ml: Math.round(targetMl / feeds), feeds } : setting;
@@ -578,7 +573,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
       recommendedFeedMl: routineInsights.recommendedFeedMl,
       perFeedMaxMl: routineInsights.perFeedMaxMl,
       minFeedMl: routineInsights.minFeedSettingMl,
-      loggedTimes: [...(bucket?.feedEntries ?? []), ...(bucket?.breastfeedEntries ?? [])].map((e) => e.time),
+      loggedTimes: loggedFeedTimes(bucket, resolvedNextFeed),
       edits: todayPlanEdits ?? [],
       nextDayEdits: tomorrowPlanEdits,
       feedsPerDay,
@@ -639,7 +634,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
         activeMilkDate,
         withoutTreatTimes(
           activeMilkDate,
-          [...(milkBucket.feedEntries ?? []), ...(milkBucket.breastfeedEntries ?? [])].map((e) => e.time),
+          loggedFeedTimes(milkBucket, resolvedNextFeed),
           resolvedNextFeed?.treatStartMs
         )
       ) + 1;

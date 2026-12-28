@@ -52,7 +52,7 @@ import { RoutineSummaryAndChartsGrid, type PlannedFeedPick } from '../charts/Rou
 import { PlannedFeedModal } from '../charts/MilkBarEditModals';
 import { useMilkPlanEdits } from '../../lib/milkPlanEdits';
 import { sanitizeFeedSizeLimits } from '../../utils/feedSizeLimits';
-import { applyPlanToNextFeed, nextDayYmd, planForNextFeed } from '../../utils/milkPlan';
+import { applyPlanToNextFeed, loggedFeedTimes, nextDayYmd, planForNextFeed } from '../../utils/milkPlan';
 import type { RoutineRecord } from '../../types';
 import {
   findActiveDbAlarmForCategory,
@@ -235,6 +235,10 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const [maxFeedInput, setMaxFeedInput] = useState<string>(
     activeMilkFormulaConfig.maxFeedMl ? String(activeMilkFormulaConfig.maxFeedMl) : ''
   );
+  // Whether a breastfeed moves the next feed time (owner, Dec 28 2026).
+  const [breastfeedsCountInput, setBreastfeedsCountInput] = useState<boolean>(
+    activeMilkFormulaConfig.breastfeedsCountForNextFeed !== false
+  );
   const [isSavingFormula, setIsSavingFormula] = useState(false);
   const [formulaFeedback, setFormulaFeedback] = useState<{
     type: 'success' | 'warning' | 'error';
@@ -249,6 +253,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setTargetPctInput(String(activeMilkFormulaConfig.targetRangePct));
     setMinFeedInput(activeMilkFormulaConfig.minFeedMl ? String(activeMilkFormulaConfig.minFeedMl) : '');
     setMaxFeedInput(activeMilkFormulaConfig.maxFeedMl ? String(activeMilkFormulaConfig.maxFeedMl) : '');
+    setBreastfeedsCountInput(activeMilkFormulaConfig.breastfeedsCountForNextFeed !== false);
   }, [
     activeMilkFormulaConfig.minMlPerKg,
     activeMilkFormulaConfig.maxMlPerKg,
@@ -256,6 +261,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     activeMilkFormulaConfig.targetRangePct,
     activeMilkFormulaConfig.minFeedMl,
     activeMilkFormulaConfig.maxFeedMl,
+    activeMilkFormulaConfig.breastfeedsCountForNextFeed,
   ]);
 
   useEffect(() => {
@@ -482,8 +488,9 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       feedsPerDay,
       targetRangePct,
       ...sanitizeFeedSizeLimits({ minFeedMl: minFeedInput, maxFeedMl: maxFeedInput }),
+      breastfeedsCountForNextFeed: breastfeedsCountInput,
     };
-  }, [minRateInput, maxRateInput, feedsPerDayInput, targetPctInput, minFeedInput, maxFeedInput]);
+  }, [minRateInput, maxRateInput, feedsPerDayInput, targetPctInput, minFeedInput, maxFeedInput, breastfeedsCountInput]);
 
   const lowFormulaRate = Math.min(milkFormulaConfig.minMlPerKg, milkFormulaConfig.maxMlPerKg);
   const highFormulaRate = Math.max(milkFormulaConfig.minMlPerKg, milkFormulaConfig.maxMlPerKg);
@@ -494,7 +501,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     feedsPerDayInput !== String(DEFAULT_MILK_FORMULA.feedsPerDay) ||
     targetPctInput !== String(DEFAULT_MILK_FORMULA.targetRangePct) ||
     milkFormulaConfig.minFeedMl !== null ||
-    milkFormulaConfig.maxFeedMl !== null;
+    milkFormulaConfig.maxFeedMl !== null ||
+    !breastfeedsCountInput;
 
   const hasUnsavedFormulaChanges =
     milkFormulaConfig.minMlPerKg !== activeMilkFormulaConfig.minMlPerKg ||
@@ -502,7 +510,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     milkFormulaConfig.feedsPerDay !== activeMilkFormulaConfig.feedsPerDay ||
     milkFormulaConfig.targetRangePct !== activeMilkFormulaConfig.targetRangePct ||
     milkFormulaConfig.minFeedMl !== (activeMilkFormulaConfig.minFeedMl ?? null) ||
-    milkFormulaConfig.maxFeedMl !== (activeMilkFormulaConfig.maxFeedMl ?? null);
+    milkFormulaConfig.maxFeedMl !== (activeMilkFormulaConfig.maxFeedMl ?? null) ||
+    breastfeedsCountInput !== (activeMilkFormulaConfig.breastfeedsCountForNextFeed !== false);
 
   const handleSaveMilkFormula = async () => {
     setIsSavingFormula(true);
@@ -542,6 +551,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       setTargetPctInput(String(DEFAULT_MILK_FORMULA.targetRangePct));
       setMinFeedInput('');
       setMaxFeedInput('');
+      setBreastfeedsCountInput(true);
       if (res.error) {
         setFormulaFeedback({ type: 'error', message: res.error });
       } else {
@@ -580,6 +590,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           ageDays: routineInsights.focusAgeDays,
           perFeedMinMl: routineInsights.perFeedMinMl,
           perFeedMaxMl: routineInsights.perFeedMaxMl,
+          breastfeedsCount: routineInsights.breastfeedsCountForNextFeed,
         }
       ),
     [
@@ -589,6 +600,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       routineInsights.focusAgeDays,
       routineInsights.perFeedMinMl,
       routineInsights.perFeedMaxMl,
+      routineInsights.breastfeedsCountForNextFeed,
       routineInsights.feedsPerDay,
       nowTick,
       dayTimes,
@@ -610,7 +622,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       recommendedFeedMl: routineInsights.recommendedFeedMl,
       perFeedMaxMl: routineInsights.perFeedMaxMl,
       minFeedMl: routineInsights.minFeedSettingMl,
-      loggedTimes: [...bucket.feedEntries.map((e) => e.time), ...bucket.breastfeedEntries.map((e) => e.time)],
+      loggedTimes: loggedFeedTimes(bucket, suggestedNextFeed),
       edits: milkPlanEdits[todayYmd] ?? [],
       nextDayEdits: milkPlanEdits[nextDayYmd(todayYmd)] ?? [],
       feedsPerDay: routineInsights.feedsPerDay,
@@ -1189,6 +1201,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       <MilkFormulaWindow
         currentWeightInfo={currentWeightInfo}
         currentWeightKg={currentWeightKg}
+        breastfeedsCountInput={breastfeedsCountInput}
         feedsPerDayInput={feedsPerDayInput}
         formulaFeedback={formulaFeedback}
         formulaTab={formulaTab}
@@ -1207,6 +1220,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         minRateInput={minRateInput}
         resetMilkFormula={resetMilkFormula}
         routineInsights={routineInsights}
+        setBreastfeedsCountInput={setBreastfeedsCountInput}
         setFeedsPerDayInput={setFeedsPerDayInput}
         setFormulaTab={setFormulaTab}
         setIsFormulaModalOpen={setIsFormulaModalOpen}

@@ -119,6 +119,8 @@ export interface RoutineInterpretation {
   /** The user's minimum and maximum feed size (mL) from the milk formula settings; null = not set. */
   minFeedSettingMl: number | null;
   maxFeedSettingMl: number | null;
+  /** False: breastfeeds are left out of the next feed (milk formula settings). */
+  breastfeedsCountForNextFeed: boolean;
   /** Suggested mL per feed: the baby's own recent median kept inside the per-feed range, else the target share. */
   recommendedFeedMl: number | null;
   recommendedFeedSource: 'own' | 'target' | null;

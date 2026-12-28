@@ -357,6 +357,7 @@ export function interpretRoutineTable(
     perFeedMaxMl,
     minFeedSettingMl: feedSizeLimits.minFeedMl,
     maxFeedSettingMl: feedSizeLimits.maxFeedMl,
+    breastfeedsCountForNextFeed: formulaConfig.breastfeedsCountForNextFeed !== false,
     recommendedFeedMl,
     recommendedFeedSource,
     targetFeedMl,

@@ -58,6 +58,11 @@ export interface MilkFormulaConfig {
    */
   minFeedMl?: number | null;
   maxFeedMl?: number | null;
+  /**
+   * False: a breastfeed does not move the next feed, which is timed from the last bottle feed
+   * (owner, Dec 28 2026). Missing = breastfeeds count. Stored beside the feed size limits.
+   */
+  breastfeedsCountForNextFeed?: boolean;
 }
 
 export interface ScoopPrepRow {

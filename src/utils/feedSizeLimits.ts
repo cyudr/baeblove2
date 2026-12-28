@@ -36,11 +36,31 @@ export function parseFeedSizeNote(prepNote: string | null | undefined): FeedSize
   }
 }
 
-/** The prepNote text for the limits; null when neither is set. */
-export function buildFeedSizeNote(limits: { minFeedMl?: number | null; maxFeedMl?: number | null }): string | null {
-  const { minFeedMl, maxFeedMl } = sanitizeFeedSizeLimits(limits);
-  if (minFeedMl === null && maxFeedMl === null) return null;
-  return JSON.stringify({ ...(minFeedMl !== null ? { minFeedMl } : {}), ...(maxFeedMl !== null ? { maxFeedMl } : {}) });
+/**
+ * Whether breastfeeds move the next feed time, from the same prepNote. Only "off" is saved, so a row
+ * without it (or one that cannot be read) counts them.
+ */
+export function parseBreastfeedsCount(prepNote: string | null | undefined): boolean {
+  if (!prepNote || prepNote.trim()[0] !== '{') return true;
+  try {
+    return (JSON.parse(prepNote) as Record<string, unknown>).breastfeedsCountForNextFeed !== false;
+  } catch {
+    return true;
+  }
+}
+
+/** The prepNote text for the limits and the breastfeed switch; null when none is set. */
+export function buildFeedSizeNote(
+  config: Pick<MilkFormulaConfig, 'minFeedMl' | 'maxFeedMl' | 'breastfeedsCountForNextFeed'>
+): string | null {
+  const { minFeedMl, maxFeedMl } = sanitizeFeedSizeLimits(config);
+  const breastfeedsOff = config.breastfeedsCountForNextFeed === false;
+  if (minFeedMl === null && maxFeedMl === null && !breastfeedsOff) return null;
+  return JSON.stringify({
+    ...(minFeedMl !== null ? { minFeedMl } : {}),
+    ...(maxFeedMl !== null ? { maxFeedMl } : {}),
+    ...(breastfeedsOff ? { breastfeedsCountForNextFeed: false } : {}),
+  });
 }
 
 /**

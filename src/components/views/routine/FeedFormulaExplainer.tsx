@@ -289,6 +289,12 @@ export const FeedFormulaExplainer: React.FC<{
           {pct(1 - pred.rhythmWeightHighSamples)} once there are enough gaps ({pct(1 - pred.rhythmWeightLowSamples)}{' '}
           with only one or two).
         </p>
+        <p>
+          Breastfeeds:{' '}
+          {insights.breastfeedsCountForNextFeed
+            ? 'a breastfeed counts as a feed, so the next feed is timed from it when it is the latest.'
+            : 'switched off in Settings here, so breastfeeds are left out of the time and amount of the next feed, unless no bottle was logged in the last 24 hours.'}
+        </p>
         {pred.treatFeed.enabled && (
           <p>
             Treats: a feed smaller than {pct(pred.treatFeed.maxAmountRatio)} of the usual feed, given less than{' '}

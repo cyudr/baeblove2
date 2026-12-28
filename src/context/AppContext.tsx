@@ -39,7 +39,7 @@ import { isReloadUnsafe, isTypingInField } from '../utils/reloadGuard';
 import { getJSONCookie } from '../utils/cookieUtils';
 import { DEFAULT_FORMULA_SETTINGS } from '../data/formulaSources';
 import { setActiveGrowthStandard } from '../data/growthStandards';
-import { parseFeedSizeNote } from '../utils/feedSizeLimits';
+import { parseBreastfeedsCount, parseFeedSizeNote } from '../utils/feedSizeLimits';
 import { doesRecordMatchProfile } from '../utils/careInterpreter';
 import {
   DEFAULT_GROWTH_FORMULA_CONFIG,
@@ -785,8 +785,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           latestFormulaConfigRow.targetRangePct !== null
             ? Math.min(100, Math.max(0, latestFormulaConfigRow.targetRangePct))
             : APP_CONFIG.feeding.defaultMilkFormula.targetRangePct,
-        // Minimum and maximum feed size: JSON in the row's prepNote (src/utils/feedSizeLimits.ts).
+        // Minimum and maximum feed size, and whether breastfeeds count: JSON in the row's prepNote (src/utils/feedSizeLimits.ts).
         ...parseFeedSizeNote(latestFormulaConfigRow.prepNote),
+        breastfeedsCountForNextFeed: parseBreastfeedsCount(latestFormulaConfigRow.prepNote),
       }
     : APP_CONFIG.feeding.defaultMilkFormula;
 
