@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { buildDailyRoutineBucketMap } from '../src/utils/careInterpreter';
-import { breastfeedSlots, milkBarScale } from '../src/utils/milkBarLayout';
+import { layoutRowLabelPositions } from '../src/components/charts/routine/routineChartShared';
+import { breastfeedSlots, milkBarItems, milkBarScale } from '../src/utils/milkBarLayout';
 import type { RoutineRecord } from '../src/types';
 
 const DAY = '2026-12-20';
 const feed = (id: number, time: string, extra: Partial<RoutineRecord>) =>
   ({ id, date: DAY, time, created_at: `${DAY}T00:00:00Z`, name: 'Mum', ...extra }) as RoutineRecord;
-const slotsOf = (rows: RoutineRecord[]) => breastfeedSlots(buildDailyRoutineBucketMap(rows).get(DAY)!);
+const itemsOf = (rows: RoutineRecord[]) => milkBarItems(buildDailyRoutineBucketMap(rows).get(DAY)!);
+const slotsOf = (rows: RoutineRecord[]) => breastfeedSlots(itemsOf(rows));
 
 describe('breastfeeds on the milk intake bar', () => {
   const day = [
@@ -19,9 +21,35 @@ describe('breastfeeds on the milk intake bar', () => {
 
   it('places each breastfeed after the milk fed before it, alone or with a bottle', () => {
     expect(slotsOf(day)).toMatchObject([
-      { atMl: 100, time: '11:00', durationMin: 12, withMl: 0, recordIds: [2], loggedBy: ['Mum'] },
-      { atMl: 180, time: '17:00', durationMin: 9, withMl: 40, recordIds: [4, 5] },
+      { atMl: 100, time: '11:00', durationMin: 12, recordIds: [2], loggedBy: ['Mum'] },
+      { atMl: 180, time: '17:00', durationMin: 9, recordIds: [4] },
     ]);
+  });
+
+  it('gives a bottle and a breastfeed of the same feed each their own time and place', () => {
+    const items = itemsOf([
+      feed(1, '09:06', { formula_mL: 150 }),
+      feed(2, '11:10', { emb_mL: 3 }),
+      feed(3, '11:33', { feeding_method: 'latch', feed_duration_min: 30 }),
+      feed(4, '17:25', { feeding_method: 'latch', feed_duration_min: 18 }),
+      feed(5, '17:52', { formula_mL: 165 }),
+    ]).map((i) => (i.kind === 'milk' ? [i.slice.time, i.slice.startMl, i.slice.endMl] : [i.slot.time, `${i.slot.durationMin} min`]));
+    expect(items).toEqual([
+      ['09:06', 0, 150],
+      ['11:10', 150, 153],
+      ['11:33', '30 min'],
+      ['17:25', '18 min'],
+      ['17:52', 153, 318],
+    ]);
+  });
+
+  it('keeps labels in order, apart, and as near their slices as they can be', () => {
+    const at = (anchors: number[]) =>
+      [...layoutRowLabelPositions(anchors.map((anchorPct, i) => ({ id: String(i), anchorPct })), 13).values()];
+    expect(at([20, 50, 80])).toEqual([20, 50, 80]);
+    expect(at([40, 44])).toEqual([35.5, 48.5]);
+    expect(at([1, 3])).toEqual([5, 18]);
+    expect(at([97, 99])).toEqual([82, 95]);
   });
 
   it('never makes a breastfeed out of a duration', () => {

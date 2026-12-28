@@ -9,6 +9,7 @@ import type {
 } from '../../types';
 import { startOfWeek } from '../../lib/dayTimes.ts';
 import { roundMl } from '../mlAmount.ts';
+import type { FeedPart } from './routineValues.ts';
 import {
   type BoxPlotStats,
   type DailyRoutineBucket,
@@ -78,6 +79,8 @@ export interface ClusteredFeedSession {
   breastfeeds: { time: string; durationMin: number }[];
   /** Start of the first record with millilitres; '' when the session has none. */
   milkTime: string;
+  /** Every record in the session, in time order. */
+  parts: FeedPart[];
   /** True when the session holds a feed with minutes but no millilitres (amount not known):
    *  a breastfeed, or a feed logged with only how long it took. Amount maths leaves these out. */
   hasUnmeasuredFeed: boolean;
@@ -150,6 +153,9 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
         breastfeedMin: isLatch ? durationMin : 0,
         breastfeeds: isLatch ? [{ time: fallbackTime, durationMin }] : [],
         milkTime: totalMl > 0 ? fallbackTime : '',
+        parts: [
+          { id: r.id, time: fallbackTime, ml: totalMl, breastMin: isLatch ? durationMin : 0, isLatch, name: (r.name ?? '').trim() },
+        ],
         hasUnmeasuredFeed: totalMl <= 0 && durationMin > 0,
         ...((r.name ?? '').trim() ? { loggedBy: [(r.name ?? '').trim()] } : {}),
         sortKey: `9999999999999999|${dateKey}|${fallbackTime || '99:99'}|${r.created_at || ''}|${String(r.id).padStart(10, '0')}`,
@@ -167,6 +173,14 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
   let prevRawTs: number | null = null;
 
   for (const ev of timedEvents) {
+    const part: FeedPart = {
+      id: ev.id,
+      time: formatLocalHHMMFromDate(new Date(ev.ts)),
+      ml: roundMl(ev.ebmMl + ev.formulaMl),
+      breastMin: ev.isLatch ? ev.durationMin : 0,
+      isLatch: ev.isLatch,
+      name: ev.name,
+    };
     if (prevRawTs === null || ev.ts - prevRawTs > mergeGapMs) {
       const startDate = new Date(ev.ts);
       const dateKey = careDayOf(startDate);
@@ -186,6 +200,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
         breastfeedMin: ev.isLatch ? ev.durationMin : 0,
         breastfeeds: ev.isLatch ? [{ time, durationMin: ev.durationMin }] : [],
         milkTime: ev.ebmMl + ev.formulaMl > 0 ? time : '',
+        parts: [part],
         hasUnmeasuredFeed: ev.ebmMl + ev.formulaMl <= 0 && ev.durationMin > 0,
         ...(ev.name ? { loggedBy: [ev.name] } : {}),
         sortKey: `${String(ev.ts).padStart(16, '0')}|${String(ev.id).padStart(10, '0')}`,
@@ -198,6 +213,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
       current.durationMin += ev.durationMin;
       current.recordCount += 1;
       current.recordIds.push(ev.id);
+      current.parts.push(part);
       if (ev.isLatch) {
         current.hasBreastfeed = true;
         current.breastfeedMin += ev.durationMin;
@@ -309,6 +325,7 @@ export function buildDailyRoutineBucketMap(records: RoutineRecord[]): Map<string
               breastfeedMin: session.breastfeedMin,
               breastfeeds: session.breastfeeds,
               milkTime: session.milkTime,
+              parts: session.parts,
             } : {}),
         ...(session.loggedBy ? { loggedBy: session.loggedBy } : {}),
         recordIds: session.recordIds,

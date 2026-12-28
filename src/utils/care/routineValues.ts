@@ -11,6 +11,18 @@ import type {
 
 // Moved out of careInterpreter.ts with the code unchanged.
 
+/** One record inside a feed that holds a breastfeed and a bottle, in time order. */
+export interface FeedPart {
+  id: number;
+  time: string;
+  /** Millilitres of the record (0 for a breastfeed). */
+  ml: number;
+  /** Minutes at the breast (0 for a bottle). */
+  breastMin: number;
+  isLatch: boolean;
+  name: string;
+}
+
 export interface DailyFeedEntry {
   sortKey: string;
   time: string;
@@ -23,6 +35,8 @@ export interface DailyFeedEntry {
   /** Each breastfeed in the feed, and when its milk began, so the two are drawn apart. */
   breastfeeds?: { time: string; durationMin: number }[];
   milkTime?: string;
+  /** The records of such a feed, so the Milk intake bar draws each at its own place and time. */
+  parts?: FeedPart[];
   /** How long the feed took, in minutes (0 when not logged). Feed marks stretch over it. */
   durationMin?: number;
   /** Caregivers who logged the feeds in this session ("Logged by" in the bar tip). */
