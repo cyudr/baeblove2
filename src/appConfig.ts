@@ -429,6 +429,8 @@ export const APP_CONFIG = {
     sleepCloseMin: 30,
     /** The weekly weight change looks back at most this many days before the week for a weigh-in. */
     weightLookbackDays: 10,
+    /** The weekly weight change gives grams a day only over at least this many days. */
+    weightPerDayMinDays: 3,
     /** Remarks written on records that a report lists before "and N more". */
     maxRemarks: 8,
   },
@@ -1332,6 +1334,8 @@ export const APP_CONFIG = {
         slopeRidge: 10,
       },
       defaultVelocityDays: 14,
+      /** Grams a day are not worked out over fewer days than this: weigh-ins swing more than a baby gains. */
+      minGainSpanDays: 3,
       minWindowDays: 1,
       maxWindowDays: 365,
       minForwardDays: 21,

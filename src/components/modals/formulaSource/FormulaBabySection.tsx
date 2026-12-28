@@ -161,7 +161,7 @@ export const FormulaBabySection: React.FC<FormulaBabySectionProps> = ({
                     : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white bg-stone-100 dark:bg-stone-800'
                 }`}
               >
-                Feeding, Velocity &amp; Vitals
+                Feeding, Weight Gain &amp; Vitals
               </button>
               <button
                 type="button"
@@ -330,7 +330,7 @@ export const FormulaBabySection: React.FC<FormulaBabySectionProps> = ({
                     <div>
                       <h5 className="text-sm font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
                         <Sliders className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                        <span>Growth Smoothing &amp; Velocity Parameters</span>
+                        <span>Growth Smoothing &amp; Weight Gain</span>
                       </h5>
                       <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400 mt-0.5">
                         Synced to Supabase <code className="font-mono">appConfig</code> (
@@ -397,7 +397,7 @@ export const FormulaBabySection: React.FC<FormulaBabySectionProps> = ({
                         htmlFor="velocity-lookback-days"
                         className="block text-[0.6875rem] font-semibold text-stone-700 dark:text-stone-300 mb-1"
                       >
-                        Velocity Lookback (days)
+                        Weight Gain Over (days)
                       </label>
                       <input
                         id="velocity-lookback-days"
@@ -510,17 +510,17 @@ export const FormulaBabySection: React.FC<FormulaBabySectionProps> = ({
                 <div className="p-4 rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-800/40 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <h4 className="text-sm font-bold text-stone-900 dark:text-white">
-                      Infant Weight Gain Velocity
+                      Weight Gain (g/day)
                     </h4>
                     <span className="text-[0.6875rem] font-mono text-emerald-700 dark:text-emerald-400">
-                      Lookback: {activeGrowthFormulaConfig.velocityDays} days
+                      Over {activeGrowthFormulaConfig.velocityDays} days
                     </span>
                   </div>
                   <div className="font-mono text-[0.6875rem] p-2.5 bg-stone-50 dark:bg-stone-800 rounded-xl border border-stone-200/70 dark:border-stone-700 text-stone-800 dark:text-stone-200">
-                    Velocity (g/day) = [ (Latest Weight kg − Weight {activeGrowthFormulaConfig.velocityDays}d Prior kg) × 1000 ] ÷ Days Elapsed
+                    g/day = (latest fitted weight − fitted weight {activeGrowthFormulaConfig.velocityDays} days earlier, in g) ÷ days between
                   </div>
                   <p className="text-stone-600 dark:text-stone-400">
-                    Looks back up to <strong>{activeGrowthFormulaConfig.velocityDays} days</strong> from the latest weight measurement (configured via <code className="font-mono">velocityDays</code> in <code className="font-mono">appConfig</code>), falling back to the nearest earlier weigh-in if checkups are spaced farther apart.
+                    Uses the fitted weight (the line on the chart), because single weigh-ins swing with feeds, diapers and the time of day. If there is no weigh-in that far back, the nearest one is used and the days shown change with it. Nothing is shown under {APP_CONFIG.clinical.weightProjection.minGainSpanDays} days. Clinic weights are left out, as on the fitted line. The median beside it on the Growth tab is the chart&apos;s, at the same age.
                   </p>
                 </div>
 

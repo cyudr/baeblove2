@@ -12,6 +12,8 @@ import type { PopupCardType } from '../../modals/CardDetailPopupModal';
 
 import {
   FITTED_VALUE_CARD_LABEL,
+  type WeightGain,
+  weightGainText,
 } from '../../../utils/growthSmoothing';
 import {
   type OverviewPopupChartKind,
@@ -62,11 +64,7 @@ export interface PregnancyGrowthOverviewCardProps {
         zScore: number;
         p50: number;
     } | null;
-  weightVelocityInfo: {
-        gPerDay: number;
-        diffDays: number;
-        lookbackDays: number;
-    } | null;
+  weightGain: WeightGain | null;
 }
 
 /** Growth overview card of the Overview screen (pregnancy profiles), moved out of GrowthDashboardView.tsx with its code unchanged. */
@@ -99,7 +97,7 @@ export const PregnancyGrowthOverviewCard: React.FC<PregnancyGrowthOverviewCardPr
   unitSystem,
   weightIsFromBirth,
   weightPct,
-  weightVelocityInfo,
+  weightGain,
 }) => {
   return (
     <>
@@ -188,8 +186,8 @@ export const PregnancyGrowthOverviewCard: React.FC<PregnancyGrowthOverviewCardPr
                       </div>
                     )}
                   <div className="text-[0.6875rem] font-mono tabular-nums text-stone-500 dark:text-stone-400 mt-1 break-words">
-                    {weightVelocityInfo
-                      ? `${weightVelocityInfo.gPerDay >= 0 ? '+' : ''}${weightVelocityInfo.gPerDay} g/day`
+                    {weightGain
+                      ? weightGainText(weightGain.gPerDay)
                       : resolvedWeightDate
                         ? weightIsFromBirth
                           ? `Birth · ${resolvedWeightDate}`

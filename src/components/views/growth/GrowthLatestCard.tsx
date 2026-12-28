@@ -2,6 +2,7 @@ import React from 'react';
 import { UnitConverter, getActiveGrowthStandard } from '../../../data/growthStandards';
 import {
   FITTED_VALUE_CARD_LABEL,
+  weightGainText,
 } from '../../../utils/growthSmoothing';
 import {
   Scale,
@@ -76,13 +77,12 @@ export const GrowthLatestCard: React.FC<GrowthLatestCardProps> = ({ growthInsigh
                     : '—'}
                 </strong>
               </span>
-              {growthInsights.weightVelocityGramsPerDay !== null && (
+              {growthInsights.weightGain && (
                 <span
-                  title={`Weight velocity (${growthInsights.weightVelocityLookbackDays}d lookback${growthInsights.weightVelocityActualDays ? ` · ${growthInsights.weightVelocityActualDays}d span` : ''})`}
+                  title={`Gain of the fitted weight over ${growthInsights.weightGain.days} days`}
                   className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 break-words"
                 >
-                  {growthInsights.weightVelocityGramsPerDay >= 0 ? '+' : ''}
-                  {growthInsights.weightVelocityGramsPerDay} g/d
+                  {weightGainText(growthInsights.weightGain.gPerDay)}
                 </span>
               )}
             </div>

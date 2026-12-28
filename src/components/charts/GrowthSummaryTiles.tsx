@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { BabyMeasurement, ChildProfile, UnitSystem } from '../../types';
 import { calculatePercentile, UnitConverter } from '../../data/growthStandards';
 import { DAYS_PER_MONTH } from '../../utils/ageCalculator';
-import { FITTED_VALUE_CARD_LABEL } from '../../utils/growthSmoothing';
+import { FITTED_VALUE_CARD_LABEL, type WeightGain, weightGainText } from '../../utils/growthSmoothing';
 import { formatRecentDate } from '../../utils/formatDate';
 
 export type GrowthTileMetric = 'weight' | 'length' | 'headCircumference' | 'bmi';
@@ -15,7 +15,7 @@ interface GrowthSummaryTilesProps {
   selected: GrowthTileMetric;
   onSelect: (metric: GrowthTileMetric) => void;
   latestFittedWeightKg: number | null;
-  weightVelocityGramsPerDay: number | null;
+  weightGain: WeightGain | null;
 }
 
 interface TileData {
@@ -60,7 +60,7 @@ export const GrowthSummaryTiles: React.FC<GrowthSummaryTilesProps> = ({
   selected,
   onSelect,
   latestFittedWeightKg,
-  weightVelocityGramsPerDay,
+  weightGain,
 }) => {
   const tiles = useMemo<TileData[]>(() => {
     const sorted = [...measurements].sort((a, b) => dayOf(a) - dayOf(b));
@@ -96,9 +96,7 @@ export const GrowthSummaryTiles: React.FC<GrowthSummaryTilesProps> = ({
         `${FITTED_VALUE_CARD_LABEL}: ${UnitConverter.formatFittedWeight(latestFittedWeightKg, unitSystem)}`
       );
     }
-    if (weightVelocityGramsPerDay !== null) {
-      weightSubParts.push(`${weightVelocityGramsPerDay >= 0 ? '+' : ''}${weightVelocityGramsPerDay} g/day`);
-    }
+    if (weightGain) weightSubParts.push(weightGainText(weightGain.gPerDay));
     if (weightSubParts.length === 0 && w) weightSubParts.push(shortDate(w.m.date));
 
     const visitTag = (m: BabyMeasurement) => (m.pediatricianVisit ? ' · visit' : '');
@@ -133,7 +131,7 @@ export const GrowthSummaryTiles: React.FC<GrowthSummaryTilesProps> = ({
         sub: bmi ? shortDate(bmi.m.date) : 'Needs weight and length',
       },
     ];
-  }, [measurements, profile.gender, unitSystem, latestFittedWeightKg, weightVelocityGramsPerDay]);
+  }, [measurements, profile.gender, unitSystem, latestFittedWeightKg, weightGain]);
 
   return (
     <div role="group" aria-label="Latest measurements" className="grid grid-cols-2 gap-2.5">

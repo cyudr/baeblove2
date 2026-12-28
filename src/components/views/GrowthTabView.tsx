@@ -23,6 +23,7 @@ import {
 } from '../../utils/ageCalculator';
 import {
   computeSmoothedWeightTimeline,
+  computeWeightGain,
 } from '../../utils/growthSmoothing';
 import { InteractiveGrowthChart } from '../charts/InteractiveGrowthChart';
 import { FetalBiometricsChart } from '../charts/FetalBiometricsChart';
@@ -369,25 +370,25 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     return groups;
   }, [visibleHistoryRows, activeProfile]);
 
-  const growthInsights = useMemo(
-    () =>
-      interpretGrowthTable(
-        filteredGrowth,
-        activeProfile,
-        activeGrowthFormulaConfig.velocityDays
-      ),
-    [filteredGrowth, activeProfile, activeGrowthFormulaConfig.velocityDays]
-  );
-
+  // The fitted weight and the gain describe the baby, so they do not follow the caregiver filter of Records.
   const smoothedWeightTimeline = useMemo(
     () =>
       computeSmoothedWeightTimeline(
-        filteredGrowth,
+        profileGrowthRecords,
         activeBabyMeasurements,
         activeProfile,
         activeGrowthFormulaConfig
       ),
-    [filteredGrowth, activeBabyMeasurements, activeProfile, activeGrowthFormulaConfig]
+    [profileGrowthRecords, activeBabyMeasurements, activeProfile, activeGrowthFormulaConfig]
+  );
+  const weightGain = useMemo(
+    () => computeWeightGain(smoothedWeightTimeline, activeGrowthFormulaConfig.velocityDays),
+    [smoothedWeightTimeline, activeGrowthFormulaConfig.velocityDays]
+  );
+
+  const growthInsights = useMemo(
+    () => interpretGrowthTable(filteredGrowth, activeProfile, weightGain),
+    [filteredGrowth, activeProfile, weightGain]
   );
 
   const latestSmoothedWeightKg =
@@ -816,7 +817,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           selected={chartMetric}
           onSelect={setChartMetric}
           latestFittedWeightKg={latestSmoothedWeightKg}
-          weightVelocityGramsPerDay={growthInsights.weightVelocityGramsPerDay}
+          weightGain={weightGain}
         />
       )}
 
@@ -883,8 +884,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           <GrowthTrendCard
             profile={activeProfile}
             measurements={mergedBabyMeasurements}
-            weightVelocityGramsPerDay={growthInsights.weightVelocityGramsPerDay}
-            weightVelocityLookbackDays={growthInsights.weightVelocityLookbackDays}
+            weightGain={weightGain}
           />
           <MiniTemperatureCard growthRecords={filteredGrowth} isDark={isDark} />
           <ImmunisationCard />

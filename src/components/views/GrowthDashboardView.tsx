@@ -58,7 +58,7 @@ import {
 } from '../../utils/ageCalculator';
 import {
   computeSmoothedWeightTimeline,
-  computeWeightVelocity,
+  computeWeightGain,
 } from '../../utils/growthSmoothing';
 import {
   type OverviewPopupChartKind,
@@ -220,24 +220,11 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     };
   }, [isBaby, profileGrowthRecords]);
 
-  // Weight velocity (g/day) looking back `velocityDays` from `appConfig`
-  const weightVelocityInfo = useMemo(() => {
-    if (!isBaby) return null;
-    const weights = mergedBabyMeasurements.filter((m) => m.weightKg !== undefined && m.weightKg > 0);
-    // Clinic scales differ from the one at home, so checkup weights count only when there are no others.
-    const home = weights.filter((m) => !m.pediatricianVisit);
-    const res = computeWeightVelocity(
-      (home.length > 0 ? home : weights)
-        .map((m) => ({ date: m.date, weightKg: m.weightKg as number })),
-      activeGrowthFormulaConfig.velocityDays
-    );
-    if (!res) return null;
-    return {
-      gPerDay: res.gPerDay,
-      diffDays: res.actualDays,
-      lookbackDays: res.lookbackDays,
-    };
-  }, [isBaby, mergedBabyMeasurements, activeGrowthFormulaConfig.velocityDays]);
+  // Gain of the fitted weight (g/day), the same figure as on the Growth tab
+  const weightGain = useMemo(
+    () => (isBaby ? computeWeightGain(smoothedWeightTimeline, activeGrowthFormulaConfig.velocityDays) : null),
+    [isBaby, smoothedWeightTimeline, activeGrowthFormulaConfig.velocityDays]
+  );
 
   // Latest BMI strictly registered on the latest date where length data is available
   const latestBmiInfo = useMemo(() => {
@@ -805,7 +792,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                 : null
             }
             weightPercentile={overviewWeightPercentile}
-            weightVelocityGPerDay={weightVelocityInfo?.gPerDay ?? null}
+            weightGain={weightGain}
             weightPoints={smoothedWeightTimeline.points}
             showFittedLine={activeGrowthFormulaConfig.growthSmooth !== 'none'}
             lengthCm={resolvedLengthCm ?? null}
@@ -874,7 +861,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
           unitSystem={unitSystem}
           weightIsFromBirth={weightIsFromBirth}
           weightPct={weightPct}
-          weightVelocityInfo={weightVelocityInfo}
+          weightGain={weightGain}
         />
 
         {/* ============================================================== */}
@@ -934,7 +921,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
         smoothedWeightTimeline={smoothedWeightTimeline}
         unitSystem={unitSystem}
         weightPct={weightPct}
-        weightVelocityInfo={weightVelocityInfo}
+        weightGain={weightGain}
       />
 
       {/* Graduate Fetal Modal */}

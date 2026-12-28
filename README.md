@@ -446,7 +446,9 @@ tap the unit to use kg), and saves the baby's weight as raw minus clothes; all t
 the database. Length and temperature open from their chips in the same form,
 and a diaper change can be logged with it (it counts in Routine like any other diaper). When you
 edit a record, the bin next to its diaper removes only the diaper. The growth chart shows WHO 2006 or Singapore percentiles with a smoothed trend and a
-projection; pinch to zoom, tap to inspect. The weight projection also follows the trend of the
+projection; pinch to zoom, tap to inspect. The gain in g/day, on Growth and on Overview, is
+how much the smoothed weight changed over the last 14 days (change the days in the formulas pop-up), so
+one odd weigh-in hardly moves it. The weight projection also follows the trend of the
 fitted weight over the last month, and the shaded range around it shows where about 2 in 3
 weigh-ins are expected, judged by how well earlier ones could be predicted; pick another window, or turn it off, under Projection
 follows in the chart settings (saved for all devices). The Vaccines card follows the Singapore national

@@ -63,6 +63,7 @@ interface CardDetailPopupModalProps {
     smoothingBadgeLabel?: string;
     weightPct?: number;
     weightVelocityLabel?: string;
+    weightVelocityDays?: number;
     weightZScore?: string;
     lengthCm?: number;
     lengthPct?: number;
@@ -170,7 +171,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
             </div>
             <div>
               <h3 className="text-sm sm:text-base font-bold text-stone-900 dark:text-white">
-                {type === 'baby-weight' && 'Weight & Growth Velocity'}
+                {type === 'baby-weight' && 'Weight & Gain'}
                 {type === 'baby-length' && 'Length & Skeletal Stature'}
                 {type === 'baby-head' && 'Head Circumference & Brain Growth'}
                 {type === 'baby-milestones' && 'CDC Developmental Milestones'}

@@ -186,7 +186,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
       } else {
         setGrowthFormulaFeedback({
           type: 'success',
-          message: 'Saved growth smoothing, velocity and projection settings.',
+          message: 'Saved growth smoothing, weight gain and projection settings.',
         });
       }
     } finally {
@@ -210,7 +210,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
         setVelocityDaysInput(String(DEFAULT_GROWTH_FORMULA_CONFIG.velocityDays));
         setGrowthFormulaFeedback({
           type: 'success',
-          message: `Restored defaults (${DEFAULT_GROWTH_FORMULA_CONFIG.growthDays}-day LOESS, ${DEFAULT_GROWTH_FORMULA_CONFIG.velocityDays}d Velocity).`,
+          message: `Restored defaults (${DEFAULT_GROWTH_FORMULA_CONFIG.growthDays}-day LOESS, ${DEFAULT_GROWTH_FORMULA_CONFIG.velocityDays}-day weight gain).`,
         });
       }
     } finally {
