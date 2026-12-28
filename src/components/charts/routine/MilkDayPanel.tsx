@@ -29,7 +29,8 @@ import {
 import { clampPerFeedRange } from '../../../utils/feedSizeLimits';
 import { loggedByText } from '../../../utils/caregiver';
 import { MILK_BAR_LABEL_ROW, breastfeedSlots, milkBarScale } from '../../../utils/milkBarLayout';
-import { BreastfeedBarMarks, BreastfeedLegend, BreastfeedMinutes, BreastfeedTapTargets, latchText } from './BreastfeedMarks';
+import { BreastfeedBarMarks, BreastfeedMinutes, BreastfeedTapTargets, latchText } from './BreastfeedMarks';
+import { MilkBarLegend } from './MilkBarLegend';
 import { DATA_KINDS } from '../../../lib/dataKinds';
 import { ageDaysOnDate, computeDailyMilkRange } from '../../../utils/milkTargets';
 import { roundMl } from '../../../utils/mlAmount';
@@ -1068,32 +1069,8 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
         </div>
         </div>
 
-        {/* One line, so every day in the strip has the same height (owner, Dec 18 2026) */}
-        <div className="flex items-center justify-between gap-1 min-h-7 whitespace-nowrap pl-2.5 pr-3 text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
-          {/* Closer together with a breastfeed total, so "Breastfeed 1 h 25 min" fits beside the +
-              (a phone under 380 px wide also leaves out the percentages; the mL are at the top) */}
-          <div
-            className={`flex flex-nowrap items-center min-w-0 overflow-hidden ${
-              latchSlots.length > 0 ? 'gap-1.5 tracking-tight [&>span]:gap-0.5' : 'gap-2'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-xs bg-emerald-500 dark:bg-emerald-400" />
-              EBM <span className={latchSlots.length > 0 ? 'max-[379px]:hidden' : ''}>{milkEbmSharePct}%</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-xs bg-amber-400 dark:bg-amber-500" />
-              Formula <span className={latchSlots.length > 0 ? 'max-[379px]:hidden' : ''}>{milkFormulaSharePct}%</span>
-            </span>
-            <BreastfeedLegend slots={latchSlots} />
-            {/* The gap is also in the day's header, so it makes room for the breastfeeds on one line. */}
-            {latchSlots.length === 0 && gapMl !== null && gapMl > 0 && (
-              <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-xs bg-emerald-500/15 border border-dashed border-emerald-500/60 dark:border-emerald-400/60" />
-                Gap {gapMl} mL
-              </span>
-            )}
-          </div>
+        <div className="flex items-center justify-between gap-1 whitespace-nowrap pl-2.5 pr-3 text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
+          <MilkBarLegend ebmMl={ebmMl} formulaMl={formulaMl} gapMl={gapMl} breastfeeds={latchSlots} />
           {canAddFeed && <PlanFeedButton onClick={addPlannedFeed} dayWord="today" />}
         </div>
       </div>
