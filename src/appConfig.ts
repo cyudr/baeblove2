@@ -1458,9 +1458,11 @@ export const APP_CONFIG = {
       /** Minimum slice width (%) required to print the unit-free volume label inside the bar. */
       insideVolumeMinWidthPct: 5.5,
       /** Width (%) of a breastfeed's slot on the bar: it has no millilitres to size it by (owner, Dec 28 2026). */
-      breastfeedSlotPct: 6,
+      breastfeedSlotPct: 9,
+      /** From this slot width (%) the minutes carry their unit ("18m"); a narrower slot shows only the number. */
+      breastfeedUnitMinWidthPct: 7.5,
       /** All breastfeed slots of a day together take at most this much of the bar (%). */
-      breastfeedSlotsMaxPct: 45,
+      breastfeedSlotsMaxPct: 60,
     },
 
     /** Milk intake card day strip: days side by side, scrolled sideways (owner, Dec 18 2026). */

@@ -46,6 +46,6 @@ describe('breastfeeds on the milk intake bar', () => {
 
   it('leaves most of the bar to milk on a day with many breastfeeds', () => {
     const scale = milkBarScale(Array.from({ length: 12 }, () => ({ atMl: 0 })), 500);
-    expect(scale.startPct(0)).toBeCloseTo(45);
+    expect(scale.startPct(0)).toBeCloseTo(60);
   });
 });
