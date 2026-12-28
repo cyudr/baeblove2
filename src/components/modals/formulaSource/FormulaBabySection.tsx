@@ -1,3 +1,4 @@
+import type { PerFeedTarget } from '../../../utils/feedSizeLimits';
 import React from 'react';
 import type { FormulaModalTab } from '../FormulaSourceModal';
 import {
@@ -69,7 +70,7 @@ export interface FormulaBabySectionProps {
   isSavingGrowthFormula: boolean;
   milkMaxMl: number | null;
   milkMinMl: number | null;
-  milkPerFeedMl: number | null;
+  milkPerFeed: PerFeedTarget | null;
   milkTargetMl: number | null;
   setActiveTab: React.Dispatch<React.SetStateAction<FormulaModalTab>>;
   setBabySandboxAgeMonths: React.Dispatch<React.SetStateAction<string>>;
@@ -117,7 +118,7 @@ export const FormulaBabySection: React.FC<FormulaBabySectionProps> = ({
   isSavingGrowthFormula,
   milkMaxMl,
   milkMinMl,
-  milkPerFeedMl,
+  milkPerFeed,
   milkTargetMl,
   setActiveTab,
   setBabySandboxAgeMonths,
@@ -707,7 +708,7 @@ export const FormulaBabySection: React.FC<FormulaBabySectionProps> = ({
                 </div>
 
                 {/* Weight-Based Milk Target Preview */}
-                {milkTargetMl !== null && milkMinMl !== null && milkMaxMl !== null && milkPerFeedMl !== null ? (
+                {milkTargetMl !== null && milkMinMl !== null && milkMaxMl !== null && milkPerFeed !== null ? (
                   <div className="p-3.5 rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
                       <span className="font-bold text-stone-800 dark:text-stone-200">
@@ -721,7 +722,7 @@ export const FormulaBabySection: React.FC<FormulaBabySectionProps> = ({
                       </span>
                     </div>
                     <div className="font-mono text-stone-700 dark:text-stone-300">
-                      ~<strong>{milkPerFeedMl} mL</strong> / feed ({activeMilkFormulaConfig.feedsPerDay} feeds/day)
+                      ~<strong>{milkPerFeed.ml} mL</strong> / feed ({milkPerFeed.feeds} feeds/day)
                     </div>
                   </div>
                 ) : !isSandboxMilkTargetEligible ? (

@@ -135,7 +135,7 @@ export const FeedFormulaExplainer: React.FC<{
               : `${insights.minFeedSettingMl !== null ? `${insights.minFeedSettingMl} mL` : 'no min'} – ${insights.maxFeedSettingMl !== null ? `${insights.maxFeedSettingMl} mL` : 'no max'}`
           }
         />
-        <Row label="Per-feed target (daily target ÷ feeds a day; today ÷ the day's feeds)" value={mlText(insights.targetFeedMl)} />
+        <Row label="Per-feed target (daily target ÷ feeds a day; today ÷ the day's feeds, at most your max feed size)" value={mlText(insights.targetFeedMl)} />
         <Row
           label="Per feed range (daily range ÷ feeds a day, inside your min and max feed size)"
           value={

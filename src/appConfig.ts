@@ -442,7 +442,7 @@ export const APP_CONFIG = {
 
   /** Hints in the log forms when two times cannot both be right. */
   timeChecks: {
-    /** A feed may end this many minutes after now before the form asks about its start. */
+    /** A log may start, or a feed end, this many minutes after now before the form asks about it. */
     feedAheadMin: 5,
     /** Overlaps with a sleep shorter than this are rounding, not a mistake. */
     overlapMin: 3,

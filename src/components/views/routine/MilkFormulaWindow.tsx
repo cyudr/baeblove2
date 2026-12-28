@@ -400,11 +400,16 @@ export const MilkFormulaWindow: React.FC<MilkFormulaWindowProps> = ({
                     <span>Per Feed Target = Daily Target ÷ Feeds/day</span>
                     <span className="font-bold text-emerald-800 dark:text-emerald-300">
                       {routineInsights.estimatedTargetMl !== null &&
-                      routineInsights.targetFeedMl !== null
-                        ? `${routineInsights.estimatedTargetMl} ÷ ${routineInsights.feedsPerDay} = ${routineInsights.targetFeedMl} mL (${routineInsights.perFeedMinMl}–${routineInsights.perFeedMaxMl})`
+                      routineInsights.perFeedTarget !== null
+                        ? `${routineInsights.estimatedTargetMl} ÷ ${routineInsights.perFeedTarget.feeds} = ${Math.round(routineInsights.estimatedTargetMl / routineInsights.perFeedTarget.feeds) !== routineInsights.perFeedTarget.ml ? `${Math.round(routineInsights.estimatedTargetMl / routineInsights.perFeedTarget.feeds)} → ` : ''}${routineInsights.perFeedTarget.ml} mL (${routineInsights.perFeedTarget.minMl}–${routineInsights.perFeedTarget.maxMl})`
                         : `÷ ${routineInsights.feedsPerDay} feeds`}
                     </span>
                   </div>
+                  {routineInsights.perFeedTarget !== null && routineInsights.perFeedTarget.feeds !== routineInsights.feedsPerDay && (
+                    <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                      Your {routineInsights.feedsPerDay} feeds a day fall well short of (or go over) the daily target within your min and max feed size, so the target is shared over {routineInsights.perFeedTarget.feeds} feeds.
+                    </div>
+                  )}
                   {routineInsights.dailyTargetCapped && (
                     <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
                       The formula goes over {APP_CONFIG.feeding.maxDailyMilkMl} mL a day here, so that value is held at the {APP_CONFIG.feeding.maxDailyMilkMl} mL cap (shown with →).

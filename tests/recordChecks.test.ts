@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityRecord, BreastfeedingSession, MilkStashItem, RoutineRecord, SleepRecord } from '../src/types';
 import { isWateryStool, splitTextureRemark, stoolTextureOf, stoolWords, withTextureRemark } from '../src/utils/stoolTexture';
-import { clashingSleep, feedEndsAhead, sleepClash, timedEvents } from '../src/utils/timeChecks';
+import { clashingSleep, feedEndsAhead, sleepClash, startAhead, timedEvents } from '../src/utils/timeChecks';
 import { bottleAfterSessionEdit, stashTakeText, takeFromStash, wasPumpedFresh } from '../src/utils/stashTake';
 import { findWorthChecking } from '../src/utils/worthChecking';
 import { savedNear } from '../src/utils/leftoverTimer';
@@ -59,6 +59,20 @@ describe('feed that ends in the future', () => {
   });
   it('goes back over midnight', () => {
     expect(feedEndsAhead('2026-01-11', '00:10', 30, at('2026-01-11', '00:12'))?.startedMs).toBe(at('2026-01-10', '23:42'));
+  });
+});
+
+describe('start that is still to come', () => {
+  it('offers the evening before for a late feed logged after midnight', () => {
+    expect(startAhead('2026-01-11', '23:46', at('2026-01-11', '01:24'))?.pastMs).toBe(at('2026-01-10', '23:46'));
+  });
+  it('offers today when only the date is ahead', () => {
+    expect(startAhead('2026-01-12', '01:00', at('2026-01-11', '01:24'))?.pastMs).toBe(at('2026-01-11', '01:00'));
+  });
+  it('says nothing for now, the past and an empty time', () => {
+    expect(startAhead('2026-01-11', '01:27', at('2026-01-11', '01:24'))).toBeNull();
+    expect(startAhead('2026-01-10', '23:46', at('2026-01-11', '01:24'))).toBeNull();
+    expect(startAhead('2026-01-11', '', at('2026-01-11', '01:24'))).toBeNull();
   });
 });
 

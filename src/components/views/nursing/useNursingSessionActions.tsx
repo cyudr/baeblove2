@@ -1,3 +1,4 @@
+import { START_AHEAD_ERROR, startAhead } from '../../../utils/timeChecks';
 import React from 'react';
 import { APP_CONFIG } from '../../../appConfig';
 import {
@@ -199,6 +200,10 @@ export function useNursingSessionActions({
     const leftVolumeMl = formLeftVolMl.trim() ? Math.max(0, parseMl(formLeftVolMl) ?? 0) : undefined;
     const rightVolumeMl = formRightVolMl.trim() ? Math.max(0, parseMl(formRightVolMl) ?? 0) : undefined;
 
+    if (startAhead(formDate, formTime, Date.now())) {
+      setFormError(START_AHEAD_ERROR);
+      return;
+    }
     if (sessionType === 'latch' && durationMin <= 0) {
       setFormError('Enter a latching duration greater than 0 minutes.');
       return;

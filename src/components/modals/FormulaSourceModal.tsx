@@ -1,3 +1,4 @@
+import { perFeedTargetFor } from '../../utils/feedSizeLimits';
 import React, { useEffect, useState } from 'react';
 import { computeDailyMilkRange } from '../../utils/milkTargets';
 import { useApp } from '../../context/AppContext';
@@ -327,10 +328,11 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
   const milkMinMl = sandboxMilkRange ? sandboxMilkRange.minMl : null;
   const milkMaxMl = sandboxMilkRange ? sandboxMilkRange.maxMl : null;
   const milkTargetMl = sandboxMilkRange ? sandboxMilkRange.targetMl : null;
-  const milkPerFeedMl =
-    milkTargetMl !== null
-      ? Math.round(milkTargetMl / activeMilkFormulaConfig.feedsPerDay)
-      : null;
+  const milkPerFeed = perFeedTargetFor(
+    { targetMl: milkTargetMl, minMl: milkMinMl, maxMl: milkMaxMl },
+    activeMilkFormulaConfig.feedsPerDay,
+    activeMilkFormulaConfig
+  );
 
   return (
     <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs">
@@ -458,7 +460,7 @@ export const FormulaSourceModal: React.FC<FormulaSourceModalProps> = ({
           isSavingGrowthFormula={isSavingGrowthFormula}
           milkMaxMl={milkMaxMl}
           milkMinMl={milkMinMl}
-          milkPerFeedMl={milkPerFeedMl}
+          milkPerFeed={milkPerFeed}
           milkTargetMl={milkTargetMl}
           setActiveTab={setActiveTab}
           setBabySandboxAgeMonths={setBabySandboxAgeMonths}

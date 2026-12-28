@@ -1,4 +1,4 @@
-import type { MilkFormulaConfig } from '../appConfig';
+import { APP_CONFIG, type MilkFormulaConfig } from '../appConfig';
 
 /**
  * Minimum and maximum feed size (mL) set by the user in the Milk Intake Formula pop-up (owner,
@@ -83,4 +83,35 @@ export function clampPerFeedRange(
     else maxMl = minMl;
   }
   return { minMl: minMl !== null ? Math.round(minMl) : null, maxMl: maxMl !== null ? Math.round(maxMl) : null };
+}
+
+export interface PerFeedTarget {
+  ml: number;
+  /** Feeds the daily target is shared over. */
+  feeds: number;
+  minMl: number;
+  maxMl: number;
+}
+
+/**
+ * The daily target shared over the day's feeds, with the daily range shared the same way, never
+ * above the user's maximum feed size. Feeds at the maximum may leave the day slightly short, as the
+ * planned feeds do (milkPlanEdits.maxUnderTargetPct); short by more, the target is shared over more
+ * feeds. Below the minimum feed size it is shared over fewer.
+ */
+export function perFeedTargetFor(
+  day: { targetMl: number | null; minMl: number | null; maxMl: number | null },
+  feeds: number,
+  limits: Pick<MilkFormulaConfig, 'minFeedMl' | 'maxFeedMl'> | null | undefined
+): PerFeedTarget | null {
+  const { targetMl } = day;
+  if (targetMl === null || targetMl <= 0 || !(feeds > 0)) return null;
+  const { minFeedMl, maxFeedMl } = sanitizeFeedSizeLimits(limits);
+  let count = feeds;
+  const shortOkMl = targetMl * APP_CONFIG.feeding.milkPlanEdits.maxUnderTargetPct;
+  if (maxFeedMl !== null && targetMl - maxFeedMl * count > shortOkMl) count = Math.ceil(targetMl / maxFeedMl);
+  else if (minFeedMl !== null && targetMl / count < minFeedMl) count = Math.max(1, Math.floor(targetMl / minFeedMl));
+  const ml = Math.round(Math.min(targetMl / count, maxFeedMl ?? Infinity));
+  const range = clampPerFeedRange((day.minMl ?? targetMl) / count, (day.maxMl ?? targetMl) / count, limits);
+  return { ml, feeds: count, minMl: Math.min(ml, range.minMl ?? ml), maxMl: Math.max(ml, range.maxMl ?? ml) };
 }

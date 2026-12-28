@@ -28,6 +28,7 @@ import {
   getLocalNowTimeStr as getCurrentTimeStr,
 } from '../../../utils/ageCalculator';
 import { formatDayLabel } from '../../../utils/dayLabel';
+import { START_AHEAD_ERROR, startAhead } from '../../../utils/timeChecks';
 import { parseMl, roundMl } from '../../../utils/mlAmount';
 import { splitTextureRemark, stoolTextureOf, stoolWords } from '../../../utils/stoolTexture';
 import { takeFromStash, wasPumpedFresh, type StashTake } from '../../../utils/stashTake';
@@ -475,6 +476,10 @@ export function useRoutineLogForm({
     const loadChanged = loadCount !== 1;
     const hasDiaperContext = Boolean(diaper.trim() || cleanStool || loadChanged);
 
+    if (startAhead(routineDate, routineTime, Date.now())) {
+      setRoutineError(START_AHEAD_ERROR);
+      return;
+    }
     if (feedCourses.hasUnnamedExtra) {
       setRoutineError('Enter the name of the medicine given with this feed, or remove it.');
       return;
