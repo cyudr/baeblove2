@@ -3,6 +3,7 @@ import { MILK_BAR_LABEL_ROW } from '../../utils/milkBarLayout';
 import { APP_CONFIG } from '../../appConfig';
 import { formatDateWords } from '../../utils/formatDate';
 import type { ForecastFeed, MilkForecast } from '../../utils/milkForecast';
+import { MilkBarLegend } from './routine/MilkBarLegend';
 import { PlanFeedButton, onEmptySpace } from './routine/PlanFeedButton';
 
 interface MilkForecastPanelProps {
@@ -308,18 +309,9 @@ const ForecastStripBar: React.FC<{
       </div>
       </div>
 
-      <div className="flex items-center justify-between gap-1 min-h-7 whitespace-nowrap pl-2.5 pr-3 text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
+      <div className="flex items-center justify-between gap-1 min-h-8 whitespace-nowrap pl-2.5 pr-3 text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
         {forecast && (
-          <div className="flex flex-nowrap items-center gap-2 min-w-0 overflow-hidden">
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-xs bg-emerald-500/40 dark:bg-emerald-400/40" />
-              EBM {ebmPct}%
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-xs bg-amber-400/40 dark:bg-amber-500/40" />
-              Formula {100 - ebmPct}%
-            </span>
-          </div>
+          <MilkBarLegend ebmMl={forecast.ebmMl} formulaMl={forecast.formulaMl} gapMl={diffMl === null ? null : -diffMl} planned />
         )}
         {onAddFeed && <PlanFeedButton onClick={onAddFeed} dayWord="tomorrow" />}
       </div>
