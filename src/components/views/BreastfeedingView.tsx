@@ -25,7 +25,7 @@ import {
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { BreastfeedingTrendCharts } from '../charts/BreastfeedingTrendCharts';
 import { NursingInsights } from '../charts/NursingInsights';
-import { sessionDay, averageDailyEbmIntake, intervalHoursAfter, weaningStatus } from '../../utils/nursingInsights';
+import { sessionDay, averageDailyEbmIntake, intervalHoursAfter, nextPumpAnchor, weaningStatus } from '../../utils/nursingInsights';
 import { StashTrend } from './nursing/StashTrend';
 import { TabHeader, TAB_TOOL_BUTTON } from '../common/TabHeader';
 import { AskGeminiModal } from '../modals/AskGeminiModal';
@@ -242,6 +242,12 @@ export const BreastfeedingView: React.FC = () => {
     [activeBreastfeedingSessions]
   );
 
+  // What the next expression is timed from: the last one, or a later latch when the schedule counts them.
+  const pumpAnchor = useMemo(
+    () => nextPumpAnchor(activeBreastfeedingSessions, breastfeedingSchedule.latchCountsForNextPump === true),
+    [activeBreastfeedingSessions, breastfeedingSchedule.latchCountsForNextPump]
+  );
+
   // Gap to the next expression: the night interval applies after one that starts in the night window.
   const effectiveIntervalHours = intervalHoursAfter(
     breastfeedingSchedule.intervalHours,
@@ -250,7 +256,7 @@ export const BreastfeedingView: React.FC = () => {
       nightStart: dayTimes.nightStart,
       nightEnd: dayTimes.dayStart,
     },
-    latestExpression?.time ?? getCurrentTimeStr()
+    pumpAnchor?.time ?? getCurrentTimeStr()
   );
   // Weaning lowers the sessions target step by step.
   const effectiveSessionsTarget = breastfeedingSchedule.weaning
@@ -259,7 +265,10 @@ export const BreastfeedingView: React.FC = () => {
 
   const nextExpressionStatus = useMemo(() => {
     const intervalMs = Math.max(0.5, effectiveIntervalHours) * 3_600_000;
-    if (!latestExpression) {
+    const pumpMs = latestExpression ? parseLocalDateTimeMs(latestExpression.date, latestExpression.time) : null;
+    const lastElapsedLabel = pumpMs !== null ? formatElapsedCompact(nowMs - pumpMs) : null;
+    const afterLatchTime = pumpAnchor?.sessionType === 'latch' ? pumpAnchor.time : null;
+    if (!pumpAnchor) {
       const todayStr = getCurrentDateStr();
       const firstDt = parseLocalDateTime(todayStr, breastfeedingSchedule.firstSessionTime);
       return {
@@ -270,10 +279,11 @@ export const BreastfeedingView: React.FC = () => {
         isDue: false,
         staleLabel: null as string | null,
         countdownLabel: `Every ${breastfeedingSchedule.intervalHours}h`,
-        lastElapsedLabel: null as string | null,
+        lastElapsedLabel,
+        afterLatchTime,
       };
     }
-    const lastMs = parseLocalDateTimeMs(latestExpression.date, latestExpression.time);
+    const lastMs = parseLocalDateTimeMs(pumpAnchor.date, pumpAnchor.time);
     if (lastMs === null) {
       return {
         hasLast: true,
@@ -283,7 +293,8 @@ export const BreastfeedingView: React.FC = () => {
         isDue: false,
         staleLabel: null as string | null,
         countdownLabel: `Every ${breastfeedingSchedule.intervalHours}h`,
-        lastElapsedLabel: null as string | null,
+        lastElapsedLabel,
+        afterLatchTime,
       };
     }
     const nextMs = lastMs + intervalMs;
@@ -311,12 +322,13 @@ export const BreastfeedingView: React.FC = () => {
         nextDate: null as Date | null,
         isDue: false,
         staleLabel: nothingSinceLabel(
-          breastfeedingSchedule.preferredMethod === 'hand' ? 'expression' : 'pump',
-          latestExpression.date,
-          latestExpression.time
+          afterLatchTime ? 'latch' : breastfeedingSchedule.preferredMethod === 'hand' ? 'expression' : 'pump',
+          pumpAnchor.date,
+          pumpAnchor.time
         ),
         countdownLabel: '',
-        lastElapsedLabel: formatElapsedCompact(nowMs - lastMs),
+        lastElapsedLabel,
+        afterLatchTime,
       };
     }
     const isDue = diffMs <= 0;
@@ -332,9 +344,10 @@ export const BreastfeedingView: React.FC = () => {
       isDue,
       staleLabel: null as string | null,
       countdownLabel,
-      lastElapsedLabel: formatElapsedCompact(nowMs - lastMs),
+      lastElapsedLabel,
+      afterLatchTime,
     };
-  }, [latestExpression, breastfeedingSchedule, nowMs]);
+  }, [latestExpression, pumpAnchor, breastfeedingSchedule, nowMs, effectiveIntervalHours]);
 
   const [localExpressionAlarmTime, setLocalExpressionAlarmTime] = useState<string | null>(
     () => getActiveAlarmForCategory('expression')?.timeLabel ?? null

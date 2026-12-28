@@ -682,6 +682,8 @@ export interface BreastfeedingScheduleSettings {
   /** Night times of this schedule before Dec 2026; kept in saved rows, no longer read. */
   nightStart?: string;
   nightEnd?: string;
+  /** A latch counts like a pump for the next pump time: the gap runs from whichever was last. Off when missing. */
+  latchCountsForNextPump?: boolean;
   /** Weaning: one session fewer from `startDate`, then one fewer every `stepDays`. */
   weaning?: { startDate: string; stepDays: number; fromSessions: number } | null;
   /** Last chosen power pump mode (id from APP_CONFIG.breastfeeding.powerPump.modes, a recipe id, or the older "custom"). */

@@ -433,7 +433,7 @@ Daily care.
 ### Nursing
 Pumping and latching. Live timers for left and right with Pause, Resume and Finish (tap **Started** to
 set when it really began, and the minutes follow), a guided power pump, the pump schedule and
-daily goal, and the **milk stash**: bags and bottles with where they are kept, how long they stay
+daily goal (**Schedule** can count a latch towards the next pump time), and the **milk stash**: bags and bottles with where they are kept, how long they stay
 good (CDC/AAP guidance), one button to discard everything expired (the feed form never offers
 expired milk), moving and thawing, and a "bottles for tomorrow" plan. Correcting a pump also corrects its
 unused bottle, and a timer that was never saved is shown until you save or clear it. A night mode dims

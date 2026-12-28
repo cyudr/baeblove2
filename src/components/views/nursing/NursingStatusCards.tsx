@@ -35,6 +35,8 @@ export interface NursingStatusCardsProps {
         staleLabel: string | null;
         countdownLabel: string;
         lastElapsedLabel: string | null;
+        /** Time of the latch the next pump is counted from, when latches count and one came last. */
+        afterLatchTime: string | null;
     };
   nowMs: number;
   todayStats: {
@@ -121,7 +123,8 @@ export const NursingStatusCards: React.FC<NursingStatusCardsProps> = ({
             )}
             <div className="text-xs text-stone-600 dark:text-stone-300 tabular-nums">
               every {effectiveIntervalHours}h
-              {effectiveIntervalHours !== breastfeedingSchedule.intervalHours ? ' (night)' : ''} ·{' '}
+              {effectiveIntervalHours !== breastfeedingSchedule.intervalHours ? ' (night)' : ''}
+              {nextExpressionStatus.afterLatchTime && ` · from the ${nextExpressionStatus.afterLatchTime} latch`} ·{' '}
               {todayStats.exprCount} of {effectiveSessionsTarget} today
             </div>
           </div>
@@ -182,6 +185,8 @@ export const NursingStatusCards: React.FC<NursingStatusCardsProps> = ({
               </div>
               <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums">
                 {nextExpressionStatus.staleLabel ?? nextExpressionStatus.countdownLabel}
+                {!nextExpressionStatus.staleLabel && nextExpressionStatus.afterLatchTime &&
+                  ` · from the ${nextExpressionStatus.afterLatchTime} latch`}
               </div>
             </div>
           ) : (

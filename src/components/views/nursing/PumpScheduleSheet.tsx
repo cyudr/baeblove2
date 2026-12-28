@@ -184,6 +184,23 @@ export const PumpScheduleSheet: React.FC<PumpScheduleSheetProps> = ({
                 )}
               </div>
 
+              <div>
+                <label className="flex items-center gap-2.5 min-h-11 text-xs font-semibold text-stone-800 dark:text-stone-100 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={breastfeedingSchedule.latchCountsForNextPump === true}
+                    onChange={(e) => updateBreastfeedingSchedule({ latchCountsForNextPump: e.target.checked })}
+                    className="w-4 h-4 rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  Count a latch towards the next pump time
+                </label>
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  {breastfeedingSchedule.latchCountsForNextPump
+                    ? 'The next pump is counted from the last latch or pump, whichever is later.'
+                    : 'The next pump is counted from the last pump only.'}
+                </p>
+              </div>
+
               <div className="space-y-2">
                 <label className="flex items-center gap-2.5 min-h-11 text-xs font-semibold text-stone-800 dark:text-stone-100 cursor-pointer">
                   <input
