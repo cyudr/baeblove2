@@ -1,7 +1,7 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { doesRecordMatchProfile } from '../../utils/careInterpreter';
-import { clashingSleep, feedEndsAhead, sleepClash, timedEvents } from '../../utils/timeChecks';
+import { clashingSleep, feedEndsAhead, sleepClash, startAhead, timedEvents } from '../../utils/timeChecks';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const clock = (ms: number) => `${pad(new Date(ms).getHours())}:${pad(new Date(ms).getMinutes())}`;
@@ -27,6 +27,22 @@ const Hint: React.FC<{ children: React.ReactNode; action?: string; onAction?: ()
     )}
   </div>
 );
+
+/** The date and time are still to come, often a late feed logged after midnight: one tap picks the right day. */
+export const StartAheadHint: React.FC<{ date: string; time: string; onStart: (date: string, time: string) => void }> = ({
+  date,
+  time,
+  onStart,
+}) => {
+  const ahead = startAhead(date, time, Date.now());
+  if (!ahead) return null;
+  const day = new Date(ahead.pastMs).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return (
+    <Hint action={`${day}, ${clock(ahead.pastMs)}`} onAction={() => onStart(ymd(ahead.pastMs), clock(ahead.pastMs))}>
+      This time is still to come. Did you mean the last {clock(ahead.pastMs)}?
+    </Hint>
+  );
+};
 
 /** New feed whose time and length put its end in the future: one tap makes it end now instead. */
 export const FeedEndHint: React.FC<{

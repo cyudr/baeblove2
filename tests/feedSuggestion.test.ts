@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RoutineRecord } from '../src/types';
-import { buildFeedSizeNote, parseFeedSizeNote, sanitizeFeedSizeLimits } from '../src/utils/feedSizeLimits';
+import { buildFeedSizeNote, perFeedTargetFor, parseFeedSizeNote, sanitizeFeedSizeLimits } from '../src/utils/feedSizeLimits';
 import { blendFeedAmount, computeNextFeedRecommendation, computeOutputSignal, interpretRoutineTable, nightRangeStatus } from '../src/utils/careInterpreter';
 
 let nextId = 1;
@@ -520,5 +520,30 @@ describe('min and max feed size from the formula settings (owner, Dec 21 2026)',
     expect(parseFeedSizeNote('shake well')).toEqual({ minFeedMl: null, maxFeedMl: null });
     // A maximum below the minimum is ignored.
     expect(sanitizeFeedSizeLimits({ minFeedMl: 150, maxFeedMl: 100 })).toEqual({ minFeedMl: 150, maxFeedMl: null });
+  });
+});
+
+describe('per-feed target inside the feed size limits', () => {
+  const day = { targetMl: 1016, minMl: 871, maxMl: 1161 };
+  it('stops at the maximum feed size when the day still comes close to its target', () => {
+    expect(perFeedTargetFor(day, 6, { minFeedMl: 65, maxFeedMl: 165 })).toEqual({ ml: 165, feeds: 6, minMl: 145, maxMl: 165 });
+  });
+  it('shares the day over more feeds when it would fall well short', () => {
+    expect(perFeedTargetFor(day, 6, { minFeedMl: 65, maxFeedMl: 150 })).toEqual({ ml: 145, feeds: 7, minMl: 124, maxMl: 150 });
+  });
+  it('keeps the feeds a day without limits, or inside them', () => {
+    expect(perFeedTargetFor(day, 6, null)).toEqual({ ml: 169, feeds: 6, minMl: 145, maxMl: 194 });
+    expect(perFeedTargetFor(day, 7, { minFeedMl: 65, maxFeedMl: 165 })?.feeds).toBe(7);
+  });
+  it('is never outside its own range', () => {
+    for (let feeds = 1; feeds <= 20; feeds++) {
+      const t = perFeedTargetFor(day, feeds, { minFeedMl: 65, maxFeedMl: 165 })!;
+      expect(t.ml).toBeGreaterThanOrEqual(t.minMl);
+      expect(t.ml).toBeLessThanOrEqual(t.maxMl);
+      expect(t.ml).toBeLessThanOrEqual(165);
+    }
+  });
+  it('gives nothing without a daily target', () => {
+    expect(perFeedTargetFor({ targetMl: null, minMl: null, maxMl: null }, 6, null)).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { DuringSleepHint, FeedEndHint } from '../../common/TimeHints';
+import { DuringSleepHint, FeedEndHint, StartAheadHint } from '../../common/TimeHints';
 import { holdsStool, StoolTextureChips } from '../../common/StoolTextureChips';
 import { stashTakeText, type StashTake } from '../../../utils/stashTake';
 import { parseLocalDateTimeMs } from '../../../utils/stashFreshness';
@@ -297,6 +297,14 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
               }}
             />
 
+            <StartAheadHint
+              date={routineDate}
+              time={routineTime}
+              onStart={(d, t) => {
+                setRoutineDate(d);
+                setRoutineTime(t);
+              }}
+            />
             {sheetFeedOn && editingRoutineId === null && (
               <FeedEndHint
                 date={routineDate}

@@ -5,7 +5,9 @@ import { confirmDelete } from '../../../lib/deleteConfirm';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
+import { StartAheadHint } from '../../common/TimeHints';
 import { TimeShortcuts } from '../../common/TimeShortcuts';
+import { START_AHEAD_ERROR, startAhead } from '../../../utils/timeChecks';
 import { useRecordEditIntent } from '../../../lib/recordEditIntent';
 import type { MealRecord } from '../../../types';
 import { requestQuickLog } from '../../../lib/quickLogIntent';
@@ -120,6 +122,10 @@ export const MealsCard: React.FC = () => {
     }
     if (!form.date || !form.time) {
       setError('Enter the date and time of the meal.');
+      return;
+    }
+    if (startAhead(form.date, form.time, Date.now())) {
+      setError(START_AHEAD_ERROR);
       return;
     }
     setIsSaving(true);
@@ -327,6 +333,7 @@ export const MealsCard: React.FC = () => {
               </label>
             </div>
             <TimeShortcuts onPick={(d, t) => setForm({ ...form, date: d, time: t })} />
+            <StartAheadHint date={form.date} time={form.time} onStart={(d, t) => setForm({ ...form, date: d, time: t })} />
 
             <div>
               <div className={`${labelClass} mb-1`}>Caregiver</div>

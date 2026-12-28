@@ -888,7 +888,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                           .filter(Boolean)
                           .join(' · ')
                       : routineInsights.targetFeedMl !== null
-                        ? `Per-feed target: ${routineInsights.targetFeedMl} mL (${routineInsights.feedsPerDay} a day). Log a feed to estimate the next feed time.`
+                        ? `Per-feed target: ${routineInsights.targetFeedMl} mL (${routineInsights.perFeedTarget?.feeds ?? routineInsights.feedsPerDay} a day). Log a feed to estimate the next feed time.`
                         : null,
                     lastDiaperSummary
                       ? `Last diaper: ${formatRecentDate(lastDiaperSummary.lastDiaperDate)} ${lastDiaperSummary.lastDiaperTime} · ${[

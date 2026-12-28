@@ -4,7 +4,7 @@ import {
   type MilkFormulaConfig,
 } from '../../appConfig';
 import { formatRecentDate } from '../formatDate';
-import { clampPerFeedRange, sanitizeFeedSizeLimits } from '../feedSizeLimits';
+import { clampPerFeedRange, perFeedTargetFor, sanitizeFeedSizeLimits } from '../feedSizeLimits';
 import { UnitConverter } from '../../data/growthStandards';
 import type {
   BabyMeasurement,
@@ -227,8 +227,12 @@ export function interpretRoutineTable(
   );
   const perFeedMinMl = perFeedRange.minMl;
   const perFeedMaxMl = perFeedRange.maxMl;
-  const targetFeedMl =
-    estimatedTargetMl !== null ? Math.round(estimatedTargetMl / feedsPerDay) : null;
+  const perFeedTarget = perFeedTargetFor(
+    { targetMl: estimatedTargetMl, minMl: targetMinMl, maxMl: targetMaxMl },
+    feedsPerDay,
+    feedSizeLimits
+  );
+  const targetFeedMl = perFeedTarget?.ml ?? null;
   // What the baby actually drinks: median of recent bottle-only feeds (today left out),
   // kept inside the per-feed range so a few big or small feeds can't push it out of bounds.
   const ownCfg = APP_CONFIG.feeding.ownFeedAmount;
@@ -361,6 +365,7 @@ export function interpretRoutineTable(
     recommendedFeedMl,
     recommendedFeedSource,
     targetFeedMl,
+    perFeedTarget,
     dailyTargetSource: dailyRange?.source === 'toddler' ? 'toddler' : 'weight',
     dailyTargetCapped: dailyRange?.capped ?? false,
     ownMedianFeedMl: ownMedianMl,

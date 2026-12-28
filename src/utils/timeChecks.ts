@@ -5,8 +5,8 @@ import { sleepSpan } from './sleepSummary';
 
 /**
  * Times in a log form that cannot both be right (Dec 27 2026, from real records: a feed saved at
- * 18:26 as 18:25 for 44 min, and a nap saved right through a bath). Hints only: nothing is blocked
- * and nothing changes without a tap.
+ * 18:26 as 18:25 for 44 min, and a nap saved right through a bath). Hints only: nothing
+ * changes without a tap. Only a start that is still to come is not saved.
  */
 const MINUTE = 60_000;
 const cfg = APP_CONFIG.timeChecks;
@@ -16,6 +16,22 @@ const localMs = (date: string, time: string): number | null => {
   const ms = new Date(`${date}T${time.slice(0, 5)}`).getTime();
   return Number.isFinite(ms) ? ms : null;
 };
+
+/**
+ * A start that is still to come: the last time the clock showed it instead (Dec 29 2026, from a real
+ * record: a feed at 23:46 logged after midnight was saved on the new day, 22 hours ahead).
+ */
+export function startAhead(date: string, time: string, nowMs: number): { pastMs: number } | null {
+  const start = localMs(date, time);
+  if (start === null || start <= nowMs + cfg.feedAheadMin * MINUTE) return null;
+  const past = new Date(nowMs);
+  const at = new Date(start);
+  past.setHours(at.getHours(), at.getMinutes(), 0, 0);
+  if (past.getTime() > nowMs) past.setDate(past.getDate() - 1);
+  return { pastMs: past.getTime() };
+}
+
+export const START_AHEAD_ERROR = 'This time is still to come. Check the date and time.';
 
 /** A feed that would end in the future: when it would end, and the start if it is over now. */
 export function feedEndsAhead(

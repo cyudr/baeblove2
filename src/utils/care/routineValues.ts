@@ -1,3 +1,4 @@
+import type { PerFeedTarget } from '../feedSizeLimits';
 import {
   APP_CONFIG,
   type MilkFormulaConfig,
@@ -124,8 +125,10 @@ export interface RoutineInterpretation {
   /** Suggested mL per feed: the baby's own recent median kept inside the per-feed range, else the target share. */
   recommendedFeedMl: number | null;
   recommendedFeedSource: 'own' | 'target' | null;
-  /** Daily target divided by feeds a day. */
+  /** Daily target divided by feeds a day, at most the maximum feed size (perFeedTargetFor). */
   targetFeedMl: number | null;
+  /** The same with the feeds it is shared over and its range. */
+  perFeedTarget: PerFeedTarget | null;
   /** 'toddler': flat daily range by age instead of weight × mL per kg. */
   dailyTargetSource: 'weight' | 'toddler';
   /** True when the daily min, target or max was held at the daily cap (feeding.maxDailyMilkMl). */

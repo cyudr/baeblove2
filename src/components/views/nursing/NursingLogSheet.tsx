@@ -1,3 +1,4 @@
+import { StartAheadHint } from '../../common/TimeHints';
 import React from 'react';
 import {
   ChevronDown,
@@ -197,6 +198,14 @@ export const NursingLogSheet: React.FC<NursingLogSheetProps> = ({
             </div>
             <TimeShortcuts
               onPick={(d, t) => {
+                setFormDate(d);
+                setFormTime(t);
+              }}
+            />
+            <StartAheadHint
+              date={formDate}
+              time={formTime}
+              onStart={(d, t) => {
                 setFormDate(d);
                 setFormTime(t);
               }}
