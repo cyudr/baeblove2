@@ -74,6 +74,10 @@ export interface ClusteredFeedSession {
   hasBreastfeed: boolean;
   /** Minutes of the breastfeeds in the session. */
   breastfeedMin: number;
+  /** Each breastfeed in the session with its own start, in time order. */
+  breastfeeds: { time: string; durationMin: number }[];
+  /** Start of the first record with millilitres; '' when the session has none. */
+  milkTime: string;
   /** True when the session holds a feed with minutes but no millilitres (amount not known):
    *  a breastfeed, or a feed logged with only how long it took. Amount maths leaves these out. */
   hasUnmeasuredFeed: boolean;
@@ -144,6 +148,8 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
         recordIds: [r.id],
         hasBreastfeed: isLatch,
         breastfeedMin: isLatch ? durationMin : 0,
+        breastfeeds: isLatch ? [{ time: fallbackTime, durationMin }] : [],
+        milkTime: totalMl > 0 ? fallbackTime : '',
         hasUnmeasuredFeed: totalMl <= 0 && durationMin > 0,
         ...((r.name ?? '').trim() ? { loggedBy: [(r.name ?? '').trim()] } : {}),
         sortKey: `9999999999999999|${dateKey}|${fallbackTime || '99:99'}|${r.created_at || ''}|${String(r.id).padStart(10, '0')}`,
@@ -178,6 +184,8 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
         recordIds: [ev.id],
         hasBreastfeed: ev.isLatch,
         breastfeedMin: ev.isLatch ? ev.durationMin : 0,
+        breastfeeds: ev.isLatch ? [{ time, durationMin: ev.durationMin }] : [],
+        milkTime: ev.ebmMl + ev.formulaMl > 0 ? time : '',
         hasUnmeasuredFeed: ev.ebmMl + ev.formulaMl <= 0 && ev.durationMin > 0,
         ...(ev.name ? { loggedBy: [ev.name] } : {}),
         sortKey: `${String(ev.ts).padStart(16, '0')}|${String(ev.id).padStart(10, '0')}`,
@@ -193,7 +201,9 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
       if (ev.isLatch) {
         current.hasBreastfeed = true;
         current.breastfeedMin += ev.durationMin;
+        current.breastfeeds.push({ time: formatLocalHHMMFromDate(new Date(ev.ts)), durationMin: ev.durationMin });
       }
+      if (!current.milkTime && ev.ebmMl + ev.formulaMl > 0) current.milkTime = formatLocalHHMMFromDate(new Date(ev.ts));
       if (ev.ebmMl + ev.formulaMl <= 0 && ev.durationMin > 0) current.hasUnmeasuredFeed = true;
       if (ev.name) current.loggedBy = [...(current.loggedBy ?? []), ev.name];
       current.lastRawMs = ev.ts;
@@ -272,9 +282,12 @@ export function buildDailyRoutineBucketMap(records: RoutineRecord[]): Map<string
         durationMin: session.durationMin,
       });
     }
-    if (session.hasBreastfeed && session.totalMl <= 0 && session.durationMin > 0) {
+    // Counted also when a bottle was given in the same feed, so it is never read as milk only.
+    if (session.hasBreastfeed) {
       bucket.breastfeedCount += 1;
-      bucket.breastfeedMin += session.durationMin;
+      bucket.breastfeedMin += session.breastfeedMin;
+    }
+    if (session.hasBreastfeed && session.totalMl <= 0 && session.durationMin > 0) {
       bucket.breastfeedEntries.push({
         sortKey: session.sortKey,
         time: session.time,
@@ -291,7 +304,12 @@ export function buildDailyRoutineBucketMap(records: RoutineRecord[]): Map<string
         formulaMl: session.formulaMl,
         totalMl: session.totalMl,
         durationMin: session.durationMin,
-        ...(session.hasBreastfeed ? { hasBreastfeed: true, breastfeedMin: session.breastfeedMin } : {}),
+        ...(session.hasBreastfeed ? {
+              hasBreastfeed: true,
+              breastfeedMin: session.breastfeedMin,
+              breastfeeds: session.breastfeeds,
+              milkTime: session.milkTime,
+            } : {}),
         ...(session.loggedBy ? { loggedBy: session.loggedBy } : {}),
         recordIds: session.recordIds,
       });

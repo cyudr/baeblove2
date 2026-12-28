@@ -137,10 +137,20 @@ const FeedStrip: React.FC<{
   nextTime?: string | null;
 }> = ({ bucket, nowMin, nextMin, nextTime }) => {
   const [ref, W] = useElementWidth<HTMLDivElement>(320);
+  // A breastfeed with a bottle in the same feed gets a mark of its own: its minutes are not the bottle's.
   const feeds = bucket.feedEntries
-    .map((f) => ({ ...f, min: parseClockMinutes(f.time) }))
+    .map((f) => {
+      const time = f.milkTime || f.time;
+      const durationMin = Math.max(0, (f.durationMin ?? 0) - (f.breastfeedMin ?? 0));
+      return { ...f, time, durationMin, min: parseClockMinutes(time) };
+    })
     .filter((f): f is typeof f & { min: number } => f.min !== null);
-  const breastfeeds = bucket.breastfeedEntries
+  const breastfeeds = [
+    ...bucket.breastfeedEntries,
+    ...bucket.feedEntries.flatMap((f) =>
+      (f.breastfeeds ?? []).map((b, i) => ({ ...b, sortKey: `${f.sortKey}-latch-${i}` }))
+    ),
+  ]
     .map((b) => ({ ...b, min: parseClockMinutes(b.time) }))
     .filter((b): b is typeof b & { min: number } => b.min !== null);
   // Feeds logged with only their duration: amount not known, drawn as an outline.
@@ -382,6 +392,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
     const latch = [...bucket.breastfeedEntries].filter((f) => f.time).sort((x, y) => byDayTime(x.time, y.time)).pop();
     if (latch && (!bottle || byDayTime(latch.time, bottle.time) > 0)) return `Breastfeed, ${latch.durationMin} min`;
     if (!bottle) return '';
+    if (bottle.hasBreastfeed) return `Breastfeed, ${bottle.breastfeedMin ?? 0} min + ${bottle.totalMl} mL`;
     const kind = bottle.ebmMl > 0 && bottle.formulaMl > 0 ? 'Bottle' : bottle.formulaMl > 0 ? 'Formula' : 'EBM';
     return `${kind}, ${bottle.totalMl} mL`;
   })();
@@ -582,13 +593,13 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                   <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-stone-500 dark:text-stone-400">
                     <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500" />Mostly EBM</span>
                     <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-500" />Mostly formula</span>
-                    {bucket.breastfeedEntries.length > 0 && (
+                    {bucket.breastfeedCount > 0 && (
                       <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full border-2 border-rose-500" />Breastfeed</span>
                     )}
                     {(bucket.unmeasuredFeedEntries?.length ?? 0) > 0 && (
                       <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full border-2 border-emerald-500" />Amount not logged</span>
                     )}
-                    {bucket.feedEntries.some((f) => (f.durationMin ?? 0) > 0) && (
+                    {bucket.feedEntries.some((f) => (f.durationMin ?? 0) > (f.breastfeedMin ?? 0)) && (
                       <span className="flex items-center gap-1.5"><span className="w-4 h-1.5 rounded-full bg-emerald-500" />Longer = feed took longer</span>
                     )}
                     {nextMin !== null && (
