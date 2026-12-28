@@ -27,8 +27,8 @@ import {
 } from '../../../utils/milkPlan';
 import { clampPerFeedRange } from '../../../utils/feedSizeLimits';
 import { loggedByText } from '../../../utils/caregiver';
-import { breastfeedSlots, milkBarScale } from '../../../utils/milkBarLayout';
-import { BreastfeedBarMarks, BreastfeedLegend, BreastfeedTapTargets, latchText } from './BreastfeedMarks';
+import { MILK_BAR_LABEL_ROW, breastfeedSlots, milkBarScale } from '../../../utils/milkBarLayout';
+import { BreastfeedBarMarks, BreastfeedLegend, BreastfeedMinutes, BreastfeedTapTargets, latchText } from './BreastfeedMarks';
 import { DATA_KINDS } from '../../../lib/dataKinds';
 import { ageDaysOnDate, computeDailyMilkRange } from '../../../utils/milkTargets';
 import { roundMl } from '../../../utils/mlAmount';
@@ -367,6 +367,8 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
       row: 'top' | 'bottom';
       isDue: boolean;
       edited?: boolean;
+      /** Minutes at the breast in this feed, printed next to its time. */
+      breastMin?: number;
     }
 
     const raw: Array<Omit<BarTimeMarker, 'row'>> = [];
@@ -375,8 +377,9 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
       kind: 'breast',
       timeLabel: latchSlots[idx].time.slice(0, 5),
       tooltip: latchText(latchSlots[idx]),
-      anchorPct: Math.max(1, Math.min(99, barScale.slotLeftPct(idx) + barScale.slotPct / 2)),
+      anchorPct: Math.max(1, Math.min(99, barScale.slotLeftPct(idx) + barScale.slotPct(idx) / 2)),
       isDue: false,
+      breastMin: latchSlots[idx].durationMin,
     });
     // A breastfeed with a bottle in the same feed shares that feed's time label.
     const ownLabel = latchSlots.map((s, idx) => ({ s, idx })).filter(({ s }) => s.withMl <= 0 && s.time);
@@ -405,6 +408,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
         })(),
         anchorPct,
         isDue: false,
+        breastMin: entry.breastfeedMin,
       });
     });
 
@@ -897,7 +901,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
         <div className="space-y-0.5">
           {/* Always kept in the strip so every day's bar sits at the same height and they join */}
           {(topBarMarkers.length > 0 || part === 'bar') && (
-            <div className="relative w-full h-[1.125rem] select-none" aria-hidden="true">
+            <div className={`relative w-full ${MILK_BAR_LABEL_ROW} select-none`} aria-hidden="true">
               {topBarMarkers.map((m) => (
                 <React.Fragment key={m.id}>
                   <span
@@ -914,6 +918,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
                     }`}
                   >
                     {m.timeLabel}
+                    <BreastfeedMinutes minutes={m.breastMin} side="above" />
                   </span>
                   <span
                     style={{ left: `${m.anchorPct}%` }}
@@ -1024,7 +1029,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
           </div>
 
           {(bottomBarMarkers.length > 0 || part === 'bar') && (
-            <div className="relative w-full h-[1.125rem] select-none" aria-hidden="true">
+            <div className={`relative w-full ${MILK_BAR_LABEL_ROW} select-none`} aria-hidden="true">
               {bottomBarMarkers.map((m) => (
                 <React.Fragment key={m.id}>
                   <span
@@ -1053,6 +1058,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
                     }`}
                   >
                     {m.timeLabel}
+                    <BreastfeedMinutes minutes={m.breastMin} side="below" />
                   </span>
                 </React.Fragment>
               ))}

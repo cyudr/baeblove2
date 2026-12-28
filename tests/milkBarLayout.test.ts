@@ -29,14 +29,21 @@ describe('breastfeeds on the milk intake bar', () => {
   });
 
   it('keeps room for the slots without overlapping the milk', () => {
-    const scale = milkBarScale([{ atMl: 0 }, { atMl: 100 }, { atMl: 100 }], 200);
-    const w = scale.slotPct;
+    const slots = [{ atMl: 0, durationMin: 10 }, { atMl: 100, durationMin: 20 }, { atMl: 100, durationMin: 30 }];
+    const scale = milkBarScale(slots, 200);
     expect(scale.slotLeftPct(0)).toBe(0);
-    expect(scale.startPct(0)).toBeCloseTo(w);
+    expect(scale.startPct(0)).toBeCloseTo(scale.slotPct(0));
     expect(scale.slotLeftPct(1)).toBeCloseTo(scale.endPct(100));
-    expect(scale.slotLeftPct(2)).toBeCloseTo(scale.endPct(100) + w);
-    expect(scale.startPct(100)).toBeCloseTo(scale.endPct(100) + 2 * w);
+    expect(scale.slotLeftPct(2)).toBeCloseTo(scale.endPct(100) + scale.slotPct(1));
+    expect(scale.startPct(100)).toBeCloseTo(scale.endPct(100) + scale.slotPct(1) + scale.slotPct(2));
     expect(scale.endPct(200)).toBeCloseTo(100);
+  });
+
+  it('draws a breastfeed twice as long twice as wide, also on a crowded day', () => {
+    const quiet = milkBarScale([10, 20].map((durationMin) => ({ atMl: 0, durationMin })), 500);
+    expect(quiet.slotPct(1)).toBeCloseTo(2 * quiet.slotPct(0));
+    const busy = milkBarScale(Array.from({ length: 14 }, (_, i) => ({ atMl: 0, durationMin: i % 2 ? 20 : 10 })), 500);
+    expect(busy.slotPct(1)).toBeCloseTo(2 * busy.slotPct(0));
   });
 
   it('is the plain millilitre scale on a day without breastfeeds', () => {
@@ -45,7 +52,7 @@ describe('breastfeeds on the milk intake bar', () => {
   });
 
   it('leaves most of the bar to milk on a day with many breastfeeds', () => {
-    const scale = milkBarScale(Array.from({ length: 12 }, () => ({ atMl: 0 })), 500);
+    const scale = milkBarScale(Array.from({ length: 12 }, () => ({ atMl: 0, durationMin: 25 })), 500);
     expect(scale.startPct(0)).toBeCloseTo(60);
   });
 });

@@ -1,6 +1,12 @@
 import { APP_CONFIG } from '../appConfig';
 import type { DailyFeedEntry, DailyRoutineBucket } from './careInterpreter';
 
+/**
+ * Height of the rows above and below the bar: a time, and a breastfeed's minutes beyond it. The same
+ * on every day of the strip, so the bars join.
+ */
+export const MILK_BAR_LABEL_ROW = 'h-[1.75rem]';
+
 /** A breastfeed on the Milk intake bar: no millilitres, so it gets a slot of its own between the feeds. */
 export interface BreastfeedSlot {
   key: string;
@@ -50,8 +56,8 @@ export function breastfeedSlots(bucket: Pick<DailyRoutineBucket, 'feedEntries' |
 }
 
 export interface MilkBarScale {
-  /** Width of one breastfeed slot, % of the bar. */
-  slotPct: number;
+  /** Width of slot `index`, % of the bar: as wide as the breastfeed was long. */
+  slotPct: (index: number) => number;
   /** Where milk that starts at `ml` begins, % (after the slots cut in there). */
   startPct: (ml: number) => number;
   /** Where milk that ends at `ml` stops, % (before the slots cut in there). */
@@ -61,18 +67,29 @@ export interface MilkBarScale {
 }
 
 /** Millilitres to a place on the bar, with room kept for the breastfeed slots. No slots: plain ml / scale. */
-export function milkBarScale(slots: Pick<BreastfeedSlot, 'atMl'>[], scaleMaxMl: number): MilkBarScale {
+export function milkBarScale(
+  slots: Pick<BreastfeedSlot, 'atMl' | 'durationMin'>[],
+  scaleMaxMl: number
+): MilkBarScale {
   const cfg = APP_CONFIG.charts.milkIntakeBar;
-  const slotPct = slots.length > 0 ? Math.min(cfg.breastfeedSlotPct, cfg.breastfeedSlotsMaxPct / slots.length) : 0;
-  const milkPct = 100 - slotPct * slots.length;
+  const wanted = slots.map((s) =>
+    Math.max(cfg.breastfeedMinWidthPct, Math.min(cfg.breastfeedMaxWidthPct, s.durationMin * cfg.breastfeedPctPerMin))
+  );
+  const wantedTotal = wanted.reduce((sum, w) => sum + w, 0);
+  // A day with many breastfeeds shrinks them all alike, so a longer one stays wider.
+  const shrink = wantedTotal > cfg.breastfeedSlotsMaxPct ? cfg.breastfeedSlotsMaxPct / wantedTotal : 1;
+  const widths = wanted.map((w) => w * shrink);
+  const milkPct = 100 - wantedTotal * shrink;
   // Sums of decimals: a hundredth of a millilitre apart is the same place.
   const eps = 0.01;
   const at = (ml: number) => (Math.max(0, ml) / Math.max(1, scaleMaxMl)) * milkPct;
+  const slotsWhere = (test: (atMl: number, index: number) => boolean) =>
+    widths.reduce((sum, w, i) => (test(slots[i].atMl, i) ? sum + w : sum), 0);
   const clamp = (pct: number) => Math.max(0, Math.min(100, pct));
   return {
-    slotPct,
-    startPct: (ml) => clamp(at(ml) + slotPct * slots.filter((s) => s.atMl <= ml + eps).length),
-    endPct: (ml) => clamp(at(ml) + slotPct * slots.filter((s) => s.atMl < ml - eps).length),
-    slotLeftPct: (index) => clamp(at(slots[index].atMl) + slotPct * index),
+    slotPct: (index) => widths[index],
+    startPct: (ml) => clamp(at(ml) + slotsWhere((atMl) => atMl <= ml + eps)),
+    endPct: (ml) => clamp(at(ml) + slotsWhere((atMl) => atMl < ml - eps)),
+    slotLeftPct: (index) => clamp(at(slots[index].atMl) + slotsWhere((_atMl, i) => i < index)),
   };
 }

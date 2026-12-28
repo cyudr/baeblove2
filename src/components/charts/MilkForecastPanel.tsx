@@ -1,4 +1,5 @@
 import React from 'react';
+import { MILK_BAR_LABEL_ROW } from '../../utils/milkBarLayout';
 import { APP_CONFIG } from '../../appConfig';
 import { formatDateWords } from '../../utils/formatDate';
 import type { ForecastFeed, MilkForecast } from '../../utils/milkForecast';
@@ -259,7 +260,7 @@ const ForecastStripBar: React.FC<{
             />
           ))}
       <div className="space-y-0.5">
-        <div className="relative w-full h-[1.125rem] select-none" aria-hidden="true">
+        <div className={`relative w-full ${MILK_BAR_LABEL_ROW} select-none`} aria-hidden="true">
           {top.map((s) => (
             <React.Fragment key={`t-${s.i}`}>
               <span style={{ left: `${s.mid}%` }} className={`${TIME_TEXT} bottom-1.5 ${s.edited ? EDITED_TEXT : ''}`}>{s.time}</span>
@@ -296,7 +297,7 @@ const ForecastStripBar: React.FC<{
             ) : null
           )}
         </div>
-        <div className="relative w-full h-[1.125rem] select-none" aria-hidden="true">
+        <div className={`relative w-full ${MILK_BAR_LABEL_ROW} select-none`} aria-hidden="true">
           {bottom.map((s) => (
             <React.Fragment key={`b-${s.i}`}>
               <span style={{ left: `${s.mid}%` }} className={`${TIME_TICK} top-0`} />
