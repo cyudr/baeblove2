@@ -28,7 +28,7 @@ import {
 } from '../../../utils/milkPlan';
 import { clampPerFeedRange } from '../../../utils/feedSizeLimits';
 import { loggedByText } from '../../../utils/caregiver';
-import { MILK_BAR_LABEL_ROW, breastfeedSlots, milkBarItems, milkBarScale, milkSlices } from '../../../utils/milkBarLayout';
+import { MILK_BAR_LABEL_ROW, breastfeedSlots, milkBarItems, milkBarScale, milkFills, milkSlices } from '../../../utils/milkBarLayout';
 import { BreastfeedBarMarks, BreastfeedMinutes, BreastfeedTapTargets, latchText } from './BreastfeedMarks';
 import { MilkBarLegend } from './MilkBarLegend';
 import { DATA_KINDS } from '../../../lib/dataKinds';
@@ -261,8 +261,6 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
   const totalMl = milkBucket.totalMl;
   const ebmMl = milkBucket.ebmMl;
   const formulaMl = milkBucket.formulaMl;
-  const milkEbmSharePct = totalMl > 0 ? Math.round((ebmMl / totalMl) * 100) : 0;
-  const milkFormulaSharePct = totalMl > 0 ? 100 - milkEbmSharePct : 0;
   const targetMl = milkTargets.estimatedTargetMl;
   const milkTargetProgressPct =
     targetMl !== null && targetMl > 0
@@ -348,8 +346,6 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
   const loggedSlices = useMemo(() => milkSlices(barItems), [barItems]);
   const latchMin = latchSlots.reduce((sum, s) => sum + s.durationMin, 0);
   const barScale = useMemo(() => milkBarScale(latchSlots, progressScaleMax), [latchSlots, progressScaleMax]);
-  const ebmBarPct = ebmMl > 0 ? barScale.endPct(ebmMl) : 0;
-  const formulaBarPct = formulaMl > 0 ? Math.max(0, barScale.endPct(totalMl) - ebmBarPct) : 0;
   const targetMarkerPct =
     targetMl !== null && targetMl > 0 && progressScaleMax > targetMl
       ? Math.round(barScale.endPct(targetMl))
@@ -519,7 +515,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
     return segs;
   }, [loggedSlices, barScale, projectedBarPlan.segments]);
 
-  const loggedFillTotalPct = Math.min(100, ebmBarPct + formulaBarPct);
+  const loggedFillTotalPct = totalMl > 0 ? barScale.endPct(totalMl) : 0;
   const projectedBarWidthPct =
     projectedBarPlan.projectedFeedCount > 0 && targetMl !== null && targetMl > 0
       ? Math.max(0, barScale.endPct(projectedBarPlan.projectedEndMl) - loggedFillTotalPct)
@@ -925,37 +921,30 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
           )}
 
           <div
-            className={`relative w-full h-5 bg-stone-100 dark:bg-stone-800 overflow-hidden flex ${roundLeft ? 'rounded-l-full' : ''}`}
+            className={`relative w-full h-5 bg-stone-100 dark:bg-stone-800 overflow-hidden ${roundLeft ? 'rounded-l-full' : ''}`}
             role="progressbar"
             aria-label={`Milk intake on ${activeMilkDate} against recommended daily target`}
             aria-valuenow={totalMl}
             aria-valuemin={0}
             aria-valuemax={targetMl ?? Math.max(1, totalMl)}
           >
-            {totalMl > 0 && (
-              <>
-                {ebmBarPct > 0 && (
-                  <div
-                    className="h-full bg-emerald-500 dark:bg-emerald-400 transition-all"
-                    style={{ width: `${ebmBarPct}%` }}
-                    title={`EBM: ${ebmMl} mL (${milkEbmSharePct}%)`}
-                  />
-                )}
-                {formulaBarPct > 0 && (
-                  <div
-                    className="h-full bg-amber-400 dark:bg-amber-500 transition-all"
-                    style={{ width: `${formulaBarPct}%` }}
-                    title={`Formula: ${formulaMl} mL (${milkFormulaSharePct}%)`}
-                  />
-                )}
-              </>
-            )}
+            {/* Each bottle in the colour of its own milk */}
+            {milkFills(loggedSlices, barScale).map((fill) => (
+              <div
+                key={fill.key}
+                className={`absolute inset-y-0 transition-all ${
+                  fill.milk === 'ebm' ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-amber-400 dark:bg-amber-500'
+                }`}
+                style={{ left: `${fill.leftPct}%`, width: `${fill.widthPct}%` }}
+                title={`${fill.milk === 'ebm' ? 'EBM' : 'Formula'} at ${fill.time}: ${fill.ml} mL`}
+              />
+            ))}
 
             {/* Subtle projected remaining feeds region */}
             {projectedBarWidthPct > 0 && (
               <div
-                className="h-full bg-emerald-500/10 dark:bg-emerald-400/12 transition-all"
-                style={{ width: `${projectedBarWidthPct}%` }}
+                className="absolute inset-y-0 bg-emerald-500/10 dark:bg-emerald-400/12 transition-all"
+                style={{ left: `${loggedFillTotalPct}%`, width: `${projectedBarWidthPct}%` }}
                 title={`Projected: ~${projectedBarPlan.projectedFeedCount} remaining feed${
                   projectedBarPlan.projectedFeedCount === 1 ? '' : 's'
                 } (${gapMl} mL to target)`}

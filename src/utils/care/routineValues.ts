@@ -17,6 +17,8 @@ export interface FeedPart {
   time: string;
   /** Millilitres of the record (0 for a breastfeed). */
   ml: number;
+  /** How much of it is EBM; the rest is formula. */
+  ebmMl: number;
   /** Minutes at the breast (0 for a bottle). */
   breastMin: number;
   isLatch: boolean;

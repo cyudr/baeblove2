@@ -1,5 +1,6 @@
 import { APP_CONFIG } from '../appConfig';
 import type { DailyRoutineBucket } from './careInterpreter';
+import { roundMl } from './mlAmount';
 
 /**
  * Height of the rows above and below the bar: a time, and a breastfeed's minutes beyond it. The same
@@ -24,6 +25,8 @@ export interface MilkSlice {
   key: string;
   startMl: number;
   endMl: number;
+  /** How much of it is EBM; the rest is formula. */
+  ebmMl: number;
   time: string;
   loggedBy: string[];
   recordIds: number[];
@@ -56,7 +59,7 @@ export function milkBarItems(bucket: Pick<DailyRoutineBucket, 'feedEntries' | 'b
     if (!feed || feed.totalMl <= 0) continue;
     if (!feed.parts) {
       const { time, loggedBy = [], recordIds = [] } = feed;
-      addMilk({ key: sortKey, time, loggedBy, recordIds }, feed.totalMl);
+      addMilk({ key: sortKey, time, loggedBy, recordIds, ebmMl: feed.ebmMl }, feed.totalMl);
       continue;
     }
     const firstOfFeed = items.length;
@@ -80,11 +83,15 @@ export function milkBarItems(bucket: Pick<DailyRoutineBucket, 'feedEntries' | 'b
       if (part.ml <= 0) continue;
       if (!part.isLatch && last?.kind === 'milk') {
         last.slice.endMl += part.ml;
+        last.slice.ebmMl += part.ebmMl;
         ml += part.ml;
         last.slice.recordIds.push(part.id);
         last.slice.loggedBy.push(...loggedBy);
       } else {
-        addMilk({ key: `${key}-milk`, time: part.time, loggedBy: [...loggedBy], recordIds: [part.id] }, part.ml);
+        addMilk(
+          { key: `${key}-milk`, time: part.time, loggedBy: [...loggedBy], recordIds: [part.id], ebmMl: part.ebmMl },
+          part.ml
+        );
       }
     }
   }
@@ -99,6 +106,32 @@ export function breastfeedSlots(items: MilkBarItem[]): BreastfeedSlot[] {
 /** The bottles among the items, in time order. */
 export function milkSlices(items: MilkBarItem[]): MilkSlice[] {
   return items.flatMap((item) => (item.kind === 'milk' ? [item.slice] : []));
+}
+
+/** One colour on the bar. */
+export interface MilkFill {
+  key: string;
+  milk: 'ebm' | 'formula';
+  ml: number;
+  time: string;
+  leftPct: number;
+  widthPct: number;
+}
+
+/** The colours of the bottles, each at its own place; a bottle with both shows its EBM first. */
+export function milkFills(slices: MilkSlice[], scale: Pick<MilkBarScale, 'startPct' | 'endPct'>): MilkFill[] {
+  return slices.flatMap(({ key, startMl, endMl, ebmMl, time }) => {
+    const leftPct = scale.startPct(startMl);
+    const widthPct = scale.endPct(endMl) - leftPct;
+    const ebmPct = widthPct * Math.min(1, ebmMl / (endMl - startMl));
+    const formulaMl = roundMl(endMl - startMl - ebmMl);
+    const fills: MilkFill[] = [];
+    if (ebmMl > 0) fills.push({ key: `${key}-ebm`, milk: 'ebm', ml: roundMl(ebmMl), time, leftPct, widthPct: ebmPct });
+    if (formulaMl > 0) {
+      fills.push({ key: `${key}-formula`, milk: 'formula', ml: formulaMl, time, leftPct: leftPct + ebmPct, widthPct: widthPct - ebmPct });
+    }
+    return fills;
+  });
 }
 
 export interface MilkBarScale {

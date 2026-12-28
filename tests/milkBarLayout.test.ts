@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDailyRoutineBucketMap } from '../src/utils/careInterpreter';
 import { layoutRowLabelPositions } from '../src/components/charts/routine/routineChartShared';
-import { breastfeedSlots, milkBarItems, milkBarScale } from '../src/utils/milkBarLayout';
+import { breastfeedSlots, milkBarItems, milkBarScale, milkFills, milkSlices } from '../src/utils/milkBarLayout';
 import type { RoutineRecord } from '../src/types';
 
 const DAY = '2026-12-20';
@@ -40,6 +40,24 @@ describe('breastfeeds on the milk intake bar', () => {
       ['11:33', '30 min'],
       ['17:25', '18 min'],
       ['17:52', 153, 318],
+    ]);
+  });
+
+  it('colours each bottle by its own milk, in time order', () => {
+    const slices = milkSlices(
+      itemsOf([
+        feed(1, '08:00', { formula_mL: 100 }),
+        feed(2, '11:10', { emb_mL: 50 }),
+        feed(3, '11:33', { feeding_method: 'latch', feed_duration_min: 30 }),
+        feed(4, '15:00', { emb_mL: 20, formula_mL: 30 }),
+      ])
+    );
+    const fills = milkFills(slices, milkBarScale([], 200));
+    expect(fills.map((f) => [f.milk, f.time, f.ml, Math.round(f.leftPct), Math.round(f.widthPct)])).toEqual([
+      ['formula', '08:00', 100, 0, 50],
+      ['ebm', '11:10', 50, 50, 25],
+      ['ebm', '15:00', 20, 75, 10],
+      ['formula', '15:00', 30, 85, 15],
     ]);
   });
 

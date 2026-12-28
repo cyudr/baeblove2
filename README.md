@@ -413,7 +413,8 @@ Daily care.
   **Finish**, which stops the clock and opens the feed to check the amount and save.
 - **Milk intake:** today's total against the target range (weight × mL per kg per day), a
   sideways-scrolling timeline of past days and tomorrow's plan. The plan can hold more feeds than
-  your feeds per day when hours or milk are left. A breastfeed logged in Routine shows as a **violet slice** with a
+  your feeds per day when hours or milk are left. Each bottle shows in the colour of its own milk, green for EBM and
+  amber for formula (a bottle with both shows both). A breastfeed logged in Routine shows as a **violet slice** with a
   baby icon, and its time and minutes next to it, in between the bottles: it counts as a feed and moves the next feed time, but has no
   millilitres, so a longer breastfeed gets a wider slice. Under the bar are the EBM and
   formula in mL, then the gap to the target and the day's breastfeed total, such as Breastfeed 1 h 10 min. Tap a feed to edit it; tap a
