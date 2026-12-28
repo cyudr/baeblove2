@@ -1,4 +1,5 @@
 import React from 'react';
+import { APP_CONFIG } from '../../../appConfig';
 import {
   TrendingUp,
   ShieldCheck,
@@ -15,6 +16,7 @@ export interface CardDetailBabySectionsProps {
         smoothingBadgeLabel?: string;
         weightPct?: number;
         weightVelocityLabel?: string;
+        weightVelocityDays?: number;
         weightZScore?: string;
         lengthCm?: number;
         lengthPct?: number;
@@ -112,13 +114,13 @@ export const CardDetailBabySections: React.FC<CardDetailBabySectionsProps> = ({ 
                 <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/70 dark:border-stone-700/60">
                   <div className="flex items-center gap-1.5 text-stone-500 dark:text-stone-400 text-[0.625rem] font-semibold uppercase">
                     <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
-                    Gain Velocity
+                    Weight Gain
                   </div>
                   <div className="font-bold text-stone-900 dark:text-white mt-1 text-sm">
-                    {data.weightVelocityLabel || 'Track ≥2 dates'}
+                    {data.weightVelocityLabel || 'Not enough weights'}
                   </div>
                   <p className="text-[0.625rem] text-stone-500 dark:text-stone-400 mt-0.5">
-                    {data.weightVelocityLabel ? 'Measured between latest weights' : 'Log multiple weights to compute'}
+                    {data.weightVelocityLabel ? `Over ${data.weightVelocityDays} days` : `Needs weights ${APP_CONFIG.clinical.weightProjection.minGainSpanDays} or more days apart`}
                   </p>
                 </div>
 

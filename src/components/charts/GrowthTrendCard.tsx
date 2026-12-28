@@ -2,14 +2,15 @@ import React, { useMemo } from 'react';
 import { TrendingUp, TrendingDown, MoveRight } from 'lucide-react';
 import { BabyMeasurement, ChildProfile } from '../../types';
 import { calculatePercentile, getInterpolatedWHOPoint, getActiveGrowthStandard } from '../../data/growthStandards';
+import { type WeightGain, weightGainText } from '../../utils/growthSmoothing';
+import { formatRecentDate } from '../../utils/formatDate';
 import { DAYS_PER_MONTH } from '../../utils/ageCalculator';
 
 interface GrowthTrendCardProps {
   profile: ChildProfile;
   /** Pediatric visits merged with daily `growth` rows (real logged data only). */
   measurements: BabyMeasurement[];
-  weightVelocityGramsPerDay: number | null;
-  weightVelocityLookbackDays: number;
+  weightGain: WeightGain | null;
 }
 
 /** How far back the percentile trend looks. */
@@ -44,8 +45,7 @@ const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 export const GrowthTrendCard: React.FC<GrowthTrendCardProps> = ({
   profile,
   measurements,
-  weightVelocityGramsPerDay,
-  weightVelocityLookbackDays,
+  weightGain,
 }) => {
   const trend = useMemo(() => {
     const weights = measurements
@@ -67,8 +67,9 @@ export const GrowthTrendCard: React.FC<GrowthTrendCardProps> = ({
     const shift = endPct - startPct;
     const weeks = Math.max(1, Math.round(spanDays / 7));
 
-    // WHO median gain (g/day) around the current age, from the LMS median curve
-    const ageMonths = lastDay / DAYS_PER_MONTH;
+    // Median gain (g/day) of the chart at the age the gain was measured (the middle of its days). Taken
+    // over a month, because the chart has one median a month and its slope jumps at each.
+    const ageMonths = Math.max(0, lastDay - (weightGain?.days ?? 0) / 2) / DAYS_PER_MONTH;
     const halfSpanMonths = 15 / DAYS_PER_MONTH;
     const mBefore = getInterpolatedWHOPoint(Math.max(0, ageMonths - halfSpanMonths), 'weight', profile.gender).M;
     const mAfter = getInterpolatedWHOPoint(ageMonths + halfSpanMonths, 'weight', profile.gender).M;
@@ -82,7 +83,7 @@ export const GrowthTrendCard: React.FC<GrowthTrendCardProps> = ({
       weeks,
       medianGain,
     } as const;
-  }, [measurements, profile.gender]);
+  }, [measurements, profile.gender, weightGain]);
 
   if (!trend) return null;
 
@@ -103,11 +104,9 @@ export const GrowthTrendCard: React.FC<GrowthTrendCardProps> = ({
       ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400'
       : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400';
 
-  const showGain = weightVelocityGramsPerDay !== null && trend.medianGain > 0;
+  const gain = trend.medianGain > 0 ? weightGain : null;
   const barMax = trend.medianGain * 2;
-  const markerPct = showGain
-    ? Math.max(2, Math.min(98, (weightVelocityGramsPerDay! / barMax) * 100))
-    : 0;
+  const markerPct = gain ? Math.max(2, Math.min(98, (gain.gPerDay / barMax) * 100)) : 0;
 
   return (
     <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 flex flex-col gap-3 transition-colors">
@@ -120,19 +119,18 @@ export const GrowthTrendCard: React.FC<GrowthTrendCardProps> = ({
           <p className="text-xs text-stone-500 dark:text-stone-400">{sub}</p>
         </div>
       </div>
-      {showGain && (
+      {gain && (
         <div className="flex flex-col gap-1.5">
           <div className="flex justify-between text-xs text-stone-500 dark:text-stone-400">
-            <span>Gain, last {weightVelocityLookbackDays} days</span>
+            <span>Gain, {gain.days} days to {formatRecentDate(gain.toDate).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())}</span>
             <span className="font-mono tabular-nums font-bold text-stone-900 dark:text-white">
-              {weightVelocityGramsPerDay! >= 0 ? '+' : ''}
-              {weightVelocityGramsPerDay} g/day
+              {weightGainText(gain.gPerDay)}
             </span>
           </div>
           <div
             className="relative h-2.5 rounded-full bg-stone-200 dark:bg-stone-700"
             role="img"
-            aria-label={`${weightVelocityGramsPerDay} grams per day against a ${getActiveGrowthStandard().short} median of ${trend.medianGain} grams per day at this age`}
+            aria-label={`${gain.gPerDay} grams per day against a ${getActiveGrowthStandard().short} median of ${trend.medianGain} grams per day at this age`}
           >
             <div className="absolute top-0 bottom-0 left-1/2 w-0.5 -ml-px bg-stone-400 dark:bg-stone-500" />
             <div

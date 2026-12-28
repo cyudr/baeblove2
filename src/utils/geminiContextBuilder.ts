@@ -14,8 +14,10 @@ import type {
   UnitSystem,
 } from '../types';
 import {
-  computeSmoothedWeightTimeline,
   DEFAULT_GROWTH_FORMULA_CONFIG,
+  computeSmoothedWeightTimeline,
+  computeWeightGain,
+  weightGainText,
 } from './growthSmoothing';
 import {
   formatDiaperLoad,
@@ -126,7 +128,10 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
   const growthSummary = interpretGrowthTable(
     growthRecords,
     activeProfile,
-    growthFormulaConfig.velocityDays
+    computeWeightGain(
+      computeSmoothedWeightTimeline(growthRecords, babyMeasurements, activeProfile ?? undefined, growthFormulaConfig),
+      growthFormulaConfig.velocityDays
+    )
   );
   lines.push('');
   lines.push(`=== LOADED GROWTH DATA (${growthRecords.length} daily records) ===`);
@@ -134,7 +139,7 @@ export function buildGeminiSystemInstruction(input: GeminiContextInput): string 
     lines.push(
       `Summary: latestWeight=${growthSummary.latestWeightKg !== null ? `${growthSummary.latestWeightKg} kg` : 'n/a'}` +
         `${growthSummary.weightPercentile !== null ? ` (${growthSummary.weightPercentile}th ${getActiveGrowthStandard().short} %ile)` : ''}` +
-        `${growthSummary.weightVelocityGramsPerDay !== null ? `, velocity=${growthSummary.weightVelocityGramsPerDay} g/day` : ''}` +
+        `${growthSummary.weightGain ? `, gain=${weightGainText(growthSummary.weightGain.gPerDay)} (fitted weight, ${growthSummary.weightGain.fromDate} to ${growthSummary.weightGain.toDate})` : ''}` +
         `; latestLength=${growthSummary.latestLengthCm !== null ? `${growthSummary.latestLengthCm} cm` : 'n/a'}` +
         `${growthSummary.lengthPercentile !== null ? ` (${growthSummary.lengthPercentile}th ${getActiveGrowthStandard().short} %ile)` : ''}` +
         `; latestTemp=${growthSummary.latestTempC !== null ? `${growthSummary.latestTempC}°C` : 'n/a'}` +

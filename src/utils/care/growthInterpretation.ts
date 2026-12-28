@@ -9,10 +9,7 @@ import type {
   ChildProfile,
   GrowthRecord,
 } from '../../types';
-import {
-  computeWeightVelocity,
-  DEFAULT_GROWTH_FORMULA_CONFIG,
-} from '../growthSmoothing';
+import { type WeightGain, weightGainText } from '../growthSmoothing';
 import { getGrowthRecordDate } from './growthRecords';
 
 // Moved out of careInterpreter.ts with the code unchanged.
@@ -96,9 +93,8 @@ export interface GrowthInterpretation {
   latestWeightKg: number | null;
   latestWeightDate: string | null;
   weightDeltaGrams: number | null;
-  weightVelocityGramsPerDay: number | null;
-  weightVelocityLookbackDays: number;
-  weightVelocityActualDays: number | null;
+  /** Gain of the fitted weight, as given by the caller (computeWeightGain). */
+  weightGain: WeightGain | null;
   weightPercentile: number | null;
   latestLengthCm: number | null;
   latestLengthDate: string | null;
@@ -123,7 +119,7 @@ function getProfileAgeMonths(profile: ChildProfile | undefined, referenceIso?: s
 export function interpretGrowthTable(
   records: GrowthRecord[],
   profile?: ChildProfile,
-  velocityDays: number = DEFAULT_GROWTH_FORMULA_CONFIG.velocityDays
+  weightGain: WeightGain | null = null
 ): GrowthInterpretation {
   // Sort chronological ascending by recorded date & time (falling back to created_at)
   const sorted = [...records].sort((a, b) => {
@@ -142,23 +138,9 @@ export function interpretGrowthTable(
   const latestWeightKg = latestWeightRow?.daily_weight ?? null;
   const latestWeightDate = latestWeightRow ? getGrowthRecordDate(latestWeightRow) : null;
   let weightDeltaGrams: number | null = null;
-  let weightVelocityGramsPerDay: number | null = null;
-  let weightVelocityActualDays: number | null = null;
 
   if (latestWeightRow && prevWeightRow && latestWeightRow.daily_weight !== null && prevWeightRow.daily_weight !== null) {
     weightDeltaGrams = Math.round((latestWeightRow.daily_weight - prevWeightRow.daily_weight) * 1000);
-  }
-
-  const velocityResult = computeWeightVelocity(
-    weightRows.map((r) => ({
-      date: getGrowthRecordDate(r),
-      weightKg: r.daily_weight as number,
-    })),
-    velocityDays
-  );
-  if (velocityResult) {
-    weightVelocityGramsPerDay = velocityResult.gPerDay;
-    weightVelocityActualDays = velocityResult.actualDays;
   }
 
   const ageMonthsForWeight = latestWeightRow
@@ -221,12 +203,11 @@ export function interpretGrowthTable(
     const pctText = weightPercentile !== null ? ` (~${weightPercentile}th ${getActiveGrowthStandard().short} percentile)` : '';
     if (weightDeltaGrams !== null) {
       const sign = weightDeltaGrams >= 0 ? '+' : '';
-      const velText =
-        weightVelocityGramsPerDay !== null
-          ? ` (${weightVelocityGramsPerDay >= 0 ? '+' : ''}${weightVelocityGramsPerDay} g/day)`
-          : '';
+      const gainText = weightGain
+        ? ` The fitted weight changed by ${weightGainText(weightGain.gPerDay)} over ${weightGain.days} days.`
+        : '';
       insights.push(
-        `Latest daily weight is ${UnitConverter.formatKgValue(latestWeightKg)} kg${pctText}, changing ${sign}${weightDeltaGrams} g since the prior entry${velText}.`
+        `Latest daily weight is ${UnitConverter.formatKgValue(latestWeightKg)} kg${pctText}, changing ${sign}${weightDeltaGrams} g since the prior entry.${gainText}`
       );
     } else {
       insights.push(`Latest daily weight is ${UnitConverter.formatKgValue(latestWeightKg)} kg${pctText}.`);
@@ -267,9 +248,7 @@ export function interpretGrowthTable(
     latestWeightKg,
     latestWeightDate,
     weightDeltaGrams,
-    weightVelocityGramsPerDay,
-    weightVelocityLookbackDays: velocityResult?.lookbackDays ?? velocityDays,
-    weightVelocityActualDays,
+    weightGain,
     weightPercentile,
     latestLengthCm,
     latestLengthDate,

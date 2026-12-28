@@ -9,6 +9,7 @@ export interface CardDetailOtherSectionsProps {
         smoothingBadgeLabel?: string;
         weightPct?: number;
         weightVelocityLabel?: string;
+        weightVelocityDays?: number;
         weightZScore?: string;
         lengthCm?: number;
         lengthPct?: number;

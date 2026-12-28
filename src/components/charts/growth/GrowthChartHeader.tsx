@@ -251,7 +251,7 @@ export const GrowthChartHeader: React.FC<GrowthChartHeaderProps> = ({
                   type="button"
                   onClick={() => setShowProjection((prev) => !prev)}
                   aria-pressed={showProjection}
-                  title={`Fitted line (${weightProjection.smoothingFullLabel}) and the projection with its likely range (about 2 in 3 weigh-ins), ~${weightProjection.slopeGramsPerDay >= 0 ? '+' : ''}${weightProjection.slopeGramsPerDay} g/day expected`}
+                  title={`Fitted line (${weightProjection.smoothingFullLabel}) and the projection with its likely range (about 2 in 3 weigh-ins), ~${weightProjection.slopeGramsPerDay >= 0 ? '+' : ''}${weightProjection.slopeGramsPerDay} g/day on average over the ${Math.round(weightProjection.endDay - weightProjection.startDay)} days shown`}
                   className={`h-9 px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${showProjection ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300' : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300'}`}
                 >
                   <TrendingUp className="w-3.5 h-3.5" />

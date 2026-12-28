@@ -8,6 +8,8 @@ import { lazyView } from '../../../utils/lazyView';
 const CardDetailPopupModal = lazyView(() => import('../../modals/CardDetailPopupModal').then((m) => m.CardDetailPopupModal));
 import {
   FITTED_VALUE_CARD_LABEL,
+  type WeightGain,
+  weightGainText,
 } from '../../../utils/growthSmoothing';
 import {
   DiaperOutputTrendChart,
@@ -88,11 +90,7 @@ export interface OverviewDetailPopupProps {
         zScore: number;
         p50: number;
     } | null;
-  weightVelocityInfo: {
-        gPerDay: number;
-        diffDays: number;
-        lookbackDays: number;
-    } | null;
+  weightGain: WeightGain | null;
 }
 
 /** Detail pop-up of the Overview screen (pointers, details and full charts), moved out of GrowthDashboardView.tsx with its code unchanged. */
@@ -133,7 +131,7 @@ export const OverviewDetailPopup: React.FC<OverviewDetailPopupProps> = ({
   smoothedWeightTimeline,
   unitSystem,
   weightPct,
-  weightVelocityInfo,
+  weightGain,
 }) => {
   return (
     <>
@@ -316,9 +314,10 @@ export const OverviewDetailPopup: React.FC<OverviewDetailPopupProps> = ({
               ? FITTED_VALUE_CARD_LABEL
               : undefined,
           weightPct: weightPct?.percentile,
-          weightVelocityLabel: weightVelocityInfo
-            ? `${weightVelocityInfo.gPerDay >= 0 ? '+' : ''}${weightVelocityInfo.gPerDay} g/day`
+          weightVelocityLabel: weightGain
+            ? weightGainText(weightGain.gPerDay)
             : undefined,
+          weightVelocityDays: weightGain?.days,
           weightZScore:
             weightPct !== null
               ? `${weightPct.zScore >= 0 ? '+' : ''}${weightPct.zScore.toFixed(2)} SD`

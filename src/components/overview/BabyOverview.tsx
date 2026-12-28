@@ -6,7 +6,7 @@ import { UnitConverter } from '../../data/growthStandards';
 import type { DailyRoutineBucket, NextFeedRecommendation } from '../../utils/careInterpreter';
 import { nextFeedTimeText, nightRangeStatus } from '../../utils/careInterpreter';
 import type { SmoothedWeightPoint } from '../../utils/growthSmoothing';
-import { FITTED_VALUE_CARD_LABEL } from '../../utils/growthSmoothing';
+import { FITTED_VALUE_CARD_LABEL, type WeightGain, weightGainText } from '../../utils/growthSmoothing';
 import { QuickLogRow, startQuickLog } from '../common/QuickLogButton';
 import { comparedWithUsual } from '../../utils/milkByNow';
 import { GrowthNowStrip } from '../views/growth/GrowthNowStrip';
@@ -71,7 +71,7 @@ export interface BabyOverviewProps {
   weightIsFromBirth: boolean;
   fittedWeightKg: number | null;
   weightPercentile: number | null;
-  weightVelocityGPerDay: number | null;
+  weightGain: WeightGain | null;
   weightPoints: SmoothedWeightPoint[];
   showFittedLine: boolean;
   lengthCm: number | null;
@@ -633,10 +633,11 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                   <span className="text-3xl font-black font-mono tabular-nums text-stone-900 dark:text-white">
                     {UnitConverter.formatWeight(p.weightKg, p.unitSystem)}
                   </span>
-                  {p.weightVelocityGPerDay !== null && (
-                    <span className="text-xs font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                      {p.weightVelocityGPerDay >= 0 ? '+' : ''}
-                      {p.weightVelocityGPerDay} g/day
+                  {p.weightGain && (
+                    <span
+                      className={`text-xs font-bold font-mono tabular-nums ${p.weightGain.gPerDay < 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`}
+                    >
+                      {weightGainText(p.weightGain.gPerDay)}
                     </span>
                   )}
                 </div>

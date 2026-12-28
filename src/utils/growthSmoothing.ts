@@ -355,114 +355,6 @@ export function computeSmoothedZSeries(
   });
 }
 
-export interface WeightVelocitySample {
-  date: string; // YYYY-MM-DD
-  weightKg: number;
-}
-
-export interface WeightVelocityResult {
-  gPerDay: number;
-  gPerDayPrecise: number;
-  deltaGrams: number;
-  actualDays: number;
-  lookbackDays: number;
-  usedFallbackPrior: boolean;
-  latestDate: string;
-  baselineDate: string;
-  latestWeightKg: number;
-  baselineWeightKg: number;
-}
-
-/**
- * Computes weight gain velocity (g/day) looking back `velocityDays` from the latest weight date.
- *
- * Strategy:
- * 1. Deduplicates same-day entries by averaging weights per calendar day, sorted ascending.
- * 2. Sets target lookback window `[latestDate - velocityDays, latestDate)`.
- * 3. Selects the earliest distinct-day weight inside the lookback window (giving an exact
- *    `velocityDays` span whenever regular weigh-ins exist).
- * 4. If no weigh-in occurred inside `velocityDays` (e.g. spaced-out checkups), falls back to
- *    the most recent earlier weight before the window and sets `usedFallbackPrior = true`.
- */
-export function computeWeightVelocity(
-  samples: WeightVelocitySample[],
-  velocityDays: number = DEFAULT_GROWTH_FORMULA_CONFIG.velocityDays
-): WeightVelocityResult | null {
-  const safeLookback = clampGrowthWindowDays(
-    velocityDays,
-    DEFAULT_GROWTH_FORMULA_CONFIG.velocityDays
-  );
-
-  // Aggregate by calendar day so multiple weigh-ins on the same day do not create zero-day deltas
-  const byDate = new Map<string, { utcMs: number; sum: number; count: number }>();
-  for (const s of samples) {
-    if (!Number.isFinite(s.weightKg) || s.weightKg <= 0) continue;
-    const dateKey = s.date.slice(0, 10);
-    const utcMs = parseCalendarDateUTC(dateKey);
-    if (utcMs === null) continue;
-    const existing = byDate.get(dateKey);
-    if (existing) {
-      existing.sum += s.weightKg;
-      existing.count += 1;
-    } else {
-      byDate.set(dateKey, { utcMs, sum: s.weightKg, count: 1 });
-    }
-  }
-
-  const daily = Array.from(byDate.entries())
-    .map(([date, b]) => ({
-      date,
-      utcMs: b.utcMs,
-      weightKg: b.sum / b.count,
-    }))
-    .sort((a, b) => a.utcMs - b.utcMs);
-
-  if (daily.length < 2) return null;
-
-  const latest = daily[daily.length - 1];
-  const msPerDay = APP_CONFIG.calendar.msPerDay;
-  const targetUtcMs = latest.utcMs - safeLookback * msPerDay;
-
-  const priorPoints = daily.slice(0, -1);
-  // Points within [targetUtcMs, latest.utcMs)
-  const inWindow = priorPoints.filter(
-    (p) => p.utcMs >= targetUtcMs && latest.utcMs - p.utcMs >= msPerDay * 0.5
-  );
-
-  let baseline: (typeof daily)[number] | undefined;
-  let usedFallbackPrior = false;
-
-  if (inWindow.length > 0) {
-    // Earliest measurement inside the configured lookback window
-    baseline = inWindow[0];
-  } else {
-    // No reading inside the lookback window; fall back to the most recent prior date
-    baseline = priorPoints[priorPoints.length - 1];
-    usedFallbackPrior = true;
-  }
-
-  if (!baseline) return null;
-
-  const diffDays = (latest.utcMs - baseline.utcMs) / msPerDay;
-  if (diffDays < 0.5) return null;
-
-  const deltaGrams = Math.round((latest.weightKg - baseline.weightKg) * 1000);
-  const rawGPerDay = ((latest.weightKg - baseline.weightKg) * 1000) / diffDays;
-
-  return {
-    gPerDay: Math.round(rawGPerDay),
-    gPerDayPrecise: Math.round(rawGPerDay * 10) / 10,
-    deltaGrams,
-    actualDays: Math.max(1, Math.round(diffDays)),
-    lookbackDays: safeLookback,
-    usedFallbackPrior,
-    latestDate: latest.date,
-    baselineDate: baseline.date,
-    latestWeightKg: latest.weightKg,
-    baselineWeightKg: baseline.weightKg,
-  };
-}
-
 export function interpolateWHOPointFromCurve(rawCurve: WHODataPoint[], month: number): WHODataPoint {
   if (rawCurve.length === 0) {
     return { month, L: 0, M: 0, S: 0, p3: 0, p15: 0, p50: 0, p85: 0, p97: 0 };
@@ -702,3 +594,44 @@ export function computeSmoothedWeightTimeline(
     usedWhoLmsSpace: canUseWho,
   };
 }
+
+export interface WeightGain {
+  /** Grams a day between the two dates, minus when the weight went down. */
+  gPerDay: number;
+  /** Days between the two dates: the setting, or longer or shorter when no weigh-in fell on that day. */
+  days: number;
+  fromDate: string;
+  toDate: string;
+}
+
+/**
+ * Weight gain in grams a day, the one figure shown everywhere: how far the fitted weight moved over
+ * the last `velocityDays` before the latest weigh-in.
+ *
+ * The fitted weight is used because single weigh-ins swing by 50 g or more (a feed, a full diaper, the
+ * time of day), which over a week moves the answer by 10 g a day or more. Checked on real daily weigh-ins.
+ * It starts at the earliest weigh-in inside the window. With none there far enough back, it starts at the
+ * nearest one before. Null under `minGainSpanDays`: the swings are then larger than the gain.
+ */
+export function computeWeightGain(
+  timeline: Pick<SmoothedWeightTimeline, 'points' | 'latest'>,
+  velocityDays: number = DEFAULT_GROWTH_FORMULA_CONFIG.velocityDays
+): WeightGain | null {
+  const { points, latest } = timeline;
+  if (!latest) return null;
+  const lookback = clampGrowthWindowDays(velocityDays, DEFAULT_GROWTH_FORMULA_CONFIG.velocityDays);
+  const daysBack = (p: SmoothedWeightPoint) => Math.round((latest.utcMs - p.utcMs) / APP_CONFIG.calendar.msPerDay);
+  const usable = points.filter((p) => daysBack(p) >= APP_CONFIG.clinical.weightProjection.minGainSpanDays);
+  const start = usable.find((p) => daysBack(p) <= lookback) ?? usable[usable.length - 1];
+  if (!start) return null;
+  const days = daysBack(start);
+  return {
+    gPerDay: Math.round(((latest.smoothedWeightKg - start.smoothedWeightKg) * 1000) / days),
+    days,
+    fromDate: start.date,
+    toDate: latest.date,
+  };
+}
+
+/** "+31 g/day", "-12 g/day". */
+export const weightGainText = (gPerDay: number): string => `${gPerDay > 0 ? '+' : ''}${gPerDay} g/day`;

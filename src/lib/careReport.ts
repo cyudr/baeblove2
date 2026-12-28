@@ -631,7 +631,8 @@ export function weightChangeWords(change: { grams: number; days: number; sinceDa
   const g = Math.abs(change.grams);
   const since = `since ${formatDateWords(change.sinceDate)}`;
   if (g === 0) return `No change ${since}`;
-  return `${g} g ${change.grams > 0 ? 'more' : 'less'} ${since}, about ${Math.round(g / change.days)} g a day`;
+  const words = `${g} g ${change.grams > 0 ? 'more' : 'less'} ${since}`;
+  return change.days >= cfg.weightPerDayMinDays ? `${words}, about ${Math.round(g / change.days)} g a day` : words;
 }
 
 const eventLine = (e: ReportEvent, withDate: boolean) =>
