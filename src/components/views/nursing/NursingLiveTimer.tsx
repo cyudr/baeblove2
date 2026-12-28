@@ -1,20 +1,28 @@
 import React from 'react';
 import {
+  Check,
   Moon,
   Pause,
   Play,
+  RotateCcw,
   Timer,
   X,
 } from 'lucide-react';
 import {
   openAlarmPrompt,
 } from '../../../utils/alarmTrigger';
+import { NursingTimerStart } from './NursingTimerStart';
 import { LeftoverTimers } from './LeftoverTimers';
 import { PowerPumpCourseLine, PowerPumpRunBanner, PowerPumpSetupSheet } from './PowerPump';
 import {
   setExprBoth,
   startPowerPump,
   endPowerPump,
+  isNursingDraftActive,
+  isNursingDraftRunning,
+  pauseNursingTimer,
+  resumeNursingTimer,
+  useNursingTimerState,
 } from '../../../lib/nursingTimerStore';
 import type {
   BreastfeedingSession,
@@ -106,6 +114,14 @@ export const NursingLiveTimer: React.FC<NursingLiveTimerProps> = ({
   toggleLatchSide,
   updateBreastfeedingSchedule,
 }) => {
+  const timer = useNursingTimerState();
+  const form = timerMode === 'latch' ? 'latch' : 'pump';
+  const startedAt = form === 'latch' ? timer.latchStartedAt : timer.exprStartedAt;
+  const totalSec = form === 'latch' ? latchLeftSec + latchRightSec : exprSec;
+  /** Running, or paused and not saved yet. */
+  const inUse = isNursingDraftActive(form, timer);
+  const running = isNursingDraftRunning(form, timer);
+  const bothOn = exprLeftOn && exprRightOn;
   return (
     <>
       <div ref={liveTimerRef} className="scroll-mt-24 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs p-4 space-y-3 transition-colors">
@@ -175,7 +191,15 @@ export const NursingLiveTimer: React.FC<NursingLiveTimerProps> = ({
                   </span>
                   <span className="text-2xl font-black font-mono tabular-nums">{formatTimerClock(sec)}</span>
                   <span className="text-[0.6875rem] font-semibold opacity-90">
-                    {isOn ? 'Tap to pause' : suggested ? 'Start here (suggested)' : 'Tap to start'}
+                    {isOn
+                      ? 'Tap to pause'
+                      : suggested
+                        ? 'Start here (suggested)'
+                        : latchActiveSide !== null
+                          ? 'Tap to switch'
+                          : sec > 0
+                            ? 'Tap to resume'
+                            : 'Tap to start'}
                   </span>
                 </button>
               );
@@ -239,26 +263,27 @@ export const NursingLiveTimer: React.FC<NursingLiveTimerProps> = ({
             />
           ) : (
             <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  if (!exprRunning && exprSec === 0) setExprMethod(breastfeedingSchedule.preferredMethod);
-                  setTimerNotice(null);
-                  setExprBoth(!(exprLeftOn && exprRightOn), {
-                    date: getCurrentDateStr(),
-                    time: getCurrentTimeStr(),
-                  });
-                }}
-                className="h-10 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-stone-900 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                {exprLeftOn && exprRightOn ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                {exprLeftOn && exprRightOn ? 'Pause both' : 'Start both'}
-              </button>
+              {!bothOn && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!exprRunning && exprSec === 0) setExprMethod(breastfeedingSchedule.preferredMethod);
+                    setTimerNotice(null);
+                    setExprBoth(true, { date: getCurrentDateStr(), time: getCurrentTimeStr() });
+                  }}
+                  className="h-10 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-stone-900 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  Start both
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setIsPowerSheetOpen(true)}
                 title="Guided power pump: choose a mode"
-                className="h-10 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-stone-800 dark:text-stone-100 flex items-center justify-center gap-1.5 cursor-pointer min-w-0"
+                className={`h-10 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-stone-800 dark:text-stone-100 flex items-center justify-center gap-1.5 cursor-pointer min-w-0 ${
+                  bothOn ? 'col-span-2' : ''
+                }`}
               >
                 <Timer className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">
@@ -301,43 +326,70 @@ export const NursingLiveTimer: React.FC<NursingLiveTimerProps> = ({
           />
         )}
 
-        <div className="flex items-center gap-2">
-          <span className="flex-1 text-xs text-stone-600 dark:text-stone-300">
-            Total{' '}
-            <strong className="font-mono tabular-nums text-stone-900 dark:text-white">
-              {formatTimerClock(timerMode === 'latch' ? latchLeftSec + latchRightSec : exprSec)}
-            </strong>
-          </span>
-          {isAnyTimerRunning && (
-            <button
-              type="button"
-              onClick={() => setIsDimMode(true)}
-              aria-label="Dim the screen for night feeds"
-              title="Dim the screen for night feeds"
-              className="h-10 w-10 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer shrink-0"
-            >
-              <Moon className="w-4 h-4" />
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={timerMode === 'latch' ? latchLeftSec + latchRightSec === 0 : exprSec === 0}
-            onClick={() => (timerMode === 'latch' ? resetLatchTimer() : resetExprTimer())}
-            className="h-10 px-3.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-stone-700 dark:text-stone-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-          >
-            Reset
-          </button>
-          <button
-            type="button"
-            disabled={timerMode === 'latch' ? latchLeftSec + latchRightSec === 0 : exprSec === 0}
-            onClick={() =>
-              void (timerMode === 'latch' ? saveLatchTimerSession(true) : saveExprTimerSession(true))
-            }
-            className="h-10 px-4 rounded-xl bg-stone-900 dark:bg-white text-xs font-bold text-white dark:text-stone-900 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-          >
-            Finish &amp; save
-          </button>
-        </div>
+        {/* Same controls as the Routine feed timer: start time, Pause / Resume, Finish */}
+        {inUse && (
+          <>
+            <div className="flex items-center gap-2">
+              <span className="flex-1 min-w-0 text-xs text-stone-600 dark:text-stone-300">
+                Total{' '}
+                <strong className="font-mono tabular-nums text-stone-900 dark:text-white">{formatTimerClock(totalSec)}</strong>
+                {!running && <span className="ml-1.5 font-bold text-amber-700 dark:text-amber-300">Paused</span>}
+              </span>
+              {isAnyTimerRunning && (
+                <button
+                  type="button"
+                  onClick={() => setIsDimMode(true)}
+                  aria-label="Dim the screen for night feeds"
+                  title="Dim the screen for night feeds"
+                  className="h-11 w-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer shrink-0"
+                >
+                  <Moon className="w-4 h-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => (form === 'latch' ? resetLatchTimer() : resetExprTimer())}
+                aria-label={`Reset the ${form} timer`}
+                title="Reset the timer"
+                className="w-11 h-11 shrink-0 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 flex items-center justify-center cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
+            </div>
+            {startedAt && <NursingTimerStart key={form} form={form} startedAt={startedAt} powerPump={form === 'pump' && powerRun !== null} />}
+            <div className="grid grid-cols-2 gap-2">
+              {/* A power pump has Pause in its own banner */}
+              {!(form === 'pump' && powerRun !== null) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTimerNotice(null);
+                    if (running) pauseNursingTimer(form);
+                    else resumeNursingTimer(form);
+                  }}
+                  aria-label={`${running ? 'Pause' : 'Resume'} the ${form} timer`}
+                  className={`h-11 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer ${
+                    running ? 'bg-amber-700' : 'bg-emerald-700'
+                  }`}
+                >
+                  {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                  {running ? 'Pause' : 'Resume'}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={totalSec === 0}
+                onClick={() => void (form === 'latch' ? saveLatchTimerSession(true) : saveExprTimerSession(true))}
+                className={`h-11 rounded-xl bg-stone-900 dark:bg-white text-sm font-bold text-white dark:text-stone-900 flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed ${
+                  form === 'pump' && powerRun !== null ? 'col-span-2' : ''
+                }`}
+              >
+                <Check className="w-4 h-4" />
+                Finish
+              </button>
+            </div>
+          </>
+        )}
 
         {timerNotice && (
           <div className="px-3 py-2 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 text-xs text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-2">

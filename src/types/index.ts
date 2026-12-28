@@ -223,7 +223,7 @@ export interface RoutineRecord {
   feeding_method: string | null;
   /** Diaper changed with a sleep, bath, activity or measure: 'sleep', 'activities' or 'growth' (src/lib/diaperLinks.ts). */
   linked_table?: string | null;
-  /** Id of that sleep, activities or growth row. */
+  /** Id of that sleep, activities or growth row ('nursing': the session this feed was logged with, src/lib/nursingLinks.ts). */
   linked_id?: number | null;
 }
 

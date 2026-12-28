@@ -17,17 +17,28 @@ export interface TimerClock {
 export interface TimerStart {
   date: string;
   time: string;
+  /** The exact moment (the time above has no seconds), so a moved start gives exact minutes. */
+  atMs?: number;
 }
+
+export type TimerSides = 'left' | 'right' | 'both';
 
 export interface NursingTimerState {
   latchLeft: TimerClock;
   latchRight: TimerClock;
   latchStartedAt: TimerStart | null;
+  /** Side the latch began on: a start time moved afterwards changes the minutes of this side. */
+  latchLead: TimerSides | null;
+  /** Side that ran last: Resume starts it again. */
+  latchLast: TimerSides | null;
   exprLeft: TimerClock;
   exprRight: TimerClock;
   /** Session length while either pump side runs. */
   exprTotal: TimerClock;
   exprStartedAt: TimerStart | null;
+  /** The same two for the pump timer ('both' when double pumping). */
+  exprLead: TimerSides | null;
+  exprLast: TimerSides | null;
   /** Running power pump (pump/rest steps follow the wall clock from `startedAtMs`). */
   power: PowerPumpRun | null;
   /** True once this pump timer included a power pump, so the saved session is tagged. */
@@ -129,10 +140,14 @@ const emptyState = (): NursingTimerState => ({
   latchLeft: idleClock(),
   latchRight: idleClock(),
   latchStartedAt: null,
+  latchLead: null,
+  latchLast: null,
   exprLeft: idleClock(),
   exprRight: idleClock(),
   exprTotal: idleClock(),
   exprStartedAt: null,
+  exprLead: null,
+  exprLast: null,
   power: null,
   exprWasPower: false,
 });
@@ -151,8 +166,13 @@ function readClock(raw: unknown): TimerClock {
 function readStart(raw: unknown): TimerStart | null {
   if (!raw || typeof raw !== 'object') return null;
   const s = raw as Partial<TimerStart>;
-  return typeof s.date === 'string' && typeof s.time === 'string' ? { date: s.date, time: s.time } : null;
+  return typeof s.date === 'string' && typeof s.time === 'string' 
+    ? { date: s.date, time: s.time, ...(typeof s.atMs === 'number' ? { atMs: s.atMs } : {}) }
+    : null;
 }
+
+const readSides = (raw: unknown): TimerSides | null =>
+  raw === 'left' || raw === 'right' || raw === 'both' ? raw : null;
 
 function readPower(raw: unknown): PowerPumpRun | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -184,10 +204,14 @@ function load(): NursingTimerState {
       latchLeft: readClock(json.latchLeft),
       latchRight: readClock(json.latchRight),
       latchStartedAt: readStart(json.latchStartedAt),
+      latchLead: readSides(json.latchLead),
+      latchLast: readSides(json.latchLast),
       exprLeft: readClock(json.exprLeft),
       exprRight: readClock(json.exprRight),
       exprTotal: readClock(json.exprTotal),
       exprStartedAt: readStart(json.exprStartedAt),
+      exprLead: readSides(json.exprLead),
+      exprLast: readSides(json.exprLast),
       power: readPower(json.power),
       exprWasPower: json.exprWasPower === true,
     };
@@ -232,7 +256,13 @@ const DRAFT_PARTS: DraftPart[] = [
   {
     form: 'latch',
     active: (s) => s.latchStartedAt !== null || hasCounted([s.latchLeft, s.latchRight]),
-    part: (s) => ({ latchLeft: s.latchLeft, latchRight: s.latchRight, latchStartedAt: s.latchStartedAt }),
+    part: (s) => ({
+      latchLeft: s.latchLeft,
+      latchRight: s.latchRight,
+      latchStartedAt: s.latchStartedAt,
+      latchLead: s.latchLead,
+      latchLast: s.latchLast,
+    }),
     started: (s) => s.latchStartedAt,
     clocks: (s) => [s.latchLeft, s.latchRight],
     countedSec: (s) => clockSec(s.latchLeft) + clockSec(s.latchRight),
@@ -245,6 +275,8 @@ const DRAFT_PARTS: DraftPart[] = [
       exprRight: s.exprRight,
       exprTotal: s.exprTotal,
       exprStartedAt: s.exprStartedAt,
+      exprLead: s.exprLead,
+      exprLast: s.exprLast,
       power: s.power,
       exprWasPower: s.exprWasPower,
     }),
@@ -362,7 +394,14 @@ export function toggleLatchSide(side: 'left' | 'right', startedAt: TimerStart) {
     if (side === 'left') latchLeft = start(latchLeft, now);
     else latchRight = start(latchRight, now);
   }
-  commit({ ...state, latchLeft, latchRight, latchStartedAt: state.latchStartedAt ?? startedAt });
+  commit({
+    ...state,
+    latchLeft,
+    latchRight,
+    latchStartedAt: state.latchStartedAt ?? { ...startedAt, atMs: now },
+    latchLead: state.latchLead ?? (state.latchStartedAt ? null : side),
+    latchLast: wasRunning ? state.latchLast : side,
+  });
 }
 
 export function pauseLatchTimer(): NursingTimerState {
@@ -373,7 +412,7 @@ export function pauseLatchTimer(): NursingTimerState {
 
 /** Clears the latch timer. `end` says why: its session was saved, or the timer was reset. */
 export function resetLatchTimer(end: DraftEnd = { status: 'discarded' }) {
-  commit({ ...state, latchLeft: idleClock(), latchRight: idleClock(), latchStartedAt: null }, { latch: end });
+  commit({ ...state, latchLeft: idleClock(), latchRight: idleClock(), latchStartedAt: null, latchLead: null, latchLast: null }, { latch: end });
 }
 
 /** Pump/hand: Left and Right run independently (double pumping); the total runs while either does. */
@@ -384,7 +423,20 @@ export function toggleExprSide(side: 'left' | 'right', startedAt: TimerStart) {
   else exprRight = isClockRunning(exprRight) ? pause(exprRight, now) : start(exprRight, now);
   const anyOn = isClockRunning(exprLeft) || isClockRunning(exprRight);
   const exprTotal = anyOn ? start(state.exprTotal, now) : pause(state.exprTotal, now);
-  commit({ ...state, exprLeft, exprRight, exprTotal, exprStartedAt: state.exprStartedAt ?? startedAt });
+  const on: TimerSides | null =
+    isClockRunning(exprLeft) && isClockRunning(exprRight) ? 'both' : isClockRunning(exprLeft) ? 'left' : anyOn ? 'right' : null;
+  // The second side switched on within the first minute: both sides were meant from the start.
+  const lead = state.exprStartedAt === null ? on : state.exprLead;
+  const startedTogether = on === 'both' && lead !== null && clockMs(exprTotal, now) < 60_000;
+  commit({
+    ...state,
+    exprLeft,
+    exprRight,
+    exprTotal,
+    exprStartedAt: state.exprStartedAt ?? { ...startedAt, atMs: now },
+    exprLead: startedTogether ? 'both' : lead,
+    exprLast: on ?? state.exprLast,
+  });
 }
 
 /** Start or pause both pump sides together (double pumping). */
@@ -396,7 +448,9 @@ export function setExprBoth(on: boolean, startedAt: TimerStart) {
     exprLeft: apply(state.exprLeft, now),
     exprRight: apply(state.exprRight, now),
     exprTotal: apply(state.exprTotal, now),
-    exprStartedAt: state.exprStartedAt ?? startedAt,
+    exprStartedAt: state.exprStartedAt ?? { ...startedAt, atMs: now },
+    exprLead: state.exprStartedAt === null ? 'both' : state.exprLead,
+    exprLast: on ? 'both' : state.exprLast,
   });
 }
 
@@ -425,7 +479,9 @@ export function startPowerPump(
     exprLeft: pause(state.exprLeft, now),
     exprRight: pause(state.exprRight, now),
     exprTotal: pause(state.exprTotal, now),
-    exprStartedAt: state.exprStartedAt ?? startedAt,
+    exprStartedAt: state.exprStartedAt ?? { ...startedAt, atMs: now },
+    exprLead: state.exprStartedAt === null ? 'both' : state.exprLead,
+    exprLast: 'both',
     power: { startedAtMs: now, stepsMin: [...steps.stepsMin], kinds: steps.kinds, modeId: steps.modeId, label: steps.label, pausedAtMs: null },
     exprWasPower: true,
   });
@@ -501,6 +557,8 @@ export function resetExprTimer(end: DraftEnd = { status: 'discarded' }) {
       exprRight: idleClock(),
       exprTotal: idleClock(),
       exprStartedAt: null,
+      exprLead: null,
+      exprLast: null,
       power: null,
       exprWasPower: false,
     },
@@ -523,4 +581,125 @@ export function isNursingDraftRunning(form: 'latch' | 'pump', s: NursingTimerSta
   return form === 'latch'
     ? isClockRunning(s.latchLeft) || isClockRunning(s.latchRight)
     : isClockRunning(s.exprTotal) || (s.power !== null && s.power.pausedAtMs == null);
+}
+
+/** Pauses the latch or pump timer; Resume carries on with the same side. A power pump has its own pause. */
+export function pauseNursingTimer(form: NursingTimerForm) {
+  if (form === 'latch') pauseLatchTimer();
+  else if (state.power) setPowerPumpPaused(true);
+  else pauseExprTimer();
+}
+
+/** Sides with counted time, for timers started before the last side was remembered. */
+const countedSides = (left: TimerClock, right: TimerClock): TimerSides =>
+  clockMs(left) > 0 && clockMs(right) > 0 ? 'both' : clockMs(right) > 0 ? 'right' : 'left';
+
+/** Starts the side (or both pump sides) that ran before the pause again. */
+export function resumeNursingTimer(form: NursingTimerForm) {
+  const now = Date.now();
+  if (form === 'latch') {
+    if (isNursingDraftRunning('latch')) return;
+    const side = state.latchLast ?? (clockMs(state.latchRight) > clockMs(state.latchLeft) ? 'right' : 'left');
+    if (side === 'right') commit({ ...state, latchRight: start(state.latchRight, now), latchLast: 'right' });
+    else commit({ ...state, latchLeft: start(state.latchLeft, now), latchLast: 'left' });
+    return;
+  }
+  if (state.power) {
+    setPowerPumpPaused(false);
+    return;
+  }
+  const sides = state.exprLast ?? countedSides(state.exprLeft, state.exprRight);
+  commit({
+    ...state,
+    exprLeft: sides === 'right' ? state.exprLeft : start(state.exprLeft, now),
+    exprRight: sides === 'left' ? state.exprRight : start(state.exprRight, now),
+    exprTotal: start(state.exprTotal, now),
+    exprLast: sides,
+  });
+}
+
+const startMs = (at: TimerStart) => at.atMs ?? new Date(`${at.date}T${at.time.slice(0, 5)}:00`).getTime();
+
+/** The clock time `time` nearest to the start it replaces (just before midnight: the day before), never later than now. */
+export function nearestStart(from: TimerStart, time: string, nowMs: number = Date.now()): TimerStart | null {
+  const m = /^(\d{1,2}):(\d{2})/.exec(time);
+  const base = startMs(from);
+  if (!m || !Number.isFinite(base)) return null;
+  let best: Date | null = null;
+  for (const shift of [-1, 0, 1]) {
+    const d = new Date(base);
+    d.setDate(d.getDate() + shift);
+    d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+    if (d.getTime() > nowMs) continue;
+    if (!best || Math.abs(d.getTime() - base) < Math.abs(best.getTime() - base)) best = d;
+  }
+  if (!best) return null;
+  const p2 = (n: number) => String(n).padStart(2, '0');
+  return {
+    date: `${best.getFullYear()}-${p2(best.getMonth() + 1)}-${p2(best.getDate())}`,
+    time: `${p2(best.getHours())}:${p2(best.getMinutes())}`,
+    atMs: best.getTime(),
+  };
+}
+
+/**
+ * Sets when a latch or pump that is already timed really began. The minutes follow: an earlier start
+ * adds the missed time to the side it began on, a later one takes it off. The timer keeps running or
+ * stays paused. During a power pump only the start time changes, since its steps keep their own clock.
+ * Returns why it was refused, or null.
+ */
+export function moveNursingStart(form: NursingTimerForm, time: string): string | null {
+  const from = form === 'latch' ? state.latchStartedAt : state.exprStartedAt;
+  if (!from) return 'Start the timer first.';
+  const now = Date.now();
+  const to = nearestStart(from, time, now);
+  if (!to) return 'Enter the start time.';
+  if (to.date === from.date && to.time === from.time.slice(0, 5)) return null;
+  const addMs = startMs(from) - startMs(to);
+  const maxMin = APP_CONFIG.breastfeeding.timerMaxRunMinutes;
+  if (addMs > maxMin * 60_000) {
+    return `${to.time} is later than now, or more than ${maxMin / 60} hours before the start. Check the time.`;
+  }
+  if (form === 'pump' && state.power) {
+    commit({ ...state, exprStartedAt: to });
+    return null;
+  }
+
+  const counted = form === 'latch' ? clockMs(state.latchLeft, now) + clockMs(state.latchRight, now) : clockMs(state.exprTotal, now);
+  // Start times have no seconds, so up to a minute more than was counted still fits.
+  if (-addMs > counted + 60_000) {
+    return `Only ${Math.floor(counted / 60_000)} min are counted so far. Pick an earlier time.`;
+  }
+  /** The clock with `ms` on it, still running or still paused. */
+  const set = (c: TimerClock, ms: number): TimerClock => ({
+    accumMs: Math.max(0, ms),
+    runningSince: c.runningSince === null ? null : now,
+  });
+
+  if (form === 'latch') {
+    const left = clockMs(state.latchLeft, now);
+    const right = clockMs(state.latchRight, now);
+    const lead = state.latchLead ?? (right > left ? 'right' : 'left');
+    const leadMs = (lead === 'right' ? right : left) + addMs;
+    // More taken off than the first side has: the rest comes off the other one.
+    const otherMs = (lead === 'right' ? left : right) + Math.min(0, leadMs);
+    commit({
+      ...state,
+      latchLeft: set(state.latchLeft, lead === 'right' ? otherMs : leadMs),
+      latchRight: set(state.latchRight, lead === 'right' ? leadMs : otherMs),
+      latchStartedAt: to,
+    });
+    return null;
+  }
+  const lead = state.exprLead ?? countedSides(state.exprLeft, state.exprRight);
+  const total = Math.max(0, counted + addMs);
+  const side = (c: TimerClock, isLead: boolean) => set(c, Math.min(total, clockMs(c, now) + (isLead ? addMs : 0)));
+  commit({
+    ...state,
+    exprLeft: side(state.exprLeft, lead !== 'right'),
+    exprRight: side(state.exprRight, lead !== 'left'),
+    exprTotal: set(state.exprTotal, total),
+    exprStartedAt: to,
+  });
+  return null;
 }

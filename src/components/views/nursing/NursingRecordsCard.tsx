@@ -47,6 +47,8 @@ export interface NursingRecordsCardProps {
   openEditStash: (item: MilkStashItem) => void;
   recordDayFolds: import("../../common/RecordDayFold").DayFolds;
   recordDayLimit: 7;
+  /** Sessions that also have a feed in Routine. */
+  routineSessionIds: Set<string>;
   runWithEditAuth: (action: () => void) => void;
   sessionFilter: SessionFilterMode[];
   setHistoryLoggerFilter: React.Dispatch<React.SetStateAction<string[]>>;
@@ -70,6 +72,7 @@ export const NursingRecordsCard: React.FC<NursingRecordsCardProps> = ({
   openEditStash,
   recordDayFolds,
   recordDayLimit,
+  routineSessionIds,
   runWithEditAuth,
   sessionFilter,
   setHistoryLoggerFilter,
@@ -279,6 +282,7 @@ export const NursingRecordsCard: React.FC<NursingRecordsCardProps> = ({
                         : formatStorageLocationLabel(s.storageLocation)
                       : null,
                     s.comfortLevel && s.comfortLevel !== 'comfortable' ? formatComfortLabel(s.comfortLevel) : null,
+                    routineSessionIds.has(s.id) ? 'In Routine' : null,
                   ].filter(Boolean);
                   return (
                     <React.Fragment key={s.id}>

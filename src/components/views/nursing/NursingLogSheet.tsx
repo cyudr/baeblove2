@@ -13,7 +13,9 @@ import type {
   BreastfeedingSessionType,
   ExpressionMethod,
   MilkStorageLocation,
+  RoutineRecord,
 } from '../../../types';
+import { LinkedRoutineFeed } from './LinkedRoutineFeed';
 import { TimeShortcuts } from '../../common/TimeShortcuts';
 import {
   formatStorageLocationLabel,
@@ -22,6 +24,8 @@ import {
 export interface NursingLogSheetProps {
   availableLoggers: string[];
   closeLogSheet: () => void;
+  /** The feed in Routine that belongs to the session being edited. */
+  editingRoutineRow: RoutineRecord | null;
   editingSessionId: string | null;
   formAddToStash: boolean;
   formAlsoLogRoutine: boolean;
@@ -48,7 +52,10 @@ export interface NursingLogSheetProps {
   handleSaveSessionForm: (e: React.FormEvent) => Promise<void>;
   isLogFormExpanded: boolean;
   isSavingForm: boolean;
+  removeLinkedFeed: () => Promise<string | null>;
   resetNursingAutoFold: () => void;
+  /** False while the Routine rows of an old session's day are still loading. */
+  routineLoaded: boolean;
   sessionType: BreastfeedingSessionType;
   setFormAddToStash: React.Dispatch<React.SetStateAction<boolean>>;
   setFormAlsoLogRoutine: React.Dispatch<React.SetStateAction<boolean>>;
@@ -73,6 +80,7 @@ export interface NursingLogSheetProps {
 export const NursingLogSheet: React.FC<NursingLogSheetProps> = ({
   availableLoggers,
   closeLogSheet,
+  editingRoutineRow,
   editingSessionId,
   formAddToStash,
   formAlsoLogRoutine,
@@ -99,7 +107,9 @@ export const NursingLogSheet: React.FC<NursingLogSheetProps> = ({
   handleSaveSessionForm,
   isLogFormExpanded,
   isSavingForm,
+  removeLinkedFeed,
   resetNursingAutoFold,
+  routineLoaded,
   sessionType,
   setFormAddToStash,
   setFormAlsoLogRoutine,
@@ -374,21 +384,26 @@ export const NursingLogSheet: React.FC<NursingLogSheetProps> = ({
               </div>
             )}
 
-            {!editingSessionId && (
-              <div className="space-y-1.5">
-                {sessionType === 'expression' && formStorage !== 'fed-fresh' && (
-                  <label className="flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formAddToStash}
-                      onChange={(e) => setFormAddToStash(e.target.checked)}
-                      className="w-4 h-4 rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
-                    />
-                    <span>Add to milk stash ({formatStorageLocationLabel(formStorage)})</span>
-                  </label>
-                )}
-                {(sessionType === 'latch' || formStorage === 'fed-fresh') && (
-                  <label className="flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
+            <div className="space-y-1.5 empty:hidden">
+              {!editingSessionId && sessionType === 'expression' && formStorage !== 'fed-fresh' && (
+                <label className="flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formAddToStash}
+                    onChange={(e) => setFormAddToStash(e.target.checked)}
+                    className="w-4 h-4 rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <span>Add to milk stash ({formatStorageLocationLabel(formStorage)})</span>
+                </label>
+              )}
+              {editingRoutineRow ? (
+                <LinkedRoutineFeed row={editingRoutineRow} onRemove={removeLinkedFeed} />
+              ) : (
+                (sessionType === 'latch' || formStorage === 'fed-fresh') &&
+                (editingSessionId && !routineLoaded ? (
+                  <p className="text-xs text-stone-500 dark:text-stone-400">Looking for its feed in Routine…</p>
+                ) : (
+                  <label className="min-h-11 flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={formAlsoLogRoutine}
@@ -397,9 +412,9 @@ export const NursingLogSheet: React.FC<NursingLogSheetProps> = ({
                     />
                     <span>{sessionType === 'latch' ? 'Also log in Routine' : 'Also log fresh EBM bottle in Routine'}</span>
                   </label>
-                )}
-              </div>
-            )}
+                ))
+              )}
+            </div>
 
             {!showSheetMore && (
               <button
