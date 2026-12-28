@@ -154,7 +154,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
         breastfeeds: isLatch ? [{ time: fallbackTime, durationMin }] : [],
         milkTime: totalMl > 0 ? fallbackTime : '',
         parts: [
-          { id: r.id, time: fallbackTime, ml: totalMl, breastMin: isLatch ? durationMin : 0, isLatch, name: (r.name ?? '').trim() },
+          { id: r.id, time: fallbackTime, ml: totalMl, ebmMl, breastMin: isLatch ? durationMin : 0, isLatch, name: (r.name ?? '').trim() },
         ],
         hasUnmeasuredFeed: totalMl <= 0 && durationMin > 0,
         ...((r.name ?? '').trim() ? { loggedBy: [(r.name ?? '').trim()] } : {}),
@@ -177,6 +177,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
       id: ev.id,
       time: formatLocalHHMMFromDate(new Date(ev.ts)),
       ml: roundMl(ev.ebmMl + ev.formulaMl),
+      ebmMl: ev.ebmMl,
       breastMin: ev.isLatch ? ev.durationMin : 0,
       isLatch: ev.isLatch,
       name: ev.name,
