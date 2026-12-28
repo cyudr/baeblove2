@@ -29,11 +29,12 @@ function finish(key: string) {
 /**
  * Hides `key` now and runs `run` after the undo window. A second call for the same key is ignored.
  * A real delete (no `verb`) first asks for confirmation (owner, Dec 17 2026); Undo still works after.
+ * `detail`: extra line in that confirmation, for example what else is deleted with it.
  */
-export function deleteWithUndo(key: string, label: string, run: () => void, verb?: string) {
+export function deleteWithUndo(key: string, label: string, run: () => void, verb?: string, detail?: string) {
   if (timers.has(key)) return;
   if (!verb) {
-    void confirmDelete(label).then((ok) => {
+    void confirmDelete(label, detail).then((ok) => {
       if (ok) scheduleWithUndo(key, label, run);
     });
     return;
