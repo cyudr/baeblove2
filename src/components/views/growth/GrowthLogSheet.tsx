@@ -1,3 +1,4 @@
+import { StartAheadHint } from '../../common/TimeHints';
 import React from 'react';
 import { GrowthLogToggle } from './GrowthLogToggle';
 import { APP_CONFIG } from '../../../appConfig';
@@ -282,6 +283,17 @@ export const GrowthLogSheet: React.FC<GrowthLogSheetProps> = ({
               value={growthTime}
               onChange={(e) => setGrowthTime(e.target.value)}
               className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-amber-500"
+            />
+          </div>
+
+          <div className="col-span-full empty:hidden">
+            <StartAheadHint
+              date={growthDate}
+              time={growthTime}
+              onStart={(d, t) => {
+                setGrowthDate(d);
+                setGrowthTime(t);
+              }}
             />
           </div>
 

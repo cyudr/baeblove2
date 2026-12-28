@@ -1,3 +1,5 @@
+import { StartAheadHint } from '../common/TimeHints';
+import { DATE_AHEAD_ERROR, isAhead } from '../../utils/timeChecks';
 import React, { useState, useEffect } from 'react';
 import { DATA_KINDS } from '../../lib/dataKinds';
 import { GrowthLogToggle } from '../views/growth/GrowthLogToggle';
@@ -391,6 +393,11 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
         return;
       }
 
+      if (isAhead(date, '')) {
+        setSaveError(DATE_AHEAD_ERROR);
+        return;
+      }
+
       if (activeProfile.type === 'baby') {
         let weightKg: number | undefined;
         if (weightInput) {
@@ -765,6 +772,10 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
                     onChange={(e) => setDate(e.target.value)}
                     className="w-full min-w-0 px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
                   />
+                </div>
+
+                <div className="col-span-full order-first empty:hidden">
+                  <StartAheadHint date={date} time="" onStart={(d) => setDate(d)} />
                 </div>
 
                 {/* Age sits beside the date to save a row (owner asked for shorter forms, Dec 2026). */}

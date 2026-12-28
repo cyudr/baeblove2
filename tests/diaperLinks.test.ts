@@ -179,5 +179,8 @@ describe('diaperDateFor', () => {
     expect(diaperDateFor('07:00', '2026-12-18', '2026-12-19', '07:00')).toBe('2026-12-19');
     expect(diaperDateFor('23:30', '2026-12-18', '2026-12-19', '07:00')).toBe('2026-12-18');
     expect(diaperDateFor('14:30', '2026-12-18', '2026-12-18', '14:30')).toBe('2026-12-18');
+    // Changed just before midnight, record just after it.
+    expect(diaperDateFor('23:50', '2026-12-18', '2026-12-18', '00:40')).toBe('2026-12-17');
+    expect(diaperDateFor('00:05', '2026-12-18', '2026-12-18', '23:50')).toBe('2026-12-19');
   });
 });

@@ -28,7 +28,7 @@ import {
   getLocalNowTimeStr as getCurrentTimeStr,
 } from '../../../utils/ageCalculator';
 import { formatDayLabel } from '../../../utils/dayLabel';
-import { START_AHEAD_ERROR, startAhead } from '../../../utils/timeChecks';
+import { DIAPER_AHEAD_ERROR, START_AHEAD_ERROR, isAhead } from '../../../utils/timeChecks';
 import { parseMl, roundMl } from '../../../utils/mlAmount';
 import { splitTextureRemark, stoolTextureOf, stoolWords } from '../../../utils/stoolTexture';
 import { takeFromStash, wasPumpedFresh, type StashTake } from '../../../utils/stashTake';
@@ -476,7 +476,7 @@ export function useRoutineLogForm({
     const loadChanged = loadCount !== 1;
     const hasDiaperContext = Boolean(diaper.trim() || cleanStool || loadChanged);
 
-    if (startAhead(routineDate, routineTime, Date.now())) {
+    if (isAhead(routineDate, routineTime)) {
       setRoutineError(START_AHEAD_ERROR);
       return;
     }
@@ -573,6 +573,10 @@ export function useRoutineLogForm({
 
       // A diaper with its own time is saved as its own row, linked to the feed.
       const split = splitFeedDiaper(payload, showDiaperTime ? diaperTime : '');
+      if (split.diaper && isAhead(split.diaper.date ?? '', split.diaper.time ?? '')) {
+        setRoutineError(DIAPER_AHEAD_ERROR);
+        return;
+      }
       const saveSplitDiaper = async (feedRowId: number | null): Promise<string | null> => {
         if (!split.diaper) return null;
         const saved = await addRoutineRecord({

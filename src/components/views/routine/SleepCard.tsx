@@ -1,4 +1,6 @@
-import { SleepClashHint } from '../../common/TimeHints';
+import { isDiaperAhead } from '../../common/LinkedDiaperFields';
+import { DIAPER_AHEAD_ERROR, START_AHEAD_ERROR, isAhead } from '../../../utils/timeChecks';
+import { SleepClashHint, StartAheadHint } from '../../common/TimeHints';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MapPin, Play, Square, Plus, X, Trash2, Pencil, ArrowLeftRight } from 'lucide-react';
 import { confirmDelete } from '../../../lib/deleteConfirm';
@@ -393,6 +395,14 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form) return;
+    if (isAhead(form.startDate, form.startTime) || isAhead(form.endDate, form.endTime)) {
+      setError(START_AHEAD_ERROR);
+      return;
+    }
+    if (isDiaperAhead(form.diaper, form)) {
+      setError(DIAPER_AHEAD_ERROR);
+      return;
+    }
     if (formMinutes === null) {
       setError('Woke up must be after fell asleep.');
       return;
@@ -819,6 +829,13 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                 </span>
               )}
             </div>
+            <StartAheadHint what="The sleep start" date={form.startDate} time={form.startTime} onStart={setFormStart} />
+            <StartAheadHint
+              what="The waking time"
+              date={form.endDate}
+              time={form.endTime}
+              onStart={(endDate, endTime) => setForm({ ...form, endDate, endTime, timesTouched: true, fillIn: false })}
+            />
             <SleepClashHint
               startMs={formStart}
               endMs={formEnd}

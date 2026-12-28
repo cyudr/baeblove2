@@ -1,3 +1,5 @@
+import { StartAheadHint } from '../common/TimeHints';
+import { DATE_AHEAD_ERROR, isAhead } from '../../utils/timeChecks';
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { CaregiverChips } from '../common/CaregiverChips';
@@ -34,6 +36,10 @@ export const MilestoneRecordEditor: React.FC<MilestoneRecordEditorProps> = ({ re
 
   const save = async () => {
     if (!date) return;
+    if (isAhead(date, '')) {
+      setError(DATE_AHEAD_ERROR);
+      return;
+    }
     setStatus('saving');
     setError(null);
     const result = await updateCompletedMilestone(record.milestoneId, {
@@ -67,6 +73,7 @@ export const MilestoneRecordEditor: React.FC<MilestoneRecordEditorProps> = ({ re
           className={field}
         />
       </label>
+      <StartAheadHint date={date} time="" onStart={(d) => setDate(d)} />
       <div>
         <span className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">Caregiver</span>
         <CaregiverChips

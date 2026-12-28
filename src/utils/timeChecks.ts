@@ -19,9 +19,14 @@ const localMs = (date: string, time: string): number | null => {
 
 /**
  * A start that is still to come: the last time the clock showed it instead (Dec 29 2026, from a real
- * record: a feed at 23:46 logged after midnight was saved on the new day, 22 hours ahead).
+ * record: a feed at 23:46 logged after midnight was saved on the new day, 22 hours ahead). Without a
+ * time only the date is checked, and today is offered.
  */
 export function startAhead(date: string, time: string, nowMs: number): { pastMs: number } | null {
+  if (!time) {
+    const day = localMs(date, '00:00');
+    return day !== null && day > nowMs ? { pastMs: nowMs } : null;
+  }
   const start = localMs(date, time);
   if (start === null || start <= nowMs + cfg.feedAheadMin * MINUTE) return null;
   const past = new Date(nowMs);
@@ -31,7 +36,12 @@ export function startAhead(date: string, time: string, nowMs: number): { pastMs:
   return { pastMs: past.getTime() };
 }
 
+/** Something that already happened cannot be saved at this date and time. */
+export const isAhead = (date: string, time: string): boolean => startAhead(date, time, Date.now()) !== null;
+
 export const START_AHEAD_ERROR = 'This time is still to come. Check the date and time.';
+export const DATE_AHEAD_ERROR = 'This date is still to come. Check the date.';
+export const DIAPER_AHEAD_ERROR = 'The diaper time is still to come. Check when it was changed.';
 
 /** A feed that would end in the future: when it would end, and the start if it is over now. */
 export function feedEndsAhead(

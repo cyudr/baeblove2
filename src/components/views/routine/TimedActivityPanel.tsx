@@ -1,4 +1,6 @@
-import { DuringSleepHint } from '../../common/TimeHints';
+import { isDiaperAhead } from '../../common/LinkedDiaperFields';
+import { DIAPER_AHEAD_ERROR, START_AHEAD_ERROR, isAhead } from '../../../utils/timeChecks';
+import { DuringSleepHint, StartAheadHint } from '../../common/TimeHints';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { careDayOf, careDayStartMs } from '../../../lib/dayTimes';
 import { Play, Square, X, Trash2, Pencil } from 'lucide-react';
@@ -400,6 +402,14 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form) return;
+    if (isAhead(form.startDate, form.startTime) || isAhead(form.endDate, form.endTime)) {
+      setError(START_AHEAD_ERROR);
+      return;
+    }
+    if (isDiaperAhead(form.diaper, form)) {
+      setError(DIAPER_AHEAD_ERROR);
+      return;
+    }
     if (formMinutes === null) {
       setError('The end must be after the start.');
       return;
@@ -733,6 +743,18 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
                 {formMinutes !== null ? formatSleepMinutes(formMinutes) : '–'}
               </span>
             </div>
+            <StartAheadHint
+              what="The start"
+              date={form.startDate}
+              time={form.startTime}
+              onStart={(startDate, startTime) => setForm({ ...form, startDate, startTime, timesTouched: true })}
+            />
+            <StartAheadHint
+              what="The end"
+              date={form.endDate}
+              time={form.endTime}
+              onStart={(endDate, endTime) => setForm({ ...form, endDate, endTime, timesTouched: true })}
+            />
             <DuringSleepHint startMs={formStart} endMs={formEnd} />
 
             <LinkedDiaperFields

@@ -7,7 +7,7 @@ import { useApp } from '../../../context/AppContext';
 import { CaregiverChips } from '../../common/CaregiverChips';
 import { StartAheadHint } from '../../common/TimeHints';
 import { TimeShortcuts } from '../../common/TimeShortcuts';
-import { START_AHEAD_ERROR, startAhead } from '../../../utils/timeChecks';
+import { START_AHEAD_ERROR, isAhead } from '../../../utils/timeChecks';
 import { useRecordEditIntent } from '../../../lib/recordEditIntent';
 import type { MealRecord } from '../../../types';
 import { requestQuickLog } from '../../../lib/quickLogIntent';
@@ -124,7 +124,7 @@ export const MealsCard: React.FC = () => {
       setError('Enter the date and time of the meal.');
       return;
     }
-    if (startAhead(form.date, form.time, Date.now())) {
+    if (isAhead(form.date, form.time)) {
       setError(START_AHEAD_ERROR);
       return;
     }

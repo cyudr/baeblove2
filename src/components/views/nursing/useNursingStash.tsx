@@ -1,3 +1,4 @@
+import { START_AHEAD_ERROR, isAhead } from '../../../utils/timeChecks';
 import React, { useMemo, useState } from 'react';
 import type {
   ExpressionMethod,
@@ -263,6 +264,12 @@ export function useNursingStash({
       return;
     }
 
+    const moved = Boolean(editingStashId && editingStashOriginalLocation && editingStashOriginalLocation !== stashLocation);
+    if (isAhead(stashDate, stashTime) || (moved && isAhead(stashMoveDate, stashMoveTime))) {
+      setStashFormError(START_AHEAD_ERROR);
+      return;
+    }
+
     const safeDate = stashDate || getCurrentDateStr();
     const safeTime = stashTime || getCurrentTimeStr();
     const resolvedLabel =
@@ -342,6 +349,7 @@ export function useNursingStash({
   };
 
   const handleConfirmUseStash = async (item: MilkStashItem) => {
+    if (isAhead(useDate, useTime)) return;
     const deductMl = Math.min(
       item.remainingVolumeMl,
       Math.max(0.1, parseMl(useAmountMl) ?? item.remainingVolumeMl)
@@ -376,7 +384,7 @@ export function useNursingStash({
   };
 
   const handleMoveStashLocation = async (item: MilkStashItem, targetLoc: MilkStashLocation) => {
-    if (item.location === targetLoc) return;
+    if (item.location === targetLoc || isAhead(moveDate, moveTime)) return;
     const movingFromFrozenToNonFrozen =
       (item.location === 'freezer' || item.location === 'deep-freezer') &&
       (targetLoc === 'fridge' || targetLoc === 'room');
@@ -401,6 +409,7 @@ export function useNursingStash({
   };
 
   const handleDiscardStash = async (item: MilkStashItem) => {
+    if (isAhead(useDate, useTime)) return;
     const safeUseDate = useDate || getCurrentDateStr();
     const safeUseTime = useTime || getCurrentTimeStr();
     await updateMilkStashItem(item.id, {

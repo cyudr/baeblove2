@@ -1,3 +1,5 @@
+import { StartAheadHint } from '../common/TimeHints';
+import { DATE_AHEAD_ERROR, isAhead } from '../../utils/timeChecks';
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ChildProfile, ProfileType, Gender } from '../../types';
@@ -122,6 +124,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || isSaving) return;
+    if (type === 'baby' && isAhead(dateOfEvent, '')) {
+      setSaveError(DATE_AHEAD_ERROR);
+      return;
+    }
     setSaveError(null);
     setIsSaving(true);
 
@@ -333,6 +339,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 className="w-full px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
               />
             </div>
+
+            {type === 'baby' && <StartAheadHint date={dateOfEvent} time="" onStart={(d) => setDateOfEvent(d)} />}
 
             {/* Birth or Pregnancy Baseline Stats */}
             {type === 'baby' ? (

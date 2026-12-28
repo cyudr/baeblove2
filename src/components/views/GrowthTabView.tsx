@@ -1,3 +1,5 @@
+import { isDiaperAhead } from '../common/LinkedDiaperFields';
+import { DATE_AHEAD_ERROR, DIAPER_AHEAD_ERROR, START_AHEAD_ERROR, isAhead } from '../../utils/timeChecks';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { requestQuickLog, useQuickLogIntent } from '../../lib/quickLogIntent';
 import { ImmunisationCard } from './growth/ImmunisationCard';
@@ -571,6 +573,14 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     e.preventDefault();
     setGrowthError(null);
 
+    if (isAhead(growthDate, growthTime)) {
+      setGrowthError(growthTime ? START_AHEAD_ERROR : DATE_AHEAD_ERROR);
+      return;
+    }
+    if (isDiaperAhead(diaper, { startDate: growthDate, endDate: growthDate, endTime: growthTime })) {
+      setGrowthError(DIAPER_AHEAD_ERROR);
+      return;
+    }
     if (scaleError) {
       setGrowthError(scaleError);
       return;

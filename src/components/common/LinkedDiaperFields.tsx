@@ -1,3 +1,4 @@
+import { isAhead } from '../../utils/timeChecks';
 import React, { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { APP_CONFIG } from '../../appConfig';
@@ -61,6 +62,12 @@ export function useLinkedDiapers(): { links: Map<number, LinkedRef>; byRecord: M
     return { links, byRecord: diapersByRecord(rows, links) };
   }, [routineRecords, growthRecords, activeProfile, sleep.activeRecords, activities.activeRecords]);
 }
+
+/** True when the drafted diaper's own time is still to come: the form is not saved. */
+export const isDiaperAhead = (draft: LinkedDiaperDraft, when: { startDate: string; endDate: string; endTime: string }): boolean =>
+  hasDiaper(draft) &&
+  Boolean(draft.time) &&
+  isAhead(diaperDateFor(draft.time, when.startDate, when.endDate, when.endTime), draft.time);
 
 /** Saves the drafted diaper, linked to the saved record. Returns an error text, or null. */
 export function useSaveLinkedDiaper() {

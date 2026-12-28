@@ -1,3 +1,5 @@
+import { StartAheadHint } from '../../common/TimeHints';
+import { START_AHEAD_ERROR, isAhead } from '../../../utils/timeChecks';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { careDayOf } from '../../../lib/dayTimes';
 import { Plus, X, Trash2, Bell, Check, ClipboardList, ChevronDown } from 'lucide-react';
@@ -229,8 +231,8 @@ export const MedicineCard: React.FC = () => {
       setError('Enter the date and time the dose was given.');
       return;
     }
-    if (at > Date.now() + 5 * 60_000) {
-      setError('The dose time is in the future. Check the date and time.');
+    if (isAhead(form.date, form.time)) {
+      setError(START_AHEAD_ERROR);
       return;
     }
     setIsSaving(true);
@@ -640,6 +642,7 @@ export const MedicineCard: React.FC = () => {
               </label>
             </div>
             <TimeShortcuts onPick={(d, t) => setForm({ ...form, date: d, time: t })} />
+            <StartAheadHint date={form.date} time={form.time} onStart={(d, t) => setForm({ ...form, date: d, time: t })} />
 
             {formWarning && (
               <p role="status" className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 px-3 py-2 text-xs font-semibold text-amber-900 dark:text-amber-100">
