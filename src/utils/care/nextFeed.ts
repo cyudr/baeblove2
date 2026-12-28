@@ -13,7 +13,7 @@ import {
   parseRoutineRecordLocalTimestamp,
 } from './routineBuckets';
 import { isNightAt } from '../../lib/dayTimes';
-import { DEFAULT_MILK_FORMULA, classifyDiaperValue, formatDiaperLoadText, parseDiaperLoadCount } from './routineValues';
+import { DEFAULT_MILK_FORMULA, classifyDiaperValue, formatDiaperLoadText, normalizeFeedingMethod, parseDiaperLoadCount } from './routineValues';
 
 // Moved out of careInterpreter.ts with the code unchanged.
 
@@ -75,6 +75,10 @@ export interface NextFeedRecommendation {
    * The lastFeed* fields above are the last full feed, which the next feed is timed from.
    */
   latestLogged: LatestLoggedFeed;
+  /** False when the setting leaves breastfeeds out of the next feed (see feedsForTiming). */
+  breastfeedsCounted: boolean;
+  /** True when a breastfeed since the last feed that counts was left out of the next feed time. */
+  breastfeedSkipped: boolean;
   /** Interval from the last feed to the recommended next feed, e.g. "3h 10m gap". */
   gapFromLastLabel: string | null;
   /** Start times (ms) of logged feeds counted as treats: small and well before the usual gap. */
@@ -372,7 +376,34 @@ export interface NextFeedTargetGapContext {
   /** Per-feed range (mL); the next feed amount stays inside it. */
   perFeedMinMl?: number | null;
   perFeedMaxMl?: number | null;
+  /** False leaves breastfeeds without millilitres out (milk formula settings). Missing = they count. */
+  breastfeedsCount?: boolean;
 }
+
+/**
+ * The feeds the next one is worked out from. With the setting off, breastfeeds without millilitres
+ * are left out as if not logged, so a bottle given with one is timed from the bottle. When no other
+ * feed was logged in the 24 hours up to the newest one, the breastfeeds count all the same: the baby
+ * is breastfed, and a bottle from days ago says nothing about the next feed.
+ */
+function feedsForTiming(
+  records: RoutineRecord[],
+  everyFeed: Array<ClusteredFeedSession & { startMs: number }>,
+  breastfeedsCount: boolean
+): { sessions: Array<ClusteredFeedSession & { startMs: number }>; breastfeedsCounted: boolean } {
+  if (breastfeedsCount || !everyFeed.some((s) => s.hasBreastfeed)) return { sessions: everyFeed, breastfeedsCounted: breastfeedsCount };
+  const others = timedFeedSessions(
+    records.filter((r) => normalizeFeedingMethod(r.feeding_method) !== 'latch' || (r.emb_mL ?? 0) + (r.formula_mL ?? 0) > 0)
+  );
+  const newestMs = everyFeed[everyFeed.length - 1].startMs;
+  if (others.length === 0 || newestMs - others[others.length - 1].startMs > 24 * 3_600_000) {
+    return { sessions: everyFeed, breastfeedsCounted: true };
+  }
+  return { sessions: others, breastfeedsCounted: false };
+}
+
+const timedFeedSessions = (records: RoutineRecord[]) =>
+  clusterFeedSessions(records).filter((s): s is ClusteredFeedSession & { startMs: number } => s.startMs !== null);
 
 /**
  * Predicts the next feeding time from the baby's past feeding rhythm, configured target feed count
@@ -393,11 +424,9 @@ export function computeNextFeedRecommendation(
   now: Date = new Date(),
   targetGapContext?: NextFeedTargetGapContext
 ): NextFeedRecommendation | null {
-  const allSessions = clusterFeedSessions(records).filter(
-    (s): s is ClusteredFeedSession & { startMs: number } => s.startMs !== null
-  );
-
-  if (allSessions.length === 0) return null;
+  const everyFeed = timedFeedSessions(records);
+  if (everyFeed.length === 0) return null;
+  const { sessions: allSessions, breastfeedsCounted } = feedsForTiming(records, everyFeed, targetGapContext?.breastfeedsCount !== false);
 
   // Small feeds squeezed in well before the usual gap are treats: their milk still counts, but
   // they are not feeds for the rhythm, the next feed time or the day's feed count (owner, Dec 21 2026).
@@ -748,7 +777,7 @@ export function computeNextFeedRecommendation(
   const elapsedSinceLastMin = elapsedMinSince(latestSessionMs);
   const elapsedSinceLastLabel = elapsedLabel(elapsedSinceLastMin);
 
-  const newestSession = allSessions[allSessions.length - 1];
+  const newestSession = everyFeed[everyFeed.length - 1];
   const newestDate = new Date(newestSession.startMs);
   const newestYmd = formatLocalDateYMD(newestDate);
   const latestLogged: LatestLoggedFeed = {
@@ -799,6 +828,8 @@ export function computeNextFeedRecommendation(
     elapsedSinceLastMin,
     elapsedSinceLastLabel,
     latestLogged,
+    breastfeedsCounted,
+    breastfeedSkipped: !breastfeedsCounted && newestSession.hasBreastfeed && newestSession.startMs > latestSessionMs,
     gapFromLastLabel,
     recommendedMl: nextAmountMl,
     baseFeedMl: recommendedFeedMl,

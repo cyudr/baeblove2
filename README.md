@@ -415,7 +415,8 @@ Daily care.
   sideways-scrolling timeline of past days and tomorrow's plan. The plan can hold more feeds than
   your feeds per day when hours or milk are left. Each bottle shows in the colour of its own milk, green for EBM and
   amber for formula (a bottle with both shows both). A breastfeed logged in Routine shows as a **violet slice** with a
-  baby icon, and its time and minutes next to it, in between the bottles: it counts as a feed and moves the next feed time, but has no
+  baby icon, and its time and minutes next to it, in between the bottles: it counts as a feed and moves the next feed time (switch this off under
+  **Formula**, **Count a breastfeed towards the next feed time**, to time it from the last bottle), but has no
   millilitres, so a longer breastfeed gets a wider slice. Under the bar are the EBM and
   formula in mL, then the gap to the target and the day's breastfeed total, such as Breastfeed 1 h 10 min. Tap a feed to edit it; tap a
   planned feed to change or skip it. The **+** (**Plan feed**) under the bar, or a tap on an empty part of

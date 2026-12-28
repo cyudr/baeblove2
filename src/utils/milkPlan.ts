@@ -1,6 +1,6 @@
 import { careDayOf, careDayStartMs, careTimeMs, feedMergeGapMin } from '../lib/dayTimes';
 import { APP_CONFIG } from '../appConfig';
-import { formatDurationHm, type NextFeedRecommendation } from './careInterpreter';
+import { formatDurationHm, type DailyRoutineBucket, type NextFeedRecommendation } from './careInterpreter';
 import { gapAtTimeMin } from './care/nextFeed';
 
 /**
@@ -53,6 +53,22 @@ export function countLoggedFeeds(dateYmd: string, loggedTimes: string[]): number
     prev = v;
   }
   return n;
+}
+
+/**
+ * HH:MM of the day's logged feeds that the plan counts: milk and breastfeeds, or milk alone when the
+ * setting leaves breastfeeds out (rec.breastfeedsCounted). A bottle given with a breastfeed then has
+ * its own time instead of the breastfeed's.
+ */
+export function loggedFeedTimes(
+  bucket: Pick<DailyRoutineBucket, 'feedEntries' | 'breastfeedEntries'> | null | undefined,
+  rec: Pick<NextFeedRecommendation, 'breastfeedsCounted'> | null | undefined
+): string[] {
+  const milk = bucket?.feedEntries ?? [];
+  if (rec?.breastfeedsCounted === false) {
+    return milk.flatMap((e) => (e.parts ? e.parts.filter((p) => !p.isLatch || p.ml > 0).map((p) => p.time) : [e.time]));
+  }
+  return [...milk, ...(bucket?.breastfeedEntries ?? [])].map((e) => e.time);
 }
 
 /**
@@ -478,7 +494,7 @@ export function planTodayFeeds(args: {
   perFeedMaxMl: number | null;
   /** The user's minimum feed size (mL): no suggested feed is planned below it. */
   minFeedMl?: number | null;
-  /** HH:MM of the feeds logged today (milk and breastfeeds). */
+  /** HH:MM of the feeds logged today (loggedFeedTimes). */
   loggedTimes: string[];
   /** Today's changes by hand. */
   edits: MilkPlanEdit[];

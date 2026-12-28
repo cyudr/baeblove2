@@ -391,6 +391,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
         ageDays: routineInsights.focusAgeDays,
         perFeedMinMl: routineInsights.perFeedMinMl,
         perFeedMaxMl: routineInsights.perFeedMaxMl,
+        breastfeedsCount: routineInsights.breastfeedsCountForNextFeed,
       }
     );
   }, [
@@ -398,6 +399,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     records,
     routineInsights.recommendedFeedMl,
     routineInsights.estimatedTargetMl,
+    routineInsights.breastfeedsCountForNextFeed,
     feedsPerDay,
     dayTimes,
   ]);
