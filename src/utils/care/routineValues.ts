@@ -20,6 +20,9 @@ export interface DailyFeedEntry {
   /** True when the feed also held a breastfeed (a latch, then a bottle), with its minutes. */
   hasBreastfeed?: boolean;
   breastfeedMin?: number;
+  /** Each breastfeed in the feed, and when its milk began, so the two are drawn apart. */
+  breastfeeds?: { time: string; durationMin: number }[];
+  milkTime?: string;
   /** How long the feed took, in minutes (0 when not logged). Feed marks stretch over it. */
   durationMin?: number;
   /** Caregivers who logged the feeds in this session ("Logged by" in the bar tip). */
@@ -35,9 +38,10 @@ export interface DailyRoutineBucket {
   totalMl: number;
   feedCount: number;
   feedEntries: DailyFeedEntry[];
-  /** Breastfeeds (latch, no millilitres): counted in feedCount but not in any mL total. */
+  /** Feeds with a breastfeed (latch), alone or with a bottle: counted in feedCount, its minutes in no mL total. */
   breastfeedCount: number;
   breastfeedMin: number;
+  /** Breastfeeds without any millilitres; one with a bottle is in feedEntries (hasBreastfeed). */
   breastfeedEntries: { sortKey: string; time: string; durationMin: number; loggedBy?: string[]; recordIds?: number[] }[];
   /** Feeds logged with only how long they took (no millilitres, not a latch): amount not known. */
   unmeasuredFeedEntries?: { sortKey: string; time: string; durationMin: number }[];

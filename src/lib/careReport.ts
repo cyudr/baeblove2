@@ -388,7 +388,7 @@ export function buildDailyReport(date: string, inp: ReportInputs, name: string):
           : s.totalMl > 0
             ? `${formatMl(s.totalMl)} mL ${s.ebmMl > 0 ? 'breast milk' : 'formula'}`
             : '',
-        s.hasBreastfeed ? `breastfeed${s.durationMin > 0 ? ` ${formatSleepMinutes(s.durationMin)}` : ''}` : '',
+        s.hasBreastfeed ? `breastfeed${s.breastfeedMin > 0 ? ` ${formatSleepMinutes(s.breastfeedMin)}` : ''}` : '',
         !s.hasBreastfeed && s.totalMl <= 0 ? `${formatSleepMinutes(s.durationMin)}, amount not logged` : '',
       ]
         .filter(Boolean)
