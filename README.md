@@ -434,7 +434,7 @@ good (CDC/AAP guidance), one button to discard everything expired (the feed form
 expired milk), moving and thawing, and a "bottles for tomorrow" plan. Correcting a pump also corrects its
 unused bottle, and a timer that was never saved is shown until you save or clear it. A night mode dims
 the screen during night feeds. A latch, or milk fed fresh, can also be logged as a feed in Routine; edit
-the session to add that feed later or take it out again.
+the session to add that feed later or take it out again. Deleting the session deletes that feed too.
 
 ### Growth
 Weight, length, head size and temperature. Log tiles for Measure, Vaccine and Visit (paediatric

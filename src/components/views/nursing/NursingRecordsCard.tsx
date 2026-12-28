@@ -35,9 +35,10 @@ import {
 export interface NursingRecordsCardProps {
   activeProfile: import("../../../types").ChildProfile | undefined;
   availableLoggers: string[];
-  deleteBreastfeedingSession: (id: string) => Promise<{
-        error?: string;
-    }>;
+  /** Deletes a session, and its feed in Routine when it has one. */
+  deleteSession: (s: BreastfeedingSession) => Promise<void>;
+  /** What the delete does to the session's feed in Routine, for the confirmation (none: undefined). */
+  deleteSessionDetail: (s: BreastfeedingSession) => string | undefined;
   foldedLogLimit: 5;
   historyLoggerFilter: string[];
   isSessionTableExpanded: boolean;
@@ -62,7 +63,8 @@ export interface NursingRecordsCardProps {
 export const NursingRecordsCard: React.FC<NursingRecordsCardProps> = ({
   activeProfile,
   availableLoggers,
-  deleteBreastfeedingSession,
+  deleteSession,
+  deleteSessionDetail,
   foldedLogLimit,
   historyLoggerFilter,
   isSessionTableExpanded,
@@ -326,7 +328,9 @@ export const NursingRecordsCard: React.FC<NursingRecordsCardProps> = ({
                             type="button"
                             onClick={() =>
                               deleteWithUndo(`nursing:${s.id}`, `${typeLabel.toLowerCase()} ${s.time ? s.time.slice(0, 5) : ''}`.trim(), () =>
-                                void deleteBreastfeedingSession(s.id)
+                                void deleteSession(s),
+                                undefined,
+                                deleteSessionDetail(s)
                               )
                             }
                             className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"

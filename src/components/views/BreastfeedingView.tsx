@@ -13,7 +13,7 @@ import { APP_CONFIG } from '../../appConfig';
 import { formatProfileAge } from '../../utils/stageTimeline';
 import { useApp } from '../../context/AppContext';
 import { useHistoryNeed } from '../../hooks/useHistoryNeed';
-import { linkedRoutineRow, sessionsInRoutine } from '../../lib/nursingLinks';
+import { linkedRoutineRow, removeFeedFromRow, sessionsInRoutine } from '../../lib/nursingLinks';
 import { useAutoFoldTimer } from '../../hooks/useAutoFoldTimer';
 import {
   findActiveDbAlarmForCategory,
@@ -614,6 +614,30 @@ export const BreastfeedingView: React.FC = () => {
     () => sessionsInRoutine(activeBreastfeedingSessions, profileRoutineRecords),
     [activeBreastfeedingSessions, profileRoutineRecords]
   );
+
+  // Deleting a session takes its feed out of Routine too (owner, Dec 28 2026). The delete runs after
+  // the undo time, so it reads the Routine rows as they are then.
+  const routineRowsRef = useRef(profileRoutineRecords);
+  routineRowsRef.current = profileRoutineRecords;
+  const deleteSessionDetail = (s: BreastfeedingSession): string | undefined => {
+    const row = linkedRoutineRow(s, profileRoutineRecords);
+    if (!row) return undefined;
+    return removeFeedFromRow(s, row) === 'delete'
+      ? `Its feed ${(row.time ?? '').slice(0, 5)} in Routine is deleted too.`
+      : `Its feed ${(row.time ?? '').slice(0, 5)} is taken out of Routine too. What else is on that Routine record stays.`;
+  };
+  const deleteSession = async (s: BreastfeedingSession) => {
+    const row = linkedRoutineRow(s, routineRowsRef.current);
+    const res = await deleteBreastfeedingSession(s.id);
+    if (res.error) {
+      setFormNotice(`The session was not deleted: ${res.error}`);
+      return;
+    }
+    if (!row) return;
+    const change = removeFeedFromRow(s, row);
+    const feed = change === 'delete' ? await removeRoutineRecord(row.id) : await editRoutineRecord(row.id, change);
+    if (feed.error) setFormNotice(`The session was deleted, but not its feed in Routine: ${feed.error}`);
+  };
 
   const {
     handleSaveSessionForm,
@@ -1288,7 +1312,8 @@ export const BreastfeedingView: React.FC = () => {
       <NursingRecordsCard
         activeProfile={activeProfile}
         availableLoggers={availableLoggers}
-        deleteBreastfeedingSession={deleteBreastfeedingSession}
+        deleteSession={deleteSession}
+        deleteSessionDetail={deleteSessionDetail}
         foldedLogLimit={foldedLogLimit}
         historyLoggerFilter={historyLoggerFilter}
         isSessionTableExpanded={isSessionTableExpanded}
