@@ -12,6 +12,7 @@ import {
   saveMilkPlanEdit,
 } from '../../lib/milkPlanEdits';
 import { planTimeMs, plannedFeedNear } from '../../utils/milkPlan';
+import { normalizeFeedingMethod } from '../../utils/care/routineValues';
 import type { PlannedFeedPick } from './RoutineTrendCharts';
 
 const OVERLAY =
@@ -256,6 +257,7 @@ export const LoggedFeedPicker: React.FC<{
         <div className="mt-4 space-y-2">
           {rows.map((r) => {
             const parts = [
+              normalizeFeedingMethod(r.feeding_method) === 'latch' ? 'Breastfeed' : '',
               r.emb_mL ? `EBM ${formatMl(r.emb_mL)} mL` : '',
               r.formula_mL ? `Formula ${formatMl(r.formula_mL)} mL` : '',
               r.feed_duration_min ? `${r.feed_duration_min} min` : '',

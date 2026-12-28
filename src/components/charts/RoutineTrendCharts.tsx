@@ -15,7 +15,6 @@ import {
   buildDailyWeightResolver,
   computeNextFeedRecommendation,
   DEFAULT_MILK_FORMULA,
-  type DailyFeedEntry,
   type DailySpanOption,
   type NextFeedRecommendation,
   type ResolvedDailyWeight,
@@ -124,7 +123,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   recordsRef.current = records;
   const onEditFeedRef = useRef(onEditFeedRecord);
   onEditFeedRef.current = onEditFeedRecord;
-  const handlePickLoggedFeed = useCallback((entry: DailyFeedEntry) => {
+  const handlePickLoggedFeed = useCallback((entry: { recordIds?: number[] }) => {
     const ids = new Set((entry.recordIds ?? []).filter((id) => id > 0));
     const rows = recordsRef.current
       .filter((r) => ids.has(r.id))

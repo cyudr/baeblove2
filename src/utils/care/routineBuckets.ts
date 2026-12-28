@@ -72,6 +72,8 @@ export interface ClusteredFeedSession {
   /** True when the session holds a breastfeed: a record whose feeding method is latch (a latch
    *  logged only in Nursing is not a feed). A duration alone never makes a breastfeed. */
   hasBreastfeed: boolean;
+  /** Minutes of the breastfeeds in the session. */
+  breastfeedMin: number;
   /** True when the session holds a feed with minutes but no millilitres (amount not known):
    *  a breastfeed, or a feed logged with only how long it took. Amount maths leaves these out. */
   hasUnmeasuredFeed: boolean;
@@ -141,6 +143,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
         recordCount: 1,
         recordIds: [r.id],
         hasBreastfeed: isLatch,
+        breastfeedMin: isLatch ? durationMin : 0,
         hasUnmeasuredFeed: totalMl <= 0 && durationMin > 0,
         ...((r.name ?? '').trim() ? { loggedBy: [(r.name ?? '').trim()] } : {}),
         sortKey: `9999999999999999|${dateKey}|${fallbackTime || '99:99'}|${r.created_at || ''}|${String(r.id).padStart(10, '0')}`,
@@ -174,6 +177,7 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
         recordCount: 1,
         recordIds: [ev.id],
         hasBreastfeed: ev.isLatch,
+        breastfeedMin: ev.isLatch ? ev.durationMin : 0,
         hasUnmeasuredFeed: ev.ebmMl + ev.formulaMl <= 0 && ev.durationMin > 0,
         ...(ev.name ? { loggedBy: [ev.name] } : {}),
         sortKey: `${String(ev.ts).padStart(16, '0')}|${String(ev.id).padStart(10, '0')}`,
@@ -186,7 +190,10 @@ export function clusterFeedSessions(records: RoutineRecord[]): ClusteredFeedSess
       current.durationMin += ev.durationMin;
       current.recordCount += 1;
       current.recordIds.push(ev.id);
-      if (ev.isLatch) current.hasBreastfeed = true;
+      if (ev.isLatch) {
+        current.hasBreastfeed = true;
+        current.breastfeedMin += ev.durationMin;
+      }
       if (ev.ebmMl + ev.formulaMl <= 0 && ev.durationMin > 0) current.hasUnmeasuredFeed = true;
       if (ev.name) current.loggedBy = [...(current.loggedBy ?? []), ev.name];
       current.lastRawMs = ev.ts;
@@ -272,6 +279,8 @@ export function buildDailyRoutineBucketMap(records: RoutineRecord[]): Map<string
         sortKey: session.sortKey,
         time: session.time,
         durationMin: session.durationMin,
+        ...(session.loggedBy ? { loggedBy: session.loggedBy } : {}),
+        recordIds: session.recordIds,
       });
     }
     if (session.totalMl > 0) {
@@ -282,6 +291,7 @@ export function buildDailyRoutineBucketMap(records: RoutineRecord[]): Map<string
         formulaMl: session.formulaMl,
         totalMl: session.totalMl,
         durationMin: session.durationMin,
+        ...(session.hasBreastfeed ? { hasBreastfeed: true, breastfeedMin: session.breastfeedMin } : {}),
         ...(session.loggedBy ? { loggedBy: session.loggedBy } : {}),
         recordIds: session.recordIds,
       });
