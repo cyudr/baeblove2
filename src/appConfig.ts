@@ -1458,11 +1458,11 @@ export const APP_CONFIG = {
       /** Minimum slice width (%) required to print the unit-free volume label inside the bar. */
       insideVolumeMinWidthPct: 5.5,
       /**
-       * A breastfeed's slice has no millilitres, so it is as wide as it was long: this share of the
-       * bar (%) per minute, inside the limits (owner, Dec 28 2026: no numbers inside the bar).
+       * A breastfeed's slice has no millilitres. Its width (% of the bar) is room for the baby icon
+       * plus a bit per minute, so a longer one is wider (owner, Dec 28 2026: icon in, minutes outside the bar).
        */
-      breastfeedPctPerMin: 0.35,
-      breastfeedMinWidthPct: 2,
+      breastfeedIconWidthPct: 4,
+      breastfeedPctPerMin: 0.15,
       breastfeedMaxWidthPct: 14,
       /** All breastfeed slots of a day together take at most this much of the bar (%). */
       breastfeedSlotsMaxPct: 60,

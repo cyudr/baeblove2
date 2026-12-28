@@ -3,6 +3,8 @@ import { DATA_KINDS } from '../../../lib/dataKinds';
 import { loggedByText } from '../../../utils/caregiver';
 import type { BreastfeedSlot, MilkBarScale } from '../../../utils/milkBarLayout';
 
+const LatchIcon = DATA_KINDS.latch.icon;
+
 /** "Breastfeed 09:00, 12 min (amount not measured) · Mum" */
 export function latchText(slot: BreastfeedSlot): string {
   const by = loggedByText(slot.loggedBy);
@@ -16,7 +18,7 @@ interface SlotsProps {
   scale: MilkBarScale;
 }
 
-/** The slices inside the bar: plain violet, as wide as the breastfeed was long. */
+/** The slices inside the bar: violet with the baby icon, wider for a longer breastfeed. */
 export const BreastfeedBarMarks: React.FC<SlotsProps> = ({ slots, scale }) => (
   <>
     {slots.map((slot, idx) => (
@@ -24,8 +26,10 @@ export const BreastfeedBarMarks: React.FC<SlotsProps> = ({ slots, scale }) => (
         key={slot.key}
         title={latchText(slot)}
         style={{ left: `${scale.slotLeftPct(idx)}%`, width: `${scale.slotPct(idx)}%` }}
-        className="absolute inset-y-0 z-[15] bg-violet-600 dark:bg-violet-500 border-x border-white dark:border-stone-900"
-      />
+        className="absolute inset-y-0 z-[15] bg-violet-600 dark:bg-violet-500 border-x border-white dark:border-stone-900 text-white flex items-center justify-center overflow-hidden"
+      >
+        <LatchIcon className="w-3 h-3 max-w-full shrink-0" aria-hidden="true" />
+      </span>
     ))}
   </>
 );
@@ -69,7 +73,7 @@ export const BreastfeedLegend: React.FC<{ slots: BreastfeedSlot[] }> = ({ slots 
   if (slots.length === 0) return null;
   return (
     <span className="inline-flex items-center gap-1 whitespace-nowrap">
-      <span className="w-2 h-2 rounded-xs bg-violet-600 dark:bg-violet-500" />
+      <LatchIcon className="w-3 h-3 p-px rounded-xs bg-violet-600 dark:bg-violet-500 text-white" aria-hidden="true" />
       Breast
     </span>
   );

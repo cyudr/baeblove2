@@ -56,7 +56,7 @@ export function breastfeedSlots(bucket: Pick<DailyRoutineBucket, 'feedEntries' |
 }
 
 export interface MilkBarScale {
-  /** Width of slot `index`, % of the bar: as wide as the breastfeed was long. */
+  /** Width of slot `index`, % of the bar: a longer breastfeed is wider. */
   slotPct: (index: number) => number;
   /** Where milk that starts at `ml` begins, % (after the slots cut in there). */
   startPct: (ml: number) => number;
@@ -73,7 +73,7 @@ export function milkBarScale(
 ): MilkBarScale {
   const cfg = APP_CONFIG.charts.milkIntakeBar;
   const wanted = slots.map((s) =>
-    Math.max(cfg.breastfeedMinWidthPct, Math.min(cfg.breastfeedMaxWidthPct, s.durationMin * cfg.breastfeedPctPerMin))
+    Math.min(cfg.breastfeedMaxWidthPct, cfg.breastfeedIconWidthPct + s.durationMin * cfg.breastfeedPctPerMin)
   );
   const wantedTotal = wanted.reduce((sum, w) => sum + w, 0);
   // A day with many breastfeeds shrinks them all alike, so a longer one stays wider.
