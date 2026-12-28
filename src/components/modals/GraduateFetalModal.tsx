@@ -1,3 +1,5 @@
+import { StartAheadHint } from '../common/TimeHints';
+import { isAhead } from '../../utils/timeChecks';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ChildProfile, Gender } from '../../types';
@@ -39,7 +41,7 @@ export const GraduateFetalModal: React.FC<GraduateFetalModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!babyName.trim()) return;
+    if (!babyName.trim() || isAhead(birthDate, '')) return;
 
     // Convert input values to metric kg / cm for storage
     let weightKg: number | undefined;
@@ -189,6 +191,8 @@ export const GraduateFetalModal: React.FC<GraduateFetalModalProps> = ({
             />
           </div>
 
+          <StartAheadHint date={birthDate} time="" onStart={(d) => setBirthDate(d)} />
+
           {/* Newborn Baseline Biometrics */}
           <div>
             <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
@@ -284,7 +288,8 @@ export const GraduateFetalModal: React.FC<GraduateFetalModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-bold text-white bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
+              disabled={isAhead(birthDate, '')}
+              className="disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2 text-xs font-bold text-white bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
             >
               <Baby className="w-4 h-4" />
               <span>Graduate to Baby Profile</span>

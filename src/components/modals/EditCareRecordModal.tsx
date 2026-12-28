@@ -1,3 +1,5 @@
+import { StartAheadHint } from '../common/TimeHints';
+import { DATE_AHEAD_ERROR, DIAPER_AHEAD_ERROR, START_AHEAD_ERROR, isAhead } from '../../utils/timeChecks';
 import React, { useEffect, useState } from 'react';
 import { computeNetWeight } from '../../utils/growthScale';
 import { useClothesWeight } from '../../hooks/useClothesWeight';
@@ -146,6 +148,10 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
     e.preventDefault();
     if (isSaving) return;
     setErrorMsg(null);
+    if (isAhead(date, time)) {
+      setErrorMsg(time ? START_AHEAD_ERROR : DATE_AHEAD_ERROR);
+      return;
+    }
     setIsSaving(true);
 
     try {
@@ -235,6 +241,10 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
         };
         // A diaper with its own time becomes its own row, saved first so it is never lost.
         const split = splitFeedDiaper(payload, showDiaperTime ? diaperTime : '');
+        if (split.diaper && isAhead(split.diaper.date ?? '', split.diaper.time ?? '')) {
+          setErrorMsg(DIAPER_AHEAD_ERROR);
+          return;
+        }
         if (split.diaper) {
           const saved = await addRoutineRecord({
             ...split.diaper,
@@ -301,6 +311,14 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          <StartAheadHint
+            date={date}
+            time={time}
+            onStart={(d, t) => {
+              setDate(d);
+              setTime(t);
+            }}
+          />
           {isGrowth ? (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

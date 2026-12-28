@@ -1,3 +1,4 @@
+import { isAhead } from '../../../utils/timeChecks';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { careDayOfDateTime, careDayStartMs } from '../../../lib/dayTimes';
 import { ChevronDown, Pill, Plus, Trash2, X } from 'lucide-react';
@@ -233,6 +234,10 @@ export function useFeedCourseDoses(
         (dose !== null && draft.unit.trim() !== before.unit) ||
         time !== before.time;
       if (!changed) continue;
+      if (time && time !== before.time && isAhead(d.date ?? '', time)) {
+        failed.push(`${name} (its time is still to come)`);
+        continue;
+      }
       const res = await health.edit(d.id, {
         medicine: name,
         dose,

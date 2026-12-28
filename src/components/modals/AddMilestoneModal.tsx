@@ -1,3 +1,5 @@
+import { StartAheadHint } from '../common/TimeHints';
+import { DATE_AHEAD_ERROR, isAhead } from '../../utils/timeChecks';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { MilestoneCategory } from '../../types';
@@ -32,6 +34,10 @@ export const AddMilestoneModal: React.FC<AddMilestoneModalProps> = ({
     e.preventDefault();
     if (!title.trim() || saving) return;
 
+    if (isAhead(dateAchieved, '')) {
+      setError(DATE_AHEAD_ERROR);
+      return;
+    }
     setSaving(true);
     setError(null);
     const result = await addCustomMilestone({
@@ -121,6 +127,9 @@ export const AddMilestoneModal: React.FC<AddMilestoneModalProps> = ({
                 onChange={(e) => setDateAchieved(e.target.value)}
                 className="w-full px-3 py-2 text-sm bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-stone-400"
               />
+            </div>
+            <div className="sm:col-span-2 empty:hidden">
+              <StartAheadHint date={dateAchieved} time="" onStart={(d) => setDateAchieved(d)} />
             </div>
             <div className="sm:col-span-2">
               <span className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">Caregiver</span>

@@ -1,4 +1,4 @@
-import { START_AHEAD_ERROR, startAhead } from '../../../utils/timeChecks';
+import { START_AHEAD_ERROR, isAhead } from '../../../utils/timeChecks';
 import React from 'react';
 import { APP_CONFIG } from '../../../appConfig';
 import {
@@ -200,7 +200,7 @@ export function useNursingSessionActions({
     const leftVolumeMl = formLeftVolMl.trim() ? Math.max(0, parseMl(formLeftVolMl) ?? 0) : undefined;
     const rightVolumeMl = formRightVolMl.trim() ? Math.max(0, parseMl(formRightVolMl) ?? 0) : undefined;
 
-    if (startAhead(formDate, formTime, Date.now())) {
+    if (isAhead(formDate, formTime)) {
       setFormError(START_AHEAD_ERROR);
       return;
     }

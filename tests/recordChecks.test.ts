@@ -74,6 +74,11 @@ describe('start that is still to come', () => {
     expect(startAhead('2026-01-10', '23:46', at('2026-01-11', '01:24'))).toBeNull();
     expect(startAhead('2026-01-11', '', at('2026-01-11', '01:24'))).toBeNull();
   });
+  it('offers today for a date without a time', () => {
+    const now = at('2026-01-11', '01:24');
+    expect(startAhead('2026-01-12', '', now)?.pastMs).toBe(now);
+    expect(startAhead('', '', now)).toBeNull();
+  });
 });
 
 describe('sleep over something else', () => {

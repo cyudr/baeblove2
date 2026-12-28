@@ -1,3 +1,5 @@
+import { StartAheadHint } from '../../common/TimeHints';
+import { isAhead } from '../../../utils/timeChecks';
 import React from 'react';
 import {
   ArrowRightLeft,
@@ -455,6 +457,15 @@ export const NursingStashCard: React.FC<NursingStashCardProps> = ({
                 </button>
               </div>
 
+              <StartAheadHint
+                date={stashDate}
+                time={stashTime}
+                onStart={(d, t) => {
+                  setStashDate(d);
+                  setStashTime(t);
+                syncAutoBatchLabel(stashContainerType, d, t);
+                }}
+              />
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <div>
                   <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
@@ -647,6 +658,18 @@ export const NursingStashCard: React.FC<NursingStashCardProps> = ({
                     </div>
                   </div>
                 )}
+
+              {editingStashItem && editingStashOriginalLocation && editingStashOriginalLocation !== stashLocation && (
+                <StartAheadHint
+                  what="The move"
+                  date={stashMoveDate}
+                  time={stashMoveTime}
+                  onStart={(d, t) => {
+                    setStashMoveDate(d);
+                    setStashMoveTime(t);
+                  }}
+                />
+              )}
 
               {/* Existing Movement History preview when editing */}
               {editingStashItem && (editingStashItem.movementHistory?.length ?? 0) > 0 && (
@@ -1036,11 +1059,20 @@ export const NursingStashCard: React.FC<NursingStashCardProps> = ({
                                   <span>Log EBM to Routine</span>
                                 </label>
                               </div>
+                              <StartAheadHint
+                                date={useDate}
+                                time={useTime}
+                                onStart={(d, t) => {
+                                  setUseDate(d);
+                                  setUseTime(t);
+                                }}
+                              />
                               <div className="flex items-center gap-2">
                                 <button
                                   type="button"
                                   onClick={() => void handleDiscardStash(item)}
-                                  className="px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/60 rounded-lg cursor-pointer"
+                                  disabled={isAhead(useDate, useTime)}
+                                  className="disabled:opacity-40 disabled:cursor-not-allowed px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/60 rounded-lg cursor-pointer"
                                 >
                                   Mark Discarded
                                 </button>
@@ -1054,7 +1086,8 @@ export const NursingStashCard: React.FC<NursingStashCardProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => void handleConfirmUseStash(item)}
-                                  className="px-3 py-1 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg cursor-pointer"
+                                  disabled={isAhead(useDate, useTime)}
+                                  className="disabled:opacity-40 disabled:cursor-not-allowed px-3 py-1 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg cursor-pointer"
                                 >
                                   Confirm Use
                                 </button>
@@ -1108,6 +1141,14 @@ export const NursingStashCard: React.FC<NursingStashCardProps> = ({
                                 </button>
                               </div>
 
+                              <StartAheadHint
+                                date={moveDate}
+                                time={moveTime}
+                                onStart={(d, t) => {
+                                  setMoveDate(d);
+                                  setMoveTime(t);
+                                }}
+                              />
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-xs font-bold text-stone-800 dark:text-stone-200">
                                   Move batch to:
@@ -1123,7 +1164,7 @@ export const NursingStashCard: React.FC<NursingStashCardProps> = ({
                                     <button
                                       key={loc.value}
                                       type="button"
-                                      disabled={isCurrent}
+                                      disabled={isCurrent || isAhead(moveDate, moveTime)}
                                       onClick={() => void handleMoveStashLocation(item, loc.value)}
                                       className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 hover:border-sky-400 text-stone-800 dark:text-stone-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                                     >

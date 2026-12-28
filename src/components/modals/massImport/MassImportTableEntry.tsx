@@ -1,3 +1,4 @@
+import { StartAheadHint } from '../../common/TimeHints';
 import React from 'react';
 import {
   classifyTemperature,
@@ -286,6 +287,16 @@ export const MassImportTableEntry: React.FC<MassImportTableEntryProps> = ({
                       )}
 
                       <div className="space-y-3">
+                        {row.selected && (
+                          <StartAheadHint
+                            date={row.date}
+                            time={row.time}
+                            onStart={(date, time) =>
+                              setRoutineDrafts((prev) => prev.map((item) => (item._key === row._key ? { ...item, date, time } : item)))
+                            }
+                          />
+                        )}
+
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
                           <div className="min-w-0 col-span-2 sm:col-span-1">
                             <label className="block text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300 mb-1">
@@ -674,6 +685,16 @@ export const MassImportTableEntry: React.FC<MassImportTableEntryProps> = ({
                           <div className="px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/60 text-[0.6875rem] text-amber-900 dark:text-amber-200">
                             {dupMatch.reason}
                           </div>
+                        )}
+
+                        {row.selected && (
+                          <StartAheadHint
+                            date={row.date}
+                            time={row.time}
+                            onStart={(date, time) =>
+                              setGrowthDrafts((prev) => prev.map((item) => (item._key === row._key ? { ...item, date, time } : item)))
+                            }
+                          />
                         )}
 
                         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">

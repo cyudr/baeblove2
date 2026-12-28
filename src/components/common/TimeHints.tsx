@@ -29,17 +29,27 @@ const Hint: React.FC<{ children: React.ReactNode; action?: string; onAction?: ()
 );
 
 /** The date and time are still to come, often a late feed logged after midnight: one tap picks the right day. */
-export const StartAheadHint: React.FC<{ date: string; time: string; onStart: (date: string, time: string) => void }> = ({
-  date,
-  time,
-  onStart,
-}) => {
+export const StartAheadHint: React.FC<{
+  date: string;
+  /** Empty for a form with only a date. */
+  time: string;
+  onStart: (date: string, time: string) => void;
+  /** "The end" where a form has more than one time. */
+  what?: string;
+}> = ({ date, time, onStart, what }) => {
   const ahead = startAhead(date, time, Date.now());
   if (!ahead) return null;
   const day = new Date(ahead.pastMs).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  if (!time) {
+    return (
+      <Hint action={`Today, ${day}`} onAction={() => onStart(ymd(ahead.pastMs), '')}>
+        {what ?? 'This date'} is still to come. Did you mean today?
+      </Hint>
+    );
+  }
   return (
     <Hint action={`${day}, ${clock(ahead.pastMs)}`} onAction={() => onStart(ymd(ahead.pastMs), clock(ahead.pastMs))}>
-      This time is still to come. Did you mean the last {clock(ahead.pastMs)}?
+      {what ?? 'This time'} is still to come. Did you mean the last {clock(ahead.pastMs)}?
     </Hint>
   );
 };

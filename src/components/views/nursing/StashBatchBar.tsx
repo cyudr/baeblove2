@@ -1,3 +1,5 @@
+import { StartAheadHint } from '../../common/TimeHints';
+import { isAhead } from '../../../utils/timeChecks';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRightLeft, Check, Trash2, Ban, X } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
@@ -396,6 +398,15 @@ export const StashBatchBar: React.FC<StashBatchBarProps> = ({
             </label>
           </div>
 
+          <StartAheadHint
+            date={date}
+            time={time}
+            onStart={(d, t) => {
+              setDate(d);
+              setTime(t);
+            }}
+          />
+
           {panel === 'use' ? (
             <div className="flex flex-wrap items-center gap-3">
               <label className="inline-flex items-center gap-1.5 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
@@ -410,7 +421,8 @@ export const StashBatchBar: React.FC<StashBatchBarProps> = ({
               <button
                 type="button"
                 onClick={handleUse}
-                className="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg cursor-pointer"
+                disabled={isAhead(date, time)}
+                className="disabled:opacity-40 disabled:cursor-not-allowed px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg cursor-pointer"
               >
                 Use all {bagWord(count)}
               </button>
@@ -425,7 +437,7 @@ export const StashBatchBar: React.FC<StashBatchBarProps> = ({
                     <button
                       key={loc.value}
                       type="button"
-                      disabled={moving === 0}
+                      disabled={moving === 0 || isAhead(date, time)}
                       onClick={() => handleMove(loc.value)}
                       className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 hover:border-sky-400 text-stone-800 dark:text-stone-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                     >

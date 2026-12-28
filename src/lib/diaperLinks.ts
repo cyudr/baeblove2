@@ -111,11 +111,12 @@ export function diapersByRecord(routineRows: RoutineRecord[], links: Map<number,
 /**
  * Date for a diaper logged with a record: the record's end date, unless the picked time is later
  * than the end time (a sleep that crossed midnight, diaper changed before it), then the start date.
+ * On one date, times just either side of midnight are the day before or after, as with a feed.
  */
 export function diaperDateFor(time: string, startDate: string, endDate: string, endTime: string): string {
   if (!endDate) return startDate;
-  if (startDate && startDate !== endDate && time.slice(0, 5) > endTime.slice(0, 5)) return startDate;
-  return endDate;
+  if (startDate && startDate !== endDate) return time.slice(0, 5) > endTime.slice(0, 5) ? startDate : endDate;
+  return time && endTime ? diaperDateNearFeed(time, endDate, endTime) : endDate;
 }
 
 /** Hours around midnight in which a diaper time belongs to the day before or after its feed. */

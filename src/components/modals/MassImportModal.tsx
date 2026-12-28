@@ -1,3 +1,4 @@
+import { isAhead } from '../../utils/timeChecks';
 import { useHistoryNeed } from '../../hooks/useHistoryNeed';
 import { FullHistoryLoading } from '../common/FullHistoryLoading';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -1200,6 +1201,14 @@ export const MassImportModal: React.FC<MassImportModalProps> = ({
 
       if (routineToInsert.length === 0 && growthToInsert.length === 0) {
         setErrorMessage('No valid selected rows contain saveable data. Check row values and try again.');
+        return;
+      }
+
+      const aheadCount = [...routineToInsert, ...growthToInsert].filter((r) => isAhead(r.date ?? '', r.time ?? '')).length;
+      if (aheadCount > 0) {
+        setErrorMessage(
+          `${aheadCount === 1 ? 'One row has a date or time that is' : `${aheadCount} rows have a date or time that is`} still to come. Correct or untick ${aheadCount === 1 ? 'it' : 'them'}, then save.`
+        );
         return;
       }
 
