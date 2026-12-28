@@ -415,7 +415,8 @@ Daily care.
   sideways-scrolling timeline of past days and tomorrow's plan. The plan can hold more feeds than
   your feeds per day when hours or milk are left. A breastfeed logged in Routine shows as a **violet slice** with a
   baby icon, and its time and minutes next to it, in between the bottles: it counts as a feed and moves the next feed time, but has no
-  millilitres, so a longer breastfeed gets a wider slice. Tap a feed to edit it; tap a
+  millilitres, so a longer breastfeed gets a wider slice. The line under the bar
+  gives the day's total, such as Breastfeed 1 h 10 min. Tap a feed to edit it; tap a
   planned feed to change or skip it. The **+** (**Plan feed**) under the bar, or a tap on an empty part of
   today's or tomorrow's bar, adds an extra planned feed. The suggested feed times adjust around every feed you move or add, also the first and last of the day, and keep your baby's usual gap for each time of day. The formula behind the numbers is in the **How it works**
   tab of its pop-up.

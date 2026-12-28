@@ -1,5 +1,6 @@
 import React from 'react';
 import { DATA_KINDS } from '../../../lib/dataKinds';
+import { formatDurationHm } from '../../../utils/careInterpreter';
 import { loggedByText } from '../../../utils/caregiver';
 import type { BreastfeedSlot, MilkBarScale } from '../../../utils/milkBarLayout';
 
@@ -69,12 +70,14 @@ export const BreastfeedTapTargets: React.FC<SlotsProps & { onPick: (slot: Breast
   </>
 );
 
+/** "Breastfeed 50 min", from an hour "Breastfeed 1 h 10 min": the day's total (owner, Dec 28 2026). */
 export const BreastfeedLegend: React.FC<{ slots: BreastfeedSlot[] }> = ({ slots }) => {
   if (slots.length === 0) return null;
+  const totalMin = Math.round(slots.reduce((sum, s) => sum + s.durationMin, 0));
   return (
     <span className="inline-flex items-center gap-1 whitespace-nowrap">
       <LatchIcon className="w-3 h-3 p-px rounded-xs bg-violet-600 dark:bg-violet-500 text-white" aria-hidden="true" />
-      Breast
+      Breastfeed{totalMin > 0 ? ` ${formatDurationHm(totalMin)}` : ''}
     </span>
   );
 };
