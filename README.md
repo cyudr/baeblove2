@@ -413,8 +413,8 @@ Daily care.
   **Finish**, which stops the clock and opens the feed to check the amount and save.
 - **Milk intake:** today's total against the target range (weight × mL per kg per day), a
   sideways-scrolling timeline of past days and tomorrow's plan. The plan can hold more feeds than
-  your feeds per day when hours or milk are left. A breastfeed logged in Routine shows as a **violet slot** with a baby
-  icon and its time, in between the bottles: it counts as a feed and moves the next feed time, but has no
+  your feeds per day when hours or milk are left. A breastfeed logged in Routine shows as a **violet slot** with its
+  minutes (18m) and its time, in between the bottles: it counts as a feed and moves the next feed time, but has no
   millilitres, so its width says nothing about the amount. Tap a feed to edit it; tap a
   planned feed to change or skip it. The **+** (**Plan feed**) under the bar, or a tap on an empty part of
   today's or tomorrow's bar, adds an extra planned feed. The suggested feed times adjust around every feed you move or add, also the first and last of the day, and keep your baby's usual gap for each time of day. The formula behind the numbers is in the **How it works**
