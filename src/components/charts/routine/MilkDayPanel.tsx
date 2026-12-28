@@ -4,7 +4,6 @@ import { APP_CONFIG } from '../../../appConfig';
 import {
   DEFAULT_MILK_FORMULA,
   isMilkTargetEligibleOnDate,
-  type DailyFeedEntry,
   type DailyRoutineBucket,
   type NextFeedRecommendation,
   type ResolvedDailyWeight,
@@ -28,6 +27,9 @@ import {
 } from '../../../utils/milkPlan';
 import { clampPerFeedRange } from '../../../utils/feedSizeLimits';
 import { loggedByText } from '../../../utils/caregiver';
+import { breastfeedSlots, milkBarScale } from '../../../utils/milkBarLayout';
+import { BreastfeedBarMarks, BreastfeedLegend, BreastfeedTapTargets, latchText } from './BreastfeedMarks';
+import { DATA_KINDS } from '../../../lib/dataKinds';
 import { ageDaysOnDate, computeDailyMilkRange } from '../../../utils/milkTargets';
 import { roundMl } from '../../../utils/mlAmount';
 import {
@@ -64,7 +66,7 @@ export interface MilkDayPanelProps {
   /** Tomorrow's: a feed added soon after midnight moves today's last feeds. */
   tomorrowPlanEdits?: MilkPlanEdit[];
   /** Tap a logged slice of the bar: edit that feed. */
-  onPickLoggedFeed?: (entry: DailyFeedEntry) => void;
+  onPickLoggedFeed?: (entry: { recordIds?: number[] }) => void;
   /** Tap a planned slice of the bar: change that planned feed. Also opens the pop-up for a new one. */
   onPickPlannedFeed?: (pick: PlannedFeedPick) => void;
 }
@@ -337,17 +339,16 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
     targetMl !== null && targetMl > 0
       ? Math.max(targetMl, totalMl, projectedBarPlan.projectedEndMl)
       : Math.max(1, totalMl);
-  const ebmBarPct =
-    targetMl !== null && targetMl > 0
-      ? Math.min(100, (ebmMl / progressScaleMax) * 100)
-      : milkEbmSharePct;
-  const formulaBarPct =
-    targetMl !== null && targetMl > 0
-      ? Math.min(Math.max(0, 100 - ebmBarPct), (formulaMl / progressScaleMax) * 100)
-      : milkFormulaSharePct;
+  // Breastfeeds have no millilitres, so each gets a violet slot of its own at its place among the
+  // feeds; without it the next feed time looked too late for no reason (owner, Dec 28 2026).
+  const latchSlots = useMemo(() => breastfeedSlots(milkBucket), [milkBucket]);
+  const latchMin = latchSlots.reduce((sum, s) => sum + s.durationMin, 0);
+  const barScale = useMemo(() => milkBarScale(latchSlots, progressScaleMax), [latchSlots, progressScaleMax]);
+  const ebmBarPct = ebmMl > 0 ? barScale.endPct(ebmMl) : 0;
+  const formulaBarPct = formulaMl > 0 ? Math.max(0, barScale.endPct(totalMl) - ebmBarPct) : 0;
   const targetMarkerPct =
     targetMl !== null && targetMl > 0 && progressScaleMax > targetMl
-      ? Math.round((targetMl / progressScaleMax) * 100)
+      ? Math.round(barScale.endPct(targetMl))
       : null;
 
   const loggedBarBoundariesMl = useMemo(
@@ -359,7 +360,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
   const barFeedTimeMarkers = useMemo(() => {
     interface BarTimeMarker {
       id: string;
-      kind: 'actual' | 'projected';
+      kind: 'actual' | 'projected' | 'breast';
       timeLabel: string;
       tooltip: string;
       anchorPct: number;
@@ -369,6 +370,17 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
     }
 
     const raw: Array<Omit<BarTimeMarker, 'row'>> = [];
+    const latchMarker = (idx: number): Omit<BarTimeMarker, 'row'> => ({
+      id: `breast-${idx}`,
+      kind: 'breast',
+      timeLabel: latchSlots[idx].time.slice(0, 5),
+      tooltip: latchText(latchSlots[idx]),
+      anchorPct: Math.max(1, Math.min(99, barScale.slotLeftPct(idx) + barScale.slotPct / 2)),
+      isDue: false,
+    });
+    // A breastfeed with a bottle in the same feed shares that feed's time label.
+    const ownLabel = latchSlots.map((s, idx) => ({ s, idx })).filter(({ s }) => s.withMl <= 0 && s.time);
+    let nextLatch = 0;
 
     // 1. Actual logged feeds positioned at each feed slice midpoint
     let cumMl = 0;
@@ -379,7 +391,8 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
       const startMl = cumMl;
       const endMl = cumMl + vol;
       cumMl = endMl;
-      const anchorPct = Math.max(1, Math.min(99, (((startMl + endMl) / 2) / progressScaleMax) * 100));
+      while (nextLatch < ownLabel.length && ownLabel[nextLatch].s.atMl <= startMl + 0.01) raw.push(latchMarker(ownLabel[nextLatch++].idx));
+      const anchorPct = Math.max(1, Math.min(99, (barScale.startPct(startMl) + barScale.endPct(endMl)) / 2));
       const cleanTime = entry.time ? entry.time.slice(0, 5) : '';
       if (!cleanTime) return;
       raw.push({
@@ -394,6 +407,8 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
         isDue: false,
       });
     });
+
+    while (nextLatch < ownLabel.length) raw.push(latchMarker(ownLabel[nextLatch++].idx));
 
     // 2. Projected remaining feeds aligned with Next Feed suggestion & formula cadence
     const canShowProjectedTimes =
@@ -413,7 +428,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
         const crossesNextDay = dateYmd > activeMilkDate;
         const anchorPct = Math.max(
           1,
-          Math.min(99, (((seg.startMl + seg.endMl) / 2) / progressScaleMax) * 100)
+          Math.min(99, (barScale.startPct(seg.startMl) + barScale.endPct(seg.endMl)) / 2)
         );
         raw.push({
           id: `proj-${idx}-${hhmm}`,
@@ -450,7 +465,8 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
     milkBucket.feedEntries,
     showProjectedForMilkDay,
     activeMilkDate,
-    progressScaleMax,
+    barScale,
+    latchSlots,
     projectedBarPlan.segments,
     resolvedNextFeed,
   ]);
@@ -483,8 +499,8 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
       const startMl = cumMl;
       const endMl = cumMl + vol;
       cumMl = endMl;
-      const leftPct = (startMl / progressScaleMax) * 100;
-      const widthPct = ((endMl - startMl) / progressScaleMax) * 100;
+      const leftPct = barScale.startPct(startMl);
+      const widthPct = barScale.endPct(endMl) - leftPct;
       segs.push({
         id: `vol-actual-${idx}`,
         kind: 'actual',
@@ -497,8 +513,8 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
 
     projectedBarPlan.segments.forEach((seg, idx) => {
       if (seg.volumeMl <= 0) return;
-      const leftPct = (seg.startMl / progressScaleMax) * 100;
-      const widthPct = ((seg.endMl - seg.startMl) / progressScaleMax) * 100;
+      const leftPct = barScale.startPct(seg.startMl);
+      const widthPct = barScale.endPct(seg.endMl) - leftPct;
       segs.push({
         id: `vol-proj-${idx}`,
         kind: 'projected',
@@ -510,12 +526,12 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
     });
 
     return segs;
-  }, [milkBucket.feedEntries, progressScaleMax, projectedBarPlan.segments]);
+  }, [milkBucket.feedEntries, barScale, projectedBarPlan.segments]);
 
   const loggedFillTotalPct = Math.min(100, ebmBarPct + formulaBarPct);
   const projectedBarWidthPct =
     projectedBarPlan.projectedFeedCount > 0 && targetMl !== null && targetMl > 0
-      ? Math.max(0, Math.min(100, (projectedBarPlan.projectedEndMl / progressScaleMax) * 100) - loggedFillTotalPct)
+      ? Math.max(0, barScale.endPct(projectedBarPlan.projectedEndMl) - loggedFillTotalPct)
       : 0;
 
   const isForecastDay = activeMilkDate === forecastDate;
@@ -766,13 +782,13 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
             {milkBucket.feedCount}
           </strong>{' '}
           feed{milkBucket.feedCount === 1 ? '' : 's'}
-          {milkBucket.breastfeedCount > 0 && (
+          {latchSlots.length > 0 && (
             <>
               {' (including '}
-              <strong className="font-mono text-rose-700 dark:text-rose-300">
-                {milkBucket.breastfeedCount}
+              <strong className={`font-mono ${DATA_KINDS.latch.text}`}>
+                {latchSlots.length}
               </strong>
-              {` breastfeed${milkBucket.breastfeedCount === 1 ? '' : 's'}, ${milkBucket.breastfeedMin} min, not measured in mL)`}
+              {` breastfeed${latchSlots.length === 1 ? '' : 's'}, ${latchMin} min, not measured in mL)`}
             </>
           )}
         </div>
@@ -877,6 +893,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
               />
             );
           })}
+        {onPickLoggedFeed && <BreastfeedTapTargets slots={latchSlots} scale={barScale} onPick={onPickLoggedFeed} />}
         <div className="space-y-0.5">
           {/* Always kept in the strip so every day's bar sits at the same height and they join */}
           {(topBarMarkers.length > 0 || part === 'bar') && (
@@ -889,6 +906,8 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
                     className={`absolute bottom-1.5 -translate-x-1/2 text-[0.5625rem] leading-none font-mono tabular-nums whitespace-nowrap ${m.edited ? 'underline decoration-dotted underline-offset-2 ' : ''}${
                       m.kind === 'actual'
                         ? 'font-semibold text-black dark:text-stone-100'
+                        : m.kind === 'breast'
+                        ? `font-bold ${DATA_KINDS.latch.text}`
                         : m.isDue
                           ? 'font-bold text-amber-700 dark:text-amber-300 [text-shadow:0_0_8px_rgba(245,158,11,0.65)] dark:[text-shadow:0_0_10px_rgba(251,191,36,0.9)]'
                           : 'font-bold text-sky-700 dark:text-sky-300 [text-shadow:0_0_8px_rgba(14,165,233,0.65)] dark:[text-shadow:0_0_10px_rgba(56,189,248,0.9)]'
@@ -901,6 +920,8 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
                     className={`pointer-events-none absolute bottom-0 -translate-x-1/2 w-px h-1 ${
                       m.kind === 'actual'
                         ? 'bg-black/45 dark:bg-stone-300/50'
+                        : m.kind === 'breast'
+                        ? 'bg-violet-600/70 dark:bg-violet-300/80'
                         : m.isDue
                           ? 'bg-amber-500/70 dark:bg-amber-300/80'
                           : 'bg-sky-500/70 dark:bg-sky-300/80'
@@ -951,7 +972,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
 
             {/* Subtle vertical dividers separating individual logged feeds */}
             {loggedBarBoundariesMl.map((cumMl, idx) => {
-              const leftPct = Math.min(99.5, (cumMl / progressScaleMax) * 100);
+              const leftPct = Math.min(99.5, barScale.endPct(cumMl));
               return (
                 <div
                   key={`bar-logged-div-${idx}`}
@@ -963,7 +984,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
 
             {/* Subtle vertical dashed dividers separating projected remaining feeds */}
             {projectedBarPlan.boundariesMl.map((cumMl, idx) => {
-              const leftPct = Math.min(99.5, (cumMl / progressScaleMax) * 100);
+              const leftPct = Math.min(99.5, barScale.endPct(cumMl));
               return (
                 <div
                   key={`bar-proj-div-${idx}`}
@@ -990,6 +1011,8 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
               ) : null
             )}
 
+            <BreastfeedBarMarks slots={latchSlots} scale={barScale} />
+
             {/* Recommended target reference line when current intake exceeds target */}
             {targetMarkerPct !== null && (
               <div
@@ -1009,6 +1032,8 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
                     className={`pointer-events-none absolute top-0 -translate-x-1/2 w-px h-1 ${
                       m.kind === 'actual'
                         ? 'bg-black/45 dark:bg-stone-300/50'
+                        : m.kind === 'breast'
+                        ? 'bg-violet-600/70 dark:bg-violet-300/80'
                         : m.isDue
                           ? 'bg-amber-500/70 dark:bg-amber-300/80'
                           : 'bg-sky-500/70 dark:bg-sky-300/80'
@@ -1020,6 +1045,8 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
                     className={`absolute top-1.5 -translate-x-1/2 text-[0.5625rem] leading-none font-mono tabular-nums whitespace-nowrap ${m.edited ? 'underline decoration-dotted underline-offset-2 ' : ''}${
                       m.kind === 'actual'
                         ? 'font-semibold text-black dark:text-stone-100'
+                        : m.kind === 'breast'
+                        ? `font-bold ${DATA_KINDS.latch.text}`
                         : m.isDue
                           ? 'font-bold text-amber-700 dark:text-amber-300 [text-shadow:0_0_8px_rgba(245,158,11,0.65)] dark:[text-shadow:0_0_10px_rgba(251,191,36,0.9)]'
                           : 'font-bold text-sky-700 dark:text-sky-300 [text-shadow:0_0_8px_rgba(14,165,233,0.65)] dark:[text-shadow:0_0_10px_rgba(56,189,248,0.9)]'
@@ -1045,7 +1072,9 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
               <span className="w-2 h-2 rounded-xs bg-amber-400 dark:bg-amber-500" />
               Formula {milkFormulaSharePct}%
             </span>
-            {gapMl !== null && gapMl > 0 && (
+            <BreastfeedLegend slots={latchSlots} />
+            {/* The gap is also in the day's header, so it makes room for the breastfeeds on one line. */}
+            {latchSlots.length === 0 && gapMl !== null && gapMl > 0 && (
               <span className="inline-flex items-center gap-1">
                 <span className="w-2 h-2 rounded-xs bg-emerald-500/15 border border-dashed border-emerald-500/60 dark:border-emerald-400/60" />
                 Gap {gapMl} mL
