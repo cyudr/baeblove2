@@ -806,6 +806,8 @@ function makeSourceProfile(raw: Record<string, unknown>): SourceProfile | null {
   }
   const dateOfEvent = coerceValue(raw.dateOfEvent, 'date');
   if (dateOfEvent) data.dateOfEvent = dateOfEvent as string;
+  const dueDate = coerceValue(raw.dueDate, 'date');
+  if (dueDate) data.dueDate = dueDate as string;
   const numFields = [
     'birthWeightKg',
     'birthLengthCm',
