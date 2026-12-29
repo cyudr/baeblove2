@@ -23,6 +23,10 @@ import {
 } from '../../common/LinkedDiaperFields';
 import { sleepTypeAt } from '../../../utils/sleepType';
 import { nightRangeText } from '../../../lib/dayTimes';
+import { resolveSleepMove, startFromClock } from '../../../utils/sleepMove';
+import { SleepMovePanel } from './SleepMovePanel';
+import { SleepPlaceChips } from './SleepPlaceChips';
+import { chipClass, inputClass } from './sleepStyles';
 
 const MINUTE = 60_000;
 
@@ -42,19 +46,6 @@ const typeHint = () => `Picked from the time: night ${nightRangeText()}, nap oth
 function retype(current: SleepType, oldStartMs: number | null, newStartMs: number | null): SleepType {
   if (oldStartMs === null || newStartMs === null || Number.isNaN(oldStartMs) || Number.isNaN(newStartMs)) return current;
   return current === defaultType(new Date(oldStartMs)) ? defaultType(new Date(newStartMs)) : current;
-}
-
-/**
- * Start time picked for a running sleep: the latest moment at that clock time that is not in the
- * future (a time later than now means yesterday, for example a night sleep started before midnight).
- */
-function startFromClock(hhmm: string, nowMs: number): number | null {
-  const m = /^(\d{2}):(\d{2})$/.exec(hhmm);
-  if (!m) return null;
-  const d = new Date(nowMs);
-  d.setHours(Number(m[1]), Number(m[2]), 0, 0);
-  if (d.getTime() > nowMs) d.setDate(d.getDate() - 1);
-  return d.getTime();
 }
 
 function formatClock(ms: number): string {
@@ -91,17 +82,7 @@ interface SleepForm {
   diaper: LinkedDiaperDraft;
 }
 
-const inputClass =
-  'mt-1 w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-indigo-500';
 const labelClass = 'min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300';
-
-function chipClass(active: boolean) {
-  return `min-h-9 px-3 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
-    active
-      ? 'bg-indigo-700 border-indigo-700 text-white'
-      : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
-  }`;
-}
 
 /**
  * Routine sleep card: a sleep timer that survives refresh and a locked phone, today's total,
@@ -133,7 +114,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
   const [isSaving, setIsSaving] = useState(false);
   const [editingStart, setEditingStart] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
-  /** "Moved" tapped: asks where to. */
+  /** "Moved" tapped: asks where to and when. */
   const [moving, setMoving] = useState(false);
   const [moveError, setMoveError] = useState<string | null>(null);
   const [isMoving, setIsMoving] = useState(false);
@@ -252,16 +233,19 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
 
   /**
    * "Moved": baby is still asleep in another place. Saves the part so far with its own place and
-   * carries on with a new timer from now; counts take the parts as one sleep (joinSleeps).
+   * carries on with a new timer from `time` (HH:MM, null = now); counts take the parts as one sleep (joinSleeps).
    */
-  const moveTo = async (place: string) => {
+  const moveTo = async (place: string, time: string | null) => {
     if (!profileId || !running || isMoving || !place) return;
     const from = running;
-    const nowMs = Date.now();
-    // Whole clock minutes, as saved in the record's times.
-    const minutes = Math.floor(nowMs / MINUTE) - Math.floor(from.startMs / MINUTE);
+    const move = resolveSleepMove(from.startMs, time, Date.now());
+    if (move.error !== undefined) {
+      setMoveError(move.error);
+      return;
+    }
+    const { atMs, minutes } = move;
     if (minutes < 1) {
-      // Nothing worth a record of its own yet: only the place changes.
+      // Nothing worth a record of its own: only the place changes.
       changePanelPlace(place);
       setMoving(false);
       return;
@@ -269,7 +253,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
     setIsMoving(true);
     setMoveError(null);
     const start = new Date(from.startMs);
-    const end = new Date(nowMs);
+    const end = new Date(atMs);
     const res = await sleep.add({
       date: toDateStr(start),
       time: toTimeStr(start),
@@ -289,7 +273,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
     // Stopped meanwhile, here or on another phone: do not start it again.
     if (readTimers()[profileId]?.startMs !== from.startMs) return;
     writeTimer(profileId, null, { status: 'completed', recordTable: 'sleep', recordId: res.record.id });
-    const value: RunningSleep = { startMs: nowMs, type: from.type, place };
+    const value: RunningSleep = { startMs: atMs, type: from.type, place };
     writeTimer(profileId, value);
     setRunning(value);
     setNow(Date.now());
@@ -664,25 +648,14 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
       )}
 
       {running && moving && (
-        <div
-          role="group"
-          aria-label="Moved to"
-          className="px-3 py-2.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/60 space-y-1.5"
-        >
-          <div className="text-xs font-semibold text-stone-700 dark:text-stone-200">Still asleep, moved to</div>
-          <div className="flex flex-wrap gap-1.5">
-            {APP_CONFIG.sleep.places
-              .filter((p) => p !== running.place)
-              .map((p) => (
-                <button key={p} type="button" disabled={isMoving} onClick={() => void moveTo(p)} className={`${chipClass(false)} disabled:opacity-50`}>
-                  {p}
-                </button>
-              ))}
-          </div>
-          <div className={`text-[0.6875rem] ${moveError ? 'text-rose-700 dark:text-rose-300' : 'text-stone-500 dark:text-stone-400'}`}>
-            {moveError ?? `Saves the time in ${running.place || 'this place'} and keeps timing.`}
-          </div>
-        </div>
+        <SleepMovePanel
+          running={running}
+          now={now}
+          isMoving={isMoving}
+          saveError={moveError}
+          onConfirm={(place, time) => void moveTo(place, time)}
+          onCancel={() => setMoving(false)}
+        />
       )}
 
       {running && editingStart && (
@@ -941,58 +914,5 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
       )}
 
     </div>
-  );
-};
-
-/**
- * Sleep place chips (APP_CONFIG.sleep.places) plus "Other" with a typed place.
- * Used in the sleep form and on the Sleep panel (timer). Tapping the picked chip clears it.
- */
-const SleepPlaceChips: React.FC<{ value: string; onChange: (place: string) => void }> = ({ value, onChange }) => {
-  /** "Other" picked: the typed box shows even while it is empty. */
-  const [otherOpen, setOtherOpen] = useState(false);
-  const showOther = otherOpen || (!!value && !APP_CONFIG.sleep.places.includes(value));
-  return (
-    <>
-      <div className="flex flex-wrap gap-1.5">
-        {APP_CONFIG.sleep.places.map((p) => (
-          <button
-            key={p}
-            type="button"
-            aria-pressed={!showOther && value === p}
-            onClick={() => {
-              setOtherOpen(false);
-              onChange(value === p ? '' : p);
-            }}
-            className={chipClass(!showOther && value === p)}
-          >
-            {p}
-          </button>
-        ))}
-        <button
-          type="button"
-          aria-pressed={showOther}
-          onClick={() => {
-            setOtherOpen(!showOther);
-            onChange('');
-          }}
-          className={chipClass(showOther)}
-        >
-          Other
-        </button>
-      </div>
-      {showOther && (
-        <input
-          type="text"
-          value={value}
-          autoFocus
-          maxLength={APP_CONFIG.sleep.placeMaxLength}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="Where did baby sleep"
-          aria-label="Other sleep place"
-          className={`${inputClass} mt-2`.replace('mt-1 ', '')}
-        />
-      )}
-    </>
   );
 };
