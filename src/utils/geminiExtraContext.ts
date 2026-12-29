@@ -87,7 +87,7 @@ export function buildGeminiExtraSections(input: GeminiExtraInput): string[] {
     const byDay = new Map<string, Map<string, number>>();
     for (const r of activityRecords) {
       const day = r.date ? careDayOfDateTime(r.date, r.time) : '';
-      const label = activityKindOf(r) === 'bath' ? 'bath' : activityTitle(r);
+      const label = activityKindOf(r) === 'bath' ? 'bath' : activityKindOf(r) === 'fussy' ? 'fussy or crying' : activityTitle(r);
       const cur = byDay.get(day) ?? new Map<string, number>();
       cur.set(label, (cur.get(label) ?? 0) + (activityMinutes(r) ?? 0));
       byDay.set(day, cur);

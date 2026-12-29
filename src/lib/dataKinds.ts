@@ -4,7 +4,7 @@
  * Class names are written out in full so Tailwind keeps them.
  */
 import type { LucideIcon } from 'lucide-react';
-import { Bath, Baby, Blocks, Droplets, HeartPulse, Milk, Moon, NotebookPen, Pill, Refrigerator, Ruler, Stethoscope, Syringe, Utensils } from 'lucide-react';
+import { Bath, Baby, Blocks, Droplets, Frown, HeartPulse, Milk, Moon, NotebookPen, Pill, Refrigerator, Ruler, Stethoscope, Syringe, Utensils } from 'lucide-react';
 
 export type DataKind =
   | 'feed'
@@ -14,6 +14,7 @@ export type DataKind =
   | 'sleep'
   | 'bath'
   | 'activity'
+  | 'fussy'
   | 'latch'
   | 'pump'
   | 'stash'
@@ -94,6 +95,15 @@ export const DATA_KINDS: Record<DataKind, DataKindStyle> = {
     text: 'text-lime-700 dark:text-lime-300',
     soft: 'bg-lime-50 dark:bg-lime-950/40',
     chart: '#65a30d',
+  },
+  /** Fussy or crying spells (Routine Activity card). */
+  fussy: {
+    label: 'Fussy',
+    icon: Frown,
+    solid: 'bg-fuchsia-800 border-fuchsia-800 text-white',
+    text: 'text-fuchsia-800 dark:text-fuchsia-300',
+    soft: 'bg-fuchsia-50 dark:bg-fuchsia-950/40',
+    chart: '#a21caf',
   },
   latch: {
     label: 'Latch',

@@ -3,11 +3,12 @@ import { announceStorageChange, sharedSlotChanged } from './sharedState';
 import { timerDraftEnded, timerDraftProgress, type DraftEnd } from './timerDrafts';
 
 /**
- * Running bath and activity timers per profile (Routine Activity card), kept in localStorage so they
- * survive refresh and a locked phone, and mirrored to `active_timers` (timer_type 'bath' or
- * 'activity') so other devices see them, the same way as the sleep timer (sleepTimerStore.ts).
+ * Running bath, activity and fussy timers per profile (Routine Activity card), kept in localStorage so they
+ * survive refresh and a locked phone, and mirrored to `active_timers` (timer_type 'bath',
+ * 'activity' or 'fussy') so other devices see them, the same way as the sleep timer (sleepTimerStore.ts).
  */
-export type TimedActivityKind = 'bath' | 'activity';
+export type TimedActivityKind = 'bath' | 'activity' | 'fussy';
+export const TIMED_ACTIVITY_KINDS: TimedActivityKind[] = ['bath', 'activity', 'fussy'];
 
 export interface RunningActivity {
   startMs: number;

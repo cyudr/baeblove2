@@ -205,7 +205,7 @@ export const today = (family: Family): string => asTheApp<string>(family, () => 
 // ---------------------------------------------------------------------------
 
 const SHOWN_DETAILS = new Set(['name', 'type', 'gender', 'dateOfEvent', 'birthWeightKg', 'birthLengthCm', 'birthHeadCircumferenceCm', 'notes', 'archived']);
-const TIMER_KINDS = ['sleep', 'bath', 'activity', 'feed', 'latch', 'pump'];
+const TIMER_KINDS = ['sleep', 'bath', 'activity', 'fussy', 'feed', 'latch', 'pump'];
 
 export async function describeFamily(family: Family): Promise<Row> {
   const timers = await readRows('active_timers', [['timer_type', `in.(${TIMER_KINDS.join(',')})`]]);
@@ -279,7 +279,7 @@ export const RECORD_KINDS = {
   feeds_and_diapers: { table: 'routine', busy: true, date: byDate, about: 'milk feeds (ebm_mL = expressed breast milk, formula_mL) and diaper changes; one row can hold both' },
   nursing: { table: 'nursing', busy: true, shared: true, date: byDate, about: 'breastfeeding (latch) and pumping (expression) sessions' },
   sleep: { table: 'sleep', busy: true, date: byDate, about: 'naps and night sleeps' },
-  activities: { table: 'activities', busy: true, date: byDate, about: 'baths, tummy time, play, reading and so on' },
+  activities: { table: 'activities', busy: true, date: byDate, about: 'baths, tummy time, play, reading, and fussy or crying spells (kind fussy; activity then says what helped)' },
   meals: { table: 'meals', busy: true, date: byDate, about: 'solid food, first tries, allergens and reactions' },
   medicine_and_symptoms: { table: 'health', date: byDate, about: 'medicine doses given and symptoms' },
   medicine_courses: { table: 'entries', entryType: 'medicine_course', date: (r) => r.startDate, about: 'medicines set up with dose, times and dates' },
@@ -294,7 +294,7 @@ export const RECORD_KINDS = {
   pregnancy_scans: { table: 'entries', entryType: 'fetal_measurement', date: byDate, about: 'scan measurements in pregnancy' },
   kick_counts: { table: 'entries', entryType: 'kick_session', date: byDate, about: 'baby kick counting in pregnancy' },
   older_nursing: { table: 'entries', entryType: 'breastfeeding_session', date: byDate, about: 'nursing sessions saved before the nursing kind existed' },
-  timer_history: { table: 'timer_drafts', shared: true, stamp: 'started_at', date: byDate, about: 'every timer run (sleep, bath, activity, feed, latch, pump) and whether it is running, stopped and unfinished, completed or discarded' },
+  timer_history: { table: 'timer_drafts', shared: true, stamp: 'started_at', date: byDate, about: 'every timer run (sleep, bath, activity, fussy, feed, latch, pump) and whether it is running, stopped and unfinished, completed or discarded' },
   running_timers_and_feed_plan: { table: 'active_timers', shared: true, stamp: 'updated_at', date: byDate, about: 'timers open now, and the planned feeds changed by hand (timer_type milk_plan); numbers ending in Ms are milliseconds since 1970 GMT' },
   bottle_plan: { table: 'bottle_plans', shared: true, stamp: 'updated_at', date: byDate, about: 'the "Bottles for tomorrow" plan' },
   milk_prep_table: { table: 'appConfig', shared: true, stamp: 'created_at', only: isPrepRow, date: byDate, about: 'water, scoops and powder amounts for making formula' },
@@ -531,7 +531,8 @@ export async function getDailyTotals(q: { child?: string; from?: string; to?: st
         meals: count(meals),
         medicine_doses: count(health.filter((r) => r.kind !== 'symptom')),
         baths: acts.filter((r) => r.kind === 'bath').length || null,
-        activity_min: acts.filter((r) => r.kind !== 'bath').reduce((sum, r) => sum + (num(r.duration_min) ?? 0), 0) || null,
+        activity_min: acts.filter((r) => r.kind !== 'bath' && r.kind !== 'fussy').reduce((sum, r) => sum + (num(r.duration_min) ?? 0), 0) || null,
+        fussy_min: acts.filter((r) => r.kind === 'fussy').reduce((sum, r) => sum + (num(r.duration_min) ?? 0), 0) || null,
         pumping_sessions: pumped.length || null,
         pumped_mL: round1(pumped.reduce((sum, s) => sum + s.volumeMl, 0)) || null,
       });

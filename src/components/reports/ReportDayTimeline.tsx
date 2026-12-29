@@ -24,6 +24,7 @@ export const ReportDayTimeline: React.FC<{ date: string; inputs: ReportInputs }>
       activities: inputs.activities,
       runningBath: null,
       runningActivity: null,
+      runningFussy: null,
     };
     return buildDayData(date, inp);
   }, [date, inputs]);
@@ -36,6 +37,7 @@ export const ReportDayTimeline: React.FC<{ date: string; inputs: ReportInputs }>
       ['sleep', data.sleeps.length],
       ['bath', data.baths.length],
       ['activity', data.acts.length],
+      ['fussy', data.fussy.length],
       ['medicine', data.doses.length],
     ] as Array<[LaneKind, number]>
   )
@@ -52,7 +54,7 @@ export const ReportDayTimeline: React.FC<{ date: string; inputs: ReportInputs }>
   const maxMl = Math.max(1, ...data.feeds.map((f) => f.ml));
   const feedDots = timelineDotScale(plotW, TRACK_H, data.feeds.map((f) => x(f.min)));
   const diaperDots = timelineDotScale(plotW, TRACK_H, data.diapers.map((d) => x(d.min)), { maxR: TRACK_H * 1.5 });
-  const bars = { sleep: data.sleeps, bath: data.baths, activity: data.acts };
+  const bars = { sleep: data.sleeps, bath: data.baths, activity: data.acts, fussy: data.fussy };
 
   return (
     <div ref={ref} className="w-full">
@@ -110,7 +112,7 @@ export const ReportDayTimeline: React.FC<{ date: string; inputs: ReportInputs }>
                 ))}
             {(k === 'meal' || k === 'medicine') &&
               (k === 'meal' ? data.dayMeals : data.doses).map((m) => <circle key={m.id} cx={x(m.min)} cy={y(i)} r={4.5} fill={DATA_KINDS[k].chart} />)}
-            {(k === 'sleep' || k === 'bath' || k === 'activity') &&
+            {(k === 'sleep' || k === 'bath' || k === 'activity' || k === 'fussy') &&
               bars[k].map((s) => (
                 <rect
                   key={s.id}

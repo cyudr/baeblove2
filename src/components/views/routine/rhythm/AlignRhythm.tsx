@@ -48,8 +48,8 @@ const TOP = 10;
 const BOTTOM = 8;
 const LABEL_H = 18;
 /** Kinds with a length, drawn as bars; the others are dots on top of them. */
-const BAR_KINDS: LaneKind[] = ['sleep', 'bath', 'activity'];
-const ALL_KINDS: LaneKind[] = ['milk', 'meal', 'diaper', 'sleep', 'bath', 'activity', 'medicine'];
+const BAR_KINDS: LaneKind[] = ['sleep', 'bath', 'activity', 'fussy'];
+const ALL_KINDS: LaneKind[] = ['milk', 'meal', 'diaper', 'sleep', 'bath', 'activity', 'fussy', 'medicine'];
 const AXES: Array<{ value: AlignAxis; label: string }> = [
   { value: 'date', label: 'Date' },
   { value: 'day', label: 'Day number' },
@@ -136,15 +136,17 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
   };
   const runningBath = runningActivities.bath ?? null;
   const runningActivity = runningActivities.activity ?? null;
+  const runningFussy = runningActivities.fussy ?? null;
   const available = useMemo(
     () =>
       ALL_KINDS.filter((k) => {
         if (k === 'meal') return showMeals;
         if (k === 'bath') return Boolean(runningBath) || activities.some((r) => activityKindOf(r) === 'bath');
         if (k === 'activity') return Boolean(runningActivity) || activities.some((r) => activityKindOf(r) === 'activity');
+        if (k === 'fussy') return Boolean(runningFussy) || activities.some((r) => activityKindOf(r) === 'fussy');
         return true;
       }),
-    [showMeals, activities, runningBath, runningActivity]
+    [showMeals, activities, runningBath, runningActivity, runningFussy]
   );
   const chosen = choice.kinds.filter((k) => available.includes(k));
   const kinds = chosen.length ? chosen : available.slice(0, 1);
@@ -266,7 +268,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
     const size = (share: number) => minR + (maxR - minR) * Math.min(1, Math.max(0, share));
     const out = new Map<string, Mark[]>();
     for (const { date, x } of shownDays) {
-      const data = buildDayData(date, { ...dayRecords(date), runningBath, runningActivity });
+      const data = buildDayData(date, { ...dayRecords(date), runningBath, runningActivity, runningFussy });
       const maxMl = Math.max(1, ...data.feeds.map((f) => f.ml));
       const cx = x + dayW / 2;
       const marks: Mark[] = [];
@@ -316,7 +318,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shownDays, dayRecords, kindKey, byNumber, dayW, y, runningBath, runningActivity, runningBath || runningActivity ? minute : 0, dayTimes.dayBreak]);
+  }, [shownDays, dayRecords, kindKey, byNumber, dayW, y, runningBath, runningActivity, runningFussy, runningBath || runningActivity || runningFussy ? minute : 0, dayTimes.dayBreak]);
 
   // Feed 1 joins feed 1 of the next day to the right, feed 2 joins feed 2, and so on.
   const feedBands = useMemo(

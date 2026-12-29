@@ -7,7 +7,7 @@ import type { RoutineRecord } from '../src/types';
 const DATE = '2026-12-25';
 const feed = (id: number, time: string, more: Partial<RoutineRecord> = {}) => ({ id, date: DATE, time, formula_mL: 30, ...more }) as RoutineRecord;
 const day = (routine: RoutineRecord[]) =>
-  buildDayData(DATE, { routine, meals: [], medicine: [], sleepSpans: [], activities: [], runningBath: null, runningActivity: null });
+  buildDayData(DATE, { routine, meals: [], medicine: [], sleepSpans: [], activities: [], runningBath: null, runningActivity: null, runningFussy: null });
 const milk = (routine: RoutineRecord[]) => buildDayItems(DATE, day(routine), (min) => min).filter((i) => i.lane === 'milk');
 
 afterEach(() => setActiveDayTimes(sanitizeDayTimes(null)));

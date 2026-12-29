@@ -422,7 +422,9 @@ Daily care.
   planned feed to change or skip it. The **+** (**Plan feed**) under the bar, or a tap on an empty part of
   today's or tomorrow's bar, adds an extra planned feed. The suggested feed times adjust around every feed you move or add, also the first and last of the day, and keep your baby's usual gap for each time of day. The formula behind the numbers is in the **How it works**
   tab of its pop-up.
-- **Activity:** Sleep, Bath and Activity timers and logs. Logging a feed or diaper while a sleep timer runs asks whether the baby woke then. A timer keeps running if you close the
+- **Activity:** Sleep, Bath, Activity and Fussy timers and logs. **Fussy** in the + menu starts at once; while it runs, a
+  quick check from your records lists the last feed, time awake, last diaper and stool, and when medicine is next allowed.
+  **Calm now** saves it. After two weeks of logs it shows the usual time of day. Logging a feed or diaper while a sleep timer runs asks whether the baby woke then. A timer keeps running if you close the
   app and shows on the other phones. If your sleeping baby changes place, tap **Moved** and pick the new
   place: each place keeps its own record, and together they count as one nap. After 4 hours
   without a logged sleep the card says so, with **Add sleep** to fill it in. **Finish later** keeps an unfinished log to complete later.

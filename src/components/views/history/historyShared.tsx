@@ -12,11 +12,12 @@ import type {
 export type HistorySubTab = 'all' | 'routine' | 'growth' | 'clinical' | 'fetal-history' | RecordKindChip;
 
 /** Kinds kept in their own tables (sleep, bath and activities, meals, medicine, vaccines, nursing): shown in the timeline. */
-export type RecordKindChip = 'sleep' | 'bath' | 'activity' | 'meal' | 'medicine' | 'immunisation' | 'nursing';
+export type RecordKindChip = 'sleep' | 'bath' | 'activity' | 'fussy' | 'meal' | 'medicine' | 'immunisation' | 'nursing';
 export const RECORD_KIND_CHIPS: Array<{ id: RecordKindChip; label: string; kind: DataKind }> = [
   { id: 'sleep', label: 'Sleep', kind: 'sleep' },
   { id: 'bath', label: 'Baths', kind: 'bath' },
   { id: 'activity', label: 'Activities', kind: 'activity' },
+  { id: 'fussy', label: 'Fussy', kind: 'fussy' },
   { id: 'meal', label: 'Meals', kind: 'meal' },
   { id: 'nursing', label: 'Nursing', kind: 'latch' },
   { id: 'medicine', label: 'Medicine', kind: 'medicine' },

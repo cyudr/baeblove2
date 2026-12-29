@@ -4,12 +4,12 @@ import { DATA_KINDS } from '../../../lib/dataKinds';
 import { confirmDelete } from '../../../lib/deleteConfirm';
 import { getProfileNumericId } from '../../../lib/entriesStorage';
 import { readTimer } from '../../../lib/sleepTimerStore';
-import { readActivityTimer } from '../../../lib/activityTimerStore';
+import { readActivityTimer, TIMED_ACTIVITY_KINDS, type TimedActivityKind } from '../../../lib/activityTimerStore';
 import { closeTimerDraft, useTimerDrafts, type TimerDraft } from '../../../lib/timerDrafts';
 import { formatDayLabel, toYmd } from '../../../utils/dayLabel';
 
-export type ActivityDraftForm = 'sleep' | 'bath' | 'activity';
-const FORMS: ActivityDraftForm[] = ['sleep', 'bath', 'activity'];
+export type ActivityDraftForm = 'sleep' | TimedActivityKind;
+const FORMS: ActivityDraftForm[] = ['sleep', ...TIMED_ACTIVITY_KINDS];
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const clock = (ms: number) => {
@@ -50,6 +50,7 @@ export function useUnfinishedDrafts(profileId: string | undefined): TimerDraft[]
 function draftTitle(d: TimerDraft): string {
   const f = d.fields;
   if (d.form === 'sleep') return f.type === 'night' ? 'Night sleep' : f.type === 'nap' ? 'Nap' : 'Sleep';
+  if (d.form === 'fussy') return DATA_KINDS.fussy.label;
   const name = typeof f.activity === 'string' ? f.activity.trim() : '';
   return name || DATA_KINDS[d.form as ActivityDraftForm].label;
 }

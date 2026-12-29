@@ -2,7 +2,7 @@ import { stoolWords } from '../../../../utils/stoolTexture';
 import type React from 'react';
 import { careDayStartMs, toDayMinute } from '../../../../lib/dayTimes';
 import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../../types';
-import type { RunningActivity, TimedActivityKind } from '../../../../lib/activityTimerStore';
+import { TIMED_ACTIVITY_KINDS, type RunningActivity, type TimedActivityKind } from '../../../../lib/activityTimerStore';
 import type { RunningSleep } from '../../../../lib/sleepTimerStore';
 import { activityKindOf, activitySpan, activityTitle } from '../../../../utils/activitySummary';
 import { DATA_KINDS } from '../../../../lib/dataKinds';
@@ -44,6 +44,7 @@ export interface DayInputs {
   activities: ActivityRecord[];
   runningBath: RunningActivity | null;
   runningActivity: RunningActivity | null;
+  runningFussy: RunningActivity | null;
 }
 
 /** Everything logged on one day, in minutes after the daily breakpoint the day starts at. */
@@ -149,10 +150,16 @@ export function buildDayData(date: string, inp: DayInputs) {
   };
   const baths = barsFor('bath', inp.runningBath);
   const acts = barsFor('activity', inp.runningActivity);
+  const fussy = barsFor('fussy', inp.runningFussy);
+  const fussyMin = fussy.reduce((a, s) => a + (s.toMin - s.fromMin), 0);
   const activityMin = acts.reduce((a, s) => a + (s.toMin - s.fromMin), 0);
-  return { feeds, diapers, dayMeals, doses, sleeps, sleepMin, totalMl, baths, acts, activityMin };
+  return { feeds, diapers, dayMeals, doses, sleeps, sleepMin, totalMl, baths, acts, activityMin, fussy, fussyMin };
 }
 export type DayData = ReturnType<typeof buildDayData>;
+
+/** The bars of a bath, activity or fussy lane. */
+export const timedBars = (data: DayData, kind: TimedActivityKind) =>
+  kind === 'bath' ? data.baths : kind === 'fussy' ? data.fussy : data.acts;
 
 // Diaper dot: size follows the load (x1 = smallest dot, full size at chartFullSizeLoad); a dirty
 // diaper is filled with its stool colour when one was logged.
@@ -171,6 +178,7 @@ export function dayTotals(data: DayData): Record<LaneKind, string> {
     sleep: data.sleepMin > 0 ? formatSleepMinutes(data.sleepMin) : '0',
     bath: String(data.baths.length),
     activity: data.activityMin > 0 ? formatSleepMinutes(data.activityMin) : '0',
+    fussy: data.fussyMin > 0 ? formatSleepMinutes(data.fussyMin) : '0',
     medicine: String(data.doses.length),
   };
 }
@@ -289,8 +297,8 @@ export function buildDayItems(date: string, data: DayData, x: (min: number) => n
       target: s.record ? { kind: 'sleep', record: s.record } : undefined,
     });
   }
-  for (const kind of ['bath', 'activity'] as const) {
-    for (const s of kind === 'bath' ? data.baths : data.acts) {
+  for (const kind of TIMED_ACTIVITY_KINDS) {
+    for (const s of timedBars(data, kind)) {
       items.push({
         key: k(`${kind}:${s.id}`),
         lane: kind,

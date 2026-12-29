@@ -9,7 +9,7 @@ import {
   adoptRemoteActivityTimer,
   readActivityTimer,
   type RunningActivity,
-  type TimedActivityKind,
+  TIMED_ACTIVITY_KINDS,
 } from '../lib/activityTimerStore';
 import { adoptRemoteFeedTimer, feedSlotId, parseFeedTimer, readFeedTimer, type FeedTimerState } from '../lib/feedTimerStore';
 import { startTimerDraftSync } from '../lib/timerDrafts';
@@ -77,11 +77,10 @@ export function useSharedStateSync(activeProfile: ChildProfile | undefined): voi
     });
   }, [profileId]);
 
-  // Bath and activity timers of the open profile (Routine Activity card).
+  // Bath, activity and fussy timers of the open profile (Routine Activity card).
   useEffect(() => {
     if (!profileId) return;
-    const kinds: TimedActivityKind[] = ['bath', 'activity'];
-    const stops = kinds.map((kind) =>
+    const stops = TIMED_ACTIVITY_KINDS.map((kind) =>
       registerSharedSlot<RunningActivity>({
         id: activitySlotId(profileId, kind),
         table: tables.activeTimers,

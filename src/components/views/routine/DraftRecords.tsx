@@ -4,7 +4,7 @@ import { DATA_KINDS } from '../../../lib/dataKinds';
 import { getProfileNumericId } from '../../../lib/entriesStorage';
 import { readFeedTimer, feedElapsedMs } from '../../../lib/feedTimerStore';
 import { readTimer } from '../../../lib/sleepTimerStore';
-import { readActivityTimer } from '../../../lib/activityTimerStore';
+import { readActivityTimer, TIMED_ACTIVITY_KINDS } from '../../../lib/activityTimerStore';
 import { requestQuickLog } from '../../../lib/quickLogIntent';
 import { closeTimerDraft, requestDraftFinish, useTimerDrafts, type DraftForm, type TimerDraft } from '../../../lib/timerDrafts';
 import { isNursingDraftActive, isNursingDraftRunning, nursingDraftSeconds } from '../../../lib/nursingTimerStore';
@@ -13,7 +13,7 @@ import { formatDayLabel, toYmd } from '../../../utils/dayLabel';
 import { formatSleepMinutes } from '../../../utils/sleepSummary';
 
 /** Timers whose logs in progress show in the Routine Records card (per child). */
-export const ROUTINE_DRAFT_FORMS: DraftForm[] = ['feed', 'sleep', 'bath', 'activity'];
+export const ROUTINE_DRAFT_FORMS: DraftForm[] = ['feed', 'sleep', ...TIMED_ACTIVITY_KINDS];
 /** Nursing timers (one set for the family): shown in the Nursing Records card. */
 export const NURSING_DRAFT_FORMS: DraftForm[] = ['latch', 'pump'];
 
@@ -28,7 +28,7 @@ function timerHere(form: DraftForm, profileId: string | undefined): boolean {
   if (!profileId) return false;
   if (form === 'feed') return readFeedTimer(profileId) !== null;
   if (form === 'sleep') return readTimer(profileId) !== null;
-  if (form === 'bath' || form === 'activity') return readActivityTimer(profileId, form) !== null;
+  if (form === 'bath' || form === 'activity' || form === 'fussy') return readActivityTimer(profileId, form) !== null;
   return false;
 }
 
@@ -110,7 +110,7 @@ export const DraftRecords: React.FC<{
       return;
     }
     if (d.form === 'feed') requestQuickLog('feed');
-    else if (live) requestQuickLog(d.form === 'sleep' ? 'sleep' : d.form === 'bath' ? 'bath' : 'activity');
+    else if (live) requestQuickLog(d.form);
     else requestDraftFinish(d);
   };
 
