@@ -856,6 +856,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
             unitSystem={unitSystem}
             onOpenFormulaModal={onOpenFormulaModal}
             metric={chartMetric}
+            showVelocity
           />
         )
       ) : activeProfile ? (

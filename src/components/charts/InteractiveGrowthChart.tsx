@@ -54,6 +54,7 @@ import {
 import { GrowthChartHeader } from './growth/GrowthChartHeader';
 import { GrowthChartSummaryStrip } from './growth/GrowthChartSummaryStrip';
 import { GrowthChartCanvas } from './growth/GrowthChartCanvas';
+import { GrowthVelocityChart } from './growth/GrowthVelocityChart';
 
 interface InteractiveGrowthChartProps {
   profile: ChildProfile;
@@ -62,6 +63,8 @@ interface InteractiveGrowthChartProps {
   onOpenFormulaModal?: () => void;
   /** When set, the parent controls the metric (e.g. summary tiles) and the in-card metric tabs are hidden. */
   metric?: MetricType;
+  /** Adds the growth velocity chart under this one, on the same age axis. */
+  showVelocity?: boolean;
 }
 
 export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
@@ -70,6 +73,7 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
   unitSystem,
   onOpenFormulaModal,
   metric: controlledMetric,
+  showVelocity = false,
 }) => {
   const { theme, displayZoom, activeGrowthFormulaConfig, formulaSettings, updateFormulaSettings } = useApp();
   const standard = getActiveGrowthStandard();
@@ -1277,6 +1281,26 @@ export const InteractiveGrowthChart: React.FC<InteractiveGrowthChartProps> = ({
           )}
         </div>
       </div>
+
+      {showVelocity && (
+        <GrowthVelocityChart
+          activeDay={hoveredPoint?.exactDays ?? scrubberState?.days ?? null}
+          effectiveUnit={effectiveUnit}
+          figureScale={figureScale}
+          isDark={isDark}
+          measurements={enrichedMeasurements}
+          metric={metric}
+          onMouseMove={handleSvgMouseMove}
+          onTouch={handleSvgTouch}
+          padding={padding}
+          profile={profile}
+          scaleX={scaleX}
+          unitSystem={unitSystem}
+          width={width}
+          xRange={[xMinDays, xMaxDays]}
+          xTickSpec={xTickSpec}
+        />
+      )}
     </div>
   );
 };

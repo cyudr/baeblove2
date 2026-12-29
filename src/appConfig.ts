@@ -1345,6 +1345,16 @@ export const APP_CONFIG = {
       defaultVelocityDays: 14,
       /** Grams a day are not worked out over fewer days than this: weigh-ins swing more than a baby gains. */
       minGainSpanDays: 3,
+      /**
+       * Growth velocity chart for length and head size (weight uses the g/day settings above).
+       * They grow by millimetres a week, less than a tape measure can tell, so they are compared over a month.
+       */
+      sizeVelocity: { lookbackDays: 30, minSpanDays: 14, minFittedReadings: 4 },
+      /**
+       * Fitted weight velocity measured from birth is left out up to this age: a newborn first loses weight,
+       * and the fitted line passes under the birth weight, so it would show a gain that did not happen.
+       */
+      newbornLossDays: 14,
       minWindowDays: 1,
       maxWindowDays: 365,
       minForwardDays: 21,
@@ -1597,6 +1607,8 @@ export const APP_CONFIG = {
         heightAspectRatio: 0.65,
         compactBreakpointPx: 440,
       },
+      /** Growth velocity chart under the main one; it shares that chart's width and age axis. */
+      growthVelocity: { minHeightPx: 190, maxHeightPx: 300, heightAspectRatio: 0.34 },
       /** Primary Fetal Biometrics chart (`FetalBiometricsChart`). */
       fetalMain: {
         fallbackWidthPx: 760,

@@ -450,7 +450,8 @@ tap the unit to use kg), and saves the baby's weight as raw minus clothes; all t
 the database. Length and temperature open from their chips in the same form,
 and a diaper change can be logged with it (it counts in Routine like any other diaper). When you
 edit a record, the bin next to its diaper removes only the diaper. The growth chart shows WHO 2006 or Singapore percentiles with a smoothed trend and a
-projection; pinch to zoom, tap to inspect. The gain in g/day, on Growth and on Overview, is
+projection; pinch to zoom, tap to inspect. Under it, the growth velocity chart shows how fast the baby grows: weight in g/day,
+length and head size in cm/month, as logged (x), fitted (line) and against the median. The gain in g/day, on Growth and on Overview, is
 how much the smoothed weight changed over the last 14 days (change the days in the formulas pop-up), so
 one odd weigh-in hardly moves it. The weight projection also follows the trend of the
 fitted weight over the last month, and the shaded range around it shows where about 2 in 3

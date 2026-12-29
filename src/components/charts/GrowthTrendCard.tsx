@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
 import { TrendingUp, TrendingDown, MoveRight } from 'lucide-react';
 import { BabyMeasurement, ChildProfile } from '../../types';
-import { calculatePercentile, getInterpolatedWHOPoint, getActiveGrowthStandard } from '../../data/growthStandards';
+import { calculatePercentile, getActiveGrowthStandard } from '../../data/growthStandards';
 import { type WeightGain, weightGainText } from '../../utils/growthSmoothing';
+import { medianVelocityPerDay } from '../../utils/growthVelocity';
 import { formatRecentDate } from '../../utils/formatDate';
 import { DAYS_PER_MONTH } from '../../utils/ageCalculator';
 
@@ -67,14 +68,9 @@ export const GrowthTrendCard: React.FC<GrowthTrendCardProps> = ({
     const shift = endPct - startPct;
     const weeks = Math.max(1, Math.round(spanDays / 7));
 
-    // Median gain (g/day) of the chart at the age the gain was measured (the middle of its days). Taken
-    // over a month, because the chart has one median a month and its slope jumps at each.
-    const ageMonths = Math.max(0, lastDay - (weightGain?.days ?? 0) / 2) / DAYS_PER_MONTH;
-    const halfSpanMonths = 15 / DAYS_PER_MONTH;
-    const mBefore = getInterpolatedWHOPoint(Math.max(0, ageMonths - halfSpanMonths), 'weight', profile.gender).M;
-    const mAfter = getInterpolatedWHOPoint(ageMonths + halfSpanMonths, 'weight', profile.gender).M;
-    const spanUsedDays = (ageMonths + halfSpanMonths - Math.max(0, ageMonths - halfSpanMonths)) * DAYS_PER_MONTH;
-    const medianGain = Math.round(((mAfter - mBefore) * 1000) / spanUsedDays);
+    // Median gain (g/day) of the chart at the age the gain was measured (the middle of its days).
+    const midDay = lastDay - (weightGain?.days ?? 0) / 2;
+    const medianGain = Math.round(medianVelocityPerDay('weight', profile.gender, midDay) * 1000);
 
     return {
       direction: shift >= TREND_SHIFT_POINTS ? 'up' : shift <= -TREND_SHIFT_POINTS ? 'down' : 'steady',

@@ -605,6 +605,27 @@ export interface WeightGain {
 }
 
 /**
+ * Where a change is measured from: the earliest of `points` (oldest first) inside the `lookbackDays`
+ * before `endDay`, or the nearest one before that. Null when none is at least `minSpanDays` back.
+ */
+export function findGainStart<T>(
+  points: T[],
+  dayOf: (p: T) => number,
+  endDay: number,
+  lookbackDays: number,
+  minSpanDays: number
+): T | null {
+  let before: T | null = null;
+  for (const p of points) {
+    const back = Math.round(endDay - dayOf(p));
+    if (back < minSpanDays) break;
+    if (back <= lookbackDays) return p;
+    before = p;
+  }
+  return before;
+}
+
+/**
  * Weight gain in grams a day, the one figure shown everywhere: how far the fitted weight moved over
  * the last `velocityDays` before the latest weigh-in.
  *
@@ -620,11 +641,11 @@ export function computeWeightGain(
   const { points, latest } = timeline;
   if (!latest) return null;
   const lookback = clampGrowthWindowDays(velocityDays, DEFAULT_GROWTH_FORMULA_CONFIG.velocityDays);
-  const daysBack = (p: SmoothedWeightPoint) => Math.round((latest.utcMs - p.utcMs) / APP_CONFIG.calendar.msPerDay);
-  const usable = points.filter((p) => daysBack(p) >= APP_CONFIG.clinical.weightProjection.minGainSpanDays);
-  const start = usable.find((p) => daysBack(p) <= lookback) ?? usable[usable.length - 1];
+  const dayOf = (p: SmoothedWeightPoint) => p.utcMs / APP_CONFIG.calendar.msPerDay;
+  const minSpan = APP_CONFIG.clinical.weightProjection.minGainSpanDays;
+  const start = findGainStart(points, dayOf, dayOf(latest), lookback, minSpan);
   if (!start) return null;
-  const days = daysBack(start);
+  const days = Math.round(dayOf(latest) - dayOf(start));
   return {
     gPerDay: Math.round(((latest.smoothedWeightKg - start.smoothedWeightKg) * 1000) / days),
     days,
