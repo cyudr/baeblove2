@@ -216,6 +216,7 @@ Add them in **Vercel → Project → Settings → Environment Variables**, for *
 | `PUSH_CRON_SECRET` | Any long random text. | Lets the scheduler call `/api/push-run`; also forces a backup from `/api/backup-run`. |
 | `PUSH_TIMEZONE` | For example `Asia/Singapore`. | Time zone for push reminder times while Settings → Time zone is Automatic. A zone picked in Settings wins. |
 | `BAEBLOVE_MCP_SECRET` | Long random text, at least 24 characters. | The read-only Claude connector (see 5b). |
+| `BAEBLOVE_LOG_KEY` | Long random text, at least 24 characters. Not the same as any other key. | Voice logging from an iPhone (see 5c). |
 
 Despite the `VITE_` in their names, the Gemini keys are secrets: only the server reads them.
 
@@ -236,6 +237,7 @@ every visitor downloads; everything else stays on the server.
 | `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | `api/_push.ts` | Server only | Web push signing key and contact. |
 | `PUSH_CRON_SECRET`, `PUSH_TIMEZONE` | `api/push-run.ts`, `api/backup-run.ts` | Server only | Scheduler secret; time zone for reminder times. |
 | `BAEBLOVE_MCP_SECRET` | `api/_mcpAuth.ts` | Server only | Key typed once when connecting Claude; also signs the connector's tokens. |
+| `BAEBLOVE_LOG_KEY` | `api/quick-add.ts` | Server only | Key kept in the iPhone shortcut; can only add a diaper or a bottle. |
 | `APP_URL`, `DISABLE_HMR`, `PORT` | AI Studio / `server.ts` / `vite.config.ts` | Server/build | AI Studio runtime settings. |
 
 After adding or changing a variable, redeploy: **Deployments → … on the latest → Redeploy**.
@@ -307,6 +309,23 @@ What Claude reads becomes part of that chat. To disconnect everything, change or
 for a Vercel sign-in, so use the live address. Code: `api/mcp.ts`, `api/_mcpAuth.ts` (sign-in),
 `api/_mcpData.ts` (reading), `api/_mcpTools.ts` (what Claude can ask).
 
+## 5c. Optional: log by voice on an iPhone
+
+Say "Hey Siri, wet diaper" and it is saved, without opening the app. The key can only **add** a diaper
+or a bottle; it cannot edit or delete, and the answer only repeats what was just saved.
+
+1. In Vercel, set `BAEBLOVE_LOG_KEY` to a long random text (24 characters or more) and redeploy.
+2. In the iPhone's **Shortcuts** app, make a new shortcut and add **Get Contents of URL**.
+   Address: `https://YOUR-APP-ADDRESS/api/quick-add`. Method: POST. Header: `x-log-key` with the key.
+   Request body: JSON, with the text field `say` set to `wet diaper` and, if you like, `by` set to `Mum`.
+3. Add **Get Dictionary Value** for `message`, then **Speak Text**, so Siri says what was saved.
+4. Name the shortcut "Wet diaper": the name is what you say to Siri.
+
+For bottles, put **Dictate Text** first and use its result for `say`. It understands wet, dirty or mixed
+diapers, "90 formula", "60 breast milk and 30 formula", and "20 minutes ago". Anything unclear is not
+saved, and Siri says so. The entry goes to the child open in the app, with the remark "Added by voice".
+Anyone with the key can add entries: to stop it, change or remove the key and redeploy.
+
 ## 6. Run it on your own computer (developers)
 
 ```bash
@@ -349,6 +368,14 @@ baeblove works in any browser, but it is nicer as an installed app (full screen,
 - **Android / Chrome, and computers:** tap **Install app** at the top right of the Overview, or
   use the browser menu → *Install app*.
 - **iPhone / iPad:** open the address in Safari, tap **Share → Add to Home Screen**.
+
+On Android, press and hold the installed icon for **Feed, Diaper, Sleep** and **Fussy**. The same
+links work anywhere: add `/?log=feed` to the address (also `diaper`, `sleep`, `fussy`, `medicine`, `bath`,
+`activity`, `latch`, `pump`, `weight`, `temperature`, `note`). An iPhone has no such menu for web apps.
+
+The installed icon shows a number while a feed or a daily medicine is due (on an iPhone only when
+notifications are allowed). The app works it out while it is open; when it is closed, a reminder
+that arrives (section 4) puts a 1 there.
 
 ### 7.2 Add your child
 

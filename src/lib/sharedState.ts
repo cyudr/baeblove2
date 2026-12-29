@@ -216,6 +216,11 @@ async function reconcile(slot: SharedSlot<unknown>): Promise<void> {
   }
 }
 
+/** Fetches the state shared by the other devices now, and is done when it has arrived. */
+export async function refreshSharedState(): Promise<void> {
+  await Promise.allSettled([...slots.values()].map((slot) => reconcile(slot)));
+}
+
 function reconcileAll() {
   slots.forEach((slot) => void reconcile(slot).catch(() => {}));
 }

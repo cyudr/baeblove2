@@ -777,6 +777,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
             targetProgressPct={routineInsights.targetProgressPct}
             targetStartsDay={APP_CONFIG.feeding.minMilkTargetAgeDays}
             nextFeed={nextFeedRec}
+            nextFeedRecords={routineRecords}
             nextFeedDeltaMin={nextFeedDeltaMin}
             onOpenMilk={openMilkDetails}
             onOpenNextFeed={openNextFeedDetails}
