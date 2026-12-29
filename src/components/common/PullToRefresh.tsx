@@ -11,6 +11,8 @@ const TRIGGER_PX = 80;
 const MAX_PULL_PX = 120;
 /** Finger travel is damped so the indicator moves slower than the finger. */
 const DAMPING = 0.5;
+/** Travel before the indicator shows, so the wobble of a tap does not draw over the page and lose the tap. */
+const START_PX = 10;
 
 function isPopupOpen(): boolean {
   return Array.from(document.querySelectorAll<HTMLElement>('div.fixed.inset-0')).some(
@@ -67,6 +69,7 @@ export function PullToRefresh() {
         if (dx > dy) start = null;
         return;
       }
+      if (dy < START_PX && pullRef.current === 0) return;
       setPullValue(Math.min(MAX_PULL_PX, dy * DAMPING));
     };
 

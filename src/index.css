@@ -101,6 +101,15 @@ html[data-input='touch'] :where(input, select, textarea):not([type='checkbox'], 
   font-size: max(16px, 1rem);
 }
 
+/* Buttons answer at once: without this a phone waits to see if a second tap is coming, and two
+   quick taps (for example on + and -) zoom the screen instead of counting twice. :where() keeps
+   it weaker than any touch-* class. */
+@layer base {
+  :where(button, a, label, summary, select, [role='button'], input:not([type='range'])) {
+    touch-action: manipulation;
+  }
+}
+
 /* Comfortable tap target (about 44 px) for the close "x". */
 .bae-close {
   min-width: 2.75rem;
