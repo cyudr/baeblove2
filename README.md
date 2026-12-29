@@ -427,7 +427,8 @@ Daily care.
   **Calm now** saves it. After two weeks of logs it shows the usual time of day. The Activity sub tab adds up today's tummy time beside the AAP's daily range, and **+5 min** adds the few minutes just done. Logging a feed or diaper while a sleep timer runs asks whether the baby woke then. A timer keeps running if you close the
   app and shows on the other phones. If your sleeping baby changes place, tap **Moved**, pick the new
   place and the time (now, or earlier if you log it late) and confirm: each place keeps its own record, and together they count as one nap. After 4 hours
-  without a logged sleep the card says so, with **Add sleep** to fill it in. **Finish later** keeps an unfinished log to complete later.
+  without a logged sleep the card says so, with **Add sleep** to fill it in. The Sleep sub tab also shows the usual daytime awake
+  time (the middle half of the last two weeks) and the longest stretch of each night; neither predicts the next nap. **Finish later** keeps an unfinished log to complete later.
 - **Meals** (from the milk-and-meals stage), **Medicine** (doses, when the next one is allowed,
   courses, including only-when-needed courses with a most-doses-in-24-hours limit, and **Past courses** with the doses given in each), **Rhythms** (day timeline, where feeds counted as the same feed are one dot that lists each of them with its own edit and breastfeeds are violet, and daily, weekly, monthly charts, **Align** lines up the time of day of the rhythms you choose by date, day number or day of the week, pinch to zoom, Feed, Both shows milk and solid food as moving 24-hour totals with stool as coloured vertical lines; tap a point and the
   pencil to edit that record) and **Records** (everything in one list, filtered by kind and

@@ -24,6 +24,8 @@ import {
 import { sleepTypeAt } from '../../../utils/sleepType';
 import { nightRangeText } from '../../../lib/dayTimes';
 import { resolveSleepMove, startFromClock } from '../../../utils/sleepMove';
+import { usualAwakeRange } from '../../../utils/sleepPatterns';
+import { NightStretchTrend } from './NightStretchTrend';
 import { SleepMovePanel } from './SleepMovePanel';
 import { SleepPlaceChips } from './SleepPlaceChips';
 import { chipClass, inputClass } from './sleepStyles';
@@ -155,6 +157,9 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
 
   const spans = useMemo(() => getSleepSpans(sleep.activeRecords), [sleep.activeRecords]);
   const { today, awakeMs, noSleepSinceMs } = useMemo(() => summariseSleep(spans, running, now), [spans, running, now]);
+  // Changes with the records or the day, not with every tick.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const usualAwake = useMemo(() => usualAwakeRange(spans, now), [spans, toDateStr(new Date(now))]);
   /** The sleep this one carries on from, when baby was moved ("Moved"). */
   const movedFrom = useMemo(() => {
     if (!running) return null;
@@ -624,6 +629,13 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
         </div>
       )}
 
+      {!running && usualAwake && (
+        <p className="text-xs text-stone-600 dark:text-stone-300">
+          <b className="text-stone-900 dark:text-white">Usual awake time:</b> {formatSleepMinutes(usualAwake.fromMin)} to{' '}
+          {formatSleepMinutes(usualAwake.toMin)} in the daytime
+        </p>
+      )}
+
       {running && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <button
@@ -696,6 +708,8 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
         <div className={`${labelClass} mb-1`}>Where</div>
         <SleepPlaceChips value={running ? running.place ?? '' : nextPlace} onChange={changePanelPlace} />
       </div>
+
+      {!running && <NightStretchTrend spans={spans} now={now} />}
 
       {running && (
         <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
