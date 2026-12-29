@@ -36,6 +36,7 @@ import type { ChildProfile } from '../../types';
 import { CardDetailPopupModal, type PopupCardType } from '../modals/CardDetailPopupModal';
 import { StageGuidanceCard } from './StageGuidanceCard';
 import { SkillsCard } from './stages/SkillsCard';
+import { LeapCalendarCard } from './stages/LeapCalendarCard';
 import { FoldCard } from '../common/FoldCard';
 import { withDeleteConfirm } from '../../lib/deleteConfirm';
 
@@ -386,6 +387,8 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
               onSeeAll={() => onSeeAllMilestones(nearestBracketMonths(stopMonths(stop)))}
             />
           )}
+
+          {!isFetal && relation === 0 && <LeapCalendarCard />}
 
           {/* Recipes */}
           {showRecipes ? (

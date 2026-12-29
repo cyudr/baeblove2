@@ -503,6 +503,9 @@ age has passed is listed apart, to mention at a checkup. The Overview shows the 
 Under the list is one play idea for the day, for a skill not seen yet; **Start** runs the Activity timer.
 **Milestones:** the full list, your own milestones, and activities by age. **Journal:** notes and
 wishes, with photos.
+**Leap calendar** (folded, only for the current stage) shows the weeks in which some babies are said to be fussier, how
+weak the evidence for each is, and what the studies found. It counts from the due date once you add it on the card,
+and compares the calendar with your own fussy logs when there are enough. It sends no alerts and predicts nothing.
 
 ### Settings
 - **Family:** children, caregivers, feeding stage, spreadsheet export per child.

@@ -24,6 +24,8 @@ export interface ChildProfile {
   gender: Gender;
   // For baby: birthDate; for fetal: dueDate
   dateOfEvent: string; 
+  /** Baby profiles: due date (YYYY-MM-DD), only for the leap calendar (src/lib/leapCalendar.ts). */
+  dueDate?: string;
   prePregnancyWeightKg?: number;
   maternalHeightCm?: number;
   birthWeightKg?: number;

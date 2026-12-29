@@ -568,6 +568,14 @@ export const APP_CONFIG = {
     fussyPattern: { lookBackDays: 28, minDays: 14, minSpells: 6, windowHours: 3, minShare: 0.5 },
   },
 
+  stages: {
+    /**
+     * Leap calendar (lib/leapCalendar.ts). The own fussy logs are compared after `minDays`, with
+     * `minDaysEach` inside and outside its weeks; a difference is clear from `clearMinutes` and `clearShare` of the larger one.
+     */
+    leapCalendar: { stripWeeks: 30, stripWeeksBefore: 20, maxEarlyDays: 126, maxLateDays: 28, minDays: 14, minDaysEach: 5, clearMinutes: 10, clearShare: 0.25 },
+  },
+
   medicine: {
     doseUnits: ['mL', 'µL', 'mg', 'drops', 'tablets'] as string[],
     /** Unit shown after a dose of exactly 1. */
