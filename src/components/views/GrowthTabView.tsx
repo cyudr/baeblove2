@@ -3,6 +3,7 @@ import { DATE_AHEAD_ERROR, DIAPER_AHEAD_ERROR, START_AHEAD_ERROR, isAhead } from
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { requestQuickLog, useQuickLogIntent } from '../../lib/quickLogIntent';
 import { ImmunisationCard } from './growth/ImmunisationCard';
+import { DoctorQuestionsCard } from './growth/DoctorQuestionsCard';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
 import { APP_CONFIG } from '../../appConfig';
 import { formatProfileAge } from '../../utils/stageTimeline';
@@ -899,6 +900,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           />
           <MiniTemperatureCard growthRecords={filteredGrowth} isDark={isDark} />
           <ImmunisationCard />
+          <DoctorQuestionsCard />
         </>
       )}
 

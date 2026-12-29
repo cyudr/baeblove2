@@ -17,6 +17,7 @@ import type {
   RoutineRecord,
 } from '../../../types';
 import { LinkedRoutineFeed } from './LinkedRoutineFeed';
+import { WeighLatch } from './WeighLatch';
 import { TimeShortcuts } from '../../common/TimeShortcuts';
 import {
   formatStorageLocationLabel,
@@ -391,6 +392,17 @@ export const NursingLogSheet: React.FC<NursingLogSheetProps> = ({
                   ))}
                 </div>
               </div>
+            )}
+
+            {sessionType === 'latch' && (
+              <WeighLatch
+                key={editingSessionId ?? 'new'}
+                notes={formNotes}
+                onNotes={setFormNotes}
+                editing={Boolean(editingSessionId)}
+                onEstimate={() => setFormAlsoLogRoutine(true)}
+                inRoutine={Boolean(editingRoutineRow) || formAlsoLogRoutine}
+              />
             )}
 
             <div className="space-y-1.5 empty:hidden">

@@ -1,5 +1,6 @@
 import type { BreastfeedingSession, NewRoutineRecordInput, RoutineRecord } from '../types';
 import { normalizeFeedingMethod } from '../utils/care/routineValues';
+import { weighingOf } from './weighedLatch';
 
 /**
  * The Routine feed that belongs to a nursing session ("Also log in Routine" on the Nursing tab).
@@ -27,6 +28,9 @@ const routineRemark = (s: SessionValues): string => {
   return s.notes ? `${base} · ${s.notes}` : base;
 };
 
+/** Milk of a latch weighed before and after, mL; null when it was not weighed or nothing was gained. */
+const weighedMl = (s: { notes?: string }): number | null => weighingOf(s.notes)?.ml || null;
+
 const linkTo = (dbId: number | undefined): Pick<NewRoutineRecordInput, 'linked_table' | 'linked_id'> =>
   dbId !== undefined && dbId > 0 ? { linked_table: NURSING_LINK_TABLE, linked_id: dbId } : {};
 
@@ -38,7 +42,7 @@ export function routineFeedFor(s: SessionValues, dbId: number | undefined, profi
     date: s.date,
     time: s.time,
     ...(s.sessionType === 'latch'
-      ? { feed_duration_min: s.durationMin, feeding_method: 'latch' }
+      ? { feed_duration_min: s.durationMin, feeding_method: 'latch', ...(weighedMl(s) ? { emb_mL: weighedMl(s) } : {}) }
       : { emb_mL: s.volumeMl ?? 0, feeding_method: 'bottle' }),
     name: s.loggedBy ?? null,
     remark: routineRemark(s),
@@ -75,6 +79,8 @@ export function followSessionEdit(before: BreastfeedingSession, after: SessionVa
   }
   if (before.sessionType === 'latch') {
     if (after.durationMin !== before.durationMin && row.feed_duration_min === before.durationMin) out.feed_duration_min = after.durationMin;
+    const ml = weighedMl(after);
+    if (ml !== weighedMl(before) && (row.emb_mL || null) === weighedMl(before)) out.emb_mL = ml;
   } else if ((after.volumeMl ?? 0) > 0 && after.volumeMl !== before.volumeMl && row.emb_mL === before.volumeMl) {
     out.emb_mL = after.volumeMl;
   }
@@ -89,13 +95,14 @@ export function followSessionEdit(before: BreastfeedingSession, after: SessionVa
  * How to take the feed out of Routine while its session stays: 'delete' for a row that holds nothing
  * else, or the values to clear when it also holds a diaper or other milk added in Routine.
  */
-export function removeFeedFromRow(s: Pick<BreastfeedingSession, 'sessionType'>, row: RoutineRecord): 'delete' | NewRoutineRecordInput {
+export function removeFeedFromRow(s: Pick<BreastfeedingSession, 'sessionType' | 'notes'>, row: RoutineRecord): 'delete' | NewRoutineRecordInput {
   const latch = s.sessionType === 'latch';
-  const otherMilk = (row.formula_mL ?? 0) > 0 || (latch && (row.emb_mL ?? 0) > 0);
+  const weighed = latch && row.emb_mL !== null && row.emb_mL === weighedMl(s);
+  const otherMilk = (row.formula_mL ?? 0) > 0 || (latch && !weighed && (row.emb_mL ?? 0) > 0);
   if (!otherMilk && !row.diaper && !row.stool) return 'delete';
   const remark = (row.remark ?? '').replace(latch ? /^Latch \([^)]*\)(?: · )?/ : /^Fresh EBM(?: · )?/, '');
   return {
-    ...(latch ? {} : { emb_mL: null }),
+    ...(latch && !weighed ? {} : { emb_mL: null }),
     ...(latch || !otherMilk ? { feed_duration_min: null, feeding_method: null } : {}),
     remark: remark || null,
     linked_table: null,
