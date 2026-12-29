@@ -216,14 +216,12 @@ export const MovingTotalChart: React.FC<{
     }
     const every: LinePoint[] = [];
     if (showEveryFeed) {
-      let value = moving.at(startMs).total;
-      every.push({ x: x(startMs), value });
+      every.push({ x: x(startMs), value: moving.at(startMs).total });
       for (const s of moving.steps) {
         if (s.at <= startMs) continue;
-        every.push({ x: x(s.at), value }, { x: x(s.at), value: s.total });
-        value = s.total;
+        every.push({ x: x(s.at), value: s.before }, { x: x(s.at), value: s.total });
       }
-      every.push({ x: x(nowMs), value });
+      every.push({ x: x(nowMs), value: moving.at(nowMs).total });
     }
     return { smooth, every };
     // eslint-disable-next-line react-hooks/exhaustive-deps

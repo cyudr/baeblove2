@@ -1,9 +1,10 @@
 import React, { useCallback, useMemo } from 'react';
 import type { MealRecord, RoutineRecord } from '../../../types';
+import { APP_CONFIG } from '../../../appConfig';
 import { DATA_KINDS } from '../../../lib/dataKinds';
-import { clusterFeedSessions } from '../../../utils/careInterpreter';
+import { clusterFeedSessions, formatDurationHm } from '../../../utils/careInterpreter';
 import { formatMl } from '../../../utils/mlAmount';
-import { mealAmounts, mealMs, milkAmounts } from '../../../utils/movingTotal';
+import { buildMovingTotal, feedingTimes, mealAmounts, mealMs, milkAmounts } from '../../../utils/movingTotal';
 import { MovingTotalChart, type MovingTotalColours } from './MovingTotalChart';
 import { type DailyMilkTargetInputs, type SharedChartControls, resolveDailyMilkTarget } from './routineChartShared';
 
@@ -45,6 +46,11 @@ export const MovingMilkChart: React.FC<
   targetMaxMl,
 }) => {
   const amounts = useMemo(() => milkAmounts(records), [records]);
+  /** Minutes spent feeding in the 24 hours before a moment. */
+  const feedingTime = useMemo(
+    () => buildMovingTotal(feedingTimes(records), APP_CONFIG.charts.movingTotal.windowHours * 3_600_000, Date.now()),
+    [records]
+  );
   const feedStarts = useMemo(
     () => clusterFeedSessions(records).flatMap((s) => (s.startMs === null ? [] : [s.startMs])),
     [records]
@@ -66,7 +72,7 @@ export const MovingMilkChart: React.FC<
   return (
     <MovingTotalChart
       title="Moving 24-hour milk"
-      hint="Each point adds up the 24 hours before it, across midnight. Tap it for details."
+      hint="Each point adds up the 24 hours before it, across midnight. A feed's milk is spread over its duration. Tap for details."
       emptyText="The line starts 24 hours after the first feed with an amount."
       amounts={amounts}
       records={records}
@@ -77,11 +83,15 @@ export const MovingMilkChart: React.FC<
       formatAverage={wholeMilkText}
       axisMinStep={50}
       legend={{ smoothed: 'Milk in 24 hours, smoothed', every: 'Every feed' }}
-      tipRows={(_t, [ebmMl = 0, formulaMl = 0], inWindow) => [
-        { label: 'EBM', value: milkText(ebmMl) },
-        { label: 'Formula', value: milkText(formulaMl) },
-        { label: 'Milk feeds', value: String(feedStarts.filter(inWindow).length) },
-      ]}
+      tipRows={(t, [ebmMl = 0, formulaMl = 0], inWindow) => {
+        const feedingMin = Math.round(feedingTime.at(t).total);
+        return [
+          { label: 'EBM', value: milkText(ebmMl) },
+          { label: 'Formula', value: milkText(formulaMl) },
+          { label: 'Milk feeds', value: String(feedStarts.filter(inWindow).length) },
+          ...(feedingMin > 0 ? [{ label: 'Time feeding', value: formatDurationHm(feedingMin) }] : []),
+        ];
+      }}
       targetFor={targetFor}
     />
   );
