@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { splitTextureRemark, stoolTextureOf } from '../../utils/stoolTexture';
 import { careDayOf, careToday } from '../../lib/dayTimes';
 import { matchesCaregiverFilter } from '../../utils/caregiver';
+import { nextFeedDueMs, useReportNextFeed } from '../../lib/appBadge';
 import { APP_CONFIG } from '../../appConfig';
 import { formatProfileAge } from '../../utils/stageTimeline';
 import { useApp } from '../../context/AppContext';
@@ -633,6 +634,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     () => (nextFeedPlan ? applyPlanToNextFeed(suggestedNextFeed, nextFeedPlan, nowTick) : suggestedNextFeed),
     [suggestedNextFeed, nextFeedPlan, nowTick]
   );
+
+  useReportNextFeed(nextFeedDueMs(nextFeedRecommendation), routineRecords); // number on the app icon
 
   // Tap the Next feed area on the header card: the same planned feed pop-up as the next feed's
   // slice on the Milk intake bar (change its time and amount, skip it, or go back to the suggestion).

@@ -79,7 +79,7 @@ async function createApp() {
       next(err);
     }
   });
-  for (const route of ['push-subscribe', 'push-run', 'photos', 'diagnostics', 'login', 'backup-run', 'backups'] as const) {
+  for (const route of ['push-subscribe', 'push-run', 'photos', 'diagnostics', 'login', 'backup-run', 'backups', 'quick-add'] as const) {
     app.all(`/api/${route}`, async (req: Request, res: Response, next: NextFunction) => {
       try {
         const mod = await (route === 'push-subscribe'
@@ -94,7 +94,9 @@ async function createApp() {
                   ? import('./api/backup-run.ts')
                   : route === 'backups'
                     ? import('./api/backups.ts')
-                    : import('./api/diagnostics.ts'));
+                    : route === 'quick-add'
+                      ? import('./api/quick-add.ts')
+                      : import('./api/diagnostics.ts'));
         await mod.default(req, res);
       } catch (err) {
         next(err);

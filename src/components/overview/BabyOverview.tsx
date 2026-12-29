@@ -4,6 +4,7 @@ import { careDayOf, clockHourMarks, toDayMinute } from '../../lib/dayTimes';
 import { History, Plus, Timer } from 'lucide-react';
 import { UnitConverter } from '../../data/growthStandards';
 import type { DailyRoutineBucket, NextFeedRecommendation } from '../../utils/careInterpreter';
+import { nextFeedDueMs, useReportNextFeed } from '../../lib/appBadge';
 import { nextFeedTimeText, nightRangeStatus } from '../../utils/careInterpreter';
 import type { SmoothedWeightPoint } from '../../utils/growthSmoothing';
 import { FITTED_VALUE_CARD_LABEL, type WeightGain, weightGainText } from '../../utils/growthSmoothing';
@@ -60,6 +61,8 @@ export interface BabyOverviewProps {
   targetProgressPct: number | null;
   targetStartsDay: number;
   nextFeed: NextFeedRecommendation | null;
+  /** The records nextFeed was worked out from (for the number on the app icon). */
+  nextFeedRecords: unknown;
   nextFeedDeltaMin: number | null;
   onOpenMilk: () => void;
   onOpenNextFeed: () => void;
@@ -358,6 +361,7 @@ const WeightSparkline: React.FC<{ points: SmoothedWeightPoint[]; showFitted: boo
 // ---------------------------------------------------------------------------
 export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
   const now = new Date();
+  useReportNextFeed(nextFeedDueMs(p.nextFeed), p.nextFeedRecords);
   const [captionEditOpen, setCaptionEditOpen] = useState(false);
   // The Install app pill sits in the hero's top right corner; while it shows, the row starts below it.
   const { mode: installMode } = useInstallPrompt();

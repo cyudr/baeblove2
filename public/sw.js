@@ -114,6 +114,8 @@ self.addEventListener('push', (event) => {
   } catch (e) {
     data = { body: event.data ? event.data.text() : '' };
   }
+  // A 1 on the app icon until the app is opened, which then works out the real number (src/lib/appBadge.ts).
+  if (self.navigator.setAppBadge) self.navigator.setAppBadge(1).catch(() => undefined);
   event.waitUntil(
     self.registration.showNotification(data.title || 'baeblove reminder', {
       body: data.body || '',

@@ -1,4 +1,5 @@
 import type { ServerResponse } from 'node:http';
+import { MIN_KEY_LENGTH } from './quick-add.ts';
 import { createECDH } from 'node:crypto';
 import { checkSitePassword, getServerSitePasswords } from './_siteAuth.ts';
 import { createGeminiClient, getConfiguredGeminiKeys, getErrorStatus } from './_geminiKeys.ts';
@@ -147,6 +148,17 @@ function checkEnv(): Item[] {
     note: !has('BAEBLOVE_MCP_SECRET')
       ? 'Not set. The Claude connector stays switched off.'
       : connectorProblem ?? 'Set. Key for the read-only Claude connector.',
+  });
+  const logKeyShort = (process.env.BAEBLOVE_LOG_KEY ?? '').trim().length < MIN_KEY_LENGTH;
+  items.push({
+    id: 'BAEBLOVE_LOG_KEY',
+    label: 'BAEBLOVE_LOG_KEY',
+    state: !has('BAEBLOVE_LOG_KEY') ? 'optional' : logKeyShort ? 'problem' : 'ok',
+    note: !has('BAEBLOVE_LOG_KEY')
+      ? 'Not set. Voice logging stays switched off.'
+      : logKeyShort
+        ? `Too short. Use at least ${MIN_KEY_LENGTH} characters.`
+        : 'Set. Key for voice logging, which can only add a diaper or a bottle.',
   });
   return items;
 }

@@ -31,6 +31,8 @@ import { GlobalSongPlayer } from './components/common/GlobalSongPlayer';
 import { AlarmModalManager } from './components/common/AlarmModalManager';
 import { PullToRefresh } from './components/common/PullToRefresh';
 import { useAppUpdate } from './hooks/useAppUpdate';
+import { useLogLink } from './hooks/useLogLink';
+import { useAppBadge } from './lib/appBadge';
 import { useSwipeBack } from './hooks/useSwipeBack';
 import { PasswordGate } from './components/auth/PasswordGate';
 import { SignInGate } from './components/auth/SignInGate';
@@ -87,6 +89,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
   const { activeProfile, dayTimes, timeZone, formulaSettings, isSongPlaying } = useApp();
   useAppUpdate(isSongPlaying);
   useSharedStateSync(activeProfile);
+  useAppBadge();
   useEffect(() => preloadLazyViews(), []);
 
   const VALID_TABS = new Set(['dashboard', 'charts', 'routine', 'breastfeeding', 'stages-milestones', 'settings']);
@@ -286,6 +289,8 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
     }
     setActiveTab(tab);
   };
+
+  useLogLink(activeProfile?.type === 'baby', navigateToTab);
 
   const openNewProfileModal = () => {
     setEditingProfile(undefined);
