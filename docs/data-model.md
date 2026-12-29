@@ -146,7 +146,7 @@ All rows also carry `name`, `profile_id`. Columns not used by a row kind are lef
 | `place` | `varchar` | `Cot` / `Bed` / `Bouncer` / `Pram` / `Arms` / `Carrier` / `Car seat` (`APP_CONFIG.sleep.places`), or any place the family types under "Other" (up to `APP_CONFIG.sleep.placeMaxLength` characters). New sleep forms start on `Bed` (`APP_CONFIG.sleep.defaultPlace`); tap it again to leave the place empty. |
 | `name`, `remark`, `profile_id` | | Caregiver, notes, profile. |
 
-A sleep that moves to another place is one row per place (the **Moved** button on the running timer). Rows that start within `APP_CONFIG.sleep.joinGapMin` minutes of the one before ending count as one sleep in nap counts, the Align sequence, Ask Gemini and the Claude connector (`joinSleeps` in `src/utils/sleepSummary.ts`); nothing extra is stored.
+A sleep that moves to another place is one row per place (the **Moved** button on the running timer; the time picked there ends one row and starts the next). Rows that start within `APP_CONFIG.sleep.joinGapMin` minutes of the one before ending count as one sleep in nap counts, the Align sequence, Ask Gemini and the Claude connector (`joinSleeps` in `src/utils/sleepSummary.ts`); nothing extra is stored.
 
 ### 2.8b `activities` — bath and activities (Routine → Activity card, Bath and Activity sub tabs; Dec 2026)
 
