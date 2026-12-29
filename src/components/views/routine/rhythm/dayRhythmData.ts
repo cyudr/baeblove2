@@ -81,7 +81,7 @@ export function buildDayData(date: string, inp: DayInputs) {
     const { id, min, time } = logs[0];
     // Only a feed with a duration has a length: from its start to the end of its last log.
     const endMin = s.durationMin > 0 ? Math.min(DAY_MIN, Math.max(...logs.map((f) => f.min + f.durationMin))) : min;
-    return { id, min, endMin, time, ml: s.totalMl, ebm: s.ebmMl, formula: s.formulaMl, logs };
+    return { id, min, endMin, time, ml: s.totalMl, ebm: s.ebmMl, formula: s.formulaMl, breastfed: logs.some((f) => f.latch), logs };
   });
   const diapers = dayRoutine
     .filter(isDiaper)
@@ -205,6 +205,10 @@ export function buildDayItems(date: string, data: DayData, x: (min: number) => n
     }
     if (f.ebm > 0) rows.push({ label: 'Breast milk', value: `${formatMl(f.ebm)} mL`, colour: DATA_KINDS.milk.chart });
     if (f.formula > 0) rows.push({ label: 'Formula', value: `${formatMl(f.formula)} mL`, colour: DATA_KINDS.milk.chart, opacity: 0.5 });
+    if (f.breastfed) {
+      const latchMin = f.logs.reduce((a, log) => a + (log.latch ? log.durationMin : 0), 0);
+      rows.push({ label: 'Breastfeed', value: latchMin > 0 ? formatSleepMinutes(latchMin) : undefined, colour: DATA_KINDS.latch.chart });
+    }
     // A feed with a duration is drawn from its start to its end, so the tip covers all of it.
     const mark = { key: k(`milk:${f.id}`), lane: 'milk' as const, x1: x(f.min), x2: x(f.endMin) };
     if (more.length > 0) {
@@ -219,7 +223,7 @@ export function buildDayItems(date: string, data: DayData, x: (min: number) => n
             [
               log.ebm > 0 ? `Breast milk ${formatMl(log.ebm)} mL` : '',
               log.formula > 0 ? `Formula ${formatMl(log.formula)} mL` : '',
-              log.durationMin > 0 ? `${log.latch ? 'Breastfeed ' : ''}${formatSleepMinutes(log.durationMin)}` : '',
+              [log.latch ? 'Breastfeed' : '', log.durationMin > 0 ? formatSleepMinutes(log.durationMin) : ''].filter(Boolean).join(' '),
             ]
               .filter(Boolean)
               .join(' · '),
@@ -229,7 +233,7 @@ export function buildDayItems(date: string, data: DayData, x: (min: number) => n
       });
       continue;
     }
-    if (first.durationMin > 0) rows.push({ label: first.latch ? 'Breastfeed' : 'Duration', value: formatSleepMinutes(first.durationMin) });
+    if (first.durationMin > 0 && !first.latch) rows.push({ label: 'Duration', value: formatSleepMinutes(first.durationMin) });
     items.push({ ...mark, title: `${f.time} · ${DATA_KINDS.milk.label}`, rows: [...rows, ...extra(first.by, first.remark)], target: { kind: 'routine', record: first.row } });
   }
   for (const m of data.dayMeals) {
