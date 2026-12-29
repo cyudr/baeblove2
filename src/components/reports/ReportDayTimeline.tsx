@@ -5,6 +5,7 @@ import type { ReportInputs } from '../../lib/careReport';
 import { DATA_KINDS } from '../../lib/dataKinds';
 import { careDayOf, careDayStartMs, careNightBands, clockHourMarks } from '../../lib/dayTimes';
 import { feedMark, timelineDotScale } from '../../utils/timelineScale';
+import { DayFeedMark } from '../views/routine/rhythm/DayFeedMark';
 import { type DayInputs, buildDayData, diaperFill, diaperShare, toSleepSpanRows } from '../views/routine/rhythm/dayRhythmData';
 import { DAY_MIN, type LaneKind, STOOL_WARNING_RING } from '../views/routine/rhythm/rhythmShared';
 
@@ -90,11 +91,7 @@ export const ReportDayTimeline: React.FC<{ date: string; inputs: ReportInputs }>
             {k === 'milk' &&
               data.feeds.map((f, n) => {
                 const mark = feedMark(x(f.min), x(f.endMin), feedDots.size(f.ml / maxMl));
-                return mark.kind === 'pill' ? (
-                  <rect key={f.id} x={mark.x} y={y(i) - mark.height / 2} width={mark.width} height={mark.height} rx={mark.height / 2} fill={DATA_KINDS.milk.chart} />
-                ) : (
-                  <circle key={f.id} cx={mark.cx} cy={y(i)} r={feedDots.radius(f.ml / maxMl, n)} fill={DATA_KINDS.milk.chart} />
-                );
+                return <DayFeedMark key={f.id} feed={f} mark={mark} r={feedDots.radius(f.ml / maxMl, n)} cy={y(i)} x={x} />;
               })}
             {k === 'diaper' &&
               [...data.diapers]

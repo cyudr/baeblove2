@@ -25,6 +25,7 @@ import { isEditableTarget, useRhythmEdit } from '../../../charts/RhythmEdit';
  * meals and medicine doses.
  * Shown as tabs of the Routine "Rhythms" card. Plain SVG, sized from the card's width.
  */
+import { DayFeedMark } from './DayFeedMark';
 import { DayItemTip } from './DayItemTip';
 import { RhythmRangeContext, useRhythmDate, useRhythmZoom } from './rhythmRange';
 import {
@@ -515,20 +516,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
                     `${d}|milk:${f.id}`,
                     mark.kind === 'pill' ? { kind: 'bar', x: mark.x, w: mark.width, h: mark.height, rx: mark.height / 2 } : { kind: 'dot', cx: mark.cx, r: fr }
                   );
-                  return mark.kind === 'pill' ? (
-                    <rect
-                      key={f.id}
-                      data-tip-key={`${d}|milk:${f.id}`}
-                      x={mark.x}
-                      y={laneY(li) - mark.height / 2}
-                      width={mark.width}
-                      height={mark.height}
-                      rx={mark.height / 2}
-                      fill={DATA_KINDS.milk.chart}
-                    />
-                  ) : (
-                    <circle key={f.id} data-tip-key={`${d}|milk:${f.id}`} cx={mark.cx} cy={laneY(li)} r={fr} fill={DATA_KINDS.milk.chart} />
-                  );
+                  return <DayFeedMark key={f.id} feed={f} mark={mark} r={fr} cy={laneY(li)} x={x} tipKey={`${d}|milk:${f.id}`} />;
               })}
             {k === 'meal' &&
               data.dayMeals.map((m, n) => (
@@ -746,6 +734,12 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
 
       <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">
         <span>Milk dot size = volume, feeds within {feedMergeGapMin()} min are one dot</span>
+        {shownData?.feeds.some((f) => f.breastfed) && (
+          <span className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full" style={{ background: DATA_KINDS.latch.chart }} />
+            Breastfeed
+          </span>
+        )}
         <span className="flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full" style={{ background: WET }} />
           Wet
