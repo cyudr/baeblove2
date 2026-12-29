@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildDayData, buildDayItems } from '../src/components/views/routine/rhythm/dayRhythmData';
 import { sanitizeDayTimes, setActiveDayTimes } from '../src/lib/dayTimes';
 import { clusterFeedSessions } from '../src/utils/careInterpreter';
+import { DATA_KINDS } from '../src/lib/dataKinds';
 import type { RoutineRecord } from '../src/types';
 
 const DATE = '2026-12-25';
@@ -48,5 +49,19 @@ describe('Feeds on the Rhythms Day and Align charts', () => {
     setActiveDayTimes(sanitizeDayTimes({ feedGroupMin: 20 }));
     expect(clusterFeedSessions([feed(1, '10:00'), feed(2, '10:25')])).toHaveLength(2);
     for (const bad of [0, -5, 1000, NaN, '45' as unknown as number]) expect(sanitizeDayTimes({ feedGroupMin: bad }).feedGroupMin).toBe(30);
+  });
+
+  it('marks feeds that hold a breastfeed, and names it in violet in the details', () => {
+    const latch = { formula_mL: null, feeding_method: 'latch', feed_duration_min: 20 };
+    const rows = [feed(1, '08:00', latch), feed(2, '12:00', latch), feed(3, '12:25'), feed(4, '16:00', { feed_duration_min: 20 })];
+    expect(day(rows).feeds.map((f) => f.breastfed)).toEqual([true, true, false]);
+    const tips = milk(rows);
+    expect(tips.map((t) => t.rows.map((r) => [r.label, r.value]))).toEqual([
+      [['Breastfeed', '20 min']],
+      [['2 feeds counted as one', undefined], ['Formula', '30 mL'], ['Breastfeed', '20 min']],
+      [['Formula', '30 mL'], ['Duration', '20 min']],
+    ]);
+    expect(tips[0].rows[0].colour).toBe(DATA_KINDS.latch.chart);
+    expect(tips[1].parts?.map((p) => p.what)).toEqual(['Breastfeed 20 min', 'Formula 30 mL']);
   });
 });
