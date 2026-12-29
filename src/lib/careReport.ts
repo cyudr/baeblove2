@@ -92,6 +92,7 @@ export interface DayFacts {
   doses: number;
   baths: number;
   activityMin: number;
+  fussyMin: number;
   pumpSessions: number;
   pumpedMl: number;
 }
@@ -168,7 +169,8 @@ export function buildDayFacts(from: string, to: string, inp: ReportInputs): DayF
       meals: inp.meals.filter((m) => (m.food ?? '').trim() && recordDay(m) === date).length,
       doses: inp.health.filter((h) => isDose(h) && recordDay(h) === date).length,
       baths: acts.filter((r) => activityKindOf(r) === 'bath').length,
-      activityMin: Math.round(acts.filter((r) => activityKindOf(r) !== 'bath').reduce((sum, r) => sum + (activityMinutes(r) ?? 0), 0)),
+      activityMin: Math.round(acts.filter((r) => activityKindOf(r) === 'activity').reduce((sum, r) => sum + (activityMinutes(r) ?? 0), 0)),
+      fussyMin: Math.round(acts.filter((r) => activityKindOf(r) === 'fussy').reduce((sum, r) => sum + (activityMinutes(r) ?? 0), 0)),
       pumpSessions: pumps.length,
       pumpedMl: roundMl(pumps.reduce((sum, s) => sum + (s.volumeMl ?? 0), 0)),
     };
@@ -177,7 +179,7 @@ export function buildDayFacts(from: string, to: string, inp: ReportInputs): DayF
 
 /** True when nothing with a daily total was logged. */
 export const isEmptyDay = (f: DayFacts): boolean =>
-  f.feeds === null && f.diapers === null && f.sleepMin === null && !f.meals && !f.doses && !f.baths && !f.activityMin && !f.pumpSessions;
+  f.feeds === null && f.diapers === null && f.sleepMin === null && !f.meals && !f.doses && !f.baths && !f.activityMin && !f.fussyMin && !f.pumpSessions;
 
 const logged = (values: Array<number | null>): number[] => values.filter((v): v is number => v !== null);
 
@@ -486,7 +488,7 @@ export interface WeeklyReport {
   /** Longest sleep that ended in the week. */
   longestSleep: { min: number; startMs: number; endMs: number } | null;
   weight: { kg: number; date: string; checkup: boolean; change: { grams: number; days: number; sinceDate: string } | null } | null;
-  totals: { meals: number; baths: number; activityMin: number; pumpSessions: number; pumpedMl: number };
+  totals: { meals: number; baths: number; activityMin: number; fussyMin: number; pumpSessions: number; pumpedMl: number };
   medicines: Array<{ name: string; doses: number }>;
   summary: string[];
   events: ReportEvent[];
@@ -592,6 +594,7 @@ export function buildWeeklyReport(from: string, inp: ReportInputs, name: string)
       meals: sum((f) => f.meals),
       baths: sum((f) => f.baths),
       activityMin: sum((f) => f.activityMin),
+      fussyMin: sum((f) => f.fussyMin),
       pumpSessions: sum((f) => f.pumpSessions),
       pumpedMl: roundMl(sum((f) => f.pumpedMl)),
     },
@@ -712,6 +715,7 @@ export function weekTotalsWords(r: WeeklyReport): string[] {
     t.meals ? count(t.meals, 'meal') : '',
     t.baths ? count(t.baths, 'bath') : '',
     t.activityMin ? `${formatSleepMinutes(t.activityMin)} of activities` : '',
+    t.fussyMin ? `${formatSleepMinutes(t.fussyMin)} fussy` : '',
     t.pumpSessions ? `${count(t.pumpSessions, 'pumping session')}${t.pumpedMl ? `, ${formatMl(t.pumpedMl)} mL` : ''}` : '',
   ].filter(Boolean);
 }

@@ -1154,6 +1154,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               runningActivities={{
                 bath: readActivityTimer(activeProfile?.id, 'bath'),
                 activity: readActivityTimer(activeProfile?.id, 'activity'),
+                fussy: readActivityTimer(activeProfile?.id, 'fussy'),
               }}
               showMeals={mealsOffered}
               alwaysShowMedicine
@@ -1172,6 +1173,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
               runningActivities={{
                 bath: readActivityTimer(activeProfile?.id, 'bath'),
                 activity: readActivityTimer(activeProfile?.id, 'activity'),
+                fussy: readActivityTimer(activeProfile?.id, 'fussy'),
               }}
               showMeals={mealsOffered}
             />

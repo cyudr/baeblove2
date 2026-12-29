@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Moon } from 'lucide-react';
+import { Frown, Moon } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { readTimer } from '../../lib/sleepTimerStore';
+import { readActivityTimer } from '../../lib/activityTimerStore';
 import { useNursingTimerState, isClockRunning } from '../../lib/nursingTimerStore';
 import { formatSleepMinutes } from '../../utils/sleepSummary';
 import { startQuickLog } from './QuickLogButton';
@@ -11,7 +12,8 @@ import { WakePrompt } from './WakePrompt';
 /**
  * "Asleep" pill on every tab, Routine included, while a sleep timer runs, like the nursing timer
  * pill (round 3 review, P7). One tap opens Routine's "Woke up" form (on Routine it unfolds the
- * Activity card on Sleep and scrolls to it).
+ * Activity card on Sleep and scrolls to it). With no sleep running, a running fussy timer shows here
+ * the same way.
  */
 export const SleepTimerPill: React.FC<{ onNavigate: (tab: string) => void }> = ({ onNavigate }) => {
   const { activeProfile } = useApp();
@@ -33,12 +35,27 @@ export const SleepTimerPill: React.FC<{ onNavigate: (tab: string) => void }> = (
   }, []);
 
   const running = activeProfile ? readTimer(activeProfile.id) : null;
-  if (!running) return null;
-  const minutes = Math.max(0, (now - running.startMs) / 60_000);
-
   const positionClass = nursingShown
     ? 'bottom-[calc(8rem+env(safe-area-inset-bottom))] md:bottom-20'
     : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6';
+  if (!running) {
+    const fussy = activeProfile ? readActivityTimer(activeProfile.id, 'fussy') : null;
+    if (!fussy) return null;
+    const spell = formatSleepMinutes(Math.max(0, (now - fussy.startMs) / 60_000));
+    return (
+      <button
+        type="button"
+        onClick={() => startQuickLog('fussy', onNavigate)}
+        aria-label={`Fussy for ${spell}. Tap to open`}
+        className={`fixed z-40 left-1/2 -translate-x-1/2 ${positionClass} h-11 pl-3 pr-4 rounded-full shadow-lg flex items-center gap-2 text-sm font-bold text-white bg-fuchsia-800 cursor-pointer`}
+      >
+        <Frown className="w-4 h-4 shrink-0" />
+        <span className="whitespace-nowrap">Fussy {spell}</span>
+        <span className="text-xs font-semibold text-fuchsia-200 whitespace-nowrap">Open</span>
+      </button>
+    );
+  }
+  const minutes = Math.max(0, (now - running.startMs) / 60_000);
   if (up && up.profileId === activeProfile?.id && isInsideSleep(up, running, Date.now())) {
     return <WakePrompt event={up} running={running} positionClass={positionClass} onNavigate={onNavigate} />;
   }

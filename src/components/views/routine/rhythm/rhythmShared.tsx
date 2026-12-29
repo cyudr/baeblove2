@@ -50,7 +50,7 @@ export const tinyBtn =
 // Day timeline
 // ---------------------------------------------------------------------------
 
-export type LaneKind = Extract<DataKind, 'milk' | 'meal' | 'diaper' | 'sleep' | 'bath' | 'activity' | 'medicine'>;
+export type LaneKind = Extract<DataKind, 'milk' | 'meal' | 'diaper' | 'sleep' | 'bath' | 'activity' | 'fussy' | 'medicine'>;
 
 export const isMedicineDose = (r: HealthRecord) => (r.kind ?? 'medicine') === 'medicine' && Boolean((r.medicine ?? '').trim());
 

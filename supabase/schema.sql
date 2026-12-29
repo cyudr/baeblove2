@@ -312,7 +312,7 @@ create table if not exists public.activities (
   end_date date,
   end_time time,
   duration_min integer,
-  kind varchar,         -- bath / activity
+  kind varchar,         -- bath / activity / fussy
   activity varchar,     -- Tummy time, Play, Reading ... (bath: Bath, Sponge bath, Hair wash ...)
   name varchar,         -- caregiver who logged it
   remark text
@@ -390,7 +390,7 @@ create table if not exists public.active_timers (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   profile_id bigint,
-  timer_type varchar,     -- sleep / bath / activity / feed / latch / pump (nursing: older combined row)
+  timer_type varchar,     -- sleep / bath / activity / fussy / feed / latch / pump (nursing: older combined row)
   started_at timestamptz, -- when the timer first started
   state jsonb,            -- the timer's clocks, exactly as the app keeps them
   name varchar,           -- caregiver who started it
@@ -409,7 +409,7 @@ create table if not exists public.timer_drafts (
   updated_at timestamptz not null default now(),
   profile_id bigint,         -- empty for the family's nursing timers (latch, pump)
   draft_key varchar not null, -- made by the app when the timer starts
-  form varchar,              -- sleep / bath / activity / feed / latch / pump
+  form varchar,              -- sleep / bath / activity / fussy / feed / latch / pump
   status varchar,            -- running / stopped / completed / discarded
   started_at timestamptz,
   ended_at timestamptz,
@@ -797,8 +797,8 @@ begin
       ('activities', 'end_date', 'End date.'),
       ('activities', 'end_time', 'End time.'),
       ('activities', 'duration_min', 'Length in minutes.'),
-      ('activities', 'kind', 'bath or activity.'),
-      ('activities', 'activity', 'What it was: Tummy time, Reading, Sponge bath ...'),
+      ('activities', 'kind', 'bath, activity or fussy.'),
+      ('activities', 'activity', 'What it was: Tummy time, Reading, Sponge bath ... (fussy: what helped)'),
       ('activities', 'name', 'Caregiver who logged it.'),
       ('activities', 'remark', 'Note.'),
       ('meals', 'food', 'What was eaten.'),

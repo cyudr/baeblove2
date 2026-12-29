@@ -422,7 +422,9 @@ Daily care.
   planned feed to change or skip it. The **+** (**Plan feed**) under the bar, or a tap on an empty part of
   today's or tomorrow's bar, adds an extra planned feed. The suggested feed times adjust around every feed you move or add, also the first and last of the day, and keep your baby's usual gap for each time of day. The formula behind the numbers is in the **How it works**
   tab of its pop-up.
-- **Activity:** Sleep, Bath and Activity timers and logs. Logging a feed or diaper while a sleep timer runs asks whether the baby woke then. A timer keeps running if you close the
+- **Activity:** Sleep, Bath, Activity and Fussy timers and logs. **Fussy** in the + menu starts at once; while it runs, a
+  quick check from your records lists the last feed, time awake, last diaper and stool, and when medicine is next allowed.
+  **Calm now** saves it. After two weeks of logs it shows the usual time of day. Logging a feed or diaper while a sleep timer runs asks whether the baby woke then. A timer keeps running if you close the
   app and shows on the other phones. If your sleeping baby changes place, tap **Moved**, pick the new
   place and the time (now, or earlier if you log it late) and confirm: each place keeps its own record, and together they count as one nap. After 4 hours
   without a logged sleep the card says so, with **Add sleep** to fill it in. **Finish later** keeps an unfinished log to complete later.
@@ -461,7 +463,11 @@ and tag each dose Required, Recommended or Optional; optional doses do not hold 
 
 ### Stages
 **This stage:** what to expect now, with guidance from AAP, CDC and WHO and the Singapore Child
-Health Booklet. **Milestones:** CDC checklists to tick, plus your own. **Journal:** notes and
+Health Booklet. **Skills to look for** (here and under Milestones) is one list from the CDC and the
+Singapore booklet: skills not seen yet come first, nearest age on top. Tap + when you see one; it is
+saved with today's date, and tapping it changes the date or adds a note or photo. A skill whose usual
+age has passed is listed apart, to mention at a checkup. The Overview shows the next skill.
+**Milestones:** the full list, your own milestones, and activities by age. **Journal:** notes and
 wishes, with photos.
 
 ### Settings

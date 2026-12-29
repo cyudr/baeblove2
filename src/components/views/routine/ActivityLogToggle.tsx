@@ -1,12 +1,12 @@
 import React from 'react';
 import { KindToggle } from '../../common/KindToggle';
 import type { LinkedDiaperDraft } from '../../common/LinkedDiaperFields';
-import type { TimedActivityKind } from '../../../lib/activityTimerStore';
+import { TIMED_ACTIVITY_KINDS, type TimedActivityKind } from '../../../lib/activityTimerStore';
 
 /** What the Routine Activity card logs, in the order of its sub tabs. */
 export type ActivityLogKind = 'sleep' | TimedActivityKind;
 
-export const ACTIVITY_LOG_KINDS: ActivityLogKind[] = ['sleep', 'bath', 'activity'];
+export const ACTIVITY_LOG_KINDS: ActivityLogKind[] = ['sleep', ...TIMED_ACTIVITY_KINDS];
 
 /** What was already entered in a past log form, kept when switching to another kind. */
 export interface PastLogCarry {
@@ -24,7 +24,7 @@ export interface PastLogRequest {
   carry?: PastLogCarry;
 }
 
-/** The part of the sleep, bath and activity forms that all three share. */
+/** The part of the sleep, bath and activity forms that all of them share. */
 interface PastLogFields {
   startDate: string;
   startTime: string;

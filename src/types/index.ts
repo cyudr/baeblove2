@@ -745,7 +745,7 @@ export interface ActivityRecord {
   end_date: string | null;
   end_time: string | null;
   duration_min: number | null;
-  kind: string | null; // 'bath' | 'activity'
+  kind: string | null; // 'bath' | 'activity' | 'fussy'
   activity: string | null; // Tummy time, Reading, Sponge bath ...
   name: string | null;
   remark: string | null;

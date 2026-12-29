@@ -37,6 +37,7 @@ import {
   dayTotals,
   diaperFill,
   diaperShare,
+  timedBars,
   toSleepSpanRows,
 } from './dayRhythmData';
 import {
@@ -141,6 +142,8 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   const showMedicine = useMemo(() => alwaysShowMedicine || medicine.some(isMedicineDose), [alwaysShowMedicine, medicine]);
   const runningBath = runningActivities.bath ?? null;
   const runningActivity = runningActivities.activity ?? null;
+  const runningFussy = runningActivities.fussy ?? null;
+  const showFussy = useMemo(() => Boolean(runningFussy) || activities.some((r) => activityKindOf(r) === 'fussy'), [activities, runningFussy]);
   const showBath = useMemo(() => Boolean(runningBath) || activities.some((r) => activityKindOf(r) === 'bath'), [activities, runningBath]);
   const showActivity = useMemo(
     () => Boolean(runningActivity) || activities.some((r) => activityKindOf(r) === 'activity'),
@@ -153,6 +156,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     'sleep',
     ...(showBath ? (['bath'] as LaneKind[]) : []),
     ...(showActivity ? (['activity'] as LaneKind[]) : []),
+    ...(showFussy ? (['fussy'] as LaneKind[]) : []),
     ...(showMedicine ? (['medicine'] as LaneKind[]) : []),
   ];
   const H = TOP + lanes.length * LANE_H + 18;
@@ -191,7 +195,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
 
   // Only the days near the one in view are drawn; the rest are empty spaces of the same width.
   const models = useMemo(() => {
-    const inp: DayInputs = { routine, meals, medicine, sleepSpans, activities, runningBath, runningActivity };
+    const inp: DayInputs = { routine, meals, medicine, sleepSpans, activities, runningBath, runningActivity, runningFussy };
     const out = new Map<string, { data: DayData; items: DayItem[]; totals: Record<LaneKind, string> }>();
     const from = Math.max(0, visibleIdx - nearby);
     const to = Math.min(dates.length - 1, visibleIdx + nearby);
@@ -201,11 +205,11 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
       out.set(d, { data, items: buildDayItems(d, data, (min) => (min / DAY_MIN) * panelW), totals: dayTotals(data) });
     }
     return out;
-  }, [routine, meals, medicine, sleepSpans, activities, runningBath, runningActivity, dates, visibleIdx, panelW, nearby, dayTimes.dayBreak]);
+  }, [routine, meals, medicine, sleepSpans, activities, runningBath, runningActivity, runningFussy, dates, visibleIdx, panelW, nearby, dayTimes.dayBreak]);
 
   const shown = models.get(visible) ?? models.get(dates[dates.length - 1]);
   const shownData = shown?.data;
-  const totals = shown?.totals ?? dayTotals(buildDayData(visible, { routine: [], meals: [], medicine: [], sleepSpans: [], activities: [], runningBath: null, runningActivity: null }));
+  const totals = shown?.totals ?? dayTotals(buildDayData(visible, { routine: [], meals: [], medicine: [], sleepSpans: [], activities: [], runningBath: null, runningActivity: null, runningFussy: null }));
   const anyStoolNoColour = Boolean(shownData?.diapers.some((d) => d.dirty && !d.stoolColour));
   const dayStools = Array.from(
     new Map(
@@ -216,7 +220,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   ).sort(([, a], [, b]) => stoolOrder(a.code) - stoolOrder(b.code));
   const empty =
     !shownData ||
-    shownData.feeds.length + shownData.diapers.length + shownData.dayMeals.length + shownData.sleeps.length + shownData.doses.length + shownData.baths.length + shownData.acts.length === 0;
+    shownData.feeds.length + shownData.diapers.length + shownData.dayMeals.length + shownData.sleeps.length + shownData.doses.length + shownData.baths.length + shownData.acts.length + shownData.fussy.length === 0;
   const faded = (k: LaneKind) => (focus !== null && focus !== k ? 0.25 : 1);
   const activeItem = activeKey ? models.get(activeKey.split('|')[0])?.items.find((it) => it.key === activeKey) ?? null : null;
 
@@ -577,8 +581,8 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
                   opacity={s.running ? 0.55 : 1}
                 />
               ))}
-            {(k === 'bath' || k === 'activity') &&
-              (k === 'bath' ? data.baths : data.acts).map((s) => (
+            {(k === 'bath' || k === 'activity' || k === 'fussy') &&
+              timedBars(data, k).map((s) => (
                 shapes.set(`${d}|${k}:${s.id}`, { kind: 'bar', x: x(s.fromMin), w: Math.max(3, x(s.toMin) - x(s.fromMin)), h: TRACK_H * 2, rx: 3 }),
                 <rect
                   key={s.id}

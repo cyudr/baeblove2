@@ -1,3 +1,4 @@
+import type { TimedActivityKind } from '../lib/activityTimerStore';
 import type { ActivityRecord } from '../types';
 import { parseLocal } from './sleepSummary';
 
@@ -20,14 +21,17 @@ export function activityMinutes(r: ActivityRecord): number | null {
   return span ? (span.end - span.start) / MINUTE : null;
 }
 
-/** 'bath' or 'activity' (rows without a kind are read as activities). */
-export function activityKindOf(r: ActivityRecord): 'bath' | 'activity' {
-  return (r.kind ?? '').toLowerCase() === 'bath' ? 'bath' : 'activity';
+/** 'bath', 'fussy' or 'activity' (rows without a kind are read as activities). */
+export function activityKindOf(r: Pick<ActivityRecord, 'kind'>): TimedActivityKind {
+  const kind = (r.kind ?? '').toLowerCase();
+  return kind === 'bath' || kind === 'fussy' ? kind : 'activity';
 }
 
-/** Title shown in lists: the activity's own name, else "Bath" / "Activity". */
-export function activityTitle(r: ActivityRecord): string {
+/** Title shown in lists: the activity's own name, else "Bath" / "Activity"; a fussy spell adds what helped. */
+export function activityTitle(r: Pick<ActivityRecord, 'kind' | 'activity'>): string {
   const name = (r.activity ?? '').trim();
+  if (activityKindOf(r) === 'fussy' && name.toLowerCase() === 'nothing') return 'Fussy, nothing helped';
+  if (activityKindOf(r) === 'fussy') return name ? `Fussy, helped by ${name.toLowerCase()}` : 'Fussy';
   if (name) return name;
   return activityKindOf(r) === 'bath' ? 'Bath' : 'Activity';
 }

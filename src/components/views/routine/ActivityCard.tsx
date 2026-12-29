@@ -30,9 +30,9 @@ function readSavedTab(): ActivityTab {
 }
 
 /**
- * Routine Activity card (Dec 2026): Sleep, Bath and Activity sub tabs. Sleep is the sleep timer and
- * log as before (`sleep` table); Bath and Activity have the same timer and log, saved to the
- * `activities` table. All three panels stay mounted so a running timer, a quick log or a Records
+ * Routine Activity card (Dec 2026): Sleep, Bath, Activity and Fussy sub tabs. Sleep is the sleep timer and
+ * log as before (`sleep` table); the others have the same timer and log, saved to the
+ * `activities` table. All panels stay mounted so a running timer, a quick log or a Records
  * edit works whichever sub tab is open.
  *
  * The card opens folded, like the Medicine card. Folded, the header says which timers are running
@@ -104,9 +104,9 @@ export const ActivityCard: React.FC = () => {
     scrollToCard();
   });
 
-  // Quick log Bath / Activity (+ button): show that sub tab; a running timer opens its Done form.
-  const [stopRequest, setStopRequest] = useState<Record<TimedActivityKind, number>>({ bath: 0, activity: 0 });
-  useQuickLogIntent(['bath', 'activity'], (kind) => {
+  // Quick log Bath / Activity (+ button): show that sub tab; a running timer opens its Done form. Fussy starts at once.
+  const [stopRequest, setStopRequest] = useState<Record<TimedActivityKind, number>>({ bath: 0, activity: 0, fussy: 0 });
+  useQuickLogIntent(['bath', 'activity', 'fussy'], (kind) => {
     const k = kind as TimedActivityKind;
     openOn(k);
     setStopRequest((p) => ({ ...p, [k]: p[k] + 1 }));
@@ -124,7 +124,7 @@ export const ActivityCard: React.FC = () => {
   };
   // Records card "Finish" on an unfinished sleep, bath or activity.
   useDraftFinishRequest((draft) => {
-    if (draft.form === 'sleep' || draft.form === 'bath' || draft.form === 'activity') finishDraft(draft);
+    if (draft.form === 'sleep' || draft.form === 'bath' || draft.form === 'activity' || draft.form === 'fussy') finishDraft(draft);
   });
 
   // Folded: every running timer gets a chip. Open: only timers on another sub tab.
@@ -166,7 +166,7 @@ export const ActivityCard: React.FC = () => {
         >
           <Plus className="w-3.5 h-3.5" />
           {/* One label for the whole card (owner, Dec 20 2026); its form
-              starts on the open sub tab and can switch between Sleep, Bath and Activity. */}
+              starts on the open sub tab and can switch between them. */}
           Log an activity
         </button>
       </div>
@@ -214,6 +214,9 @@ export const ActivityCard: React.FC = () => {
         </div>
         <div hidden={tab !== 'activity'}>
           <TimedActivityPanel kind="activity" editRequest={editRequest} pastRequest={pastFor('activity')} onSwitchKind={openPast} stopRequest={stopRequest.activity} draftRequest={draftRequest} />
+        </div>
+        <div hidden={tab !== 'fussy'}>
+          <TimedActivityPanel kind="fussy" editRequest={editRequest} pastRequest={pastFor('fussy')} onSwitchKind={openPast} stopRequest={stopRequest.fussy} draftRequest={draftRequest} />
         </div>
       </div>
     </div>

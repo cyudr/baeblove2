@@ -6,8 +6,9 @@ import { useEffect, useRef } from 'react';
  * One form per thing, wherever the button was tapped.
  */
 /** 'sleep' starts or stops the timer; 'sleep-past' opens the form for a sleep that already ended. */
+/** 'fussy' starts its timer at once, or shows it while it runs. */
 /** 'bath' and 'activity' open that sub tab of the Routine Activity card (and its Done form while a timer runs). */
-export type QuickLogKind = 'feed' | 'diaper' | 'sleep' | 'sleep-past' | 'bath' | 'activity' | 'latch' | 'pump' | 'weight' | 'temperature' | 'visit' | 'medicine' | 'immunisation' | 'meal' | 'note';
+export type QuickLogKind = 'feed' | 'diaper' | 'sleep' | 'sleep-past' | 'bath' | 'activity' | 'fussy' | 'latch' | 'pump' | 'weight' | 'temperature' | 'visit' | 'medicine' | 'immunisation' | 'meal' | 'note';
 
 /** Tab id (as App's navigateToTab understands it) that owns each kind. */
 export const QUICK_LOG_TAB: Record<QuickLogKind, string> = {
@@ -17,6 +18,7 @@ export const QUICK_LOG_TAB: Record<QuickLogKind, string> = {
   'sleep-past': 'routine',
   bath: 'routine',
   activity: 'routine',
+  fussy: 'routine',
   latch: 'breastfeeding',
   pump: 'breastfeeding',
   weight: 'charts',

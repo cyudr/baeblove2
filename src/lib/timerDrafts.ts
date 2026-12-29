@@ -1,5 +1,5 @@
 /**
- * Timer drafts (Dec 2026). Every time a timer starts (sleep, bath, activity, feed, latch, pump)
+ * Timer drafts (Dec 2026). Every time a timer starts (sleep, bath, activity, fussy, feed, latch, pump)
  * an incomplete "draft" record is made in the `timer_drafts` table and kept up to date with the
  * timer's progress (start, pauses, clocks). It is closed when the real record is saved
  * (status 'completed', with the saved row's table and id) or when the timer is reset
@@ -17,7 +17,7 @@ import { APP_CONFIG } from '../appConfig';
 import { supabase } from './supabase';
 import { getProfileNumericId } from './entriesStorage';
 
-export type DraftForm = 'sleep' | 'bath' | 'activity' | 'feed' | 'latch' | 'pump';
+export type DraftForm = 'sleep' | 'bath' | 'activity' | 'fussy' | 'feed' | 'latch' | 'pump';
 export type DraftStatus = 'running' | 'stopped' | 'completed' | 'discarded';
 
 export interface TimerDraft {
@@ -236,7 +236,7 @@ function toRow(d: LocalDraft): Row {
   };
 }
 
-const FORMS: DraftForm[] = ['sleep', 'bath', 'activity', 'feed', 'latch', 'pump'];
+const FORMS: DraftForm[] = ['sleep', 'bath', 'activity', 'fussy', 'feed', 'latch', 'pump'];
 const STATUSES: DraftStatus[] = ['running', 'stopped', 'completed', 'discarded'];
 
 function fromRow(row: Row): TimerDraft | null {

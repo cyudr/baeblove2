@@ -1,6 +1,6 @@
 import { APP_CONFIG } from '../appConfig';
 import type { ActivityRecord, RoutineRecord, SleepRecord } from '../types';
-import { activitySpan } from './activitySummary';
+import { activitySpan, activityTitle } from './activitySummary';
 import { sleepSpan } from './sleepSummary';
 
 /**
@@ -85,7 +85,7 @@ export function timedEvents(
   }
   for (const a of activities) {
     const span = activitySpan(a);
-    if (span) out.push({ what: a.activity?.trim() || (a.kind === 'bath' ? 'Bath' : 'Activity'), ...span });
+    if (span) out.push({ what: activityTitle(a), ...span });
   }
   for (const s of sleeps) {
     const span = s.id === exceptSleepId ? null : sleepSpan(s);

@@ -26,6 +26,7 @@ import {
 import { closeTimerDraft, type DraftEnd, type TimerDraft } from '../../../lib/timerDrafts';
 import { formatSleepMinutes, parseLocal } from '../../../utils/sleepSummary';
 import { activityKindOf, activitySpan, activityTitle } from '../../../utils/activitySummary';
+import { FussyCheck, FussyPatternLine } from './FussyCheck';
 import { formatDayLabel, toYmd } from '../../../utils/dayLabel';
 
 const MINUTE = 60_000;
@@ -110,6 +111,19 @@ const WORDS: Record<
     missing:
       "Activities can't be saved yet: the activities table is not in Supabase. Run the activities SQL once in the Supabase SQL Editor. The timer still works on this device.",
   },
+  fussy: {
+    one: 'fussy spell',
+    start: 'Fussy now',
+    stop: 'Calm now',
+    past: 'Log a past fussy spell',
+    edit: 'Edit fussy spell',
+    save: 'Save fussy spell',
+    finish: 'Finish fussy spell',
+    started: 'Fussy since',
+    none: 'None yet',
+    missing:
+      "Fussy spells can't be saved yet: the activities table is not in Supabase. Run the activities SQL once in the Supabase SQL Editor. The timer still works on this device.",
+  },
 };
 
 interface TimedActivityPanelProps {
@@ -127,7 +141,7 @@ interface TimedActivityPanelProps {
 }
 
 /**
- * Bath and Activity sub tabs of the Routine Activity card: a timer (shared with other devices like
+ * Bath, Activity and Fussy sub tabs of the Routine Activity card: a timer (shared with other devices like
  * the sleep timer), today's summary, and a form to log or edit a past session. Saved to `activities`.
  */
 export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
@@ -142,13 +156,18 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
   const profileId = activeProfile?.id ?? '';
   const words = WORDS[kind];
   const style = DATA_KINDS[kind];
-  const pickList = kind === 'bath' ? APP_CONFIG.activities.bathKinds : APP_CONFIG.activities.activityKinds;
+  const pickList = kind === 'bath'
+      ? APP_CONFIG.activities.bathKinds
+      : kind === 'fussy'
+        ? APP_CONFIG.activities.fussyHelps
+        : APP_CONFIG.activities.activityKinds;
 
   const [running, setRunning] = useState<RunningActivity | null>(() => readActivityTimer(profileId, kind));
   const [now, setNow] = useState(() => Date.now());
   const [form, setForm] = useState<ActivityForm | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [justSavedId, setJustSavedId] = useState<number | null>(null);
   const [editingStart, setEditingStart] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   const saveLinkedDiaper = useSaveLinkedDiaper();
@@ -188,7 +207,8 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
 
   // Start the pick list on the activity logged last.
   useEffect(() => {
-    if (nextActivity) return;
+    // What helped is only known afterwards, so nothing is picked before a fussy spell.
+    if (nextActivity || kind === 'fussy') return;
     const last = mine.find((r) => (r.activity ?? '').trim())?.activity?.trim();
     if (last) {
       if (pickList.includes(last)) setNextActivity(last);
@@ -301,6 +321,37 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
     });
   };
 
+  /** One tap stop: saves the spell at once. What helped can be added below, in one more tap. */
+  const stopFussy = async () => {
+    if (!running || isSaving) return;
+    const start = new Date(running.startMs);
+    const end = new Date();
+    setIsSaving(true);
+    setError(null);
+    const res = await activities.add({
+      date: toDateStr(start),
+      time: toTimeStr(start),
+      end_date: toDateStr(end),
+      end_time: toTimeStr(end),
+      duration_min: Math.max(1, Math.round((end.getTime() - start.getTime()) / MINUTE)),
+      kind,
+    });
+    setIsSaving(false);
+    if (!res.record) {
+      setError(res.error ?? `Could not save this ${words.one}. The timer is still running.`);
+      return;
+    }
+    cancelTimer({ status: 'completed', recordTable: 'activities', recordId: res.record.id });
+    setJustSavedId(res.record.id);
+  };
+
+  /** The spell just stopped, while it is still in the list. */
+  const justSaved = justSavedId !== null ? mine.find((r) => r.id === justSavedId) ?? null : null;
+  const setHelped = async (record: ActivityRecord, helped: string) => {
+    const res = await activities.edit(record.id, { activity: (record.activity ?? '') === helped ? null : helped });
+    setError(res.record ? null : res.error ?? 'Could not save what helped.');
+  };
+
   const openPast = (carry?: PastLogCarry) => {
     const end = new Date();
     const start = new Date(end.getTime() - APP_CONFIG.activities.defaultPastMinutes[kind] * MINUTE);
@@ -387,7 +438,10 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
   useEffect(() => {
     if (stopRequest === handledStop.current) return;
     handledStop.current = stopRequest;
-    if (running) openStop();
+    if (kind === 'fussy') {
+      // One tap on Fussy in the + menu starts it; while it runs, the tap only shows it.
+      if (!running) startTimer();
+    } else if (running) openStop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stopRequest]);
 
@@ -493,7 +547,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
             key={name}
             type="button"
             aria-pressed={choice === name}
-            onClick={() => onChange({ choice: choice === name && kind === 'bath' ? '' : name, otherText })}
+            onClick={() => onChange({ choice: choice === name && kind !== 'activity' ? '' : name, otherText })}
             className={chipClass(choice === name)}
           >
             {name}
@@ -515,15 +569,15 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
           value={otherText}
           autoFocus
           onChange={(e) => onChange({ choice: OTHER, otherText: e.target.value })}
-          placeholder={kind === 'bath' ? 'What kind of bath' : 'What did baby do'}
-          aria-label={kind === 'bath' ? 'Other kind of bath' : 'Other activity'}
+          placeholder={kind === 'bath' ? 'What kind of bath' : kind === 'fussy' ? 'What helped' : 'What did baby do'}
+          aria-label={kind === 'bath' ? 'Other kind of bath' : kind === 'fussy' ? 'What else helped' : 'Other activity'}
           className={inputClass.replace('mt-1 ', '')}
         />
       )}
     </div>
   );
 
-  const runningName = running?.activity || (kind === 'bath' ? 'Bath' : 'Activity');
+  const runningName = running?.activity || style.label;
 
   return (
     <div className="space-y-3">
@@ -560,7 +614,8 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
           </button>
           <button
             type="button"
-            onClick={openStop}
+            onClick={kind === 'fussy' ? () => void stopFussy() : openStop}
+            disabled={isSaving}
             className="min-h-11 px-4 rounded-2xl text-sm font-bold text-white bg-amber-600 hover:bg-amber-700 flex items-center gap-1.5 cursor-pointer"
           >
             <Square className="w-4 h-4" />
@@ -577,13 +632,18 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
                   {formatSleepMinutes(today.minutes)}
                 </div>
                 <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                  {today.count} {kind === 'bath' ? (today.count === 1 ? 'bath' : 'baths') : today.count === 1 ? 'session' : 'sessions'}
+                  {today.count}{' '}
+                  {kind === 'bath'
+                    ? today.count === 1 ? 'bath' : 'baths'
+                    : kind === 'fussy'
+                      ? today.count === 1 ? 'time' : 'times'
+                      : today.count === 1 ? 'session' : 'sessions'}
                 </div>
               </div>
               <div className="min-w-0">
                 <div className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">Last</div>
                 <div className="text-sm font-bold text-stone-900 dark:text-white truncate">
-                  {last ? activityTitle(last) : words.none}
+                  {last ? (kind === 'fussy' && last.activity?.trim() ? `Helped: ${last.activity.trim().toLowerCase()}` : activityTitle(last)) : words.none}
                 </div>
                 {last && <div className="text-[0.6875rem] font-mono text-stone-500 dark:text-stone-400 truncate">{lastText}</div>}
               </div>
@@ -598,13 +658,13 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
               {words.start}
             </button>
           </div>
-          <div>
+          {kind !== 'fussy' && <div>
             <div className={`${labelClass} mb-1`}>{kind === 'bath' ? 'Kind of bath' : 'What to start'}</div>
             {renderPicker(nextActivity, nextOther, ({ choice, otherText }) => {
               setNextActivity(choice);
               setNextOther(otherText);
             }, `${kind}-next`)}
-          </div>
+          </div>}
           {kind === 'activity' && today.byName.length > 0 && (
             <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
               Today:{' '}
@@ -656,6 +716,43 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
         </div>
       )}
 
+      {kind === 'fussy' && !form && error && (
+        <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-300">{error}</p>
+      )}
+
+      {kind === 'fussy' && !running && justSaved && (
+        <div className={`px-3 py-2.5 rounded-2xl space-y-2 ${style.soft}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className={`text-xs font-bold ${style.text}`}>
+              Saved {formatSleepMinutes(justSaved.duration_min ?? 0)}. What helped?
+            </span>
+            <button
+              type="button"
+              onClick={() => openEdit(justSaved)}
+              className={`min-h-8 px-2 text-xs font-bold underline underline-offset-2 cursor-pointer ${style.text}`}
+            >
+              Edit
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {pickList.map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={justSaved.activity === name}
+                onClick={() => void setHelped(justSaved, name)}
+                className={chipClass(justSaved.activity === name)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {kind === 'fussy' && running && <FussyCheck now={now} />}
+      {kind === 'fussy' && !running && <FussyPatternLine records={mine} now={now} />}
+
       {form && (
         <div
           className="fixed inset-0 z-50 bae-overlay bg-stone-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center"
@@ -695,7 +792,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
             )}
 
             <div>
-              <div className={`${labelClass} mb-1`}>{kind === 'bath' ? 'Kind of bath' : 'Activity'}</div>
+              <div className={`${labelClass} mb-1`}>{kind === 'bath' ? 'Kind of bath' : kind === 'fussy' ? 'What helped (optional)' : 'Activity'}</div>
               {renderPicker(form.choice, form.otherText, (next) => setForm({ ...form, ...next }), `${kind}-form`)}
             </div>
 

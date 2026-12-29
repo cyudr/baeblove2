@@ -507,8 +507,8 @@ export const APP_CONFIG = {
   },
 
   /**
-   * Routine Activity card: Sleep, Bath and Activity sub tabs. Bath and activities are saved to the
-   * `activities` table (kind 'bath' or 'activity'); their running timers are shared like sleep.
+   * Routine Activity card: Sleep, Bath, Activity and Fussy sub tabs. All but sleep are saved to the
+   * `activities` table (kind 'bath', 'activity' or 'fussy'); their running timers are shared like sleep.
    */
   /**
    * Timer drafts (Dec 2026): every timer start creates an incomplete record in `timer_drafts`,
@@ -539,11 +539,15 @@ export const APP_CONFIG = {
     /** A running timer's start can be moved back by at most this many hours. */
     maxRunningEditHours: 12,
     /** Default length of a past session in the "Log a past ..." form (minutes). */
-    defaultPastMinutes: { bath: 15, activity: 20 } as Record<'bath' | 'activity', number>,
+    defaultPastMinutes: { bath: 15, activity: 20, fussy: 20 } as Record<'bath' | 'activity' | 'fussy', number>,
     /** Pick list for the Activity sub tab; "Other" lets the parent type their own. */
     activityKinds: ['Tummy time', 'Tummy exercise', 'Play', 'Reading', 'Singing', 'Outdoor walk', 'Massage', 'Swimming'] as string[],
     /** Pick list for the Bath sub tab. */
     bathKinds: ['Bath', 'Sponge bath', 'Wipe down', 'Hair wash', 'Shower'] as string[],
+    /** Fussy sub tab: what helped (optional), saved in `activity`. */
+    fussyHelps: ['Feeding', 'Burping', 'Diaper change', 'Carrying', 'Rocking', 'Pacifier', 'White noise', 'Sleep', 'Nothing'] as string[],
+    /** Usual time of day of fussy spells: shown once the logs span `minDays` and hold `minSpells`. */
+    fussyPattern: { lookBackDays: 28, minDays: 14, minSpells: 6, windowHours: 3, minShare: 0.5 },
   },
 
   medicine: {
@@ -1543,7 +1547,7 @@ export const APP_CONFIG = {
        * Colour by sequence number (owner, Dec 25 2026): every rhythm keeps its own colour, light for
        * the 1st of the day and darker for each later one, reaching the darkest at this number.
        */
-      sequenceSteps: { milk: 8, meal: 5, diaper: 8, sleep: 6, bath: 3, activity: 5, medicine: 5 },
+      sequenceSteps: { milk: 8, meal: 5, diaper: 8, sleep: 6, bath: 3, activity: 5, medicine: 5, fussy: 5 },
       /** Share of white in the 1st and of black in the last shade. */
       sequenceTint: { first: 0.62, last: 0.38 },
       /** Largest dot radius and bar width, and the bar's share of a day's width (owner, Dec 25 2026: keep marks small). */

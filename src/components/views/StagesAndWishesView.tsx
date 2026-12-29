@@ -1,16 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { celebrate } from '../../utils/celebrate';
 import {
   Apple,
   Baby,
-  Blocks,
   Check,
   ChevronDown,
   ChevronRight,
   Heart,
   HeartHandshake,
-  Milk,
-  Moon,
   Sparkles,
   Stethoscope,
   Trash2,
@@ -19,16 +15,13 @@ import {
 import { useApp } from '../../context/AppContext';
 import {
   BABY_MONTH_STAGES,
-  getBabyStageRecommendations,
   getBabyWeekStage,
   getFetalWeekRecommendations,
   getFetalWeekStage,
 } from '../../data/stagesExpectationsData';
 import {
   AGE_BRACKETS,
-  CATEGORY_METADATA,
   CDC_MILESTONES,
-  CDC_MILESTONE_PAGE_URLS,
 } from '../../data/milestonesData';
 import { BABY_RECIPES, FETAL_MATERNAL_RECIPES } from '../../data/recipeData';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
@@ -41,7 +34,8 @@ import {
 } from '../../utils/stageTimeline';
 import type { ChildProfile } from '../../types';
 import { CardDetailPopupModal, type PopupCardType } from '../modals/CardDetailPopupModal';
-import { SourceLinks, StageGuidanceCard } from './StageGuidanceCard';
+import { StageGuidanceCard } from './StageGuidanceCard';
+import { SkillsCard } from './stages/SkillsCard';
 import { FoldCard } from '../common/FoldCard';
 import { withDeleteConfirm } from '../../lib/deleteConfirm';
 
@@ -66,7 +60,6 @@ interface FocusRow {
   popup?: PopupCardType;
 }
 
-const BABY_ICONS: LucideIcon[] = [Milk, Moon, Blocks, Stethoscope];
 const FETAL_ICONS: LucideIcon[] = [Baby, Heart, Stethoscope, Apple, Sparkles, HeartHandshake];
 
 const FOCUS_TONES = [
@@ -77,13 +70,6 @@ const FOCUS_TONES = [
   'bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300',
   'bg-stone-200 text-stone-800 dark:bg-stone-800 dark:text-stone-200',
 ];
-
-const SHORT_CATEGORY: Record<string, string> = {
-  movement: 'Movement',
-  language: 'Language',
-  cognitive: 'Thinking',
-  social: 'Social',
-};
 
 /** Month range a recipe's stage bracket covers, e.g. '6–8 Months' -> [6, 8], '9–12+ Months' -> [9, 99]. */
 function recipeMonthRange(stageBracket: string): [number, number] | null {
@@ -107,8 +93,6 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
     activeProfile,
     activeLoveNotes,
     deleteLoveNote,
-    activeCompletedMilestones,
-    toggleMilestone,
     unitSystem,
   } = useApp();
 
@@ -156,30 +140,12 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
     ];
   } else if (stop.kind === 'week') {
     const st = getBabyWeekStage(stop.num);
-    const r = getBabyStageRecommendations(stop.num, true);
-    leap = st.developmentLeap;
-    wonder = st.biologicalWonder;
     prompt = st.wishPrompt;
     growthNote = st.growthNote;
-    focus = [
-      { tag: r.pillar1.tag, title: r.pillar1.title, desc: r.pillar1.desc, more: st.whatToExpect.feedingNotes, popup: 'baby-rec-nutrition' },
-      { tag: r.pillar2.tag, title: r.pillar2.title, desc: r.pillar2.desc, more: st.whatToExpect.sleepAndSoothe, popup: 'baby-rec-sleep' },
-      { tag: r.pillar3.tag, title: r.pillar3.title, desc: r.pillar3.desc, more: `Try this: ${st.whatToExpect.interactionIdea}`, popup: 'baby-rec-play' },
-      { tag: r.pillar4.tag, title: r.pillar4.title, desc: r.pillar4.desc, popup: 'baby-rec-safety' },
-    ];
   } else {
     const st = BABY_MONTH_STAGES.find((m) => m.month === stop.num) ?? BABY_MONTH_STAGES[BABY_MONTH_STAGES.length - 1];
-    const r = getBabyStageRecommendations(stop.num, false);
-    leap = st.subtitle;
-    wonder = st.biologicalWonder;
     prompt = st.wishPrompt;
     growthNote = st.parentPepTalk || st.lovingGrowthNote;
-    focus = [
-      { tag: r.pillar1.tag, title: r.pillar1.title, desc: r.pillar1.desc, more: st.whatToExpect.feedingAndTastes, popup: 'baby-rec-nutrition' },
-      { tag: r.pillar2.tag, title: r.pillar2.title, desc: r.pillar2.desc, more: st.whatToExpect.sleepAndRhythms, popup: 'baby-rec-sleep' },
-      { tag: r.pillar3.tag, title: r.pillar3.title, desc: r.pillar3.desc, more: `Try this: ${st.whatToExpect.sensoryPlayIdea}`, popup: 'baby-rec-play' },
-      { tag: r.pillar4.tag, title: r.pillar4.title, desc: r.pillar4.desc, popup: 'baby-rec-safety' },
-    ];
   }
 
   const title = stopTitle(stop);
@@ -201,31 +167,16 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
     progressPct = 100;
   }
 
-  // ---- Milestones to watch (baby only) ------------------------------------
+  // ---- Milestones named on the stage card (baby only) ----------------------
   const bracketMonths = isFetal ? null : nearestBracketMonths(stopMonths(stop));
   const bracket = bracketMonths !== null ? AGE_BRACKETS.find((b) => b.months === bracketMonths) : undefined;
   const bracketItems = bracketMonths !== null ? CDC_MILESTONES.filter((m) => m.ageMonthBracket === bracketMonths) : [];
-  const doneIds = new Set(activeCompletedMilestones.map((c) => c.milestoneId));
-  const doneCount = bracketItems.filter((m) => doneIds.has(m.id)).length;
-  const watchItems = [
-    ...bracketItems.filter((m) => !doneIds.has(m.id)),
-    ...bracketItems.filter((m) => doneIds.has(m.id)),
-  ].slice(0, 4);
   /** Hero lines: one CDC checklist item from each area for the nearest checklist age. */
   const heroMilestones = (['social', 'language', 'cognitive', 'movement'] as const)
     .map((cat) => bracketItems.find((m) => m.category === cat))
     .filter((m): m is (typeof bracketItems)[number] => Boolean(m));
-  const milestonePageUrl = bracketMonths !== null ? CDC_MILESTONE_PAGE_URLS[bracketMonths] : undefined;
   /** Age (days) the sourced guidance is for: today's age on the current stage, else the stage's start. */
   const guidanceDay = relation === 0 && ageDays !== null ? ageDays : stop.startDay;
-
-  const handleToggle = async (id: string) => {
-    if (!activeProfile) return;
-    if (!doneIds.has(id)) celebrate({ particleCount: 45, spread: 55, origin: { y: 0.7 } });
-    setSaveError(null);
-    const result = await toggleMilestone(id);
-    if (result.error) setSaveError(result.error);
-  };
 
   // ---- Recipes ---------------------------------------------------------------
   const months = isFetal ? 0 : stopMonths(stop);
@@ -333,10 +284,10 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
             </div>
           )
         ))}
-        {heroOpen && (
+        {heroOpen && isFetal && (
         <button
           type="button"
-          onClick={() => setPopupType(isFetal ? 'fetal-stage' : 'baby-stage')}
+          onClick={() => setPopupType('fetal-stage')}
           className="inline-flex items-center gap-1 min-h-11 -my-1.5 text-xs font-bold text-amber-800 hover:text-amber-900 dark:text-amber-300 dark:hover:text-amber-200 cursor-pointer"
         >
           More about this stage <ChevronRight className="w-3.5 h-3.5" />
@@ -391,7 +342,7 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
                     className={`w-9 h-9 rounded-xl shrink-0 flex items-center justify-center ${FOCUS_TONES[i % FOCUS_TONES.length]}`}
                     aria-hidden="true"
                   >
-                    {React.createElement((isFetal ? FETAL_ICONS : BABY_ICONS)[i] ?? Sparkles, { className: 'w-4 h-4' })}
+                    {React.createElement(FETAL_ICONS[i] ?? Sparkles, { className: 'w-4 h-4' })}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[0.6875rem] font-bold text-stone-500 dark:text-stone-400">{row.tag}</span>
@@ -426,72 +377,14 @@ export const StagesAndWishesView: React.FC<StagesAndWishesViewProps> = ({
         )}
 
         <div className="space-y-3">
-          {/* Milestones to watch */}
-          {bracket && bracketItems.length > 0 && (
-            <FoldCard
-              title="Milestones to watch"
-              summary={`CDC ${bracket.label} checklist · ${doneCount} of ${bracketItems.length} ticked`}
-              action={
-                <button
-                  type="button"
-                  onClick={() => onSeeAllMilestones(bracket.months)}
-                  className="h-9 px-3 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-stone-50 dark:hover:bg-stone-800 cursor-pointer shrink-0"
-                >
-                  See all
-                </button>
-              }
-            >
-              <p className="text-xs text-stone-500 dark:text-stone-400">
-                CDC {bracket.label} checklist ·{' '}
-                <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                  {doneCount} of {bracketItems.length}
-                </span>
-              </p>
-              <div className="h-1.5 rounded-full bg-stone-200 dark:bg-stone-800 overflow-hidden">
-                <div
-                  className="h-full bg-emerald-600 rounded-full"
-                  style={{ width: `${Math.round((doneCount / bracketItems.length) * 100)}%` }}
-                />
-              </div>
-              <div>
-                {watchItems.map((m) => {
-                  const done = doneIds.has(m.id);
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => void handleToggle(m.id)}
-                      disabled={!activeProfile}
-                      aria-pressed={done}
-                      className="w-full min-h-11 py-1 flex items-center gap-3 text-left cursor-pointer disabled:cursor-default"
-                    >
-                      <span
-                        className={`w-6 h-6 shrink-0 rounded-lg flex items-center justify-center ${
-                          done
-                            ? 'bg-emerald-600 text-white'
-                            : 'border-2 border-stone-300 dark:border-stone-600 text-transparent'
-                        }`}
-                      >
-                        <Check className="w-4 h-4 stroke-[3]" />
-                      </span>
-                      <span
-                        className={`flex-1 min-w-0 text-sm ${
-                          done ? 'line-through text-stone-500 dark:text-stone-400' : 'text-stone-900 dark:text-white'
-                        }`}
-                      >
-                        {m.title}
-                      </span>
-                      <span className="text-[0.6875rem] text-stone-500 dark:text-stone-400 shrink-0">
-                        {SHORT_CATEGORY[m.category] ?? CATEGORY_METADATA[m.category]?.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              {milestonePageUrl && (
-                <SourceLinks links={[{ label: `CDC: ${bracket.label} milestones`, url: milestonePageUrl }]} />
-              )}
-            </FoldCard>
+          {/* Skills to look for (baby only) */}
+          {!isFetal && (
+            <SkillsCard
+              key={stop.key}
+              ageMonths={guidanceDay / 30.4375}
+              isNow={relation === 0 && ageDays !== null}
+              onSeeAll={() => onSeeAllMilestones(nearestBracketMonths(stopMonths(stop)))}
+            />
           )}
 
           {/* Recipes */}

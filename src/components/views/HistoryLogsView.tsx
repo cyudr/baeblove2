@@ -815,6 +815,7 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
     sleep: { icon: DATA_KINDS.sleep.icon, cls: `${DATA_KINDS.sleep.soft} ${DATA_KINDS.sleep.text}` },
     bath: { icon: DATA_KINDS.bath.icon, cls: `${DATA_KINDS.bath.soft} ${DATA_KINDS.bath.text}` },
     activity: { icon: DATA_KINDS.activity.icon, cls: `${DATA_KINDS.activity.soft} ${DATA_KINDS.activity.text}` },
+    fussy: { icon: DATA_KINDS.fussy.icon, cls: `${DATA_KINDS.fussy.soft} ${DATA_KINDS.fussy.text}` },
     meal: { icon: DATA_KINDS.meal.icon, cls: `${DATA_KINDS.meal.soft} ${DATA_KINDS.meal.text}` },
     medicine: { icon: DATA_KINDS.medicine.icon, cls: `${DATA_KINDS.medicine.soft} ${DATA_KINDS.medicine.text}` },
     immunisation: { icon: DATA_KINDS.immunisation.icon, cls: `${DATA_KINDS.immunisation.soft} ${DATA_KINDS.immunisation.text}` },

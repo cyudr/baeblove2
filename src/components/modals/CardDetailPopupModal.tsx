@@ -4,16 +4,13 @@ import {
   Scale,
   Ruler,
   Brain,
-  Sparkles,
   HeartPulse,
   Heart,
   Calendar,
   Apple,
   Footprints,
-  Baby,
   Stethoscope,
   Info,
-  ShieldCheck,
   CheckCircle2,
   Utensils,
 } from 'lucide-react';
@@ -28,12 +25,7 @@ export type PopupCardType =
   | 'baby-weight'
   | 'baby-length'
   | 'baby-head'
-  | 'baby-milestones'
-  | 'baby-stage'
   | 'baby-rec-nutrition'
-  | 'baby-rec-sleep'
-  | 'baby-rec-play'
-  | 'baby-rec-safety'
   | 'fetal-gestational-age'
   | 'fetal-efw'
   | 'fetal-size'
@@ -47,7 +39,6 @@ export type PopupCardType =
   | 'pointer-detail'
   | 'fetal-heartbeat'
   | 'fontanelle-detail'
-  | 'awake-window-detail'
   | 'recipe-suggestions';
 
 interface CardDetailPopupModalProps {
@@ -147,12 +138,7 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
               {type === 'baby-weight' && <Scale className="w-4 h-4" />}
               {type === 'baby-length' && <Ruler className="w-4 h-4" />}
               {type === 'baby-head' && <Brain className="w-4 h-4" />}
-              {type === 'baby-milestones' && <Sparkles className="w-4 h-4" />}
-              {type === 'baby-stage' && <Baby className="w-4 h-4" />}
               {type === 'baby-rec-nutrition' && <Apple className="w-4 h-4" />}
-              {type === 'baby-rec-sleep' && <Sparkles className="w-4 h-4" />}
-              {type === 'baby-rec-play' && <Baby className="w-4 h-4" />}
-              {type === 'baby-rec-safety' && <ShieldCheck className="w-4 h-4" />}
               {type === 'fetal-gestational-age' && <Calendar className="w-4 h-4" />}
               {type === 'fetal-efw' && <Scale className="w-4 h-4" />}
               {type === 'fetal-size' && <Apple className="w-4 h-4" />}
@@ -166,20 +152,14 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
               {type === 'pointer-detail' && <Info className="w-4 h-4" />}
               {type === 'fetal-heartbeat' && <HeartPulse className="w-4 h-4 text-rose-300 animate-pulse" />}
               {type === 'fontanelle-detail' && <Brain className="w-4 h-4" />}
-              {type === 'awake-window-detail' && <Sparkles className="w-4 h-4" />}
               {type === 'recipe-suggestions' && <Utensils className="w-4 h-4 text-emerald-600" />}
             </div>
             <div>
               <h3 className="text-sm sm:text-base font-bold text-stone-900 dark:text-white">
                 {type === 'baby-weight' && 'Weight & Gain'}
-                {type === 'baby-length' && 'Length & Skeletal Stature'}
-                {type === 'baby-head' && 'Head Circumference & Brain Growth'}
-                {type === 'baby-milestones' && 'CDC Developmental Milestones'}
-                {type === 'baby-stage' && `Week ${data.currentBabyWeeks || 1} Growth & Leaps`}
+                {type === 'baby-length' && 'Length'}
+                {type === 'baby-head' && 'Head size'}
                 {type === 'baby-rec-nutrition' && 'Infant Nutrition & Feeding Plan'}
-                {type === 'baby-rec-sleep' && 'Sleep Architecture & Wake Windows'}
-                {type === 'baby-rec-play' && 'Developmental & Sensory Play Guide'}
-                {type === 'baby-rec-safety' && 'Pediatric Care & Safety Protocols'}
                 {type === 'fetal-gestational-age' && `Gestational Week ${data.gestationalWeeks || 28}`}
                 {type === 'fetal-efw' && 'Estimated Fetal Weight (Hadlock)'}
                 {type === 'fetal-size' && 'Botanical Size & Anatomy'}
@@ -193,14 +173,14 @@ export const CardDetailPopupModal: React.FC<CardDetailPopupModalProps> = ({
                 {type === 'pointer-detail' && (data.pointerTitle || 'Clinical Detail & Guidance')}
                 {type === 'fetal-heartbeat' && 'Fetal Cardiac Rhythm & Physiology'}
                 {type === 'fontanelle-detail' && 'Cranial Sutures & Fontanelle Assessment'}
-                {type === 'awake-window-detail' && 'Age-Appropriate Awake Windows & Sleep'}
                 {type === 'recipe-suggestions' &&
                   (isBaby
                     ? 'Pediatric Recipe & Meal Suggestions'
                     : 'Maternal-Fetal Nourishment Recipes')}
               </h3>
               <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                {profile.name} · {data.pointerCategory || 'Evidence-based pediatric & clinical guidance'}
+                {profile.name} · {data.pointerCategory ||
+                  (['baby-weight', 'baby-length', 'baby-head'].includes(type) ? 'From your own logs' : 'Evidence-based pediatric & clinical guidance')}
               </p>
             </div>
           </div>

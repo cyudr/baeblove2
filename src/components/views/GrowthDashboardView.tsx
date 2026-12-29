@@ -762,7 +762,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
             unitSystem={unitSystem}
             heroSlot={<InstallAppButton className="absolute top-3 right-3 z-20" />}
             icon={<ProfileIcon profile={activeProfile} className="w-13 h-13" />}
-            onOpenStage={() => openPopup('baby-stage')}
+            onOpenStage={() => onNavigateTab('stages')}
             onOpenHistory={
               activeProfile.attachedFetalProfileId ? () => setIsHistoryModalOpen(true) : undefined
             }

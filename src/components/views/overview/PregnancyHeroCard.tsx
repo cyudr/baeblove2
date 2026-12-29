@@ -90,8 +90,8 @@ export const PregnancyHeroCard: React.FC<PregnancyHeroCardProps> = ({
             <div className={`flex items-start sm:items-center gap-4 min-w-0 ${installMode ? 'pr-24 md:pr-0' : ''}`}>
               <button
                 type="button"
-                onClick={() => openPopup(isBaby ? 'baby-stage' : 'fetal-heartbeat')}
-                title={isBaby ? 'View active stage overview' : 'View fetal cardiac rhythm & physiology'}
+                onClick={() => openPopup('fetal-heartbeat')}
+                title="View fetal cardiac rhythm & physiology"
                 className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl shrink-0 shadow-sm transition-transform hover:scale-105 active:scale-95 cursor-pointer"
               >
                 <ProfileIcon profile={activeProfile} className="w-full h-full" />
@@ -101,7 +101,7 @@ export const PregnancyHeroCard: React.FC<PregnancyHeroCardProps> = ({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => openPopup(isBaby ? 'baby-stage' : 'fetal-gestational-age', !isBaby ? 'fetal-biometrics' : null)}
+                    onClick={() => openPopup('fetal-gestational-age', 'fetal-biometrics')}
                     className={`text-[0.6875rem] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border transition-colors cursor-pointer ${
                       isBaby
                         ? 'bg-emerald-100/80 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/70 hover:bg-emerald-200/70'

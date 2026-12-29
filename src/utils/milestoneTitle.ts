@@ -1,5 +1,5 @@
 import { CDC_MILESTONES, LEGACY_MILESTONES } from '../data/milestonesData';
-import { SG_DEV_ITEM_BY_ID } from '../data/sgChildHealthBooklet';
+import { SKILLS } from '../lib/skills';
 import type { CompletedMilestone } from '../types';
 
 const CDC_TITLES = new Map([...CDC_MILESTONES, ...LEGACY_MILESTONES].map((m) => [m.id, m.title] as const));
@@ -12,6 +12,5 @@ export function milestoneTitle(c: Pick<CompletedMilestone, 'milestoneId' | 'cust
   if (c.customTitle) return c.customTitle;
   const cdc = CDC_TITLES.get(c.milestoneId);
   if (cdc) return cdc;
-  const sg = SG_DEV_ITEM_BY_ID.get(c.milestoneId);
-  return sg ? `${sg.label} (Singapore checklist)` : undefined;
+  return SKILLS.find((s) => s.ids.includes(c.milestoneId))?.title;
 }
