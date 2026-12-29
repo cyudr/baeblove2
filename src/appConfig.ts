@@ -494,6 +494,13 @@ export const APP_CONFIG = {
      * most likely not logged (owner, Dec 27 2026).
      */
     unloggedAfterHours: 4,
+    /**
+     * Usual awake time on the Sleep sub tab: the middle half of the daytime awake stretches of the
+     * last `lookBackDays`, from `minCount` stretches. Shorter than `minStretchMin` is a stir.
+     */
+    usualAwake: { lookBackDays: 14, minStretchMin: 10, minCount: 10, roundMin: 5 },
+    /** Nights shown in the longest night stretch trend. */
+    nightTrendDays: 14,
     types: [
       { id: 'nap', label: 'Nap' },
       { id: 'night', label: 'Night' },
