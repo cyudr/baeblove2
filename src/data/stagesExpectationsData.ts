@@ -306,7 +306,7 @@ export const BABY_MONTH_STAGES: BabyMonthStage[] = [
     typicalLength: '62 – 66 cm (24.5 – 26 in)',
     biologicalWonder: 'Full color vision has unlocked! Baby can now perceive greens, reds, and deep blues with rich depth perception.',
     whatToExpect: {
-      sleepAndRhythms: 'The classic 4-month sleep leap: adult-like sleep cycles form. Night wakings can temporarily rise.',
+      sleepAndRhythms: 'Adult-like sleep cycles form. Night wakings can temporarily rise.',
       feedingAndTastes: 'Very efficient nursing or bottle sessions (often 5–10 mins). Drooling increases as saliva glands activate.',
       curiousBehaviors: [
         'First real belly laughs when tickled gently or when you blow raspberries',
@@ -552,7 +552,7 @@ export const BABY_WEEK_STAGES: BabyWeekStage[] = [
     stageTitle: 'Week 6 · The First Social Smiles',
     themeColor: 'from-amber-100 to-rose-100',
     symbolEmoji: '😊',
-    developmentLeap: 'Leap 1: Changing sensations & intentional smiling',
+    developmentLeap: 'Changing sensations & intentional smiling',
     biologicalWonder: 'The brain’s limbic emotional circuitry connects to facial motor nerves, unleashing genuine, deliberate social smiles!',
     whatToExpect: {
       sleepAndSoothe: 'Fussiness often peaks around week 6 before steadily calming down in coming weeks.',
@@ -586,7 +586,7 @@ export const BABY_WEEK_STAGES: BabyWeekStage[] = [
     stageTitle: 'Week 12 · The Joyful 3-Month Mark',
     themeColor: 'from-purple-100 to-pink-100',
     symbolEmoji: '🌸',
-    developmentLeap: 'Leap 3: Smooth transitions & steady head control',
+    developmentLeap: 'Smooth transitions & steady head control',
     biologicalWonder: 'Neck muscles achieve solid balance; baby can hold their head steady without any wobbling when upright.',
     whatToExpect: {
       sleepAndSoothe: 'Consistent bedtime routine (bath, book, lullaby) begins to establish deep sleep associations.',
@@ -603,7 +603,7 @@ export const BABY_WEEK_STAGES: BabyWeekStage[] = [
     stageTitle: 'Week 16 · The Laugh & Roll Explorer',
     themeColor: 'from-amber-100 to-emerald-100',
     symbolEmoji: '🎈',
-    developmentLeap: 'Leap 4: Events, full color vision & rolling over',
+    developmentLeap: 'Events, full color vision & rolling over',
     biologicalWonder: 'Adult-like 90-minute circadian sleep architecture matures, creating the famous 4-month sleep reorganization.',
     whatToExpect: {
       sleepAndSoothe: 'Night wakings may temporarily increase as brain undergoes massive synaptic pruning.',
@@ -637,7 +637,7 @@ export const BABY_WEEK_STAGES: BabyWeekStage[] = [
     stageTitle: 'Week 24 · Halfway to One & First Tastes',
     themeColor: 'from-emerald-100 to-sky-100',
     symbolEmoji: '🥑',
-    developmentLeap: 'Leap 5: Relationships & independent sitting',
+    developmentLeap: 'Relationships & independent sitting',
     biologicalWonder: 'First primary teeth (lower central incisors) may begin to erupt through the gums.',
     whatToExpect: {
       sleepAndSoothe: 'May sleep 6–8 continuous hours at night; self-soothing with thumb or favorite sleep sack.',
@@ -671,7 +671,7 @@ export const BABY_WEEK_STAGES: BabyWeekStage[] = [
     stageTitle: 'Week 32 · Peek-a-Boo Champion',
     themeColor: 'from-sky-100 to-teal-100',
     symbolEmoji: '🙈',
-    developmentLeap: 'Leap 6: Object permanence & emotional bonding',
+    developmentLeap: 'Object permanence & emotional bonding',
     biologicalWonder: 'The hippocampus matures, cementing the awareness that Mama and Papa still exist even when stepping into the next room.',
     whatToExpect: {
       sleepAndSoothe: 'Separation anxiety may peak; offer a calm, predictable goodbye routine rather than sneaking away.',
@@ -688,7 +688,7 @@ export const BABY_WEEK_STAGES: BabyWeekStage[] = [
     stageTitle: 'Week 36 · The Crawling Detective',
     themeColor: 'from-purple-100 to-pink-100',
     symbolEmoji: '🔍',
-    developmentLeap: 'Leap 6: Categories & object permanence',
+    developmentLeap: 'Categories & object permanence',
     biologicalWonder: 'Object permanence is complete: baby understands that hidden toys and leaving parents still exist in the world.',
     whatToExpect: {
       sleepAndSoothe: 'Separation anxiety is a normal, healthy indicator of strong parental attachment.',
@@ -705,7 +705,7 @@ export const BABY_WEEK_STAGES: BabyWeekStage[] = [
     stageTitle: 'Week 40 · Cruising the Living Room',
     themeColor: 'from-teal-100 to-emerald-100',
     symbolEmoji: '⛵',
-    developmentLeap: 'Leap 7: Sequences & cruising along furniture',
+    developmentLeap: 'Sequences & cruising along furniture',
     biologicalWonder: 'Vestibular balance system in the inner ear coordinates with foot arch muscles to support lateral cruising along furniture.',
     whatToExpect: {
       sleepAndSoothe: 'Often sleeps 11–12 hours at night with two 1–1.5 hour restorative daytime naps.',
@@ -756,7 +756,7 @@ export const BABY_WEEK_STAGES: BabyWeekStage[] = [
     stageTitle: 'Week 52 · The First Birthday Wonder',
     themeColor: 'from-amber-100 to-rose-100',
     symbolEmoji: '🎂',
-    developmentLeap: 'Leap 8: Programs, first words & first independent steps',
+    developmentLeap: 'Programs, first words & first independent steps',
     biologicalWonder: 'Brain volume has doubled since birth; upright balance centers in the cerebellum align for independent bipedal walking.',
     whatToExpect: {
       sleepAndSoothe: 'Usually transitions toward 1 or 2 daytime naps with 11-12 hours of peaceful night rest.',
@@ -1033,7 +1033,7 @@ export function getBabyStageRecommendations(
       },
       pillar2: {
         title: '2.75–3.25 Hour Awake Windows',
-        desc: '2 regular naps (morning & afternoon). Night wakings often linked to motor leaps.',
+        desc: '2 regular naps (morning & afternoon). Night wakings are common.',
         emoji: '🌙',
         tag: 'Sleep Schedule',
       },

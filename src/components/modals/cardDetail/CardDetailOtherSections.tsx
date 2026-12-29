@@ -56,7 +56,7 @@ export interface CardDetailOtherSectionsProps {
   type: PopupCardType;
 }
 
-/** Milestone, pointer, heartbeat, fontanelle and awake window sections of the card detail pop-up, moved out of CardDetailPopupModal.tsx with its code unchanged. */
+/** Milestone, pointer, heartbeat and fontanelle sections of the card detail pop-up, moved out of CardDetailPopupModal.tsx with its code unchanged. */
 export const CardDetailOtherSections: React.FC<CardDetailOtherSectionsProps> = ({ chartContent, data, type }) => {
   return (
     <>
@@ -289,50 +289,6 @@ export const CardDetailOtherSections: React.FC<CardDetailOtherSectionsProps> = (
                   </span>
                   <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
                     A sunken fontanelle may indicate dehydration (insufficient wet diapers). A persistently tense or bulging fontanelle when baby is quiet and upright requires immediate medical evaluation.
-                  </p>
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* ===================== AWAKE WINDOW DETAIL ===================== */}
-          {type === 'awake-window-detail' && (
-            <>
-              <div className="bg-indigo-50/70 dark:bg-indigo-950/30 rounded-2xl p-4 border border-indigo-200/80 dark:border-indigo-900/40">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-lg">
-                    ⏰
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-indigo-950 dark:text-indigo-100 text-sm">
-                      Awake Window Science & Sleep Pressure
-                    </h4>
-                    <span className="text-[0.6875rem] text-indigo-800 dark:text-indigo-300 font-semibold">
-                      Preventing Overtiredness & Cortisol Surges
-                    </span>
-                  </div>
-                </div>
-                <p className="text-xs text-stone-700 dark:text-stone-300 mt-2.5 leading-relaxed">
-                  An "awake window" is the maximum duration your baby can comfortably stay awake between naps before adenosine sleep pressure triggers stress hormones.
-                </p>
-              </div>
-
-              <div className="space-y-2 text-xs">
-                <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/60 dark:border-stone-700/60 space-y-1">
-                  <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
-                    🥱 Early Tired Cues
-                  </span>
-                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
-                    Gazing into the distance, turning head away from toys, pinkish eyebrows, or slowing movements. Start the soothing bedtime routine as soon as you see these!
-                  </p>
-                </div>
-
-                <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/60 dark:border-stone-700/60 space-y-1">
-                  <span className="font-bold text-stone-900 dark:text-white flex items-center gap-1.5">
-                    ⚡ Late Cues (Overtired)
-                  </span>
-                  <p className="text-[0.6875rem] text-stone-600 dark:text-stone-400 leading-relaxed">
-                    Ear tugging, frantic limb movements, back arching, or sudden inconsolable crying. If this occurs, dim the lights and use steady rhythmic rocking to settle the nervous system.
                   </p>
                 </div>
               </div>
