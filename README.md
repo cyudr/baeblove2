@@ -460,7 +460,11 @@ and tag each dose Required, Recommended or Optional; optional doses do not hold 
 
 ### Stages
 **This stage:** what to expect now, with guidance from AAP, CDC and WHO and the Singapore Child
-Health Booklet. **Milestones:** CDC checklists to tick, plus your own. **Journal:** notes and
+Health Booklet. **Skills to look for** (here and under Milestones) is one list from the CDC and the
+Singapore booklet: skills not seen yet come first, nearest age on top. Tap + when you see one; it is
+saved with today's date, and tapping it changes the date or adds a note or photo. A skill whose usual
+age has passed is listed apart, to mention at a checkup. The Overview shows the next skill.
+**Milestones:** the full list, your own milestones, and activities by age. **Journal:** notes and
 wishes, with photos.
 
 ### Settings

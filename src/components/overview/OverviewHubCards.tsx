@@ -11,6 +11,7 @@ import { formatSleepMinutes, getSleepSpans, noSleepSinceText, summariseSleep } f
 import { isStashUsableAt } from '../../utils/stashFreshness';
 import { getProfileAgeDays, getStageStops, stopIndexForAge } from '../../utils/stageTimeline';
 import { nextSgTouchpoint } from '../../data/sgChildHealthBooklet';
+import { groupSkills } from '../../lib/skills';
 import { findNextLiveAlarm } from '../../utils/alarmTrigger';
 import { APP_CONFIG } from '../../appConfig';
 import { summariseMeals } from '../../utils/mealSummary';
@@ -78,7 +79,7 @@ interface OverviewHubCardsProps {
 }
 
 export const OverviewHubCards: React.FC<OverviewHubCardsProps> = ({ bucket, isTodayBucket, onNavigateTab }) => {
-  const { activeProfile, sleep, meals, activeBreastfeedingSessions, activeMilkStashItems, milkFreshnessConfig, activeAlarms } = useApp();
+  const { activeProfile, sleep, meals, activeCompletedMilestones, activeBreastfeedingSessions, activeMilkStashItems, milkFreshnessConfig, activeAlarms } = useApp();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -101,6 +102,10 @@ export const OverviewHubCards: React.FC<OverviewHubCardsProps> = ({ bucket, isTo
   const ageDays = getProfileAgeDays(activeProfile);
   const stops = useMemo(() => getStageStops(false), []);
   const stop = ageDays !== null ? stops[stopIndexForAge(stops, ageDays)] : null;
+  const nextSkill = useMemo(
+    () => (ageDays !== null ? groupSkills(ageDays / DAYS_PER_MONTH, activeCompletedMilestones).next[0] : undefined),
+    [ageDays, activeCompletedMilestones]
+  );
 
   // Meals card: follows the feeding stage (by age when not chosen: about 6 months, or once a meal is logged).
   const feeding = useFeedingStage();
@@ -210,7 +215,16 @@ export const OverviewHubCards: React.FC<OverviewHubCardsProps> = ({ bucket, isTo
       )}
 
       <HubCard title="This week" icon={Sparkles} iconClass="text-amber-600 dark:text-amber-400" onClick={() => onNavigateTab('stages')}>
-        {stop ? <Big>{stop.label}</Big> : <Sub>Add a birth date to see the stage.</Sub>}
+        {nextSkill ? (
+          <>
+            <Sub>Look for</Sub>
+            <div className="text-sm font-bold leading-snug text-stone-900 dark:text-white line-clamp-2">{nextSkill.title}</div>
+          </>
+        ) : stop ? (
+          <Big>{stop.label}</Big>
+        ) : (
+          <Sub>Add a birth date to see the stage.</Sub>
+        )}
         {touchpoint && touchpointInDays !== null && (
           <Sub>
             {touchpoint.label}{' '}

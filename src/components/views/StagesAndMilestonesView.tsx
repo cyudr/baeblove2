@@ -460,6 +460,7 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
             bracketMonths={bracketMonths}
             onSelectBracket={setBracketMonths}
             currentBracketMonths={currentBracket}
+            ageMonths={ageDays !== null ? ageDays / 30.4375 : null}
             onOpenCustomMilestoneModal={onOpenCustomMilestoneModal}
             checklistOpen={openChecklistOnArrive}
           />
