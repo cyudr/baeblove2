@@ -470,6 +470,9 @@ expired milk), moving and thawing, and a "bottles for tomorrow" plan. Correcting
 unused bottle, and a timer that was never saved is shown until you save or clear it. A night mode dims
 the screen during night feeds. A latch, or milk fed fresh, can also be logged as a feed in Routine; edit
 the session to add that feed later or take it out again. Deleting the session deletes that feed too.
+On the latch form, **Weigh before and after** turns two weights (same clothes and diaper) into an estimate
+of the milk taken, about 1 mL for each gram. It goes into the remark and, with "Also log in Routine", into the day's milk.
+The weight before stays on that phone for 3 hours, until after the latch.
 
 ### Growth
 Weight, length, head size and temperature. Log tiles for Measure, Vaccine and Visit (paediatric
@@ -488,6 +491,8 @@ follows in the chart settings (saved for all devices). The Vaccines card follows
 schedule, one foldable row per stage with the next stage open;
 past stages, and stages more than 6 months away, are each folded together in one row, and the card itself opens folded. Add your own vaccines to any stage
 and tag each dose Required, Recommended or Optional; optional doses do not hold back the next stage.
+**Questions for the doctor** keeps a question from the moment it comes up. The Visit form lists the open
+ones with room for the answer, which is saved in the visit notes; an empty one stays for the next visit.
 
 ### Stages
 **This stage:** what to expect now, with guidance from AAP, CDC and WHO and the Singapore Child

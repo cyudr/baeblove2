@@ -82,7 +82,7 @@ Reads also accept legacy spellings `weight_kg`/`weight`, `length_cm`/`length`, `
 | `"storageLocation"` | `varchar` | `storageLocation` | `fed-fresh` / `room` / `fridge` / `freezer` / `deep-freezer`. |
 | `"stashItemId"` | `varchar` | `stashItemId` | Logical id of the `milk_stash_item` created from this session (lives in `entries`). |
 | `"comfortLevel"` | `varchar` | `comfortLevel` | `comfortable` / `tender` / `engorged` / `clogged`. |
-| `name`, `remark`, `profile_id` | | `loggedBy`, `notes` | Caregiver, note, profile. A power pump session starts its `remark` with `Power pump` (`APP_CONFIG.breastfeeding.powerPump.noteTag`). |
+| `name`, `remark`, `profile_id` | | `loggedBy`, `notes` | Caregiver, note, profile. A power pump session starts its `remark` with `Power pump` (`APP_CONFIG.breastfeeding.powerPump.noteTag`). A latch weighed before and after has `Weighed 5.960 to 6.010 kg, about 50 mL` in its `remark` (`src/lib/weighedLatch.ts`); the mL are also saved as `emb_mL` of the linked `routine` feed. |
 
 Writes fall back to legacy column spellings `volumeMI`, `leftVolumeMI`, `rightVolumeml`/`rightVolumeMI` if the DB has them.
 
@@ -90,7 +90,7 @@ Writes fall back to legacy column spellings `volumeMI`, `leftVolumeMI`, `rightVo
 
 | Column | Type | Logged datapoint |
 | :--- | :--- | :--- |
-| `notes` | `text` | Note body. |
+| `notes` | `text` | Note body. A question for the doctor has `remark` = `Question for the doctor` (open) or `Question for the doctor, answered YYYY-MM-DD`; its answer follows the question after a line starting with `Answer: ` (`src/lib/doctorQuestions.ts`). |
 | `name` | `varchar` | Author / caregiver. |
 | `remark` | `text` | Optional short remark. |
 | `profile_id` | `bigint` | Profile; `null` = shown for every profile. |
@@ -285,6 +285,7 @@ The keys from `units` to `apple_shortcut` go through `src/lib/syncedPreferences.
 | `localStorage` | `bae_growth_chart_hint_seen_v1` | `1` once the Growth chart has shown its "Pinch to zoom · tap to inspect" hint; the hint then stays hidden. This device only. | `src/components/charts/InteractiveGrowthChart.tsx` |
 | `localStorage` | `bae_worth_checking_hidden_v1` (`APP_CONFIG.worthChecking.hiddenStorageKey`) | What was hidden on the Overview's Worth checking card: `profileId|date|ids`. Counts for that profile and day only. This device only. | `src/components/overview/WorthCheckingCard.tsx` |
 | `localStorage` | `bae_auth_session_v1` (`APP_CONFIG.auth.sessionStorageKey`) | Database session written by Supabase Auth (access token, refresh token, the user's email). Either an email sign-in (`VITE_REQUIRE_SIGN_IN=1`), or, since Dec 2026, the shared family session a device gets from `/api/login` after the site password (user `baelove-family@<project host>`, created by the server, see `api/_familySession.ts`). Removed on Sign out or Lock now. The accounts themselves live in Supabase Auth (`auth.users`), managed by the owner in the dashboard, not in any app table. This device only. | `src/lib/authSession.ts`, `src/lib/familySession.ts`, `src/lib/supabase.ts` |
+| `localStorage` | `bae_weigh_before_v1` (`APP_CONFIG.breastfeeding.weighedLatch.storageKey`) | Weight before a latch, `{kg, at}`, until the weight after is typed or 3 hours pass. |
 | `localStorage` | `bae_activity_timer_v1` (`APP_CONFIG.activities.timerStorageKey`) | Running bath, activity and fussy timers per profile id: `{bath?: {startMs, activity}, activity?: {startMs, activity}, fussy?: {startMs, activity}}`. Cleared when saved or cancelled. Mirrored to `active_timers` (types `bath`, `activity`). | `src/lib/activityTimerStore.ts` |
 | `localStorage` | `bae_feed_timer_v1` (`APP_CONFIG.feedTimer.storageKey`) | Feed stopwatch of the Routine feed form per profile id: `{startedAt, baseMs, firstStartMs}`. Cleared when the feed is saved, reset or the minutes are set by hand. Mirrored to `active_timers` (type `feed`). | `src/lib/feedTimerStore.ts` |
 | `localStorage` | `bae_timer_drafts_v1` (`APP_CONFIG.timerDrafts.storageKey`) | Timer drafts known on this device, keyed by `draft_key`, with a `pending` flag for changes not yet in `timer_drafts`. Closed drafts are dropped once sent. | `src/lib/timerDrafts.ts` |

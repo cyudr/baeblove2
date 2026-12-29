@@ -1046,6 +1046,8 @@ export const APP_CONFIG = {
      * consultants commonly suggest: 20 on, 10 off, 10 on, 10 off, 10 on). The owner can change the
      * steps in Nursing → Schedule; sessions are tagged with `noteTag` in the remark.
      */
+    /** Latch weighed before and after (lib/weighedLatch.ts). The weight before is kept on the phone for `keepBeforeHours`. */
+    weighedLatch: { minKg: 1.5, maxKg: 25, maxGainG: 300, keepBeforeHours: 3, storageKey: 'bae_weigh_before_v1' },
     powerPump: {
       /** Steps for the Custom mode until the owner edits them (pump, rest, pump, ... in minutes). */
       defaultStepsMin: [20, 10, 10, 10, 10] as number[],

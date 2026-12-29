@@ -774,7 +774,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
               <strong className={`font-mono ${DATA_KINDS.latch.text}`}>
                 {milkBucket.breastfeedCount}
               </strong>
-              {` breastfeed${milkBucket.breastfeedCount === 1 ? '' : 's'}, ${formatDurationHm(latchMin)}, not measured in mL)`}
+              {` breastfeed${milkBucket.breastfeedCount === 1 ? '' : 's'}, ${formatDurationHm(latchMin)}${milkBucket.breastfeedEntries.length > 0 ? ', not measured in mL' : ''})`}
             </>
           )}
         </div>

@@ -18,6 +18,9 @@ import {
   Volume2,
   Plus,
 } from 'lucide-react';
+import { VisitQuestions } from '../views/growth/VisitQuestions';
+import { useDoctorQuestions } from '../../hooks/useDoctorQuestions';
+import { answerQuestion, notesWithAnswers } from '../../lib/doctorQuestions';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { SliderNumberField } from '../common/SliderNumberField';
 import { doesRecordMatchProfile } from '../../utils/careInterpreter';
@@ -101,6 +104,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
     updateFetalMeasurement,
     addGrowthRecord,
     addAlarmRecord,
+    editNoteRecord,
     activeBabyMeasurements,
     growthRecords,
   } = useApp();
@@ -149,6 +153,8 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
   const [loggedByInput, setLoggedByInput] = useState<string>('');
   const [pediatricianVisit, setPediatricianVisit] = useState(true);
   const [notes, setNotes] = useState('');
+  const { open: openQuestions } = useDoctorQuestions();
+  const [answers, setAnswers] = useState<Record<number, string>>({});
 
   // Fetal fields
   const [gestationalWeeks, setGestationalWeeks] = useState<number>(20);
@@ -428,7 +434,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
           lengthCm,
           headCircumferenceCm,
           pediatricianVisit,
-          notes: notes.trim() || undefined,
+          notes: notesWithAnswers(notes, openQuestions, answers) || undefined,
           loggedBy: loggedByInput.trim() || undefined,
         };
 
@@ -440,6 +446,12 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
           setSaveError(entryRes.error);
           return;
         }
+
+        // The answers are in the visit already; a question that cannot be marked simply stays open.
+        for (const q of openQuestions) {
+          if (answers[q.id]?.trim()) await editNoteRecord(q.id, answerQuestion(q, answers[q.id], date));
+        }
+        setAnswers({});
 
         const parsedTemp = temperatureInput.trim() ? parseFloat(temperatureInput) : null;
         if (!editingBabyMeasurement && (weightKg !== undefined || lengthCm !== undefined || parsedTemp !== null)) {
@@ -1074,6 +1086,10 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
             </div>
           )}
             </>
+          )}
+
+          {activeProfile.type === 'baby' && !isUpcomingVisitMode && (
+            <VisitQuestions questions={openQuestions} answers={answers} onChange={setAnswers} />
           )}
 
           {/* Notes (own full-width row at the end) */}
