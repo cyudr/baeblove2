@@ -546,6 +546,17 @@ export const APP_CONFIG = {
     bathKinds: ['Bath', 'Sponge bath', 'Wipe down', 'Hair wash', 'Shower'] as string[],
     /** Fussy sub tab: what helped (optional), saved in `activity`. */
     fussyHelps: ['Feeding', 'Burping', 'Diaper change', 'Carrying', 'Rocking', 'Pacifier', 'White noise', 'Sleep', 'Nothing'] as string[],
+    /**
+     * Tummy time line on the Activity sub tab. The AAP suggests 3 to 5 minutes two or three times a
+     * day for a newborn, building up to 15 to 30 minutes a day by 7 weeks. Hidden once babies move by themselves.
+     */
+    tummyTime: {
+      quickAddMin: 5,
+      dailyFromDays: 49,
+      untilAgeDays: 240,
+      dailyRangeMin: [15, 30] as [number, number],
+      sourceUrl: 'https://www.healthychildren.org/English/ages-stages/baby/sleep/Pages/back-to-sleep-tummy-to-play.aspx',
+    },
     /** Usual time of day of fussy spells: shown once the logs span `minDays` and hold `minSpells`. */
     fussyPattern: { lookBackDays: 28, minDays: 14, minSpells: 6, windowHours: 3, minShare: 0.5 },
   },

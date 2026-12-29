@@ -27,6 +27,7 @@ import { closeTimerDraft, type DraftEnd, type TimerDraft } from '../../../lib/ti
 import { formatSleepMinutes, parseLocal } from '../../../utils/sleepSummary';
 import { activityKindOf, activitySpan, activityTitle } from '../../../utils/activitySummary';
 import { FussyCheck, FussyPatternLine } from './FussyCheck';
+import { TummyTimeToday } from './TummyTimeToday';
 import { formatDayLabel, toYmd } from '../../../utils/dayLabel';
 
 const MINUTE = 60_000;
@@ -750,6 +751,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
         </div>
       )}
 
+      {kind === 'activity' && !running && <TummyTimeToday now={now} />}
       {kind === 'fussy' && running && <FussyCheck now={now} />}
       {kind === 'fussy' && !running && <FussyPatternLine records={mine} now={now} />}
 

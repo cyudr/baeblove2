@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Frown, Moon } from 'lucide-react';
+import { Blocks, Frown, Moon } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { readTimer } from '../../lib/sleepTimerStore';
 import { readActivityTimer } from '../../lib/activityTimerStore';
@@ -12,8 +12,8 @@ import { WakePrompt } from './WakePrompt';
 /**
  * "Asleep" pill on every tab, Routine included, while a sleep timer runs, like the nursing timer
  * pill (round 3 review, P7). One tap opens Routine's "Woke up" form (on Routine it unfolds the
- * Activity card on Sleep and scrolls to it). With no sleep running, a running fussy timer shows here
- * the same way.
+ * Activity card on Sleep and scrolls to it). With no sleep running, a running fussy timer, then an
+ * activity timer, shows here the same way.
  */
 export const SleepTimerPill: React.FC<{ onNavigate: (tab: string) => void }> = ({ onNavigate }) => {
   const { activeProfile } = useApp();
@@ -40,7 +40,26 @@ export const SleepTimerPill: React.FC<{ onNavigate: (tab: string) => void }> = (
     : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6';
   if (!running) {
     const fussy = activeProfile ? readActivityTimer(activeProfile.id, 'fussy') : null;
-    if (!fussy) return null;
+    if (!fussy) {
+      const activity = activeProfile ? readActivityTimer(activeProfile.id, 'activity') : null;
+      if (!activity) return null;
+      const name = activity.activity || 'Activity';
+      const spent = formatSleepMinutes(Math.max(0, (now - activity.startMs) / 60_000));
+      return (
+        <button
+          type="button"
+          onClick={() => startQuickLog('activity', onNavigate)}
+          aria-label={`${name} for ${spent}. Tap when done`}
+          className={`fixed z-40 left-1/2 -translate-x-1/2 ${positionClass} h-11 max-w-[70vw] pl-3 pr-4 rounded-full shadow-lg flex items-center gap-2 text-sm font-bold text-white bg-lime-700 cursor-pointer`}
+        >
+          <Blocks className="w-4 h-4 shrink-0" />
+          <span className="truncate">
+            {name} {spent}
+          </span>
+          <span className="text-xs font-semibold text-lime-100 whitespace-nowrap">Done</span>
+        </button>
+      );
+    }
     const spell = formatSleepMinutes(Math.max(0, (now - fussy.startMs) / 60_000));
     return (
       <button

@@ -424,7 +424,7 @@ Daily care.
   tab of its pop-up.
 - **Activity:** Sleep, Bath, Activity and Fussy timers and logs. **Fussy** in the + menu starts at once; while it runs, a
   quick check from your records lists the last feed, time awake, last diaper and stool, and when medicine is next allowed.
-  **Calm now** saves it. After two weeks of logs it shows the usual time of day. Logging a feed or diaper while a sleep timer runs asks whether the baby woke then. A timer keeps running if you close the
+  **Calm now** saves it. After two weeks of logs it shows the usual time of day. The Activity sub tab adds up today's tummy time beside the AAP's daily range, and **+5 min** adds the few minutes just done. Logging a feed or diaper while a sleep timer runs asks whether the baby woke then. A timer keeps running if you close the
   app and shows on the other phones. If your sleeping baby changes place, tap **Moved**, pick the new
   place and the time (now, or earlier if you log it late) and confirm: each place keeps its own record, and together they count as one nap. After 4 hours
   without a logged sleep the card says so, with **Add sleep** to fill it in. **Finish later** keeps an unfinished log to complete later.
@@ -467,6 +467,7 @@ Health Booklet. **Skills to look for** (here and under Milestones) is one list f
 Singapore booklet: skills not seen yet come first, nearest age on top. Tap + when you see one; it is
 saved with today's date, and tapping it changes the date or adds a note or photo. A skill whose usual
 age has passed is listed apart, to mention at a checkup. The Overview shows the next skill.
+Under the list is one play idea for the day, for a skill not seen yet; **Start** runs the Activity timer.
 **Milestones:** the full list, your own milestones, and activities by age. **Journal:** notes and
 wishes, with photos.
 

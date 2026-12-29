@@ -13,6 +13,7 @@ import { EntryPhoto } from '../../common/EntryPhoto';
 import { FoldCard } from '../../common/FoldCard';
 import { MilestoneRecordEditor } from '../MilestoneRecordEditor';
 import { SourceLinks } from '../StageGuidanceCard';
+import { PlayIdeaCard } from './PlayIdeaCard';
 
 interface SkillsCardProps {
   /** Age the list is for: the child's age, or the start of the stage picked on the timeline. */
@@ -261,6 +262,8 @@ export const SkillsCard: React.FC<SkillsCardProps> = ({ ageMonths, isNow, onSeeA
             ))}
         </div>
       )}
+
+      {isNow && !full && <PlayIdeaCard groups={groups} />}
 
       {full && older.length > 0 && (
         <div>

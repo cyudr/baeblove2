@@ -35,3 +35,16 @@ export function activityTitle(r: Pick<ActivityRecord, 'kind' | 'activity'>): str
   if (name) return name;
   return activityKindOf(r) === 'bath' ? 'Bath' : 'Activity';
 }
+
+/** Tummy time under any of its names in the pick list. */
+export const isTummyTime = (r: Pick<ActivityRecord, 'kind' | 'activity'>): boolean =>
+  activityKindOf(r) === 'activity' && /^tummy (time|exercise)$/i.test((r.activity ?? '').trim());
+
+/** Minutes of `records` between `from` and `to`; a record that crosses `from` counts only from there. */
+export function minutesSince(records: ActivityRecord[], from: number, to: number): number {
+  return records.reduce((sum, r) => {
+    const span = activitySpan(r);
+    if (!span) return sum;
+    return sum + Math.max(0, Math.min(span.end, to) - Math.max(span.start, from)) / MINUTE;
+  }, 0);
+}
