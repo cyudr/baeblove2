@@ -5,6 +5,8 @@ import { roundMl } from './mlAmount';
 /** Something logged at a moment, with its amounts (for milk: EBM and formula). */
 export interface TimedAmount {
   ts: number;
+  /** When it ended: the amounts are spread evenly from `ts` to here. Without it they count at `ts`. */
+  endTs?: number;
   parts: number[];
 }
 
@@ -16,21 +18,47 @@ export interface TimedAmount {
 export interface MovingTotal {
   /** First moment with a whole window of records behind it (null: nothing logged). */
   startMs: number | null;
-  /** Moments the total changes, oldest first, with the total from then on. */
-  steps: { at: number; total: number }[];
+  /**
+   * Moments the total jumps or starts to change at another pace, oldest first, with the total just
+   * before and from then on. Between two of them it moves in a straight line.
+   */
+  steps: { at: number; before: number; total: number }[];
   /** The amounts and their total in the window ending at `t`. */
   at: (t: number) => { parts: number[]; total: number };
   /** Average of the moving total between two moments. */
   mean: (from: number, to: number) => number;
 }
 
-/** Milk feeds with an amount: EBM and formula in mL. */
+/**
+ * Milk feeds with an amount: EBM and formula in mL, spread over the feed's duration when it has
+ * one (owner, Dec 29 2026). The duration never adds milk by itself.
+ */
 export const milkAmounts = (records: RoutineRecord[]): TimedAmount[] =>
   records.flatMap((r) => {
     const parts = [Math.max(0, r.emb_mL ?? 0), Math.max(0, r.formula_mL ?? 0)];
     const ts = parts[0] + parts[1] > 0 ? parseRoutineRecordLocalTimestamp(r) : null;
-    return ts === null ? [] : [{ ts, parts }];
+    return ts === null ? [] : [{ ts, endTs: ts + feedMinutes(r) * MINUTE_MS, parts }];
   });
+
+const MINUTE_MS = 60_000;
+const feedMinutes = (r: RoutineRecord) => Math.max(0, r.feed_duration_min ?? 0);
+
+/** Time spent feeding, in minutes, for every feed with a duration. Feeds that overlap count once. */
+export function feedingTimes(records: RoutineRecord[]): TimedAmount[] {
+  const spans = records
+    .flatMap((r) => {
+      const ts = feedMinutes(r) > 0 ? parseRoutineRecordLocalTimestamp(r) : null;
+      return ts === null ? [] : [{ ts, endTs: ts + feedMinutes(r) * MINUTE_MS }];
+    })
+    .sort((a, b) => a.ts - b.ts);
+  const merged: { ts: number; endTs: number }[] = [];
+  for (const span of spans) {
+    const last = merged[merged.length - 1];
+    if (last && span.ts <= last.endTs) last.endTs = Math.max(last.endTs, span.endTs);
+    else merged.push(span);
+  }
+  return merged.map((span) => ({ ...span, parts: [(span.endTs - span.ts) / MINUTE_MS] }));
+}
 
 /** When a meal was eaten; a meal without a time uses the clock time it was logged at. */
 export function mealMs(m: MealRecord): number | null {
@@ -54,34 +82,72 @@ export const mealAmounts = (meals: MealRecord[]): TimedAmount[] =>
 
 export function buildMovingTotal(amounts: TimedAmount[], windowMs: number, nowMs: number): MovingTotal {
   const items = amounts.filter((a) => a.ts <= nowMs).sort((a, b) => a.ts - b.ts);
+  const width = items[0]?.parts.length ?? 0;
+  const zeros = (): number[] => new Array(width).fill(0);
 
-  // Running sums, so any window is one subtraction.
-  const sums = [(items[0]?.parts ?? []).map(() => 0)];
-  for (const item of items) sums.push(sums[sums.length - 1].map((sum, i) => sum + item.parts[i]));
-  const at = (t: number) => {
-    const to = sums[countUpTo(items, (f) => f.ts, t)];
-    const from = sums[countUpTo(items, (f) => f.ts, t - windowMs)];
-    const parts = to.map((sum, i) => roundMl(sum - from[i]));
+  // Everything logged so far, as a line per part: it jumps at `jump` and climbs by `pace` per ms.
+  // Any window is then one subtraction.
+  const changes = new Map<number, { jump: number[]; pace: number[] }>();
+  const changeAt = (t: number) => {
+    const change = changes.get(t) ?? { jump: zeros(), pace: zeros() };
+    changes.set(t, change);
+    return change;
+  };
+  for (const item of items) {
+    // A feed saved with an end later than now still counts in full.
+    const end = Math.min(item.endTs ?? item.ts, nowMs);
+    item.parts.forEach((part, i) => {
+      if (end <= item.ts) {
+        changeAt(item.ts).jump[i] += part;
+      } else {
+        const pace = part / (end - item.ts);
+        changeAt(item.ts).pace[i] += pace;
+        changeAt(end).pace[i] -= pace;
+      }
+    });
+  }
+  const knots: { at: number; before: number[]; sum: number[]; pace: number[] }[] = [];
+  for (const [t, { jump, pace }] of Array.from(changes).sort((a, b) => a[0] - b[0])) {
+    const last = knots[knots.length - 1];
+    const before = last ? last.sum.map((sum, i) => sum + last.pace[i] * (t - last.at)) : zeros();
+    knots.push({
+      at: t,
+      before,
+      sum: before.map((sum, i) => sum + jump[i]),
+      pace: pace.map((p, i) => p + (last?.pace[i] ?? 0)),
+    });
+  }
+  /** Logged up to `t`; `justBefore` leaves out what was logged at `t` itself. */
+  const loggedBy = (t: number, justBefore = false) => {
+    const knot = knots[countUpTo(knots, (k) => k.at, t) - 1];
+    if (!knot) return zeros();
+    if (justBefore && knot.at === t) return knot.before;
+    return knot.sum.map((sum, i) => sum + knot.pace[i] * (t - knot.at));
+  };
+  const windowEnding = (t: number, justBefore = false) => {
+    const from = loggedBy(t - windowMs, justBefore);
+    const parts = loggedBy(t, justBefore).map((sum, i) => Math.max(0, roundMl(sum - from[i])));
     return { parts, total: roundMl(parts.reduce((a, b) => a + b, 0)) };
   };
+  const at = (t: number) => windowEnding(t);
 
   const moments = new Set<number>();
-  for (const f of items) {
-    moments.add(f.ts);
-    if (f.ts + windowMs <= nowMs) moments.add(f.ts + windowMs);
+  for (const { at: t } of knots) {
+    moments.add(t);
+    if (t + windowMs <= nowMs) moments.add(t + windowMs);
   }
   const steps = Array.from(moments)
     .sort((a, b) => a - b)
-    .map((m) => ({ at: m, total: at(m).total }));
+    .map((m) => ({ at: m, before: windowEnding(m, true).total, total: at(m).total }));
 
-  // Area under the steps up to each step, for averages.
+  // Area under the line up to each step, for averages.
   const area = [0];
   for (let i = 1; i < steps.length; i++) {
-    area.push(area[i - 1] + steps[i - 1].total * (steps[i].at - steps[i - 1].at));
+    area.push(area[i - 1] + ((steps[i - 1].total + steps[i].before) / 2) * (steps[i].at - steps[i - 1].at));
   }
   const areaTo = (t: number) => {
     const i = countUpTo(steps, (s) => s.at, t) - 1;
-    return i < 0 ? 0 : area[i] + steps[i].total * (t - steps[i].at);
+    return i < 0 ? 0 : area[i] + ((steps[i].total + at(t).total) / 2) * (t - steps[i].at);
   };
 
   return {

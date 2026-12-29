@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MealRecord, RoutineRecord } from '../src/types';
-import { buildMovingTotal, fitAxis, mealAmounts, milkAmounts } from '../src/utils/movingTotal';
+import { buildMovingTotal, feedingTimes, fitAxis, mealAmounts, milkAmounts } from '../src/utils/movingTotal';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -44,7 +44,36 @@ describe('buildMovingTotal', () => {
 
   it('leaves out feeds dated later than now', () => {
     expect(buildMovingMilk(records, DAY, at(10, 21)).at(at(10, 21)).total).toBe(190.5);
-    expect(buildMovingMilk(records, DAY, at(10, 12)).steps).toEqual([{ at: at(10, 8), total: 100 }]);
+    expect(buildMovingMilk(records, DAY, at(10, 12)).steps).toEqual([{ at: at(10, 8), before: 0, total: 100 }]);
+  });
+
+  it('spreads the milk of a feed over its duration, coming in and leaving 24 hours later', () => {
+    const slow = buildMovingMilk([feed(10, '08:00', 60, 30, { feed_duration_min: 30 }), feed(10, '20:00', 50, null)], DAY, at(12, 12));
+    expect(slow.at(at(10, 8)).total).toBe(0);
+    expect(slow.at(at(10, 8, 10))).toEqual({ parts: [20, 10], total: 30 });
+    expect(slow.at(at(10, 8, 30)).total).toBe(90);
+    expect(slow.at(at(11, 8)).total).toBe(140);
+    expect(slow.at(at(11, 8, 15)).total).toBe(95);
+    expect(slow.at(at(11, 8, 30)).total).toBe(50);
+    expect(slow.mean(at(11, 8), at(11, 8, 30))).toBe(95);
+    expect(slow.mean(at(11, 8), at(11, 8, 15))).toBe(117.5);
+  });
+
+  it('counts a feed whose duration runs past now in full', () => {
+    const running = buildMovingMilk([feed(10, '08:00', 60, null, { feed_duration_min: 30 })], DAY, at(10, 8, 10));
+    expect(running.at(at(10, 8, 10)).total).toBe(60);
+  });
+
+  it('adds up time feeding, once for feeds that overlap', () => {
+    const times = feedingTimes([
+      feed(10, '08:00', 60, null, { feed_duration_min: 20 }),
+      feed(10, '08:10', null, 30, { feed_duration_min: 20 }),
+      feed(10, '12:00', null, null, { feed_duration_min: 15 }),
+      feed(10, '15:00', 90, null),
+    ]);
+    const total = buildMovingTotal(times, DAY, at(12, 12));
+    expect(total.at(at(10, 13)).total).toBe(45);
+    expect(total.at(at(11, 8, 20)).total).toBe(25);
   });
 
   it('counts meals, with or without an amount or a time', () => {
