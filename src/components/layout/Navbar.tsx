@@ -21,6 +21,7 @@ import {
   LayoutDashboard,
   LineChart,
   History,
+  ListChecks,
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
@@ -184,6 +185,12 @@ export const Navbar: React.FC<NavbarProps> = ({
       label: SETTINGS_PAGE_LABELS.clinical,
       description: 'Visit summary, backup & formulas',
       icon: BookOpen,
+    },
+    {
+      id: 'checks',
+      label: SETTINGS_PAGE_LABELS.checks,
+      description: 'Logs that look like a slip',
+      icon: ListChecks,
     },
     {
       id: 'songs',

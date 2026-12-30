@@ -101,6 +101,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
     'songs',
     'alarms',
     'security',
+    'checks',
     'preferences',
   ]);
 

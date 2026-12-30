@@ -5,6 +5,7 @@ export type SettingsSubTab =
   | 'profiles'
   | 'history'
   | 'clinical'
+  | 'checks'
   | 'songs'
   | 'alarms'
   | 'security'
@@ -15,6 +16,7 @@ export const SETTINGS_PAGE_LABELS: Record<Exclude<SettingsSubTab, 'home'>, strin
   profiles: 'Family',
   history: 'Data and History',
   clinical: 'Reports & backup',
+  checks: 'Check records',
   alarms: 'Reminders',
   songs: 'Lullabies',
   preferences: 'Day, units & display',
