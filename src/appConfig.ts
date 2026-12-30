@@ -649,6 +649,15 @@ export const APP_CONFIG = {
     suggestedVaccines: ['Influenza', 'Rotavirus', 'Hepatitis A', 'Meningococcal', 'COVID-19'] as string[],
   },
 
+  /** Settings, Check records (utils/recordChecks.ts). */
+  recordChecks: {
+    /** A remark is read as scale and clothes weight only within these. */
+    minScaleKg: 2,
+    maxClothesKg: 1,
+    /** Two sleeps overlapping by more than this are shown to look at, without a fix. */
+    maxOverlapFixMin: 30,
+  },
+
   /** "Measures due" on Overview: length or head size not measured for this many days, by age (utils/measuresDue.ts). */
   measuresDue: [
     { untilAgeDays: 365, everyDays: 28 },

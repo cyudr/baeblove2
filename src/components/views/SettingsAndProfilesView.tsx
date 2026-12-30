@@ -41,6 +41,7 @@ import {
   ChevronRight,
   FileText,
   History,
+  ListChecks,
   Music2,
   Plus,
   RefreshCw,
@@ -81,6 +82,7 @@ import {
   formatAgo,
 } from './settings/settingsViewShared';
 import { SettingsDisplayPage } from './settings/SettingsDisplayPage';
+import { SettingsChecksPage } from './settings/SettingsChecksPage';
 import { SettingsPrivacyPage } from './settings/SettingsPrivacyPage';
 import { SettingsReportsPage } from './settings/SettingsReportsPage';
 import { SettingsFamilyPage } from './settings/SettingsFamilyPage';
@@ -476,6 +478,7 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
     profiles: `${profiles.length} ${profiles.length === 1 ? 'profile' : 'profiles'}`,
     history: activeProfile?.name ?? '',
     clinical: activeProfile?.name ?? '',
+    checks: activeProfile?.name ?? '',
     alarms: `${liveAlarmCount} on`,
     songs: `${activeSongs.length} of ${APP_CONFIG.songs.maxSongs} saved`,
   };
@@ -506,6 +509,12 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
           icon: FileText,
           tint: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300',
           sub: 'Visit summary · backup · formulas',
+        },
+        {
+          id: 'checks',
+          icon: ListChecks,
+          tint: 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300',
+          sub: 'Logs that look like a slip, each with its fix',
         },
       ],
     },
@@ -762,6 +771,8 @@ export const SettingsAndProfilesView: React.FC<SettingsAndProfilesViewProps> = (
         {subTab === 'alarms' && <AlarmsSettingsTab />}
 
         {/* ============================ PRIVACY & LOCK ============================ */}
+        {subTab === 'checks' && <SettingsChecksPage onNavigateTab={onNavigateTab} />}
+
         <SettingsPrivacyPage
           darkBtn={darkBtn}
           isEditUnlocked={isEditUnlocked}

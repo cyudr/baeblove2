@@ -530,6 +530,9 @@ and compares the calendar with your own fussy logs when there are enough. It sen
   one by one) and Site diagnostics.
 - **Reports & backup:** growth standard and chart settings, reports, full backup and restore,
   automatic backups.
+- **Check records:** logs that look like a slip, found by fixed rules: a weigh-in whose remark gives other weights, two
+  pumps at the same minute, sleeps that overlap, breastfeeds not marked as one. Each shows the old and the new value;
+  nothing changes until you save, **Undo** takes it back, and **This is right** stops it from being asked again.
 - **Reminders:** feed, pump and medicine reminders with sounds, repeat, quiet hours and push.
 - **Lullabies:** up to 30 songs (YouTube, Spotify, SoundCloud, audio links), each with up to 5
   labels such as Bedtime or Piano. Loop one song, all songs, or only the songs that have all (or
