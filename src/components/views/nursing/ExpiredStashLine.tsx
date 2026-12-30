@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { MilkStashItem } from '../../../types';
+import { roundMl } from '../../../utils/mlAmount';
 import { deleteWithUndo, useIsPendingDelete } from '../../../lib/undoStore';
 import {
   getLocalNowTimeStr as getCurrentTimeStr,
@@ -22,6 +23,7 @@ export const ExpiredStashLine: React.FC<{
   if (expired.length === 0 || isPending(CLEAR_KEY)) return null;
 
   const word = expired.length === 1 ? '1 expired batch' : `${expired.length} expired batches`;
+  const ml = roundMl(expired.reduce((sum, item) => sum + Math.max(0, item.remainingVolumeMl), 0));
   const clear = () => {
     setError(null);
     const usedAt = `${getCurrentDateStr()}T${getCurrentTimeStr()}`;
@@ -49,7 +51,7 @@ export const ExpiredStashLine: React.FC<{
   return (
     <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 flex items-center gap-2">
       <div className="flex-1 min-w-0 text-xs text-rose-800 dark:text-rose-300">
-        <strong>{word}</strong>, past the storage limit
+        <strong>{word}</strong>, {ml} mL, not counted
         {error && <div className="font-semibold">{error}</div>}
       </div>
       <button

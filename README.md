@@ -122,9 +122,16 @@ The app has two ways in. You can use either or both.
 Both need the **Email** provider, which is on by default
 (**Authentication → Sign In / Providers → Email**). Leave it on.
 
+**Close new sign-ups. Do not skip this.** Every signed-in account can read and change all records,
+and the public key is inside the website, so strangers must not be able to make an account. In
+**Authentication → Sign In / Providers**, under **User Signups**, turn off **Allow new users to sign
+up** and **Allow anonymous sign-ins**, then save. Accounts that exist, and ones you add yourself, keep
+working. **History tools → Site diagnostics** shows whether sign-ups are closed, how many accounts
+there are and how old the last backup is.
+
 ### 2.5 Storage (nothing to do)
 
-Journal photos and the weekly automatic backups are kept in two private storage buckets,
+Journal photos and the daily automatic backups are kept in two private storage buckets,
 `photos` and `backups`. The app's server creates them the first time they are needed.
 
 ### 2.6 How the database is managed (reference)
@@ -258,12 +265,12 @@ After adding or changing a variable, redeploy: **Deployments → … on the late
 | **Settings → Functions** | Function region: the one nearest your Supabase region (Singapore: `sin1`) | The `/api` functions talk to Supabase; nearby is faster. |
 | **Settings → Domains** | Add your own domain if you have one | Optional. The free `*.vercel.app` address works fine. If you change the address, update it in `supabase/push-schedule.sql` too (section 4). |
 | **Settings → Deployment Protection** | Vercel Authentication on previews (default) | Preview addresses ask for a Vercel sign-in. Leave it on: previews use the same database as the live app. |
-| **Settings → Cron Jobs** | `/api/backup-run`, weekly | Comes from `vercel.json`; nothing to set. Shows when it last ran. |
+| **Settings → Cron Jobs** | `/api/backup-run`, daily | Comes from `vercel.json`; nothing to set. Shows when it last ran. |
 | **Deployments** | Build logs, Redeploy, Promote, Instant Rollback | If a deploy breaks the app, open an earlier deployment and choose **Instant Rollback**. |
 | **Logs** | Function logs | Errors from `/api/*` (login, Gemini, push, backups) show here. |
 
 The free Hobby plan is enough for one family. It allows one run per day for cron jobs, and the
-weekly backup fits within that. `/api/optimize-history` may run up to 60 seconds (set in
+daily backup fits within that. `/api/optimize-history` may run up to 60 seconds (set in
 `vercel.json`).
 
 From now on every push to the `main` branch deploys automatically, and every other branch gets
@@ -283,12 +290,14 @@ Reminders always ring while the app is open. To also get them when it is closed:
 4. On each phone, open **Settings → Reminders** and switch on reminders when the app is closed.
    On an iPhone this only works after the app is added to the Home Screen (see 7.1).
 
-## 5. Optional: weekly automatic backup
+## 5. Optional: daily automatic backup
 
-`vercel.json` already asks Vercel to call `/api/backup-run` every Saturday at 18:00 UTC
-(Sunday 02:00 in Singapore). With `SUPABASE_SERVICE_ROLE_KEY` set, it saves a compressed copy of
-every table into the private `backups` bucket and keeps the newest 60. See them, download one or
-make one now under **Settings → Reports & backup**.
+`vercel.json` already asks Vercel to call `/api/backup-run` every day at 18:00 UTC
+(02:00 in Singapore). With `SUPABASE_SERVICE_ROLE_KEY` set, it saves a compressed copy of
+every table into the private `backups` bucket and keeps the newest 60, plus the first one of every month.
+Journal photos are copied there too, and stay when a photo is deleted in the app. Download the
+latest or make one now under **Settings → Reports & backup**. The files sit in the same Supabase
+project as the records, so download one now and then and keep it somewhere else.
 
 ## 5b. Optional: ask Claude about your data (connector)
 

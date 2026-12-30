@@ -3,7 +3,8 @@ import { MIN_KEY_LENGTH } from './quick-add.ts';
 import { createECDH } from 'node:crypto';
 import { checkSitePassword, getServerSitePasswords } from './_siteAuth.ts';
 import { createGeminiClient, getConfiguredGeminiKeys, getErrorStatus } from './_geminiKeys.ts';
-import { getFamilySession } from './_familySession.ts';
+import { backupStatus } from './_backup.ts';
+import { FAMILY_EMAIL_PREFIX, getFamilySession } from './_familySession.ts';
 import { mcpSetupProblem } from './_mcpAuth.ts';
 import { getPushConfig, sendJson, type ApiRequest } from './_push.ts';
 
@@ -29,6 +30,7 @@ interface Item {
   label: string;
   state: State;
   note: string;
+  link?: { href: string; label: string };
 }
 
 const has = (name: string) => (process.env[name] || '').trim().length > 0;
@@ -70,9 +72,9 @@ function checkEnv(): Item[] {
   items.push(
     keyItem(
       'SUPABASE_SERVICE_ROLE_KEY',
-      'Server key for photos, push reminders and the weekly backup.',
+      'Server key for photos, push reminders and the daily backup.',
       false,
-      'Not set. Photos, push reminders and the weekly backup stay switched off.'
+      'Not set. Photos, push reminders and the daily backup stay switched off.'
     )
   );
 
@@ -193,6 +195,73 @@ async function probe(url: string, key: string, timeoutMs = 8000): Promise<{ stat
 
 const withMs = (note: string, ms: number) => `${note} (${ms} ms)`;
 
+async function getJson(url: string, key: string): Promise<{ status: number; body: Record<string, unknown> | null }> {
+  try {
+    const res = await fetch(url, { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8000) });
+    return { status: res.status, body: res.ok ? ((await res.json()) as Record<string, unknown>) : null };
+  } catch {
+    return { status: 0, body: null };
+  }
+}
+
+const SIGN_IN_SETTINGS = 'https://supabase.com/dashboard/project/_/auth/providers';
+const USERS_PAGE = 'https://supabase.com/dashboard/project/_/auth/users';
+
+/** Reads Supabase's public sign-in settings: may strangers make an account or enter without one? */
+export function signUpItem(settings: Record<string, unknown> | null): Item {
+  const base = { id: 'sign-ups', label: 'New sign-ups' };
+  if (typeof settings?.disable_signup !== 'boolean') {
+    return { ...base, state: 'problem', note: 'Could not be checked: the sign-in service did not say.', link: { href: SIGN_IN_SETTINGS, label: 'Open' } };
+  }
+  if (settings.disable_signup) return { ...base, state: 'ok', note: 'Closed. Only accounts that already exist can sign in.' };
+  const anonymous = (settings.external as { anonymous_users?: unknown } | undefined)?.anonymous_users === true;
+  return {
+    ...base,
+    state: 'problem',
+    note: anonymous
+      ? 'Open: anyone could enter without an account. In Supabase, turn off "Allow new users to sign up" and "Allow anonymous sign-ins", then save.'
+      : 'Open: anyone could make an account and reach the records. In Supabase, turn off "Allow new users to sign up", then save.',
+    link: { href: SIGN_IN_SETTINGS, label: 'Close it' },
+  };
+}
+
+async function checkSignUps(url: string, publicKey: string): Promise<Item> {
+  return signUpItem((await getJson(`${url}/auth/v1/settings`, publicKey)).body);
+}
+
+/** How many accounts exist. Counts only: no address leaves the server. */
+async function checkAccounts(url: string, serviceKey: string): Promise<Item> {
+  const base = { id: 'accounts', label: 'Accounts', link: { href: USERS_PAGE, label: 'See list' } };
+  const { body } = await getJson(`${url}/auth/v1/admin/users?page=1&per_page=200`, serviceKey);
+  const users = Array.isArray(body?.users) ? (body.users as Array<{ email?: string }>) : null;
+  if (!users) return { ...base, state: 'problem', note: 'The accounts could not be counted.' };
+  const others = users.filter((u) => !(u.email || '').toLowerCase().startsWith(FAMILY_EMAIL_PREFIX)).length;
+  return {
+    ...base,
+    state: 'ok',
+    note:
+      others === 0
+        ? 'Only the shared family account exists.'
+        : `${others}${users.length >= 200 ? ' or more' : ''} besides the shared family account. Check that you know ${others === 1 ? 'it' : 'each one'}.`,
+  };
+}
+
+async function checkLastBackup(): Promise<Item> {
+  const base = { id: 'last-backup', label: 'Last backup' };
+  const status = await backupStatus().catch(() => null);
+  if (!status || status.error) return { ...base, state: 'problem', note: 'The backups could not be listed.' };
+  if (!status.latest) return { ...base, state: 'problem', note: 'None yet. Make one in Settings, Reports & backup.' };
+  const hours = (Date.now() - Date.parse(status.latest.savedAt || `${status.latest.date}T00:00:00Z`)) / 3600000;
+  const age = hours < 1 ? 'Less than an hour ago' : hours < 48 ? `${Math.floor(hours)} h ago` : `${Math.floor(hours / 24)} days ago`;
+  return {
+    ...base,
+    // One run a day, which Vercel may start up to an hour late.
+    state: hours > 50 ? 'problem' : 'ok',
+    note: `${age}. ${status.count} kept, one more each day.`,
+    ...(status.latest.url ? { link: { href: status.latest.url, label: 'Download' } } : {}),
+  };
+}
+
 async function checkServices(): Promise<Item[]> {
   const items: Item[] = [];
   const cfg = getPushConfig();
@@ -220,6 +289,11 @@ async function checkServices(): Promise<Item[]> {
     const out = httpNote(r.status, 'The sign-in service');
     items.push({ id: 'auth', label: 'Sign-in service', state: out.state, note: withMs(out.note, r.ms) });
   }
+
+  // Who can get in: new accounts must be closed, because every signed-in account reaches all records.
+  if (cfg.supabaseUrl && publicKey) items.push(await checkSignUps(cfg.supabaseUrl, publicKey));
+  if (cfg.supabaseUrl && cfg.serviceKey) items.push(await checkAccounts(cfg.supabaseUrl, cfg.serviceKey));
+  if (cfg.supabaseUrl && cfg.serviceKey) items.push(await checkLastBackup());
 
   // Family database sign-in (devices that came in with the site password).
   {

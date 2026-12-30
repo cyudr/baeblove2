@@ -1,6 +1,7 @@
 import { careDayOf, careDayOfDateTime, careDayStartMs } from '../lib/dayTimes';
 import { APP_CONFIG } from '../appConfig';
 import type { BreastfeedingSession, RoutineRecord } from '../types';
+import { roundMl } from './mlAmount';
 
 /** Pure calculations behind the Nursing tab insights and the stash planner. */
 
@@ -46,11 +47,11 @@ export function compareWeeks(sessions: BreastfeedingSession[], now: Date = new D
   const thisTotal = sum(dayWindow(7, 1, now));
   const prevTotal = sum(dayWindow(7, 8, now));
   if (thisTotal <= 0) return null;
-  const thisAvgMl = Math.round(thisTotal / 7);
+  const thisAvgMl = roundMl(thisTotal / 7);
   if (prevTotal <= 0) return { thisAvgMl, prevAvgMl: null, changePct: null };
   return {
     thisAvgMl,
-    prevAvgMl: Math.round(prevTotal / 7),
+    prevAvgMl: roundMl(prevTotal / 7),
     changePct: Math.round(((thisTotal - prevTotal) / prevTotal) * 100),
   };
 }
@@ -71,7 +72,7 @@ export function averageDailyEbmIntake(routine: RoutineRecord[], now: Date = new 
   byDay.forEach((v) => {
     total += v;
   });
-  return Math.round(total / byDay.size);
+  return roundMl(total / byDay.size);
 }
 
 export interface SupplyVsIntake {
@@ -93,7 +94,7 @@ export function supplyVsIntakeToday(
     if (r.date && careDayOfDateTime(r.date, r.time) === today) drunkMl += Number(r.emb_mL) || 0;
   }
   if (expressedMl <= 0 && drunkMl <= 0) return null;
-  return { expressedMl, drunkMl, netMl: expressedMl - drunkMl };
+  return { expressedMl: roundMl(expressedMl), drunkMl: roundMl(drunkMl), netMl: roundMl(expressedMl - drunkMl) };
 }
 
 export interface SideSplit {
@@ -120,7 +121,7 @@ export function sideOutputSplit(sessions: BreastfeedingSession[], now: Date = ne
   }
   const total = leftMl + rightMl;
   if (count === 0 || total <= 0) return null;
-  return { leftMl, rightMl, leftPct: Math.round((leftMl / total) * 100), sessions: count, days: lookback };
+  return { leftMl: roundMl(leftMl), rightMl: roundMl(rightMl), leftPct: Math.round((leftMl / total) * 100), sessions: count, days: lookback };
 }
 
 export interface HourBlock {
@@ -152,7 +153,7 @@ export function outputByTimeOfDay(sessions: BreastfeedingSession[], now: Date = 
   const out: HourBlock[] = totals.map((t, i) => ({
     startHour: i * hourBlockHours,
     endHour: Math.min(24, (i + 1) * hourBlockHours),
-    avgMl: t.n > 0 ? Math.round(t.ml / t.n) : 0,
+    avgMl: t.n > 0 ? roundMl(t.ml / t.n) : 0,
     sessions: t.n,
     isBest: false,
   }));
@@ -247,8 +248,8 @@ export function powerCourseResult(
     afterDays += 1;
   }
   if (afterDays === 0 || before <= 0) return null;
-  const beforeAvgMl = Math.round(before / span);
-  const afterAvgMl = Math.round(after / afterDays);
+  const beforeAvgMl = roundMl(before / span);
+  const afterAvgMl = roundMl(after / afterDays);
   return {
     beforeAvgMl,
     afterAvgMl,

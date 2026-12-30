@@ -109,6 +109,16 @@ const DiagnosticPart: React.FC<{
                     <div className="text-xs font-bold font-mono text-stone-900 dark:text-white break-all">{i.label}</div>
                     <div className="text-xs text-stone-600 dark:text-stone-300 break-words">{i.note}</div>
                   </div>
+                  {i.link && (
+                    <a
+                      href={i.link.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="shrink-0 min-h-10 px-3 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center"
+                    >
+                      {i.link.label}
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>
