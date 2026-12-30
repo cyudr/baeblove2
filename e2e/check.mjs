@@ -68,6 +68,14 @@ await Promise.all([
       await looksRight(label);
     }
   }),
+  check('24-hour milk in Rhythms, Feed', async ({ page, tab, looksRight }) => {
+    await tab('Routine');
+    await page.getByRole('tablist', { name: 'Trend metric' }).getByRole('tab', { name: 'Feed', exact: true }).click();
+    const title = page.getByText('Moving 24-hour milk', { exact: true });
+    await title.waitFor();
+    await looksRight('Rhythms, Feed');
+    if (process.env.SHOT) { await title.scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.SHOT }); }
+  }),
   check('settings', async ({ page, looksRight }) => {
     const pages = ['Family', 'Data and History', 'Reports & backup', 'Check records', 'Reminders', 'Lullabies', 'Day, units & display', 'Privacy & lock'];
     for (const label of pages) {
