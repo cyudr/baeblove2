@@ -437,8 +437,8 @@ Daily care.
   **EBM / Formula / Both** tabs in the milk part show one amount or both; a new feed opens on what
   the last milk feed had, and a hidden amount is not saved. Within 40 minutes of a small first bottle,
   the suggested button is the **rest of this feed**. Repeat last and Edit last sit
-  under the tiles. On Routine, every Sleep button (the tile, the Sleep chip in a log form and
-  Sleep in the + menu) starts a sleep, or opens Woke up while one runs; log a past sleep with
+  under the tiles. Every Sleep button (the tile here and on Overview, the Sleep chip in a log form
+  and Sleep in the + menu) starts a sleep, or opens Woke up while one runs; log a past sleep with
   **Log an activity**, whose form switches between Sleep, Bath and Activity at the top.
   A diaper with stool can also say how it was: **watery, loose, soft, firm or hard**. EBM comes out of
   the stash by itself, oldest bottle first, unless you pick a bottle or **Not from stash**. The forms point out

@@ -99,9 +99,22 @@ await Promise.all([
     await save(page);
     await saved('routine', before, (r) => /wet/i.test(r.diaper) && !r.formula_mL);
   }),
-  check('log a sleep', async ({ page, db, saved }) => {
+  check('start a sleep from Overview', async ({ page, db, saved }) => {
     const before = db.sleep.length;
     await quick(page, 'Sleep');
+    const awake = page.getByRole('button', { name: /^Asleep for/ });
+    await awake.waitFor();
+    if (process.env.SHOT_SLEEP) { await page.waitForTimeout(1200); await page.screenshot({ path: process.env.SHOT_SLEEP }); }
+    if (db.sleep.length !== before) problems.push('start a sleep from Overview: a sleep was saved before baby woke up');
+    await page.clock.fastForward('45:00');
+    await awake.click();
+    await save(page);
+    await saved('sleep', before, (r) => r.duration_min === 45 && r.time.startsWith('11:25') && r.end_time.startsWith('12:10'));
+  }),
+  check('log a past sleep', async ({ page, db, tab, saved }) => {
+    const before = db.sleep.length;
+    await tab('Routine');
+    await page.getByRole('button', { name: 'Log an activity' }).click();
     await save(page);
     await saved('sleep', before, (r) => r.duration_min === 60 && r.time.startsWith('10:25') && r.end_time.startsWith('11:25'));
   }),

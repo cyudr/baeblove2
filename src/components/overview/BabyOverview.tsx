@@ -515,7 +515,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
       </section>
 
       {/* QUICK LOG: the same forms as the + button */}
-      <QuickLogRow kinds={['feed', 'diaper', 'sleep-past', 'latch']} onNavigate={p.onNavigateTab} />
+      <QuickLogRow kinds={['feed', 'diaper', 'sleep', 'latch']} onNavigate={p.onNavigateTab} />
       <WorthCheckingCard ageDays={p.ageDays} />
       {/* Coming up: next dose allowed (round 3 review, P6). Next vaccines stays on the Growth tab only (owner, Dec 18 2026). */}
       <GrowthNowStrip kinds={['medicine']} onNavigate={p.onNavigateTab} />
