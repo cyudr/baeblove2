@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Camera, X } from 'lucide-react';
 import { photoKey, removePhoto, savePhoto, useProfilePhotos } from '../../lib/photoClient';
+import { backdropClose } from '../../utils/backdropClose';
 
 interface EntryPhotoProps {
   profileId: string;
@@ -43,6 +44,11 @@ export const EntryPhoto: React.FC<EntryPhotoProps> = ({ profileId, entryKey, lab
     if (!err) setOpen(false);
   };
 
+  const closePhoto = () => {
+    setOpen(false);
+    setConfirmRemove(false);
+  };
+
   return (
     <div className="space-y-1">
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => void pick(e)} />
@@ -69,7 +75,7 @@ export const EntryPhoto: React.FC<EntryPhotoProps> = ({ profileId, entryKey, lab
       {error && <p className="text-xs text-rose-700 dark:text-rose-300">{error}</p>}
 
       {open && url && (
-        <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/70 dark:bg-black/80">
+        <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/70 dark:bg-black/80" {...backdropClose(closePhoto)}>
           <div
             role="dialog"
             aria-label="Photo"
@@ -79,10 +85,7 @@ export const EntryPhoto: React.FC<EntryPhotoProps> = ({ profileId, entryKey, lab
               <h3 className="min-w-0 truncate text-sm font-bold text-stone-900 dark:text-white">{label}</h3>
               <button
                 type="button"
-                onClick={() => {
-                  setOpen(false);
-                  setConfirmRemove(false);
-                }}
+                onClick={closePhoto}
                 aria-label="Close"
                 className="bae-close text-stone-500 hover:text-stone-900 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800"
               >

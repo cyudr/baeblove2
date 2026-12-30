@@ -10,6 +10,7 @@ import {
 } from '../../utils/ageCalculator';
 import { X, Printer, Download, Upload, Check, Copy } from 'lucide-react';
 import { BackupImportModal } from './BackupImportModal';
+import { backdropClose } from '../../utils/backdropClose';
 
 interface ExportReportModalProps {
   isOpen: boolean;
@@ -65,7 +66,7 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
 
   return (
     <>
-    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs" {...backdropClose(onClose)}>
       <div className="bae-panel bg-white dark:bg-stone-900 rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-stone-200 dark:border-stone-800 relative transition-colors">
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-stone-100 dark:border-stone-800">

@@ -28,6 +28,7 @@ import { formatDateWords } from '../../utils/formatDate';
 import { FeedingMethodSelect } from '../common/FeedingMethodSelect';
 import type { GrowthRecord, RoutineRecord } from '../../types';
 import { parseMl } from '../../utils/mlAmount';
+import { backdropClose } from '../../utils/backdropClose';
 
 const DIAPER_PRESETS = APP_CONFIG.diaper.presets;
 
@@ -277,7 +278,7 @@ export const EditCareRecordModal: React.FC<EditCareRecordModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs" {...backdropClose(onClose)}>
       <div className="bae-panel bg-white dark:bg-stone-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-stone-200 dark:border-stone-800 relative">
         <div className="flex items-center justify-between pb-3.5 border-b border-stone-100 dark:border-stone-800">
           <div className="flex items-center gap-2.5">

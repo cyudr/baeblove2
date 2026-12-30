@@ -47,6 +47,7 @@ import type {
   FetalMeasurement,
   GrowthRecord,
 } from '../../types';
+import { backdropClose } from '../../utils/backdropClose';
 
 interface LogMeasurementModalProps {
   isOpen: boolean;
@@ -520,7 +521,7 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
   const isUpcomingVisitMode = !isEditing && activeProfile.type === 'baby' && visitMode === 'upcoming';
 
   return (
-    <div className="fixed inset-0 z-50 bae-overlay flex items-end sm:items-center justify-center sm:p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 bae-overlay flex items-end sm:items-center justify-center sm:p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs" {...backdropClose(onClose)}>
       <div className="bae-panel bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl max-w-lg w-full p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6 shadow-2xl border border-stone-200 dark:border-stone-800 relative transition-colors">
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-stone-100 dark:border-stone-800">

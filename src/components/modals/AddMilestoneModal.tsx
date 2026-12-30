@@ -8,6 +8,7 @@ import { X, Sparkles } from 'lucide-react';
 import { celebrate } from '../../utils/celebrate';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
 import { CaregiverChips } from '../common/CaregiverChips';
+import { backdropClose } from '../../utils/backdropClose';
 
 interface AddMilestoneModalProps {
   isOpen: boolean;
@@ -63,7 +64,7 @@ export const AddMilestoneModal: React.FC<AddMilestoneModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs" {...backdropClose(onClose)}>
       <div className="bae-panel bg-white dark:bg-stone-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-stone-200 dark:border-stone-800 relative transition-colors">
         <div className="flex items-center justify-between pb-4 border-b border-stone-100 dark:border-stone-800">
           <div className="flex items-center gap-2">

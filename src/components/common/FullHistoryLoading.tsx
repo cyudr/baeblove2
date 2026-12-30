@@ -1,6 +1,7 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { backdropClose } from '../../utils/backdropClose';
 
 /**
  * Shown in place of a pop-up that works on the whole history (import, backup, clean-up)
@@ -9,7 +10,7 @@ import { useApp } from '../../context/AppContext';
 export const FullHistoryLoading: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { isOlderHistoryLoading, loadOlderHistory } = useApp();
   return (
-    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75">
+    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75" {...backdropClose(onClose)}>
       <div
         role="dialog"
         aria-label="Loading older records"

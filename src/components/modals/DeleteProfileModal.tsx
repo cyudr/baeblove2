@@ -4,6 +4,7 @@ import { ChildProfile } from '../../types';
 import { X, AlertTriangle, Lock, Archive } from 'lucide-react';
 import { formatDateWords } from '../../utils/formatDate';
 import { verifyDeletionPassword, hasSitePassword } from '../../utils/authConfig';
+import { backdropClose } from '../../utils/backdropClose';
 
 interface DeleteProfileModalProps {
   isOpen: boolean;
@@ -57,7 +58,7 @@ export const DeleteProfileModal: React.FC<DeleteProfileModalProps> = ({
   const isFormReady = password.trim().length > 0 && !isOnlyProfile;
 
   return (
-    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs animate-in fade-in duration-150" {...backdropClose(onClose)}>
       <div className="bae-panel bg-white dark:bg-stone-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-stone-200 dark:border-stone-700 relative transition-all">
         <div className="flex items-center justify-between pb-3.5 border-b border-stone-100 dark:border-stone-800">
           <div className="flex items-center gap-2.5">
