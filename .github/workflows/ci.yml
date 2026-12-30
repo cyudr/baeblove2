@@ -35,3 +35,21 @@ jobs:
             echo "A secret value reached the browser files listed above."
             exit 1
           fi
+      - name: Size of the files the app starts with
+        run: node e2e/startSize.mjs dist
+
+  # Opens every tab and Settings page and saves one record in each main form, with invented records.
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Build against a database that does not exist
+        run: npx vite build --outDir e2e-dist
+        env:
+          VITE_SUPABASE_URL: http://fake.supabase.test
+          VITE_SUPABASE_PUB_KEY: fake
+      - name: Open every screen and save in every form
+        run: node e2e/check.mjs

@@ -1,0 +1,126 @@
+/**
+ * Opens the built app in a real browser with invented records: every tab, every Settings page and the
+ * main log forms, saving one record in each. Fails on a page error, the app's own error screen, a
+ * page wider than the phone, or a record that was not saved. No real database is reached.
+ *
+ *   VITE_SUPABASE_URL=http://fake.supabase.test VITE_SUPABASE_PUB_KEY=fake npx vite build --outDir e2e-dist
+ *   node e2e/check.mjs
+ */
+import { chromium } from 'playwright-core';
+import { preview } from 'vite';
+import { useFakeDatabase } from './fakeDatabase.mjs';
+import { NOW, testData } from './testData.mjs';
+
+const problems = [];
+const server = await preview({ build: { outDir: process.env.E2E_DIST || 'e2e-dist' }, preview: { host: '127.0.0.1', port: 4180 } });
+const url = server.resolvedUrls.local[0];
+// GitHub's machines have Chrome; elsewhere set BROWSER_PATH.
+const browser = await chromium.launch(process.env.BROWSER_PATH ? { executablePath: process.env.BROWSER_PATH } : { channel: 'chrome' });
+
+/** One fresh page per check, so one failure does not stop the others. */
+async function check(name, steps) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    timezoneId: 'Asia/Singapore',
+    locale: 'en-GB',
+    serviceWorkers: 'block',
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
+  page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`));
+  try {
+    await page.clock.install({ time: new Date(NOW) });
+    const db = await useFakeDatabase(page, testData());
+    await page.goto(url);
+    await page.getByText('Robin').first().waitFor();
+    const tab = (label) => page.locator('nav').last().getByRole('button', { name: label, exact: true }).click();
+    const looksRight = async (where) => {
+      await page.waitForTimeout(700);
+      if (await page.getByText(/hit a problem/).count()) problems.push(`${name}: ${where} shows the error screen`);
+      const wide = await page.evaluate(() => {
+        const box = document.querySelector('#bae-scroll');
+        return box ? box.scrollWidth - box.clientWidth : 0;
+      });
+      if (wide > 1) problems.push(`${name}: ${where} is ${wide} px wider than the screen`);
+    };
+    const saved = async (table, before, right) => {
+      for (let i = 0; i < 40 && db[table].length <= before; i += 1) await page.waitForTimeout(100);
+      const row = db[table].at(-1);
+      if (db[table].length !== before + 1) problems.push(`${name}: ${db[table].length - before} rows saved in ${table}, expected 1`);
+      else if (!right(row)) problems.push(`${name}: saved the wrong values: ${JSON.stringify(row)}`);
+    };
+    await steps({ page, db, tab, looksRight, saved });
+    console.log(`checked ${name}`);
+  } catch (e) {
+    problems.push(`${name}: ${e.message.split('\n').slice(0, 4).join(' ')}`);
+  } finally {
+    await context.close();
+  }
+}
+
+const save = (page) => page.getByRole('button', { name: 'Save', exact: true }).last().click();
+const quick = (page, name) => page.locator('#bae-scroll').getByRole('button', { name, exact: true }).first().click();
+
+await Promise.all([
+  check('tabs', async ({ tab, looksRight }) => {
+    for (const label of ['Overview', 'Growth', 'Routine', 'Nursing', 'Stages']) {
+      await tab(label);
+      await looksRight(label);
+    }
+  }),
+  check('settings', async ({ page, looksRight }) => {
+    const pages = ['Family', 'Data and History', 'Reports & backup', 'Check records', 'Reminders', 'Lullabies', 'Day, units & display', 'Privacy & lock'];
+    for (const label of pages) {
+      await page.getByRole('button', { name: 'Settings & Profiles' }).click();
+      await page.getByRole('menuitem', { name: new RegExp(`^${label}`) }).click();
+      await page.getByRole('heading', { level: 1, name: label }).waitFor();
+      await looksRight(label);
+    }
+  }),
+  check('log a feed', async ({ page, db, saved }) => {
+    const before = db.routine.length;
+    await quick(page, 'Feed');
+    await page.getByRole('button', { name: '120.0', exact: true }).click();
+    await save(page);
+    await saved('routine', before, (r) => r.formula_mL === 120 && r.date === '2026-03-01' && r.time.startsWith('11:25'));
+  }),
+  check('log a diaper', async ({ page, db, saved }) => {
+    const before = db.routine.length;
+    await quick(page, 'Diaper');
+    await page.getByRole('button', { name: 'Wet', exact: true }).click();
+    await save(page);
+    await saved('routine', before, (r) => /wet/i.test(r.diaper) && !r.formula_mL);
+  }),
+  check('log a sleep', async ({ page, db, saved }) => {
+    const before = db.sleep.length;
+    await quick(page, 'Sleep');
+    await save(page);
+    await saved('sleep', before, (r) => r.duration_min === 60 && r.time.startsWith('10:25') && r.end_time.startsWith('11:25'));
+  }),
+  check('log a weight', async ({ page, db, tab, saved }) => {
+    const before = db.growth.length;
+    await tab('Growth');
+    await page.getByRole('button', { name: 'Measure', exact: true }).first().click();
+    await page.getByLabel('Raw weight', { exact: true }).fill('5.5');
+    await save(page);
+    await saved('growth', before, (r) => r.raw_weight === 5.5 && r.daily_weight === 5.5 - (r.clothes_weight ?? 0));
+  }),
+  check('log a pump', async ({ page, db, tab, saved }) => {
+    const before = db.nursing.length;
+    await tab('Nursing');
+    await quick(page, 'Pump');
+    await page.getByLabel('Left mL').fill('4');
+    await page.getByLabel('Right mL').fill('3');
+    await save(page);
+    await saved('nursing', before, (r) => r.volumeMl === 7 && r.sessionType === 'expression');
+  }),
+]);
+
+await browser.close();
+await server.close();
+if (problems.length > 0) {
+  console.error(`\n${problems.length} problem(s):\n- ${problems.join('\n- ')}`);
+  process.exit(1);
+}
+console.log('\nAll screens open and every form saves.');
+process.exit(0);
