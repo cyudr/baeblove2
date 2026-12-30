@@ -25,7 +25,6 @@ export interface NursingStatusCardsProps {
         nextSide: string;
         elapsedLabel: string | null;
     } | null;
-  latchLedHero: boolean;
   latestExpression: BreastfeedingSession | null;
   nextExpressionStatus: {
         hasLast: boolean;
@@ -61,7 +60,6 @@ export const NursingStatusCards: React.FC<NursingStatusCardsProps> = ({
   effectiveSessionsTarget,
   handleAddNextExpressionAlarm,
   lastLatchInfo,
-  latchLedHero,
   latestExpression,
   nextExpressionStatus,
   nowMs,
@@ -72,25 +70,6 @@ export const NursingStatusCards: React.FC<NursingStatusCardsProps> = ({
   return (
     <>
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-4 shadow-xs space-y-3 transition-colors">
-        {latchLedHero && lastLatchInfo ? (
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
-              <Clock className="w-3.5 h-3.5 shrink-0" />
-              Since last latch
-            </div>
-            <div className="flex flex-wrap items-baseline gap-x-2">
-              <span className="text-[1.625rem] leading-tight font-black font-mono tabular-nums text-amber-800 dark:text-amber-200">
-                {(lastLatchInfo.elapsedLabel ?? '—').replace(/ ago$/, '')}
-              </span>
-              <span className="text-xs font-mono text-stone-500 dark:text-stone-400">at {lastLatchInfo.timeLabel}</span>
-            </div>
-            <div className="text-xs text-stone-600 dark:text-stone-300 tabular-nums">
-              {lastLatchInfo.durationLabel} {lastLatchInfo.sideLabel.toLowerCase()} · start next on{' '}
-              <strong className="text-stone-900 dark:text-white">{lastLatchInfo.nextSide}</strong> ·{' '}
-              {todayStats.latchCount} latch{todayStats.latchCount === 1 ? '' : 'es'} today
-            </div>
-          </div>
-        ) : (
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <div
@@ -150,7 +129,6 @@ export const NursingStatusCards: React.FC<NursingStatusCardsProps> = ({
             </button>
           )}
         </div>
-        )}
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700/70 px-3 py-2.5 min-w-0">
             <div className="text-[0.625rem] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
@@ -173,25 +151,6 @@ export const NursingStatusCards: React.FC<NursingStatusCardsProps> = ({
               <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">None yet</div>
             )}
           </div>
-          {latchLedHero && lastLatchInfo ? (
-            <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700/70 px-3 py-2.5 min-w-0">
-              <div className="text-[0.625rem] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                Next {breastfeedingSchedule.preferredMethod === 'hand' ? 'expression' : 'pump'}
-              </div>
-              <div
-                className={`text-lg font-bold font-mono tabular-nums ${
-                  nextExpressionStatus.isDue ? 'text-amber-700 dark:text-amber-400' : 'text-sky-800 dark:text-sky-300'
-                }`}
-              >
-                {nextExpressionStatus.nextTimeLabel}
-              </div>
-              <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums">
-                {nextExpressionStatus.staleLabel ?? nextExpressionStatus.countdownLabel}
-                {!nextExpressionStatus.staleLabel && nextExpressionStatus.afterLatchTime &&
-                  ` · from the ${nextExpressionStatus.afterLatchTime} latch`}
-              </div>
-            </div>
-          ) : (
           <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700/70 px-3 py-2.5 min-w-0">
             <div className="text-[0.625rem] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
               Last latch
@@ -201,16 +160,18 @@ export const NursingStatusCards: React.FC<NursingStatusCardsProps> = ({
                 <div className="text-lg font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
                   {lastLatchInfo.timeLabel}
                 </div>
-                <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums truncate">
-                  {lastLatchInfo.durationLabel} {lastLatchInfo.sideLabel.toLowerCase()} · next{' '}
-                  <strong className="text-stone-900 dark:text-white">{lastLatchInfo.nextSide}</strong>
+                <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums">
+                  {lastLatchInfo.durationLabel} {lastLatchInfo.sideLabel.toLowerCase()}
+                  {lastLatchInfo.elapsedLabel && ` · ${lastLatchInfo.elapsedLabel}`}
+                </div>
+                <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+                  Next side: <strong className="text-stone-900 dark:text-white">{lastLatchInfo.nextSide}</strong>
                 </div>
               </>
             ) : (
               <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">None yet</div>
             )}
           </div>
-          )}
         </div>
       </div>
 
