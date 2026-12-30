@@ -19,14 +19,14 @@ const tone = (kind: DataKind) => DATA_KINDS[kind].solid;
 
 /**
  * Everything the quick log can open, in menu order (Routine kinds first, in the Routine form's order).
- * Sleep logs a past sleep (owner, Dec 18 2026); the sleep timer stays on the Routine Sleep card.
+ * Sleep starts the sleep timer, or opens "Woke up" while one runs, on every tab (owner, Dec 30 2026).
  */
 export function getQuickLogItems(): QuickLogItem[] {
   return [
     // Feed = milk and meals; the Routine form's Milk / Meal / Both switch picks the part.
     { kind: 'feed', label: 'Feed', icon: DATA_KINDS.feed.icon, tone: tone('feed') },
     { kind: 'diaper', label: 'Diaper', icon: DATA_KINDS.diaper.icon, tone: tone('diaper') },
-    { kind: 'sleep-past', label: 'Sleep', icon: DATA_KINDS.sleep.icon, tone: tone('sleep') },
+    { kind: 'sleep', label: 'Sleep', icon: DATA_KINDS.sleep.icon, tone: tone('sleep') },
     { kind: 'bath', label: 'Bath', icon: DATA_KINDS.bath.icon, tone: tone('bath') },
     { kind: 'activity', label: 'Activity', icon: DATA_KINDS.activity.icon, tone: tone('activity') },
     { kind: 'fussy', label: 'Fussy', icon: DATA_KINDS.fussy.icon, tone: tone('fussy') },
@@ -47,8 +47,6 @@ export function startQuickLog(kind: QuickLogKind, navigate: (tab: string) => voi
 
 interface QuickLogButtonProps {
   onNavigate: (tab: string) => void;
-  /** Tab on screen. On Routine, Sleep starts the sleep timer instead of logging a past sleep. */
-  activeTab?: string;
   /** Opens Ask Gemini for the tab on screen; the row is hidden when not given. */
   onAskGemini?: () => void;
 }
@@ -95,7 +93,7 @@ function useLogTilesOnScreen(): boolean {
 }
 
 /** The + button in the same place on every tab (above the tab bar on phones). */
-export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate, activeTab, onAskGemini }) => {
+export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate, onAskGemini }) => {
   const { activeProfile } = useApp();
   const [isOpen, setIsOpen] = useState(false);
   const tilesOnScreen = useLogTilesOnScreen();
@@ -106,8 +104,7 @@ export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate, acti
 
   const choose = (kind: QuickLogKind) => {
     setIsOpen(false);
-    // On the Routine tab, Sleep starts a sleep (or opens "Woke up" while one runs), like its Sleep tile (owner, Dec 20 2026).
-    startQuickLog(kind === 'sleep-past' && activeTab === 'routine' ? 'sleep' : kind, onNavigate);
+    startQuickLog(kind, onNavigate);
   };
 
   return (
@@ -196,7 +193,6 @@ const ROW_KIND: Partial<Record<QuickLogKind, DataKind>> = {
   meal: 'meal',
   diaper: 'diaper',
   sleep: 'sleep',
-  'sleep-past': 'sleep',
   bath: 'bath',
   activity: 'activity',
   fussy: 'fussy',
