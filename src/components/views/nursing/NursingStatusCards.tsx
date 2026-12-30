@@ -4,6 +4,7 @@ import {
   Check,
   Clock,
 } from 'lucide-react';
+import { NursingDayLine } from './NursingDayLine';
 import { NursingNotes } from './NursingNotes';
 import type {
   BreastfeedingSession,
@@ -51,6 +52,26 @@ export interface NursingStatusCardsProps {
   updateBreastfeedingSchedule: (updates: Partial<import("../../../types").BreastfeedingScheduleSettings>) => void;
 }
 
+const LastRow: React.FC<{
+  dot: string;
+  label: string;
+  time: string | null;
+  details: Array<string | null> | null;
+  end?: string | null;
+}> = ({ dot, label, time, details, end }) => (
+  <div className="flex items-center gap-2 py-2">
+    <span className={`w-2 h-2 rounded-full shrink-0 ${dot}`} />
+    <span className="text-xs font-bold text-stone-700 dark:text-stone-300 shrink-0 min-w-[4.25rem]">{label}</span>
+    <div className="min-w-0 flex flex-wrap items-baseline gap-x-2">
+      {time && <span className="text-sm font-bold font-mono tabular-nums text-stone-900 dark:text-white">{time}</span>}
+      <span className="text-[0.6875rem] tabular-nums text-stone-500 dark:text-stone-400">
+        {details ? details.filter(Boolean).join(' · ') : 'None yet'}
+      </span>
+    </div>
+    {end && <span className="ml-auto shrink-0 text-[0.6875rem] font-bold text-violet-700 dark:text-violet-300">{end}</span>}
+  </div>
+);
+
 /** Part of the Nursing screen, moved out of BreastfeedingView.tsx with its code unchanged. */
 export const NursingStatusCards: React.FC<NursingStatusCardsProps> = ({
   activeBreastfeedingSessions,
@@ -87,7 +108,7 @@ export const NursingStatusCards: React.FC<NursingStatusCardsProps> = ({
             ) : (
             <div className="flex flex-wrap items-baseline gap-x-2">
               <span
-                className={`text-[1.625rem] leading-tight font-black font-mono tabular-nums ${
+                className={`text-[2rem] leading-tight font-black font-mono tabular-nums ${
                   nextExpressionStatus.isDue ? 'text-amber-700 dark:text-amber-300' : 'text-sky-900 dark:text-sky-200'
                 }`}
               >
@@ -96,7 +117,11 @@ export const NursingStatusCards: React.FC<NursingStatusCardsProps> = ({
                 )}
                 {nextExpressionStatus.nextTimeLabel}
               </span>
-              <span className="text-xs font-mono text-stone-500 dark:text-stone-400">
+              <span
+                className={`text-sm font-bold ${
+                  nextExpressionStatus.isDue ? 'text-amber-700 dark:text-amber-300' : 'text-sky-900 dark:text-sky-200'
+                }`}
+              >
                 {nextExpressionStatus.countdownLabel}
               </span>
             </div>
@@ -104,9 +129,7 @@ export const NursingStatusCards: React.FC<NursingStatusCardsProps> = ({
             <div className="text-xs text-stone-600 dark:text-stone-300 tabular-nums">
               every {effectiveIntervalHours}h
               {effectiveIntervalHours !== breastfeedingSchedule.intervalHours ? ' (night)' : ''}
-              {nextExpressionStatus.afterLatchTime && ` · from the ${nextExpressionStatus.afterLatchTime} latch`} ·{' '}
-              {todayStats.exprCount}
-              {effectiveSessionsTarget !== null ? ` of ${effectiveSessionsTarget}` : ''} today
+              {nextExpressionStatus.afterLatchTime && `, from the ${nextExpressionStatus.afterLatchTime} latch`}
             </div>
           </div>
           {nextExpressionStatus.nextDate && (
@@ -129,49 +152,39 @@ export const NursingStatusCards: React.FC<NursingStatusCardsProps> = ({
             </button>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700/70 px-3 py-2.5 min-w-0">
-            <div className="text-[0.625rem] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-              Last pump
-            </div>
-            {latestExpression ? (
-              <>
-                <div className="text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                  {latestExpression.date === todayStr
-                    ? latestExpression.time
-                    : `${formatRecentDate(latestExpression.date)} ${latestExpression.time}`}
-                </div>
-                <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums truncate">
-                  {latestExpression.volumeMl ? `${latestExpression.volumeMl} mL` : `${latestExpression.durationMin}m`}{' '}
-                  {latestExpression.method === 'hand' ? 'hand' : 'pump'}
-                  {nextExpressionStatus.lastElapsedLabel && ` · ${nextExpressionStatus.lastElapsedLabel}`}
-                </div>
-              </>
-            ) : (
-              <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">None yet</div>
-            )}
-          </div>
-          <div className="rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700/70 px-3 py-2.5 min-w-0">
-            <div className="text-[0.625rem] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-              Last latch
-            </div>
-            {lastLatchInfo ? (
-              <>
-                <div className="text-lg font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
-                  {lastLatchInfo.timeLabel}
-                </div>
-                <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400 tabular-nums">
-                  {lastLatchInfo.durationLabel} {lastLatchInfo.sideLabel.toLowerCase()}
-                  {lastLatchInfo.elapsedLabel && ` · ${lastLatchInfo.elapsedLabel}`}
-                </div>
-                <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                  Next side: <strong className="text-stone-900 dark:text-white">{lastLatchInfo.nextSide}</strong>
-                </div>
-              </>
-            ) : (
-              <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">None yet</div>
-            )}
-          </div>
+        <NursingDayLine
+          sessions={activeBreastfeedingSessions}
+          schedule={breastfeedingSchedule}
+          nextDate={nextExpressionStatus.nextDate}
+          nowMs={nowMs}
+          exprCount={todayStats.exprCount}
+          latchCount={todayStats.latchCount}
+          sessionsTarget={effectiveSessionsTarget}
+        />
+        <div className="divide-y divide-stone-100 dark:divide-stone-800 border-t border-stone-100 dark:border-stone-800 -mb-2">
+          <LastRow
+            dot="bg-emerald-600 dark:bg-emerald-500"
+            label={breastfeedingSchedule.preferredMethod === 'hand' ? 'Last expression' : 'Last pump'}
+            time={
+              latestExpression &&
+              (latestExpression.date === todayStr
+                ? latestExpression.time
+                : `${formatRecentDate(latestExpression.date)} ${latestExpression.time}`)
+            }
+            details={
+              latestExpression && [
+                latestExpression.volumeMl ? `${latestExpression.volumeMl} mL` : `${latestExpression.durationMin} min`,
+                nextExpressionStatus.lastElapsedLabel,
+              ]
+            }
+          />
+          <LastRow
+            dot="bg-violet-600 dark:bg-violet-500"
+            label="Last latch"
+            time={lastLatchInfo && lastLatchInfo.timeLabel}
+            details={lastLatchInfo && [lastLatchInfo.durationLabel, lastLatchInfo.elapsedLabel]}
+            end={lastLatchInfo && `Next: ${lastLatchInfo.nextSide}`}
+          />
         </div>
       </div>
 
