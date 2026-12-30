@@ -22,6 +22,7 @@ export type PreferenceKey = Extract<
   | 'apple_shortcut'
   | 'answered_sleep_gaps'
   | 'answered_record_checks'
+  | 'answered_feed_limits'
 >;
 
 interface Preference {
@@ -138,3 +139,4 @@ storedPreference('apple_shortcut', APP_CONFIG.alarms.appleShortcutStorageKey, is
 storedPreference('activity_tab', APP_CONFIG.activities.tabStorageKey, (v) => typeof v === 'string' && v !== '');
 storedPreference('answered_sleep_gaps', APP_CONFIG.storage.answeredChecks.storageKeys.answered_sleep_gaps, Array.isArray);
 storedPreference('answered_record_checks', APP_CONFIG.storage.answeredChecks.storageKeys.answered_record_checks, Array.isArray);
+storedPreference('answered_feed_limits', APP_CONFIG.storage.answeredChecks.storageKeys.answered_feed_limits, Array.isArray);

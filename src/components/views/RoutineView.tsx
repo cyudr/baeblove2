@@ -44,6 +44,7 @@ import { requestQuickLog } from '../../lib/quickLogIntent';
 import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
 import { emptyMealDraft, type MealDraft } from './routine/MealFields';
 import { summariseMeals } from '../../utils/mealSummary';
+import { FeedPlanCard } from './routine/FeedPlanCard';
 import { AlignRhythm, DayRhythm, MealsTrend, MedicineTrend, SleepTrend } from './routine/RhythmViews';
 import { RhythmEditProvider } from '../charts/RhythmEdit';
 import { readTimer } from '../../lib/sleepTimerStore';
@@ -1051,11 +1052,22 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         />
       )}
 
+      {feeding.milk && activeProfile?.type === 'baby' && (
+        <FeedPlanCard
+          profileId={activeProfile.id}
+          weightKg={currentWeightKg}
+          targetMl={hasUnsavedFormulaChanges ? null : routineInsights.estimatedTargetMl}
+          config={activeMilkFormulaConfig}
+          dayFeedCounts={routineInsights.dailySeries.filter((d) => d.date !== careToday()).map((d) => d.feedCount)}
+          onSave={(next) => saveMilkFormulaConfig(next, loggedBy.trim() || APP_CONFIG.breastfeeding.defaultLoggedBy)}
+        />
+      )}
+
       {/* Activity: Sleep, Bath and Activity sub tabs, each with a timer and a log; folded by default */}
       <ActivityCard />
 
       {/* Meals: solids log, foods tried, allergens and reactions */}
-      {feeding.meal && <MealsCard />}
+      {feeding.mealCards && <MealsCard />}
 
       {/* Medicine: doses, when the next dose is allowed, reminder */}
       {activeProfile?.type !== 'fetal' && <MedicineCard />}
@@ -1159,7 +1171,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 activity: readActivityTimer(activeProfile?.id, 'activity'),
                 fussy: readActivityTimer(activeProfile?.id, 'fussy'),
               }}
-              showMeals={mealsOffered}
+              showMeals={feeding.mealCards}
               alwaysShowMedicine
             />
           ) : undefined
@@ -1178,12 +1190,12 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 activity: readActivityTimer(activeProfile?.id, 'activity'),
                 fussy: readActivityTimer(activeProfile?.id, 'fussy'),
               }}
-              showMeals={mealsOffered}
+              showMeals={feeding.mealCards}
             />
           ) : undefined
         }
         sleepSlot={activeProfile?.type !== 'fetal' ? <SleepTrend sleep={sleep.activeRecords} /> : undefined}
-        mealsSlot={mealsOffered ? <MealsTrend meals={meals.activeRecords} /> : undefined}
+        mealsSlot={feeding.mealCards ? <MealsTrend meals={meals.activeRecords} /> : undefined}
         meals={meals.activeRecords}
         feedParts={{ milk: feeding.milk, meal: feeding.meal }}
         medicineSlot={activeProfile?.type !== 'fetal' ? <MedicineTrend medicine={health.activeRecords} /> : undefined}

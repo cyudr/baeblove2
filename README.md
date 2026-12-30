@@ -392,7 +392,8 @@ that arrives (section 4) puts a 1 there.
 2. Add a profile: name, baby or pregnancy, birth date (or due date), sex. The icon defaults to the
    Chinese zodiac animal of the birth date; tap it to pick another.
 3. Under the profile, set the **feeding stage**: Milk only, Milk and meals, or Meals only. It
-   decides what the Feed form, Records and charts offer.
+   decides what the Feed form, Records and charts offer. The meal cards wait until about 4 months or
+   the first logged meal; **Show them now** brings them earlier.
 4. Still under Family, check the **caregivers** list (Mum and Dad by default) and add others,
    such as a grandparent or helper.
 
@@ -411,7 +412,7 @@ The round **+** button at the bottom right logs anything from any tab.
 Today at a glance: the next feed (amount and time), milk so far against the daily target and
 against what is usual by this time of day (middle of the last 7 days), the latest weight, a daily
 medicine until its dose is logged, the next medicine dose allowed, a timeline of today's feeds, diapers and sleep,
-and small cards that open each tab. Tap the words under the day number (by default "3 months 26
+and small cards that open each tab, with **Measures due** when length or head size has waited about 4 weeks (longer after the first year). Tap the words under the day number (by default "3 months 26
 days of loving you") to write your own; `{age}` stands for the age. Each child keeps their own words.
 
 **Reports** at the bottom (also in Settings, Reports & backup) opens the **daily** and the **weekly**
@@ -458,6 +459,8 @@ Daily care.
   planned feed to change or skip it. The **+** (**Plan feed**) under the bar, or a tap on an empty part of
   today's or tomorrow's bar, adds an extra planned feed. The suggested feed times adjust around every feed you move or add, also the first and last of the day, and keep your baby's usual gap for each time of day. The formula behind the numbers is in the **How it works**
   tab of its pop-up.
+- **Feed plan** (only when needed): when your feeds a day and largest feed cannot reach the recommended amount, it says so
+  and offers more feeds, a larger maximum, or **Keep my limits** (asked again after 0.5 kg). Ask your doctor before raising a baby's milk.
 - **Activity:** Sleep, Bath, Activity and Fussy timers and logs. **Fussy** in the + menu starts at once; while it runs, a
   quick check from your records lists the last feed, time awake, last diaper and stool, and when medicine is next allowed.
   **Calm now** saves it. After two weeks of logs it shows the usual time of day. The Activity sub tab adds up today's tummy time beside the AAP's daily range, and **+5 min** adds the few minutes just done. Logging a feed or diaper while a sleep timer runs asks whether the baby woke then. A timer keeps running if you close the
@@ -474,7 +477,8 @@ Daily care.
 ### Nursing
 Pumping and latching. Live timers for left and right with Pause, Resume and Finish (tap **Started** to
 set when it really began, and the minutes follow), a guided power pump, the pump schedule and
-daily goal (**Schedule** can count a latch towards the next pump time), and the **milk stash**: bags and bottles with where they are kept, how long they stay
+daily goal (**Schedule** can count a latch towards the next pump time). Goals follow your last 7 days until you type your own. **Insights** also
+shows latching minutes a day against the week before. The tab keeps the **milk stash**: bags and bottles with where they are kept, how long they stay
 good (CDC/AAP guidance). Small pumps can join the open **fridge bottle**, which keeps the date of its
 oldest milk, or make a new one. Expired milk is not counted and waits under **Show**, where one button
 discards it all (the feed form never offers it). There is also moving and thawing, and a "bottles for tomorrow" plan. Correcting a pump also corrects its

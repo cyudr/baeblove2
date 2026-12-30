@@ -7,7 +7,7 @@ import { preferenceChanged, type PreferenceKey } from './syncedPreferences';
  * they are not asked again. One list per question, kept on the device and in the database
  * (lib/syncedPreferences.ts).
  */
-type AnsweredKey = Extract<PreferenceKey, 'answered_sleep_gaps' | 'answered_record_checks'>;
+type AnsweredKey = Extract<PreferenceKey, 'answered_sleep_gaps' | 'answered_record_checks' | 'answered_feed_limits'>;
 
 const cfg = APP_CONFIG.storage.answeredChecks;
 const CHANGED = 'bae-answered-checks';

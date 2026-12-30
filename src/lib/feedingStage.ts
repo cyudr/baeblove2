@@ -30,6 +30,8 @@ export interface FeedingStageState {
   chosen: boolean;
   milk: boolean;
   meal: boolean;
+  /** Meal cards and rows (Overview, Routine, Rhythms): `meal`, but not before about 4 months without a meal logged. */
+  mealCards: boolean;
   /** The part a new feed starts with. */
   defaultPart: Exclude<FeedPart, 'both'>;
   setStage: (stage: FeedingStage | null) => void;
@@ -39,6 +41,12 @@ export function resolveFeedingStage(profile: ChildProfile | null | undefined, ha
   const chosen = profile?.feedingStage;
   const stage = chosen ?? defaultFeedingStage(getProfileAgeDays(profile ?? null), hasMeals);
   return { stage, chosen: Boolean(chosen) };
+}
+
+/** True while the meal cards of a stage with meals wait: young baby, no meal logged, not switched on early. */
+export function mealCardsWait(profile: ChildProfile | null | undefined, hasMeals: boolean): boolean {
+  const ageDays = getProfileAgeDays(profile ?? null);
+  return !hasMeals && !profile?.mealsEarly && ageDays !== null && ageDays < APP_CONFIG.meals.cardsFromAgeDays;
 }
 
 export function useFeedingStage(): FeedingStageState {
@@ -52,6 +60,7 @@ export function useFeedingStage(): FeedingStageState {
       chosen,
       milk: stage !== 'meals',
       meal: !fetal && stage !== 'milk',
+      mealCards: !fetal && stage !== 'milk' && (stage === 'meals' || !mealCardsWait(activeProfile, hasMeals)),
       defaultPart: stage === 'meals' ? 'meal' : 'milk',
       setStage: (next) => {
         if (!activeProfile) return;

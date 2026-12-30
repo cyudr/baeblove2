@@ -335,7 +335,7 @@ export const APP_CONFIG = {
     },
     /** Answers to "was baby asleep?" and Check records, so they are not asked again (src/lib/answeredChecks.ts). */
     answeredChecks: {
-      storageKeys: { answered_sleep_gaps: 'bae_answered_sleep_gaps_v1', answered_record_checks: 'bae_answered_record_checks_v1' },
+      storageKeys: { answered_sleep_gaps: 'bae_answered_sleep_gaps_v1', answered_record_checks: 'bae_answered_record_checks_v1', answered_feed_limits: 'bae_answered_feed_limits_v1' },
       keep: 200,
     },
     /** Settings that used to stay on one device, saved to the database too (src/lib/syncedPreferences.ts). */
@@ -649,9 +649,18 @@ export const APP_CONFIG = {
     suggestedVaccines: ['Influenza', 'Rotavirus', 'Hepatitis A', 'Meningococcal', 'COVID-19'] as string[],
   },
 
+  /** "Measures due" on Overview: length or head size not measured for this many days, by age (utils/measuresDue.ts). */
+  measuresDue: [
+    { untilAgeDays: 365, everyDays: 28 },
+    { untilAgeDays: 730, everyDays: 91 },
+    { untilAgeDays: 1826, everyDays: 182 },
+  ],
+
   meals: {
     /** Solid foods start at about 6 months (WHO); before this the card shows a short note. */
     startAgeDays: 183,
+    /** Meal cards stay hidden before this age (about 4 months), unless a meal is logged or they are switched on in Settings. */
+    cardsFromAgeDays: 122,
     amounts: ['A taste', 'A few spoons', 'Half portion', 'Full portion'] as string[],
     /** Foods that can trigger allergic reactions (NHS list, the common ones). */
     allergens: ['Egg', 'Peanut', 'Tree nuts', "Cow's milk", 'Wheat', 'Soya', 'Fish', 'Shellfish', 'Sesame'] as string[],
@@ -673,6 +682,20 @@ export const APP_CONFIG = {
      * it is held at it; nothing is raised from below (owner, Dec 19 2026: cap 1200, no floor).
      */
     maxDailyMilkMl: 1200 as number,
+    /** Feed plan card: feeds a day × largest feed against the recommended amount (utils/feedPlanCheck.ts). */
+    planCheck: {
+      minShortMl: 10,
+      /** Full days with feeds needed before the logged feeds a day are used. */
+      minDays: 4,
+      maxFeeds: 12,
+      /** The offered larger maximum is rounded up to this step and never goes above maxFeedMl (AAP: 240 mL a feed). */
+      sizeStepMl: 5,
+      maxFeedMl: 240,
+      askAgainKg: 0.5,
+      /** AAP: usually no more than about 32 ounces (960 mL) of formula in 24 hours. */
+      askDoctorAboveMl: 960,
+      sourceUrl: 'https://www.healthychildren.org/English/ages-stages/baby/formula-feeding/Pages/amount-and-schedule-of-formula-feedings.aspx',
+    },
     /**
      * From toddlerFromMonths a flat daily milk range replaces mL per kg (milk then sits beside
      * meals), unless the mL per kg range was changed in the milk formula settings.
@@ -1048,10 +1071,12 @@ export const APP_CONFIG = {
       step: 1,
     },
     volumeTargetBounds: {
-      min: 50,
+      min: 1,
       max: 3000,
-      step: 25,
+      step: 1,
     },
+    /** Goals from the last 7 days are rounded up to the next step: the small one below largeFromMl. */
+    weekGoals: { smallStepMl: 5, largeStepMl: 25, largeFromMl: 200 },
     /** Live timer & freshness countdown refresh cadences (ms). */
     timerTickActiveMs: 1_000,
     /** Browser storage key for the running live timer (so it survives tab switches, refresh and screen lock). */

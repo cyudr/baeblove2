@@ -1,7 +1,7 @@
 import { formatDateWords } from '../../../utils/formatDate';
 import { CaregiversEditor } from '../../common/CaregiversEditor';
 import { FeedingStagePicker } from '../../common/FeedingStagePicker';
-import { resolveFeedingStage } from '../../../lib/feedingStage';
+import { mealCardsWait, resolveFeedingStage } from '../../../lib/feedingStage';
 import React from 'react';
 import type {
   ChildProfile,
@@ -239,10 +239,8 @@ export const SettingsFamilyPage: React.FC<SettingsFamilyPageProps> = ({
                         </button>
                       )}
                       {isBabyProfile && (() => {
-                        const { stage, chosen } = resolveFeedingStage(
-                          p,
-                          meals.records.some((r) => String(r.profile_id) === String(p.id))
-                        );
+                        const hasMeals = meals.records.some((r) => String(r.profile_id) === String(p.id));
+                        const { stage, chosen } = resolveFeedingStage(p, hasMeals);
                         return (
                           <div className="col-span-2 space-y-1.5 pt-1">
                             <div className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">
@@ -252,6 +250,7 @@ export const SettingsFamilyPage: React.FC<SettingsFamilyPageProps> = ({
                               stage={stage}
                               chosen={chosen}
                               onChange={(next) => void updateProfile(p.id, { feedingStage: next ?? undefined })}
+                              onShowMeals={mealCardsWait(p, hasMeals) ? () => void updateProfile(p.id, { mealsEarly: true }) : undefined}
                             />
                           </div>
                         );
