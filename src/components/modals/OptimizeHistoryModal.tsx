@@ -49,6 +49,7 @@ import {
   type OptimizePresetId,
 } from '../../lib/optimizeHistoryPrompt';
 import { splitNdjson, type OptimizeRow, type PlannedRow } from '../../lib/optimizeHistoryPlan';
+import { backdropClose } from '../../utils/backdropClose';
 
 export type OptimizeScope = 'both' | 'routine' | 'growth';
 
@@ -827,7 +828,7 @@ export const OptimizeHistoryModal: React.FC<OptimizeHistoryModalProps> = ({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-3 sm:p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs">
+      <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-3 sm:p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs" {...backdropClose(() => !isAnalyzing && !isApplying && closeAndStop())}>
         <div className="bae-panel bg-white dark:bg-stone-900 rounded-3xl max-w-3xl w-full shadow-2xl border border-stone-200 dark:border-stone-800 overflow-hidden flex flex-col">
           {/* Header */}
           <div className="px-5 sm:px-6 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between gap-3 shrink-0">

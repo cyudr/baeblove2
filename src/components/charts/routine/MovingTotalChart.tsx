@@ -317,7 +317,8 @@ export const MovingTotalChart: React.FC<{
     return t === null ? null : stoolNear(x(t), 8)?.ts ?? t;
   };
   useTouchInspect<number>(scrollRef, {
-    at: (cx, _cy, phase) => (phase === 'follow' ? momentAtX(cx) : pressAtX(cx)),
+    // With the details open, a tap anywhere on the chart closes them; a hold still moves them.
+    at: (cx, _cy, phase) => (phase === 'follow' ? momentAtX(cx) : pickMs ?? pressAtX(cx)),
     current: pickMs,
     select: setPickMs,
   });
@@ -443,7 +444,7 @@ export const MovingTotalChart: React.FC<{
                   onClick={(e) => {
                     if (strip?.dragged.current) return;
                     const t = pressAtX(e.clientX);
-                    setPickMs((prev) => (prev === t ? null : t));
+                    setPickMs((prev) => (prev === null ? t : null));
                   }}
                 >
                   {drawOnce('chart', null, () => (

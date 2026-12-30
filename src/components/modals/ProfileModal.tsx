@@ -16,6 +16,7 @@ import { DeleteProfileModal } from './DeleteProfileModal';
 import { GraduateFetalModal } from './GraduateFetalModal';
 import { AttachedPrenatalHistoryModal } from './AttachedPrenatalHistoryModal';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
+import { backdropClose } from '../../utils/backdropClose';
 
 interface ProfileModalProps {
   isOpen: boolean;
@@ -168,7 +169,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs">
+      <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs" {...backdropClose(onClose)}>
         <div className="bae-panel bg-white dark:bg-stone-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-stone-200 dark:border-stone-800 relative transition-colors">
           <div className="flex items-center justify-between pb-4 border-b border-stone-100 dark:border-stone-800">
             <div>

@@ -21,6 +21,7 @@ import { DailyReportBody } from './DailyReportBody';
 import { WeeklyReportBody } from './WeeklyReportBody';
 import { printReport } from './printReport';
 import { REPORT_LEAD_DAYS, useReportInputs } from './useReportInputs';
+import { backdropClose } from '../../utils/backdropClose';
 
 export type ReportKind = 'daily' | 'weekly';
 
@@ -103,7 +104,7 @@ export const CareReportModal: React.FC<{ initialKind: ReportKind; onClose: () =>
     'h-11 flex-1 rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-50';
 
   return (
-    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-3 sm:p-4 bg-stone-900/60 dark:bg-black/75">
+    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-3 sm:p-4 bg-stone-900/60 dark:bg-black/75" {...backdropClose(onClose)}>
       <div
         role="dialog"
         aria-modal="true"

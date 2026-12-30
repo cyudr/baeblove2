@@ -7,6 +7,7 @@ import { X, Sparkles, Baby, Calendar, ArrowRight } from 'lucide-react';
 import { CaregiverChips } from '../common/CaregiverChips';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
 import { formatDateWords } from '../../utils/formatDate';
+import { backdropClose } from '../../utils/backdropClose';
 
 interface GraduateFetalModalProps {
   isOpen: boolean;
@@ -86,7 +87,7 @@ export const GraduateFetalModal: React.FC<GraduateFetalModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs animate-in fade-in duration-150" {...backdropClose(onClose)}>
       <div className="bae-panel bg-white dark:bg-stone-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-emerald-200 dark:border-emerald-900/60 relative transition-colors">
         {/* Header with celebration banner */}
         <div className="flex items-center justify-between pb-4 border-b border-stone-100 dark:border-stone-800">

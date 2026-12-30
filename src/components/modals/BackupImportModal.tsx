@@ -31,6 +31,7 @@ import {
   type ProfileTarget,
 } from '../../utils/backupImport';
 import { writeImport, type ImportWriteResult, type NewProfileToCreate } from '../../lib/backupImportWriter';
+import { backdropClose } from '../../utils/backdropClose';
 
 interface BackupImportModalProps {
   isOpen: boolean;
@@ -335,7 +336,7 @@ export const BackupImportModal: React.FC<BackupImportModalProps> = ({ isOpen, on
   };
 
   return (
-    <div className="fixed inset-0 z-[60] bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs">
+    <div className="fixed inset-0 z-[60] bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs" {...backdropClose(handleClose)}>
       <div className="bae-panel bg-white dark:bg-stone-900 rounded-3xl max-w-2xl w-full p-5 shadow-2xl border border-stone-200 dark:border-stone-800 relative transition-colors">
         <div className="flex items-start justify-between gap-3 pb-3 border-b border-stone-100 dark:border-stone-800">
           <div className="min-w-0">

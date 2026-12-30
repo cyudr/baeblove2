@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { UnitConverter } from '../../data/growthStandards';
+import { backdropClose } from '../../utils/backdropClose';
 
 interface AttachedPrenatalHistoryModalProps {
   isOpen: boolean;
@@ -50,7 +51,7 @@ export const AttachedPrenatalHistoryModal: React.FC<AttachedPrenatalHistoryModal
   };
 
   return (
-    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-3 sm:p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-3 sm:p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs animate-in fade-in duration-150" {...backdropClose(onClose)}>
       <div className="bae-panel bg-white dark:bg-stone-900 rounded-3xl max-w-2xl w-full p-5 sm:p-7 shadow-2xl border border-stone-200 dark:border-stone-800 relative transition-colors flex flex-col">
         {/* Header */}
         <div className="flex items-start justify-between pb-4 border-b border-stone-100 dark:border-stone-800 shrink-0">

@@ -5,6 +5,7 @@ import { X, Heart } from 'lucide-react';
 import { celebrate } from '../../utils/celebrate';
 import { getLocalTodayDateStr } from '../../utils/ageCalculator';
 import { CaregiverChips } from '../common/CaregiverChips';
+import { backdropClose } from '../../utils/backdropClose';
 
 interface AddLoveNoteModalProps {
   isOpen: boolean;
@@ -65,7 +66,7 @@ export const AddLoveNoteModal: React.FC<AddLoveNoteModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 bae-overlay flex items-center justify-center p-4 bg-stone-900/60 dark:bg-black/75 backdrop-blur-xs" {...backdropClose(onClose)}>
       <div className="bae-panel bg-white dark:bg-stone-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-amber-200/80 dark:border-amber-900/50 relative transition-colors">
         <div className="flex items-center justify-between pb-4 border-b border-amber-100 dark:border-stone-800">
           <div className="flex items-center gap-2">
