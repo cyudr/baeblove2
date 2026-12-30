@@ -28,7 +28,7 @@ import { NursingInsights } from '../charts/NursingInsights';
 import { canJoinBottle, openFridgeBottle } from '../../utils/openBottle';
 import { SeveralPumpsSheet } from './nursing/SeveralPumpsSheet';
 import { storePumpedMilk } from './nursing/storePumpedMilk';
-import { sessionDay, averageDailyEbmIntake, intervalHoursAfter, nextPumpAnchor, weaningStatus } from '../../utils/nursingInsights';
+import { sessionDay, averageDailyEbmIntake, nursingGoals, intervalHoursAfter, nextPumpAnchor, weaningStatus } from '../../utils/nursingInsights';
 import { StashTrend } from './nursing/StashTrend';
 import { TabHeader, TAB_TOOL_BUTTON } from '../common/TabHeader';
 import { AskGeminiModal } from '../modals/AskGeminiModal';
@@ -261,10 +261,15 @@ export const BreastfeedingView: React.FC = () => {
     },
     pumpAnchor?.time ?? getCurrentTimeStr()
   );
+  // Goals: typed in Schedule, else from the last 7 days.
+  const goals = useMemo(
+    () => nursingGoals(breastfeedingSchedule, activeBreastfeedingSessions),
+    [breastfeedingSchedule, activeBreastfeedingSessions, careToday()]
+  );
   // Weaning lowers the sessions target step by step.
   const effectiveSessionsTarget = breastfeedingSchedule.weaning
     ? weaningStatus(breastfeedingSchedule.weaning).targetSessions
-    : breastfeedingSchedule.dailySessionsTarget;
+    : goals.sessions;
 
   const nextExpressionStatus = useMemo(() => {
     const intervalMs = Math.max(0.5, effectiveIntervalHours) * 3_600_000;
@@ -845,9 +850,9 @@ export const BreastfeedingView: React.FC = () => {
       generateDailyScheduleSlots(
         breastfeedingSchedule.firstSessionTime,
         breastfeedingSchedule.intervalHours,
-        breastfeedingSchedule.dailySessionsTarget
+        goals.sessions ?? breastfeedingSchedule.dailySessionsTarget
       ),
-    [breastfeedingSchedule]
+    [breastfeedingSchedule, goals.sessions]
   );
 
   const visibleStashRows = isStashTableExpanded
@@ -1259,7 +1264,8 @@ export const BreastfeedingView: React.FC = () => {
 
       {/* Today strip */}
       <NursingTodayStrip
-        breastfeedingSchedule={breastfeedingSchedule}
+        goals={goals}
+        onChangeGoals={() => setIsScheduleModalOpen(true)}
         effectiveSessionsTarget={effectiveSessionsTarget}
         todayStats={todayStats}
       />
@@ -1361,7 +1367,7 @@ export const BreastfeedingView: React.FC = () => {
       {/* Expression & Latching Interactive Trend Charts */}
       <BreastfeedingTrendCharts
         sessions={activeBreastfeedingSessions}
-        schedule={breastfeedingSchedule}
+        schedule={{ ...breastfeedingSchedule, dailyVolumeTargetMl: goals.volumeMl ?? 0, dailySessionsTarget: goals.sessions ?? 0 }}
         stashSlot={
           activeMilkStashItems.length > 0 ? (
             <StashTrend items={activeMilkStashItems} inStashMl={stashTotals.totalMl} />
@@ -1402,6 +1408,7 @@ export const BreastfeedingView: React.FC = () => {
 
       {/* Pump schedule settings */}
       <PumpScheduleSheet
+        goals={goals}
         breastfeedingSchedule={breastfeedingSchedule}
         dailyScheduleSlots={dailyScheduleSlots}
         isScheduleModalOpen={isScheduleModalOpen}

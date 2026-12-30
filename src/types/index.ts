@@ -43,6 +43,8 @@ export interface ChildProfile {
   prenatalSnapshot?: PrenatalSnapshot; // Quick summary snapshot of the in-womb journey
   /** Milk only, milk and meals, or meals only. Unset = follows age (src/lib/feedingStage.ts). */
   feedingStage?: FeedingStage;
+  /** Show the meal cards before the age they appear by themselves (APP_CONFIG.meals.cardsFromAgeDays). */
+  mealsEarly?: boolean;
   /** Words under the Day number on the Overview header; `{age}` = age in words. Unset = APP_CONFIG default. */
   overviewCaption?: string;
   /** Archived = hidden from the app but nothing is deleted; can be restored in Settings. */
@@ -670,6 +672,8 @@ export interface BreastfeedingScheduleSettings {
   intervalHours: number;
   dailySessionsTarget: number;
   dailyVolumeTargetMl: number;
+  /** True: goals follow the last 7 days; false: typed in Schedule. Missing: follows the week while both numbers are the defaults. */
+  goalsFromWeek?: boolean;
   preferredMethod: ExpressionMethod;
   firstSessionTime: string; // HH:MM
   /**

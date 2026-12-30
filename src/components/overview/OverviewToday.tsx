@@ -1,10 +1,9 @@
 import React, { useMemo } from 'react';
-import { APP_CONFIG } from '../../appConfig';
 import { useApp } from '../../context/AppContext';
+import { useFeedingStage } from '../../lib/feedingStage';
 import { readTimer } from '../../lib/sleepTimerStore';
 import { DayRhythm } from '../views/routine/RhythmViews';
 import { doesRecordMatchProfile } from '../../utils/careInterpreter';
-import { getProfileAgeDays } from '../../utils/stageTimeline';
 
 /**
  * Overview "Today" (data organisation plan step 7): one day timeline across feeds logged
@@ -18,8 +17,7 @@ export const OverviewToday: React.FC<{ onNavigateTab: (tab: string) => void }> =
     () => (activeProfile ? routineRecords.filter((r) => doesRecordMatchProfile(r, activeProfile)) : routineRecords),
     [routineRecords, activeProfile]
   );
-  const mealAge = getProfileAgeDays(activeProfile);
-  const showMeals = meals.activeRecords.length > 0 || mealAge === null || mealAge >= APP_CONFIG.meals.startAgeDays;
+  const showMeals = useFeedingStage().mealCards;
 
   if (activeProfile?.type === 'fetal') return null;
 

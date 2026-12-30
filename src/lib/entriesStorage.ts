@@ -47,6 +47,7 @@ export type SettingKey =
   | 'apple_shortcut'
   | 'answered_sleep_gaps'
   | 'answered_record_checks'
+  | 'answered_feed_limits'
   | 'units'
   | 'formula_settings'
   | 'active_profile'

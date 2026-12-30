@@ -15,7 +15,8 @@ export interface NursingStatusCardsProps {
   activeExpressionAlarmTime: string | null;
   breastfeedingSchedule: import("../../../types").BreastfeedingScheduleSettings;
   effectiveIntervalHours: number;
-  effectiveSessionsTarget: number;
+  /** Null: no goal yet (nothing pumped in the last 7 days). */
+  effectiveSessionsTarget: number | null;
   handleAddNextExpressionAlarm: () => void;
   lastLatchInfo: {
         timeLabel: string;
@@ -125,7 +126,8 @@ export const NursingStatusCards: React.FC<NursingStatusCardsProps> = ({
               every {effectiveIntervalHours}h
               {effectiveIntervalHours !== breastfeedingSchedule.intervalHours ? ' (night)' : ''}
               {nextExpressionStatus.afterLatchTime && ` · from the ${nextExpressionStatus.afterLatchTime} latch`} ·{' '}
-              {todayStats.exprCount} of {effectiveSessionsTarget} today
+              {todayStats.exprCount}
+              {effectiveSessionsTarget !== null ? ` of ${effectiveSessionsTarget}` : ''} today
             </div>
           </div>
           {nextExpressionStatus.nextDate && (

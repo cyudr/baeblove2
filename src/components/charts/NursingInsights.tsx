@@ -3,6 +3,7 @@ import { TrendingDown, TrendingUp } from 'lucide-react';
 import { APP_CONFIG } from '../../appConfig';
 import {
   compareWeeks,
+  latchWeek,
   outputByTimeOfDay,
   powerCourseResult,
   powerPumpDays,
@@ -27,14 +28,16 @@ export const NursingInsights: React.FC<{
   const course = schedule.powerPumpCourse ?? null;
   const courseResult = useMemo(() => (course ? powerCourseResult(course, sessions) : null), [course, sessions]);
   const week = useMemo(() => compareWeeks(sessions), [sessions]);
+  const latch = useMemo(() => latchWeek(sessions), [sessions]);
   const supply = useMemo(() => supplyVsIntakeToday(sessions, routine), [sessions, routine]);
   const sides = useMemo(() => sideOutputSplit(sessions), [sessions]);
   const hours = useMemo(() => outputByTimeOfDay(sessions), [sessions]);
   const lastPowerDay = useMemo(() => powerPumpDays(sessions).slice(-1)[0] ?? null, [sessions]);
 
-  if (!week && !supply && !sides && !hours && !courseResult) return null;
+  if (!week && !latch && !supply && !sides && !hours && !courseResult) return null;
 
   const best = hours?.find((b) => b.isBest) ?? null;
+  const maxLatch = latch ? Math.max(1, ...latch.days.map((d) => d.minutes)) : 1;
   const maxAvg = hours ? Math.max(1, ...hours.map((b) => b.avgMl)) : 1;
   // The arrow, the colour and the number all come from the same rounded change.
   const weekChange = week && week.prevAvgMl !== null ? roundMl(week.thisAvgMl - week.prevAvgMl) : null;
@@ -45,6 +48,43 @@ export const NursingInsights: React.FC<{
   return (
     <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs p-4 space-y-4 transition-colors">
       <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Insights</h3>
+
+      {latch && (
+        <div className="space-y-1.5">
+          <div className={label}>Latching, last 7 days</div>
+          <div className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
+            <span className="text-2xl font-black font-mono text-stone-900 dark:text-white">{latch.totalMin}</span>
+            <span className="text-xs text-stone-600 dark:text-stone-300">
+              min in total, {latch.prevTotalMin === null ? 'none logged the week before' : `${latch.prevTotalMin} min the week before`}
+            </span>
+          </div>
+          <div
+            className="flex items-end gap-1 h-24"
+            role="img"
+            aria-label={`Latching minutes a day: ${latch.days.map((d) => `${formatDateWords(d.date)} ${d.minutes}`).join(', ')}`}
+          >
+            {latch.days.map((d) => (
+              <div key={d.date} className="flex-1 min-w-0 h-full flex flex-col items-center justify-end gap-0.5">
+                <span className="text-[0.625rem] font-mono tabular-nums text-stone-600 dark:text-stone-300">{d.minutes || ''}</span>
+                <div
+                  className={`w-full rounded-t-md ${d.minutes > 0 ? 'bg-violet-600' : 'bg-stone-200 dark:bg-stone-800'}`}
+                  style={{ height: d.minutes > 0 ? `${Math.max(6, Math.round((d.minutes / maxLatch) * 70))}%` : '2%' }}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-1" aria-hidden="true">
+            {latch.days.map((d) => (
+              <span key={d.date} className="flex-1 text-center text-[0.625rem] font-mono tabular-nums text-stone-500 dark:text-stone-400">
+                {Number(d.date.slice(8, 10))}
+              </span>
+            ))}
+          </div>
+          <p className="text-xs text-stone-500 dark:text-stone-400">
+            Minutes a day, {formatDateWords(latch.days[0].date)} to {formatDateWords(latch.days[6].date)}.
+          </p>
+        </div>
+      )}
 
       {week && (
         <div className="space-y-1">

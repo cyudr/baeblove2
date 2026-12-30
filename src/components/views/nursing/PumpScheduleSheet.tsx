@@ -13,8 +13,12 @@ import type {
 } from '../../../types';
 import { formatDateWords } from '../../../utils/formatDate';
 
+import type { NursingGoals } from '../../../utils/nursingInsights';
+
 export interface PumpScheduleSheetProps {
   breastfeedingSchedule: import("../../../types").BreastfeedingScheduleSettings;
+  /** The goals in use: typed here, or from the last 7 days. */
+  goals: NursingGoals;
   dailyScheduleSlots: string[];
   isScheduleModalOpen: boolean;
   setExprMethod: React.Dispatch<React.SetStateAction<ExpressionMethod>>;
@@ -26,6 +30,7 @@ export interface PumpScheduleSheetProps {
 /** Part of the Nursing screen, moved out of BreastfeedingView.tsx with its code unchanged. */
 export const PumpScheduleSheet: React.FC<PumpScheduleSheetProps> = ({
   breastfeedingSchedule,
+  goals,
   dailyScheduleSlots,
   isScheduleModalOpen,
   setExprMethod,
@@ -33,6 +38,11 @@ export const PumpScheduleSheet: React.FC<PumpScheduleSheetProps> = ({
   setIsScheduleModalOpen,
   updateBreastfeedingSchedule,
 }) => {
+  // Typing one goal keeps the other as it is shown now, and both stop following the week.
+  const shownSessions = goals.sessions ?? breastfeedingSchedule.dailySessionsTarget;
+  const shownMl = goals.volumeMl ?? breastfeedingSchedule.dailyVolumeTargetMl;
+  const typeGoals = (sessions: number, ml: number) =>
+    updateBreastfeedingSchedule({ dailySessionsTarget: sessions, dailyVolumeTargetMl: ml, goalsFromWeek: false });
   return (
     <>
       {isScheduleModalOpen && (
@@ -108,12 +118,12 @@ export const PumpScheduleSheet: React.FC<PumpScheduleSheetProps> = ({
                     min={APP_CONFIG.breastfeeding.sessionsTargetBounds.min}
                     max={APP_CONFIG.breastfeeding.sessionsTargetBounds.max}
                     step={APP_CONFIG.breastfeeding.sessionsTargetBounds.step}
-                    value={breastfeedingSchedule.dailySessionsTarget}
+                    value={shownSessions}
                     onChange={(e) => {
                       const val = parseInt(e.target.value, 10);
                       const { min, max } = APP_CONFIG.breastfeeding.sessionsTargetBounds;
                       if (Number.isFinite(val) && val >= min && val <= max) {
-                        updateBreastfeedingSchedule({ dailySessionsTarget: val });
+                        typeGoals(val, shownMl);
                       }
                     }}
                     className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
@@ -128,18 +138,35 @@ export const PumpScheduleSheet: React.FC<PumpScheduleSheetProps> = ({
                     min={APP_CONFIG.breastfeeding.volumeTargetBounds.min}
                     max={APP_CONFIG.breastfeeding.volumeTargetBounds.max}
                     step={APP_CONFIG.breastfeeding.volumeTargetBounds.step}
-                    value={breastfeedingSchedule.dailyVolumeTargetMl}
+                    value={shownMl}
                     onChange={(e) => {
                       const val = parseInt(e.target.value, 10);
                       const { min, max } = APP_CONFIG.breastfeeding.volumeTargetBounds;
                       if (Number.isFinite(val) && val >= min && val <= max) {
-                        updateBreastfeedingSchedule({ dailyVolumeTargetMl: val });
+                        typeGoals(shownSessions, val);
                       }
                     }}
                     className="w-full px-3 py-2 text-xs font-mono bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl"
                   />
                 </div>
               </div>
+
+              <p className="text-xs text-stone-500 dark:text-stone-400">
+                {goals.fromWeek ? (
+                  'Pumps a day and the daily goal follow your last 7 days. Type a number to set your own.'
+                ) : (
+                  <>
+                    Goals set by you.{' '}
+                    <button
+                      type="button"
+                      onClick={() => updateBreastfeedingSchedule({ goalsFromWeek: true })}
+                      className="font-semibold text-emerald-700 dark:text-emerald-400 underline underline-offset-2 cursor-pointer"
+                    >
+                      Follow my last 7 days
+                    </button>
+                  </>
+                )}
+              </p>
 
               <div className="space-y-2">
                 <label className="flex items-center gap-2.5 min-h-11 text-xs font-semibold text-stone-800 dark:text-stone-100 cursor-pointer">
@@ -212,7 +239,7 @@ export const PumpScheduleSheet: React.FC<PumpScheduleSheetProps> = ({
                           ? {
                               startDate: toLocalYmd(new Date()),
                               stepDays: APP_CONFIG.breastfeeding.weaning.defaultStepDays,
-                              fromSessions: breastfeedingSchedule.dailySessionsTarget,
+                              fromSessions: shownSessions,
                             }
                           : null,
                       })

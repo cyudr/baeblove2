@@ -1,6 +1,6 @@
 import { careDayOf, careDayOfDateTime, careDayStartMs } from '../lib/dayTimes';
 import { APP_CONFIG } from '../appConfig';
-import type { BreastfeedingSession, RoutineRecord } from '../types';
+import type { BreastfeedingScheduleSettings, BreastfeedingSession, RoutineRecord } from '../types';
 import { roundMl } from './mlAmount';
 
 /** Pure calculations behind the Nursing tab insights and the stash planner. */
@@ -368,4 +368,67 @@ export function clusterFeedingCount(sessions: BreastfeedingSession[], nowMs: num
     if (ms >= cutoff && ms <= nowMs) count += 1;
   }
   return count >= minLatches ? count : null;
+}
+
+export interface NursingGoals {
+  /** Pumps a day; null when there is nothing to base a goal on. */
+  sessions: number | null;
+  volumeMl: number | null;
+  /** True when the goals follow the last 7 days, false when they were typed in Schedule. */
+  fromWeek: boolean;
+}
+
+type GoalSettings = Pick<BreastfeedingScheduleSettings, 'dailySessionsTarget' | 'dailyVolumeTargetMl' | 'goalsFromWeek'>;
+
+/** Typed goals win. Goals never changed from the app's first numbers count as not typed. */
+export function goalsFollowWeek(schedule: GoalSettings): boolean {
+  if (schedule.goalsFromWeek !== undefined) return schedule.goalsFromWeek;
+  const d = APP_CONFIG.breastfeeding.defaultSchedule;
+  return schedule.dailySessionsTarget === d.dailySessionsTarget && schedule.dailyVolumeTargetMl === d.dailyVolumeTargetMl;
+}
+
+/**
+ * Goals for the day: the typed ones, or a small step up from the last 7 full days: the average of the
+ * days with a pump, pumps rounded up to a whole one and milk up to the next step.
+ */
+export function nursingGoals(schedule: GoalSettings, sessions: BreastfeedingSession[], now: Date = new Date()): NursingGoals {
+  if (!goalsFollowWeek(schedule)) {
+    return { sessions: schedule.dailySessionsTarget, volumeMl: schedule.dailyVolumeTargetMl, fromWeek: false };
+  }
+  const days = new Set(dayWindow(7, 1, now));
+  const pumps = sessions.filter((s) => s.sessionType === 'expression' && days.has(sessionDay(s)));
+  if (pumps.length === 0) return { sessions: null, volumeMl: null, fromWeek: true };
+  const pumpDays = new Set(pumps.map(sessionDay)).size;
+  const avgMl = pumps.reduce((sum, s) => sum + (s.volumeMl ?? 0), 0) / pumpDays;
+  const { smallStepMl, largeStepMl, largeFromMl } = APP_CONFIG.breastfeeding.weekGoals;
+  const step = avgMl >= largeFromMl ? largeStepMl : smallStepMl;
+  return {
+    sessions: Math.ceil(pumps.length / pumpDays),
+    volumeMl: avgMl > 0 ? Math.ceil(avgMl / step) * step : null,
+    fromWeek: true,
+  };
+}
+
+export interface LatchWeek {
+  days: { date: string; minutes: number }[];
+  totalMin: number;
+  /** Null when no latch was logged the week before. */
+  prevTotalMin: number | null;
+}
+
+/** Latching minutes on each of the last 7 full days, and the 7 days before in total. */
+export function latchWeek(sessions: BreastfeedingSession[], now: Date = new Date()): LatchWeek | null {
+  const byDay = new Map<string, number>();
+  for (const s of sessions) {
+    if (s.sessionType === 'latch') byDay.set(sessionDay(s), (byDay.get(sessionDay(s)) ?? 0) + (s.durationMin || 0));
+  }
+  const days = dayWindow(7, 1, now).reverse().map((date) => ({ date, minutes: Math.round(byDay.get(date) ?? 0) }));
+  const totalMin = days.reduce((sum, d) => sum + d.minutes, 0);
+  if (totalMin <= 0) return null;
+  const before = dayWindow(7, 8, now).filter((d) => byDay.has(d));
+  return {
+    days,
+    totalMin,
+    prevTotalMin: before.length > 0 ? Math.round(before.reduce((sum, d) => sum + (byDay.get(d) ?? 0), 0)) : null,
+  };
 }
