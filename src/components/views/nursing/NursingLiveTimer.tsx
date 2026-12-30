@@ -50,13 +50,6 @@ export interface NursingLiveTimerProps {
   exprSec: number;
   isAnyTimerRunning: boolean;
   isPowerSheetOpen: boolean;
-  lastLatchInfo: {
-        timeLabel: string;
-        durationLabel: string;
-        sideLabel: string;
-        nextSide: string;
-        elapsedLabel: string | null;
-    } | null;
   latchActiveSide: "left" | "right" | null;
   latchLeftSec: number;
   latchRightSec: number;
@@ -92,7 +85,6 @@ export const NursingLiveTimer: React.FC<NursingLiveTimerProps> = ({
   exprSec,
   isAnyTimerRunning,
   isPowerSheetOpen,
-  lastLatchInfo,
   latchActiveSide,
   latchLeftSec,
   latchRightSec,
@@ -169,8 +161,6 @@ export const NursingLiveTimer: React.FC<NursingLiveTimerProps> = ({
               const isOn = latchActiveSide === side;
               const sec = side === 'left' ? latchLeftSec : latchRightSec;
               const label = side === 'left' ? 'Left' : 'Right';
-              const suggested =
-                lastLatchInfo?.nextSide === label && latchLeftSec === 0 && latchRightSec === 0;
               return (
                 <button
                   key={side}
@@ -180,9 +170,7 @@ export const NursingLiveTimer: React.FC<NursingLiveTimerProps> = ({
                   className={`h-[5.25rem] rounded-2xl border-2 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
                     isOn
                       ? 'bg-violet-700 border-violet-700 text-white'
-                      : suggested
-                        ? 'bg-violet-50 dark:bg-violet-950/40 border-violet-400 dark:border-violet-600 text-violet-900 dark:text-violet-200'
-                        : 'bg-stone-50 dark:bg-stone-800/50 border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-200'
+                      : 'bg-stone-50 dark:bg-stone-800/50 border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-200'
                   }`}
                 >
                   <span className="text-xs font-bold flex items-center gap-1">
@@ -193,13 +181,11 @@ export const NursingLiveTimer: React.FC<NursingLiveTimerProps> = ({
                   <span className="text-[0.6875rem] font-semibold opacity-90">
                     {isOn
                       ? 'Tap to pause'
-                      : suggested
-                        ? 'Start here (suggested)'
-                        : latchActiveSide !== null
-                          ? 'Tap to switch'
-                          : sec > 0
-                            ? 'Tap to resume'
-                            : 'Tap to start'}
+                      : latchActiveSide !== null
+                        ? 'Tap to switch'
+                        : sec > 0
+                          ? 'Tap to resume'
+                          : 'Tap to start'}
                   </span>
                 </button>
               );

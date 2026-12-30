@@ -477,7 +477,7 @@ Daily care.
 ### Nursing
 Pumping and latching. Live timers for left and right with Pause, Resume and Finish (tap **Started** to
 set when it really began, and the minutes follow), a guided power pump, the pump schedule and
-daily goal (**Schedule** can count a latch towards the next pump time). The card at the top always leads with the next recommended pump. Goals follow your last 7 days until you type your own. **Insights** also
+daily goal (**Schedule** can count a latch towards the next pump time). The card at the top always leads with the next recommended pump, over a line of today with pumps, latches and the pumps still planned. Goals follow your last 7 days until you type your own. **Insights** also
 shows latching minutes a day against the week before. The tab keeps the **milk stash**: bags and bottles with where they are kept, how long they stay
 good (CDC/AAP guidance). Small pumps can join the open **fridge bottle**, which keeps the date of its
 oldest milk, or make a new one. Expired milk is not counted and waits under **Show**, where one button
