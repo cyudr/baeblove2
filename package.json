@@ -15,11 +15,11 @@
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.1",
     "@fontsource-variable/lora": "^5.3.1",
-    "@google/genai": "^3.11.1",
+    "@google/genai": "^3.12.0",
     "@modelcontextprotocol/server": "^2.6.0",
-    "@supabase/supabase-js": "^2.120.1",
+    "@supabase/supabase-js": "^2.121.0",
     "@tailwindcss/vite": "^4.3.5",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "canvas-confetti": "^1.9.4",
     "dotenv": "^17.4.2",
     "express": "^4.22.3",
@@ -27,7 +27,7 @@
     "lucide-react": "^0.546.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "web-push": "^4.0.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.6.7"
@@ -42,8 +42,8 @@
     "esbuild": "^0.25.12",
     "playwright-core": "1.63.0",
     "tailwindcss": "^4.3.5",
-    "tsx": "^4.23.16",
-    "typescript": "^7.0.2",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }
 }
