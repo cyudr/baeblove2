@@ -1,4 +1,3 @@
-import React from 'react';
 import { Check, Sparkles } from 'lucide-react';
 import type { ChildProfile } from '../../types';
 import {

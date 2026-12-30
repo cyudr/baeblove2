@@ -15,8 +15,6 @@ import { calculateGestationalAge } from '../../data/fetalStandards';
 import {
   getBabyWeekStage,
   getFetalWeekStage,
-  getFetalWeekRecommendations,
-  getBabyStageRecommendations,
 } from '../../data/stagesExpectationsData';
 import {
   CDC_MILESTONES,
@@ -39,14 +37,10 @@ const AttachedPrenatalHistoryModal = lazyView(() =>
 import {
   buildDailyRoutineIntervalSummary,
   buildDailyWeightResolver,
-  classifyTemperature,
-  getAgeDaysOnDate,
-  computeLastDiaperSummary,
   computeNextFeedRecommendation,
   nextFeedTimeText,
   nightRangeStatus,
   doesRecordMatchProfile,
-  getGrowthRecordDate,
   interpretRoutineTable,
   mergeProfileGrowthMeasurements,
 } from '../../utils/careInterpreter';
@@ -94,15 +88,11 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     activeBabyMeasurements,
     activeFetalMeasurements,
     activeCompletedMilestones,
-    activeKickSessions,
-    activeLoveNotes,
     growthRecords,
     routineRecords,
     activeMilkFormulaConfig,
     activeGrowthFormulaConfig,
     isEntriesLoading,
-    addKickSession,
-    toggleMilestone,
     unitSystem,
     formulaSettings,
     theme,
@@ -138,9 +128,8 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
 
   // Compact live kick counter state for fetal profiles
-  const [isTimerActive, setIsTimerActive] = useState(false);
-  const [timerSeconds, setTimerSeconds] = useState(0);
-  const [liveKicksCount, setLiveKicksCount] = useState(0);
+  const [isTimerActive] = useState(false);
+  const [, setTimerSeconds] = useState(0);
 
   useEffect(() => {
     if (!isTimerActive) return;
@@ -198,86 +187,11 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     [profileGrowthRecords, activeBabyMeasurements, activeProfile, activeGrowthFormulaConfig]
   );
 
-  // Latest temperature logged in growth table
-  const latestTempInfo = useMemo(() => {
-    if (!isBaby || profileGrowthRecords.length === 0) return null;
-    const withTemp = profileGrowthRecords
-      .filter((r) => r.temperature !== null && Number.isFinite(r.temperature) && r.temperature > 0)
-      .sort((a, b) => {
-        const aKey = `${getGrowthRecordDate(a)}T${a.time ?? a.created_at.slice(11, 19)}`;
-        const bKey = `${getGrowthRecordDate(b)}T${b.time ?? b.created_at.slice(11, 19)}`;
-        return aKey.localeCompare(bKey);
-      });
-    const latest = withTemp[withTemp.length - 1];
-    if (!latest || latest.temperature === null) return null;
-    return {
-      tempC: latest.temperature,
-      date: getGrowthRecordDate(latest),
-      classification: classifyTemperature(
-        latest.temperature,
-        getAgeDaysOnDate(getGrowthRecordDate(latest), activeProfile?.dateOfEvent)
-      ),
-    };
-  }, [isBaby, profileGrowthRecords]);
-
   // Gain of the fitted weight (g/day), the same figure as on the Growth tab
   const weightGain = useMemo(
     () => (isBaby ? computeWeightGain(smoothedWeightTimeline, activeGrowthFormulaConfig.velocityDays) : null),
     [isBaby, smoothedWeightTimeline, activeGrowthFormulaConfig.velocityDays]
   );
-
-  // Latest BMI strictly registered on the latest date where length data is available
-  const latestBmiInfo = useMemo(() => {
-    if (!activeProfile || activeProfile.type !== 'baby') return null;
-
-    // Collect explicit length dates from growth logs & pediatric visits (including birth baseline if length present)
-    const lengthPoints = mergedBabyMeasurements.filter(
-      (m) => m.lengthCm !== undefined && m.lengthCm > 0
-    );
-    if (lengthPoints.length === 0) return null;
-
-    const weightPoints = mergedBabyMeasurements.filter(
-      (m) => m.weightKg !== undefined && m.weightKg > 0
-    );
-
-    for (let i = lengthPoints.length - 1; i >= 0; i--) {
-      const lenPoint = lengthPoints[i];
-      if (!lenPoint.lengthCm || lenPoint.lengthCm <= 0) continue;
-
-      // Prefer weight on exact same date; fallback to most recent weight on or before this length date
-      let matchedWeight: number | undefined =
-        lenPoint.weightKg !== undefined && lenPoint.weightKg > 0 ? lenPoint.weightKg : undefined;
-
-      if (matchedWeight === undefined) {
-        for (let j = weightPoints.length - 1; j >= 0; j--) {
-          if (weightPoints[j].date <= lenPoint.date && weightPoints[j].weightKg) {
-            matchedWeight = weightPoints[j].weightKg;
-            break;
-          }
-        }
-      }
-
-      if (matchedWeight === undefined && activeProfile.birthWeightKg && activeProfile.birthWeightKg > 0) {
-        matchedWeight = activeProfile.birthWeightKg;
-      }
-
-      if (matchedWeight === undefined || matchedWeight <= 0) continue;
-
-      const lengthM = lenPoint.lengthCm / 100;
-      const bmi = matchedWeight / (lengthM * lengthM);
-      if (!Number.isFinite(bmi) || bmi <= 0 || bmi > 60) continue;
-
-      const pct = calculatePercentile(bmi, lenPoint.ageInMonths, 'bmi', activeProfile.gender);
-      return {
-        bmi,
-        percentile: pct.percentile,
-        date: lenPoint.date,
-        weightKg: matchedWeight,
-        lengthCm: lenPoint.lengthCm,
-      };
-    }
-    return null;
-  }, [activeProfile, mergedBabyMeasurements]);
 
   const { mode: installMode } = useInstallPrompt();
 
@@ -403,12 +317,6 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
       ? activeProfile.birthHeadCircumferenceCm
       : undefined);
   const resolvedHcAgeMonths = latestHcM ? latestHcM.ageInMonths : 0;
-  const resolvedHcDate = latestHcM?.date ?? (resolvedHcCm !== undefined ? birthDateShort : null);
-  const hcIsFromBirth =
-    !latestHcM &&
-    resolvedHcCm !== undefined &&
-    activeProfile.birthHeadCircumferenceCm !== undefined &&
-    activeProfile.birthHeadCircumferenceCm > 0;
 
   const weightPct =
     isBaby && resolvedWeightKg !== undefined
@@ -504,13 +412,9 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
           Date.now()
         )
       : suggestedNextFeedRec;
-  const lastDiaperSummary = computeLastDiaperSummary(profileRoutineRecords);
   const intervalSummary = buildDailyRoutineIntervalSummary(profileRoutineRecords);
   const focusIntervalBucket = intervalSummary.dailyMap.get(routineInsights.todayBucket.date);
 
-  const wetPlusMixed =
-    routineInsights.todayBucket.wetDiapers + routineInsights.todayBucket.mixedDiapers;
-  const hydrationBenchmark = APP_CONFIG.diaper.dailyWetHydrationBenchmark;
   const milkProgressBarPct =
     routineInsights.targetProgressPct !== null
       ? Math.min(100, Math.max(0, routineInsights.targetProgressPct))
@@ -522,9 +426,6 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     : null;
 
   // Stages & Milestones calculations for the single Stages & Milestones Overview card
-  const recs = isBaby
-    ? getBabyStageRecommendations(currentBabyWeeks, true)
-    : getFetalWeekRecommendations(currentFetalWeek);
 
   const currentAgeBracket = isBaby
     ? AGE_BRACKETS.reduce(
@@ -540,38 +441,12 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     ? CDC_MILESTONES.filter((m) => m.ageMonthBracket === currentAgeBracket.months)
     : [];
 
-  const completedMilestoneIds = new Set(activeCompletedMilestones.map((c) => c.milestoneId));
-  const completedCount = bracketMilestones.filter((m) => completedMilestoneIds.has(m.id)).length;
-  const milestoneCompletionPct =
-    bracketMilestones.length > 0
-      ? Math.round((completedCount / bracketMilestones.length) * 100)
-      : 0;
-
-  // Show up to 3 prioritized milestones (unachieved first, then achieved)
-  const previewMilestones = [
-    ...bracketMilestones.filter((m) => !completedMilestoneIds.has(m.id)),
-    ...bracketMilestones.filter((m) => completedMilestoneIds.has(m.id)),
-  ].slice(0, 3);
-
-  const latestLoveNote =
-    activeLoveNotes.length > 0 ? activeLoveNotes[activeLoveNotes.length - 1] : null;
-  const latestKickSession =
-    activeKickSessions.length > 0 ? activeKickSessions[activeKickSessions.length - 1] : null;
-
   // Popup helpers
   const openPopup = (type: PopupCardType, chartKind: OverviewPopupChartKind = null) => {
     setSelectedMilestoneItem(undefined);
     setCustomPointerData({});
     setPopupType(type);
     setPopupChartKind(chartKind);
-    setIsPopupOpen(true);
-  };
-
-  const openMilestonePointer = (item: MilestoneItem) => {
-    setSelectedMilestoneItem(item);
-    setCustomPointerData({});
-    setPopupType('milestone-detail');
-    setPopupChartKind(null);
     setIsPopupOpen(true);
   };
 
@@ -736,13 +611,6 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
   const latestCheckupDate = isBaby
     ? mergedBabyMeasurements[mergedBabyMeasurements.length - 1]?.date ?? null
     : latestFetalM?.date ?? null;
-
-  const tempStatusTextClass = (severity: 'low' | 'normal' | 'elevated' | 'fever') => {
-    if (severity === 'normal') return 'text-emerald-700 dark:text-emerald-400';
-    if (severity === 'elevated') return 'text-amber-700 dark:text-amber-400';
-    if (severity === 'fever') return 'text-rose-700 dark:text-rose-400';
-    return 'text-sky-700 dark:text-sky-400';
-  };
 
   return (
     <>

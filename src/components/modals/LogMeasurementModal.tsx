@@ -27,7 +27,6 @@ import { doesRecordMatchProfile } from '../../utils/careInterpreter';
 import {
   computeExactAgeFromBirth,
   getLocalTodayDateStr,
-  WEEKS_PER_MONTH,
   formatAgeFromBirthDate,
 } from '../../utils/ageCalculator';
 import {
@@ -317,16 +316,6 @@ export const LogMeasurementModal: React.FC<LogMeasurementModalProps> = ({
   }, [activeProfile, date, editingBabyMeasurement, editingFetalMeasurement]);
 
   if (!isOpen || !activeProfile) return null;
-
-  const handleMonthsChange = (val: number) => {
-    setAgeMonths(val);
-    setAgeWeeks(Math.round(val * WEEKS_PER_MONTH * 100) / 100);
-  };
-
-  const handleWeeksChange = (val: number) => {
-    setAgeWeeks(val);
-    setAgeMonths(Math.round((val / WEEKS_PER_MONTH) * 100) / 100);
-  };
 
   // Live percentile preview for baby
   const currentWeightKg =

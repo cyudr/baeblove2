@@ -76,18 +76,13 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
   const [isCounting, setIsCounting] = useState(false);
   const [kickCount, setKickCount] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [kickNotes, setKickNotes] = useState('');
+  const [kickNotes] = useState('');
   const [kickSaveError, setKickSaveError] = useState<string | null>(null);
 
   // Popup modal state for pointer details
-  const [popupType, setPopupType] = useState<PopupCardType | null>(null);
+  const [popupType] = useState<PopupCardType | null>(null);
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const [isGraduateModalOpen, setIsGraduateModalOpen] = useState(false);
-
-  const openPopup = (type: PopupCardType) => {
-    setPopupType(type);
-    setIsPopupOpen(true);
-  };
 
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | null = null;
@@ -102,12 +97,6 @@ export const FetalHubView: React.FC<FetalHubViewProps> = ({
   }, [isCounting]);
 
   if (!activeProfile) return null;
-
-  const handleStartKickSession = () => {
-    setIsCounting(true);
-    setKickCount(0);
-    setElapsedSeconds(0);
-  };
 
   const handleKickTap = () => {
     if (!isCounting) {

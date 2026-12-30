@@ -157,8 +157,6 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   const [retrieveNotice, setRetrieveNotice] = useState<string | null>(null);
   const [isSavingGrowth, setIsSavingGrowth] = useState(false);
 
-  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
-  const [pendingClinicalDeleteKey, setPendingClinicalDeleteKey] = useState<string | null>(null);
   const [pendingAuthEdit, setPendingAuthEdit] = useState<PendingAuthEdit | null>(null);
   const [isAskGeminiOpen, setIsAskGeminiOpen] = useState(false);
   const [isLogCardExpanded, setIsLogCardExpanded] = useState(false);

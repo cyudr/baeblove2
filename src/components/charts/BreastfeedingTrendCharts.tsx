@@ -16,7 +16,7 @@ import { sessionDay } from '../../utils/nursingInsights';
 import { careToday, startOfWeek } from '../../lib/dayTimes';
 import { useApp } from '../../context/AppContext';
 import { getFigureZoomScale, useChartContainerWidth } from '../../hooks/useChartContainerWidth';
-import { formatMl, roundMl } from '../../utils/mlAmount';
+import { formatMl } from '../../utils/mlAmount';
 
 const DAILY_SPANS = APP_CONFIG.charts.routineSpans.daily;
 const WEEKLY_SPANS = APP_CONFIG.charts.routineSpans.weekly;
@@ -174,104 +174,6 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
   const durMonthlySpan = volMonthlySpan;
   const [hoveredDurIdx, setHoveredDurIdx] = useState<number | null>(null);
   const [pinnedDurKey, setPinnedDurKey] = useState<string | null>(null);
-
-  // Daily summary for focusedDate
-  const focusedDaySummary = useMemo(() => {
-    const daySessions = sessions.filter((s) => s.date === focusedDate);
-    let pumpMl = 0;
-    let handMl = 0;
-    let leftMl = 0;
-    let rightMl = 0;
-    let expressionCount = 0;
-    let expressionMin = 0;
-    let latchCount = 0;
-    let latchMin = 0;
-    let leftLatchMin = 0;
-    let rightLatchMin = 0;
-
-    for (const s of daySessions) {
-      if (s.sessionType === 'expression') {
-        expressionCount += 1;
-        expressionMin += Math.max(0, s.durationMin || 0);
-        const vol = Math.max(0, s.volumeMl || 0);
-        if (s.method === 'hand') {
-          handMl += vol;
-        } else {
-          pumpMl += vol;
-        }
-        if (s.leftVolumeMl !== undefined || s.rightVolumeMl !== undefined) {
-          leftMl += Math.max(0, s.leftVolumeMl || 0);
-          rightMl += Math.max(0, s.rightVolumeMl || 0);
-        } else if (s.side === 'left') {
-          leftMl += vol;
-        } else if (s.side === 'right') {
-          rightMl += vol;
-        } else if (s.side === 'both') {
-          leftMl += vol / 2;
-          rightMl += vol / 2;
-        }
-      } else {
-        latchCount += 1;
-        const dur = Math.max(0, s.durationMin || 0);
-        latchMin += dur;
-        if (s.leftDurationMin !== undefined || s.rightDurationMin !== undefined) {
-          leftLatchMin += Math.max(0, s.leftDurationMin || 0);
-          rightLatchMin += Math.max(0, s.rightDurationMin || 0);
-        } else if (s.side === 'left') {
-          leftLatchMin += dur;
-        } else if (s.side === 'right') {
-          rightLatchMin += dur;
-        } else if (s.side === 'both') {
-          leftLatchMin += dur / 2;
-          rightLatchMin += dur / 2;
-        }
-      }
-    }
-
-    const totalMl = roundMl(pumpMl + handMl);
-    const avgPerExpressionMl = expressionCount > 0 ? Math.round(totalMl / expressionCount) : 0;
-    const avgLatchMin = latchCount > 0 ? Math.round(latchMin / latchCount) : 0;
-    const avgExpressionMin = expressionCount > 0 ? Math.round(expressionMin / expressionCount) : 0;
-
-    return {
-      totalMl,
-      pumpMl: roundMl(pumpMl),
-      handMl: roundMl(handMl),
-      leftMl: Math.round(leftMl),
-      rightMl: Math.round(rightMl),
-      expressionCount,
-      expressionMin,
-      avgPerExpressionMl,
-      avgExpressionMin,
-      latchCount,
-      latchMin,
-      leftLatchMin: Math.round(leftLatchMin),
-      rightLatchMin: Math.round(rightLatchMin),
-      avgLatchMin,
-    };
-  }, [sessions, focusedDate]);
-
-  // Recommended next side based on the most recent latch session overall
-  const nextLatchSideHint = useMemo(() => {
-    const latestLatch = sessions.find((s) => s.sessionType === 'latch');
-    if (!latestLatch) return null;
-    if (latestLatch.side === 'left') {
-      return { recommended: 'Right', lastSide: 'Left', lastTime: latestLatch.time };
-    }
-    if (latestLatch.side === 'right') {
-      return { recommended: 'Left', lastSide: 'Right', lastTime: latestLatch.time };
-    }
-    // If both, recommend the side with fewer minutes logged in that session
-    if (
-      latestLatch.leftDurationMin !== undefined &&
-      latestLatch.rightDurationMin !== undefined &&
-      latestLatch.leftDurationMin !== latestLatch.rightDurationMin
-    ) {
-      const rec = latestLatch.leftDurationMin < latestLatch.rightDurationMin ? 'Left' : 'Right';
-      return { recommended: rec, lastSide: 'Both', lastTime: latestLatch.time };
-    }
-    return { recommended: 'Alternate', lastSide: 'Both', lastTime: latestLatch.time };
-  }, [sessions]);
 
   // Shared aggregator builder with X-axis auto-scaling to active data span
   const buildBuckets = useMemo(() => {
@@ -487,28 +389,6 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
 
   const volMax = Math.max(1, volScale.max);
   const durMax = Math.max(1, durScale.max);
-
-  const dailyGoalPct =
-    schedule.dailyVolumeTargetMl > 0
-      ? Math.min(100, Math.round((focusedDaySummary.totalMl / schedule.dailyVolumeTargetMl) * 100))
-      : 0;
-
-  const sessionGoalPct =
-    schedule.dailySessionsTarget > 0
-      ? Math.min(
-          100,
-          Math.round((focusedDaySummary.expressionCount / schedule.dailySessionsTarget) * 100)
-        )
-      : 0;
-
-  const totalLRMl = focusedDaySummary.leftMl + focusedDaySummary.rightMl;
-  const leftMlPct = totalLRMl > 0 ? Math.round((focusedDaySummary.leftMl / totalLRMl) * 100) : 50;
-
-  const totalLRLatch = focusedDaySummary.leftLatchMin + focusedDaySummary.rightLatchMin;
-  const leftLatchPct =
-    totalLRLatch > 0 ? Math.round((focusedDaySummary.leftLatchMin / totalLRLatch) * 100) : 50;
-
-  const canStepForward = focusedDate < todayStr;
 
   const renderSpanControls = (
     granularity: RoutineChartGranularity,

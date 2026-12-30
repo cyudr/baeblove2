@@ -147,7 +147,6 @@ export const GrowthVisitLogsCard: React.FC<GrowthVisitLogsCardProps> = ({
                       const weightPct = m.weightKg
                         ? calculatePercentile(m.weightKg, exactMonths, 'weight', activeProfile.gender)
                         : null;
-                      const deleteKey = `baby-m-${m.id}`;
 
                       return (
                         <tr
@@ -245,7 +244,6 @@ export const GrowthVisitLogsCard: React.FC<GrowthVisitLogsCardProps> = ({
                 </thead>
                 <tbody className="divide-y divide-stone-100 dark:divide-stone-800 text-stone-700 dark:text-stone-300">
                   {visibleClinicalFetalMeasurements.map((m) => {
-                    const deleteKey = `fetal-m-${m.id}`;
                     return (
                       <tr
                         key={m.id}

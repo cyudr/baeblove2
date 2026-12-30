@@ -404,7 +404,6 @@ export const DiaperOutputTrendChart: React.FC<DiaperOutputTrendChartProps> = ({
               const dayLabel = isToday ? 'Today' : formatChartDay(bucket.date);
               const dayBadge = getDayIndexLabel(bucket.date, birthDate);
               const isSelected = activeKey === bucket.date;
-              const effectiveWet = bucket.wetDiapers + bucket.mixedDiapers;
               const effectiveRowW = Math.max(
                 dailyContainerW,
                 dailySeries.length * routineChartCfg.dailyDiaperMinColPx
