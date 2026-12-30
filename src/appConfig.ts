@@ -1636,7 +1636,7 @@ export const APP_CONFIG = {
       /** Days drawn at least on each side of the days in view. */
       renderNearbyDays: 35,
     },
-    /** Moving 24-hour milk and solid food charts under Rhythms, Feed, Both (owner, Dec 22 2026). */
+    /** Moving 24-hour charts under Rhythms, Feed: milk always (owner, Dec 30 2026), solid food in Both. */
     movingTotal: {
       /** Length of the moving window. */
       windowHours: 24,

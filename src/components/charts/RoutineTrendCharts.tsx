@@ -139,8 +139,10 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   const [feedView, setFeedView] = useState<FeedPart>('both');
   const feedShowsMilk = showMilk && (!showMeals || feedView !== 'meal');
   const feedShowsMeals = showMeals && (!showMilk || feedView !== 'milk');
-  // Both shows only the moving 24-hour charts (owner, Dec 22 2026); the daily ones are under Milk and Meals.
-  const feedShowsMoving = feedShowsMilk && feedShowsMeals;
+  // Moving 24-hour milk is always in Feed (owner, Dec 30 2026), whichever part is picked and also when
+  // there is no Milk / Meals / Both switch. Both adds only the moving solid food (owner, Dec 22 2026);
+  // the daily charts are under Milk and Meals.
+  const feedShowsBoth = feedShowsMilk && feedShowsMeals;
   const focusDate = routineInsights.todayBucket.date;
   const todayStr = careToday();
   // One day past today shows the next-day forecast (src/utils/milkForecast.ts).
@@ -341,6 +343,8 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     trendControls.onGranularityChange('daily');
     trendControls.onDailySpanChange(d as DailySpanOption);
   };
+  // The Meals part has only the daily window buttons, so the milk chart above it stays daily too.
+  const mealsViewControls = { ...trendControls, granularity: 'daily' as const, dailySpan: sharedDays as DailySpanOption };
   // Rhythms date selector (owner, Dec 2026): the Day tab shows this day and every chart ends on it.
   // null = today, so the card follows the clock past the daily breakpoint.
   const [rhythmPickedDate, setRhythmPickedDate] = useState<string | null>(null);
@@ -659,7 +663,21 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
         <RhythmRangeContext.Provider value={rhythmRange}>
         {trendTab !== 'feed' && trendSlots[trendTab]}
 
-        {trendTab === 'feed' && feedShowsMilk && !feedShowsMoving && (
+        {trendTab === 'feed' && showMilk && (
+          <MovingMilkChart
+            records={records}
+            controls={feedShowsMilk ? trendControls : mealsViewControls}
+            estimatedTargetMl={routineInsights.estimatedTargetMl}
+            targetMinMl={routineInsights.targetMinMl}
+            targetMaxMl={routineInsights.targetMaxMl}
+            minRateMlPerKg={routineInsights.minRateMlPerKg}
+            maxRateMlPerKg={routineInsights.maxRateMlPerKg}
+            effectiveTargetMlPerKg={routineInsights.effectiveTargetMlPerKg}
+            birthDate={birthDate}
+            resolveWeightForDate={resolveWeightForDate}
+          />
+        )}
+        {trendTab === 'feed' && feedShowsMilk && !feedShowsBoth && (
           <FeedingVolumeTrendChart
             records={records}
             estimatedTargetMl={routineInsights.estimatedTargetMl}
@@ -676,24 +694,10 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             sharedControls={trendControls}
           />
         )}
-        {trendTab === 'feed' && feedShowsMoving && (
-          <MovingMilkChart
-            records={records}
-            controls={trendControls}
-            estimatedTargetMl={routineInsights.estimatedTargetMl}
-            targetMinMl={routineInsights.targetMinMl}
-            targetMaxMl={routineInsights.targetMaxMl}
-            minRateMlPerKg={routineInsights.minRateMlPerKg}
-            maxRateMlPerKg={routineInsights.maxRateMlPerKg}
-            effectiveTargetMlPerKg={routineInsights.effectiveTargetMlPerKg}
-            birthDate={birthDate}
-            resolveWeightForDate={resolveWeightForDate}
-          />
-        )}
-        {trendTab === 'feed' && feedShowsMoving && meals && meals.length > 0 && (
+        {trendTab === 'feed' && feedShowsBoth && meals && meals.length > 0 && (
           <MovingMealsChart meals={meals} records={records} birthDate={birthDate} controls={trendControls} />
         )}
-        {trendTab === 'feed' && feedShowsMeals && !feedShowsMoving && mealsSlot}
+        {trendTab === 'feed' && feedShowsMeals && !feedShowsBoth && mealsSlot}
         {trendTab === 'diapers' && (
           <DiaperOutputTrendChart
             records={records}
