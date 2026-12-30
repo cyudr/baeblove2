@@ -10,13 +10,17 @@ import {
 const CLEAR_KEY = 'stash-expired';
 
 /**
- * Milk past its storage limit, with one button that marks all of it as discarded (owner, Dec 27 2026).
+ * Milk past its storage limit leaves the list by itself and waits under Show (owner, Dec 30 2026). There,
+ * one button marks all of it as discarded (owner, Dec 27 2026).
  * The records stay in the stash history, and Undo works for a few seconds.
  */
 export const ExpiredStashLine: React.FC<{
   expired: MilkStashItem[];
   updateMilkStashItem: (id: string, updates: Partial<MilkStashItem>) => Promise<{ error?: string }>;
-}> = ({ expired, updateMilkStashItem }) => {
+  /** The list below shows the expired milk now. */
+  isShown: boolean;
+  onShow: (show: boolean) => void;
+}> = ({ expired, updateMilkStashItem, isShown, onShow }) => {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const isPending = useIsPendingDelete();
@@ -49,11 +53,21 @@ export const ExpiredStashLine: React.FC<{
   };
 
   return (
-    <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 flex items-center gap-2">
-      <div className="flex-1 min-w-0 text-xs text-rose-800 dark:text-rose-300">
-        <strong>{word}</strong>, {ml} mL, not counted
-        {error && <div className="font-semibold">{error}</div>}
+    <div className="pt-2 border-t border-stone-100 dark:border-stone-800 flex items-center gap-2">
+      <div className="flex-1 min-w-0 text-xs text-stone-600 dark:text-stone-300">
+        <strong className="text-stone-900 dark:text-white">{word}</strong>, {ml} mL
+        <div>Past the storage time, so not counted.</div>
+        {error && <div className="font-semibold text-rose-700 dark:text-rose-400">{error}</div>}
       </div>
+      <button
+        type="button"
+        onClick={() => onShow(!isShown)}
+        aria-pressed={isShown}
+        className="min-h-11 px-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-bold text-emerald-700 dark:text-emerald-400 shrink-0 cursor-pointer"
+      >
+        {isShown ? 'Hide' : 'Show'}
+      </button>
+      {isShown && (
       <button
         type="button"
         onClick={clear}
@@ -62,6 +76,7 @@ export const ExpiredStashLine: React.FC<{
       >
         {saving ? 'Clearing' : 'Discard all'}
       </button>
+      )}
     </div>
   );
 };

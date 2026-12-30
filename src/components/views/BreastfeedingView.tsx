@@ -25,6 +25,9 @@ import {
 import { EditAuthModal } from '../modals/EditAuthModal';
 import { BreastfeedingTrendCharts } from '../charts/BreastfeedingTrendCharts';
 import { NursingInsights } from '../charts/NursingInsights';
+import { canJoinBottle, openFridgeBottle } from '../../utils/openBottle';
+import { SeveralPumpsSheet } from './nursing/SeveralPumpsSheet';
+import { storePumpedMilk } from './nursing/storePumpedMilk';
 import { sessionDay, averageDailyEbmIntake, intervalHoursAfter, nextPumpAnchor, weaningStatus } from '../../utils/nursingInsights';
 import { StashTrend } from './nursing/StashTrend';
 import { TabHeader, TAB_TOOL_BUTTON } from '../common/TabHeader';
@@ -467,6 +470,8 @@ export const BreastfeedingView: React.FC = () => {
   const showSheetMore = isSheetMoreOpen || formComfort !== 'comfortable' || formNotes.trim() !== '';
   const [formError, setFormError] = useState<string | null>(null);
   const [formNotice, setFormNotice] = useState<string | null>(null);
+  const [formNewBottle, setFormNewBottle] = useState<boolean>(false);
+  const [isSeveralOpen, setIsSeveralOpen] = useState<boolean>(false);
   const [isSavingForm, setIsSavingForm] = useState<boolean>(false);
 
   const resetSessionForm = (refreshClock = true) => {
@@ -484,6 +489,7 @@ export const BreastfeedingView: React.FC = () => {
     setFormRightVolMl('');
     setFormStorage('fridge');
     setFormAddToStash(true);
+    setFormNewBottle(false);
     setFormAlsoLogRoutine(false);
     setFormComfort('comfortable');
     setFormNotes('');
@@ -652,6 +658,11 @@ export const BreastfeedingView: React.FC = () => {
     if (feed.error) setFormNotice(`The session was deleted, but not its feed in Routine: ${feed.error}`);
   };
 
+  const openBottle = useMemo(
+    () => openFridgeBottle(activeMilkStashItems, nowMs, milkFreshnessConfig),
+    [activeMilkStashItems, nowMs, milkFreshnessConfig]
+  );
+
   const {
     handleSaveSessionForm,
     removeLinkedFeed,
@@ -686,6 +697,7 @@ export const BreastfeedingView: React.FC = () => {
     formLeftVolMl,
     formLoggedBy,
     formMethod,
+    formNewBottle,
     formNotes,
     formRightDurMin,
     formRightVolMl,
@@ -694,7 +706,9 @@ export const BreastfeedingView: React.FC = () => {
     formTime,
     formTimerSecState,
     formVolumeMl,
+    milkFreshnessConfig,
     minutesSignature,
+    openBottle,
     pendingTimerReset,
     removeRoutineRecord,
     resetSessionForm,
@@ -1111,6 +1125,13 @@ export const BreastfeedingView: React.FC = () => {
         formLeftVolMl={formLeftVolMl}
         formLoggedBy={formLoggedBy}
         formMethod={formMethod}
+        formNewBottle={formNewBottle}
+        setFormNewBottle={setFormNewBottle}
+        openBottle={openBottle}
+        openSeveral={() => {
+          closeLogSheet();
+          setIsSeveralOpen(true);
+        }}
         formNotes={formNotes}
         formNotice={formNotice}
         formRightDurMin={formRightDurMin}
@@ -1148,6 +1169,39 @@ export const BreastfeedingView: React.FC = () => {
         showSheetMore={showSheetMore}
         stepNumeric={stepNumeric}
       />
+
+      {isSeveralOpen && (
+        <SeveralPumpsSheet
+          onClose={() => setIsSeveralOpen(false)}
+          loggers={availableLoggers}
+          defaultLoggedBy={defaultLoggedBy}
+          method={breastfeedingSchedule.preferredMethod}
+          sessions={activeBreastfeedingSessions}
+          addBreastfeedingSession={addBreastfeedingSession}
+          openBottle={openBottle}
+          store={(sessions, location, loggedBy) => {
+            const pumps = sessions
+              .filter((s) => (s.volumeMl ?? 0) > 0)
+              .map((s) => ({ date: s.date, time: s.time, ml: s.volumeMl ?? 0 }));
+            const joins =
+              location === 'fridge' && openBottle !== null && canJoinBottle(openBottle, pumps, Date.now(), milkFreshnessConfig);
+            return storePumpedMilk({
+              sessions,
+              bottle: joins ? openBottle : null,
+              location,
+              method: breastfeedingSchedule.preferredMethod,
+              loggedBy,
+              addMilkStashItem,
+              updateMilkStashItem,
+              updateBreastfeedingSession,
+            });
+          }}
+          onSaved={(notice) => {
+            setIsSeveralOpen(false);
+            setFormNotice(notice);
+          }}
+        />
+      )}
 
       {/* Live timer: always open. Finish opens the log sheet filled in from the timer */}
       <NursingLiveTimer

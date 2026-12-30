@@ -474,14 +474,16 @@ Daily care.
 Pumping and latching. Live timers for left and right with Pause, Resume and Finish (tap **Started** to
 set when it really began, and the minutes follow), a guided power pump, the pump schedule and
 daily goal (**Schedule** can count a latch towards the next pump time), and the **milk stash**: bags and bottles with where they are kept, how long they stay
-good (CDC/AAP guidance), one button to discard everything expired (the feed form never offers
-expired milk), moving and thawing, and a "bottles for tomorrow" plan. Correcting a pump also corrects its
+good (CDC/AAP guidance). Small pumps can join the open **fridge bottle**, which keeps the date of its
+oldest milk, or make a new one. Expired milk is not counted and waits under **Show**, where one button
+discards it all (the feed form never offers it). There is also moving and thawing, and a "bottles for tomorrow" plan. Correcting a pump also corrects its
 unused bottle, and a timer that was never saved is shown until you save or clear it. A night mode dims
 the screen during night feeds. A latch, or milk fed fresh, can also be logged as a feed in Routine; edit
 the session to add that feed later or take it out again. Deleting the session deletes that feed too.
 On the latch form, **Weigh before and after** turns two weights (same clothes and diaper) into an estimate
 of the milk taken, about 1 mL for each gram. It goes into the remark and, with "Also log in Routine", into the day's milk.
-The weight before stays on that phone for 3 hours, until after the latch.
+The weight before stays on that phone for 3 hours, until after the latch. For past pumps, **Add several
+past pumps at once** on the pump form is one list with one Save.
 
 ### Growth
 Weight, length, head size and temperature. Log tiles for Measure, Vaccine and Visit (paediatric
