@@ -408,20 +408,6 @@ export const BreastfeedingView: React.FC = () => {
     };
   }, [latestLatch, nowMs]);
 
-  // Status card leads with latch when latches outnumber expressions recently (mostly-latching mums).
-  const latchLedHero = useMemo(() => {
-    const cutoffMs = Date.now() - APP_CONFIG.breastfeeding.heroLookbackDays * 86_400_000;
-    let latch = 0;
-    let expr = 0;
-    for (const s of activeBreastfeedingSessions) {
-      const ms = parseLocalDateTimeMs(s.date, s.time);
-      if (ms === null || ms < cutoffMs) continue;
-      if (s.sessionType === 'latch') latch += 1;
-      else expr += 1;
-    }
-    return latch > expr;
-  }, [activeBreastfeedingSessions]);
-
   // =========================================================================
   // Foldable Log / Edit Breastfeeding Session Form State
   // =========================================================================
@@ -1039,7 +1025,6 @@ export const BreastfeedingView: React.FC = () => {
         effectiveSessionsTarget={effectiveSessionsTarget}
         handleAddNextExpressionAlarm={handleAddNextExpressionAlarm}
         lastLatchInfo={lastLatchInfo}
-        latchLedHero={latchLedHero}
         latestExpression={latestExpression}
         nextExpressionStatus={nextExpressionStatus}
         nowMs={nowMs}

@@ -1195,8 +1195,6 @@ export const APP_CONFIG = {
       stepMl: 10,
       maxMl: 400,
     },
-    /** Status card leads with "since last latch" when latches outnumber expressions over this many days. */
-    heroLookbackDays: 7,
     /** Default caregiver label for Nursing tab sessions, stash batches, and movements. */
     defaultLoggedBy: 'Mum' as string,
     /** Standardized milk storage container types & short codes used for default `type_time` batch labels. */
