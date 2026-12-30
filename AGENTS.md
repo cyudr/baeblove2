@@ -39,6 +39,7 @@ The only markdown files at the top level are `README.md`, `AGENTS.md` and `CLAUD
 | `supabase/schema.sql` | Idempotent DB schema. See `README.md` §2.6. | AI Studio + Claude |
 | `supabase/push-schedule.sql` | Optional push-reminder job, run once by hand with the owner's values. | Claude |
 | `tests/` | Vitest unit tests (`npx vitest run`), run in CI on every pull request. | AI Studio + Claude |
+| `e2e/` | Browser check, run in CI on every pull request: opens every tab and Settings page and saves in the main forms, with invented records (`testData.mjs`, never real ones) and no real database. `startSize.mjs` limits the files the app starts with. | Claude |
 | `README.md` | Start here, setup guide (Supabase, Vercel, push, backups, local dev, database reference) and user guide per tab. Update it when setup steps, env vars or a tab's main features change. | AI Studio + Claude |
 | `docs/architecture.md`, `docs/design.md` | Living specs, maintained by AI Studio. | AI Studio (Claude: edit only when the owner asks) |
 | `docs/data-model.md` | Datapoint audit: where every logged field is stored, plus proposed data-structure changes. | AI Studio + Claude |
@@ -71,7 +72,8 @@ The only markdown files at the top level are `README.md`, `AGENTS.md` and `CLAUD
    server does not find them without it, and only fails once it runs.
    `api/mcp.ts` (the Claude connector) is read only: `api/_mcpData.ts` may only send GET.
 6. **Must build:** `bun run lint` (tsc), `bun run test` (Vitest) and `bun run build` must pass.
-   CI (`.github/workflows/ci.yml`) runs all three on every pull request.
+   CI (`.github/workflows/ci.yml`) runs all three on every pull request, and the browser check in `e2e/`.
+   When you rename a tab, a Settings page or a Save button, change `e2e/check.mjs` too.
 7. **Sizes scale with the device.** `src/utils/deviceScale.ts` detects the device and
    viewport and sets `--bae-device-scale`, which multiplies the root font size (tuned in
    `APP_CONFIG.ui.viewport.deviceScale`). Write sizes in rem: Tailwind's scale
