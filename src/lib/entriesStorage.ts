@@ -45,6 +45,8 @@ export type SettingKey =
   | 'align_rhythm'
   | 'activity_tab'
   | 'apple_shortcut'
+  | 'answered_sleep_gaps'
+  | 'answered_record_checks'
   | 'units'
   | 'formula_settings'
   | 'active_profile'

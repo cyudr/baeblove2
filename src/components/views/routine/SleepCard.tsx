@@ -26,6 +26,7 @@ import { nightRangeText } from '../../../lib/dayTimes';
 import { resolveSleepMove, startFromClock } from '../../../utils/sleepMove';
 import { usualAwakeRange } from '../../../utils/sleepPatterns';
 import { NightStretchTrend } from './NightStretchTrend';
+import { SleepGapsSheet, useSleepGaps } from './SleepGapsSheet';
 import { SleepMovePanel } from './SleepMovePanel';
 import { SleepPlaceChips } from './SleepPlaceChips';
 import { chipClass, inputClass } from './sleepStyles';
@@ -160,6 +161,8 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
   // Changes with the records or the day, not with every tick.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const usualAwake = useMemo(() => usualAwakeRange(spans, now), [spans, toDateStr(new Date(now))]);
+  const { gaps, addAnswered } = useSleepGaps(spans, now);
+  const [gapsOpen, setGapsOpen] = useState(false);
   /** The sleep this one carries on from, when baby was moved ("Moved"). */
   const movedFrom = useMemo(() => {
     if (!running) return null;
@@ -708,6 +711,27 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
         <div className={`${labelClass} mb-1`}>Where</div>
         <SleepPlaceChips value={running ? running.place ?? '' : nextPlace} onChange={changePanelPlace} />
       </div>
+
+      {gaps.length > 0 && (
+        <div className="pt-3 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between gap-2">
+          <p className="min-w-0 text-xs text-stone-600 dark:text-stone-300">
+            <b className="text-stone-900 dark:text-white">
+              {gaps.length} long {gaps.length === 1 ? 'gap' : 'gaps'} without a sleep
+            </b>{' '}
+            in the last {APP_CONFIG.sleep.gaps.lookBackDays} days
+          </p>
+          <button
+            type="button"
+            onClick={() => setGapsOpen(true)}
+            className="shrink-0 min-h-11 px-3 rounded-xl border border-indigo-200 dark:border-indigo-800 text-xs font-bold text-indigo-800 dark:text-indigo-200 cursor-pointer"
+          >
+            Fill in
+          </button>
+        </div>
+      )}
+      {gapsOpen && (
+        <SleepGapsSheet gaps={gaps} addAnswered={addAnswered} caregiver={recent[0]?.record.name ?? null} onClose={() => setGapsOpen(false)} />
+      )}
 
       {!running && <NightStretchTrend spans={spans} now={now} />}
 
