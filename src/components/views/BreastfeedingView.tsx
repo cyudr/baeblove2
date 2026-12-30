@@ -133,7 +133,7 @@ export const BreastfeedingView: React.FC = () => {
       : null;
   const latchLeftSec = clockSec(timerState.latchLeft, nowMs);
   const latchRightSec = clockSec(timerState.latchRight, nowMs);
-  const [timerLatchAlsoLogRoutine, setTimerLatchAlsoLogRoutine] = useState<boolean>(false);
+  const [timerLatchAlsoLogRoutine] = useState<boolean>(false);
   // Expression timer
   // Pump/hand timer: independent Left/Right clocks that can run together (double pumping).
   // exprSec is the wall-clock session length while either side runs.
@@ -153,14 +153,13 @@ export const BreastfeedingView: React.FC = () => {
   const [isDimMode, setIsDimMode] = useState<boolean>(false);
   const [exprMethod, setExprMethod] = useState<ExpressionMethod>(breastfeedingSchedule.preferredMethod);
   const [exprQuickMl, setExprQuickMl] = useState<string>('');
-  const [exprQuickStorage, setExprQuickStorage] = useState<MilkStorageLocation>('fridge');
+  const [exprQuickStorage] = useState<MilkStorageLocation>('fridge');
   const [timerNotice, setTimerNotice] = useState<string | null>(null);
-  const [isSavingTimer, setIsSavingTimer] = useState<boolean>(false);
+  const [, setIsSavingTimer] = useState<boolean>(false);
   // Timer that filled the log sheet: reset only once that sheet is saved, so closing the sheet keeps the time
   const [pendingTimerReset, setPendingTimerReset] = useState<BreastfeedingSessionType | null>(null);
 
   const isAnyTimerRunning = latchActiveSide !== null || exprRunning;
-
 
   useEffect(() => {
     const intervalMs = isAnyTimerRunning
@@ -836,8 +835,6 @@ export const BreastfeedingView: React.FC = () => {
   // Foldable Logged Sessions Table State
   // =========================================================================
   const [sessionFilter, setSessionFilter] = useState<SessionFilterMode[]>([]);
-  const [confirmDeleteSessionId, setConfirmDeleteSessionId] = useState<string | null>(null);
-
 
   // =========================================================================
   // Modals: Schedule Config & CDC/AAP Storage Freshness Guide
@@ -858,7 +855,6 @@ export const BreastfeedingView: React.FC = () => {
   const visibleStashRows = isStashTableExpanded
     ? filteredStashEntries
     : filteredStashEntries.slice(0, foldedLogLimit);
-
 
   // =========================================================================
   // Redesigned layout: quick-log sheet, today strip, compact stash, day log
@@ -993,8 +989,6 @@ export const BreastfeedingView: React.FC = () => {
     activeMilkStashItems,
     sessionFilter,
   });
-
-
 
   return (
     <div className="space-y-3">

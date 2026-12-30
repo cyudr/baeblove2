@@ -309,7 +309,6 @@ export const GrowthRecordsCard: React.FC<GrowthRecordsCardProps> = ({
                   }
 
                   const m = item.m;
-                  const deleteKey = `baby-m-${m.id}`;
                   const extras = [
                     m.lengthCm ? UnitConverter.formatLength(m.lengthCm, unitSystem) : null,
                     m.headCircumferenceCm ? `HC ${UnitConverter.formatLength(m.headCircumferenceCm, unitSystem)}` : null,

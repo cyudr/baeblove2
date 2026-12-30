@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { careToday } from '../../../lib/dayTimes';
-import { Plus, X, Trash2, AlertTriangle, ChevronDown, ExternalLink } from 'lucide-react';
+import { Plus, X, Trash2, AlertTriangle, ChevronDown } from 'lucide-react';
 import { confirmDelete } from '../../../lib/deleteConfirm';
 import { APP_CONFIG } from '../../../appConfig';
 import { useApp } from '../../../context/AppContext';
@@ -15,9 +15,6 @@ import { getProfileAgeDays } from '../../../utils/stageTimeline';
 import { summariseMeals } from '../../../utils/mealSummary';
 import { MealFields, mealDraftToPayload } from './MealFields';
 
-const pad = (n: number) => String(n).padStart(2, '0');
-const toDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const toTimeStr = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const shortDate = (date: string | null) =>
   date ? new Date(`${date}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : '';
 
@@ -38,25 +35,6 @@ interface MealForm {
 const inputClass =
   'mt-1 w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-emerald-500';
 const labelClass = 'min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300';
-
-function chipClass(active: boolean, tone: 'emerald' | 'rose' = 'emerald') {
-  const on = tone === 'rose' ? 'bg-rose-700 border-rose-700 text-white' : 'bg-emerald-700 border-emerald-700 text-white';
-  return `min-h-9 px-3 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
-    active ? on : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
-  }`;
-}
-
-const SourceLink: React.FC = () => (
-  <a
-    href={APP_CONFIG.meals.allergySourceUrl}
-    target="_blank"
-    rel="noopener noreferrer"
-    className="inline-flex items-center gap-1 underline underline-offset-2"
-  >
-    {APP_CONFIG.meals.allergySourceLabel}
-    <ExternalLink className="w-3 h-3" aria-hidden="true" />
-  </a>
-);
 
 /**
  * Routine meals card: log solid food, see today's meals, every food tried so far (with the
@@ -79,22 +57,6 @@ export const MealsCard: React.FC = () => {
   const openForm = (next: MealForm) => {
     setError(null);
     setForm(next);
-  };
-
-  const openNew = () => {
-    const at = new Date();
-    openForm({
-      editingId: null,
-      food: '',
-      amount: '',
-      firstTime: null,
-      allergen: '',
-      reaction: '',
-      date: toDateStr(at),
-      time: toTimeStr(at),
-      caregiver: summary.sorted[0]?.name ?? '',
-      remark: '',
-    });
   };
 
   const openEdit = (r: MealRecord) => {
@@ -156,7 +118,6 @@ export const MealsCard: React.FC = () => {
     }
     setForm(null);
   };
-
 
   // Records card: edit a meal in this card's form (the edit lock was already passed there).
   useRecordEditIntent('meal', (record) => openEdit(record));

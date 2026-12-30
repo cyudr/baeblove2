@@ -623,23 +623,6 @@ export const FeedingVolumeTrendChart: React.FC<FeedingVolumeTrendChartProps> = (
               const showXLabel =
                 (dailySeries.length - 1 - idx) % labelStride === 0 || isSelected || isToday;
               const showTopValue = colPx >= 26 || isSelected;
-              const tooltipRec = dayTarget
-                ? ` · Recommended ${dayTarget.targetMl} mL${
-                    dayTarget.minMl !== null && dayTarget.maxMl !== null
-                      ? ` (Min–Max ${dayTarget.minMl}–${dayTarget.maxMl} mL)`
-                      : ''
-                  }${
-                    dayTarget.weightKg !== null
-                      ? ` · ${UnitConverter.formatKgValue(dayTarget.weightKg)} kg`
-                      : ''
-                  }${
-                    projectedPlan.projectedFeedCount > 0
-                      ? ` · +${projectedPlan.projectedFeedCount} proj. feed${
-                          projectedPlan.projectedFeedCount === 1 ? '' : 's'
-                        }`
-                      : ''
-                  }`
-                : '';
               return (
                 <div
                   key={bucket.date}

@@ -117,7 +117,6 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
   const [pickedKinds, setPickedKinds] = useState<RecordKindChip[]>([]);
   const [loggerFilter, setLoggerFilter] = useState<string[]>([]);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
-  const [pendingDeleteKey, setPendingDeleteKey] = useState<string | null>(null);
   const [pendingEditAction, setPendingEditAction] = useState<PendingEditAction | null>(null);
   const [editingRoutineInHistory, setEditingRoutineInHistory] = useState<RoutineRecord | null>(null);
   const [editingGrowthInHistory, setEditingGrowthInHistory] = useState<GrowthRecord | null>(null);
@@ -1150,7 +1149,6 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
 
                   <div className="space-y-1.5">
                     {group.items.map((item) => {
-                      const confirmKey = `dup-${item.rowKey}`;
                       return (
                         <div
                           key={item.rowKey}

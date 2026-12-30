@@ -122,7 +122,6 @@ function greetingFor(hour: number): string {
 
 const cardClass =
   'bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs p-4 sm:p-5 transition-colors';
-const cardButtonClass = `${cardClass} w-full text-left cursor-pointer hover:border-stone-300 dark:hover:border-stone-700 flex flex-col justify-start`;
 
 const SectionHeader: React.FC<{ title: string; right?: React.ReactNode }> = ({ title, right }) => (
   <div className="flex items-center justify-between gap-2">
@@ -373,7 +372,6 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
     p.isTodayBucket && p.nextFeed && careDayOf(p.nextFeed.recommendedTimestampMs) === bucket.date ? parseClockMinutes(p.nextFeed.recommendedTime) : null;
 
   const hasTarget = p.targetEligible && p.targetMl !== null && p.targetMl > 0;
-  const ringScale = hasTarget ? Math.max(p.targetMl as number, bucket.totalMl) : bucket.totalMl;
   const gapMl = hasTarget ? Math.max(0, roundMl((p.targetMl as number) - bucket.totalMl)) : null;
 
   const feedMins = bucket.feedEntries
