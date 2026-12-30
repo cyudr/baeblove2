@@ -23,7 +23,6 @@ export interface NursingStatusCardsProps {
         timeLabel: string;
         durationLabel: string;
         sideLabel: string;
-        nextSide: string;
         elapsedLabel: string | null;
     } | null;
   latestExpression: BreastfeedingSession | null;
@@ -57,8 +56,7 @@ const LastRow: React.FC<{
   label: string;
   time: string | null;
   details: Array<string | null> | null;
-  end?: string | null;
-}> = ({ dot, label, time, details, end }) => (
+}> = ({ dot, label, time, details }) => (
   <div className="flex items-center gap-2 py-2">
     <span className={`w-2 h-2 rounded-full shrink-0 ${dot}`} />
     <span className="text-xs font-bold text-stone-700 dark:text-stone-300 shrink-0 min-w-[4.25rem]">{label}</span>
@@ -68,7 +66,6 @@ const LastRow: React.FC<{
         {details ? details.filter(Boolean).join(' · ') : 'None yet'}
       </span>
     </div>
-    {end && <span className="ml-auto shrink-0 text-[0.6875rem] font-bold text-violet-700 dark:text-violet-300">{end}</span>}
   </div>
 );
 
@@ -182,8 +179,7 @@ export const NursingStatusCards: React.FC<NursingStatusCardsProps> = ({
             dot="bg-violet-600 dark:bg-violet-500"
             label="Last latch"
             time={lastLatchInfo && lastLatchInfo.timeLabel}
-            details={lastLatchInfo && [lastLatchInfo.durationLabel, lastLatchInfo.elapsedLabel]}
-            end={lastLatchInfo && `Next: ${lastLatchInfo.nextSide}`}
+            details={lastLatchInfo && [`${lastLatchInfo.durationLabel}, ${lastLatchInfo.sideLabel.toLowerCase()} side${lastLatchInfo.sideLabel === 'Both' ? 's' : ''}`, lastLatchInfo.elapsedLabel]}
           />
         </div>
       </div>

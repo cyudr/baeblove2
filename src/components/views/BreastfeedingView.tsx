@@ -385,16 +385,6 @@ export const BreastfeedingView: React.FC = () => {
   const lastLatchInfo = useMemo(() => {
     if (!latestLatch) return null;
     const lastMs = parseLocalDateTimeMs(latestLatch.date, latestLatch.time);
-    let nextSide = 'Alternate';
-    if (latestLatch.side === 'left') nextSide = 'Right';
-    else if (latestLatch.side === 'right') nextSide = 'Left';
-    else if (
-      latestLatch.leftDurationMin !== undefined &&
-      latestLatch.rightDurationMin !== undefined &&
-      latestLatch.leftDurationMin !== latestLatch.rightDurationMin
-    ) {
-      nextSide = latestLatch.leftDurationMin < latestLatch.rightDurationMin ? 'Left' : 'Right';
-    }
     const todayStr = getCurrentDateStr();
     return {
       timeLabel:
@@ -403,7 +393,6 @@ export const BreastfeedingView: React.FC = () => {
           : `${formatRecentDate(latestLatch.date)} ${latestLatch.time}`,
       durationLabel: formatSessionDuration(latestLatch.durationMin, latestLatch.durationSec),
       sideLabel: formatSideLabel(latestLatch.side),
-      nextSide,
       elapsedLabel: lastMs !== null ? formatElapsedCompact(nowMs - lastMs) : null,
     };
   }, [latestLatch, nowMs]);
@@ -1200,7 +1189,6 @@ export const BreastfeedingView: React.FC = () => {
         exprSec={exprSec}
         isAnyTimerRunning={isAnyTimerRunning}
         isPowerSheetOpen={isPowerSheetOpen}
-        lastLatchInfo={lastLatchInfo}
         latchActiveSide={latchActiveSide}
         latchLeftSec={latchLeftSec}
         latchRightSec={latchRightSec}
