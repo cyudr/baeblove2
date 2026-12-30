@@ -36,7 +36,7 @@ async function check(name, steps) {
     const tab = (label) => page.locator('nav').last().getByRole('button', { name: label, exact: true }).click();
     const looksRight = async (where) => {
       await page.waitForTimeout(700);
-      if (await page.getByText(/something went wrong/i).count()) problems.push(`${name}: ${where} shows the error screen`);
+      if (await page.getByText(/hit a problem/).count()) problems.push(`${name}: ${where} shows the error screen`);
       const wide = await page.evaluate(() => {
         const box = document.querySelector('#bae-scroll');
         return box ? box.scrollWidth - box.clientWidth : 0;
