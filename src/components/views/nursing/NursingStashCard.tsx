@@ -26,7 +26,8 @@ import {
   getLocalNowTimeStr as getCurrentTimeStr,
 } from '../../../utils/ageCalculator';
 import { deleteWithUndo } from '../../../lib/undoStore';
-import { formatDateWords } from '../../../utils/formatDate';
+import { toLocalYmd } from '../../../utils/nursingInsights';
+import { formatClock, formatDateWords } from '../../../utils/formatDate';
 import {
   formatStorageLocationLabel,
   formatShortDurationLimit,
@@ -371,6 +372,10 @@ export const NursingStashCard: React.FC<NursingStashCardProps> = ({
                       <span className="font-mono">{item.remainingVolumeMl} mL</span> ·{' '}
                       {formatStorageLocationLabel(item.location)}
                     </div>
+                    <div className="text-xs text-stone-600 dark:text-stone-300">
+                      Oldest milk {formatDateWords(item.expressedDate)} {item.expressedTime.slice(0, 5)}, use by{' '}
+                      {formatDateWords(toLocalYmd(new Date(freshness.expiresAtMs)))} {formatClock(new Date(freshness.expiresAtMs))}
+                    </div>
                     <div className="flex items-center gap-1.5">
                       <div className={`flex-1 h-1.5 rounded-full overflow-hidden ${tone.track}`}>
                         <div className={`h-full ${tone.bar}`} style={{ width: `${pct}%` }} />
@@ -406,6 +411,11 @@ export const NursingStashCard: React.FC<NursingStashCardProps> = ({
           <ExpiredStashLine
             expired={activeStashEntries.filter(({ freshness }) => freshness.state === 'expired').map(({ item }) => item)}
             updateMilkStashItem={updateMilkStashItem}
+            isShown={isStashPanelOpen && stashFilter === 'expired'}
+            onShow={(show) => {
+              setStashFilter(show ? 'expired' : 'available');
+              setIsStashPanelOpen(show);
+            }}
           />
 
           {milkFreshnessConfig.roomIsWarm && stashTotals.byLoc.room.ml > 0 && (
@@ -714,15 +724,18 @@ export const NursingStashCard: React.FC<NursingStashCardProps> = ({
           <div role="group" aria-label="Show bags" className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
             {(
               [
-                { value: 'available', label: `Available (${activeStashEntries.length})` },
+                { value: 'available', label: `Available (${activeStashEntries.length - stashTotals.expiredCount})` },
                 {
                   value: 'use-soon',
-                  label: `Priority (${stashTotals.useSoonCount + stashTotals.expiredCount})`,
+                  label: `Use soon (${stashTotals.useSoonCount})`,
                 },
                 { value: 'room', label: 'Room' },
                 { value: 'fridge', label: 'Fridge' },
                 { value: 'freezer', label: 'Freezer' },
                 { value: 'deep-freezer', label: 'Deep' },
+                ...(stashTotals.expiredCount > 0 || stashFilter === 'expired'
+                  ? [{ value: 'expired', label: `Expired (${stashTotals.expiredCount})` }]
+                  : []),
               ] as Array<{ value: StashFilterMode; label: string }>
             ).map((tab) => (
               <button

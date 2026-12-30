@@ -16,7 +16,7 @@ import type {
   BreastfeedingSession,
   BreastfeedingSessionType,
   ExpressionMethod,
-  MilkContainerType,
+  MilkFreshnessConfig,
   MilkStashItem,
   MilkStorageLocation,
 } from '../../../types';
@@ -25,6 +25,8 @@ import {
   getLocalNowTimeStr as getCurrentTimeStr,
 } from '../../../utils/ageCalculator';
 import type { DraftEnd } from '../../../lib/timerDrafts';
+import { bottleOfSession, canJoinBottle, sharedBottleAfterEdit } from '../../../utils/openBottle';
+import { storePumpedMilk } from './storePumpedMilk';
 import { bottleAfterSessionEdit } from '../../../utils/stashTake';
 import { followSessionEdit, removeFeedFromRow, routineFeedFor } from '../../../lib/nursingLinks';
 import { confirmDelete } from '../../../lib/deleteConfirm';
@@ -32,7 +34,6 @@ import { parseMl } from '../../../utils/mlAmount';
 import {
   formatStorageLocationLabel,
   formatSideLabel,
-  buildDefaultBatchLabel,
 } from './nursingHelpers';
 
 export interface UseNursingSessionActionsInput {
@@ -69,6 +70,8 @@ export interface UseNursingSessionActionsInput {
   formLeftVolMl: string;
   formLoggedBy: string;
   formMethod: ExpressionMethod;
+  /** The person chose a bottle of its own over the open fridge bottle. */
+  formNewBottle: boolean;
   formNotes: string;
   formRightDurMin: string;
   formRightVolMl: string;
@@ -82,7 +85,10 @@ export interface UseNursingSessionActionsInput {
         forMinutes: string;
     } | null;
   formVolumeMl: string;
+  milkFreshnessConfig: MilkFreshnessConfig;
   minutesSignature: (total: number, left?: number, right?: number) => string;
+  /** The fridge bottle new milk can join (utils/openBottle.ts). */
+  openBottle: MilkStashItem | null;
   pendingTimerReset: BreastfeedingSessionType | null;
   removeRoutineRecord: (id: number) => Promise<{ error?: string }>;
   resetSessionForm: (refreshClock?: boolean) => void;
@@ -148,6 +154,7 @@ export function useNursingSessionActions({
   formLeftVolMl,
   formLoggedBy,
   formMethod,
+  formNewBottle,
   formNotes,
   formRightDurMin,
   formRightVolMl,
@@ -156,7 +163,9 @@ export function useNursingSessionActions({
   formTime,
   formTimerSecState,
   formVolumeMl,
+  milkFreshnessConfig,
   minutesSignature,
+  openBottle,
   pendingTimerReset,
   removeRoutineRecord,
   resetSessionForm,
@@ -258,8 +267,14 @@ export function useNursingSessionActions({
           return;
         }
         // The bottle this pump made follows the correction, as long as nobody has used it.
-        const bottle = activeMilkStashItems.find((it) => it.sourceSessionId === editingSessionId);
-        const change = sessionType === 'expression' ? bottleAfterSessionEdit(bottle, payload) : null;
+        const bottle = bottleOfSession(editingSession, activeMilkStashItems);
+        const isShared = Boolean(bottle && editingSession && bottle.initialVolumeMl !== (editingSession.volumeMl ?? 0));
+        const change = 
+          sessionType !== 'expression' || !bottle
+            ? null
+            : isShared && editingSession
+              ? sharedBottleAfterEdit(bottle, editingSession, payload)
+              : bottleAfterSessionEdit(bottle, payload);
         const moved = bottle && change ? await updateMilkStashItem(bottle.id, change) : null;
         // The feed logged with it in Routine follows too, or is added when that was ticked.
         let routineProblem: string | null = null;
@@ -301,33 +316,35 @@ export function useNursingSessionActions({
         }
         const savedSession = res.session;
 
-        // Auto-add to Milk Storage Inventory when storing expressed milk
+        // Milk that is kept goes into the open fridge bottle, or makes a bottle or bag of its own.
+        let stashProblem: string | null = null;
+        const joinedBottle =
+          formStorage === 'fridge' &&
+          !formNewBottle &&
+          openBottle &&
+          canJoinBottle(openBottle, [{ date: payload.date, time: payload.time, ml: volumeMl ?? 0 }], Date.now(), milkFreshnessConfig)
+            ? openBottle
+            : null;
         if (
           sessionType === 'expression' &&
           formAddToStash &&
           formStorage !== 'fed-fresh' &&
           (volumeMl ?? 0) > 0
         ) {
-          const autoContainerType: MilkContainerType =
-            formStorage === 'freezer' || formStorage === 'deep-freezer' ? 'storage-bag' : 'bottle';
-          const stashRes = await addMilkStashItem({
-            expressedDate: payload.date,
-            expressedTime: payload.time,
-            initialVolumeMl: volumeMl ?? 0,
-            remainingVolumeMl: volumeMl ?? 0,
-            containerCount: 1,
-            containerType: autoContainerType,
-            containerLabel: buildDefaultBatchLabel(autoContainerType, payload.date, payload.time),
-            location: formStorage,
-            status: 'available',
-            sourceSessionId: savedSession?.id,
-            sourceMethod: formMethod,
-            loggedBy: payload.loggedBy || defaultLoggedBy,
-            notes: payload.notes,
-          });
-          if (!stashRes.error && stashRes.item && savedSession) {
-            await updateBreastfeedingSession(savedSession.id, { stashItemId: stashRes.item.id });
-          }
+          const kept = savedSession
+            ? await storePumpedMilk({
+                sessions: [savedSession],
+                bottle: joinedBottle,
+                location: formStorage,
+                method: formMethod,
+                loggedBy: payload.loggedBy || defaultLoggedBy,
+                notes: payload.notes,
+                addMilkStashItem,
+                updateMilkStashItem,
+                updateBreastfeedingSession,
+              })
+            : {};
+          stashProblem = kept.error ?? null;
         }
 
         // Optional feed in Routine, linked to this session
@@ -347,6 +364,10 @@ export function useNursingSessionActions({
         setFormNotice(
           routineProblem
             ? `Session logged, but not in Routine: ${routineProblem}`
+            : stashProblem
+              ? `Pump saved, but its milk was not added to the stash: ${stashProblem}`
+              : joinedBottle && (volumeMl ?? 0) > 0 && formAddToStash
+                ? `Pump saved and ${volumeMl} mL added to the fridge bottle.`
             : sessionType === 'expression' && formAddToStash && formStorage !== 'fed-fresh' && (volumeMl ?? 0) > 0
               ? `Pump saved and ${volumeMl} mL added to the ${formatStorageLocationLabel(formStorage).toLowerCase()} stash.`
               : 'Session logged.'
@@ -530,26 +551,17 @@ export function useNursingSessionActions({
         setTimerNotice(res.error);
       } else {
         if (exprQuickStorage !== 'fed-fresh' && parsedMl > 0) {
-          const autoContainerType: MilkContainerType =
-            exprQuickStorage === 'freezer' || exprQuickStorage === 'deep-freezer'
-              ? 'storage-bag'
-              : 'bottle';
-          const stashRes = await addMilkStashItem({
-            expressedDate: startDate,
-            expressedTime: startTime,
-            initialVolumeMl: parsedMl,
-            remainingVolumeMl: parsedMl,
-            containerCount: 1,
-            containerType: autoContainerType,
-            containerLabel: buildDefaultBatchLabel(autoContainerType, startDate, startTime),
-            location: exprQuickStorage,
-            status: 'available',
-            sourceSessionId: res.session?.id,
-            sourceMethod: exprMethod,
-            loggedBy: formLoggedBy.trim() || defaultLoggedBy,
-          });
-          if (!stashRes.error && stashRes.item && res.session) {
-            await updateBreastfeedingSession(res.session.id, { stashItemId: stashRes.item.id });
+          if (res.session) {
+            await storePumpedMilk({
+              sessions: [res.session],
+              bottle: null,
+              location: exprQuickStorage,
+              method: exprMethod,
+              loggedBy: formLoggedBy.trim() || defaultLoggedBy,
+              addMilkStashItem,
+              updateMilkStashItem,
+              updateBreastfeedingSession,
+            });
           }
         }
         resetExprTimer({ status: 'completed', recordTable: 'nursing', recordId: res.session?.id ?? null });

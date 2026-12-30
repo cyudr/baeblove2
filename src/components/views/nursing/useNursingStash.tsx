@@ -179,13 +179,12 @@ export function useNursingStash({
       hiddenStashIds.size > 0
         ? activeStashEntries.filter(({ item }) => !hiddenStashIds.has(item.id))
         : activeStashEntries;
-    if (stashFilter === 'available') return activeShown;
-    if (stashFilter === 'use-soon') {
-      return activeShown.filter(
-        ({ freshness }) => freshness.state === 'use-soon' || freshness.state === 'expired'
-      );
-    }
-    return activeShown.filter(({ item }) => item.location === stashFilter);
+    // Milk past its storage time has a list of its own, so it is never offered among the rest.
+    if (stashFilter === 'expired') return activeShown.filter(({ freshness }) => freshness.state === 'expired');
+    const usable = activeShown.filter(({ freshness }) => freshness.state !== 'expired');
+    if (stashFilter === 'available') return usable;
+    if (stashFilter === 'use-soon') return usable.filter(({ freshness }) => freshness.state === 'use-soon');
+    return usable.filter(({ item }) => item.location === stashFilter);
   }, [stashFilter, activeStashEntries, historyStashEntries, hiddenStashIds]);
 
   const canSelectStash = stashFilter !== 'history';

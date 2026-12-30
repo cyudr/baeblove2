@@ -196,7 +196,7 @@ export function generateDailyScheduleSlots(firstTimeHHMM: string, intervalHours:
   return slots;
 }
 
-export type StashFilterMode = 'available' | 'use-soon' | 'room' | 'fridge' | 'freezer' | 'deep-freezer' | 'history';
+export type StashFilterMode = 'available' | 'use-soon' | 'room' | 'fridge' | 'freezer' | 'deep-freezer' | 'expired' | 'history';
 /** Kinds in the Nursing Records toggle; several can be picked at once (empty shows all). */
 export type SessionFilterMode = 'expression' | 'latch' | 'stash';
 

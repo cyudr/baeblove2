@@ -2,6 +2,7 @@ import { StartAheadHint } from '../../common/TimeHints';
 import React from 'react';
 import {
   ChevronDown,
+  ListPlus,
   Minus,
   Plus,
   X,
@@ -13,11 +14,13 @@ import type {
   BreastSide,
   BreastfeedingSessionType,
   ExpressionMethod,
+  MilkStashItem,
   MilkStorageLocation,
   RoutineRecord,
 } from '../../../types';
 import { LinkedRoutineFeed } from './LinkedRoutineFeed';
 import { WeighLatch } from './WeighLatch';
+import { formatDateWords } from '../../../utils/formatDate';
 import { TimeShortcuts } from '../../common/TimeShortcuts';
 import {
   formatStorageLocationLabel,
@@ -39,6 +42,12 @@ export interface NursingLogSheetProps {
   formLeftVolMl: string;
   formLoggedBy: string;
   formMethod: ExpressionMethod;
+  formNewBottle: boolean;
+  setFormNewBottle: React.Dispatch<React.SetStateAction<boolean>>;
+  /** The fridge bottle new milk can join. */
+  openBottle: MilkStashItem | null;
+  /** Opens the list for several past pumps instead. */
+  openSeveral: () => void;
   formNotes: string;
   formNotice: string | null;
   formRightDurMin: string;
@@ -94,6 +103,10 @@ export const NursingLogSheet: React.FC<NursingLogSheetProps> = ({
   formLeftVolMl,
   formLoggedBy,
   formMethod,
+  formNewBottle,
+  setFormNewBottle,
+  openBottle,
+  openSeveral,
   formNotes,
   formNotice,
   formRightDurMin,
@@ -169,6 +182,16 @@ export const NursingLogSheet: React.FC<NursingLogSheetProps> = ({
                 selected={[sessionType === 'latch' ? 'latch' : 'pump']}
                 onToggle={(kind) => setSessionType(kind === 'latch' ? 'latch' : 'expression')}
               />
+            )}
+
+            {!editingSessionId && sessionType === 'expression' && (
+              <button
+                type="button"
+                onClick={openSeveral}
+                className="min-h-9 text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 cursor-pointer"
+              >
+                <ListPlus className="w-4 h-4" /> Add several past pumps at once
+              </button>
             )}
 
             {formNotice && (
@@ -416,6 +439,36 @@ export const NursingLogSheet: React.FC<NursingLogSheetProps> = ({
                   />
                   <span>Add to milk stash ({formatStorageLocationLabel(formStorage)})</span>
                 </label>
+              )}
+              {!editingSessionId && sessionType === 'expression' && formStorage === 'fridge' && formAddToStash && openBottle && (
+                <div>
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Which bottle">
+                    {[
+                      { own: false, label: `Add to the fridge bottle (${openBottle.remainingVolumeMl} mL)` },
+                      { own: true, label: 'New bottle' },
+                    ].map((o) => (
+                      <button
+                        key={o.label}
+                        type="button"
+                        aria-pressed={formNewBottle === o.own}
+                        onClick={() => setFormNewBottle(o.own)}
+                        className={`min-h-9 px-3 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
+                          formNewBottle === o.own
+                            ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900 border-stone-900 dark:border-white'
+                            : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                        }`}
+                      >
+                        {o.label}
+                      </button>
+                    ))}
+                  </div>
+                  {!formNewBottle && (
+                    <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
+                      Cool fresh milk first. The bottle keeps the date of its oldest milk, {formatDateWords(openBottle.expressedDate)}{' '}
+                      {openBottle.expressedTime.slice(0, 5)}.
+                    </p>
+                  )}
+                </div>
               )}
               {editingRoutineRow ? (
                 <LinkedRoutineFeed row={editingRoutineRow} onRemove={removeLinkedFeed} />
