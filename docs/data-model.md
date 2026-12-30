@@ -249,6 +249,8 @@ Stages tab writes (`completed_milestone`, `love_note`, `kick_session`) wait for 
 | `display_zoom` | `{ phone?, tablet?, laptop?, desktop?, wide? }`, each `{ overallPct, wordPct, figurePct }`: one set per kind of device (Dec 2026) | A size changed | `localStorage` preferences |
 | `auto_refresh` | `enabled`, `intervalMinutes` (Dec 2026) | Auto-reload changed | `localStorage` preferences |
 | `optimize_history`, `align_rhythm`, `activity_tab`, `apple_shortcut` | The value of the browser key of the same feature, see §4 (Dec 2026) | That choice changed | The browser key |
+| `answered_sleep_gaps` | `[startMs, endMs, profileId][]`: quiet times answered in "Was baby asleep?", newest 200 (Dec 2026) | Save in that sheet | The browser key `bae_answered_sleep_gaps_v1` |
+| `answered_record_checks` | `string[]`: record checks marked "This is right", newest 200 (Dec 2026) | Settings → Check records | The browser key `bae_answered_record_checks_v1` |
 | `day_times` | `DayTimes`: `dayStart`, `nightStart` (HH:MM; night runs from `nightStart` to `dayStart`), `dayBreak` (HH:MM the daily numbers start again, default `00:00`; separate from `dayStart`, only changes how records are counted, never the records), `weekStart` (0 = Sunday … 6 = Saturday), `feedGroupMin` (minutes, default 30: feeds logged within this of the one before count as the same feed; only changes how records are counted), `quietHoursFollowNight`, `timeZone` (`auto` = each device's own, or one IANA zone for every device; applied by `src/lib/timeZone.ts`). Read everywhere through `src/lib/dayTimes.ts`; defaults in `APP_CONFIG.dayTimes` (Dec 2026) | Settings → Day, units & display (`updateDayTimes`). With `quietHoursFollowNight` and quiet hours on, also writes `quiet_hours_start`/`quiet_hours_end` of the `"appConfig"` `alarm_settings` row | `localStorage` preferences (cache only) |
 | `caregivers` | `string[]`: caregiver names shown as one-tap chips on the log forms (defaults to `APP_CONFIG.ui.caregiverPresets` until first edited) | Settings, Family, Caregivers: a name is added or removed (`updateCaregivers`) | none |
 | `formula_settings` | `FormulaSettings`: `fetalEfwFormula`, `gestationalMethod`, `customGestationalDays`, `growthStandard` (`who`/`sg`; type also allows `cdc`), `projectionTrendDays` (days of fitted weight trend the weight projection follows, 0 = off, missing = 30), `customFormula{…}` | Reports & backup → formulas | — |
@@ -259,7 +261,7 @@ Stages tab writes (`completed_milestone`, `love_note`, `kick_session`) wait for 
 | `alarm_preferences` | `AlarmPreferences` (same fields as `"appConfig"` `alarm_settings`) | Reminders → preferences | `"appConfig"` row **and** `localStorage` |
 | `theme` | `light` / `dark` | Only by the old backup restore (`importDataJSON` → `replaceAllEntries`), which no screen calls since the import review replaced it | **Never read back** (theme is device-only) |
 
-The keys from `units` to `apple_shortcut` go through `src/lib/syncedPreferences.ts`: the newest change wins, and a row older than the last change made on the device (`bae_preferences_changed_v1`) is ignored.
+The keys from `units` to `answered_record_checks` go through `src/lib/syncedPreferences.ts`: the newest change wins, and a row older than the last change made on the device (`bae_preferences_changed_v1`) is ignored.
 
 ### 3.2 Backup files and import (no new storage)
 

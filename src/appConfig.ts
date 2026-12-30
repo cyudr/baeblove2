@@ -333,6 +333,11 @@ export const APP_CONFIG = {
       /** While saves are waiting and the device says it is online, try again this often. */
       retryDelayMs: 20000,
     },
+    /** Answers to "was baby asleep?" and Check records, so they are not asked again (src/lib/answeredChecks.ts). */
+    answeredChecks: {
+      storageKeys: { answered_sleep_gaps: 'bae_answered_sleep_gaps_v1', answered_record_checks: 'bae_answered_record_checks_v1' },
+      keep: 200,
+    },
     /** Settings that used to stay on one device, saved to the database too (src/lib/syncedPreferences.ts). */
     syncedPreferences: {
       /** localStorage key: when each was last changed on this device (ms), so an older saved value never undoes it. */
@@ -499,6 +504,12 @@ export const APP_CONFIG = {
      * last `lookBackDays`, from `minCount` stretches. Shorter than `minStretchMin` is a stir.
      */
     usualAwake: { lookBackDays: 14, minStretchMin: 10, minCount: 10, roundMin: 5 },
+    /**
+     * "Was baby asleep?" on the Sleep sub tab: gaps of over `unloggedAfterHours` in the last
+     * `lookBackDays`, with the times nothing was logged for `minQuietMin` or more. A feed or diaper
+     * takes at least `settleMin`; right after waking and before sleep baby is awake for a while.
+     */
+    gaps: { lookBackDays: 14, minQuietMin: 60, settleMin: 10, awakeAroundSleepMin: 45 },
     /** Nights shown in the longest night stretch trend. */
     nightTrendDays: 14,
     types: [

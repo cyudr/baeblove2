@@ -20,6 +20,8 @@ export type PreferenceKey = Extract<
   | 'align_rhythm'
   | 'activity_tab'
   | 'apple_shortcut'
+  | 'answered_sleep_gaps'
+  | 'answered_record_checks'
 >;
 
 interface Preference {
@@ -134,3 +136,5 @@ storedPreference('optimize_history', APP_CONFIG.ai.optimizeHistory.storageKey, i
 storedPreference('align_rhythm', APP_CONFIG.charts.alignRhythm.storageKey, isObject);
 storedPreference('apple_shortcut', APP_CONFIG.alarms.appleShortcutStorageKey, isObject);
 storedPreference('activity_tab', APP_CONFIG.activities.tabStorageKey, (v) => typeof v === 'string' && v !== '');
+storedPreference('answered_sleep_gaps', APP_CONFIG.storage.answeredChecks.storageKeys.answered_sleep_gaps, Array.isArray);
+storedPreference('answered_record_checks', APP_CONFIG.storage.answeredChecks.storageKeys.answered_record_checks, Array.isArray);
