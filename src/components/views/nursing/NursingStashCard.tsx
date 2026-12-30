@@ -264,9 +264,6 @@ export const NursingStashCard: React.FC<NursingStashCardProps> = ({
             <span className="flex-1 min-w-0 text-xs text-stone-500 dark:text-stone-400 truncate">
               {stashTotals.totalContainers > 0 &&
                 `${stashTotals.totalContainers} ${stashTotals.totalContainers === 1 ? 'batch' : 'batches'}`}
-              {stashTotals.expiredCount > 0 && (
-                <span className="text-rose-700 dark:text-rose-400 font-semibold"> · {stashTotals.expiredCount} expired</span>
-              )}
             </span>
             <button
               type="button"

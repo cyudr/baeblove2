@@ -15,6 +15,8 @@ export interface DiagnosticItem {
   label: string;
   state: DiagnosticState;
   note: string;
+  /** A page or file that helps with this item. */
+  link?: { href: string; label: string };
 }
 
 export type DiagnosticPart = 'env' | 'services';
@@ -44,7 +46,7 @@ const ROUTES: Array<{ path: string; method: string; purpose: string }> = [
   { path: '/api/photos', method: 'PUT', purpose: 'Journal photos' },
   { path: '/api/push-subscribe', method: 'GET', purpose: 'Turn push reminders on or off' },
   { path: '/api/push-run', method: 'GET', purpose: 'Every-minute reminder check' },
-  { path: '/api/backup-run', method: 'POST', purpose: 'Weekly automatic backup' },
+  { path: '/api/backup-run', method: 'POST', purpose: 'Daily automatic backup' },
   { path: '/api/backups', method: 'PUT', purpose: 'Backup status in Settings' },
 ];
 

@@ -154,20 +154,19 @@ export function useNursingStash({
     for (const { item, freshness } of activeStashEntries) {
       const vol = Math.max(0, item.remainingVolumeMl);
       const cnt = Math.max(1, item.containerCount ?? 1);
+      // Expired milk is counted on its own, so the places always add up to the total.
+      if (freshness.state === 'expired') {
+        expiredCount += 1;
+        continue;
+      }
       byLoc[item.location].ml = roundMl(byLoc[item.location].ml + vol);
       byLoc[item.location].count += cnt;
       if (item.status === 'thawing' || freshness.isThawed) {
         byLoc[item.location].thawingCount += 1;
       }
-      if (freshness.state === 'expired') {
-        expiredCount += 1;
-      } else {
-        totalMl = roundMl(totalMl + vol);
-        totalContainers += cnt;
-        if (freshness.state === 'use-soon') {
-          useSoonCount += 1;
-        }
-      }
+      totalMl = roundMl(totalMl + vol);
+      totalContainers += cnt;
+      if (freshness.state === 'use-soon') useSoonCount += 1;
     }
 
     return { byLoc, totalMl, totalContainers, useSoonCount, expiredCount };

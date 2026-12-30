@@ -18,7 +18,7 @@
 | **Supabase, newer care tables (Dec 2026)** | `sleep`, `activities`, `health`, `meals`, `immunisations` (the app shows a notice until a table exists) | Yes (Realtime) | `src/lib/extraCareTables.ts`, `src/hooks/useCareTable.ts` |
 | **Supabase, shared device state (Dec 2026)** | `active_timers` (running timers), `timer_drafts` (one draft per timer run), `bottle_plans`, `ai_messages` | Yes (Realtime) | `src/lib/sharedState.ts`, `src/hooks/useSharedStateSync.ts`, `src/lib/timerDrafts.ts`, `src/lib/aiMessages.ts` |
 | **Supabase, server-only** | `push_subscriptions` (devices for web push); private schema `backup.row_history` (recycle bin) | No browser access | `api/push-*.ts`; triggers in `schema.sql` |
-| **Supabase Storage (private buckets)** | `photos` (Journal photos), `backups` (weekly automatic backups) | Through the server only | `api/photos.ts`, `api/_backup.ts` |
+| **Supabase Storage (private buckets)** | `photos` (Journal photos), `backups` (daily automatic backups and photo copies) | Through the server only | `api/photos.ts`, `api/_backup.ts` |
 | **Supabase Auth** | Email accounts (made by the owner) and the shared "family" user (made by the server) | Yes | `src/lib/authSession.ts`, `api/_familySession.ts` |
 | **Supabase, `entries` envelope table** | Profiles, checkups, fetal scans, milestones, kick sessions, wishes, milk stash, legacy nursing sessions, medicine courses, app settings, all as JSON in `entries.payload` | Yes (Realtime) | `src/lib/entriesStorage.ts` |
 | **Browser `localStorage` + cookies** | Device preferences, caches of DB settings, running timers (mirrored to `active_timers`), offline queue, local alarm schedule, Apple Shortcut config, site token and database session | No (one browser) | `src/context/AppContext.tsx`, `src/lib/*TimerStore.ts`, `src/lib/offlineQueue.ts`, `src/utils/alarmTrigger.ts`, `src/utils/authConfig.ts` |
@@ -268,7 +268,7 @@ The keys from `units` to `apple_shortcut` go through `src/lib/syncedPreferences.
 
 ---
 
-**Automatic weekly backup (Dec 2026).** `api/backup-run.ts` (Vercel Cron, Saturdays 18:00 UTC = Sundays 2 AM Singapore) and "Back up now" in Settings (`api/backups.ts`) save every row of every public table except `push_subscriptions` as `baelove-backup-<YYYY-MM-DD>.json.gz` (`{ app, createdAt, tables: { <table>: rows[] } }`) in the private Supabase Storage bucket `backups`, made on first use. The newest 60 files are kept. The browser key cannot reach the bucket; Settings gets a one-hour download link from the server. Photos (bucket `photos`) are not part of it.
+**Automatic daily backup (Dec 2026).** `api/backup-run.ts` (Vercel Cron, 18:00 UTC = 2 AM Singapore) and "Back up now" in Settings (`api/backups.ts`) save every row of every public table except `push_subscriptions` as `baelove-backup-<YYYY-MM-DD>.json.gz` (`{ app, createdAt, tables: { <table>: rows[] } }`) in the private Supabase Storage bucket `backups`, made on first use. The newest 60 files are kept, and the first of each month. The browser key cannot reach the bucket; Settings gets a one-hour download link from the server. Photos (bucket `photos`) are copied to `photos/<profileId>/<key>.jpg` in the same bucket, and stay there when deleted in the app.
 
 ## 4. Browser-only data (audited)
 

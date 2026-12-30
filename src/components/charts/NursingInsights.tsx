@@ -10,6 +10,7 @@ import {
   supplyVsIntakeToday,
 } from '../../utils/nursingInsights';
 import type { BreastfeedingScheduleSettings, BreastfeedingSession, RoutineRecord } from '../../types';
+import { roundMl } from '../../utils/mlAmount';
 import { formatDateWords, formatRecentDate } from '../../utils/formatDate';
 
 const hourLabel = (h: number) => `${String(h % 24).padStart(2, '0')}`;
@@ -35,6 +36,10 @@ export const NursingInsights: React.FC<{
 
   const best = hours?.find((b) => b.isBest) ?? null;
   const maxAvg = hours ? Math.max(1, ...hours.map((b) => b.avgMl)) : 1;
+  // The arrow, the colour and the number all come from the same rounded change.
+  const weekChange = week && week.prevAvgMl !== null ? roundMl(week.thisAvgMl - week.prevAvgMl) : null;
+  const courseChange = courseResult ? roundMl(courseResult.afterAvgMl - courseResult.beforeAvgMl) : 0;
+  const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`;
   const label = 'text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300';
 
   return (
@@ -49,14 +54,14 @@ export const NursingInsights: React.FC<{
               {week.thisAvgMl}
             </span>
             <span className="text-xs text-stone-600 dark:text-stone-300">mL pumped a day</span>
-            {week.changePct !== null && (
+            {weekChange !== null && (
               <span
                 className={`inline-flex items-center gap-1 text-xs font-bold tabular-nums ${
-                  week.changePct >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
+                  weekChange >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
                 }`}
               >
-                {week.changePct >= 0 ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
-                {week.prevAvgMl !== null ? `${week.thisAvgMl - week.prevAvgMl >= 0 ? '+' : '−'}${Math.abs(week.thisAvgMl - week.prevAvgMl)} mL a day` : ''}
+                {weekChange > 0 ? <TrendingUp className="w-3.5 h-3.5" /> : weekChange < 0 ? <TrendingDown className="w-3.5 h-3.5" /> : null}
+                {weekChange === 0 ? 'same as before' : `${signed(weekChange)} mL a day`}
               </span>
             )}
           </div>
@@ -81,12 +86,12 @@ export const NursingInsights: React.FC<{
             {courseResult.changePct !== null && (
               <span
                 className={`text-xs font-bold ${
-                  courseResult.changePct >= 0
+                  courseChange >= 0
                     ? 'text-emerald-700 dark:text-emerald-400'
                     : 'text-amber-700 dark:text-amber-400'
                 }`}
               >
-                {courseResult.afterAvgMl - courseResult.beforeAvgMl >= 0 ? '+' : '−'}{Math.abs(courseResult.afterAvgMl - courseResult.beforeAvgMl)} mL
+                {signed(courseChange)} mL
               </span>
             )}
           </div>
