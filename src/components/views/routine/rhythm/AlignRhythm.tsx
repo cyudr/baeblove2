@@ -55,7 +55,7 @@ const AXES: Array<{ value: AlignAxis; label: string }> = [
   { value: 'weekday', label: 'Day of week' },
 ];
 
-/** Marks are coloured by which one of the day they are, or by their kind (diapers are outlined in their stool colour either way). */
+/** Marks are coloured by which one of the day they are, or by their kind (diapers with stool are filled in the stool colour either way, and lined in this one). */
 type ColourBy = 'number' | 'kind';
 
 interface AlignChoice {
@@ -318,15 +318,19 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
         let fill = colour;
         // White lifts dots off the bars under them; else the kind's own colour outlines the lightest shades.
         let stroke = hasBars && maxR >= 3 ? '#ffffff' : byNumber ? DATA_KINDS[item.lane].chart : undefined;
-        let stool: string | undefined;
+        let stool = false;
         let warning = false;
         if (item.lane === 'diaper') {
           const d = data.diapers.find((row) => String(row.id) === id);
           if (d) {
             r = size(diaperShare(d.load));
-            // The dot stays in the diaper colour; its outline is the stool colour (owner, Dec 25 2026).
+            // Filled in the stool colour and lined in the diaper colour; a wet one is all diaper colour (owner, Dec 31 2026).
             if (!byNumber) fill = WET;
-            if (stools.has(id)) stool = diaperFill(d);
+            if (stools.has(id)) {
+              stool = true;
+              stroke = fill;
+              fill = diaperFill(d);
+            }
             warning = d.stoolWarning;
           }
         }
@@ -700,7 +704,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
                 aria-label={byNumber ? `${kindLabel(k)}: light for the first of the day, darkest from number ${steps}` : kindLabel(k)}
                 className="flex items-center gap-1"
               >
-                <AlignMarkSwatch kind={k} colour={!byNumber && k === 'diaper' ? WET : undefined} />
+                <AlignMarkSwatch kind={k} colour={!byNumber && k === 'diaper' ? WET : undefined} inside={k === 'diaper' && stoolOnly ? APP_CONFIG.diaper.stoolUnknownChartColour : undefined} />
                 {kindLabel(k)}
                 {byNumber && (
                   <>
@@ -727,7 +731,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
         {axis === 'day' && <span>Days since birth</span>}
         {byWeekday && <span>{weekday.weeks === 1 ? 'The last 7 days' : `Last ${weekday.weeks} weeks side by side, newest on the right`}</span>}
         {kinds.includes('milk') && <span>Milk dot size = volume, feeds within {feedMergeGapMin()} min are one dot, band = same feed number each day</span>}
-        {kinds.includes('diaper') && <span>{stoolOnly ? 'Stool' : 'Diaper'} size = load, outline = stool colour</span>}
+        {kinds.includes('diaper') && <span>{stoolOnly ? 'Stool size = load, fill = stool colour' : 'Diaper size = load, fill = stool colour, all blue = wet only'}</span>}
         {[...marksByDay.values()].some((day) => day.some((m) => m.warning)) && <span>Red ring = pale, red or black stool</span>}
         {todayX !== null && end === today && <span>Red line = now</span>}
         {kinds.length > 1 && <span>The rhythm switched on last is on top</span>}

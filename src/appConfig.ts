@@ -1622,11 +1622,11 @@ export const APP_CONFIG = {
       /** Share of white in the 1st and of black in the last shade. */
       sequenceTint: { first: 0.35, last: 0.45 },
       /** Largest dot radius and bar width, and the bar's share of a day's width (owner, Dec 25 2026: keep marks small). */
-      marks: { dotMaxRadius: 4.5, barMaxWidth: 16, barShare: 0.45, stoolOutline: 2, bathOutline: 2, /** Short baths, activities and fussy spells stay tall enough to show their shape. */ shapeMinHeight: 8 },
+      marks: { dotMaxRadius: 4.5, barMaxWidth: 16, barShare: 0.45, /** Lining of every mark (owner, Dec 31 2026: all as thin as the milk one). */ lineWidth: 1.1, /** Short baths, activities and fussy spells stay tall enough to show their shape. */ shapeMinHeight: 8 },
       /** Bands joining the same feed number from day to day (owner, Dec 25 2026): thinnest height in px, and how solid. */
       feedBand: { minHeight: 5, opacity: 0.72, lineWidth: 0.6 },
       /** Milk is milky white with a gold lining (owner, Dec 31 2026); Sequence shades the lining. */
-      milk: { fill: '#fffaf0', line: '#c8960c', lineWidth: 1.1, /** As sequenceTint, but closer to plain gold, which is lost on white when paler. */ tint: { first: 0.15, last: 0.35 } },
+      milk: { fill: '#fffaf0', line: '#c8960c', /** As sequenceTint, but closer to plain gold, which is lost on white when paler. */ tint: { first: 0.15, last: 0.35 } },
       /** Solid food in a deeper orange than its chip, away from the milk lining. */
       mealColour: '#9a3412',
       /** Pinch zoom limits: fewest and most days in one width, and how many times taller the hours get. */
