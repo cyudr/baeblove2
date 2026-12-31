@@ -58,6 +58,11 @@ async function check(name, steps) {
   }
 }
 
+/** Feed only starts the timer; Finish opens the form. */
+const feedForm = async (page) => {
+  await quick(page, 'Feed');
+  await page.getByRole('button', { name: /^Finish the feed/ }).click();
+};
 const save = (page) => page.getByRole('button', { name: 'Save', exact: true }).last().click();
 const quick = (page, name) => page.locator('#bae-scroll').getByRole('button', { name, exact: true }).first().click();
 
@@ -162,44 +167,39 @@ await Promise.all([
   }),
   check('log a feed', async ({ page, db, saved }) => {
     const before = db.routine.length;
-    await quick(page, 'Feed');
+    await feedForm(page);
     await page.getByRole('button', { name: '120.0', exact: true }).click();
     await save(page);
     await saved('routine', before, (r) => r.formula_mL === 120 && !r.feed_duration_min && r.date === '2026-03-01' && r.time.startsWith('11:25'));
   }),
-  check('the Feed button starts the feed timer', async ({ page, db, saved }) => {
+  check('the Feed button only starts the timer', async ({ page, db, saved }) => {
     const before = db.routine.length;
     await quick(page, 'Feed');
-    await page.getByRole('button', { name: 'Pause the feed timer' }).last().waitFor();
-    if (process.env.SHOT_FEED) { await page.waitForTimeout(1200); await page.screenshot({ path: process.env.SHOT_FEED }); }
-    await page.getByRole('button', { name: 'Close', exact: true }).last().click();
+    const running = page.getByRole('button', { name: /^Feed in progress/ });
+    await running.waitFor();
     await page.clock.fastForward('12:00');
+    // Pressing Feed again keeps the same feed.
     await quick(page, 'Feed');
+    await page.waitForTimeout(500);
+    if (await page.locator('[data-bae-open-form]').count()) problems.push('the Feed button only starts the timer: the form opened');
+    if (process.env.SHOT_FEED) await page.screenshot({ path: `${process.env.SHOT_FEED}-card.png` });
+    await page.getByRole('button', { name: /^Finish the feed/ }).click();
     await page.getByRole('button', { name: '120.0', exact: true }).click();
+    if (process.env.SHOT_FEED) await page.screenshot({ path: `${process.env.SHOT_FEED}-form.png` });
     await save(page);
     await saved('routine', before, (r) => r.formula_mL === 120 && r.feed_duration_min === 12 && r.time.startsWith('11:25'));
   }),
-  check('cancel a feed', async ({ page, db, tab }) => {
+  check('cancel a feed', async ({ page, db }) => {
     const before = db.routine.length;
     const running = page.getByRole('button', { name: /^Feed in progress/ });
     // A mistaken press: gone at once.
-    await tab('Routine');
     await quick(page, 'Feed');
-    await page.getByRole('button', { name: 'Cancel feed', exact: true }).click();
-    await page.getByRole('button', { name: 'Pause the feed timer' }).first().waitFor({ state: 'detached' });
-    // Timed for a while: asks first, and saves nothing.
-    await quick(page, 'Feed');
-    await page.getByRole('button', { name: '120.0', exact: true }).click();
-    if (process.env.SHOT_CANCEL) {
-      await page.getByRole('button', { name: 'Cancel feed', exact: true }).scrollIntoViewIfNeeded();
-      await page.waitForTimeout(500);
-      await page.screenshot({ path: `${process.env.SHOT_CANCEL}-form.png` });
-    }
-    await page.getByRole('button', { name: 'Close', exact: true }).last().click();
-    await page.clock.fastForward('05:00');
-    await running.waitFor();
-    if (process.env.SHOT_CANCEL) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.SHOT_CANCEL}-card.png` }); }
     await page.getByRole('button', { name: /^Cancel the feed/ }).click();
+    await running.waitFor({ state: 'detached' });
+    // Timed for a while: asks first, and saves nothing.
+    await feedForm(page);
+    await page.getByRole('button', { name: '120.0', exact: true }).click();
+    await page.getByRole('button', { name: 'Cancel feed', exact: true }).click();
     await page.getByText('I confirm I want to delete this record.').click();
     await page.getByRole('button', { name: 'Confirm & Delete' }).click();
     await running.waitFor({ state: 'detached' });
@@ -207,11 +207,9 @@ await Promise.all([
   }),
   check('log a past feed', async ({ page, db, saved }) => {
     const before = db.routine.length;
-    await quick(page, 'Feed');
+    await feedForm(page);
     await page.getByLabel('Time', { exact: true }).fill('10:05');
     await page.clock.fastForward('02:00');
-    await page.getByText('This feed started before the timer').waitFor();
-    if (process.env.SHOT_PAST) await page.screenshot({ path: process.env.SHOT_PAST });
     await page.getByRole('button', { name: '120.0', exact: true }).click();
     await save(page);
     await saved('routine', before, (r) => r.formula_mL === 120 && !r.feed_duration_min && r.time.startsWith('10:05'));

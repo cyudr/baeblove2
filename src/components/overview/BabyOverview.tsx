@@ -473,10 +473,10 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           className="w-full min-w-0 rounded-2xl bg-white/10 hover:bg-white/15 transition-colors p-3.5 flex items-center gap-3 text-left cursor-pointer"
           aria-label={
             p.nextFeed && nextFeedStatus
-              ? `Next feed ${nextFeedStatus}. Log a feed`
+              ? `Next feed ${nextFeedStatus}. Start a feed`
               : p.nextFeed && nextFeedStale
-                ? `${nothingSinceLabel('feed', p.nextFeed.latestLogged.date, p.nextFeed.latestLogged.time)}. Log a feed`
-                : 'Log a feed'
+                ? `${nothingSinceLabel('feed', p.nextFeed.latestLogged.date, p.nextFeed.latestLogged.time)}. Start a feed`
+                : 'Start a feed'
           }
         >
           <Timer className="w-5 h-5 text-emerald-300 shrink-0" aria-hidden="true" />

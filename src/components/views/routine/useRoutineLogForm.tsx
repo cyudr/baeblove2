@@ -20,6 +20,7 @@ import { ROUTINE_LOG_OPENS } from './RoutineLogToggle';
 import { requestQuickLog, takeRepeatRequest, takeTimerRequest, useQuickLogIntent } from '../../../lib/quickLogIntent';
 import { type DataKind } from '../../../lib/dataKinds';
 import { confirmDelete } from '../../../lib/deleteConfirm';
+import { scrollAppToTop } from '../../../utils/appScroll';
 import { emptyMealDraft, mealDraftToPayload, type MealDraft } from './MealFields';
 import { type FeedPart } from '../../../lib/feedingStage';
 import { useFeedCourseDoses, useFeedDoseLinks } from './FeedCourseDoses';
@@ -815,15 +816,26 @@ export function useRoutineLogForm({
     applySheetParts(part !== 'meal', part !== 'milk', sheetDiaperOn);
   /**
    * Feed opens with the stage's part: milk, or meal once the baby has meals only. `startTimer`: a Feed
-   * button was pressed, so a milk feed is timed from that moment (owner, Dec 31 2026).
+   * button was pressed, so a milk feed is only timed from that moment; its form opens with Finish
+   * (owner, Dec 31 2026).
    */
   const openFeedSheet = (part: Exclude<FeedPart, 'both'> = feeding.defaultPart, startTimer = false) => {
+    if (startTimer && part !== 'meal' && activeProfile?.type !== 'fetal') {
+      startFeedTimer();
+      return;
+    }
     // A feed timer is running or paused: Feed reopens that feed's form instead of a blank one.
     if (part !== 'meal' && feedTimer.active && editingRoutineId === null) openRunningFeedSheet();
-    else {
-      openLogSheet(part === 'meal' ? 'meal' : 'feed');
-      if (startTimer && part !== 'meal' && !feedTimer.active && activeProfile?.type !== 'fetal') feedTimer.startNew();
+    else openLogSheet(part === 'meal' ? 'meal' : 'feed');
+  };
+  /** Times a new feed (or keeps the one being timed) and shows the Feed in progress card, with no form. */
+  const startFeedTimer = () => {
+    if (!feedTimer.active) {
+      resetRoutineForm(true);
+      timedSheetModeRef.current = 'feed';
+      feedTimer.startNew();
     }
+    scrollAppToTop();
   };
 
   // The last kind of feed form the running feed timer was in (Milk, or Milk + Diaper).
@@ -846,6 +858,10 @@ export function useRoutineLogForm({
       setRoutineDate(`${at.getFullYear()}-${p2(at.getMonth() + 1)}-${p2(at.getDate())}`);
       setRoutineTime(`${p2(at.getHours())}:${p2(at.getMinutes())}`);
     }
+    // A diaper form closed without saving meanwhile must not be saved with a feed that does not show it.
+    if (timedSheetModeRef.current === 'feed') clearDiaperFields();
+    // Start with the caregiver of the last entry, like every new log.
+    if (!loggedBy.trim() && latestRoutineRecord?.name) setLoggedBy(latestRoutineRecord.name);
     setRoutineError(null);
     setLogSheetMode(timedSheetModeRef.current);
   };

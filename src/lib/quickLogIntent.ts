@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react';
  * One form per thing, wherever the button was tapped.
  */
 /** 'sleep' starts the timer, or opens "Woke up" while it runs. A past sleep is logged from the Activity card. */
-/** 'feed' opens the feed form and starts its timer, or reopens the feed being timed. */
+/** 'feed' starts the feed timer with no form; Finish on the Feed in progress card opens the form. */
 /** 'fussy' starts its timer at once, or shows it while it runs. */
 /** 'bath' and 'activity' open that sub tab of the Routine Activity card (and its Done form while a timer runs). */
 export type QuickLogKind = 'feed' | 'diaper' | 'sleep' | 'bath' | 'activity' | 'fussy' | 'latch' | 'pump' | 'weight' | 'temperature' | 'visit' | 'medicine' | 'immunisation' | 'meal' | 'note';
