@@ -193,10 +193,11 @@ export const alignColour = (kind: LaneKind): string =>
 
 /** The kind's own colour for the nth of the day: light for the 1st, darker for each later one. */
 export function sequenceColour(kind: LaneKind, n: number): string {
-  const { sequenceSteps, sequenceTint } = APP_CONFIG.charts.alignRhythm;
+  const { sequenceSteps, sequenceTint, milk } = APP_CONFIG.charts.alignRhythm;
+  const tint = kind === 'milk' ? milk.tint : sequenceTint;
   const steps = sequenceSteps[kind];
   const t = Math.min(1, Math.max(0, (n - 1) / (steps - 1)));
-  return shade(alignColour(kind), sequenceTint.first - t * (sequenceTint.first + sequenceTint.last));
+  return shade(alignColour(kind), tint.first - t * (tint.first + tint.last));
 }
 
 /**
