@@ -184,12 +184,15 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   // Days before the loaded history window need their older rows (src/hooks/useHistoryNeed.ts).
   useHistoryNeed(visibleMilkDate < todayStr ? shiftLocalYMD(visibleMilkDate, -stripCfg.renderNearbyDays) : null);
 
+  /** Width of a day when the strip was last lined up: its scroll position only means a day at this width. */
+  const milkDayWidth = useRef(0);
   const scrollToMilkDate = (date: string, smooth: boolean) => {
     const strip = milkStripRef.current;
     const idx = milkDates.indexOf(date);
     const el = idx >= 0 ? (strip?.children[idx] as HTMLElement | undefined) : undefined;
     if (!strip || !el) return;
     const pad = parseFloat(getComputedStyle(strip).paddingLeft) || 0;
+    milkDayWidth.current = el.offsetWidth;
     const far = Math.abs(idx - milkDates.indexOf(visibleMilkDate)) > stripCfg.smoothJumpMaxDays;
     strip.scrollTo({ left: el.offsetLeft - pad, behavior: smooth && !far ? 'smooth' : 'auto' });
     if (!smooth || far) setVisibleMilkDate(date);
@@ -207,6 +210,13 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
       const strip = milkStripRef.current;
       if (!strip || strip.clientWidth === 0 || strip.children.length === 0) return;
       const width = (strip.children[0] as HTMLElement).offsetWidth || 1;
+      // Turning the phone also scrolls the strip, sometimes before the new width was noticed below.
+      // That scroll is not the person's: keep the day instead of reading another one from it.
+      if (width !== milkDayWidth.current) {
+        milkDayWidth.current = width;
+        scrollToMilkDateRef.current(visibleMilkDateRef.current, false);
+        return;
+      }
       const pad = parseFloat(getComputedStyle(strip).paddingLeft) || 0;
       const v0 = strip.scrollLeft;
       const v1 = v0 + strip.clientWidth;
@@ -255,11 +265,9 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   useEffect(() => {
     const day = milkStripRef.current?.children[0] as HTMLElement | undefined;
     if (!day || typeof ResizeObserver === 'undefined') return;
-    let width = day.offsetWidth;
     const ro = new ResizeObserver(() => {
-      if (day.offsetWidth === width) return;
-      width = day.offsetWidth;
-      if (width > 0) scrollToMilkDateRef.current(visibleMilkDateRef.current, false);
+      const width = day.offsetWidth;
+      if (width > 0 && width !== milkDayWidth.current) scrollToMilkDateRef.current(visibleMilkDateRef.current, false);
     });
     ro.observe(day);
     return () => ro.disconnect();

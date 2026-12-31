@@ -23,7 +23,7 @@ import { ChartTipFrame } from '../../../charts/ChartTip';
 import { isEditableTarget, useRhythmEdit } from '../../../charts/RhythmEdit';
 import { KindToggle } from '../../../common/KindToggle';
 import { SUB_TAB_TRACK, subTabButton } from '../../../common/subTabStyles';
-import { type AlignAxis, indexByDay, labelStep, sequenceBands, sequenceColour, sequenceNumbers, weekdayDays, weekdayIndex, weekdayNames } from './alignRhythmLayout';
+import { type AlignAxis, BAR_KINDS, indexByDay, labelStep, layerOrder, sequenceBands, sequenceColour, sequenceNumbers, weekdayDays, weekdayIndex, weekdayNames } from './alignRhythmLayout';
 import { useStripSetup } from './DailyBars';
 import { WET, type DayItem, buildDayData, buildDayItems, diaperFill, diaperShare, toSleepSpanRows } from './dayRhythmData';
 import { DayItemTip } from './DayItemTip';
@@ -47,8 +47,6 @@ const AXIS_W = 38;
 const TOP = 10;
 const BOTTOM = 8;
 const LABEL_H = 18;
-/** Kinds with a length, drawn as bars; the others are dots on top of them. */
-const BAR_KINDS: LaneKind[] = ['sleep', 'bath', 'activity', 'fussy'];
 const ALL_KINDS: LaneKind[] = ['milk', 'meal', 'diaper', 'sleep', 'bath', 'activity', 'fussy', 'medicine'];
 const AXES: Array<{ value: AlignAxis; label: string }> = [
   { value: 'date', label: 'Date' },
@@ -59,8 +57,18 @@ const AXES: Array<{ value: AlignAxis; label: string }> = [
 /** Marks are coloured by which one of the day they are, or by their kind (diapers are outlined in their stool colour either way). */
 type ColourBy = 'number' | 'kind';
 
-function readChoice(): { kinds: LaneKind[]; axis: AlignAxis; colour: ColourBy } {
-  const fallback = { kinds: ['milk', 'sleep'] as LaneKind[], axis: 'date' as AlignAxis, colour: 'number' as ColourBy };
+interface AlignChoice {
+  kinds: LaneKind[];
+  axis: AlignAxis;
+  colour: ColourBy;
+  /** Kinds in the order they were switched on: the last one is drawn on top. */
+  layers: LaneKind[];
+  /** Diapers with stool only, leaving out wet ones. */
+  stoolOnly: boolean;
+}
+
+function readChoice(): AlignChoice {
+  const fallback: AlignChoice = { kinds: ['milk', 'sleep'], axis: 'date', colour: 'number', layers: [], stoolOnly: false };
   try {
     const raw = JSON.parse(window.localStorage.getItem(cfg.storageKey) ?? 'null');
     const kinds = ALL_KINDS.filter((k) => Array.isArray(raw?.kinds) && raw.kinds.includes(k));
@@ -68,6 +76,8 @@ function readChoice(): { kinds: LaneKind[]; axis: AlignAxis; colour: ColourBy } 
       kinds: kinds.length ? kinds : fallback.kinds,
       axis: AXES.some((a) => a.value === raw?.axis) ? raw.axis : fallback.axis,
       colour: raw?.colour === 'kind' ? 'kind' : fallback.colour,
+      layers: Array.isArray(raw?.layers) ? raw.layers.filter((k: LaneKind) => ALL_KINDS.includes(k)) : fallback.layers,
+      stoolOnly: raw?.stoolOnly === true,
     };
   } catch {
     return fallback;
@@ -150,6 +160,9 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
   );
   const chosen = choice.kinds.filter((k) => available.includes(k));
   const kinds = chosen.length ? chosen : available.slice(0, 1);
+  const layers = layerOrder(kinds, choice.layers);
+  const stoolOnly = choice.stoolOnly && kinds.includes('diaper');
+  const kindLabel = (k: LaneKind) => (k === 'diaper' && stoolOnly ? 'Stool' : DATA_KINDS[k].label);
   const axes = birthDate ? AXES : AXES.filter((a) => a.value !== 'day');
   const axis = axes.some((a) => a.value === choice.axis) ? choice.axis : 'date';
   const byWeekday = axis === 'weekday';
@@ -255,7 +268,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [routine, meals, medicine, sleep, runningSleep, activities, runningSleep ? minute : 0, dayTimes.dayBreak]
   );
-  const kindKey = kinds.join();
+  const layerKey = layers.join();
   const marksByDay = useMemo(() => {
     const dotKinds = kinds.filter((k) => !BAR_KINDS.includes(k));
     const hasBars = dotKinds.length < kinds.length;
@@ -272,7 +285,11 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
       const maxMl = Math.max(1, ...data.feeds.map((f) => f.ml));
       const cx = x + dayW / 2;
       const marks: Mark[] = [];
-      const items = buildDayItems(date, data, y);
+      const stools = new Set(data.diapers.filter((d) => d.dirty || d.stoolColour).map((d) => String(d.id)));
+      // With stool only, wet diapers are left out before counting, so number 1 is the first stool.
+      const items = buildDayItems(date, data, y).filter(
+        (item) => !stoolOnly || item.lane !== 'diaper' || stools.has(item.key.slice(item.key.indexOf(':') + 1))
+      );
       const numbers = sequenceNumbers(items, dayRecords(date).routine, data.sleeps);
       for (const item of items) {
         if (!kinds.includes(item.lane)) continue;
@@ -297,7 +314,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
             r = size(diaperShare(d.load));
             // The dot stays in the diaper colour; its outline is the stool colour (owner, Dec 25 2026).
             if (!byNumber) fill = WET;
-            if (d.dirty || d.stoolColour) stool = diaperFill(d);
+            if (stools.has(id)) stool = diaperFill(d);
             warning = d.stoolWarning;
           }
         }
@@ -312,13 +329,13 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
         }
         marks.push({ item, dot: true, cx: at, halfW: r, y1: item.x1 - r, y2: item.x1 + r, fill, stroke, stool, warning, opacity: 1, n });
       }
-      // Long bars first, dots on top, big dots under small ones.
-      marks.sort((a, b) => Number(a.dot) - Number(b.dot) || b.halfW - a.halfW);
+      // The latest rhythm switched on is on top; within one, big dots lie under small ones.
+      marks.sort((a, b) => layers.indexOf(a.item.lane) - layers.indexOf(b.item.lane) || b.halfW - a.halfW);
       out.set(date, marks);
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shownDays, dayRecords, kindKey, byNumber, dayW, y, runningBath, runningActivity, runningFussy, runningBath || runningActivity || runningFussy ? minute : 0, dayTimes.dayBreak]);
+  }, [shownDays, dayRecords, layerKey, stoolOnly, byNumber, dayW, y, runningBath, runningActivity, runningFussy, runningBath || runningActivity || runningFussy ? minute : 0, dayTimes.dayBreak]);
 
   // Feed 1 joins feed 1 of the next day to the right, feed 2 joins feed 2, and so on.
   const feedBands = useMemo(
@@ -340,7 +357,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
   useEffect(() => {
     setPickKey(null);
     setHoverKey(null);
-  }, [kindKey, axis]);
+  }, [layerKey, stoolOnly, axis]);
 
   const closeTip = () => {
     setPickKey(null);
@@ -441,10 +458,28 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
             onToggle={(k) => {
               const kind = k as LaneKind;
               const next = kinds.includes(kind) ? kinds.filter((x) => x !== kind) : ALL_KINDS.filter((x) => x === kind || kinds.includes(x));
-              if (next.length) choose({ kinds: next });
+              // Switched on last = drawn on top (owner, Dec 31 2026).
+              const under = layers.filter((x) => x !== kind);
+              if (next.length) choose({ kinds: next, layers: next.includes(kind) ? [...under, kind] : under });
             }}
           />
         ))}
+        {kinds.includes('diaper') && (
+          <div role="radiogroup" aria-label="Diapers to show" className={SUB_TAB_TRACK}>
+            {[false, true].map((only) => (
+              <button
+                key={String(only)}
+                type="button"
+                role="radio"
+                aria-checked={stoolOnly === only}
+                onClick={() => choose({ stoolOnly: only })}
+                className={subTabButton(stoolOnly === only)}
+              >
+                {only ? 'Stool only' : 'All diapers'}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <div role="radiogroup" aria-label="Line days up by" className={SUB_TAB_TRACK}>
         {axes.map((a) => (
@@ -496,7 +531,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
               onClose={closeTip}
               before={[
                 { label: `${formatDateWords(activeDate, { weekday: true })}${activeNumber !== null ? ` · Day ${activeNumber}` : ''}` },
-                ...(byNumber ? [{ label: `${DATA_KINDS[active.item.lane].label} number ${active.n} that day`, colour: sequenceColour(active.item.lane, active.n) }] : []),
+                ...(byNumber ? [{ label: `${kindLabel(active.item.lane)} number ${active.n} that day`, colour: sequenceColour(active.item.lane, active.n) }] : []),
               ]}
             />
           ) : null
@@ -569,7 +604,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
               viewBox={`0 0 ${contentW} ${contentH}`}
               className="block select-none"
               role="img"
-              aria-label={`${kinds.map((k) => DATA_KINDS[k].label).join(', ')} by time of day, ${viewText}`}
+              aria-label={`${kinds.map(kindLabel).join(', ')} by time of day, ${viewText}`}
             >
               {nights.map(([from, to]) => (
                 <rect key={from} x={0} y={y(from)} width={contentW} height={y(to) - y(from)} className="fill-slate-500/15 dark:fill-slate-400/20" />
@@ -592,47 +627,51 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
                 weekdays.slice(1).map((d, i) => (
                   <line key={d} x1={slotW * (i + 1)} y1={TOP} x2={slotW * (i + 1)} y2={TOP + hoursH} strokeWidth="1" className="stroke-stone-200 dark:stroke-stone-800" />
                 ))}
-              {feedBands.map((b) => (
-                <path key={b.key} d={b.path} fill={byNumber ? sequenceColour('milk', b.n) : DATA_KINDS.milk.chart} opacity={cfg.feedBand.opacity} data-feed-band={b.n} />
+              {layers.map((kind) => (
+                <g key={kind} data-layer={kind}>
+                  {kind === 'milk' && feedBands.map((b) => (
+                    <path key={b.key} d={b.path} fill={byNumber ? sequenceColour('milk', b.n) : DATA_KINDS.milk.chart} opacity={cfg.feedBand.opacity} data-feed-band={b.n} />
+                  ))}
+                  {shownDays.map(({ date }) =>
+                    drawDay(`${kind}:${date}`, null, () => (
+                      <g key={date}>
+                        {(marksByDay.get(date) ?? []).filter((m) => m.item.lane === kind).map((m) => {
+                          const outline = m.stool ? Math.min(cfg.marks.stoolOutline, m.halfW * 0.7) : Math.min(1.25, m.halfW * 0.35);
+                          const ring = outline / 2 + 0.75;
+                          return (
+                            <React.Fragment key={m.item.key}>
+                              {m.warning && (
+                                <rect
+                                  x={m.cx - m.halfW - ring}
+                                  y={m.y1 - ring}
+                                  width={(m.halfW + ring) * 2}
+                                  height={m.y2 - m.y1 + ring * 2}
+                                  rx={m.halfW + ring}
+                                  fill="none"
+                                  stroke={STOOL_WARNING_RING}
+                                  strokeWidth={Math.min(1.5, m.halfW * 0.4)}
+                                />
+                              )}
+                              <rect
+                                data-tip-key={m.item.key}
+                                x={m.cx - m.halfW}
+                                y={m.y1}
+                                width={m.halfW * 2}
+                                height={m.y2 - m.y1}
+                                rx={m.dot ? m.halfW : Math.min(3, m.halfW)}
+                                fill={m.fill}
+                                opacity={m.opacity}
+                                stroke={m.stool ?? m.stroke}
+                                strokeWidth={m.stool || m.stroke ? outline : undefined}
+                              />
+                            </React.Fragment>
+                          );
+                        })}
+                      </g>
+                    ))
+                  )}
+                </g>
               ))}
-              {shownDays.map(({ date }) =>
-                drawDay(date, null, () => (
-                  <g key={date}>
-                    {(marksByDay.get(date) ?? []).map((m) => {
-                      const outline = m.stool ? Math.min(cfg.marks.stoolOutline, m.halfW * 0.7) : Math.min(1.25, m.halfW * 0.35);
-                      const ring = outline / 2 + 0.75;
-                      return (
-                        <React.Fragment key={m.item.key}>
-                          {m.warning && (
-                            <rect
-                              x={m.cx - m.halfW - ring}
-                              y={m.y1 - ring}
-                              width={(m.halfW + ring) * 2}
-                              height={m.y2 - m.y1 + ring * 2}
-                              rx={m.halfW + ring}
-                              fill="none"
-                              stroke={STOOL_WARNING_RING}
-                              strokeWidth={Math.min(1.5, m.halfW * 0.4)}
-                            />
-                          )}
-                          <rect
-                            data-tip-key={m.item.key}
-                            x={m.cx - m.halfW}
-                            y={m.y1}
-                            width={m.halfW * 2}
-                            height={m.y2 - m.y1}
-                            rx={m.dot ? m.halfW : Math.min(3, m.halfW)}
-                            fill={m.fill}
-                            opacity={m.opacity}
-                            stroke={m.stool ?? m.stroke}
-                            strokeWidth={m.stool || m.stroke ? outline : undefined}
-                          />
-                        </React.Fragment>
-                      );
-                    })}
-                  </g>
-                ))
-              )}
               {todayX !== null && (
                 <g className="pointer-events-none">
                   <line x1={todayX} y1={nowY} x2={todayX + dayW} y2={nowY} strokeWidth="1.5" className="stroke-red-500 dark:stroke-red-400" />
@@ -699,8 +738,8 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
             {kinds.map((k) => {
               const steps = cfg.sequenceSteps[k];
               return (
-                <span key={k} role="img" aria-label={`${DATA_KINDS[k].label}: light for the first of the day, darkest from number ${steps}`} className="flex items-center gap-1">
-                  {DATA_KINDS[k].label}
+                <span key={k} role="img" aria-label={`${kindLabel(k)}: light for the first of the day, darkest from number ${steps}`} className="flex items-center gap-1">
+                  {kindLabel(k)}
                   <span className="font-mono">1</span>
                   <span className="flex rounded-xs overflow-hidden">
                     {Array.from({ length: steps }, (_, i) => (
@@ -723,9 +762,10 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
         {axis === 'day' && <span>Days since birth</span>}
         {byWeekday && <span>{weekday.weeks === 1 ? 'The last 7 days' : `Last ${weekday.weeks} weeks side by side, newest on the right`}</span>}
         {kinds.includes('milk') && <span>Milk dot size = volume, feeds within {feedMergeGapMin()} min are one dot, band = same feed number each day</span>}
-        {kinds.includes('diaper') && <span>Diaper size = load, outline = stool colour</span>}
+        {kinds.includes('diaper') && <span>{stoolOnly ? 'Stool' : 'Diaper'} size = load, outline = stool colour</span>}
         {[...marksByDay.values()].some((day) => day.some((m) => m.warning)) && <span>Red ring = pale, red or black stool</span>}
         {todayX !== null && end === today && <span>Red line = now</span>}
+        {kinds.length > 1 && <span>The rhythm switched on last is on top</span>}
         <span>Pinch sideways for days, up and down for hours</span>
         <span>{rhythmEdit ? 'Tap a mark for details and Edit' : 'Tap a mark for details'}</span>
       </div>
