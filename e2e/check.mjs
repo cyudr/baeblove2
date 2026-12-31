@@ -88,15 +88,17 @@ await Promise.all([
     };
     await page.locator('[data-layer]').first().waitFor();
     await expectLayers('on opening', 'sleep,milk');
+    const stoolSwitch = page.getByRole('switch', { name: 'Stool only', exact: true });
+    if (await stoolSwitch.count()) problems.push('Align: Stool only is offered without Diaper');
     await rhythm('Diaper').click();
     await expectLayers('with diaper added', 'sleep,milk,diaper');
     const all = await diapers();
-    await page.getByRole('radio', { name: 'Stool only', exact: true }).click();
+    await stoolSwitch.click();
     await page.waitForTimeout(300);
     const stool = await diapers();
     // Every other invented diaper is wet only.
     if (!stool || Math.abs(stool * 2 - all) > 2) problems.push(`Align: ${stool} of ${all} diapers shown with stool only`);
-    if (process.env.SHOT_ALIGN) { await page.getByRole('radio', { name: 'Stool only', exact: true }).scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.SHOT_ALIGN }); }
+    if (process.env.SHOT_ALIGN) { await stoolSwitch.scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.SHOT_ALIGN }); }
     await rhythm('Sleep').click();
     await rhythm('Sleep').click();
     await expectLayers('with sleep tapped last', 'milk,diaper,sleep');

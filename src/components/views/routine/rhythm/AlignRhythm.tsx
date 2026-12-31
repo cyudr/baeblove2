@@ -104,6 +104,27 @@ interface Mark {
 }
 
 
+/** On/off switch with its name, under the chart. */
+const ToggleSwitch: React.FC<{ label: string; on: boolean; onToggle: () => void }> = ({ label, on, onToggle }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={on}
+    onClick={onToggle}
+    className="min-h-9 flex items-center gap-2 text-xs font-bold text-stone-700 dark:text-stone-200 cursor-pointer touch-manipulation"
+  >
+    <span
+      aria-hidden="true"
+      className={`w-10 h-6 p-0.5 rounded-full flex items-center transition-colors shrink-0 ${
+        on ? 'bg-emerald-600 justify-end' : 'bg-stone-300 dark:bg-stone-700 justify-start'
+      }`}
+    >
+      <span className="w-5 h-5 rounded-full bg-white shadow-sm" />
+    </span>
+    {label}
+  </button>
+);
+
 /**
  * Align (owner, Dec 25 2026): time of day from top to bottom, days from left to right, so the same
  * moment of every day lines up and a habit shows as a level band. The rhythms to show are chosen
@@ -464,22 +485,6 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
             }}
           />
         ))}
-        {kinds.includes('diaper') && (
-          <div role="radiogroup" aria-label="Diapers to show" className={SUB_TAB_TRACK}>
-            {[false, true].map((only) => (
-              <button
-                key={String(only)}
-                type="button"
-                role="radio"
-                aria-checked={stoolOnly === only}
-                onClick={() => choose({ stoolOnly: only })}
-                className={subTabButton(stoolOnly === only)}
-              >
-                {only ? 'Stool only' : 'All diapers'}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
       <div role="radiogroup" aria-label="Line days up by" className={SUB_TAB_TRACK}>
         {axes.map((a) => (
@@ -716,23 +721,10 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
       <div className="flex items-start gap-3 text-[0.6875rem] text-stone-600 dark:text-stone-300">
         {/* The legend stays beside the toggle; with many rhythms it wraps in its own column (owner, Dec 25 2026).
             On: colours by order on the day, with no numbers on the marks. Off: each kind's own colour (owner, Dec 25 2026). */}
-        <button
-          type="button"
-          role="switch"
-          aria-checked={byNumber}
-          onClick={() => choose({ colour: byNumber ? 'kind' : 'number' })}
-          className="shrink-0 min-h-9 flex items-center gap-2 text-xs font-bold text-stone-700 dark:text-stone-200 cursor-pointer touch-manipulation"
-        >
-          <span
-            aria-hidden="true"
-            className={`w-10 h-6 p-0.5 rounded-full flex items-center transition-colors shrink-0 ${
-              byNumber ? 'bg-emerald-600 justify-end' : 'bg-stone-300 dark:bg-stone-700 justify-start'
-            }`}
-          >
-            <span className="w-5 h-5 rounded-full bg-white shadow-sm" />
-          </span>
-          Sequence
-        </button>
+        <div className="shrink-0 flex flex-col">
+          <ToggleSwitch label="Sequence" on={byNumber} onToggle={() => choose({ colour: byNumber ? 'kind' : 'number' })} />
+          {kinds.includes('diaper') && <ToggleSwitch label="Stool only" on={stoolOnly} onToggle={() => choose({ stoolOnly: !stoolOnly })} />}
+        </div>
         {byNumber && (
           <div className="flex-1 min-w-0 min-h-9 flex flex-wrap items-center content-center gap-x-2.5 gap-y-1">
             {kinds.map((k) => {
