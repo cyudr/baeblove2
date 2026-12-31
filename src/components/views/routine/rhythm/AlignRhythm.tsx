@@ -632,7 +632,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
               {layers.map((kind) => (
                 <g key={kind} data-layer={kind}>
                   {kind === 'milk' && feedBands.map((b) => (
-                    <path key={b.key} d={b.path} fill={cfg.milk.fill} stroke={byNumber ? sequenceColour('milk', b.n) : alignColour('milk')} strokeWidth={cfg.feedBand.lineWidth} fillOpacity={cfg.feedBand.opacity} strokeOpacity={cfg.feedBand.opacity} data-feed-band={b.n} />
+                    <path key={b.key} d={b.path} fill={cfg.milk.fill} stroke={byNumber ? sequenceColour('milk', b.n) : alignColour('milk')} strokeWidth={cfg.feedBand.lineWidth} fillOpacity={cfg.feedBand.opacity} strokeOpacity={cfg.marks.lineOpacity} data-feed-band={b.n} />
                   ))}
                   {shownDays.map(({ date }) =>
                     drawDay(`${kind}:${date}`, null, () => (

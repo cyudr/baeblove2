@@ -46,6 +46,7 @@ export const AlignMark: React.FC<{ kind: LaneKind; mark: AlignMarkLook; tipKey?:
           fill={m.fill}
           stroke={stroke}
           strokeWidth={stroke ? outline : undefined}
+          strokeOpacity={stroke ? cfg.marks.lineOpacity : undefined}
           strokeLinejoin="round"
           paintOrder={m.stool ? undefined : 'stroke'}
         />
@@ -62,6 +63,7 @@ export const AlignMark: React.FC<{ kind: LaneKind; mark: AlignMarkLook; tipKey?:
           fillOpacity={bath ? undefined : m.opacity}
           stroke={stroke}
           strokeWidth={stroke ? outline : undefined}
+          strokeOpacity={stroke ? cfg.marks.lineOpacity : undefined}
         />
       )}
     </>
