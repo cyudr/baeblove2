@@ -4,10 +4,23 @@ import { APP_CONFIG } from '../../../appConfig';
 import { feedElapsedMs, readFeedTimer, writeFeedTimer, type FeedTimerState } from '../../../lib/feedTimerStore';
 import { useTimerDraftStatus, type DraftEnd } from '../../../lib/timerDrafts';
 
-/** Whole minutes for the feed duration field: any started minute counts as 1. */
-export function timerMinutes(elapsedMs: number): number {
-  if (elapsedMs <= 0) return 0;
-  return Math.max(1, Math.round(elapsedMs / 60000));
+/**
+ * Minutes for the feed duration field. Empty in the first minute: the Feed button starts the timer,
+ * so a feed typed in and saved straight away must not be saved as a 1-minute feed.
+ */
+export function timerMinutes(elapsedMs: number): string {
+  if (elapsedMs < 60_000) return '';
+  return String(Math.round(elapsedMs / 60_000));
+}
+
+/**
+ * The start in the form is so far before the timer's that the timed minutes belong to another time:
+ * a past feed is being logged. Minutes set by hand or a resumed timer (`baseMs`) are always kept.
+ */
+export function isBeforeTimer(timer: FeedTimerState | null, startMs: number | null, elapsedMs: number): boolean {
+  if (!timer || startMs === null || timer.baseMs > 0) return false;
+  const gap = timer.firstStartMs - startMs;
+  return gap >= APP_CONFIG.feedTimer.pastFeedGapMin * 60_000 && gap > elapsedMs;
 }
 
 export interface FeedTimer {
@@ -19,6 +32,10 @@ export interface FeedTimer {
   /** When the timed feed started (ms), or null when no feed is timed. */
   firstStartMs: number | null;
   start: () => void;
+  /** The Feed button: times a new feed from now, whatever minutes the form still held. */
+  startNew: () => void;
+  /** The form logs a feed from before the timer started, so the timer leaves its minutes alone. */
+  pastFeed: boolean;
   pause: () => void;
   /** Clears the timer. `end` says why: the feed was saved (draft completed) or it was reset. */
   reset: (end?: DraftEnd) => void;
@@ -37,15 +54,16 @@ export interface FeedTimer {
  * through active_timers, with a draft record), so closing the pop-up, a refresh or another
  * device does not lose it.
  *
- * `attached`: the feed form is open on a new feed. Only then does the timer write into the
+ * `formOpen`: the feed form is open on a new feed. Only then does the timer write into the
  * duration field, so editing another record or logging a diaper meanwhile leaves the timer
- * running without touching those forms.
+ * running without touching those forms. `formStartMs`: the start time in that form.
  */
 export function useFeedTimer(
   profileId: string | undefined,
   durationMin: string,
   setDurationMin: (v: string) => void,
-  attached = true
+  formOpen = true,
+  formStartMs: number | null = null
 ): FeedTimer {
   const [timer, setTimer] = useState<FeedTimerState | null>(() => readFeedTimer(profileId));
   const [now, setNow] = useState(() => Date.now());
@@ -64,6 +82,13 @@ export function useFeedTimer(
 
   const running = timer !== null && timer.startedAt !== null;
   const elapsedMs = feedElapsedMs(timer, now);
+  const pastFeed = formOpen && isBeforeTimer(timer, formStartMs, elapsedMs);
+  const attached = formOpen && !pastFeed;
+
+  // The start was moved to before the timer: the minutes timed so far are not that feed's.
+  useEffect(() => {
+    if (pastFeed) setDurationMin('');
+  }, [pastFeed, setDurationMin]);
 
   useEffect(() => {
     if (!running) return;
@@ -76,7 +101,7 @@ export function useFeedTimer(
   // its minutes go back in the field, so Resume and Save continue from them.
   useEffect(() => {
     if (!attached || !timer) return;
-    const v = String(timerMinutes(feedElapsedMs(timer)));
+    const v = timerMinutes(feedElapsedMs(timer));
     lastWritten.current = v;
     setDurationMin(v);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -84,7 +109,7 @@ export function useFeedTimer(
 
   useEffect(() => {
     if (!running || !attached) return;
-    const v = String(timerMinutes(elapsedMs));
+    const v = timerMinutes(elapsedMs);
     if (v !== durationMin) {
       lastWritten.current = v;
       setDurationMin(v);
@@ -109,6 +134,14 @@ export function useFeedTimer(
     setNow(t);
     write({ startedAt: t, baseMs, firstStartMs: timer?.firstStartMs ?? t - baseMs });
   }, [running, durationMin, timer, write]);
+
+  const startNew = useCallback(() => {
+    const t = Date.now();
+    setNow(t);
+    lastWritten.current = '';
+    setDurationMin('');
+    write({ startedAt: t, baseMs: 0, firstStartMs: t });
+  }, [setDurationMin, write]);
 
   const pause = useCallback(() => {
     if (!timer || timer.startedAt === null) return;
@@ -150,7 +183,7 @@ export function useFeedTimer(
     [timer, write]
   );
 
-  return { profileId, active: timer !== null, elapsedMs, running, firstStartMs: timer?.firstStartMs ?? null, start, pause, reset, takeOver, setMinutes };
+  return { profileId, active: timer !== null, elapsedMs, running, firstStartMs: timer?.firstStartMs ?? null, start, startNew, pastFeed, pause, reset, takeOver, setMinutes };
 }
 
 /** Stopwatch text: 4:05, or 1:04:05 past an hour. */
@@ -204,7 +237,12 @@ export const FeedTimerControls: React.FC<{ timer: FeedTimer; onReset: () => void
           </button>
         )}
       </div>
-      {started && draft.state !== 'none' && (
+      {timer.pastFeed && (
+        <div className="mt-1 text-[0.6875rem] text-stone-500 dark:text-stone-400" role="status">
+          This feed started before the timer, so the timer does not fill the minutes. Set them here if you know them.
+        </div>
+      )}
+      {started && !timer.pastFeed && draft.state !== 'none' && (
         <div
           className={`mt-1 text-[0.6875rem] ${
             draft.state === 'device' ? 'text-amber-700 dark:text-amber-300' : 'text-stone-500 dark:text-stone-400'

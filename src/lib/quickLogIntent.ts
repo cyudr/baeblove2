@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
  * One form per thing, wherever the button was tapped.
  */
 /** 'sleep' starts the timer, or opens "Woke up" while it runs. A past sleep is logged from the Activity card. */
+/** 'feed' opens the feed form and starts its timer, or reopens the feed being timed. */
 /** 'fussy' starts its timer at once, or shows it while it runs. */
 /** 'bath' and 'activity' open that sub tab of the Routine Activity card (and its Done form while a timer runs). */
 export type QuickLogKind = 'feed' | 'diaper' | 'sleep' | 'bath' | 'activity' | 'fussy' | 'latch' | 'pump' | 'weight' | 'temperature' | 'visit' | 'medicine' | 'immunisation' | 'meal' | 'note';
@@ -33,14 +34,17 @@ let pending: QuickLogKind | null = null;
 const listeners = new Set<() => void>();
 
 let repeatRequested = false;
+let timerRequested = true;
 
 /**
  * Ask for a form. The caller also switches to QUICK_LOG_TAB[kind]. With `repeat`, the form opens
- * filled in from the last entry (long press on a log tile, round 3 review P3).
+ * filled in from the last entry (long press on a log tile, round 3 review P3). `timer: false` opens
+ * the feed form without starting its timer (finishing a feed that was timed earlier).
  */
-export function requestQuickLog(kind: QuickLogKind, opts: { repeat?: boolean } = {}) {
+export function requestQuickLog(kind: QuickLogKind, opts: { repeat?: boolean; timer?: boolean } = {}) {
   pending = kind;
   repeatRequested = Boolean(opts.repeat);
+  timerRequested = opts.timer !== false;
   listeners.forEach((l) => l());
 }
 
@@ -48,6 +52,13 @@ export function requestQuickLog(kind: QuickLogKind, opts: { repeat?: boolean } =
 export function takeRepeatRequest(): boolean {
   const r = repeatRequested;
   repeatRequested = false;
+  return r;
+}
+
+/** False once after a request that must not start a timer. */
+export function takeTimerRequest(): boolean {
+  const r = timerRequested;
+  timerRequested = true;
   return r;
 }
 

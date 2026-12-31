@@ -109,7 +109,7 @@ export const DraftRecords: React.FC<{
         });
       return;
     }
-    if (d.form === 'feed') requestQuickLog('feed');
+    if (d.form === 'feed') requestQuickLog('feed', { timer: false });
     else if (live) requestQuickLog(d.form);
     else requestDraftFinish(d);
   };

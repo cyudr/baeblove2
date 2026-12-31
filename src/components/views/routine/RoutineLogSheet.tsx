@@ -481,7 +481,7 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
                     // Minutes set by hand on the timed feed: the timer moves there and the feed stays
                     // in progress (it used to end the timer, and the page could then auto-refresh and
                     // lose the amounts). Editing another record never touches the timer.
-                    if (editingRoutineId === null) feedTimer.setMinutes(v);
+                    if (editingRoutineId === null && !feedTimer.pastFeed) feedTimer.setMinutes(v);
                   }}
                   range={feedDurationRange()}
                   emptyIsZero

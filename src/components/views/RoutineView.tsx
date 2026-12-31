@@ -194,7 +194,8 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     activeProfile?.id,
     feedDurationMin,
     setFeedDurationMin,
-    editingRoutineId === null && (logSheetMode === 'feed' || logSheetMode === 'both')
+    editingRoutineId === null && (logSheetMode === 'feed' || logSheetMode === 'both'),
+    parseLocalDateTime(routineDate, routineTime)?.getTime() ?? null
   );
   const [mealDraft, setMealDraft] = useState<MealDraft>(emptyMealDraft);
   const mealSummary = useMemo(
@@ -956,7 +957,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       {/* Now: next medicine dose, when one was given recently */}
       {activeProfile?.type !== 'fetal' && <GrowthNowStrip kinds={['medicine']} />}
 
-      {/* Quick log: Milk / Meal / Diaper open the log sheet; Sleep starts the timer; Medicine opens the dose form */}
+      {/* Quick log: Feed starts its timer and opens the log sheet; Diaper opens the log sheet; Sleep starts its timer; Medicine opens the dose form */}
       <div className="space-y-1.5">
         <div data-log-tiles className={`grid gap-2 ${quickLogKinds.length >= 5 ? 'grid-cols-5' : quickLogKinds.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
           {quickLogKinds.map((kind) => {
@@ -970,7 +971,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   kind === 'sleep' || kind === 'medicine'
                     ? requestQuickLog(kind)
                     : kind === 'feed'
-                      ? openFeedSheet()
+                      ? openFeedSheet(undefined, true)
                       : openLogSheet('diaper')
                 }
                 className={`h-[4.5rem] min-w-0 rounded-2xl border flex flex-col items-center justify-center gap-1 ${
