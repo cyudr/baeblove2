@@ -23,7 +23,7 @@ import { ChartTipFrame } from '../../../charts/ChartTip';
 import { isEditableTarget, useRhythmEdit } from '../../../charts/RhythmEdit';
 import { KindToggle } from '../../../common/KindToggle';
 import { SUB_TAB_TRACK, subTabButton } from '../../../common/subTabStyles';
-import { type AlignAxis, BAR_KINDS, indexByDay, labelStep, layerOrder, markPath, sequenceBands, sequenceColour, sequenceNumbers, weekdayDays, weekdayIndex, weekdayNames } from './alignRhythmLayout';
+import { type AlignAxis, alignColour, BAR_KINDS, indexByDay, labelStep, layerOrder, markPath, sequenceBands, sequenceColour, sequenceNumbers, weekdayDays, weekdayIndex, weekdayNames } from './alignRhythmLayout';
 import { useStripSetup } from './DailyBars';
 import { WET, type DayItem, buildDayData, buildDayItems, diaperFill, diaperShare, toSleepSpanRows } from './dayRhythmData';
 import { DayItemTip } from './DayItemTip';
@@ -315,7 +315,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
       for (const item of items) {
         if (!kinds.includes(item.lane)) continue;
         const n = numbers.get(item.key) ?? 1;
-        const colour = byNumber ? sequenceColour(item.lane, n) : DATA_KINDS[item.lane].chart;
+        const colour = byNumber ? sequenceColour(item.lane, n) : alignColour(item.lane);
         if (BAR_KINDS.includes(item.lane)) {
           const y2 = Math.max(item.x1 + 2, item.x2);
           marks.push({ item, dot: false, cx, halfW: barW / 2, y1: item.x1, y2, fill: colour, stroke: byNumber ? DATA_KINDS[item.lane].chart : undefined, n, opacity: item.key.endsWith(':running') ? 0.45 : byNumber ? 0.8 : dotKinds.length ? 0.6 : 0.85 });
@@ -344,9 +344,11 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
           r = size((data.feeds.find((f) => String(f.id) === id)?.ml ?? 0) / maxMl);
           const mark = feedMark(item.x1, item.x2, r);
           if (mark.kind === 'pill') {
-            marks.push({ item, dot: true, cx: at, halfW: mark.height / 2, y1: mark.x, y2: mark.x + mark.width, fill, stroke, opacity: 1, n });
+            marks.push({ item, dot: true, cx: at, halfW: mark.height / 2, y1: mark.x, y2: mark.x + mark.width, fill: cfg.milk.fill, stroke: colour, opacity: 1, n });
             continue;
           }
+          marks.push({ item, dot: true, cx: at, halfW: r, y1: item.x1 - r, y2: item.x1 + r, fill: cfg.milk.fill, stroke: colour, opacity: 1, n });
+          continue;
         }
         marks.push({ item, dot: true, cx: at, halfW: r, y1: item.x1 - r, y2: item.x1 + r, fill, stroke, stool, warning, opacity: 1, n });
       }
@@ -635,13 +637,13 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
               {layers.map((kind) => (
                 <g key={kind} data-layer={kind}>
                   {kind === 'milk' && feedBands.map((b) => (
-                    <path key={b.key} d={b.path} fill={byNumber ? sequenceColour('milk', b.n) : DATA_KINDS.milk.chart} opacity={cfg.feedBand.opacity} data-feed-band={b.n} />
+                    <path key={b.key} d={b.path} fill={cfg.milk.fill} stroke={byNumber ? sequenceColour('milk', b.n) : alignColour('milk')} strokeWidth={cfg.feedBand.lineWidth} fillOpacity={cfg.feedBand.opacity} strokeOpacity={cfg.feedBand.opacity} data-feed-band={b.n} />
                   ))}
                   {shownDays.map(({ date }) =>
                     drawDay(`${kind}:${date}`, null, () => (
                       <g key={date}>
                         {(marksByDay.get(date) ?? []).filter((m) => m.item.lane === kind).map((m) => {
-                          const outline = m.stool ? Math.min(cfg.marks.stoolOutline, m.halfW * 0.7) : Math.min(1.25, m.halfW * 0.35);
+                          const outline = kind === 'milk' ? Math.min(cfg.milk.lineWidth, m.halfW * 0.7) : m.stool ? Math.min(cfg.marks.stoolOutline, m.halfW * 0.7) : Math.min(1.25, m.halfW * 0.35);
                           const ring = outline / 2 + 0.75;
                           const shape = markPath(kind, m.cx, m.halfW, m.y1, m.y2);
                           return (
@@ -669,7 +671,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
                                   height={kind === 'bath' ? Math.max(6, m.y2 - m.y1) : m.y2 - m.y1}
                                   rx={m.dot ? m.halfW : Math.min(3, m.halfW)}
                                   fill={kind === 'bath' ? '#ffffff' : m.fill}
-                                  opacity={kind === 'bath' ? 1 : m.opacity}
+                                  fillOpacity={kind === 'bath' ? 1 : m.opacity}
                                   stroke={kind === 'bath' ? DATA_KINDS.bath.chart : m.stroke}
                                   strokeWidth={kind === 'bath' ? 2 : m.stroke ? outline : undefined}
                                 />

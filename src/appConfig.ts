@@ -1624,7 +1624,11 @@ export const APP_CONFIG = {
       /** Largest dot radius and bar width, and the bar's share of a day's width (owner, Dec 25 2026: keep marks small). */
       marks: { dotMaxRadius: 4.5, barMaxWidth: 16, barShare: 0.45, stoolOutline: 2 },
       /** Bands joining the same feed number from day to day (owner, Dec 25 2026): thinnest height in px, and how solid. */
-      feedBand: { minHeight: 5, opacity: 0.45 },
+      feedBand: { minHeight: 5, opacity: 0.72, lineWidth: 1 },
+      /** Milk is milky white with an orange lining (owner, Dec 31 2026); Sequence shades the lining. */
+      milk: { fill: '#fffaf0', line: '#f97316', lineWidth: 1.75 },
+      /** Solid food in a deeper orange than its chip, away from the milk lining. */
+      mealColour: '#9a3412',
       /** Pinch zoom limits: fewest and most days in one width, and how many times taller the hours get. */
       minDaysInView: 2,
       maxDaysInView: 90,
