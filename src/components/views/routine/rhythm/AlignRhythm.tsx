@@ -23,7 +23,7 @@ import { ChartTipFrame } from '../../../charts/ChartTip';
 import { isEditableTarget, useRhythmEdit } from '../../../charts/RhythmEdit';
 import { KindToggle } from '../../../common/KindToggle';
 import { SUB_TAB_TRACK, subTabButton } from '../../../common/subTabStyles';
-import { type AlignAxis, BAR_KINDS, indexByDay, labelStep, layerOrder, sequenceBands, sequenceColour, sequenceNumbers, weekdayDays, weekdayIndex, weekdayNames } from './alignRhythmLayout';
+import { type AlignAxis, BAR_KINDS, indexByDay, labelStep, layerOrder, markPath, sequenceBands, sequenceColour, sequenceNumbers, weekdayDays, weekdayIndex, weekdayNames } from './alignRhythmLayout';
 import { useStripSetup } from './DailyBars';
 import { WET, type DayItem, buildDayData, buildDayItems, diaperFill, diaperShare, toSleepSpanRows } from './dayRhythmData';
 import { DayItemTip } from './DayItemTip';
@@ -643,6 +643,7 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
                         {(marksByDay.get(date) ?? []).filter((m) => m.item.lane === kind).map((m) => {
                           const outline = m.stool ? Math.min(cfg.marks.stoolOutline, m.halfW * 0.7) : Math.min(1.25, m.halfW * 0.35);
                           const ring = outline / 2 + 0.75;
+                          const shape = markPath(kind, m.cx, m.halfW, m.y1, m.y2);
                           return (
                             <React.Fragment key={m.item.key}>
                               {m.warning && (
@@ -657,18 +658,22 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
                                   strokeWidth={Math.min(1.5, m.halfW * 0.4)}
                                 />
                               )}
-                              <rect
-                                data-tip-key={m.item.key}
-                                x={m.cx - m.halfW}
-                                y={m.y1}
-                                width={m.halfW * 2}
-                                height={m.y2 - m.y1}
-                                rx={m.dot ? m.halfW : Math.min(3, m.halfW)}
-                                fill={m.fill}
-                                opacity={m.opacity}
-                                stroke={m.stool ?? m.stroke}
-                                strokeWidth={m.stool || m.stroke ? outline : undefined}
-                              />
+                              {shape ? (
+                                <path data-tip-key={m.item.key} d={shape} fill={m.fill} stroke={m.stool ?? m.stroke} strokeWidth={m.stool || m.stroke ? outline : undefined} strokeLinejoin="round" paintOrder={m.stool ? undefined : 'stroke'} />
+                              ) : (
+                                <rect
+                                  data-tip-key={m.item.key}
+                                  x={m.cx - m.halfW}
+                                  y={kind === 'bath' ? (m.y1 + m.y2) / 2 - Math.max(3, (m.y2 - m.y1) / 2) : m.y1}
+                                  width={m.halfW * 2}
+                                  height={kind === 'bath' ? Math.max(6, m.y2 - m.y1) : m.y2 - m.y1}
+                                  rx={m.dot ? m.halfW : Math.min(3, m.halfW)}
+                                  fill={kind === 'bath' ? '#ffffff' : m.fill}
+                                  opacity={kind === 'bath' ? 1 : m.opacity}
+                                  stroke={kind === 'bath' ? DATA_KINDS.bath.chart : m.stroke}
+                                  strokeWidth={kind === 'bath' ? 2 : m.stroke ? outline : undefined}
+                                />
+                              )}
                             </React.Fragment>
                           );
                         })}

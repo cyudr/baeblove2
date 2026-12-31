@@ -1620,7 +1620,7 @@ export const APP_CONFIG = {
        */
       sequenceSteps: { milk: 8, meal: 5, diaper: 8, sleep: 6, bath: 3, activity: 5, medicine: 5, fussy: 5 },
       /** Share of white in the 1st and of black in the last shade. */
-      sequenceTint: { first: 0.62, last: 0.38 },
+      sequenceTint: { first: 0.35, last: 0.45 },
       /** Largest dot radius and bar width, and the bar's share of a day's width (owner, Dec 25 2026: keep marks small). */
       marks: { dotMaxRadius: 4.5, barMaxWidth: 16, barShare: 0.45, stoolOutline: 2 },
       /** Bands joining the same feed number from day to day (owner, Dec 25 2026): thinnest height in px, and how solid. */
