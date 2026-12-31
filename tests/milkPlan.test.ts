@@ -705,3 +705,46 @@ describe('each planned feed waits the usual gap of its time of day (Dec 27 2026)
     expect(planTodayFeeds({ ...base, targetMl: 1000, edits: [] }).slots.length).toBeGreaterThan(4);
   });
 });
+
+describe('a feed that was due just before midnight and is not logged yet', () => {
+  const today = '2026-12-20';
+  const todayAt = (hhmm: string) => planTimeMs(today, hhmm) as number;
+  const rec = {
+    recommendedTimestampMs: at('23:50'),
+    recommendedTime: '23:50',
+    recommendedDate: day,
+    isToday: false,
+    isTomorrow: false,
+    isDue: true,
+    subsequentIntervalMin: 240,
+    recommendedMl: 150,
+    lastFeedDate: day,
+    lastFeedTime: '20:00',
+  } as unknown as NextFeedRecommendation;
+  const base = {
+    rec, todayYmd: today, totalMl: 0, targetMl: 900, recommendedFeedMl: 150, perFeedMaxMl: 165,
+    loggedTimes: [] as string[], feedsPerDay: 6, edits: [],
+  };
+
+  it('is the first of a full day of projected feeds', () => {
+    const plan = planTodayFeeds(base);
+    expect(plan.slots).toHaveLength(6);
+    expect(plan.slots[0]).toMatchObject({ atMs: todayAt('00:00'), feedNumber: 1, overdueFromDayBefore: true });
+    expect(plan.slots.reduce((sum, s) => sum + s.volumeMl, 0)).toBe(900);
+  });
+
+  it('keeps its own due time on the Next feed card', () => {
+    const plan = planForNextFeed({ ...base, nextDayEdits: [] });
+    expect(applyPlanToNextFeed(rec, plan, todayAt('01:54'))).toBe(rec);
+  });
+
+  it('a change by hand still overrides it on the card', () => {
+    const plan = planForNextFeed({ ...base, edits: [{ time: '02:30', ml: 120, seq: 1 }], nextDayEdits: [] });
+    expect(applyPlanToNextFeed(rec, plan, todayAt('01:54'))).toMatchObject({ recommendedTime: '02:30', recommendedMl: 120 });
+  });
+
+  it('a feed due days ago does not start today', () => {
+    const old = { ...rec, recommendedTimestampMs: planTimeMs('2026-12-17', '23:50') as number };
+    expect(planTodayFeeds({ ...base, rec: old }).slots).toHaveLength(0);
+  });
+});
