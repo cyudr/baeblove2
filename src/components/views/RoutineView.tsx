@@ -730,6 +730,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     handleSaveRoutine,
     openFeedSheet,
     openLogSheet,
+    cancelRunningFeed,
     finishRunningFeed,
     oldestFirst,
     openRunningFeedSheet,
@@ -937,6 +938,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
             ebmMl={ebmMl}
             feedTimer={feedTimer}
             feedingNow={feedingNow}
+            cancelRunningFeed={cancelRunningFeed}
             finishRunningFeed={finishRunningFeed}
             formulaMl={formulaMl}
             handleAddNextFeedAlarm={handleAddNextFeedAlarm}
@@ -1082,6 +1084,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         diaper={diaper}
         diaperLoad={diaperLoad}
         diaperTime={diaperTime}
+        cancelRunningFeed={cancelRunningFeed}
         ebmMl={ebmMl}
         editingFeedDoses={editingFeedDoses}
         editingRoutineId={editingRoutineId}

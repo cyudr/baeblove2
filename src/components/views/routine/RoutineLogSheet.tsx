@@ -74,6 +74,7 @@ export interface RoutineLogSheetProps {
         hasUnnamedExtra: boolean;
         pendingCount: number;
     };
+  cancelRunningFeed: () => Promise<void>;
   feedDurationMin: string;
   feedTimer: import("./FeedTimer").FeedTimer;
   feedableStash: import("../../../types").MilkStashItem[];
@@ -216,6 +217,7 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
   suggestedChipMl,
   suggestedChipIsRest,
   toggleSheetKind,
+  cancelRunningFeed,
 }) => {
   const diaperDate =
     diaperTime && routineTime && routineDate ? diaperDateNearFeed(diaperTime, routineDate, routineTime) : routineDate;
@@ -642,6 +644,17 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
               {editingRoutineId !== null ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
               {isSavingRoutine ? 'Saving…' : editingRoutineId !== null ? 'Update entry' : 'Save'}
             </button>
+            {editingRoutineId === null && (logSheetMode === 'feed' || logSheetMode === 'both') && feedTimer.active && (
+              <button
+                type="button"
+                onClick={() => void cancelRunningFeed()}
+                disabled={isSavingRoutine}
+                className="w-full h-11 rounded-2xl border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                <X className="w-4 h-4" />
+                Cancel feed
+              </button>
+            )}
           </form>
         </div>
       )}

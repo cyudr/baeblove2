@@ -14,6 +14,7 @@ import {
   ChevronRight,
   Pause,
   Play,
+  X,
 } from 'lucide-react';
 import {
   getLocalTodayDateStr as getCurrentDateStr,
@@ -29,6 +30,7 @@ export interface RoutineStatusCardsProps {
   ebmMl: string;
   feedTimer: import("./FeedTimer").FeedTimer;
   feedingNow: boolean;
+  cancelRunningFeed: () => Promise<void>;
   finishRunningFeed: () => void;
   formulaMl: string;
   handleAddNextFeedAlarm: () => void;
@@ -54,6 +56,7 @@ export const RoutineStatusCards: React.FC<RoutineStatusCardsProps> = ({
   ebmMl,
   feedTimer,
   feedingNow,
+  cancelRunningFeed,
   finishRunningFeed,
   formulaMl,
   handleAddNextFeedAlarm,
@@ -235,6 +238,15 @@ export const RoutineStatusCards: React.FC<RoutineStatusCardsProps> = ({
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>Finish</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void cancelRunningFeed()}
+                    aria-label="Cancel the feed: stops the timer and saves nothing"
+                    className="h-9 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Cancel</span>
                   </button>
                 </div>
               )}
