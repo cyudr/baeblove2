@@ -14,9 +14,9 @@ export interface AlignMarkLook {
   y2: number;
   fill: string;
   stroke?: string;
-  /** Stool colour around a diaper with stool: a heavier outline than the plain one. */
-  stool?: string;
-  /** Pale, red or black stool: a red ring outside the stool colour. */
+  /** A diaper with stool: filled in the stool colour, lined in the diaper colour. */
+  stool?: boolean;
+  /** Pale, red or black stool: a red ring outside the lining. */
   warning?: boolean;
   opacity: number;
 }
@@ -24,16 +24,11 @@ export interface AlignMarkLook {
 /** One mark in its kind's shape (markPath). */
 export const AlignMark: React.FC<{ kind: LaneKind; mark: AlignMarkLook; tipKey?: string }> = ({ kind, mark: m, tipKey }) => {
   const bath = kind === 'bath';
-  const outline = bath
-    ? cfg.marks.bathOutline
-    : kind === 'milk'
-      ? Math.min(cfg.milk.lineWidth, m.halfW * 0.7)
-      : m.stool
-        ? Math.min(cfg.marks.stoolOutline, m.halfW * 0.7)
-        : Math.min(1.25, m.halfW * 0.35);
+  // One thin lining for every mark (owner, Dec 31 2026), thinner still on the smallest.
+  const outline = Math.min(cfg.marks.lineWidth, m.halfW * 0.7);
   const ring = outline / 2 + 0.75;
   const path = markPath(kind, m.cx, m.halfW, m.y1, m.y2);
-  const stroke = bath ? m.fill : m.stool ?? m.stroke;
+  const stroke = bath ? m.fill : m.stroke;
   return (
     <>
       {m.warning && (
@@ -41,7 +36,7 @@ export const AlignMark: React.FC<{ kind: LaneKind; mark: AlignMarkLook; tipKey?:
           d={markPath(kind, m.cx, m.halfW + ring, m.y1 - ring, m.y2 + ring) ?? undefined}
           fill="none"
           stroke={STOOL_WARNING_RING}
-          strokeWidth={Math.min(1.5, m.halfW * 0.4)}
+          strokeWidth={outline}
         />
       )}
       {path ? (
@@ -74,16 +69,19 @@ export const AlignMark: React.FC<{ kind: LaneKind; mark: AlignMarkLook; tipKey?:
 };
 
 /** The shape of a kind, for the key under the chart. */
-export const AlignMarkSwatch: React.FC<{ kind: LaneKind; colour?: string }> = ({ kind, colour = alignColour(kind) }) => {
-  const milk = kind === 'milk';
-  const dot = milk || kind === 'diaper' || kind === 'meal' || kind === 'medicine';
+export const AlignMarkSwatch: React.FC<{ kind: LaneKind; colour?: string; /** Fill of a mark whose own colour is the lining. */ inside?: string }> = ({
+  kind,
+  colour = alignColour(kind),
+  inside = kind === 'milk' ? cfg.milk.fill : undefined,
+}) => {
+  const dot = kind === 'milk' || kind === 'diaper' || kind === 'meal' || kind === 'medicine';
   const half = dot ? 4 : 5;
   const tall = kind === 'bath' ? 3.5 : half;
   return (
     <svg width="12" height="12" viewBox="0 0 12 12" className="shrink-0" aria-hidden="true">
       <AlignMark
         kind={kind}
-        mark={{ dot, cx: 6, halfW: kind === 'sleep' ? 3.5 : half, y1: 6 - tall, y2: 6 + tall, fill: milk ? cfg.milk.fill : colour, stroke: milk ? colour : undefined, opacity: 1 }}
+        mark={{ dot, cx: 6, halfW: kind === 'sleep' ? 3.5 : half, y1: 6 - tall, y2: 6 + tall, fill: inside ?? colour, stroke: inside ? colour : undefined, stool: kind === 'diaper' && Boolean(inside), opacity: 1 }}
       />
     </svg>
   );
