@@ -50,13 +50,13 @@ export const SleepTimerPill: React.FC<{ onNavigate: (tab: string) => void }> = (
           type="button"
           onClick={() => startQuickLog('activity', onNavigate)}
           aria-label={`${name} for ${spent}. Tap when done`}
-          className={`fixed z-40 left-1/2 -translate-x-1/2 ${positionClass} h-11 max-w-[70vw] pl-3 pr-4 rounded-full shadow-lg flex items-center gap-2 text-sm font-bold text-white bg-lime-700 cursor-pointer`}
+          className={`fixed z-40 left-1/2 -translate-x-1/2 ${positionClass} h-11 max-w-[70vw] pl-3 pr-4 rounded-full shadow-lg flex items-center gap-2 text-sm font-bold text-white bg-yellow-800 cursor-pointer`}
         >
           <Blocks className="w-4 h-4 shrink-0" />
           <span className="truncate">
             {name} {spent}
           </span>
-          <span className="text-xs font-semibold text-lime-100 whitespace-nowrap">Done</span>
+          <span className="text-xs font-semibold text-yellow-100 whitespace-nowrap">Done</span>
         </button>
       );
     }
@@ -66,7 +66,7 @@ export const SleepTimerPill: React.FC<{ onNavigate: (tab: string) => void }> = (
         type="button"
         onClick={() => startQuickLog('fussy', onNavigate)}
         aria-label={`Fussy for ${spell}. Tap to open`}
-        className={`fixed z-40 left-1/2 -translate-x-1/2 ${positionClass} h-11 pl-3 pr-4 rounded-full shadow-lg flex items-center gap-2 text-sm font-bold text-white bg-fuchsia-800 cursor-pointer`}
+        className={`fixed z-40 left-1/2 -translate-x-1/2 ${positionClass} h-11 pl-3 pr-4 rounded-full shadow-lg flex items-center gap-2 text-sm font-bold text-white bg-fuchsia-600 cursor-pointer`}
       >
         <Frown className="w-4 h-4 shrink-0" />
         <span className="whitespace-nowrap">Fussy {spell}</span>

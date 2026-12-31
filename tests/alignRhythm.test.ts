@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { indexByDay, labelStep, layerOrder, sequenceBands, sequenceColour, sequenceNumbers, weekdayDays } from '../src/components/views/routine/rhythm/alignRhythmLayout';
+import { indexByDay, labelStep, layerOrder, markPath, sequenceBands, sequenceColour, sequenceNumbers, weekdayDays } from '../src/components/views/routine/rhythm/alignRhythmLayout';
 import { APP_CONFIG } from '../src/appConfig';
 import { pinchAxis } from '../src/hooks/usePinchZoomXY';
 import type { RoutineRecord } from '../src/types';
@@ -80,6 +80,14 @@ describe('Align chart layout', () => {
     );
     expect(bands).toEqual([{ key: '1:0', n: 1, path: 'M10 20C20 20 20 22 30 22C40 22 40 22 50 22L50 32C40 32 40 32 30 32C20 32 20 34 10 34Z' }]);
     expect(sequenceBands([[mark(1, 0, 10, 10)], [mark(1, 10, 10, 10)]], 6)[0].path).toBe('M0 7C5 7 5 7 10 7L10 13C5 13 5 13 0 13Z');
+  });
+
+  it('gives every kind its own shape', () => {
+    const kinds = ['diaper', 'meal', 'medicine', 'activity', 'fussy'] as const;
+    expect(new Set(kinds.map((k) => markPath(k, 10, 4, 6, 14))).size).toBe(kinds.length);
+    expect(markPath('activity', 10, 4, 6, 14)).toBe('M10 6L14 14L6 14Z');
+    // Rounded rectangles.
+    for (const k of ['milk', 'sleep', 'bath'] as const) expect(markPath(k, 10, 4, 6, 14)).toBeNull();
   });
 
   it('shades each kind from light to dark and stops at the last step', () => {

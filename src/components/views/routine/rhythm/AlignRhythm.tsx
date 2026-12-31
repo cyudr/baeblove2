@@ -23,12 +23,13 @@ import { ChartTipFrame } from '../../../charts/ChartTip';
 import { isEditableTarget, useRhythmEdit } from '../../../charts/RhythmEdit';
 import { KindToggle } from '../../../common/KindToggle';
 import { SUB_TAB_TRACK, subTabButton } from '../../../common/subTabStyles';
-import { type AlignAxis, BAR_KINDS, indexByDay, labelStep, layerOrder, sequenceBands, sequenceColour, sequenceNumbers, weekdayDays, weekdayIndex, weekdayNames } from './alignRhythmLayout';
+import { type AlignAxis, alignColour, BAR_KINDS, indexByDay, labelStep, layerOrder, sequenceBands, sequenceColour, sequenceNumbers, weekdayDays, weekdayIndex, weekdayNames } from './alignRhythmLayout';
+import { AlignMark, type AlignMarkLook, AlignMarkSwatch } from './AlignMark';
 import { useStripSetup } from './DailyBars';
 import { WET, type DayItem, buildDayData, buildDayItems, diaperFill, diaperShare, toSleepSpanRows } from './dayRhythmData';
 import { DayItemTip } from './DayItemTip';
 import { RhythmRangeContext, zoomedInView } from './rhythmRange';
-import { DAY_MIN, type LaneKind, STOOL_WARNING_RING, firstDate, isMedicineDose, oneDecimal, recordDay, shiftYmd, tinyBtn } from './rhythmShared';
+import { DAY_MIN, type LaneKind, firstDate, isMedicineDose, oneDecimal, recordDay, shiftYmd, tinyBtn } from './rhythmShared';
 
 interface AlignRhythmProps {
   routine: RoutineRecord[];
@@ -85,20 +86,8 @@ function readChoice(): AlignChoice {
 }
 
 /** A drawn mark: where it is in the whole chart (px), for taps and the ring around the picked one. */
-interface Mark {
+interface Mark extends AlignMarkLook {
   item: DayItem;
-  dot: boolean;
-  cx: number;
-  halfW: number;
-  y1: number;
-  y2: number;
-  fill: string;
-  stroke?: string;
-  /** Stool colour around a diaper with stool: a heavier outline than the plain one. */
-  stool?: string;
-  /** Pale, red or black stool: a red ring outside the stool colour. */
-  warning?: boolean;
-  opacity: number;
   /** Which one of its kind that day, counted from the daily breakpoint. */
   n: number;
 }
@@ -315,10 +304,12 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
       for (const item of items) {
         if (!kinds.includes(item.lane)) continue;
         const n = numbers.get(item.key) ?? 1;
-        const colour = byNumber ? sequenceColour(item.lane, n) : DATA_KINDS[item.lane].chart;
+        const colour = byNumber ? sequenceColour(item.lane, n) : alignColour(item.lane);
         if (BAR_KINDS.includes(item.lane)) {
-          const y2 = Math.max(item.x1 + 2, item.x2);
-          marks.push({ item, dot: false, cx, halfW: barW / 2, y1: item.x1, y2, fill: colour, stroke: byNumber ? DATA_KINDS[item.lane].chart : undefined, n, opacity: item.key.endsWith(':running') ? 0.45 : byNumber ? 0.8 : dotKinds.length ? 0.6 : 0.85 });
+          // A short bath or activity grows around its middle until its shape can be seen.
+          const height = Math.max(item.lane === 'sleep' ? 2 : cfg.marks.shapeMinHeight, item.x2 - item.x1);
+          const y1 = item.lane === 'sleep' ? item.x1 : (item.x1 + item.x2 - height) / 2;
+          marks.push({ item, dot: false, cx, halfW: barW / 2, y1, y2: y1 + height, fill: colour, stroke: byNumber ? DATA_KINDS[item.lane].chart : undefined, n, opacity: item.key.endsWith(':running') ? 0.45 : byNumber ? 0.8 : dotKinds.length ? 0.6 : 0.85 });
           continue;
         }
         const id = item.key.slice(item.key.indexOf(':') + 1);
@@ -344,9 +335,11 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
           r = size((data.feeds.find((f) => String(f.id) === id)?.ml ?? 0) / maxMl);
           const mark = feedMark(item.x1, item.x2, r);
           if (mark.kind === 'pill') {
-            marks.push({ item, dot: true, cx: at, halfW: mark.height / 2, y1: mark.x, y2: mark.x + mark.width, fill, stroke, opacity: 1, n });
+            marks.push({ item, dot: true, cx: at, halfW: mark.height / 2, y1: mark.x, y2: mark.x + mark.width, fill: cfg.milk.fill, stroke: colour, opacity: 1, n });
             continue;
           }
+          marks.push({ item, dot: true, cx: at, halfW: r, y1: item.x1 - r, y2: item.x1 + r, fill: cfg.milk.fill, stroke: colour, opacity: 1, n });
+          continue;
         }
         marks.push({ item, dot: true, cx: at, halfW: r, y1: item.x1 - r, y2: item.x1 + r, fill, stroke, stool, warning, opacity: 1, n });
       }
@@ -635,43 +628,14 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
               {layers.map((kind) => (
                 <g key={kind} data-layer={kind}>
                   {kind === 'milk' && feedBands.map((b) => (
-                    <path key={b.key} d={b.path} fill={byNumber ? sequenceColour('milk', b.n) : DATA_KINDS.milk.chart} opacity={cfg.feedBand.opacity} data-feed-band={b.n} />
+                    <path key={b.key} d={b.path} fill={cfg.milk.fill} stroke={byNumber ? sequenceColour('milk', b.n) : alignColour('milk')} strokeWidth={cfg.feedBand.lineWidth} fillOpacity={cfg.feedBand.opacity} strokeOpacity={cfg.feedBand.opacity} data-feed-band={b.n} />
                   ))}
                   {shownDays.map(({ date }) =>
                     drawDay(`${kind}:${date}`, null, () => (
                       <g key={date}>
-                        {(marksByDay.get(date) ?? []).filter((m) => m.item.lane === kind).map((m) => {
-                          const outline = m.stool ? Math.min(cfg.marks.stoolOutline, m.halfW * 0.7) : Math.min(1.25, m.halfW * 0.35);
-                          const ring = outline / 2 + 0.75;
-                          return (
-                            <React.Fragment key={m.item.key}>
-                              {m.warning && (
-                                <rect
-                                  x={m.cx - m.halfW - ring}
-                                  y={m.y1 - ring}
-                                  width={(m.halfW + ring) * 2}
-                                  height={m.y2 - m.y1 + ring * 2}
-                                  rx={m.halfW + ring}
-                                  fill="none"
-                                  stroke={STOOL_WARNING_RING}
-                                  strokeWidth={Math.min(1.5, m.halfW * 0.4)}
-                                />
-                              )}
-                              <rect
-                                data-tip-key={m.item.key}
-                                x={m.cx - m.halfW}
-                                y={m.y1}
-                                width={m.halfW * 2}
-                                height={m.y2 - m.y1}
-                                rx={m.dot ? m.halfW : Math.min(3, m.halfW)}
-                                fill={m.fill}
-                                opacity={m.opacity}
-                                stroke={m.stool ?? m.stroke}
-                                strokeWidth={m.stool || m.stroke ? outline : undefined}
-                              />
-                            </React.Fragment>
-                          );
-                        })}
+                        {(marksByDay.get(date) ?? []).filter((m) => m.item.lane === kind).map((m) => (
+                          <AlignMark key={m.item.key} kind={kind} mark={m} tipKey={m.item.key} />
+                        ))}
                       </g>
                     ))
                   )}
@@ -720,30 +684,39 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
       {!any && <p className="text-xs text-stone-500 dark:text-stone-400">None of these were logged on the days in view.</p>}
       <div className="flex items-start gap-3 text-[0.6875rem] text-stone-600 dark:text-stone-300">
         {/* The legend stays beside the toggle; with many rhythms it wraps in its own column (owner, Dec 25 2026).
-            On: colours by order on the day, with no numbers on the marks. Off: each kind's own colour (owner, Dec 25 2026). */}
+            On: colours by order on the day, with no numbers on the marks. Off: each kind's own colour (owner, Dec 25 2026).
+            The shape beside each name shows in both. */}
         <div className="shrink-0 flex flex-col">
           <ToggleSwitch label="Sequence" on={byNumber} onToggle={() => choose({ colour: byNumber ? 'kind' : 'number' })} />
           {kinds.includes('diaper') && <ToggleSwitch label="Stool only" on={stoolOnly} onToggle={() => choose({ stoolOnly: !stoolOnly })} />}
         </div>
-        {byNumber && (
-          <div className="flex-1 min-w-0 min-h-9 flex flex-wrap items-center content-center gap-x-2.5 gap-y-1">
-            {kinds.map((k) => {
-              const steps = cfg.sequenceSteps[k];
-              return (
-                <span key={k} role="img" aria-label={`${kindLabel(k)}: light for the first of the day, darkest from number ${steps}`} className="flex items-center gap-1">
-                  {kindLabel(k)}
-                  <span className="font-mono">1</span>
-                  <span className="flex rounded-xs overflow-hidden">
-                    {Array.from({ length: steps }, (_, i) => (
-                      <span key={i} className="w-1.5 h-2.5" style={{ background: sequenceColour(k, i + 1) }} />
-                    ))}
-                  </span>
-                  <span className="font-mono">{steps}+</span>
-                </span>
-              );
-            })}
-          </div>
-        )}
+        <div className="flex-1 min-w-0 min-h-9 flex flex-wrap items-center content-center gap-x-2.5 gap-y-1">
+          {kinds.map((k) => {
+            const steps = cfg.sequenceSteps[k];
+            return (
+              <span
+                key={k}
+                role="img"
+                aria-label={byNumber ? `${kindLabel(k)}: light for the first of the day, darkest from number ${steps}` : kindLabel(k)}
+                className="flex items-center gap-1"
+              >
+                <AlignMarkSwatch kind={k} colour={!byNumber && k === 'diaper' ? WET : undefined} />
+                {kindLabel(k)}
+                {byNumber && (
+                  <>
+                    <span className="font-mono">1</span>
+                    <span className="flex rounded-xs overflow-hidden">
+                      {Array.from({ length: steps }, (_, i) => (
+                        <span key={i} className="w-1.5 h-2.5" style={{ background: sequenceColour(k, i + 1) }} />
+                      ))}
+                    </span>
+                    <span className="font-mono">{steps}+</span>
+                  </>
+                )}
+              </span>
+            );
+          })}
+        </div>
       </div>
       <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">
         {byNumber && <span>Light = first of the day, darker = later</span>}

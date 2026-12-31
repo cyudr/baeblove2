@@ -320,7 +320,7 @@ function statusText(it: FeedCourseItem): string {
 const chipClass = (active: boolean) =>
   `min-h-9 px-3 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
     active
-      ? 'bg-rose-700 border-rose-700 text-white'
+      ? 'bg-pink-800 border-pink-800 text-white'
       : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
   }`;
 
@@ -359,7 +359,7 @@ export const FeedCourseDoses: React.FC<{
     <button
       type="button"
       onClick={state.addExtra}
-      className="w-full min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-rose-300 dark:border-rose-800 text-xs font-bold text-rose-800 dark:text-rose-200 hover:bg-rose-100/60 dark:hover:bg-rose-900/30 cursor-pointer"
+      className="w-full min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-pink-300 dark:border-pink-800 text-xs font-bold text-pink-800 dark:text-pink-200 hover:bg-pink-100/60 dark:hover:bg-pink-900/30 cursor-pointer"
     >
       <Plus className="w-3.5 h-3.5" />
       {extras.length > 0 ? 'Add another medicine' : 'Add a medicine given with this feed'}
@@ -379,9 +379,9 @@ export const FeedCourseDoses: React.FC<{
       .filter(Boolean)
       .join(' · ') || `${items.length} ${items.length === 1 ? 'medicine' : 'medicines'} today, none due`;
   const inputClass =
-    'w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-rose-500';
+    'w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-pink-500';
   return (
-    <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/20 px-3 py-1 space-y-2">
+    <div className="rounded-2xl border border-pink-200 dark:border-pink-900/60 bg-pink-50/60 dark:bg-pink-950/20 px-3 py-1 space-y-2">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -389,7 +389,7 @@ export const FeedCourseDoses: React.FC<{
         className="w-full min-h-11 flex items-center justify-between gap-2 text-left cursor-pointer"
       >
         <span className="min-w-0">
-          <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-800 dark:text-rose-200">
+          <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-pink-800 dark:text-pink-200">
             <Pill className="w-3.5 h-3.5" />
             Medicine with this feed
           </span>
@@ -398,7 +398,7 @@ export const FeedCourseDoses: React.FC<{
           )}
         </span>
         <ChevronDown
-          className={`w-4 h-4 shrink-0 text-rose-700/70 dark:text-rose-300/70 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+          className={`w-4 h-4 shrink-0 text-pink-700/70 dark:text-pink-300/70 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
         />
       </button>
       {open && (<div className="space-y-2 pb-2">
@@ -449,7 +449,7 @@ export const FeedCourseDoses: React.FC<{
                   onChange={(v) => state.updateLinked(d, { dose: v })}
                   range={doseSliderFor(draft.unit)}
                   labelClassName="text-stone-600 dark:text-stone-300"
-                  accentClassName="accent-rose-700"
+                  accentClassName="accent-pink-800"
                 />
               </div>
             );
@@ -473,7 +473,7 @@ export const FeedCourseDoses: React.FC<{
                   type="checkbox"
                   checked={it.checked}
                   onChange={() => state.toggle(it.course.id)}
-                  className="mt-0.5 w-5 h-5 shrink-0 accent-rose-700"
+                  className="mt-0.5 w-5 h-5 shrink-0 accent-pink-800"
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold text-stone-900 dark:text-white break-words">
@@ -563,7 +563,7 @@ export const FeedCourseDoses: React.FC<{
               onChange={(v) => state.updateExtra(x.key, { dose: v })}
               range={doseSliderFor(x.unit)}
               labelClassName="text-stone-600 dark:text-stone-300"
-              accentClassName="accent-rose-700"
+              accentClassName="accent-pink-800"
             />
           </div>
         );

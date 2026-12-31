@@ -29,13 +29,13 @@ const COURSE = APP_CONFIG.medicine.courses;
 const FEED_TIMINGS: MedicineFeedTiming[] = ['none', 'with', 'relative'];
 
 const inputClass =
-  'mt-1 w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-rose-500';
+  'mt-1 w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-pink-500';
 const labelClass = 'min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300';
 
 function chipClass(active: boolean) {
   return `min-h-9 px-3 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
     active
-      ? 'bg-rose-700 border-rose-700 text-white'
+      ? 'bg-pink-800 border-pink-800 text-white'
       : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
   }`;
 }
@@ -398,7 +398,7 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
                 setError(null);
                 setForm(emptyForm());
               }}
-              className="w-full min-h-11 rounded-2xl text-sm font-bold text-white bg-rose-700 hover:bg-rose-800 flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full min-h-11 rounded-2xl text-sm font-bold text-white bg-pink-800 hover:bg-pink-900 flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Add a course
@@ -471,7 +471,7 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
               onChange={(v) => setForm({ ...form, dose: v })}
               range={slider}
               labelClassName="text-stone-600 dark:text-stone-300"
-              accentClassName="accent-rose-700"
+              accentClassName="accent-pink-800"
             />
 
             <div>
@@ -537,7 +537,7 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
                       const times = Array.from({ length: n }, (_, i) => form.times[i] ?? DEFAULT_TIMES[i] ?? '08:00');
                       setForm({ ...form, useTimes: e.target.checked, times });
                     }}
-                    className="w-4 h-4 accent-rose-700"
+                    className="w-4 h-4 accent-pink-800"
                   />
                   Set the times of day
                 </label>
@@ -685,7 +685,7 @@ export const MedicineCoursesSheet: React.FC<Props> = ({ onClose, knownMedicines,
               <button
                 type="submit"
                 disabled={saving}
-                className="flex-1 min-h-11 rounded-2xl text-sm font-bold text-white bg-rose-700 hover:bg-rose-800 cursor-pointer disabled:opacity-60"
+                className="flex-1 min-h-11 rounded-2xl text-sm font-bold text-white bg-pink-800 hover:bg-pink-900 cursor-pointer disabled:opacity-60"
               >
                 {saving ? 'Saving…' : 'Save course'}
               </button>

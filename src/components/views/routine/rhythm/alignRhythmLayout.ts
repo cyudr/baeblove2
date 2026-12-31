@@ -187,10 +187,39 @@ const shade = (hex: string, share: number) => {
   return `#${part(1)}${part(3)}${part(5)}`;
 };
 
+/** The colour a kind has on this chart; for milk, that of its lining. */
+export const alignColour = (kind: LaneKind): string =>
+  kind === 'milk' ? APP_CONFIG.charts.alignRhythm.milk.line : kind === 'meal' ? APP_CONFIG.charts.alignRhythm.mealColour : DATA_KINDS[kind].chart;
+
 /** The kind's own colour for the nth of the day: light for the 1st, darker for each later one. */
 export function sequenceColour(kind: LaneKind, n: number): string {
-  const { sequenceSteps, sequenceTint } = APP_CONFIG.charts.alignRhythm;
+  const { sequenceSteps, sequenceTint, milk } = APP_CONFIG.charts.alignRhythm;
+  const tint = kind === 'milk' ? milk.tint : sequenceTint;
   const steps = sequenceSteps[kind];
   const t = Math.min(1, Math.max(0, (n - 1) / (steps - 1)));
-  return shade(DATA_KINDS[kind].chart, sequenceTint.first - t * (sequenceTint.first + sequenceTint.last));
+  return shade(alignColour(kind), tint.first - t * (tint.first + tint.last));
+}
+
+/**
+ * Outline of a mark, one shape per kind, so kinds stay apart where their colours are close or
+ * unseen (owner, Dec 31 2026). Null = drawn as a rounded rectangle: milk is a dot (a pill when the
+ * feed took time), sleep a plain bar and bath a hollow one.
+ */
+export function markPath(kind: LaneKind, cx: number, halfW: number, y1: number, y2: number): string | null {
+  const cy = (y1 + y2) / 2;
+  const hh = (y2 - y1) / 2;
+  const poly = (pts: Array<[number, number]>) => `M${pts.map(([dx, dy]) => `${cx + dx} ${cy + dy}`).join('L')}Z`;
+  if (kind === 'diaper') {
+    const r = halfW * 1.3;
+    return poly([[0, -r], [r, 0], [0, r], [-r, 0]]);
+  }
+  if (kind === 'meal') return poly([[-halfW, -halfW], [halfW, -halfW], [halfW, halfW], [-halfW, halfW]]);
+  if (kind === 'medicine') {
+    const r = halfW * 1.25;
+    const a = r * 0.36;
+    return poly([[-a, -r], [a, -r], [a, -a], [r, -a], [r, a], [a, a], [a, r], [-a, r], [-a, a], [-r, a], [-r, -a], [-a, -a]]);
+  }
+  if (kind === 'activity') return poly([[0, -hh], [halfW, hh], [-halfW, hh]]);
+  if (kind === 'fussy') return poly([[-halfW, -hh], [halfW, -hh], [halfW * 0.25, 0], [halfW, hh], [-halfW, hh], [-halfW * 0.25, 0]]);
+  return null;
 }
