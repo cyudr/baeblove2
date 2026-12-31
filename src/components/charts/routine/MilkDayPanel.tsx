@@ -99,7 +99,7 @@ export type ProjectedBarPlan = {
   projectedEndMl: number;
   boundariesMl: number[];
   projectedFeedCount: number;
-  segments: Array<ProjectedFeedSegment & { atMs: number | null; edited: boolean; feedNumber?: number; added?: boolean }>;
+  segments: Array<ProjectedFeedSegment & { atMs: number | null; edited: boolean; feedNumber?: number; added?: boolean; overdueFromDayBefore?: boolean }>;
 };
 
 /** One day of the Milk intake card. The card lays these side by side in a sideways scroller. */
@@ -329,7 +329,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
       const startMl = cursor;
       cursor += slot.volumeMl;
       if (idx < todayPlan.slots.length - 1) boundariesMl.push(cursor);
-      segments.push({ startMl, endMl: cursor, volumeMl: slot.volumeMl, atMs: slot.atMs, edited: slot.edited, feedNumber: slot.feedNumber, added: slot.added });
+      segments.push({ startMl, endMl: cursor, volumeMl: slot.volumeMl, atMs: slot.atMs, edited: slot.edited, feedNumber: slot.feedNumber, added: slot.added, overdueFromDayBefore: slot.overdueFromDayBefore });
     });
     return { projectedEndMl: cursor, boundariesMl, projectedFeedCount: segments.length, segments };
   }, [todayPlan, resolvedNextFeed, totalMl, targetMl, milkTargets.recommendedFeedMl, milkTargets.perFeedMaxMl, feedsLeftToday]);
@@ -431,7 +431,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
           timeLabel: hhmm,
           tooltip: `${seg.edited ? 'Planned' : 'Projected'} feed #${idx + 1} · ${crossesNextDay ? `${formatDateWords(dateYmd)} ` : ''}${hhmm} (~${seg.volumeMl} mL)`,
           anchorPct,
-          isDue: !seg.edited && seg.atMs === resolvedNextFeed.recommendedTimestampMs && resolvedNextFeed.isDue,
+          isDue: !seg.edited && (seg.atMs === resolvedNextFeed.recommendedTimestampMs || seg.overdueFromDayBefore === true) && resolvedNextFeed.isDue,
           edited: seg.edited,
         });
       });
@@ -568,7 +568,7 @@ export const MilkDayPanel = React.memo(function MilkDayPanel({
   // Today's last planned feed, so tomorrow's first one keeps a proper gap from it. When the next feed
   // is already tomorrow, only a feed set by hand is still planned today.
   const lastPlannedTodayMs = useMemo(() => {
-    if (!isForecastDay || nextFeedDay === null || nextFeedDay < todayStr) return null;
+    if (!isForecastDay || nextFeedDay === null) return null;
     const bucket = routineBucketMap.get(todayStr);
     const { slots } = planTodayFeeds({
       rec: resolvedNextFeed,

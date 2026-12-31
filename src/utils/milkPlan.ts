@@ -38,6 +38,8 @@ export interface PlannedFeedSlot {
   feedNumber?: number;
   /** True for an extra feed added by hand. */
   added?: boolean;
+  /** True for the next feed suggestion when it was due before this day began (still not logged after midnight). */
+  overdueFromDayBefore?: boolean;
 }
 
 /** Feeds logged on a day, top-ups within the session merge gap counted once. */
@@ -517,7 +519,16 @@ export function planTodayFeeds(args: {
   const recMl = rec.recommendedMl !== null && rec.recommendedMl > 0 ? rec.recommendedMl : args.recommendedFeedMl;
   const goalMl = args.targetMl !== null && args.targetMl > 0 ? Math.max(0, args.targetMl - Math.max(0, args.totalMl)) : 0;
   const perDay = args.feedsPerDay && args.feedsPerDay > 0 ? Math.round(args.feedsPerDay) : 0;
-  const firstMs = careDayOf(rec.recommendedTimestampMs) === todayYmd ? rec.recommendedTimestampMs : null;
+  // A feed that was due just before midnight and is still not logged is today's first feed: without
+  // it the day had no projected feeds at all until the next feed was logged.
+  const recDay = careDayOf(rec.recommendedTimestampMs);
+  const overdueFromDayBefore = nextDayYmd(recDay) === todayYmd;
+  const firstMs =
+    recDay === todayYmd
+      ? rec.recommendedTimestampMs
+      : overdueFromDayBefore
+        ? Math.max(careDayStartMs(todayYmd), earliestPlanMs ?? 0)
+        : null;
   // No feed logged yet today: the day starts from "feeds per day" in the milk formula settings
   // (owner, Dec 19 2026), with more feeds when hours or milk are left (owner, Dec 22 2026).
   const fresh = lastFeedMs === null && firstMs !== null && perDay > 0 && !!recMl && goalMl > 0;
@@ -546,6 +557,10 @@ export function planTodayFeeds(args: {
     roundTo: APP_CONFIG.feeding.milkPlanEdits.shareStepMl,
     lastTakesRest: () => true,
   });
+  if (overdueFromDayBefore) {
+    const first = slots.find((s) => !s.edited && s.atMs === firstMs);
+    if (first) first.overdueFromDayBefore = true;
+  }
   return { slots, goalMl, activeEdits, earliestPlanMs };
 }
 
@@ -599,9 +614,11 @@ export function applyPlanToNextFeed(
   if (!rec) return rec;
   const first = plan.slots[0];
   if (!first) return rec;
-  const sameTime = first.atMs === rec.recommendedTimestampMs;
+  // Overdue since before midnight: the card keeps the time it was due.
+  const sameTime = first.atMs === rec.recommendedTimestampMs || first.overdueFromDayBefore === true;
   const sameMl = rec.recommendedMl === null || Math.round(first.volumeMl) === Math.round(rec.recommendedMl);
   if (sameTime && sameMl && !first.edited) return rec;
+  if (first.overdueFromDayBefore) return { ...rec, recommendedMl: Math.round(first.volumeMl * 10) / 10 };
   const d = new Date(first.atMs);
   const pad = (v: number) => String(v).padStart(2, '0');
   const ymd = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
