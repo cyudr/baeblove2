@@ -434,8 +434,8 @@ Daily care.
   Every Feed button (the tile here and on Overview, and Feed in the + menu) starts the feed timer as it
   opens the form; press it again to come back to the feed being timed. A feed saved within a minute has
   no duration, and if you set the start 5 minutes or more before the timer's (a past feed), the timer
-  leaves the minutes to you. The form can also log a diaper change and any medicine given with the feed (folded until you open it). The
-  diaper has its own time, **Changed at**, which follows the feed's time until you change it. When
+  leaves the minutes to you. The form can also log a diaper change and any medicine given with the
+  feed (folded until you open it). The diaper has its own time, **Changed at**, which follows the feed's time until you change it. When
   editing a feed saved with a diaper, **Remove diaper, keep the feed** takes only the diaper off. The
   **EBM / Formula / Both** tabs in the milk part show one amount or both; a new feed opens on what
   the last milk feed had, and a hidden amount is not saved. Within 40 minutes of a small first bottle,
