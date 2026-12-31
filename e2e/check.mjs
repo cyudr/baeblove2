@@ -76,6 +76,33 @@ await Promise.all([
     await looksRight('Rhythms, Feed');
     if (process.env.SHOT) { await title.scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.SHOT }); }
   }),
+  check('Align: stool only and layers', async ({ page, tab, looksRight }) => {
+    await tab('Routine');
+    await page.getByRole('tab', { name: 'Align', exact: true }).click();
+    const rhythm = (name) => page.getByRole('group', { name: /hythms to show$/ }).getByRole('button', { name, exact: true });
+    const layers = () => page.locator('[data-layer]').evaluateAll((all) => all.map((g) => g.dataset.layer).join());
+    const diapers = () => page.locator('[data-layer="diaper"] [data-tip-key]').count();
+    const expectLayers = async (when, right) => {
+      await page.waitForTimeout(300);
+      if ((await layers()) !== right) problems.push(`Align ${when}: layers ${await layers()}, expected ${right}`);
+    };
+    await page.locator('[data-layer]').first().waitFor();
+    await expectLayers('on opening', 'sleep,milk');
+    await rhythm('Diaper').click();
+    await expectLayers('with diaper added', 'sleep,milk,diaper');
+    const all = await diapers();
+    await page.getByRole('radio', { name: 'Stool only', exact: true }).click();
+    await page.waitForTimeout(300);
+    const stool = await diapers();
+    // Every other invented diaper is wet only.
+    if (!stool || Math.abs(stool * 2 - all) > 2) problems.push(`Align: ${stool} of ${all} diapers shown with stool only`);
+    if (process.env.SHOT_ALIGN) { await page.getByRole('radio', { name: 'Stool only', exact: true }).scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.SHOT_ALIGN }); }
+    await rhythm('Sleep').click();
+    await rhythm('Sleep').click();
+    await expectLayers('with sleep tapped last', 'milk,diaper,sleep');
+    await looksRight('Rhythms, Align');
+    if (process.env.SHOT_ALIGN) await page.screenshot({ path: process.env.SHOT_ALIGN.replace('.png', '-2.png') });
+  }),
   check('Milk intake stays on today', async ({ page, db, tab }) => {
     await tab('Routine');
     const strip = page.getByRole('group', { name: /^Milk intake by day/ });

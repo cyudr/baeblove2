@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { indexByDay, labelStep, sequenceBands, sequenceColour, sequenceNumbers, weekdayDays } from '../src/components/views/routine/rhythm/alignRhythmLayout';
+import { indexByDay, labelStep, layerOrder, sequenceBands, sequenceColour, sequenceNumbers, weekdayDays } from '../src/components/views/routine/rhythm/alignRhythmLayout';
 import { APP_CONFIG } from '../src/appConfig';
 import { pinchAxis } from '../src/hooks/usePinchZoomXY';
 import type { RoutineRecord } from '../src/types';
@@ -59,6 +59,13 @@ describe('Align chart layout', () => {
     ];
     const items = sleeps.map((s) => ({ key: `d|sleep:${s.id}`, lane: 'sleep', x1: s.start }));
     expect([...sequenceNumbers(items, [], sleeps).values()]).toEqual([1, 1, 2]);
+  });
+
+  it('draws the kind switched on last on top, and bars under dots until then', () => {
+    expect(layerOrder(['milk', 'sleep'], [])).toEqual(['sleep', 'milk']);
+    expect(layerOrder(['milk', 'diaper', 'sleep'], ['sleep', 'milk', 'diaper'])).toEqual(['sleep', 'milk', 'diaper']);
+    expect(layerOrder(['milk', 'sleep'], ['diaper', 'milk', 'sleep'])).toEqual(['milk', 'sleep']);
+    expect(layerOrder(['milk', 'meal', 'bath'], ['milk'])).toEqual(['bath', 'meal', 'milk']);
   });
 
   it('joins the same number across days and stops where a day lacks it', () => {

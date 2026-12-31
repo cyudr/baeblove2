@@ -39,6 +39,22 @@ export function weekdayDays(end: string, daysInView: number): { weeks: number; d
 export const labelStep = (unitPx: number, minPx: number, steps: number[]) =>
   steps.find((s) => s * unitPx >= minPx) ?? steps[steps.length - 1];
 
+/** Kinds with a length, drawn as bars; the others are dots. */
+export const BAR_KINDS: LaneKind[] = ['sleep', 'bath', 'activity', 'fussy'];
+
+/**
+ * The shown kinds from the bottom layer to the top one. `tapped` is the order they were switched on
+ * in, so the latest is on top (owner, Dec 31 2026). Kinds not in it lie underneath, bars below dots.
+ */
+export function layerOrder(kinds: LaneKind[], tapped: LaneKind[]): LaneKind[] {
+  const rest = kinds.filter((k) => !tapped.includes(k));
+  return [
+    ...rest.filter((k) => BAR_KINDS.includes(k)),
+    ...rest.filter((k) => !BAR_KINDS.includes(k)),
+    ...tapped.filter((k, i) => kinds.includes(k) && tapped.indexOf(k) === i),
+  ];
+}
+
 const EMPTY: never[] = [];
 
 /** Groups the records by day once, so drawing a day does not read through all of them. */
