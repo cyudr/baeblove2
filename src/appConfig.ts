@@ -1660,6 +1660,8 @@ export const APP_CONFIG = {
       maxDays: 1100,
       /** Jumps (Today, date picker, day marks) further than this many days move at once instead of gliding. */
       smoothJumpMaxDays: 7,
+      /** Coming back to the app after this long away shows today again. */
+      backToTodayAfterMs: 5 * 60_000,
     },
 
     /** Dynamic fit-to-viewing-width SVG dimensions & label-stride thresholds across all chart suites. */

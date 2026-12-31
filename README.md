@@ -449,7 +449,7 @@ Daily care.
   the Milk intake bar). While a feed is timed the card shows its clock with **Pause** and
   **Finish**, which stops the clock and opens the feed to check the amount and save.
 - **Milk intake:** today's total against the target range (weight × mL per kg per day), a
-  sideways-scrolling timeline of past days and tomorrow's plan. The plan can hold more feeds than
+  sideways-scrolling timeline of past days and tomorrow's plan. It opens on today, and shows today again when you come back to the app after five minutes or more. The plan can hold more feeds than
   your feeds per day when hours or milk are left. Each bottle shows in the colour of its own milk, green for EBM and
   amber for formula (a bottle with both shows both). A breastfeed logged in Routine shows as a **violet slice** with a
   baby icon, and its time and minutes next to it, in between the bottles: it counts as a feed and moves the next feed time (switch this off under
