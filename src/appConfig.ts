@@ -547,6 +547,8 @@ export const APP_CONFIG = {
   /** Feed stopwatch in the Routine feed form: per profile, on this device (mirrored to active_timers 'feed'). */
   feedTimer: {
     storageKey: 'bae_feed_timer_v1',
+    /** A start set at least this many minutes before the timer's is a past feed: the timer does not fill its minutes. */
+    pastFeedGapMin: 5,
   },
 
   activities: {

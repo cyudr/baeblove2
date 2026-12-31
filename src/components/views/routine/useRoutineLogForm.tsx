@@ -17,7 +17,7 @@ import { readTimer } from '../../../lib/sleepTimerStore';
 import { noteBabyUp, type UpEventKind } from '../../../lib/wakePrompt';
 import { readFeedTimer } from '../../../lib/feedTimerStore';
 import { ROUTINE_LOG_OPENS } from './RoutineLogToggle';
-import { requestQuickLog, takeRepeatRequest, useQuickLogIntent } from '../../../lib/quickLogIntent';
+import { requestQuickLog, takeRepeatRequest, takeTimerRequest, useQuickLogIntent } from '../../../lib/quickLogIntent';
 import { type DataKind } from '../../../lib/dataKinds';
 import { emptyMealDraft, mealDraftToPayload, type MealDraft } from './MealFields';
 import { type FeedPart } from '../../../lib/feedingStage';
@@ -812,11 +812,17 @@ export function useRoutineLogForm({
   };
   const chooseFeedPart = (part: FeedPart) =>
     applySheetParts(part !== 'meal', part !== 'milk', sheetDiaperOn);
-  /** Feed opens with the stage's part: milk, or meal once the baby has meals only. */
-  const openFeedSheet = (part: Exclude<FeedPart, 'both'> = feeding.defaultPart) => {
+  /**
+   * Feed opens with the stage's part: milk, or meal once the baby has meals only. `startTimer`: a Feed
+   * button was pressed, so a milk feed is timed from that moment (owner, Dec 31 2026).
+   */
+  const openFeedSheet = (part: Exclude<FeedPart, 'both'> = feeding.defaultPart, startTimer = false) => {
     // A feed timer is running or paused: Feed reopens that feed's form instead of a blank one.
     if (part !== 'meal' && feedTimer.active && editingRoutineId === null) openRunningFeedSheet();
-    else openLogSheet(part === 'meal' ? 'meal' : 'feed');
+    else {
+      openLogSheet(part === 'meal' ? 'meal' : 'feed');
+      if (startTimer && part !== 'meal' && !feedTimer.active && activeProfile?.type !== 'fetal') feedTimer.startNew();
+    }
   };
 
   // The last kind of feed form the running feed timer was in (Milk, or Milk + Diaper).
@@ -851,13 +857,14 @@ export function useRoutineLogForm({
   // Quick log from any tab: Feed, Diaper or Meal opens this tab's log sheet.
   useQuickLogIntent(['feed', 'diaper', 'meal'], (kind) => {
     // Long press on a Feed or Diaper tile: the form opens filled in from the last entry (P3).
+    const startTimer = takeTimerRequest();
     if (takeRepeatRequest() && (kind === 'feed' || kind === 'diaper')) {
       // Records may still be loading when the tab opens: fill in once they arrive.
       setRepeatKind(kind);
       return;
     }
     if (kind === 'diaper') openLogSheet('diaper');
-    else openFeedSheet(kind === 'meal' && mealsOffered ? 'meal' : undefined);
+    else openFeedSheet(kind === 'meal' && mealsOffered ? 'meal' : undefined, kind === 'feed' && startTimer);
   });
 
   const [repeatKind, setRepeatKind] = useState<'feed' | 'diaper' | null>(null);

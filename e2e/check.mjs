@@ -165,7 +165,30 @@ await Promise.all([
     await quick(page, 'Feed');
     await page.getByRole('button', { name: '120.0', exact: true }).click();
     await save(page);
-    await saved('routine', before, (r) => r.formula_mL === 120 && r.date === '2026-03-01' && r.time.startsWith('11:25'));
+    await saved('routine', before, (r) => r.formula_mL === 120 && !r.feed_duration_min && r.date === '2026-03-01' && r.time.startsWith('11:25'));
+  }),
+  check('the Feed button starts the feed timer', async ({ page, db, saved }) => {
+    const before = db.routine.length;
+    await quick(page, 'Feed');
+    await page.getByRole('button', { name: 'Pause the feed timer' }).last().waitFor();
+    if (process.env.SHOT_FEED) { await page.waitForTimeout(1200); await page.screenshot({ path: process.env.SHOT_FEED }); }
+    await page.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await page.clock.fastForward('12:00');
+    await quick(page, 'Feed');
+    await page.getByRole('button', { name: '120.0', exact: true }).click();
+    await save(page);
+    await saved('routine', before, (r) => r.formula_mL === 120 && r.feed_duration_min === 12 && r.time.startsWith('11:25'));
+  }),
+  check('log a past feed', async ({ page, db, saved }) => {
+    const before = db.routine.length;
+    await quick(page, 'Feed');
+    await page.getByLabel('Time', { exact: true }).fill('10:05');
+    await page.clock.fastForward('02:00');
+    await page.getByText('This feed started before the timer').waitFor();
+    if (process.env.SHOT_PAST) await page.screenshot({ path: process.env.SHOT_PAST });
+    await page.getByRole('button', { name: '120.0', exact: true }).click();
+    await save(page);
+    await saved('routine', before, (r) => r.formula_mL === 120 && !r.feed_duration_min && r.time.startsWith('10:05'));
   }),
   check('log a diaper', async ({ page, db, saved }) => {
     const before = db.routine.length;
