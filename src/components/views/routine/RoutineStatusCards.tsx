@@ -216,6 +216,18 @@ export const RoutineStatusCards: React.FC<RoutineStatusCardsProps> = ({
                   )}
                 </div>
                 )}
+                {/* On the other side of the card from Pause and Finish, so it is not pressed by mistake (owner, Jan 1 2027). */}
+                {feedingNow && (
+                  <button
+                    type="button"
+                    onClick={() => void cancelRunningFeed()}
+                    aria-label="Cancel the feed: stops the timer and saves nothing"
+                    className="mt-3 h-9 px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Cancel feed</span>
+                  </button>
+                )}
               </NextFeedArea>
               {feedingNow && (
                 <div className="flex flex-col gap-1.5 shrink-0">
@@ -238,15 +250,6 @@ export const RoutineStatusCards: React.FC<RoutineStatusCardsProps> = ({
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>Finish</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void cancelRunningFeed()}
-                    aria-label="Cancel the feed: stops the timer and saves nothing"
-                    className="h-9 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Cancel</span>
                   </button>
                 </div>
               )}
