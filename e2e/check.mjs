@@ -179,6 +179,32 @@ await Promise.all([
     await save(page);
     await saved('routine', before, (r) => r.formula_mL === 120 && r.feed_duration_min === 12 && r.time.startsWith('11:25'));
   }),
+  check('cancel a feed', async ({ page, db, tab }) => {
+    const before = db.routine.length;
+    const running = page.getByRole('button', { name: /^Feed in progress/ });
+    // A mistaken press: gone at once.
+    await tab('Routine');
+    await quick(page, 'Feed');
+    await page.getByRole('button', { name: 'Cancel feed', exact: true }).click();
+    await page.getByRole('button', { name: 'Pause the feed timer' }).first().waitFor({ state: 'detached' });
+    // Timed for a while: asks first, and saves nothing.
+    await quick(page, 'Feed');
+    await page.getByRole('button', { name: '120.0', exact: true }).click();
+    if (process.env.SHOT_CANCEL) {
+      await page.getByRole('button', { name: 'Cancel feed', exact: true }).scrollIntoViewIfNeeded();
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${process.env.SHOT_CANCEL}-form.png` });
+    }
+    await page.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await page.clock.fastForward('05:00');
+    await running.waitFor();
+    if (process.env.SHOT_CANCEL) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.SHOT_CANCEL}-card.png` }); }
+    await page.getByRole('button', { name: /^Cancel the feed/ }).click();
+    await page.getByText('I confirm I want to delete this record.').click();
+    await page.getByRole('button', { name: 'Confirm & Delete' }).click();
+    await running.waitFor({ state: 'detached' });
+    if (db.routine.length !== before) problems.push('cancel a feed: a cancelled feed was saved');
+  }),
   check('log a past feed', async ({ page, db, saved }) => {
     const before = db.routine.length;
     await quick(page, 'Feed');

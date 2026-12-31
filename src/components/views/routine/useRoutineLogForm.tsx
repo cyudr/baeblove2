@@ -19,6 +19,7 @@ import { readFeedTimer } from '../../../lib/feedTimerStore';
 import { ROUTINE_LOG_OPENS } from './RoutineLogToggle';
 import { requestQuickLog, takeRepeatRequest, takeTimerRequest, useQuickLogIntent } from '../../../lib/quickLogIntent';
 import { type DataKind } from '../../../lib/dataKinds';
+import { confirmDelete } from '../../../lib/deleteConfirm';
 import { emptyMealDraft, mealDraftToPayload, type MealDraft } from './MealFields';
 import { type FeedPart } from '../../../lib/feedingStage';
 import { useFeedCourseDoses, useFeedDoseLinks } from './FeedCourseDoses';
@@ -853,6 +854,28 @@ export function useRoutineLogForm({
     feedTimer.pause();
     openRunningFeedSheet();
   };
+  /**
+   * Cancel a feed being timed (owner, Dec 31 2026): the timer and what was entered go, nothing is saved.
+   * At once after a mistaken press; a feed timed for a minute or more, or with something entered, asks first.
+   */
+  const cancelRunningFeed = async () => {
+    const entered =
+      (parseMl(ebmMl) ?? 0) > 0 ||
+      (parseMl(formulaMl) ?? 0) > 0 ||
+      Boolean(diaper.trim() || stool || routineRemark.trim()) ||
+      (mealOn && Boolean(mealDraft.food.trim())) ||
+      feedCourses.pendingCount > 0;
+    if (entered || feedTimer.elapsedMs >= 60_000) {
+      const minutes = Math.floor(feedTimer.elapsedMs / 60_000);
+      const ok = await confirmDelete(
+        `feed in progress${minutes > 0 ? `, ${minutes} min` : ''}`,
+        'The feed timer stops and nothing from this form is saved.'
+      );
+      if (!ok) return;
+    }
+    resetRoutineForm(true);
+    setLogSheetMode(null);
+  };
 
   // Quick log from any tab: Feed, Diaper or Meal opens this tab's log sheet.
   useQuickLogIntent(['feed', 'diaper', 'meal'], (kind) => {
@@ -897,6 +920,7 @@ export function useRoutineLogForm({
     editingFeedDoses,
     feedCourses,
     feedableStash,
+    cancelRunningFeed,
     finishRunningFeed,
     handleRetrieveLastRoutine,
     handleSaveRoutine,
