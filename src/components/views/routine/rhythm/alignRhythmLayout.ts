@@ -202,7 +202,8 @@ export function sequenceColour(kind: LaneKind, n: number): string {
 
 /**
  * Outline of a mark, one shape per kind, so kinds stay apart where their colours are close or
- * unseen. Milk is a dot (a pill when the feed took time) and sleep a plain bar.
+ * unseen (owner, Dec 31 2026). Null = drawn as a rounded rectangle: milk is a dot (a pill when the
+ * feed took time), sleep a plain bar and bath a hollow one.
  */
 export function markPath(kind: LaneKind, cx: number, halfW: number, y1: number, y2: number): string | null {
   const cy = (y1 + y2) / 2;
@@ -218,9 +219,7 @@ export function markPath(kind: LaneKind, cx: number, halfW: number, y1: number, 
     const a = r * 0.36;
     return poly([[-a, -r], [a, -r], [a, -a], [r, -a], [r, a], [a, a], [a, r], [-a, r], [-a, a], [-r, a], [-r, -a], [-a, -a]]);
   }
-  // Short spells still need room for their shape.
-  const h = Math.max(hh, 4);
-  if (kind === 'activity') return poly([[0, -h], [halfW, h], [-halfW, h]]);
-  if (kind === 'fussy') return poly([[-halfW, -h], [halfW, -h], [halfW * 0.25, 0], [halfW, h], [-halfW, h], [-halfW * 0.25, 0]]);
+  if (kind === 'activity') return poly([[0, -hh], [halfW, hh], [-halfW, hh]]);
+  if (kind === 'fussy') return poly([[-halfW, -hh], [halfW, -hh], [halfW * 0.25, 0], [halfW, hh], [-halfW, hh], [-halfW * 0.25, 0]]);
   return null;
 }

@@ -1622,7 +1622,7 @@ export const APP_CONFIG = {
       /** Share of white in the 1st and of black in the last shade. */
       sequenceTint: { first: 0.35, last: 0.45 },
       /** Largest dot radius and bar width, and the bar's share of a day's width (owner, Dec 25 2026: keep marks small). */
-      marks: { dotMaxRadius: 4.5, barMaxWidth: 16, barShare: 0.45, stoolOutline: 2 },
+      marks: { dotMaxRadius: 4.5, barMaxWidth: 16, barShare: 0.45, stoolOutline: 2, bathOutline: 2, /** Short baths, activities and fussy spells stay tall enough to show their shape. */ shapeMinHeight: 8 },
       /** Bands joining the same feed number from day to day (owner, Dec 25 2026): thinnest height in px, and how solid. */
       feedBand: { minHeight: 5, opacity: 0.72, lineWidth: 1 },
       /** Milk is milky white with a gold lining (owner, Dec 31 2026); Sequence shades the lining. */

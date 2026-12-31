@@ -5,7 +5,7 @@ import { isPresetUnit } from '../../lib/doseUnits';
 const chip = (active: boolean) =>
   `min-h-9 px-2.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
     active
-      ? 'bg-rose-700 border-rose-700 text-white'
+      ? 'bg-pink-800 border-pink-800 text-white'
       : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
   }`;
 
@@ -52,7 +52,7 @@ export const DoseUnitPicker: React.FC<{ value: string; onChange: (unit: string) 
           placeholder="Unit on the label, for example sachets"
           aria-label="Other unit"
           maxLength={20}
-          className="mt-1.5 w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-rose-500"
+          className="mt-1.5 w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-pink-500"
         />
       )}
     </div>

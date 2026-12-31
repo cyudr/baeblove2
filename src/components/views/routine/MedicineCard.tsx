@@ -62,13 +62,13 @@ interface DoseForm {
 }
 
 const inputClass =
-  'mt-1 w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-rose-500';
+  'mt-1 w-full min-w-0 px-3 h-11 text-sm bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-pink-500';
 const labelClass = 'min-w-0 text-[0.6875rem] font-semibold text-stone-600 dark:text-stone-300';
 
 function chipClass(active: boolean) {
   return `min-h-9 px-3 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
     active
-      ? 'bg-rose-700 border-rose-700 text-white'
+      ? 'bg-pink-800 border-pink-800 text-white'
       : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
   }`;
 }
@@ -353,7 +353,7 @@ export const MedicineCard: React.FC = () => {
             type="button"
             onClick={() => setCoursesOpen('list')}
             disabled={!profileId}
-            className="min-h-9 px-3 rounded-full text-xs font-bold text-rose-800 dark:text-rose-200 bg-white dark:bg-stone-900 border border-rose-200 dark:border-rose-800 flex items-center gap-1 cursor-pointer disabled:opacity-50"
+            className="min-h-9 px-3 rounded-full text-xs font-bold text-pink-800 dark:text-pink-200 bg-white dark:bg-stone-900 border border-pink-200 dark:border-pink-800 flex items-center gap-1 cursor-pointer disabled:opacity-50"
           >
             <ClipboardList className="w-3.5 h-3.5" />
             Courses
@@ -362,7 +362,7 @@ export const MedicineCard: React.FC = () => {
             type="button"
             onClick={() => openNew()}
             disabled={!profileId}
-            className="min-h-9 px-3 rounded-full text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 flex items-center gap-1 cursor-pointer disabled:opacity-50"
+            className="min-h-9 px-3 rounded-full text-xs font-bold text-white bg-pink-800 hover:bg-pink-900 flex items-center gap-1 cursor-pointer disabled:opacity-50"
           >
             <Plus className="w-3.5 h-3.5" />
             Log a dose
@@ -406,7 +406,7 @@ export const MedicineCard: React.FC = () => {
                 key={c.id}
                 className={`rounded-2xl border p-3 space-y-2 ${
                   due
-                    ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60'
+                    ? 'bg-pink-50 dark:bg-pink-950/30 border-pink-200 dark:border-pink-900/60'
                     : 'bg-stone-50 dark:bg-stone-800/60 border-stone-200 dark:border-stone-700'
                 }`}
               >
@@ -462,7 +462,7 @@ export const MedicineCard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openFromCourse(c)}
-                    className="min-h-10 px-3 rounded-xl text-xs font-bold text-rose-800 dark:text-rose-200 bg-white dark:bg-stone-900 border border-rose-200 dark:border-rose-800 cursor-pointer"
+                    className="min-h-10 px-3 rounded-xl text-xs font-bold text-pink-800 dark:text-pink-200 bg-white dark:bg-stone-900 border border-pink-200 dark:border-pink-800 cursor-pointer"
                   >
                     Log a dose
                   </button>
@@ -553,7 +553,7 @@ export const MedicineCard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openNew(m.last)}
-                    className="min-h-10 px-3 rounded-xl text-xs font-bold text-rose-800 dark:text-rose-200 bg-white dark:bg-stone-900 border border-rose-200 dark:border-rose-800 cursor-pointer"
+                    className="min-h-10 px-3 rounded-xl text-xs font-bold text-pink-800 dark:text-pink-200 bg-white dark:bg-stone-900 border border-pink-200 dark:border-pink-800 cursor-pointer"
                   >
                     Log this again
                   </button>
@@ -714,7 +714,7 @@ export const MedicineCard: React.FC = () => {
               onChange={(v) => setForm({ ...form, dose: v })}
               range={doseSliderFor(form.unit)}
               labelClassName="text-stone-600 dark:text-stone-300"
-              accentClassName="accent-rose-700"
+              accentClassName="accent-pink-800"
             />
 
             <div>
@@ -773,7 +773,7 @@ export const MedicineCard: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSaving}
-                className="flex-1 min-h-11 rounded-2xl text-sm font-bold text-white bg-rose-700 hover:bg-rose-800 cursor-pointer disabled:opacity-60"
+                className="flex-1 min-h-11 rounded-2xl text-sm font-bold text-white bg-pink-800 hover:bg-pink-900 cursor-pointer disabled:opacity-60"
               >
                 {isSaving ? 'Saving…' : 'Save'}
               </button>

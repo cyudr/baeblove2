@@ -17,7 +17,7 @@ const EndInput: React.FC<{ label: string; value: number; onChange: (v: number) =
   const btn = (on: boolean) =>
     `min-h-9 px-2.5 rounded-full text-xs font-bold border cursor-pointer ${
       on
-        ? 'bg-rose-700 border-rose-700 text-white'
+        ? 'bg-pink-800 border-pink-800 text-white'
         : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
     }`;
   return (
@@ -33,7 +33,7 @@ const EndInput: React.FC<{ label: string; value: number; onChange: (v: number) =
           const n = Math.max(0, Math.round(Number(e.target.value) || 0));
           onChange(before ? -n : n);
         }}
-        className="w-16 h-9 px-2 text-sm text-center font-mono tabular-nums bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-rose-500"
+        className="w-16 h-9 px-2 text-sm text-center font-mono tabular-nums bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-white rounded-xl focus:outline-hidden focus:border-pink-500"
       />
       <span className="text-xs text-stone-600 dark:text-stone-300">minutes</span>
       <button type="button" onClick={() => onChange(-mins)} className={btn(before)}>
@@ -61,7 +61,7 @@ export const FeedWindowSlider: React.FC<Props> = ({ value, onChange, span, step 
       <div className="relative h-11">
         <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-1.5 rounded-full bg-stone-200 dark:bg-stone-700" />
         <div
-          className="absolute top-1/2 -translate-y-1/2 h-1.5 rounded-full bg-rose-600"
+          className="absolute top-1/2 -translate-y-1/2 h-1.5 rounded-full bg-pink-700"
           style={{ left: `${pct(a, s)}%`, width: `${Math.max(pct(b, s) - pct(a, s), 0.5)}%` }}
         />
         <div className="absolute top-1 bottom-1 w-0.5 bg-stone-500 dark:bg-stone-400" style={{ left: '50%' }} aria-hidden />

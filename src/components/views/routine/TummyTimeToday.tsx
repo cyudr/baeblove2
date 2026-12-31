@@ -73,15 +73,15 @@ export const TummyTimeToday: React.FC<{ now: number }> = ({ now }) => {
           onClick={() => void add()}
           disabled={busy}
           aria-label={`Add ${quickAddMin} minutes of tummy time ending now`}
-          className={`min-h-11 px-4 rounded-2xl border border-lime-300 dark:border-lime-800 bg-white dark:bg-stone-900 text-sm font-bold cursor-pointer disabled:opacity-50 ${style.text}`}
+          className={`min-h-11 px-4 rounded-2xl border border-yellow-300 dark:border-yellow-800 bg-white dark:bg-stone-900 text-sm font-bold cursor-pointer disabled:opacity-50 ${style.text}`}
         >
           +{quickAddMin} min
         </button>
       </div>
       {age >= dailyFromDays && (
         <div className="relative h-2 mt-2.5 rounded-full overflow-hidden bg-white dark:bg-stone-800" aria-hidden="true">
-          <span className="absolute inset-y-0 bg-lime-300 dark:bg-lime-900" style={{ left: pct(from), width: pct(to - from) }} />
-          <span className="absolute inset-y-0 left-0 rounded-full bg-lime-600" style={{ width: pct(minutes) }} />
+          <span className="absolute inset-y-0 bg-yellow-300 dark:bg-yellow-900" style={{ left: pct(from), width: pct(to - from) }} />
+          <span className="absolute inset-y-0 left-0 rounded-full bg-yellow-700" style={{ width: pct(minutes) }} />
         </div>
       )}
       <p className="mt-1.5 text-[0.6875rem] leading-relaxed text-stone-600 dark:text-stone-300">
