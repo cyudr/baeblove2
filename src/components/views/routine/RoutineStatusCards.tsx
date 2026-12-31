@@ -75,7 +75,7 @@ export const RoutineStatusCards: React.FC<RoutineStatusCardsProps> = ({
 }) => {
   return (
     <>
-      {((!mealsOnlyStage && (nextFeedRecommendation || routineInsights.recommendedFeedMl !== null)) ||
+      {((!mealsOnlyStage && (feedingNow || nextFeedRecommendation || routineInsights.recommendedFeedMl !== null)) ||
         lastDiaperSummary ||
         lastMealRecord) && (
         <div

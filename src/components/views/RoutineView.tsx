@@ -959,7 +959,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       {/* Now: next medicine dose, when one was given recently */}
       {activeProfile?.type !== 'fetal' && <GrowthNowStrip kinds={['medicine']} />}
 
-      {/* Quick log: Feed starts its timer and opens the log sheet; Diaper opens the log sheet; Sleep starts its timer; Medicine opens the dose form */}
+      {/* Quick log: Feed and Sleep start their timer; Diaper opens the log sheet; Medicine opens the dose form */}
       <div className="space-y-1.5">
         <div data-log-tiles className={`grid gap-2 ${quickLogKinds.length >= 5 ? 'grid-cols-5' : quickLogKinds.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
           {quickLogKinds.map((kind) => {
