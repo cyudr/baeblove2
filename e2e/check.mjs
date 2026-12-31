@@ -76,6 +76,52 @@ await Promise.all([
     await looksRight('Rhythms, Feed');
     if (process.env.SHOT) { await title.scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.SHOT }); }
   }),
+  check('Milk intake stays on today', async ({ page, db, tab }) => {
+    await tab('Routine');
+    const strip = page.getByRole('group', { name: /^Milk intake by day/ });
+    await strip.waitFor();
+    // The day named in the card's header, and the day whose bar fills most of the strip.
+    const shows = async (when, date) => {
+      await page.waitForTimeout(900);
+      const picked = await page.getByLabel('Jump to milk intake date').inputValue();
+      const bar = await strip.evaluate((el) => {
+        const mid = el.getBoundingClientRect().left + el.clientWidth / 2;
+        return [...el.children].find((c) => c.getBoundingClientRect().left <= mid && c.getBoundingClientRect().right > mid)?.getAttribute('aria-label');
+      });
+      const words = String(Number(date.slice(8)));
+      if (picked !== date || !new RegExp(`\\b${words}\\b`).test(bar ?? '')) problems.push(`Milk intake ${when}: header on ${picked}, bar on ${bar}, expected ${date}`);
+    };
+    await shows('on opening', '2026-03-01');
+    await page.setViewportSize({ width: 844, height: 390 });
+    await shows('after turning the phone', '2026-03-01');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shows('after turning it back', '2026-03-01');
+    // A day chosen by hand stays until the app was away for a while.
+    const away = async (time) => {
+      const set = (state) => page.evaluate((v) => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, state);
+      await set('hidden');
+      await page.clock.fastForward(time);
+      await set('visible');
+    };
+    await page.getByLabel('Jump to milk intake date').fill('2026-02-27');
+    await shows('on a chosen day', '2026-02-27');
+    await away('00:20');
+    await shows('after a short look elsewhere', '2026-02-27');
+    await away('10:00');
+    await shows('after coming back to the app', '2026-03-01');
+    await page.clock.fastForward('13:00:00');
+    await shows('after midnight', '2026-03-02');
+    // Nothing logged for some days: still today, not the last day with a feed.
+    db.routine = db.routine.filter((r) => r.date < '2026-02-26');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await tab('Routine');
+    await strip.waitFor();
+    await shows('with no recent feeds', '2026-03-02');
+  }),
   check('settings', async ({ page, looksRight }) => {
     const pages = ['Family', 'Data and History', 'Reports & backup', 'Check records', 'Reminders', 'Lullabies', 'Day, units & display', 'Privacy & lock'];
     for (const label of pages) {

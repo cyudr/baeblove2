@@ -175,11 +175,12 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     return out;
   }, [minSelectableMilkDate, focusDate, maxSelectableMilkDate, stripCfg.maxDays]);
 
-  const [visibleMilkDate, setVisibleMilkDate] = useState<string>(focusDate);
+  // Opens on today, also before the records have loaded or when nothing was logged lately (owner, Dec 31 2026).
+  const [visibleMilkDate, setVisibleMilkDate] = useState<string>(todayStr);
   const milkDateInputRef = useRef<HTMLInputElement | null>(null);
   const milkStripRef = useRef<HTMLDivElement | null>(null);
   const visibleMilkIdx = Math.max(0, milkDates.indexOf(visibleMilkDate));
-  const isViewingDefaultMilkDay = visibleMilkDate === focusDate;
+  const isViewingToday = visibleMilkDate === todayStr;
   // Days before the loaded history window need their older rows (src/hooks/useHistoryNeed.ts).
   useHistoryNeed(visibleMilkDate < todayStr ? shiftLocalYMD(visibleMilkDate, -stripCfg.renderNearbyDays) : null);
 
@@ -196,12 +197,15 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
 
   // The day whose panel covers the largest share of the visible strip.
   const milkScrollFrame = useRef<number | null>(null);
+  // Read when the frame runs: older days may have been added in front since the scroll.
+  const milkDatesRef = useRef(milkDates);
+  milkDatesRef.current = milkDates;
   const handleMilkStripScroll = () => {
     if (milkScrollFrame.current !== null) return;
     milkScrollFrame.current = requestAnimationFrame(() => {
       milkScrollFrame.current = null;
       const strip = milkStripRef.current;
-      if (!strip || strip.children.length === 0) return;
+      if (!strip || strip.clientWidth === 0 || strip.children.length === 0) return;
       const width = (strip.children[0] as HTMLElement).offsetWidth || 1;
       const pad = parseFloat(getComputedStyle(strip).paddingLeft) || 0;
       const v0 = strip.scrollLeft;
@@ -217,7 +221,8 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
           best = i;
         }
       }
-      if (best >= 0 && milkDates[best]) setVisibleMilkDate(milkDates[best]);
+      const shown = milkDatesRef.current[best];
+      if (shown) setVisibleMilkDate(shown);
     });
   };
   useEffect(() => () => {
@@ -231,11 +236,49 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
     scrollToMilkDate(visibleMilkDateRef.current, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [milkDates, showMilk]);
-  // A new child profile opens on its latest day.
+  // A new child profile opens on today.
   useLayoutEffect(() => {
-    scrollToMilkDate(focusDate, false);
+    scrollToMilkDate(todayStr, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id]);
+  // Past the daily breakpoint the card moves on to the new day, unless another day was chosen.
+  const lastTodayRef = useRef(todayStr);
+  useLayoutEffect(() => {
+    if (visibleMilkDateRef.current === lastTodayRef.current) scrollToMilkDate(todayStr, false);
+    lastTodayRef.current = todayStr;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todayStr]);
+  // Every day is as wide as the card, so a new width (phone turned, text size changed) would leave
+  // the strip on another day: line the same day up again.
+  const scrollToMilkDateRef = useRef(scrollToMilkDate);
+  scrollToMilkDateRef.current = scrollToMilkDate;
+  useEffect(() => {
+    const day = milkStripRef.current?.children[0] as HTMLElement | undefined;
+    if (!day || typeof ResizeObserver === 'undefined') return;
+    let width = day.offsetWidth;
+    const ro = new ResizeObserver(() => {
+      if (day.offsetWidth === width) return;
+      width = day.offsetWidth;
+      if (width > 0) scrollToMilkDateRef.current(visibleMilkDateRef.current, false);
+    });
+    ro.observe(day);
+    return () => ro.disconnect();
+  }, [milkDates, showMilk]);
+  // Back in the app after a while: today again, whichever day was left open.
+  useEffect(() => {
+    let hiddenAt: number | null = null;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+        return;
+      }
+      const awayMs = hiddenAt === null ? 0 : Date.now() - hiddenAt;
+      hiddenAt = null;
+      if (awayMs >= stripCfg.backToTodayAfterMs) scrollToMilkDateRef.current(careToday(), false);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [stripCfg.backToTodayAfterMs]);
 
   const handleJumpMilkDate = (pickedDate: string) => {
     if (!pickedDate || !/^\d{4}-\d{2}-\d{2}$/.test(pickedDate)) return;
@@ -425,7 +468,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
 
             {/* Date of the day filling most of the card, and Today / Tomorrow */}
             <div className="flex items-center gap-1">
-              {isViewingDefaultMilkDay ? (
+              {isViewingToday ? (
                 <button
                   type="button"
                   onClick={() => scrollToMilkDate(forecastDate, true)}
@@ -437,11 +480,11 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
               ) : (
                 <button
                   type="button"
-                  onClick={() => scrollToMilkDate(focusDate, true)}
+                  onClick={() => scrollToMilkDate(todayStr, true)}
                   className="px-2.5 h-10 rounded-lg text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer touch-manipulation"
-                  title={`Return to ${routineInsights.activeDateLabel}`}
+                  title="Return to today"
                 >
-                  {routineInsights.isToday ? 'Today' : 'Latest'}
+                  Today
                 </button>
               )}
 
@@ -475,7 +518,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             </div>
           </div>
 
-          {milkSuggestionSlot?.(visibleMilkDate < focusDate ? resolveWeightForDate(visibleMilkDate) : undefined)}
+          {milkSuggestionSlot?.(visibleMilkDate < todayStr && visibleMilkDate !== focusDate ? resolveWeightForDate(visibleMilkDate) : undefined)}
 
           {/* Totals for the day the bar below mostly shows; they stay still while the bar scrolls.
               The box never shrinks while scrolling, so the bar strip below does not jump. */}
