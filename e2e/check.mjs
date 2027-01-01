@@ -177,13 +177,20 @@ await Promise.all([
     // The day named in the card's header, and the day whose bar fills most of the strip.
     const shows = async (when, date) => {
       await page.waitForTimeout(900);
-      const picked = await page.getByLabel('Jump to milk intake date').inputValue();
-      const bar = await strip.evaluate((el) => {
-        const mid = el.getBoundingClientRect().left + el.clientWidth / 2;
-        return [...el.children].find((c) => c.getBoundingClientRect().left <= mid && c.getBoundingClientRect().right > mid)?.getAttribute('aria-label');
-      });
-      const words = String(Number(date.slice(8)));
-      if (picked !== date || !new RegExp(`\\b${words}\\b`).test(bar ?? '')) problems.push(`Milk intake ${when}: header on ${picked}, bar on ${bar}, expected ${date}`);
+      const words = new RegExp(`\\b${Number(date.slice(8))}\\b`);
+      let picked;
+      let bar;
+      // On a slow machine the sideways move is still going after that wait, and the header follows the bar.
+      for (let i = 0; i < 20; i += 1) {
+        picked = await page.getByLabel('Jump to milk intake date').inputValue();
+        bar = await strip.evaluate((el) => {
+          const mid = el.getBoundingClientRect().left + el.clientWidth / 2;
+          return [...el.children].find((c) => c.getBoundingClientRect().left <= mid && c.getBoundingClientRect().right > mid)?.getAttribute('aria-label');
+        });
+        if (picked === date && words.test(bar ?? '')) return;
+        await page.waitForTimeout(200);
+      }
+      problems.push(`Milk intake ${when}: header on ${picked}, bar on ${bar}, expected ${date}`);
     };
     await shows('on opening', '2026-03-01');
     await page.setViewportSize({ width: 844, height: 390 });
