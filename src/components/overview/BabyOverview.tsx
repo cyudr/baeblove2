@@ -15,6 +15,7 @@ import { OverviewHubCards } from './OverviewHubCards';
 import { OverviewToday } from './OverviewToday';
 import { ReportsCard } from '../reports/ReportsCard';
 import { OverviewCaptionModal } from './OverviewCaptionModal';
+import { OneRowName } from './OneRowName';
 import { formatOverviewCaption } from '../../lib/overviewCaption';
 import { feedMark, timelineDotScale } from '../../utils/timelineScale';
 import { useElementWidth } from '../../hooks/useElementWidth';
@@ -441,12 +442,13 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
             </svg>
             )}
           </button>
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-semibold text-emerald-200">{greetingFor(now.getHours())}</div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight break-words">{p.name}</h1>
+          {/* The greeting and the name each stay on one row; the name takes the width it needs. */}
+          <div className="min-w-0">
+            <div className="text-xs whitespace-nowrap font-semibold text-emerald-200">{greetingFor(now.getHours())}</div>
+            <OneRowName name={p.name} className="text-2xl sm:text-3xl font-black tracking-tight" />
           </div>
-          {/* Uses the free room on the right, up to half the row, so the name keeps its room too. */}
-          <div className="ml-auto text-right shrink-0 max-w-[50%] min-w-[5.5rem]">
+          {/* Uses the room the name leaves on the right; its words wrap, the name does not. */}
+          <div className="flex-1 text-right min-w-[5.5rem]">
             {p.ageDays !== null && (
               <div className="text-xl font-bold font-mono tabular-nums whitespace-nowrap">Day {p.ageDays}</div>
             )}
