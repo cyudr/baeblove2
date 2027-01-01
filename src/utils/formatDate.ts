@@ -24,6 +24,13 @@ export function formatDateWords(ymd: string | null | undefined, opts: { weekday?
   }).replace(',', '');
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "01 Jan 2027", only for Day at a glance (owner, Jan 1 2027). Elsewhere months are written in full. */
+export function formatDateShort(ymd: string): string {
+  const d = parseYmd(ymd);
+  return d ? `${pad(d.getDate())} ${MONTHS[d.getMonth()]} ${d.getFullYear()}` : ymd;
+}
+
 /** Chart axis day label: "16/12". */
 export function formatChartDay(ymd: string | null | undefined): string {
   if (!ymd) return '';
