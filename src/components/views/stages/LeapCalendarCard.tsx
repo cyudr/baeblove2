@@ -119,7 +119,7 @@ export const LeapCalendarCard: React.FC = () => {
         <b className="block">{activeProfile.name}’s own fussy logs</b>
         {own.state === 'collecting' ? (
           <>
-            Not enough yet to compare. It needs {cfg.minDays} days since the first fussy log (Routine, Activity, Fussy), with at
+            Not enough yet to compare. It needs {cfg.minDays} days since the first fussy log (Rhythms, Activity, Fussy), with at
             least {cfg.minDaysEach} of them in the calendar’s weeks and {cfg.minDaysEach} outside.
           </>
         ) : (

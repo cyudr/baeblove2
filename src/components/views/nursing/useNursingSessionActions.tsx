@@ -317,8 +317,8 @@ export function useNursingSessionActions({
         setFormNotice(
           [
             sessionNotice,
-            addedToRoutine ? 'Added to Routine.' : null,
-            routineProblem ? `Routine was not updated: ${routineProblem}` : null,
+            addedToRoutine ? 'Added to Rhythms.' : null,
+            routineProblem ? `Rhythms was not updated: ${routineProblem}` : null,
           ]
             .filter(Boolean)
             .join(' ')
@@ -375,7 +375,7 @@ export function useNursingSessionActions({
         setIsLogFormExpanded(false);
         setFormNotice(
           routineProblem
-            ? `Session logged, but not in Routine: ${routineProblem}`
+            ? `Session logged, but not in Rhythms: ${routineProblem}`
             : stashProblem
               ? `Pump saved, but its milk was not added to the stash: ${stashProblem}`
               : joinedBottle && (volumeMl ?? 0) > 0 && formAddToStash
@@ -396,9 +396,9 @@ export function useNursingSessionActions({
     if (!row || !editingSession) return null;
     const change = removeFeedFromRow(editingSession, row);
     const kept = `The ${editingSession.sessionType === 'latch' ? 'latch' : 'pump'} stays in Nursing${
-      change === 'delete' ? '' : ', and what else is on that Routine record stays too'
+      change === 'delete' ? '' : ', and what else is on that record stays too'
     }.`;
-    if (!(await confirmDelete(`feed ${(row.time ?? '').slice(0, 5)} in Routine`, kept))) return null;
+    if (!(await confirmDelete(`feed ${(row.time ?? '').slice(0, 5)} in Rhythms`, kept))) return null;
     const res = change === 'delete' ? await removeRoutineRecord(row.id) : await editRoutineRecord(row.id, change);
     return res.error ?? null;
   };
@@ -485,7 +485,7 @@ export function useNursingSessionActions({
         resetLatchTimer({ status: 'completed', recordTable: 'nursing', recordId: res.session?.id ?? null });
         setTimerNotice(
           timerLatchAlsoLogRoutine
-            ? `Saved ${totalMin}m latch session (${formatSideLabel(side)}) & logged to Routine.`
+            ? `Saved ${totalMin}m latch session (${formatSideLabel(side)}) & logged to Rhythms.`
             : `Saved ${totalMin}m latch session (${formatSideLabel(side)}).`
         );
       }

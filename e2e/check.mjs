@@ -15,7 +15,8 @@ const problems = [];
 /** The tabs of the bottom bar, in order, with their sub tabs. */
 const TABS = {
   Overview: [],
-  Rhythms: ['Routine', 'Nursing'],
+  Rhythms: [],
+  Nursing: [],
   Growth: ['Measures', 'Health', 'This stage', 'Milestones', 'Journal'],
 };
 const server = await preview({ build: { outDir: process.env.E2E_DIST || 'e2e-dist' }, preview: { host: '127.0.0.1', port: 4180 } });
@@ -102,8 +103,8 @@ await Promise.all([
       if (process.env.SHOT_TABS) await page.screenshot({ path: `${process.env.SHOT_TABS}-${label.replace(' ', '-')}.png` });
     }
     // The bar comes back to the sub tab used last, also after a reload.
-    await tab('Rhythms');
-    await page.getByRole('tab', { name: 'Nursing', exact: true, selected: true }).waitFor();
+    await tab('Nursing');
+    await page.getByRole('heading', { name: 'Nursing', exact: true }).waitFor();
     await tab('Growth');
     await page.getByRole('tab', { name: 'Journal', exact: true, selected: true }).waitFor();
     await page.reload();
@@ -118,7 +119,7 @@ await Promise.all([
     await page.getByLabel('Raw weight', { exact: true }).waitFor();
   }),
   check('24-hour milk in Rhythms, Feed', async ({ page, tab, looksRight }) => {
-    await tab('Routine');
+    await tab('Rhythms');
     await page.getByRole('tablist', { name: 'Trend metric' }).getByRole('tab', { name: 'Feed', exact: true }).click();
     const title = page.getByText('Moving 24-hour milk', { exact: true });
     await title.waitFor();
@@ -126,7 +127,7 @@ await Promise.all([
     if (process.env.SHOT) { await title.scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.SHOT }); }
   }),
   check('Align: stool only and layers', async ({ page, tab, looksRight }) => {
-    await tab('Routine');
+    await tab('Rhythms');
     await page.getByRole('tab', { name: 'Align', exact: true }).click();
     const rhythm = (name) => page.getByRole('group', { name: /hythms to show$/ }).getByRole('button', { name, exact: true });
     const layers = () => page.locator('[data-layer]').evaluateAll((all) => all.map((g) => g.dataset.layer).join());
@@ -161,7 +162,7 @@ await Promise.all([
     // How many marks of a kind Align draws: none when its table did not come in.
     const marks = (layer) => page.locator(`[data-layer="${layer}"] [data-tip-key]`).count();
     const openAlign = async () => {
-      await tab('Routine');
+      await tab('Rhythms');
       await page.getByRole('tab', { name: 'Align', exact: true }).click();
       await page.waitForTimeout(700);
     };
@@ -203,7 +204,7 @@ await Promise.all([
     await notice.waitFor({ state: 'detached' });
   }),
   check('Milk intake stays on today', async ({ page, db, tab }) => {
-    await tab('Routine');
+    await tab('Rhythms');
     const strip = page.getByRole('group', { name: /^Milk intake by day/ });
     await strip.waitFor();
     // The day named in the card's header, and the day whose bar fills most of the strip.
@@ -251,7 +252,7 @@ await Promise.all([
     db.routine = db.routine.filter((r) => r.date < '2026-02-26');
     await page.evaluate(() => localStorage.clear());
     await page.reload();
-    await tab('Routine');
+    await tab('Rhythms');
     await strip.waitFor();
     await shows('with no recent feeds', '2026-03-02');
   }),
@@ -317,7 +318,7 @@ await Promise.all([
   }),
   check('log a feed from Milk intake', async ({ page, db, tab, saved }) => {
     const before = db.routine.length;
-    await tab('Routine');
+    await tab('Rhythms');
     const log = page.getByRole('button', { name: 'Log a feed given', exact: true });
     await log.scrollIntoViewIfNeeded();
     if (process.env.SHOT_MILK) { await page.waitForTimeout(900); await page.screenshot({ path: `${process.env.SHOT_MILK}-card.png` }); }
@@ -333,7 +334,7 @@ await Promise.all([
   }),
   check('log a planned feed once given', async ({ page, db, tab, saved }) => {
     const before = db.routine.length;
-    await tab('Routine');
+    await tab('Rhythms');
     await page.getByRole('button', { name: 'Add a planned feed for today' }).click();
     await page.getByLabel('Time', { exact: true }).fill('11:10');
     if (process.env.SHOT_MILK) await page.screenshot({ path: `${process.env.SHOT_MILK}-planned.png` });
@@ -393,7 +394,7 @@ await Promise.all([
   }),
   check('log a past sleep', async ({ page, db, tab, saved }) => {
     const before = db.sleep.length;
-    await tab('Routine');
+    await tab('Rhythms');
     await page.getByRole('button', { name: 'Log an activity' }).click();
     await save(page);
     await saved('sleep', before, (r) => r.duration_min === 60 && r.time.startsWith('10:25') && r.end_time.startsWith('11:25'));
@@ -407,7 +408,7 @@ await Promise.all([
     await saved('growth', before, (r) => r.raw_weight === 5.5 && r.daily_weight === 5.5 - (r.clothes_weight ?? 0));
   }),
   check('delete a feed and restore it', async ({ page, db, tab, looksRight }) => {
-    await tab('Routine');
+    await tab('Rhythms');
     const feed = structuredClone(db.routine.find((r) => r.date === '2026-03-01' && r.time.startsWith('10:30')));
     const there = () => db.routine.find((r) => r.id === feed.id);
     await deleteRow(page, /^Delete .* 10:30$/);
@@ -428,7 +429,7 @@ await Promise.all([
   check('resume a saved nap', async ({ page, db, tab }) => {
     const nap = addNap(db);
     await page.reload();
-    await tab('Routine');
+    await tab('Rhythms');
     const before = db.sleep.length;
     await page.getByRole('button', { name: 'Resume the timer of nap 10:45' }).click();
     await page.getByText('Sleep timer running again, from 10:45.').waitFor();
@@ -443,7 +444,7 @@ await Promise.all([
   check('resume a deleted nap, cancel it and resume again', async ({ page, db, tab }) => {
     const nap = addNap(db);
     await page.reload();
-    await tab('Routine');
+    await tab('Rhythms');
     await deleteRow(page, /^Delete sleep entry .* 10:45$/);
     await until(() => !nap());
     await page.getByRole('button', { name: /^Recently deleted/ }).click();
@@ -461,7 +462,7 @@ await Promise.all([
     const row = { ...db.routine.find((r) => r.date === '2026-03-01' && r.time.startsWith('10:30')) };
     Object.assign(db.routine.find((r) => r.id === row.id), { feed_duration_min: 10 });
     await page.reload();
-    await tab('Routine');
+    await tab('Rhythms');
     const before = db.routine.length;
     await page.getByRole('button', { name: /^Resume the timer of .* 10:30$/ }).click();
     await page.getByText('Feed timer running again at 10 min.').waitFor();

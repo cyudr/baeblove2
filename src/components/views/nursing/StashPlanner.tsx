@@ -163,11 +163,11 @@ export const StashPlanner: React.FC<{
           {daysOfSupply !== null ? (
             <p className="text-xs text-stone-600 dark:text-stone-300 tabular-nums">
               {totalMl} mL in the stash, and the baby drinks about {avgDailyEbmMl} mL of expressed milk a day (last{' '}
-              {APP_CONFIG.breastfeeding.insights.intakeLookbackDays} days in Routine).
+              {APP_CONFIG.breastfeeding.insights.intakeLookbackDays} days in Rhythms).
             </p>
           ) : (
             <p className="text-xs text-stone-600 dark:text-stone-300">
-              Log expressed-milk bottle feeds in Routine to see how many days the stash will last.
+              Log expressed-milk bottle feeds in Rhythms to see how many days the stash will last.
             </p>
           )}
 

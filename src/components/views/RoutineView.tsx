@@ -121,14 +121,11 @@ function describeRoutineRow(row: RoutineRecord): string {
 
 
 interface RoutineViewProps {
-  /** The Rhythms tab's sub tabs, shown under the title. */
-  subTabs?: React.ReactNode;
   initialEditRecord?: RoutineRecord | null;
   onClearInitialEdit?: () => void;
 }
 
 export const RoutineView: React.FC<RoutineViewProps> = ({
-  subTabs,
   initialEditRecord = null,
   onClearInitialEdit,
 }) => {
@@ -929,7 +926,6 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
       <TabHeader
         title="Rhythms"
         geminiLabel="Ask Gemini about routine"
-        subTabs={subTabs}
         subtitle={
           activeProfile && (
             <>

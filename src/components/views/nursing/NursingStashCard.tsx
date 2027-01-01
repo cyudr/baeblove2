@@ -1066,7 +1066,7 @@ export const NursingStashCard: React.FC<NursingStashCardProps> = ({
                                     onChange={(e) => setUseAlsoLogRoutine(e.target.checked)}
                                     className="rounded border-stone-300 text-emerald-600"
                                   />
-                                  <span>Log EBM to Routine</span>
+                                  <span>Log EBM to Rhythms</span>
                                 </label>
                               </div>
                               <StartAheadHint
