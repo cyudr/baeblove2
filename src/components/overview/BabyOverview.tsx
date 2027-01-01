@@ -37,7 +37,7 @@ const SPARKLINE_DAYS = 14;
 const MS_PER_DAY = 86_400_000;
 
 interface BabyOverviewProps {
-  /** Feeds still ahead today, for Day at a glance and Feeding today. */
+  /** Feeds still ahead today, for the Milk line of Day at a glance. */
   plannedFeeds?: PlannedFeedSlot[];
   name: string;
   ageLabel: string;
@@ -71,7 +71,6 @@ interface BabyOverviewProps {
   nextFeedDeltaMin: number | null;
   onOpenMilk: () => void;
   onOpenNextFeed: () => void;
-  onOpenRoutineTab: () => void;
 
   // Growth
   weightKg: number | null;
@@ -350,7 +349,6 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           className={cardClass}
           title={p.isTodayBucket ? 'Feeding today' : `Feeding · ${p.activeDateLabel}`}
           bucket={bucket}
-          plannedFeeds={p.isTodayBucket ? p.plannedFeeds ?? [] : []}
           targetMl={hasTarget ? p.targetMl : null}
           targetStartsDay={p.targetStartsDay}
           gapMl={gapMl}
@@ -360,7 +358,6 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           lastFeedTime={lastFeedTime}
           lastFeedDetail={lastFeedDetail}
           onOpenMilk={p.onOpenMilk}
-          onOpenRoutineTab={p.onOpenRoutineTab}
         />
 
         {/* GROWTH: weight, and length once one is logged */}

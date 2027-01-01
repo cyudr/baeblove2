@@ -1,67 +1,16 @@
 import React from 'react';
 import { Target } from 'lucide-react';
-import { careDayOf, careTimeMs } from '../../lib/dayTimes';
 import { DATA_KINDS } from '../../lib/dataKinds';
 import type { DailyRoutineBucket } from '../../utils/careInterpreter';
-import type { PlannedFeedSlot } from '../../utils/milkPlan';
 import { formatMl } from '../../utils/mlAmount';
 
 /**
- * Overview "Feeding today", drawn (owner, Jan 1 2027: "more visual"): a ring that fills towards the day's
- * milk target beside the key facts, then one bar for each feed with its amount and time, and dashed bars
- * for the feeds still projected. Colours match the Milk line of Day at a glance.
+ * Overview "Feeding today" (owner, Jan 1 2027): a ring that fills towards the day's milk target with the key
+ * facts in words beside it, and nothing else. Each feed and its time is on Day at a glance's Milk line.
  */
 const EBM = '#10b981';
 const FORMULA = '#f59e0b';
 const LATCH = DATA_KINDS.latch.chart;
-const BAR_MAX_REM = 4;
-
-type Bar = {
-  key: string;
-  atMs: number;
-  time: string;
-  kind: 'milk' | 'latch' | 'unmeasured' | 'planned';
-  ml: number;
-  ebmMl: number;
-  latchMin: number;
-  /** What stands above the bar. */
-  top: string;
-  title: string;
-};
-
-function buildBars(bucket: DailyRoutineBucket, planned: PlannedFeedSlot[]): Bar[] {
-  const at = (time: string) => careTimeMs(bucket.date, time.slice(0, 5));
-  const out: Bar[] = [];
-  const add = (time: string, b: Omit<Bar, 'atMs' | 'time'>) => {
-    const atMs = at(time);
-    if (atMs !== null) out.push({ ...b, atMs, time: time.slice(0, 5) });
-  };
-  for (const f of bucket.feedEntries) {
-    const latchMin = f.hasBreastfeed ? f.breastfeedMin ?? 0 : 0;
-    add(f.time, {
-      key: f.sortKey,
-      kind: 'milk',
-      ml: f.totalMl,
-      ebmMl: f.ebmMl,
-      latchMin,
-      top: formatMl(f.totalMl),
-      title: `${f.time}, ${formatMl(f.totalMl)} mL${f.hasBreastfeed ? ` and breastfeed ${latchMin} min` : ''}`,
-    });
-  }
-  for (const b of bucket.breastfeedEntries) {
-    add(b.time, { key: `bf-${b.sortKey}`, kind: 'latch', ml: 0, ebmMl: 0, latchMin: b.durationMin, top: `${b.durationMin} min`, title: `${b.time}, breastfeed ${b.durationMin} min` });
-  }
-  for (const u of bucket.unmeasuredFeedEntries ?? []) {
-    add(u.time, { key: `un-${u.sortKey}`, kind: 'unmeasured', ml: 0, ebmMl: 0, latchMin: 0, top: `${u.durationMin} min`, title: `${u.time}, feed ${u.durationMin} min, amount not logged` });
-  }
-  for (const s of planned) {
-    if (careDayOf(s.atMs) !== bucket.date) continue;
-    const d = new Date(s.atMs);
-    const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    out.push({ key: `plan-${s.atMs}`, atMs: s.atMs, time, kind: 'planned', ml: s.volumeMl, ebmMl: 0, latchMin: 0, top: formatMl(s.volumeMl), title: `${time}, projected ${formatMl(s.volumeMl)} mL` });
-  }
-  return out.sort((a, b) => a.atMs - b.atMs);
-}
 
 const MilkRing: React.FC<{ ebmMl: number; formulaMl: number; totalMl: number; targetMl: number | null; usualMl: number | null }> = ({
   ebmMl,
@@ -95,35 +44,12 @@ const MilkRing: React.FC<{ ebmMl: number; formulaMl: number; totalMl: number; ta
   );
 };
 
-const FeedBar: React.FC<{ bar: Bar; maxMl: number }> = ({ bar, maxMl }) => {
-  const height = bar.ml > 0 ? Math.max(0.5, (bar.ml / maxMl) * BAR_MAX_REM) : 0;
-  const ebmPct = bar.ml > 0 ? Math.round((bar.ebmMl / bar.ml) * 100) : 0;
-  const planned = bar.kind === 'planned';
-  return (
-    <span className="flex-1 min-w-8 max-w-14 flex flex-col items-center justify-end gap-1" title={bar.title}>
-      <span className={`text-[0.625rem] leading-none font-bold tabular-nums whitespace-nowrap ${planned ? 'text-stone-500 dark:text-stone-400' : 'text-stone-900 dark:text-white'}`}>{bar.top}</span>
-      {bar.kind === 'milk' && (
-        <span
-          className="w-5 rounded-md"
-          style={{ height: `${height}rem`, background: `linear-gradient(to top, ${EBM} ${ebmPct}%, ${FORMULA} ${ebmPct}%)` }}
-        />
-      )}
-      {planned && <span className="w-5 rounded-md border-[1.5px] border-dashed" style={{ height: `${height}rem`, borderColor: DATA_KINDS.milk.chart }} />}
-      {bar.kind === 'unmeasured' && <span className="w-5 h-5 rounded-md border-2" style={{ borderColor: EBM }} />}
-      {/* A breastfeed, alone or with the bottle above it. */}
-      {(bar.kind === 'latch' || bar.latchMin > 0) && <span className={`w-5 rounded-md ${bar.kind === 'latch' ? 'h-5' : 'h-1.5'}`} style={{ background: LATCH }} />}
-      <span className={`text-[0.625rem] leading-none font-mono tabular-nums ${planned ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-600 dark:text-stone-300'}`}>{bar.time}</span>
-    </span>
-  );
-};
-
 const Dot: React.FC<{ colour: string }> = ({ colour }) => <span className="w-2 h-2 rounded-full shrink-0" style={{ background: colour }} aria-hidden="true" />;
 
 export const FeedingTodayCard: React.FC<{
   className: string;
   title: string;
   bucket: DailyRoutineBucket;
-  plannedFeeds: PlannedFeedSlot[];
   /** Null: no target for this age yet. */
   targetMl: number | null;
   targetStartsDay: number;
@@ -135,11 +61,8 @@ export const FeedingTodayCard: React.FC<{
   lastFeedTime: string | null;
   lastFeedDetail: string;
   onOpenMilk: () => void;
-  onOpenRoutineTab: () => void;
 }> = (p) => {
   const { bucket } = p;
-  const bars = buildBars(bucket, p.plannedFeeds);
-  const maxMl = Math.max(1, ...bars.map((b) => b.ml));
   const MilkIcon = DATA_KINDS.milk.icon;
   const strong = 'font-bold tabular-nums text-stone-900 dark:text-white';
   return (
@@ -187,50 +110,31 @@ export const FeedingTodayCard: React.FC<{
               </span>
             </span>
           )}
+          {/* The day's split, which also says what the ring's colours are. */}
+          {(bucket.totalMl > 0 || bucket.breastfeedCount > 0) && (
+            <span className="flex flex-wrap gap-x-3 gap-y-0.5 pl-1">
+              {bucket.ebmMl > 0 && (
+                <span className="flex items-center gap-1.5">
+                  <Dot colour={EBM} />
+                  EBM {formatMl(bucket.ebmMl)} mL
+                </span>
+              )}
+              {bucket.formulaMl > 0 && (
+                <span className="flex items-center gap-1.5">
+                  <Dot colour={FORMULA} />
+                  Formula {formatMl(bucket.formulaMl)} mL
+                </span>
+              )}
+              {bucket.breastfeedCount > 0 && (
+                <span className="flex items-center gap-1.5">
+                  <Dot colour={LATCH} />
+                  {bucket.breastfeedCount} {bucket.breastfeedCount === 1 ? 'breastfeed' : 'breastfeeds'}, {bucket.breastfeedMin} min
+                </span>
+              )}
+            </span>
+          )}
         </span>
       </button>
-
-      {bars.length > 0 && (
-        <button
-          type="button"
-          onClick={p.onOpenRoutineTab}
-          aria-label={`Open Routine tab. Feeds: ${bars.map((b) => b.title).join('; ')}`}
-          className="text-left cursor-pointer rounded-2xl -m-1 p-1 hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors flex flex-col gap-2.5 min-w-0"
-        >
-          <span className="w-full flex items-end justify-between gap-0.5 overflow-x-auto scrollbar-none border-t border-stone-100 dark:border-stone-800 pt-3">
-            {bars.map((b) => (
-              <FeedBar key={b.key} bar={b} maxMl={maxMl} />
-            ))}
-          </span>
-          {/* The split of the day, which also says what each colour is. */}
-          <span className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-stone-600 dark:text-stone-300">
-            {bucket.ebmMl > 0 && (
-              <span className="flex items-center gap-1.5">
-                <Dot colour={EBM} />
-                EBM {formatMl(bucket.ebmMl)} mL
-              </span>
-            )}
-            {bucket.formulaMl > 0 && (
-              <span className="flex items-center gap-1.5">
-                <Dot colour={FORMULA} />
-                Formula {formatMl(bucket.formulaMl)} mL
-              </span>
-            )}
-            {bucket.breastfeedCount > 0 && (
-              <span className="flex items-center gap-1.5">
-                <Dot colour={LATCH} />
-                {bucket.breastfeedCount} {bucket.breastfeedCount === 1 ? 'breastfeed' : 'breastfeeds'}, {bucket.breastfeedMin} min
-              </span>
-            )}
-            {bars.some((b) => b.kind === 'planned') && (
-              <span className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full border border-dashed shrink-0" style={{ borderColor: DATA_KINDS.milk.chart }} aria-hidden="true" />
-                Projected
-              </span>
-            )}
-          </span>
-        </button>
-      )}
     </section>
   );
 };
