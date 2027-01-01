@@ -34,6 +34,7 @@ import {
 import { useCareTable } from '../hooks/useCareTable';
 import { useWithoutResumed } from '../hooks/useResumedRecord';
 import { OFFLINE_SYNCED_EVENT } from '../lib/offlineQueue';
+import { useUnfinishedReads } from '../lib/unfinishedReads';
 import { sleepTable, activitiesTable, healthTable, mealsTable, immunisationsTable } from '../lib/extraCareTables';
 import { APP_CONFIG, type MilkFormulaConfig, type ScoopPrepRow } from '../appConfig';
 import { isReloadUnsafe, isTypingInField } from '../utils/reloadGuard';
@@ -180,6 +181,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     []
   );
   const refreshAllDataRef = useRef<(() => Promise<void>) | null>(null);
+  const firstEntriesLoadRef = useRef<(() => Promise<void>) | null>(null);
+  const unfinishedReads = useUnfinishedReads();
   // Logs made offline were just sent: reload so temporary rows become the saved ones.
   useEffect(() => {
     const reload = () => void refreshAllDataRef.current?.();
@@ -527,6 +530,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const {
   } = useEntriesSync({
+    firstEntriesLoadRef,
     historyRequestedRef,
     initialBrowserPrefsRef,
     setActiveProfileIdState,
@@ -978,6 +982,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     refreshCareTables,
   } = useDataRefresh({
     activities,
+    firstEntriesLoadRef,
     handledHistoryFailures,
     historyLoadedFrom,
     historyRequestedFrom,
@@ -1279,7 +1284,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pauseSongForAlarm,
         resumeSongAfterAlarm,
         registerSongPlaybackController,
-        isEntriesLoading,
+        // Profiles not in yet is not the same as no profile: screens keep saying "loading".
+        isEntriesLoading:
+          isEntriesLoading || (profiles.length === 0 && unfinishedReads.includes(APP_CONFIG.storage.tables.entries)),
         exportDataJSON,
         isCookieStorageEnabled: false,
         isEditUnlocked,

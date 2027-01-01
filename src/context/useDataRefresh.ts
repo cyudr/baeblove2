@@ -25,15 +25,8 @@ import {
   MilkFreshnessConfig,
 } from '../types';
 import { APP_CONFIG } from '../appConfig';
-import {
-  fetchGrowthRecords,
-  fetchRoutineRecords,
-  fetchNoteRecords,
-  fetchNursingRecords,
-  fetchSongRecords,
-  fetchAlarmRecords,
-  fetchMilkFormulaRecords,
-} from '../lib/careTablesStorage';
+import { loadMainTables } from './loadMainTables';
+import { getUnfinishedReads, RELOAD_TABLES_EVENT, startUnfinishedRetry } from '../lib/unfinishedReads';
 import {
   type SettingPayload,
   fetchAllEntries,
@@ -45,6 +38,8 @@ import {
 
 export interface UseDataRefreshInput {
   activities: import("../hooks/useCareTable").CareTableState<import("../types").ActivityRecord>;
+  /** The first load of the entries table while it has not come in yet, otherwise null. */
+  firstEntriesLoadRef: React.RefObject<(() => Promise<void>) | null>;
   handledHistoryFailures: React.RefObject<WeakSet<object>>;
   historyLoadedFrom: string | null;
   historyRequestedFrom: string | null;
@@ -91,6 +86,7 @@ export interface UseDataRefreshInput {
 /** Reloading data: care tables, older history, the full refresh and the refresh on returning to the app. Moved out of AppProvider with the code unchanged; AppProvider calls this hook at the same place. */
 export function useDataRefresh({
   activities,
+  firstEntriesLoadRef,
   handledHistoryFailures,
   historyLoadedFrom,
   historyRequestedFrom,
@@ -129,41 +125,24 @@ export function useDataRefresh({
   setSongRecords,
   sleep,
 }: UseDataRefreshInput) {
-  const refreshCareTables = useCallback(async () => {
+  const refreshCareTables = useCallback(async (only?: ReadonlySet<string>) => {
     setIsCareTablesLoading(true);
-    const since = historyRequestedRef.current;
     try {
-      const [
-        loadedGrowth,
-        loadedRoutine,
-        loadedNotes,
-        loadedNursing,
-        loadedSongs,
-        loadedAlarms,
-        loadedMilkFormula,
-      ] = await Promise.all([
-        fetchGrowthRecords(),
-        fetchRoutineRecords(since),
-        fetchNoteRecords(),
-        fetchNursingRecords(since),
-        fetchSongRecords(),
-        fetchAlarmRecords(),
-        fetchMilkFormulaRecords(),
-      ]);
-      // A wider history request may have started meanwhile; its answer must not be replaced.
-      const current = since === historyRequestedRef.current;
-      if (loadedGrowth !== null) setGrowthRecords(loadedGrowth);
-      if (loadedRoutine !== null && current) setRoutineRecords(loadedRoutine);
-      if (loadedNotes !== null) setNoteRecords(loadedNotes);
-      if (loadedNursing !== null && current) setNursingRecords(loadedNursing);
-      if (loadedSongs !== null) setSongRecords(loadedSongs);
-      if (loadedAlarms !== null) setAlarmRecords(loadedAlarms);
-      if (loadedMilkFormula !== null) setMilkFormulaRecords(loadedMilkFormula);
-      // A wider request may have started meanwhile: only report what this one loaded.
-      if (current) {
-        if (loadedRoutine !== null && loadedNursing !== null) setMainTablesLoadedFrom(since ?? 'all');
-        else setMainTablesFailedFrom({ from: since ?? 'all' });
-      }
+      await loadMainTables(
+        {
+          historyRequestedRef,
+          setAlarmRecords,
+          setGrowthRecords,
+          setMainTablesFailedFrom,
+          setMainTablesLoadedFrom,
+          setMilkFormulaRecords,
+          setNoteRecords,
+          setNursingRecords,
+          setRoutineRecords,
+          setSongRecords,
+        },
+        only
+      );
     } finally {
       setIsCareTablesLoading(false);
     }
@@ -213,121 +192,137 @@ export function useDataRefresh({
     meals.failedFrom,
   ]);
 
-  const refreshAllData = useCallback(async () => {
+  const refreshEntries = useCallback(async () => {
+    // The first load at start never came in: do that one, it also brings in the song settings.
+    if (firstEntriesLoadRef.current) return firstEntriesLoadRef.current();
     setIsEntriesLoading(true);
-    const refreshEntriesPromise = (async () => {
-      try {
-        const rows = await fetchAllEntries();
-        if (rows === null) return;
+    try {
+      const rows = await fetchAllEntries();
+      if (rows === null) return;
 
-        const loadedProfiles: ChildProfile[] = [];
-        const loadedBabyMeasurements: BabyMeasurement[] = [];
-        const loadedFetalMeasurements: FetalMeasurement[] = [];
-        const loadedMilestones: CompletedMilestone[] = [];
-        const loadedKicks: KickSession[] = [];
-        const loadedLoveNotes: LoveNote[] = [];
-        const loadedBreastfeedingSessions: BreastfeedingSession[] = [];
-        const loadedMilkStashItems: MilkStashItem[] = [];
-        const loadedMedicineCourses: MedicineCourse[] = [];
-        let loadedFormulaSettings: FormulaSettings | null = null;
-        let loadedBreastfeedingSchedule: BreastfeedingScheduleSettings | null = null;
-        let loadedMilkFreshnessConfig: MilkFreshnessConfig | null = null;
-        let loadedActiveProfileId: string | null = null;
+      const loadedProfiles: ChildProfile[] = [];
+      const loadedBabyMeasurements: BabyMeasurement[] = [];
+      const loadedFetalMeasurements: FetalMeasurement[] = [];
+      const loadedMilestones: CompletedMilestone[] = [];
+      const loadedKicks: KickSession[] = [];
+      const loadedLoveNotes: LoveNote[] = [];
+      const loadedBreastfeedingSessions: BreastfeedingSession[] = [];
+      const loadedMilkStashItems: MilkStashItem[] = [];
+      const loadedMedicineCourses: MedicineCourse[] = [];
+      let loadedFormulaSettings: FormulaSettings | null = null;
+      let loadedBreastfeedingSchedule: BreastfeedingScheduleSettings | null = null;
+      let loadedMilkFreshnessConfig: MilkFreshnessConfig | null = null;
+      let loadedActiveProfileId: string | null = null;
 
-        for (const row of rows) {
-          switch (row.entry_type) {
-            case 'profile':
-              if (row.payload) loadedProfiles.push(row.payload as ChildProfile);
-              break;
-            case 'baby_measurement':
-              if (row.payload) loadedBabyMeasurements.push(row.payload as BabyMeasurement);
-              break;
-            case 'fetal_measurement':
-              if (row.payload) loadedFetalMeasurements.push(row.payload as FetalMeasurement);
-              break;
-            case 'completed_milestone':
-              if (row.payload) loadedMilestones.push(row.payload as CompletedMilestone);
-              break;
-            case 'kick_session':
-              if (row.payload) loadedKicks.push(row.payload as KickSession);
-              break;
-            case 'love_note':
-              if (row.payload) loadedLoveNotes.push(row.payload as LoveNote);
-              break;
-            case 'breastfeeding_session':
-              if (row.payload) loadedBreastfeedingSessions.push(row.payload as BreastfeedingSession);
-              break;
-            case 'milk_stash_item':
-              if (row.payload) loadedMilkStashItems.push(row.payload as MilkStashItem);
-              break;
-            case 'medicine_course':
-              if (row.payload) loadedMedicineCourses.push(row.payload as MedicineCourse);
-              break;
-            case 'setting': {
-              const setting = row.payload as SettingPayload | undefined;
-              if (!setting) break;
-              if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
-                loadedFormulaSettings = setting.value as FormulaSettings;
-              } else if (setting.key === 'day_times' && setting.value && typeof setting.value === 'object') {
-                setDayTimes(sanitizeDayTimes(setting.value as Partial<DayTimes>));
-              } else if (setting.key === 'caregivers') {
-                const list = normalizeCaregiverList(setting.value);
-                if (list) setCaregivers(list);
-              } else if (
-                setting.key === 'breastfeeding_schedule' &&
-                setting.value &&
-                typeof setting.value === 'object'
-              ) {
-                loadedBreastfeedingSchedule = {
-                  ...APP_CONFIG.breastfeeding.defaultSchedule,
-                  ...(setting.value as Partial<BreastfeedingScheduleSettings>),
-                };
-              } else if (
-                setting.key === 'breastfeeding_freshness' &&
-                setting.value &&
-                typeof setting.value === 'object'
-              ) {
-                loadedMilkFreshnessConfig = mergeMilkFreshnessConfig(
-                  setting.value as Partial<MilkFreshnessConfig>
-                );
-              } else if (setting.key === 'active_profile' && typeof setting.value === 'string') {
-                loadedActiveProfileId = setting.value;
-              }
-              break;
+      for (const row of rows) {
+        switch (row.entry_type) {
+          case 'profile':
+            if (row.payload) loadedProfiles.push(row.payload as ChildProfile);
+            break;
+          case 'baby_measurement':
+            if (row.payload) loadedBabyMeasurements.push(row.payload as BabyMeasurement);
+            break;
+          case 'fetal_measurement':
+            if (row.payload) loadedFetalMeasurements.push(row.payload as FetalMeasurement);
+            break;
+          case 'completed_milestone':
+            if (row.payload) loadedMilestones.push(row.payload as CompletedMilestone);
+            break;
+          case 'kick_session':
+            if (row.payload) loadedKicks.push(row.payload as KickSession);
+            break;
+          case 'love_note':
+            if (row.payload) loadedLoveNotes.push(row.payload as LoveNote);
+            break;
+          case 'breastfeeding_session':
+            if (row.payload) loadedBreastfeedingSessions.push(row.payload as BreastfeedingSession);
+            break;
+          case 'milk_stash_item':
+            if (row.payload) loadedMilkStashItems.push(row.payload as MilkStashItem);
+            break;
+          case 'medicine_course':
+            if (row.payload) loadedMedicineCourses.push(row.payload as MedicineCourse);
+            break;
+          case 'setting': {
+            const setting = row.payload as SettingPayload | undefined;
+            if (!setting) break;
+            if (setting.key === 'formula_settings' && setting.value && typeof setting.value === 'object') {
+              loadedFormulaSettings = setting.value as FormulaSettings;
+            } else if (setting.key === 'day_times' && setting.value && typeof setting.value === 'object') {
+              setDayTimes(sanitizeDayTimes(setting.value as Partial<DayTimes>));
+            } else if (setting.key === 'caregivers') {
+              const list = normalizeCaregiverList(setting.value);
+              if (list) setCaregivers(list);
+            } else if (
+              setting.key === 'breastfeeding_schedule' &&
+              setting.value &&
+              typeof setting.value === 'object'
+            ) {
+              loadedBreastfeedingSchedule = {
+                ...APP_CONFIG.breastfeeding.defaultSchedule,
+                ...(setting.value as Partial<BreastfeedingScheduleSettings>),
+              };
+            } else if (
+              setting.key === 'breastfeeding_freshness' &&
+              setting.value &&
+              typeof setting.value === 'object'
+            ) {
+              loadedMilkFreshnessConfig = mergeMilkFreshnessConfig(
+                setting.value as Partial<MilkFreshnessConfig>
+              );
+            } else if (setting.key === 'active_profile' && typeof setting.value === 'string') {
+              loadedActiveProfileId = setting.value;
             }
+            break;
           }
         }
-
-        setProfiles(loadedProfiles);
-        setBabyMeasurements(loadedBabyMeasurements);
-        setFetalMeasurements(loadedFetalMeasurements);
-        setCompletedMilestones(loadedMilestones);
-        setKickSessions(loadedKicks.reverse());
-        setLoveNotes(loadedLoveNotes.reverse());
-        setBreastfeedingSessions(loadedBreastfeedingSessions.reverse());
-        setMilkStashItems(loadedMilkStashItems.reverse());
-        setMedicineCourses(loadedMedicineCourses.reverse());
-
-        receivePreferences(rows);
-        if (loadedFormulaSettings) setFormulaSettings(loadedFormulaSettings);
-        if (loadedBreastfeedingSchedule) setBreastfeedingSchedule(loadedBreastfeedingSchedule);
-        if (loadedMilkFreshnessConfig) setMilkFreshnessConfig(loadedMilkFreshnessConfig);
-
-        setActiveProfileIdState((current) => {
-          if (current && loadedProfiles.some((p) => p.id === current)) return current;
-          if (loadedActiveProfileId && loadedProfiles.some((p) => p.id === loadedActiveProfileId)) {
-            return loadedActiveProfileId;
-          }
-          return loadedProfiles[0]?.id || '';
-        });
-      } finally {
-        setIsEntriesLoading(false);
       }
-    })();
 
-    await Promise.all([refreshEntriesPromise, refreshCareTables()]);
-  }, [refreshCareTables]);
+      setProfiles(loadedProfiles);
+      setBabyMeasurements(loadedBabyMeasurements);
+      setFetalMeasurements(loadedFetalMeasurements);
+      setCompletedMilestones(loadedMilestones);
+      setKickSessions(loadedKicks.reverse());
+      setLoveNotes(loadedLoveNotes.reverse());
+      setBreastfeedingSessions(loadedBreastfeedingSessions.reverse());
+      setMilkStashItems(loadedMilkStashItems.reverse());
+      setMedicineCourses(loadedMedicineCourses.reverse());
+
+      receivePreferences(rows);
+      if (loadedFormulaSettings) setFormulaSettings(loadedFormulaSettings);
+      if (loadedBreastfeedingSchedule) setBreastfeedingSchedule(loadedBreastfeedingSchedule);
+      if (loadedMilkFreshnessConfig) setMilkFreshnessConfig(loadedMilkFreshnessConfig);
+
+      setActiveProfileIdState((current) => {
+        if (current && loadedProfiles.some((p) => p.id === current)) return current;
+        if (loadedActiveProfileId && loadedProfiles.some((p) => p.id === loadedActiveProfileId)) {
+          return loadedActiveProfileId;
+        }
+        return loadedProfiles[0]?.id || '';
+      });
+    } finally {
+      setIsEntriesLoading(false);
+    }
+  }, []);
+
+  const refreshAllData = useCallback(async () => {
+    window.dispatchEvent(new CustomEvent(RELOAD_TABLES_EVENT));
+    await Promise.all([refreshEntries(), refreshCareTables()]);
+  }, [refreshEntries, refreshCareTables]);
   refreshAllDataRef.current = refreshAllData;
+
+  // Tables that did not come in (weak signal, app paused halfway) are asked again until they do.
+  useEffect(
+    () =>
+      startUnfinishedRetry(async (tables) => {
+        window.dispatchEvent(new CustomEvent(RELOAD_TABLES_EVENT, { detail: { tables } }));
+        await Promise.all([
+          tables.has(APP_CONFIG.storage.tables.entries) ? refreshEntries() : undefined,
+          refreshCareTables(tables),
+        ]);
+      }),
+    [refreshEntries, refreshCareTables]
+  );
 
   // Keep synced data up to date when returning to the tab, focusing the window, or reconnecting online
   const lastAutoSyncRef = useRef<number>(Date.now());
@@ -336,7 +331,8 @@ export function useDataRefresh({
     const maybeSyncLatest = () => {
       if (document.visibilityState === 'hidden') return;
       const now = Date.now();
-      if (now - lastAutoSyncRef.current < AUTO_SYNC_THROTTLE_MS) return;
+      const wait = getUnfinishedReads().length > 0 ? APP_CONFIG.storage.reads.retryDelaysMs[0] : AUTO_SYNC_THROTTLE_MS;
+      if (now - lastAutoSyncRef.current < wait) return;
       lastAutoSyncRef.current = now;
       void refreshAllData();
     };

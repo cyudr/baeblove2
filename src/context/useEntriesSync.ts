@@ -27,20 +27,15 @@ import {
   BrowserPreferencesCache,
 } from '../types';
 import { APP_CONFIG } from '../appConfig';
+import { loadMainTables } from './loadMainTables';
+import { getUnfinishedReads } from '../lib/unfinishedReads';
 import {
-  fetchGrowthRecords,
   subscribeToGrowth,
-  fetchRoutineRecords,
   subscribeToRoutine,
-  fetchNoteRecords,
   subscribeToNotes,
-  fetchNursingRecords,
   subscribeToNursing,
-  fetchSongRecords,
   subscribeToSongs,
-  fetchAlarmRecords,
   subscribeToAlarms,
-  fetchMilkFormulaRecords,
   subscribeToMilkFormula,
 } from '../lib/careTablesStorage';
 import {
@@ -63,6 +58,7 @@ import {
 } from './appContextHelpers';
 
 export interface UseEntriesSyncInput {
+  firstEntriesLoadRef: React.RefObject<(() => Promise<void>) | null>;
   historyRequestedRef: React.RefObject<string | null>;
   initialBrowserPrefsRef: React.RefObject<{
         cache: Partial<BrowserPreferencesCache> | null;
@@ -105,6 +101,7 @@ export interface UseEntriesSyncInput {
 
 /** Loads the entries table at start and applies live changes from other devices. Moved out of AppProvider with the code unchanged; AppProvider calls this hook at the same place. */
 export function useEntriesSync({
+  firstEntriesLoadRef,
   historyRequestedRef,
   initialBrowserPrefsRef,
   setActiveProfileIdState,
@@ -322,6 +319,8 @@ export function useEntriesSync({
       try {
         const rows = await fetchAllEntries();
         if (!isMounted || rows === null) return;
+        // In from the database (not an older copy kept on this device): later reads are plain refreshes.
+        if (!getUnfinishedReads().includes(APP_CONFIG.storage.tables.entries)) firstEntriesLoadRef.current = null;
 
         const loadedProfiles: ChildProfile[] = [];
         const loadedBabyMeasurements: BabyMeasurement[] = [];
@@ -455,44 +454,29 @@ export function useEntriesSync({
 
     const loadCareTables = async () => {
       setIsCareTablesLoading(true);
-      const since = historyRequestedRef.current;
       try {
-        const [
-          loadedGrowth,
-          loadedRoutine,
-          loadedNotes,
-          loadedNursing,
-          loadedSongs,
-          loadedAlarms,
-          loadedMilkFormula,
-        ] = await Promise.all([
-          fetchGrowthRecords(),
-          fetchRoutineRecords(since),
-          fetchNoteRecords(),
-          fetchNursingRecords(since),
-          fetchSongRecords(),
-          fetchAlarmRecords(),
-          fetchMilkFormulaRecords(),
-        ]);
-        if (!isMounted) return;
-        // A wider history request may have started meanwhile; its answer must not be replaced.
-        const current = since === historyRequestedRef.current;
-        if (loadedGrowth !== null) setGrowthRecords(loadedGrowth);
-        if (loadedRoutine !== null && current) setRoutineRecords(loadedRoutine);
-        if (loadedNotes !== null) setNoteRecords(loadedNotes);
-        if (loadedNursing !== null && current) setNursingRecords(loadedNursing);
-        if (current) {
-          if (loadedRoutine !== null && loadedNursing !== null) setMainTablesLoadedFrom(since ?? 'all');
-          else setMainTablesFailedFrom({ from: since ?? 'all' });
-        }
-        if (loadedSongs !== null) setSongRecords(loadedSongs);
-        if (loadedAlarms !== null) setAlarmRecords(loadedAlarms);
-        if (loadedMilkFormula !== null) setMilkFormulaRecords(loadedMilkFormula);
+        await loadMainTables(
+          {
+            historyRequestedRef,
+            setAlarmRecords,
+            setGrowthRecords,
+            setMainTablesFailedFrom,
+            setMainTablesLoadedFrom,
+            setMilkFormulaRecords,
+            setNoteRecords,
+            setNursingRecords,
+            setRoutineRecords,
+            setSongRecords,
+          },
+          undefined,
+          () => isMounted
+        );
       } finally {
         if (isMounted) setIsCareTablesLoading(false);
       }
     };
 
+    firstEntriesLoadRef.current = hydrateFromSupabase;
     void hydrateFromSupabase();
     void loadCareTables();
 
@@ -622,6 +606,7 @@ export function useEntriesSync({
 
     return () => {
       isMounted = false;
+      firstEntriesLoadRef.current = null;
       unsubscribeEntries();
       unsubscribeGrowth();
       unsubscribeRoutine();

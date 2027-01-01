@@ -5,6 +5,7 @@ import {
   SONGS_TABLE,
 } from '../supabase';
 import { deleteKeepingCopy } from '../recentlyDeleted';
+import { SCREEN_READ_HEADER } from '../unfinishedReads';
 import type {
   SongRecord,
   NewSongRecordInput,
@@ -141,6 +142,7 @@ export async function fetchSongRecords(): Promise<SongRecord[] | null> {
   const { data, error } = await supabase
     .from(SONGS_TABLE)
     .select('*')
+    .setHeader(SCREEN_READ_HEADER, '1')
     .order('created_at', { ascending: true });
 
   if (error) {

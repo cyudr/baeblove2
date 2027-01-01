@@ -1,5 +1,6 @@
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { APP_CONFIG } from '../../appConfig';
+import { SCREEN_READ_HEADER } from '../unfinishedReads';
 import {
   supabase,
   MILK_FORMULA_TABLE,
@@ -262,6 +263,7 @@ export async function fetchMilkFormulaRecords(): Promise<MilkFormulaTableRecord[
     const { data, error } = await supabase
       .from(tableName)
       .select('*')
+      .setHeader(SCREEN_READ_HEADER, '1')
       .order('created_at', { ascending: true });
 
     if (!error) {

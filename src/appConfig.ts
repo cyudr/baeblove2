@@ -333,6 +333,17 @@ export const APP_CONFIG = {
       /** While saves are waiting and the device says it is online, try again this often. */
       retryDelayMs: 20000,
     },
+    /** Reading the tables that fill the screens (src/lib/completeFetch.ts, src/lib/unfinishedReads.ts). */
+    reads: {
+      /** Give up on a read when nothing arrives for this long. */
+      idleTimeoutMs: 8000,
+      /** The same for refreshing the sign-in, which every read waits for. */
+      signInIdleTimeoutMs: 12000,
+      /** Pauses before asking again for what is missing; the last one repeats. */
+      retryDelaysMs: [2000, 5000, 15000, 30000, 60000],
+      /** Missing longer than this: say so on the screen. */
+      noticeDelayMs: 3000,
+    },
     /** Answers to "was baby asleep?" and Check records, so they are not asked again (src/lib/answeredChecks.ts). */
     answeredChecks: {
       storageKeys: { answered_sleep_gaps: 'bae_answered_sleep_gaps_v1', answered_record_checks: 'bae_answered_record_checks_v1', answered_feed_limits: 'bae_answered_feed_limits_v1' },

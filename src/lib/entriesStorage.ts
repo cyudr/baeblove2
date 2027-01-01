@@ -4,6 +4,7 @@ import { entryPayloadToActiveZone, stampEntryPayload } from './gmtTimes';
 import { logicalKeyToInt8 } from './logicalKey';
 import { supabase, ENTRIES_TABLE } from './supabase';
 import { deleteKeepingCopy } from './recentlyDeleted';
+import { SCREEN_READ_HEADER } from './unfinishedReads';
 import { AUTO_PROFILE_ICON, isPresetProfileIcon } from '../data/profileIcons';
 import type {
   ChildProfile,
@@ -643,7 +644,9 @@ type PostgrestLikeError = {
  */
 async function fetchAllRawEntryRows(
   columns: string,
-  orderColumn: string
+  orderColumn: string,
+  /** The read that fills the screens (unfinishedReads.ts); a read made before saving must not use an older copy. */
+  fillsScreen = false
 ): Promise<{ rows: RawDbEntryRow[]; error?: undefined } | { rows?: undefined; error: PostgrestLikeError }> {
   if (!supabase) return { rows: [] };
 
@@ -652,9 +655,9 @@ async function fetchAllRawEntryRows(
   let from = 0;
 
   while (true) {
-    const { data, error } = await supabase
-      .from(ENTRIES_TABLE)
-      .select(columns)
+    let query = supabase.from(ENTRIES_TABLE).select(columns);
+    if (fillsScreen) query = query.setHeader(SCREEN_READ_HEADER, '1');
+    const { data, error } = await query
       .order(orderColumn, { ascending: true })
       .range(from, from + PAGE_SIZE - 1);
 
@@ -672,7 +675,7 @@ async function fetchAllRawEntryRows(
 export async function fetchAllEntries(): Promise<EntryRow[] | null> {
   if (!supabase) return null;
 
-  const { rows: allRaw, error } = await fetchAllRawEntryRows('*', 'created_at');
+  const { rows: allRaw, error } = await fetchAllRawEntryRows('*', 'created_at', true);
   if (error) {
     console.error('Failed to fetch entries from Supabase:', error.message);
     return null;
