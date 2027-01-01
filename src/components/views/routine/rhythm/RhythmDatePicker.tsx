@@ -60,7 +60,7 @@ export const RhythmDatePicker: React.FC<{
             min={min ?? undefined}
             max={today}
             onChange={(e) => go(e.target.value)}
-            aria-label="Choose the day the Rhythms charts show"
+            aria-label="Choose the day the rhythm charts show"
             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
           />
         </label>

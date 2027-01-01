@@ -23,7 +23,7 @@ export const RECORD_EDIT_TAB: Record<RecordEditTarget['kind'], string> = {
   activity: 'routine',
   meal: 'routine',
   medicine: 'routine',
-  immunisation: 'charts',
+  immunisation: 'growth-health',
   nursing: 'breastfeeding',
 };
 

@@ -1,11 +1,5 @@
 import React from 'react';
-import {
-  LayoutDashboard,
-  Sparkles,
-  LineChart,
-  Droplets,
-  HeartPulse,
-} from 'lucide-react';
+import { NAV_TABS, navTabOf } from './tabGroups';
 
 interface MobileTabBarProps {
   activeTab: string;
@@ -16,20 +10,14 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
   activeTab,
   setActiveTab,
 }) => {
-  const tabs = [
-    { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
-    { id: 'charts', label: 'Growth', icon: LineChart },
-    { id: 'routine', label: 'Routine', icon: Droplets },
-    { id: 'breastfeeding', label: 'Nursing', icon: HeartPulse },
-    { id: 'stages-milestones', label: 'Stages', icon: Sparkles },
-  ];
+  const current = navTabOf(activeTab)?.id;
 
   return (
     <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-t border-stone-200 dark:border-stone-800 pb-safe transition-colors">
       <div className="flex items-center justify-around h-16 px-1">
-        {tabs.map((tab) => {
+        {NAV_TABS.map((tab) => {
           const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
+          const isActive = current === tab.id;
           return (
             <button
               key={tab.id}

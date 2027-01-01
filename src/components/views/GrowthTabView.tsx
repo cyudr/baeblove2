@@ -38,7 +38,6 @@ import {
 import { GrowthSummaryTiles, GrowthTileMetric } from '../charts/GrowthSummaryTiles';
 import { GrowthTrendCard } from '../charts/GrowthTrendCard';
 import { EditAuthModal } from '../modals/EditAuthModal';
-import { AskGeminiModal } from '../modals/AskGeminiModal';
 import {
   emptyLinkedDiaper,
   hasDiaper,
@@ -49,13 +48,12 @@ import { TabHeader } from '../common/TabHeader';
 import type { BabyMeasurement, FetalMeasurement, GrowthRecord, ImmunisationRecord } from '../../types';
 import { GrowthNowStrip } from './growth/GrowthNowStrip';
 import { DATA_KINDS } from '../../lib/dataKinds';
-import { requestRecordEdit } from '../../lib/recordEditIntent';
+import { RECORD_EDIT_TAB, requestRecordEdit } from '../../lib/recordEditIntent';
 import { formatDayLabel } from '../../utils/dayLabel';
 import { limitToDays, useDayFolds } from '../common/RecordDayFold';
 import {
   Scale,
   Plus,
-  Sparkles,
   Lock,
 } from 'lucide-react';
 import { useClothesWeight } from '../../hooks/useClothesWeight';
@@ -72,6 +70,12 @@ import { GrowthDailyTableCard } from './growth/GrowthDailyTableCard';
 import { scrollAppToTop } from '../../utils/appScroll';
 
 interface GrowthTabViewProps {
+  /** Measures (charts and records) or Health (vaccines, questions for the doctor; baby profiles only). */
+  section: 'measures' | 'health';
+  /** The Growth tab's sub tabs, shown under the title. */
+  subTabs?: React.ReactNode;
+  onNavigateTab: (tab: string) => void;
+  onAskGemini: () => void;
   onOpenLogModal: () => void;
   onOpenFormulaModal: () => void;
   onOpenProfileModal?: () => void;
@@ -88,6 +92,10 @@ type PendingAuthEdit =
   | { kind: 'immunisation'; record: ImmunisationRecord };
 
 export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
+  section,
+  subTabs,
+  onNavigateTab,
+  onAskGemini,
   onOpenLogModal,
   onOpenFormulaModal,
   onOpenProfileModal,
@@ -114,6 +122,8 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   } = useApp();
   const isDark = theme === 'dark';
   const isBaby = activeProfile?.type === 'baby';
+  const showMeasures = section === 'measures' || !isBaby;
+  const showHealth = section === 'health' && isBaby;
 
   // Redesigned baby layout: tiles pick the chart metric; one Log menu; merged history list
   const [chartMetric, setChartMetric] = useState<GrowthTileMetric>('weight');
@@ -158,7 +168,6 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   const [isSavingGrowth, setIsSavingGrowth] = useState(false);
 
   const [pendingAuthEdit, setPendingAuthEdit] = useState<PendingAuthEdit | null>(null);
-  const [isAskGeminiOpen, setIsAskGeminiOpen] = useState(false);
   const [isLogCardExpanded, setIsLogCardExpanded] = useState(false);
   const { resetAutoFoldTimer: resetGrowthAutoFold } = useAutoFoldTimer(
     isLogCardExpanded,
@@ -200,6 +209,12 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   });
   // The Visit kind in the Growth log toggle opens the pediatrician visit form.
   useQuickLogIntent(['visit'], () => onOpenLogModal());
+
+  /** The vaccine form lives in the Vaccines card on Health, which opens it once it is on screen. */
+  const openVaccineForm = () => {
+    onNavigateTab('growth-health');
+    requestQuickLog('immunisation');
+  };
 
   /** Closes the weigh-in sheet (baby profiles); an unsaved edit is dropped. */
   const closeDailySheet = () => {
@@ -546,6 +561,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
   /** Vaccine rows open the form of the card that logged them. */
   const requestEditCareRecord = (target: { kind: 'immunisation'; record: ImmunisationRecord }) => {
     if (isEditUnlocked) {
+      onNavigateTab(RECORD_EDIT_TAB[target.kind]);
       requestRecordEdit(target);
       return;
     }
@@ -669,12 +685,13 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               {activeProfile.gender === 'boy' ? 'boys' : 'girls'}
             </>
           }
-          onAskGemini={() => setIsAskGeminiOpen(true)}
+          onAskGemini={onAskGemini}
+          subTabs={subTabs}
         />
       )}
 
       {/* Now: next vaccines (baby profiles); the next medicine dose is in Routine */}
-      {isBaby && activeProfile && <GrowthNowStrip kinds={['immunisation']} />}
+      {isBaby && activeProfile && <GrowthNowStrip kinds={['immunisation']} onNavigate={onNavigateTab} />}
 
       {/* Log tiles, same as Routine and Nursing (harmonisation H3): each opens its own form */}
       {isBaby && activeProfile && (
@@ -687,7 +704,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 key={kind}
                 type="button"
                 onClick={() =>
-                  kind === 'growth' ? openDailyLogForm() : kind === 'visit' ? onOpenLogModal() : requestQuickLog('immunisation')
+                  kind === 'growth' ? openDailyLogForm() : kind === 'visit' ? onOpenLogModal() : openVaccineForm()
                 }
                 className={`h-[4.5rem] min-w-0 rounded-2xl border flex flex-col items-center justify-center gap-1 text-sm font-bold shadow-xs transition-opacity hover:opacity-90 cursor-pointer ${style.solid}`}
               >
@@ -696,7 +713,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
               </button>
             );
           })}
-          {latestGrowthRecord && (
+          {showMeasures && latestGrowthRecord && (
             <div className="col-span-3 flex justify-end px-1">
               <button
                 type="button"
@@ -714,6 +731,12 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
 
       {!isBaby && (
 <>
+      <TabHeader
+        title="Growth"
+        subtitle={activeProfile ? `${activeProfile.name} · ${formatProfileAge(activeProfile) ?? ''}`.replace(/ · $/, '') : undefined}
+        onAskGemini={onAskGemini}
+        subTabs={subTabs}
+      />
       {/* Header Card */}
       <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 md:p-6 shadow-xs space-y-4 transition-colors">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -726,15 +749,6 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
                 ? 'Fetal Growth & Biometric Curves'
                 : 'Growth Tracking'}
             </h2>
-            <button
-              type="button"
-              onClick={() => setIsAskGeminiOpen(true)}
-              aria-label="Ask Gemini"
-              className="ml-0.5 px-2.5 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-xs font-bold text-emerald-900 dark:text-emerald-200 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>Ask Gemini</span>
-            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -773,6 +787,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
       <GrowthLogSheet
         activeProfile={activeProfile}
         closeDailySheet={closeDailySheet}
+        onNavigateTab={onNavigateTab}
         clothes={clothes}
         dailyLength={dailyLength}
         dateCollision={dateCollision}
@@ -817,6 +832,15 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
         temperature={temperature}
       />
 
+      {showHealth && (
+        <>
+          <ImmunisationCard />
+          <DoctorQuestionsCard />
+        </>
+      )}
+
+      {showMeasures && (
+<>
       {/* Latest tiles double as chart tabs (baby profiles) */}
       {isBaby && activeProfile && (
         <GrowthSummaryTiles
@@ -897,8 +921,6 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
             weightGain={weightGain}
           />
           <MiniTemperatureCard growthRecords={filteredGrowth} isDark={isDark} />
-          <ImmunisationCard />
-          <DoctorQuestionsCard />
         </>
       )}
 
@@ -987,6 +1009,9 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
 </>
       )}
 
+</>
+      )}
+
       {/* Confirmation Modal for Editing Growth & Clinical Entries */}
       <EditAuthModal
         isOpen={Boolean(pendingAuthEdit)}
@@ -1022,16 +1047,12 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
           } else if (target.kind === 'fetal') {
             onEditFetalMeasurement?.(target.record);
           } else {
+            onNavigateTab(RECORD_EDIT_TAB[target.kind]);
             requestRecordEdit(target);
           }
         }}
       />
 
-      <AskGeminiModal
-        isOpen={isAskGeminiOpen}
-        onClose={() => setIsAskGeminiOpen(false)}
-        focus="growth"
-      />
     </div>
   );
 };

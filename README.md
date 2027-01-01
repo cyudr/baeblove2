@@ -408,6 +408,16 @@ their accounts as in 2.4). Each phone then sees the same records, running timers
 
 ## 8. The tabs
 
+The bar at the bottom has three tabs, and two of them have sub tabs under their title:
+
+| Tab | Sub tabs |
+| --- | --- |
+| **Overview** | none |
+| **Rhythms** | Routine, Nursing |
+| **Growth** | Measures, Health, This stage, Milestones, Journal (a pregnancy: Scans, This stage, Pregnancy Hub, Journal) |
+
+A tab opens on the sub tab you used last.
+
 The round **+** button at the bottom right logs anything from any tab.
 
 **Recently deleted.** A deleted record and a cancelled timer are kept for three days, under **Recently
@@ -425,7 +435,7 @@ The green card shows whether the baby is asleep or awake and for how long, with 
 feed (time and amount): tap either one to log it. While that card is on screen the floating Asleep button is hidden.
 Below it: milk so far against the daily target and
 against what is usual by this time of day (middle of the last 7 days), as a ring that fills towards the target (the small line on it is the usual amount), the latest weight, a daily
-medicine until its dose is logged, the next medicine dose allowed, **Day at a glance** with feeds, diapers, sleep and medicine for each day, the time of each feed and today's projected feeds as dashed rings (scroll sideways or use the arrows for earlier days, **Today** comes back, pinch to zoom, tap a mark for details, **Rhythms** opens the Rhythms card in Routine),
+medicine until its dose is logged, the next medicine dose allowed, **Day at a glance** with feeds, diapers, sleep and medicine for each day, the time of each feed and today's projected feeds as dashed rings (scroll sideways or use the arrows for earlier days, **Today** comes back, pinch to zoom, tap a mark for details, **Rhythms** opens the Rhythm charts card),
 and small cards that open each tab, two by two, each with a small drawing of its own records (a drop for each diaper, today's sleep on a 24-hour dial, the last 7 days of nursing and meals, a ruler, the skills seen so far, the reminder's clock or calendar day), with **Measures due** when length or head size has waited about 4 weeks (longer after the first year). Tap the words under the day number (by default "3 months 26
 days of loving you") to write your own; `{age}` stands for the age. Each child keeps their own words.
 
@@ -442,7 +452,7 @@ not logged, never counted as zero.
 than usual, fewer wet diapers, watery stool, a pale, red or black stool, or a fever, with what to do. The x hides
 it until the next day, or until something new turns up.
 
-### Routine
+### Rhythms: Routine
 Daily care.
 - **Log tiles:** Feed, Diaper, Sleep, Medicine. A feed can be Milk, Meal or Both.
   The Feed tile, here and on Overview, starts the feed timer
@@ -488,11 +498,11 @@ Daily care.
   weeks with the quiet times between feeds and diapers; say Asleep, Awake or Do not know for each, and only what you save is added. The Sleep sub tab also shows the usual daytime awake
   time (the middle half of the last two weeks) and the longest stretch of each night; neither predicts the next nap. **Finish later** keeps an unfinished log to complete later.
 - **Meals** (from the milk-and-meals stage), **Medicine** (doses, when the next one is allowed,
-  courses, including only-when-needed courses with a most-doses-in-24-hours limit, and **Past courses** with the doses given in each), **Rhythms** (day timeline, with today's projected feeds as dashed rings, where feeds counted as the same feed are one dot that lists each of them with its own edit and breastfeeds are violet, and daily, weekly, monthly charts, **Align** lines up the time of day of the rhythms you choose by date, day number or day of the week, with a shape and colour for each rhythm (key under the chart), the rhythm switched on last on top and diapers as all or stool only, pinch to zoom, Feed always shows milk as a moving 24-hour total, and Both adds solid food the same way (a feed's milk is spread over its duration) with stool as coloured vertical lines; tap a point and the
+  courses, including only-when-needed courses with a most-doses-in-24-hours limit, and **Past courses** with the doses given in each), **Rhythm charts** (day timeline, with today's projected feeds as dashed rings, where feeds counted as the same feed are one dot that lists each of them with its own edit and breastfeeds are violet, and daily, weekly, monthly charts, **Align** lines up the time of day of the rhythms you choose by date, day number or day of the week, with a shape and colour for each rhythm (key under the chart), the rhythm switched on last on top and diapers as all or stool only, pinch to zoom, Feed always shows milk as a moving 24-hour total, and Both adds solid food the same way (a feed's milk is spread over its duration) with stool as coloured vertical lines; tap a point and the
   pencil to edit that record) and **Records** (everything in one list, filtered by kind and
   caregiver).
 
-### Nursing
+### Rhythms: Nursing
 Pumping and latching. Live timers for left and right with Pause, Resume and Finish (tap **Started** to
 set when it really began, and the minutes follow), a guided power pump, the pump schedule and
 daily goal (**Schedule** can count a latch towards the next pump time). The card at the top always leads with the next recommended pump, over a line of today with pumps, latches and the pumps still planned. Goals follow your last 7 days until you type your own. **Insights** also
@@ -508,8 +518,9 @@ of the milk taken, about 1 mL for each gram. It goes into the remark and, with "
 The weight before stays on that phone for 3 hours, until after the latch. For past pumps, **Add several
 past pumps at once** on the pump form is one list with one Save.
 
-### Growth
-Weight, length, head size and temperature. Log tiles for Measure, Vaccine and Visit (paediatric
+### Growth: Measures and Health
+**Measures** has weight, length, head size and temperature, with the charts and Records. **Health** has the Vaccines card and the
+questions for the doctor. Both have log tiles for Measure, Vaccine and Visit (paediatric
 check-up). Measure takes the scale reading (raw weight) and the clothes weight (grams by default,
 tap the unit to use kg), and saves the baby's weight as raw minus clothes; all three are kept in
 the database. Length and temperature open from their chips in the same form,
@@ -528,7 +539,7 @@ and tag each dose Required, Recommended or Optional; optional doses do not hold 
 **Questions for the doctor** keeps a question from the moment it comes up. The Visit form lists the open
 ones with room for the answer, which is saved in the visit notes; an empty one stays for the next visit.
 
-### Stages
+### Growth: This stage, Milestones and Journal
 **This stage:** what to expect now, with guidance from AAP, CDC and WHO and the Singapore Child
 Health Booklet. **Skills to look for** (here and under Milestones) is one list from the CDC and the
 Singapore booklet: skills not seen yet come first, nearest age on top. Tap + when you see one; it is
@@ -560,7 +571,7 @@ and compares the calendar with your own fussy logs when there are enough. It sen
   app is opened again; the song list, speed and mute stay shared.
 - **Day, units & display:** for the whole family, the time zone, when the day, the night and the week start,
   and when the daily totals start again. The night
-  decides nap or night sleep, the night band in Rhythms, the pump gap at night, the next feed time
+  decides nap or night sleep, the night band in the rhythm charts, the pump gap at night, the next feed time
   and the automatic theme; quiet hours can follow it too. The week start is used in the weekly
   charts. **Daily totals start at** is midnight unless you change it, and is separate from day and
   night: at 7 AM, a feed at 3 AM counts on the day before in every total, feed plan, forecast and

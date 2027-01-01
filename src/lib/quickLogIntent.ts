@@ -25,7 +25,7 @@ export const QUICK_LOG_TAB: Record<QuickLogKind, string> = {
   temperature: 'charts',
   visit: 'charts',
   medicine: 'routine',
-  immunisation: 'charts',
+  immunisation: 'growth-health',
   meal: 'routine',
   note: 'journal',
 };

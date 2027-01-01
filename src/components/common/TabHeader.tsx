@@ -9,6 +9,8 @@ interface TabHeaderProps {
   tools?: React.ReactNode;
   onAskGemini?: () => void;
   geminiLabel?: string;
+  /** The tab's sub tabs, in a row under the title. */
+  subTabs?: React.ReactNode;
 }
 
 /** Neutral tool button for tab headers (Schedule, Freshness): icon in the kind colour, text in stone. On phones show the icon only (label in aria-label/title) so the name and age stay on one line. */
@@ -19,7 +21,8 @@ export const TAB_TOOL_BUTTON =
  * One header for the logging tabs (harmonisation H1): black title, name and age under it,
  * neutral tool buttons, and Ask Gemini as the round button on the right.
  */
-export const TabHeader: React.FC<TabHeaderProps> = ({ title, subtitle, tools, onAskGemini, geminiLabel }) => (
+export const TabHeader: React.FC<TabHeaderProps> = ({ title, subtitle, tools, onAskGemini, geminiLabel, subTabs }) => (
+  <div className="space-y-3">
   <div className="flex items-center gap-2 px-1 pt-1">
     <div className="min-w-0 flex-1">
       <h2 className="text-2xl font-black tracking-tight text-stone-900 dark:text-white">{title}</h2>
@@ -37,5 +40,7 @@ export const TabHeader: React.FC<TabHeaderProps> = ({ title, subtitle, tools, on
         <Sparkles className="w-4.5 h-4.5" />
       </button>
     )}
+  </div>
+  {subTabs}
   </div>
 );

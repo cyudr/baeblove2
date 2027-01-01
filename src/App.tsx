@@ -18,6 +18,8 @@ import type {
 } from './types';
 import { Navbar } from './components/layout/Navbar';
 import { MobileTabBar } from './components/layout/MobileTabBar';
+import { SubTabRow } from './components/layout/SubTabRow';
+import { NAV_TABS, RHYTHMS_SUB_TABS, growthSubTabs, navTabOf } from './components/layout/tabGroups';
 import { GrowthDashboardView } from './components/views/GrowthDashboardView';
 import type { StagesMilestonesSubTab } from './components/views/StagesAndMilestonesView';
 import { QuickLogButton } from './components/common/QuickLogButton';
@@ -81,6 +83,7 @@ interface AppContentProps {
 const GEMINI_FOCUS_BY_TAB: Record<string, GeminiChatFocus> = {
   dashboard: 'overview',
   charts: 'growth',
+  'growth-health': 'growth',
   routine: 'routine',
   breastfeeding: 'nursing',
   'stages-milestones': 'stages',
@@ -94,7 +97,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
   useEffect(() => preloadLazyViews(), []);
   useEffect(() => logAppVersionSoon(), []);
 
-  const VALID_TABS = new Set(['dashboard', 'charts', 'routine', 'breastfeeding', 'stages-milestones', 'settings']);
+  const VALID_TABS = new Set(['dashboard', 'charts', 'growth-health', 'routine', 'breastfeeding', 'stages-milestones', 'settings']);
   const VALID_SETTINGS_SUBTABS = new Set<SettingsSubTab>([
     'home',
     'profiles',
@@ -121,7 +124,15 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
     return 'dashboard';
   });
   const [stagesMilestonesSubTab, setStagesMilestonesSubTab] =
-    useState<StagesMilestonesSubTab>('stages');
+    useState<StagesMilestonesSubTab>(() => {
+      try {
+        const saved = window.sessionStorage.getItem(APP_CONFIG.ui.preferencesCache.sessionStagesSubTabKey);
+        if (saved === 'milestones' || saved === 'notes') return saved;
+      } catch {
+        // Ignore storage access errors
+      }
+      return 'stages';
+    });
   const [settingsSubTab, setSettingsSubTab] = useState<SettingsSubTab>(() => {
     try {
       const saved = window.sessionStorage.getItem(
@@ -141,10 +152,14 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
         APP_CONFIG.ui.preferencesCache.sessionSettingsSubTabKey,
         settingsSubTab
       );
+      window.sessionStorage.setItem(
+        APP_CONFIG.ui.preferencesCache.sessionStagesSubTabKey,
+        stagesMilestonesSubTab
+      );
     } catch {
       // Ignore storage access errors
     }
-  }, [activeTab, settingsSubTab]);
+  }, [activeTab, settingsSubTab, stagesMilestonesSubTab]);
 
   // Tab history for the swipe-right back gesture. Swiping back walks through the
   // tabs visited, and the last swipe always lands on the Overview (dashboard) tab.
@@ -274,6 +289,10 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
       setActiveTab('stages-milestones');
       return;
     }
+    if (tab === 'growth') {
+      setActiveTab('charts');
+      return;
+    }
     if (tab === 'daily-care') {
       setActiveTab('routine');
       return;
@@ -292,6 +311,35 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
     }
     setActiveTab(tab);
   };
+
+  // The bar tab opens on the sub tab used last; links elsewhere name the sub tab they want.
+  const lastScreenRef = useRef<Record<string, string>>({});
+  const currentNavTab = navTabOf(activeTab);
+  if (currentNavTab) lastScreenRef.current[currentNavTab.id] = activeTab;
+  const openNavTab = (tab: string) => {
+    const isBarTab = NAV_TABS.some((t) => t.id === tab);
+    if (isBarTab) setActiveTab(lastScreenRef.current[tab] ?? tab);
+    else navigateToTab(tab);
+  };
+
+  const rhythmsSubTabs = (
+    <SubTabRow label="Rhythms" tabs={RHYTHMS_SUB_TABS} current={activeTab} onSelect={navigateToTab} />
+  );
+  const isBabyProfile = activeProfile?.type === 'baby';
+  const growthRow = (
+    <SubTabRow
+      label="Growth"
+      tabs={growthSubTabs(activeProfile?.type)}
+      current={
+        activeTab === 'stages-milestones'
+          ? { stages: 'stages', milestones: 'milestones', notes: 'journal' }[stagesMilestonesSubTab]
+          : isBabyProfile
+            ? activeTab
+            : 'charts'
+      }
+      onSelect={navigateToTab}
+    />
+  );
 
   useLogLink(activeProfile?.type === 'baby', navigateToTab);
 
@@ -345,7 +393,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
       {/* Fixed Decluttered Top Navigation Bar */}
       <Navbar
         activeTab={activeTab}
-        setActiveTab={navigateToTab}
+        setActiveTab={openNavTab}
         settingsSubTab={settingsSubTab}
         onSelectSettingsSubTab={(sub) => {
           setSettingsSubTab(sub);
@@ -381,10 +429,14 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
           </ErrorBoundary>
         )}
 
-        {activeTab === 'charts' && (
-          <ErrorBoundary key={`charts-${timeZone}`} area="Growth">
+        {(activeTab === 'charts' || activeTab === 'growth-health') && (
+          <ErrorBoundary key={`charts-${timeZone}`} area="Growth" subTabs={growthRow}>
             <Suspense fallback={<TabLoading />}>
               <GrowthTabView
+                section={activeTab === 'growth-health' ? 'health' : 'measures'}
+                subTabs={growthRow}
+                onNavigateTab={navigateToTab}
+                onAskGemini={() => setIsAskGeminiOpen(true)}
                 onOpenLogModal={openNewLogModal}
                 onOpenFormulaModal={() => setIsFormulaModalOpen(true)}
                 onOpenProfileModal={openNewProfileModal}
@@ -398,9 +450,10 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
         )}
 
         {activeTab === 'routine' && (
-          <ErrorBoundary key={`routine-${dayTimes.dayBreak}-${dayTimes.feedGroupMin}-${timeZone}`} area="Routine">
+          <ErrorBoundary key={`routine-${dayTimes.dayBreak}-${dayTimes.feedGroupMin}-${timeZone}`} area="Routine" subTabs={rhythmsSubTabs}>
             <Suspense fallback={<TabLoading />}>
               <RoutineView
+                subTabs={rhythmsSubTabs}
                 initialEditRecord={editingRoutineRecord}
                 onClearInitialEdit={() => setEditingRoutineRecord(null)}
               />
@@ -409,9 +462,9 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
         )}
 
         {activeTab === 'breastfeeding' && (
-          <ErrorBoundary key={`breastfeeding-${dayTimes.dayBreak}-${timeZone}`} area="Nursing">
+          <ErrorBoundary key={`breastfeeding-${dayTimes.dayBreak}-${timeZone}`} area="Nursing" subTabs={rhythmsSubTabs}>
             <Suspense fallback={<TabLoading />}>
-              <BreastfeedingView />
+              <BreastfeedingView subTabs={rhythmsSubTabs} />
             </Suspense>
           </ErrorBoundary>
         )}
@@ -421,9 +474,11 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
         <DeleteConfirmModal />
 
         {activeTab === 'stages-milestones' && (
-          <ErrorBoundary key={`stages-milestones-${timeZone}`} area="Stages">
+          <ErrorBoundary key={`stages-milestones-${timeZone}`} area="Growth" subTabs={growthRow}>
             <Suspense fallback={<TabLoading />}>
               <StagesAndMilestonesView
+                subTabs={growthRow}
+                onAskGemini={() => setIsAskGeminiOpen(true)}
                 subTab={stagesMilestonesSubTab}
                 setSubTab={setStagesMilestonesSubTab}
                 onOpenLoveNoteModal={handleOpenLoveNoteModal}
@@ -480,7 +535,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
       )}
 
       {/* Mobile Bottom Tab Bar */}
-      <MobileTabBar activeTab={activeTab} setActiveTab={navigateToTab} />
+      <MobileTabBar activeTab={activeTab} setActiveTab={openNavTab} />
 
       {/* Modals */}
       {logModalUsed.current && (
