@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type ReportInputs,
   buildDailyReport,
@@ -126,6 +126,11 @@ describe('weekly report', () => {
     setActiveDayTimes(sanitizeDayTimes({ weekStart: 1 }));
     expect(openingWeek(day(16))).toBe(day(7));
     expect(openingWeek(day(20))).toBe(day(14));
+    // The year is named only when it is not the current one.
+    vi.useFakeTimers({ now: new Date('2026-12-31T12:00:00') });
     expect(formatWeekRange('2026-12-28', '2027-01-03')).toMatch(/^28 December to 3 January/);
+    vi.setSystemTime(new Date('2027-01-01T12:00:00'));
+    expect(formatWeekRange('2026-12-28', '2027-01-03')).toMatch(/^28 December 2026 to 3 January/);
+    vi.useRealTimers();
   });
 });
