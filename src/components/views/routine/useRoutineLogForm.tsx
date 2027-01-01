@@ -265,6 +265,11 @@ export function useRoutineLogForm({
     editingRoutineId,
   ]);
 
+  /** The saved feed the timer carries on with (Resume), while it is still there. */
+  const resumedRow = feedTimer.resumeOf !== undefined ? profileRoutineRecords.find((r) => r.id === feedTimer.resumeOf) ?? null : null;
+  /** The form shows the feed being timed: a new one, or the resumed one. */
+  const timerOnForm = editingRoutineId === (resumedRow?.id ?? null);
+
   /** `keepFeedTimer`: a feed being timed carries on (its minutes stay for the feed form). */
   const resetRoutineForm = (preserveLogger = false, keepFeedTimer = false) => {
     setEditingRoutineId(null);
@@ -277,10 +282,8 @@ export function useRoutineLogForm({
     setFormulaMl('');
     setMilkPartChoice(null);
     hiddenMilkRef.current = { ebm: '', formula: '' };
-    if (!(keepFeedTimer && feedTimer.active)) {
-      setFeedDurationMin('');
-      feedTimer.reset();
-    }
+    setFeedDurationMin('');
+    if (!(keepFeedTimer && feedTimer.active)) feedTimer.reset();
     setFeedingMethod('');
     setMethodTouched(false);
     setDiaper('');
@@ -461,8 +464,8 @@ export function useRoutineLogForm({
 
     const parsedEbm = parseMl(ebmMl);
     const parsedFormula = parseMl(formulaMl);
-    // Milk part on a new feed: only then does a timed feed's duration belong to this save.
-    const savedMilk = editingRoutineId === null && sheetMilkOn;
+    // Milk part on the timed feed (a new one, or the one resumed): only then does its duration belong to this save.
+    const savedMilk = timerOnForm && sheetMilkOn;
     const parsedDuration =
       (sheetMilkOn || editingRoutineId !== null) && feedDurationMin.trim() !== '' ? parseInt(feedDurationMin, 10) : null;
     const cleanMethod = methodTouched
@@ -625,12 +628,12 @@ export function useRoutineLogForm({
           if (isFeed || main.diaper || main.stool) askIfAwake(isFeed ? 'feed' : 'diaper', main.date ?? null, main.time ?? null);
           if (split.diaper && !diaperProblem) askIfAwake('diaper', split.diaper.date ?? null, split.diaper.time ?? null);
         }
-        // A new feed timed with the stopwatch: its draft record is complete now.
+        // A feed timed with the stopwatch: its draft record is complete now.
         if (savedMilk) {
           feedTimer.reset({
             status: 'completed',
             recordTable: 'routine',
-            recordId: res.record && res.record.id > 0 ? res.record.id : null,
+            recordId: editingRoutineId ?? (res.record && res.record.id > 0 ? res.record.id : null),
           });
         }
         // Take the bottle out of the chosen stash bag (new feeds only).
@@ -743,7 +746,7 @@ export function useRoutineLogForm({
       setRoutineTime(getCurrentTimeStr());
     }
     // A feed being timed started when its timer did: the form shows that time.
-    const timedFeed = mode === 'feed' || mode === 'both' ? readFeedTimer(activeProfile?.id) : null;
+    const timedFeed = !resumedRow && (mode === 'feed' || mode === 'both') ? readFeedTimer(activeProfile?.id) : null;
     if (timedFeed) {
       const at = new Date(timedFeed.firstStartMs);
       const p2 = (n: number) => String(n).padStart(2, '0');
@@ -847,6 +850,12 @@ export function useRoutineLogForm({
   }, [logSheetMode, editingRoutineId]);
   /** A feed is being timed: reopen its form as it was left (fields kept), at the time the timer started. */
   const openRunningFeedSheet = () => {
+    if (resumedRow) {
+      // The timer carries on with a saved feed: its own form opens, unless it is open already.
+      if (editingRoutineId !== resumedRow.id) applyEditRoutine(resumedRow);
+      else setLogSheetMode('both');
+      return;
+    }
     if (editingRoutineId !== null) {
       openLogSheet('feed');
       return;
@@ -885,7 +894,7 @@ export function useRoutineLogForm({
       const minutes = Math.floor(feedTimer.elapsedMs / 60_000);
       const ok = await confirmDelete(
         `feed in progress${minutes > 0 ? `, ${minutes} min` : ''}`,
-        'The feed timer stops and nothing from this form is saved.'
+        resumedRow ? 'The timer stops. The saved feed stays as it was.' : 'The feed timer stops and nothing from this form is saved.'
       );
       if (!ok) return;
     }
@@ -931,6 +940,7 @@ export function useRoutineLogForm({
 
   return {
     applyEditRoutine,
+    timerOnForm,
     chooseFeedPart,
     dateTimeCollision,
     editingFeedDoses,

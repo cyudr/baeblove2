@@ -3,6 +3,7 @@ import {
   supabase,
   NURSING_TABLE,
 } from '../supabase';
+import { deleteKeepingCopy } from '../recentlyDeleted';
 import { toActiveZone } from '../gmtTimes';
 import type {
   NursingRecord,
@@ -101,7 +102,7 @@ function adaptNursingColumnsFromError(
   return changed;
 }
 
-function normalizeNursingRow(saved: Record<string, unknown>): NursingRecord {
+export function normalizeNursingRow(saved: Record<string, unknown>): NursingRecord {
   const raw = toActiveZone('nursing', saved);
   detectNursingColumnsFromRow(raw);
   const rawProfileId = raw.profile_id;
@@ -346,7 +347,7 @@ export async function deleteNursingRecord(id: number): Promise<{ error?: string 
     return { error: MISSING_SUPABASE_ERROR };
   }
 
-  const { error } = await supabase.from(NURSING_TABLE).delete().eq('id', id);
+  const { error } = await deleteKeepingCopy(NURSING_TABLE, id);
   if (error) {
     const msg = formatSupabaseError(error, NURSING_TABLE);
     console.error(`Failed to delete "nursing" record ${id}:`, msg);

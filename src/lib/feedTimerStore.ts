@@ -14,6 +14,8 @@ export interface FeedTimerState {
   baseMs: number;
   /** When the first start of this run happened (ms). */
   firstStartMs: number;
+  /** The saved feed this timer carries on with (timerResume.ts): saving changes that record. */
+  resumeOf?: number;
 }
 
 type Stored = Record<string, FeedTimerState>;
@@ -40,6 +42,7 @@ export function parseFeedTimer(raw: unknown): FeedTimerState | null {
     startedAt,
     baseMs: Math.max(0, baseMs),
     firstStartMs: Number.isFinite(firstStartMs) ? firstStartMs : startedAt ?? Date.now() - baseMs,
+    ...(typeof v.resumeOf === 'number' ? { resumeOf: v.resumeOf } : {}),
   };
 }
 

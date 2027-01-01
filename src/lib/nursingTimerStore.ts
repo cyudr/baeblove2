@@ -36,6 +36,9 @@ export interface NursingTimerState {
   /** Session length while either pump side runs. */
   exprTotal: TimerClock;
   exprStartedAt: TimerStart | null;
+  /** The saved session each timer carries on with (timerResume.ts): saving changes that session. */
+  latchResumeOf: string | null;
+  exprResumeOf: string | null;
   /** The same two for the pump timer ('both' when double pumping). */
   exprLead: TimerSides | null;
   exprLast: TimerSides | null;
@@ -142,12 +145,14 @@ const emptyState = (): NursingTimerState => ({
   latchStartedAt: null,
   latchLead: null,
   latchLast: null,
+  latchResumeOf: null,
   exprLeft: idleClock(),
   exprRight: idleClock(),
   exprTotal: idleClock(),
   exprStartedAt: null,
   exprLead: null,
   exprLast: null,
+  exprResumeOf: null,
   power: null,
   exprWasPower: false,
 });
@@ -170,6 +175,8 @@ function readStart(raw: unknown): TimerStart | null {
     ? { date: s.date, time: s.time, ...(typeof s.atMs === 'number' ? { atMs: s.atMs } : {}) }
     : null;
 }
+
+const readId = (raw: unknown): string | null => (typeof raw === 'string' && raw ? raw : null);
 
 const readSides = (raw: unknown): TimerSides | null =>
   raw === 'left' || raw === 'right' || raw === 'both' ? raw : null;
@@ -206,12 +213,14 @@ function load(): NursingTimerState {
       latchStartedAt: readStart(json.latchStartedAt),
       latchLead: readSides(json.latchLead),
       latchLast: readSides(json.latchLast),
+      latchResumeOf: readId(json.latchResumeOf),
       exprLeft: readClock(json.exprLeft),
       exprRight: readClock(json.exprRight),
       exprTotal: readClock(json.exprTotal),
       exprStartedAt: readStart(json.exprStartedAt),
       exprLead: readSides(json.exprLead),
       exprLast: readSides(json.exprLast),
+      exprResumeOf: readId(json.exprResumeOf),
       power: readPower(json.power),
       exprWasPower: json.exprWasPower === true,
     };
@@ -262,6 +271,7 @@ const DRAFT_PARTS: DraftPart[] = [
       latchStartedAt: s.latchStartedAt,
       latchLead: s.latchLead,
       latchLast: s.latchLast,
+      latchResumeOf: s.latchResumeOf,
     }),
     started: (s) => s.latchStartedAt,
     clocks: (s) => [s.latchLeft, s.latchRight],
@@ -277,6 +287,7 @@ const DRAFT_PARTS: DraftPart[] = [
       exprStartedAt: s.exprStartedAt,
       exprLead: s.exprLead,
       exprLast: s.exprLast,
+      exprResumeOf: s.exprResumeOf,
       power: s.power,
       exprWasPower: s.exprWasPower,
     }),
@@ -412,7 +423,7 @@ export function pauseLatchTimer(): NursingTimerState {
 
 /** Clears the latch timer. `end` says why: its session was saved, or the timer was reset. */
 export function resetLatchTimer(end: DraftEnd = { status: 'discarded' }) {
-  commit({ ...state, latchLeft: idleClock(), latchRight: idleClock(), latchStartedAt: null, latchLead: null, latchLast: null }, { latch: end });
+  commit({ ...state, latchLeft: idleClock(), latchRight: idleClock(), latchStartedAt: null, latchLead: null, latchLast: null, latchResumeOf: null }, { latch: end });
 }
 
 /** Pump/hand: Left and Right run independently (double pumping); the total runs while either does. */
@@ -559,6 +570,7 @@ export function resetExprTimer(end: DraftEnd = { status: 'discarded' }) {
       exprStartedAt: null,
       exprLead: null,
       exprLast: null,
+      exprResumeOf: null,
       power: null,
       exprWasPower: false,
     },
@@ -617,6 +629,45 @@ export function resumeNursingTimer(form: NursingTimerForm) {
     exprLast: sides,
   });
 }
+
+/**
+ * Puts a latch or pump timer back as it was kept (a cancelled one, or a saved session's minutes),
+ * with its clocks standing still: what ran until `stoppedAtMs` is counted up to then. Only for a
+ * timer that is not in use; resumeNursingTimer starts it.
+ */
+export function putBackNursingTimer(form: NursingTimerForm, kept: Record<string, unknown>, stoppedAtMs: number) {
+  const p = DRAFT_PARTS.find((x) => x.form === form);
+  if (!p || p.active(state)) return;
+  const still = (raw: unknown): TimerClock => pause(readClock(raw), stoppedAtMs);
+  if (form === 'latch') {
+    commit({
+      ...state,
+      latchLeft: still(kept.latchLeft),
+      latchRight: still(kept.latchRight),
+      latchStartedAt: readStart(kept.latchStartedAt),
+      latchLead: readSides(kept.latchLead),
+      latchLast: readSides(kept.latchLast),
+      latchResumeOf: readId(kept.latchResumeOf),
+    });
+    return;
+  }
+  const power = readPower(kept.power);
+  commit({
+    ...state,
+    exprLeft: still(kept.exprLeft),
+    exprRight: still(kept.exprRight),
+    exprTotal: still(kept.exprTotal),
+    exprStartedAt: readStart(kept.exprStartedAt),
+    exprLead: readSides(kept.exprLead),
+    exprLast: readSides(kept.exprLast),
+    exprResumeOf: readId(kept.exprResumeOf),
+    power: power && { ...power, pausedAtMs: power.pausedAtMs ?? stoppedAtMs },
+    exprWasPower: kept.exprWasPower === true,
+  });
+}
+
+/** True while a timer carries on with this saved session. */
+export const resumedNursingSession = (id: string): boolean => state.latchResumeOf === id || state.exprResumeOf === id;
 
 const startMs = (at: TimerStart) => at.atMs ?? new Date(`${at.date}T${at.time.slice(0, 5)}:00`).getTime();
 

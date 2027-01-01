@@ -4,6 +4,7 @@ import {
   supabase,
   SONGS_TABLE,
 } from '../supabase';
+import { deleteKeepingCopy } from '../recentlyDeleted';
 import type {
   SongRecord,
   NewSongRecordInput,
@@ -322,7 +323,7 @@ export async function deleteSongRecord(id: number): Promise<{ error?: string }> 
     return { error: MISSING_SUPABASE_ERROR };
   }
 
-  const { error } = await supabase.from(SONGS_TABLE).delete().eq('id', id);
+  const { error } = await deleteKeepingCopy(SONGS_TABLE, id);
   if (error) {
     const msg = formatSupabaseError(error, SONGS_TABLE);
     console.error(`Failed to delete "songs" record ${id}:`, msg);

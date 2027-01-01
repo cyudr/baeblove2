@@ -14,3 +14,6 @@ export function milestoneTitle(c: Pick<CompletedMilestone, 'milestoneId' | 'cust
   if (cdc) return cdc;
   return SKILLS.find((s) => s.ids.includes(c.milestoneId))?.title;
 }
+
+/** The same by id alone, for a milestone that is no longer in the list. */
+export const titleOfMilestone = (milestoneId: string): string | undefined => milestoneTitle({ milestoneId, customTitle: undefined });

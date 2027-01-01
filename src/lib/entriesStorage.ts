@@ -3,6 +3,7 @@ import { APP_CONFIG } from '../appConfig';
 import { entryPayloadToActiveZone, stampEntryPayload } from './gmtTimes';
 import { logicalKeyToInt8 } from './logicalKey';
 import { supabase, ENTRIES_TABLE } from './supabase';
+import { deleteKeepingCopy } from './recentlyDeleted';
 import { AUTO_PROFILE_ICON, isPresetProfileIcon } from '../data/profileIcons';
 import type {
   ChildProfile,
@@ -808,10 +809,10 @@ export async function deleteEntryById(logicalId: string): Promise<{ error?: stri
   if (!supabase) return { error: MISSING_SUPABASE_ERROR };
 
   const numericId = logicalKeyToNumericId.get(logicalId) ?? logicalKeyToInt8(logicalId);
+  const { error } = await deleteKeepingCopy(ENTRIES_TABLE, numericId);
+  // The ids are forgotten only now: a realtime DELETE that came in first has used them already.
   numericIdToLogicalKey.delete(numericId);
   logicalKeyToNumericId.delete(logicalId);
-
-  const { error } = await supabase.from(ENTRIES_TABLE).delete().eq('id', numericId);
 
   if (error) {
     const msg = formatEntriesSupabaseError(error);

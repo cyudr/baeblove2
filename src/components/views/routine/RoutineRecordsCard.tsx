@@ -3,7 +3,10 @@ import { OlderHistoryNote } from '../../common/OlderHistoryNote';
 import { careDayOfDateTime, careToday } from '../../../lib/dayTimes';
 import { deleteWithUndo, useIsPendingDelete } from '../../../lib/undoStore';
 import React, { useMemo, useState } from 'react';
-import { DraftRecords } from './DraftRecords';
+import { DraftRecords, ROUTINE_DRAFT_FORMS } from './DraftRecords';
+import { RecentlyDeleted } from '../../common/RecentlyDeleted';
+import { ResumeButton, useResumeNotice } from '../../common/ResumeRecord';
+import { canResumeFrom, recordStartMs, resumeActivity, resumeFeed, resumeSleep } from '../../../lib/timerResume';
 import { DayFoldHeading, TodayShowAllButton, UnfoldAllButton, useDayFolds } from '../../common/RecordDayFold';
 import { ChevronDown, Droplets, Pencil, Pill, Sparkles, Trash2 } from 'lucide-react';
 import { APP_CONFIG } from '../../../appConfig';
@@ -34,6 +37,7 @@ import { hasReaction } from '../../../utils/mealSummary';
 import { activityKindOf, activityMinutes, activitySpan, activityTitle } from '../../../utils/activitySummary';
 import { formatDayLabel } from '../../../utils/dayLabel';
 import { doseLine, useFeedDoseLinks } from './FeedCourseDoses';
+import { readFeedTimer } from '../../../lib/feedTimerStore';
 import { feedKey } from '../../../lib/feedDoseLinks';
 import { isDiaperOnly, linkedKey } from '../../../lib/diaperLinks';
 import { diaperLine, useLinkedDiapers } from '../../common/LinkedDiaperFields';
@@ -45,6 +49,8 @@ type RecordKind = 'milk' | 'meal' | 'diaper' | 'sleep' | 'bath' | 'activity' | '
 type ToggleKind = 'feed' | 'diaper' | 'sleep' | 'bath' | 'activity' | 'fussy' | 'medicine';
 /** The kinds picked in the Records toggle (several allowed); empty shows all. */
 type RecordFilter = ToggleKind[];
+/** What this card lists, for its Recently deleted section. */
+const DELETED_SOURCES = ['routine', 'sleep', 'activities', 'meals', 'health', 'entries:medicine_course'];
 type RoutineEditTarget = Extract<RecordEditTarget, { kind: 'sleep' | 'activity' | 'meal' | 'medicine' }>;
 
 type RecordItem =
@@ -378,6 +384,19 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
     });
   };
 
+  // Resume: the timer of a record from the last day runs again (timerResume.ts).
+  const { notice, tell } = useResumeNotice();
+  const resumeOf = (it: RecordItem): (() => void) | null => {
+    const profileId = activeProfile?.id;
+    if (!profileId || it.row.id < 0 || !canResumeFrom(recordStartMs(it.row))) return null;
+    if (it.kind === 'sleep') return () => tell(resumeSleep(profileId, it.row));
+    if (it.kind === 'bath' || it.kind === 'activity' || it.kind === 'fussy') return () => tell(resumeActivity(profileId, it.row));
+    if (it.kind === 'routine' && (it.row.feed_duration_min ?? 0) > 0) {
+      return readFeedTimer(profileId)?.resumeOf === it.row.id ? null : () => tell(resumeFeed(profileId, it.row));
+    }
+    return null;
+  };
+
   const only = filter.length === 1 ? filter[0] : null;
   const emptyText =
     filter.length > 1
@@ -577,6 +596,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
       </div>
 
       <DraftRecords profileId={activeProfile?.id} />
+      {notice}
 
       {shown.length === 0 ? (
         <div className="px-6 pb-8 pt-4 text-center text-xs text-stone-500 dark:text-stone-400">{emptyText}</div>
@@ -605,6 +625,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
                     const Icon = d.firstTime ? Sparkles : style.icon;
                     const time = it.kind === 'routine' ? normalizeRoutineTimeHHMM(it.row.time) : hhmm(it.row.time);
                     const editLabel = `Edit ${style.label.toLowerCase()} entry ${formatDayLabel(it.date, today)} ${time}`;
+                    const resume = resumeOf(it);
                     const openEdit = () =>
                       it.kind === 'routine'
                         ? onEditRoutine(it.row)
@@ -649,10 +670,11 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
                           {renderDiapers(it)}
                         </div>
                         <div className="flex items-center shrink-0 -mr-1.5">
+                          {resume && <ResumeButton what={`${d.title.toLowerCase()} ${time}`} onClick={resume} />}
                           <button
                             type="button"
                             onClick={openEdit}
-                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                            className="p-2 min-w-9 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                             title="Edit entry"
                             aria-label={editLabel}
                           >
@@ -662,7 +684,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
                             <button
                               type="button"
                               onClick={() => remove(it, `${d.title.toLowerCase()} ${time}`)}
-                              className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                              className="p-2 min-w-9 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                               title="Delete entry"
                               aria-label={`Delete ${style.label.toLowerCase()} entry ${formatDayLabel(it.date, today)} ${time}`}
                             >
@@ -695,6 +717,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
       )}
 
       <OlderHistoryNote className="mx-4 mb-4" />
+      <RecentlyDeleted sources={DELETED_SOURCES} forms={ROUTINE_DRAFT_FORMS} />
       <EditAuthModal
         isOpen={Boolean(pendingEdit)}
         title={pendingEdit?.kind === 'sleep' ? 'Confirm Edit Sleep' : pendingEdit?.kind === 'activity' ? 'Confirm Edit Activity' : pendingEdit?.kind === 'medicine' ? 'Confirm Edit Dose' : 'Confirm Edit Meal'}

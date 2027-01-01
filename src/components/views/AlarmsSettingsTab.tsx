@@ -1,3 +1,4 @@
+import { RecentlyDeleted } from '../common/RecentlyDeleted';
 import { PushReminderToggle } from '../common/PushReminderToggle';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -585,6 +586,8 @@ export const AlarmsSettingsTab: React.FC = () => {
         setSnoozeMinutes={setSnoozeMinutes}
         snoozeMinutes={snoozeMinutes}
       />
+
+      <RecentlyDeleted sources={['alarms']} card />
 
       <EditAuthModal
         isOpen={isEditAuthOpen}

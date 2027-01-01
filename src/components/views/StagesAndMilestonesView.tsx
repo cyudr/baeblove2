@@ -1,8 +1,9 @@
+import { RecentlyDeleted } from '../common/RecentlyDeleted';
 import { SUB_TAB_TRACK, subTabButton } from '../common/subTabStyles';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { withDeleteConfirm } from '../../lib/deleteConfirm';
 import { useQuickLogIntent } from '../../lib/quickLogIntent';
-import { milestoneTitle } from '../../utils/milestoneTitle';
+import { milestoneTitle, titleOfMilestone } from '../../utils/milestoneTitle';
 import { ChevronLeft, ChevronRight, Heart, Pencil, Plus, Sparkles, StickyNote, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { doesNoteMatchProfile } from '../../utils/careInterpreter';
@@ -25,6 +26,11 @@ import {
 } from '../../utils/stageTimeline';
 
 /** 'notes' is the Journal tab (kept as 'notes' so existing navigation into this tab still works). */
+/** What each sub tab lists, for its Recently deleted section. */
+const JOURNAL_SOURCES = ['notes', 'notes:question', 'entries:love_note'];
+const MILESTONE_SOURCES = ['entries:completed_milestone'];
+const PREGNANCY_SOURCES = ['entries:kick_session', 'entries:completed_milestone'];
+
 export type StagesMilestonesSubTab = 'stages' | 'milestones' | 'notes';
 
 interface StagesAndMilestonesViewProps {
@@ -602,6 +608,10 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
           )}
         </div>
       )}
+
+      {subTab === 'notes' && <RecentlyDeleted sources={JOURNAL_SOURCES} milestoneTitle={titleOfMilestone} card />}
+      {subTab === 'milestones' && !isFetal && <RecentlyDeleted sources={MILESTONE_SOURCES} milestoneTitle={titleOfMilestone} card />}
+      {subTab === 'milestones' && isFetal && <RecentlyDeleted sources={PREGNANCY_SOURCES} milestoneTitle={titleOfMilestone} card />}
 
       {/* Note sheet */}
       {noteSheetOpen && (

@@ -77,6 +77,8 @@ export interface RoutineLogSheetProps {
   cancelRunningFeed: () => Promise<void>;
   feedDurationMin: string;
   feedTimer: import("./FeedTimer").FeedTimer;
+  /** The form shows the feed being timed: a new one, or the saved feed its timer was resumed for. */
+  timerOnForm: boolean;
   feedableStash: import("../../../types").MilkStashItem[];
   feeding: import("../../../lib/feedingStage").FeedingStageState;
   feedingMethod: string;
@@ -160,6 +162,7 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
   feedCourses,
   feedDurationMin,
   feedTimer,
+  timerOnForm,
   feedableStash,
   feeding,
   feedingMethod,
@@ -483,7 +486,7 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
                     // Minutes set by hand on the timed feed: the timer moves there and the feed stays
                     // in progress (it used to end the timer, and the page could then auto-refresh and
                     // lose the amounts). Editing another record never touches the timer.
-                    if (editingRoutineId === null && !feedTimer.pastFeed) feedTimer.setMinutes(v);
+                    if (timerOnForm && !feedTimer.pastFeed) feedTimer.setMinutes(v);
                   }}
                   range={feedDurationRange()}
                   emptyIsZero
@@ -644,7 +647,7 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
               {editingRoutineId !== null ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
               {isSavingRoutine ? 'Saving…' : editingRoutineId !== null ? 'Update entry' : 'Save'}
             </button>
-            {editingRoutineId === null && (logSheetMode === 'feed' || logSheetMode === 'both') && feedTimer.active && (
+            {timerOnForm && (logSheetMode === 'feed' || logSheetMode === 'both') && feedTimer.active && (
               <button
                 type="button"
                 onClick={() => void cancelRunningFeed()}
@@ -652,7 +655,7 @@ export const RoutineLogSheet: React.FC<RoutineLogSheetProps> = ({
                 className="w-full h-11 rounded-2xl border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 <X className="w-4 h-4" />
-                Cancel feed
+                {editingRoutineId !== null ? 'Cancel the timer' : 'Cancel feed'}
               </button>
             )}
           </form>

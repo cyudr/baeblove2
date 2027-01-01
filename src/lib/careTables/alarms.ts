@@ -4,6 +4,7 @@ import {
   supabase,
   ALARMS_TABLE,
 } from '../supabase';
+import { deleteKeepingCopy } from '../recentlyDeleted';
 import type {
   AlarmRecord,
   NewAlarmRecordInput,
@@ -283,7 +284,7 @@ export async function deleteAlarmRecord(id: number): Promise<{ error?: string }>
     return { error: MISSING_SUPABASE_ERROR };
   }
 
-  const { error } = await supabase.from(ALARMS_TABLE).delete().eq('id', id);
+  const { error } = await deleteKeepingCopy(ALARMS_TABLE, id);
   if (error) {
     const msg = formatSupabaseError(error, ALARMS_TABLE);
     console.error(`Failed to delete "alarms" record ${id}:`, msg);

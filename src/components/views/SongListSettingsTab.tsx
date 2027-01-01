@@ -1,3 +1,4 @@
+import { RecentlyDeleted } from '../common/RecentlyDeleted';
 import React, { useState } from 'react';
 import { Music2, Pause, Pencil, Play, Plus, Repeat } from 'lucide-react';
 import { APP_CONFIG } from '../../appConfig';
@@ -159,6 +160,8 @@ export const SongListSettingsTab: React.FC = () => {
         <Plus className="w-4 h-4" />
         <span>{isFull ? `Playlist full (${maxSongs} songs)` : 'Add a song'}</span>
       </button>
+
+      <RecentlyDeleted sources={['songs']} card />
 
       {formSong !== null && (
         <SongFormSheet

@@ -7,6 +7,7 @@ import { adoptRemoteTimer, readTimer, sleepSlotId, type RunningSleep } from '../
 import {
   activitySlotId,
   adoptRemoteActivityTimer,
+  parseActivityTimer,
   readActivityTimer,
   type RunningActivity,
   TIMED_ACTIVITY_KINDS,
@@ -70,7 +71,12 @@ export function useSharedStateSync(activeProfile: ChildProfile | undefined): voi
       fromRow: (row) => {
         const s = row.state as Partial<RunningSleep> | null;
         return s && typeof s.startMs === 'number' && (s.type === 'nap' || s.type === 'night')
-          ? { startMs: s.startMs, type: s.type, ...(typeof s.place === 'string' ? { place: s.place } : {}) }
+          ? {
+              startMs: s.startMs,
+              type: s.type,
+              ...(typeof s.place === 'string' ? { place: s.place } : {}),
+              ...(typeof s.resumeOf === 'number' ? { resumeOf: s.resumeOf } : {}),
+            }
           : null;
       },
       pushUntracked: true,
@@ -89,10 +95,7 @@ export function useSharedStateSync(activeProfile: ChildProfile | undefined): voi
         read: () => readActivityTimer(profileId, kind),
         write: (value) => adoptRemoteActivityTimer(profileId, kind, value),
         toRow: (value) => ({ started_at: new Date(value.startMs).toISOString(), state: value }),
-        fromRow: (row) => {
-          const s = row.state as Partial<RunningActivity> | null;
-          return s && typeof s.startMs === 'number' ? { startMs: s.startMs, activity: String(s.activity ?? '') } : null;
-        },
+        fromRow: (row) => parseActivityTimer(row.state),
         pushUntracked: true,
       })
     );

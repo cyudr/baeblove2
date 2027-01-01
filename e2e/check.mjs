@@ -63,6 +63,21 @@ const feedForm = async (page) => {
   await quick(page, 'Feed');
   await page.getByRole('button', { name: /^Finish the feed/ }).click();
 };
+const until = async (done) => {
+  for (let i = 0; i < 50 && !done(); i += 1) await new Promise((r) => setTimeout(r, 100));
+};
+/** A finished nap from 10:45 to 11:05 today; returns how to look it up. */
+const addNap = (db) => {
+  db.sleep.push({ ...db.sleep[0], id: 700001, date: '2026-03-01', time: '10:45:00', end_date: '2026-03-01', end_time: '11:05:00', duration_min: 20, sleep_type: 'nap', remark: 'Invented nap' });
+  return () => db.sleep.find((r) => r.id === 700001);
+};
+/** Deletes the first record with this button, and waits out its Undo. */
+const deleteRow = async (page, name) => {
+  await page.getByRole('button', { name }).first().click();
+  await page.getByText('I confirm I want to delete this record.').click();
+  await page.getByRole('button', { name: 'Confirm & Delete' }).click();
+  await page.clock.fastForward('00:10');
+};
 const save = (page) => page.getByRole('button', { name: 'Save', exact: true }).last().click();
 const quick = (page, name) => page.locator('#bae-scroll').getByRole('button', { name, exact: true }).first().click();
 
@@ -247,6 +262,90 @@ await Promise.all([
     await page.getByLabel('Raw weight', { exact: true }).fill('5.5');
     await save(page);
     await saved('growth', before, (r) => r.raw_weight === 5.5 && r.daily_weight === 5.5 - (r.clothes_weight ?? 0));
+  }),
+  check('delete a feed and restore it', async ({ page, db, tab, looksRight }) => {
+    await tab('Routine');
+    const feed = structuredClone(db.routine.find((r) => r.date === '2026-03-01' && r.time.startsWith('10:30')));
+    const there = () => db.routine.find((r) => r.id === feed.id);
+    await deleteRow(page, /^Delete .* 10:30$/);
+    await until(() => !there());
+    await page.getByRole('button', { name: /^Recently deleted/ }).click();
+    await page.getByText('Deleted, 3 days left').waitFor();
+    await looksRight('Recently deleted');
+    if (process.env.SHOT_DELETED) { await page.getByRole('button', { name: /^Recently deleted/ }).scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.SHOT_DELETED }); }
+    await page.getByRole('button', { name: /^Restore Bottle|^Restore Feed/ }).click();
+    await until(there);
+    const { created_at: _a, ...back } = there() ?? {};
+    const { created_at: _b, ...was } = feed;
+    if (Object.keys(was).some((k) => back[k] !== was[k])) problems.push(`restore a feed: came back as ${JSON.stringify(back)}`);
+    await page.getByRole('button', { name: /^Edit .* 10:30$/ }).first().waitFor();
+    await until(() => !db.entries.some((r) => r.payload?.__entry_type === 'deleted_record'));
+    if (db.entries.some((r) => r.payload?.__entry_type === 'deleted_record')) problems.push('restore a feed: its copy is still kept');
+  }),
+  check('resume a saved nap', async ({ page, db, tab }) => {
+    const nap = addNap(db);
+    await page.reload();
+    await tab('Routine');
+    const before = db.sleep.length;
+    await page.getByRole('button', { name: 'Resume the timer of nap 10:45' }).click();
+    await page.getByText('Sleep timer running again, from 10:45.').waitFor();
+    if (await page.getByRole('button', { name: /^Delete sleep entry .* 10:45$/ }).count()) problems.push('resume a saved nap: it is still listed as finished');
+    if (process.env.SHOT_RESUMED) await page.screenshot({ path: process.env.SHOT_RESUMED });
+    await page.clock.fastForward('20:00');
+    await page.getByRole('button', { name: /^Asleep for/ }).click();
+    await save(page);
+    await until(() => nap().duration_min === 60);
+    if (db.sleep.length !== before || nap().duration_min !== 60 || nap().remark !== 'Invented nap') problems.push(`resume a saved nap: ${db.sleep.length - before} added, saved ${JSON.stringify(nap())}`);
+  }),
+  check('resume a deleted nap, cancel it and resume again', async ({ page, db, tab }) => {
+    const nap = addNap(db);
+    await page.reload();
+    await tab('Routine');
+    await deleteRow(page, /^Delete sleep entry .* 10:45$/);
+    await until(() => !nap());
+    await page.getByRole('button', { name: /^Recently deleted/ }).click();
+    await page.getByRole('button', { name: /^Resume Nap/ }).click();
+    await page.getByText('Sleep timer running again, from 10:45.').waitFor();
+    if (!nap()) problems.push('resume a deleted nap: the record did not come back');
+    await page.locator('[aria-controls="routine-activity-body"]').first().click();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).first().click();
+    await page.getByText('Cancelled timer, 3 days left').waitFor();
+    if (nap()?.duration_min !== 20) problems.push('cancel a resumed nap: the saved nap changed');
+    await page.getByRole('button', { name: /^Resume Nap/ }).click();
+    await page.getByRole('button', { name: /^Asleep for/ }).waitFor();
+  }),
+  check('resume a saved feed', async ({ page, db, tab }) => {
+    const row = { ...db.routine.find((r) => r.date === '2026-03-01' && r.time.startsWith('10:30')) };
+    Object.assign(db.routine.find((r) => r.id === row.id), { feed_duration_min: 10 });
+    await page.reload();
+    await tab('Routine');
+    const before = db.routine.length;
+    await page.getByRole('button', { name: /^Resume the timer of .* 10:30$/ }).click();
+    await page.getByText('Feed timer running again at 10 min.').waitFor();
+    await page.clock.fastForward('05:00');
+    await page.getByRole('button', { name: /^Finish the feed/ }).click();
+    await page.getByRole('button', { name: 'Update entry' }).click();
+    const now = () => db.routine.find((r) => r.id === row.id);
+    await until(() => now().feed_duration_min === 15);
+    if (db.routine.length !== before || now().feed_duration_min !== 15 || now().formula_mL !== 120 || !now().time.startsWith('10:30')) {
+      problems.push(`resume a saved feed: ${db.routine.length - before} added, saved ${JSON.stringify(now())}`);
+    }
+    await page.getByRole('button', { name: /^Feed in progress/ }).waitFor({ state: 'detached' });
+  }),
+  check('resume a saved latch', async ({ page, db, tab }) => {
+    const latch = { ...db.nursing[0], id: 700002, date: '2026-03-01', time: '10:40:00', sessionType: 'latch', method: null, side: 'left', durationMin: 10, leftDurationMin: 10, volumeMl: null, storageLocation: null, stashItemId: null, remark: null };
+    db.nursing.push(latch);
+    await page.reload();
+    await tab('Nursing');
+    const before = db.nursing.length;
+    await page.getByRole('button', { name: 'Resume the timer of latch 10:40' }).click();
+    await page.getByText('Latch timer running again at 10 min.').waitFor();
+    await page.clock.fastForward('05:00');
+    await page.getByRole('button', { name: /^Finish/ }).first().click();
+    await page.locator('form button[type=submit]').last().click();
+    const now = () => db.nursing.find((r) => r.id === latch.id);
+    await until(() => now().durationMin === 15);
+    if (db.nursing.length !== before || now().durationMin !== 15 || now().side !== 'left') problems.push(`resume a saved latch: ${db.nursing.length - before} added, saved ${JSON.stringify(now())}`);
   }),
   check('log a pump', async ({ page, db, tab, saved }) => {
     const before = db.nursing.length;

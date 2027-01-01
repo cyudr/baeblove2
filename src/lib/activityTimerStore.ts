@@ -14,6 +14,8 @@ export interface RunningActivity {
   startMs: number;
   /** What it is, for example "Tummy time" (empty until picked). */
   activity: string;
+  /** The saved record this timer carries on with (timerResume.ts): saving changes that record. */
+  resumeOf?: number;
 }
 
 type Stored = Record<string, Partial<Record<TimedActivityKind, RunningActivity>>>;
@@ -31,7 +33,17 @@ function readAll(): Stored {
 export function readActivityTimer(profileId: string | undefined, kind: TimedActivityKind): RunningActivity | null {
   if (!profileId) return null;
   const value = readAll()[profileId]?.[kind];
-  return value && typeof value.startMs === 'number' ? { startMs: value.startMs, activity: String(value.activity ?? '') } : null;
+  return parseActivityTimer(value);
+}
+
+export function parseActivityTimer(raw: unknown): RunningActivity | null {
+  const v = raw as Partial<RunningActivity> | null | undefined;
+  if (!v || typeof v.startMs !== 'number') return null;
+  return {
+    startMs: v.startMs,
+    activity: String(v.activity ?? ''),
+    ...(typeof v.resumeOf === 'number' ? { resumeOf: v.resumeOf } : {}),
+  };
 }
 
 export const activitySlotId = (profileId: string, kind: TimedActivityKind) => `${kind}:${profileId}`;
@@ -60,6 +72,8 @@ export function writeActivityTimer(
   const before = readActivityTimer(profileId, kind);
   store(profileId, kind, value);
   sharedSlotChanged(activitySlotId(profileId, kind));
+  // Same-page listeners (the floating pill, the resumed record in the lists) update at once.
+  announceStorageChange(APP_CONFIG.activities.timerStorageKey);
   if (value) {
     if (!before || before.startMs !== value.startMs || before.activity !== value.activity) {
       timerDraftProgress(kind, profileId, { startedAtMs: value.startMs, state: value, fields: { activity: value.activity } });

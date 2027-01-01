@@ -172,7 +172,7 @@ shows "Family database sign-in" and "Database sign-in on this device". To reopen
 public key in an emergency, run `close-database-undo.sql` (kept with the owner's December 2026
 audit files, not in this repository) in the SQL Editor.
 
-**Recycle bin.** Part 4 of `schema.sql` copies every row to the private table
+**Recycle bin.** The app's own **Recently deleted** (section 8) covers the last three days. For anything older, part 4 of `schema.sql` copies every row to the private table
 `backup.row_history` before it is edited or deleted (all public tables except
 `push_subscriptions` and `active_timers`). Only the SQL Editor can read it. Example:
 
@@ -407,6 +407,16 @@ their accounts as in 2.4). Each phone then sees the same records, running timers
 ## 8. The tabs
 
 The round **+** button at the bottom right logs anything from any tab.
+
+**Recently deleted.** A deleted record and a cancelled timer are kept for three days, under **Recently
+deleted** at the bottom of the list they came from (Routine, Growth and Nursing Records, the Journal, Milestones,
+Lullabies, Reminders; Data and History has every deleted record). It shows only when there is something to
+put back. **Restore** brings a record back as it was, with what was deleted along with it.
+
+**Resume a timer.** The play button on a sleep, bath, activity, fussy spell, timed feed, latch or pump from the
+last 24 hours runs its timer again; deleted records and cancelled timers have **Resume** too. Sleep, bath,
+activity and fussy timers go on from their original start; feed, latch and pump timers go on from
+the minutes already counted. Finishing changes that same record. Cancelling leaves it as it was.
 
 ### Overview
 Today at a glance: the next feed (amount and time), milk so far against the daily target and

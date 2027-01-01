@@ -32,7 +32,7 @@ export const WakePrompt: React.FC<{
   const endSleep = async () => {
     setSaving(true);
     setError(null);
-    const res = await sleep.add({
+    const ended = {
       date: dateOf(running.startMs),
       time: timeOf(running.startMs),
       end_date: dateOf(event.atMs),
@@ -40,9 +40,12 @@ export const WakePrompt: React.FC<{
       duration_min: Math.max(1, Math.floor(event.atMs / 60_000) - Math.floor(running.startMs / 60_000)),
       sleep_type: running.type,
       place: running.place?.trim() || null,
-      name: event.caregiver || null,
-      remark: null,
-    });
+    };
+    // A sleep whose timer was resumed is changed, not added again.
+    const was = sleep.resumed.find((r) => r.id === running.resumeOf);
+    const res = was
+      ? await sleep.edit(was.id, ended)
+      : await sleep.add({ ...ended, name: event.caregiver || null, remark: null });
     setSaving(false);
     if (!res.record) {
       setError(res.error ?? 'Could not save this sleep.');

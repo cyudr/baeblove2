@@ -717,6 +717,8 @@ export const BreastfeedingView: React.FC = () => {
     setTimerNotice,
     timerLatchAlsoLogRoutine,
     updateBreastfeedingSession,
+    loadSessionIntoForm,
+    activeBreastfeedingSessions,
   });
 
   const {

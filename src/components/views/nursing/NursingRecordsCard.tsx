@@ -19,6 +19,10 @@ import {
 import { deleteWithUndo } from '../../../lib/undoStore';
 import { DraftRecords, NURSING_DRAFT_FORMS } from '../routine/DraftRecords';
 import { DayFoldHeading, TodayShowAllButton, UnfoldAllButton, countDays, limitToDays } from '../../common/RecordDayFold';
+import { RecentlyDeleted } from '../../common/RecentlyDeleted';
+import { ResumeButton, useResumeNotice } from '../../common/ResumeRecord';
+import { canResumeFrom, recordStartMs, resumeNursing } from '../../../lib/timerResume';
+import { resumedNursingSession } from '../../../lib/nursingTimerStore';
 import { roundMl } from '../../../utils/mlAmount';
 import {
   formatSessionDuration,
@@ -31,6 +35,8 @@ import {
   type StashEvent,
   type NursingRecord,
 } from './nursingHelpers';
+
+const DELETED_SOURCES = ['nursing', 'entries:breastfeeding_session', 'entries:milk_stash_item'];
 
 export interface NursingRecordsCardProps {
   activeProfile: import("../../../types").ChildProfile | undefined;
@@ -83,6 +89,7 @@ export const NursingRecordsCard: React.FC<NursingRecordsCardProps> = ({
   setSessionFilter,
   stashEvents,
 }) => {
+  const { notice, tell } = useResumeNotice();
   return (
     <>
       {(() => {
@@ -137,6 +144,7 @@ export const NursingRecordsCard: React.FC<NursingRecordsCardProps> = ({
             </div>
 
             <DraftRecords profileId={activeProfile?.id} forms={NURSING_DRAFT_FORMS} family />
+            {notice}
 
             {total === 0 ? (
               <div className="px-6 pb-8 pt-4 text-center text-xs text-stone-500 dark:text-stone-400">
@@ -314,10 +322,13 @@ export const NursingRecordsCard: React.FC<NursingRecordsCardProps> = ({
                         {split && <span className="font-mono text-[0.6875rem] text-stone-500 dark:text-stone-400">{split}</span>}
                       </div>
                       <div className="flex items-center shrink-0 -mr-1.5">
+                        {canResumeFrom(recordStartMs(s)) && s.durationMin > 0 && !resumedNursingSession(s.id) && (
+                          <ResumeButton what={`${typeLabel.toLowerCase()} ${s.time ? s.time.slice(0, 5) : ''}`} onClick={() => tell(resumeNursing(s))} />
+                        )}
                         <button
                           type="button"
                           onClick={() => runWithEditAuth(() => loadSessionIntoForm(s))}
-                          className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                          className="p-2 min-w-9 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-stone-800 dark:hover:text-white rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                           title="Edit session"
                           aria-label={`Edit ${typeLabel.toLowerCase()} session ${s.date} ${s.time || ''}`}
                         >
@@ -333,7 +344,7 @@ export const NursingRecordsCard: React.FC<NursingRecordsCardProps> = ({
                                 deleteSessionDetail(s)
                               )
                             }
-                            className="p-2 min-w-11 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                            className="p-2 min-w-9 min-h-11 inline-flex items-center justify-center text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                             title="Delete session"
                             aria-label={`Delete ${typeLabel.toLowerCase()} session ${s.date} ${s.time || ''}`}
                           >
@@ -363,6 +374,7 @@ export const NursingRecordsCard: React.FC<NursingRecordsCardProps> = ({
               </button>
             )}
             <OlderHistoryNote className="m-3" />
+            <RecentlyDeleted sources={DELETED_SOURCES} forms={NURSING_DRAFT_FORMS} />
           </div>
         );
       })()}

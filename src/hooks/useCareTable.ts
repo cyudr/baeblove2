@@ -12,6 +12,8 @@ export interface CareTableState<T extends CareTableRowBase> {
   records: T[];
   /** Rows of the active profile, newest first. */
   activeRecords: T[];
+  /** Records whose timer runs again, left out of the two lists above (useResumedRecord.ts). */
+  resumed: T[];
   /** True until the owner runs the SQL that creates the table. */
   isMissing: boolean;
   /**
@@ -25,6 +27,8 @@ export interface CareTableState<T extends CareTableRowBase> {
   edit: (id: number, updates: Partial<T>) => Promise<{ record: T | null; error?: string }>;
   remove: (id: number) => Promise<{ error?: string }>;
 }
+
+const NONE: never[] = [];
 
 /** Loads one of the newer care tables, keeps it live with Realtime, and scopes it to the profile. */
 export function useCareTable<T extends CareTableRowBase>(
@@ -114,5 +118,5 @@ export function useCareTable<T extends CareTableRowBase>(
     [api]
   );
 
-  return { records, activeRecords, isMissing, loadedFrom, failedFrom, add, edit, remove };
+  return { records, activeRecords, resumed: NONE, isMissing, loadedFrom, failedFrom, add, edit, remove };
 }

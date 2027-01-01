@@ -3,6 +3,7 @@ import {
   supabase,
   GROWTH_TABLE,
 } from '../supabase';
+import { deleteKeepingCopy } from '../recentlyDeleted';
 import type {
   GrowthRecord,
   NewGrowthRecordInput,
@@ -291,7 +292,7 @@ export async function deleteGrowthRecord(id: number): Promise<{ error?: string }
     return { error: MISSING_SUPABASE_ERROR };
   }
 
-  const { error } = await supabase.from(GROWTH_TABLE).delete().eq('id', id);
+  const { error } = await deleteKeepingCopy(GROWTH_TABLE, id);
   if (error) {
     const msg = formatSupabaseError(error, GROWTH_TABLE);
     console.error(`Failed to delete "growth" record ${id}:`, msg);

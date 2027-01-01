@@ -194,7 +194,7 @@ export const ActivityCard: React.FC = () => {
         </div>
       )}
 
-      <UnfinishedDrafts drafts={unfinished} onFinish={finishDraft} />
+      <UnfinishedDrafts profileId={activeProfile?.id} drafts={unfinished} onFinish={finishDraft} />
 
       <div id="routine-activity-body" hidden={!expanded} className="space-y-3">
         <div hidden={tab !== 'sleep'}>

@@ -13,6 +13,8 @@ export interface RunningSleep {
   type: SleepType;
   /** Where baby is sleeping, picked on the Sleep sub tab while the timer runs (owner ask Dec 19 2026). */
   place?: string;
+  /** The saved sleep this timer carries on with (timerResume.ts): saving changes that record. */
+  resumeOf?: number;
 }
 
 export function readTimers(): Record<string, RunningSleep> {
