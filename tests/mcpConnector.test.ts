@@ -30,6 +30,7 @@ const TABLES: Record<string, unknown[]> = {
     { id: 2, profile_id: 7, remark: 'scoop_prep_row', waterMl: 60, scoops: 2, created_at: '2026-12-01T00:00:00Z' },
     { id: 3, profile_id: 99, remark: 'milk_formula_config', maxMlPerKg: 1 },
   ],
+  app_versions: [{ id: 1, version: '1.50.0', released_at: '2027-01-01T03:51:31+00:00', kind: 'feature', title: 'feat: x' }],
   timer_drafts: [
     { id: 5, profile_id: null, form: 'pump', status: 'completed', started_at: '2026-12-10T20:00:00+00:00', ended_at: '2026-12-10T20:15:00+00:00', state: { runs: 1 } },
   ],
@@ -188,6 +189,14 @@ describe('Claude connector data', () => {
     expect(await records('timer_history')).toMatchObject([{ date: '2026-12-11', time: '04:00', ended: '2026-12-11 04:15', status: 'completed' }]);
     expect(await records('timer_history', { all_fields: true })).toMatchObject([{ id: 5, state: { runs: 1 }, started_at: '2026-12-10T20:00:00+00:00' }]);
     expect(calls.every((c) => c.method === 'GET')).toBe(true);
+  });
+
+  it('reads the version history without asking for a child, which that table does not have', async () => {
+    const { access_token } = await signIn();
+    const out = await ask(access_token, 'baeblove_get_records', { kind: 'app_versions' });
+    expect(out.content[0].text).toContain('1.50.0');
+    const url = calls.map((c) => decodeURIComponent(c.url)).find((u) => u.includes('/app_versions?'));
+    expect(url).not.toContain('profile_id');
   });
 
   it('cannot reach other tables', async () => {

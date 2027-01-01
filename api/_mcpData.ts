@@ -258,6 +258,8 @@ interface KindSpec {
   entryType?: string;
   /** Rows without a child belong to the whole family. */
   shared?: boolean;
+  /** The table has no `profile_id`: its rows are about the app, not about a child. */
+  noChild?: boolean;
   /** Many rows a day: without a period, only the last week is read. */
   busy?: boolean;
   /** No clock columns: the day and time are the ones of this time stamp. */
@@ -300,7 +302,7 @@ export const RECORD_KINDS = {
   milk_prep_table: { table: 'appConfig', shared: true, stamp: 'created_at', only: isPrepRow, date: byDate, about: 'water, scoops and powder amounts for making formula' },
   lullabies: { table: 'songs', shared: true, stamp: 'created_at', date: byDate, about: 'songs with link, volume and labels' },
   ask_gemini_chats: { table: 'ai_messages', shared: true, stamp: 'created_at', date: byDate, about: 'messages of the Ask Gemini chats in the app' },
-  app_versions: { table: 'app_versions', shared: true, stamp: 'released_at', date: byDate, about: 'version history of the app itself: number, what changed and when' },
+  app_versions: { table: 'app_versions', shared: true, noChild: true, stamp: 'released_at', date: byDate, about: 'version history of the app itself: number, what changed and when' },
 } satisfies Record<string, KindSpec>;
 
 export type RecordKind = keyof typeof RECORD_KINDS;
@@ -354,7 +356,7 @@ async function readKind(family: Family, child: Child, spec: KindSpec, from?: str
       })
       .filter((d): d is Row => d !== null && (spec.shared === true || d.profileId === child.id));
   }
-  const filters = [childFilter(child)];
+  const filters = spec.noChild ? [] : [childFilter(child)];
   // One day wider on both sides: a row saved in another time zone can move to the next day.
   if (spec.busy && from) filters.push(['date', `gte.${addDays(from, -1)}`]);
   if (spec.busy && to) filters.push(['date', `lte.${addDays(to, 1)}`]);
