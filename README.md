@@ -425,7 +425,7 @@ The green card shows whether the baby is asleep or awake and for how long, with 
 feed (time and amount): tap either one to log it. While that card is on screen the floating Asleep button is hidden.
 Below it: milk so far against the daily target and
 against what is usual by this time of day (middle of the last 7 days), with **Feed times** to open the day's feeds on a line, the latest weight, a daily
-medicine until its dose is logged, the next medicine dose allowed, **Day at a glance** with feeds, diapers, sleep and medicine for each day (scroll sideways or use the arrows for earlier days, pinch to zoom, tap a mark for details, **All records** opens the Records card in Routine),
+medicine until its dose is logged, the next medicine dose allowed, **Day at a glance** with feeds, diapers, sleep and medicine for each day, the feeds still projected for today as dashed rings (scroll sideways or use the arrows for earlier days, pinch to zoom, tap a mark for details, **All records** opens the Records card in Routine),
 and small cards that open each tab, with **Measures due** when length or head size has waited about 4 weeks (longer after the first year). Tap the words under the day number (by default "3 months 26
 days of loving you") to write your own; `{age}` stands for the age. Each child keeps their own words.
 
@@ -488,7 +488,7 @@ Daily care.
   weeks with the quiet times between feeds and diapers; say Asleep, Awake or Do not know for each, and only what you save is added. The Sleep sub tab also shows the usual daytime awake
   time (the middle half of the last two weeks) and the longest stretch of each night; neither predicts the next nap. **Finish later** keeps an unfinished log to complete later.
 - **Meals** (from the milk-and-meals stage), **Medicine** (doses, when the next one is allowed,
-  courses, including only-when-needed courses with a most-doses-in-24-hours limit, and **Past courses** with the doses given in each), **Rhythms** (day timeline, where feeds counted as the same feed are one dot that lists each of them with its own edit and breastfeeds are violet, and daily, weekly, monthly charts, **Align** lines up the time of day of the rhythms you choose by date, day number or day of the week, with a shape and colour for each rhythm (key under the chart), the rhythm switched on last on top and diapers as all or stool only, pinch to zoom, Feed always shows milk as a moving 24-hour total, and Both adds solid food the same way (a feed's milk is spread over its duration) with stool as coloured vertical lines; tap a point and the
+  courses, including only-when-needed courses with a most-doses-in-24-hours limit, and **Past courses** with the doses given in each), **Rhythms** (day timeline, with today's projected feeds as dashed rings, where feeds counted as the same feed are one dot that lists each of them with its own edit and breastfeeds are violet, and daily, weekly, monthly charts, **Align** lines up the time of day of the rhythms you choose by date, day number or day of the week, with a shape and colour for each rhythm (key under the chart), the rhythm switched on last on top and diapers as all or stool only, pinch to zoom, Feed always shows milk as a moving 24-hour total, and Both adds solid food the same way (a feed's milk is spread over its duration) with stool as coloured vertical lines; tap a point and the
   pencil to edit that record) and **Records** (everything in one list, filtered by kind and
   caregiver).
 

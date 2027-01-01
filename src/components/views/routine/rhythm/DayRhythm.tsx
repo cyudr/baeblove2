@@ -11,6 +11,7 @@ import { feedMark, timelineDotScale } from '../../../../utils/timelineScale';
 import { useTouchInspect } from '../../../../hooks/useTouchInspect';
 import { useItemCache } from '../../../../hooks/useItemCache';
 import { usePinchZoom } from '../../../../hooks/useTrendStrip';
+import type { PlannedFeedSlot } from '../../../../utils/milkPlan';
 import { getRoutineCareDay } from '../../../../utils/careInterpreter';
 import { APP_CONFIG } from '../../../../appConfig';
 import { useApp } from '../../../../context/AppContext';
@@ -35,6 +36,8 @@ import {
   type DayItem,
   buildDayData,
   buildDayItems,
+  plannedFeedItems,
+  plannedFeedMarks,
   dayTotals,
   diaperFill,
   diaperShare,
@@ -66,6 +69,8 @@ interface DayRhythmProps {
   activities?: ActivityRecord[];
   runningActivities?: Partial<Record<TimedActivityKind, RunningActivity | null>>;
   showMeals: boolean;
+  /** Feeds still ahead, from the same planner as the Milk intake bar: dashed rings on the Milk line (owner, Jan 1 2027). */
+  plannedFeeds?: PlannedFeedSlot[];
   /** Always show the medicine lane (Routine). Otherwise it appears once a dose has been logged. */
   alwaysShowMedicine?: boolean;
   /**
@@ -105,6 +110,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   activities = [],
   runningActivities = {},
   showMeals,
+  plannedFeeds,
   alwaysShowMedicine = false,
   glance,
 }) => {
@@ -208,6 +214,10 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     return toSleepSpanRows(sleep, runningSleep);
   }, [sleep, runningSleep]);
 
+  // The planner returns a new list each time: keep the old one while nothing in it changed.
+  const plannedKey = JSON.stringify(plannedFeeds ?? []);
+  const planned = useMemo(() => JSON.parse(plannedKey) as PlannedFeedSlot[], [plannedKey]);
+
   // Only the days near the one in view are drawn; the rest are empty spaces of the same width.
   const models = useMemo(() => {
     const inp: DayInputs = { routine, meals, medicine, sleepSpans, activities, runningBath, runningActivity, runningFussy };
@@ -217,10 +227,13 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     for (let i = from; i <= to; i += 1) {
       const d = dates[i];
       const data = buildDayData(d, inp);
-      out.set(d, { data, items: buildDayItems(d, data, (min) => (min / DAY_MIN) * panelW), totals: dayTotals(data) });
+      const xAt = (min: number) => (min / DAY_MIN) * panelW;
+      const items = buildDayItems(d, data, xAt);
+      if (d === today) items.push(...plannedFeedItems(d, planned, xAt));
+      out.set(d, { data, items, totals: dayTotals(data) });
     }
     return out;
-  }, [routine, meals, medicine, sleepSpans, activities, runningBath, runningActivity, runningFussy, dates, visibleIdx, panelW, nearby, dayTimes.dayBreak]);
+  }, [routine, meals, medicine, sleepSpans, activities, runningBath, runningActivity, runningFussy, planned, today, dates, visibleIdx, panelW, nearby, dayTimes.dayBreak]);
 
   const shown = models.get(visible) ?? models.get(dates[dates.length - 1]);
   const shownData = shown?.data;
@@ -412,8 +425,9 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     if (!model) return <div key={d} className="shrink-0" style={{ width: panelW, height: H }} aria-hidden="true" />;
     const { data } = model;
     const nowMin = d === today ? toDayMinute(new Date().getHours() * 60 + new Date().getMinutes()) : null;
-    const maxMl = Math.max(1, ...data.feeds.map((f) => f.ml));
-    const feedDots = timelineDotScale(panelW, TRACK_H, data.feeds.map((f) => x(f.min)));
+    const ahead = d === today ? plannedFeedMarks(d, planned) : [];
+    const maxMl = Math.max(1, ...data.feeds.map((f) => f.ml), ...ahead.map((f) => f.volumeMl));
+    const feedDots = timelineDotScale(panelW, TRACK_H, [...data.feeds, ...ahead].map((f) => x(f.min)));
     const mealDots = timelineDotScale(panelW, TRACK_H, data.dayMeals.map((m) => x(m.min)));
     // Diaper dots get the full size range (up to 1.5 times the bar) so the load is easy to read.
     const diaperDots = timelineDotScale(panelW, TRACK_H, data.diapers.map((m) => x(m.min)), { maxR: TRACK_H * 1.5 });
@@ -531,6 +545,24 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
                     mark.kind === 'pill' ? { kind: 'bar', x: mark.x, w: mark.width, h: mark.height, rx: mark.height / 2 } : { kind: 'dot', cx: mark.cx, r: fr }
                   );
                   return <DayFeedMark key={f.id} feed={f} mark={mark} r={fr} cy={laneY(li)} x={x} tipKey={`${d}|milk:${f.id}`} milkFill={glance ? glanceMilk(f) : undefined} />;
+              })}
+            {k === 'milk' &&
+              ahead.map((f, n) => {
+                const r = feedDots.radius(f.volumeMl / maxMl, data.feeds.length + n);
+                shapes.set(`${d}|planned:${f.id}`, { kind: 'dot', cx: x(f.min), r });
+                return (
+                  <circle
+                    key={`planned-${f.id}`}
+                    data-tip-key={`${d}|planned:${f.id}`}
+                    cx={x(f.min)}
+                    cy={laneY(li)}
+                    r={Math.max(2, r - 0.75)}
+                    stroke={DATA_KINDS.milk.chart}
+                    strokeWidth="1.5"
+                    strokeDasharray="2.5 2"
+                    className="fill-white dark:fill-stone-900"
+                  />
+                );
               })}
             {k === 'meal' &&
               data.dayMeals.map((m, n) => (
@@ -782,6 +814,12 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
           <span className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full border" style={{ background: APP_CONFIG.diaper.stoolUnknownChartColour, borderColor: WET }} />
             Stool, colour not logged
+          </span>
+        )}
+        {visible === today && planned.length > 0 && (
+          <span className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full border border-dashed" style={{ borderColor: DATA_KINDS.milk.chart }} />
+            Projected feed
           </span>
         )}
         {visible === today && <span>Red line = now</span>}

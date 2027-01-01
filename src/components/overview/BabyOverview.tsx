@@ -1,5 +1,6 @@
 import { WorthCheckingCard } from './WorthCheckingCard';
 import React, { useState } from 'react';
+import type { PlannedFeedSlot } from '../../utils/milkPlan';
 import { careDayOf, clockHourMarks, toDayMinute } from '../../lib/dayTimes';
 import { ChevronDown, History, Plus } from 'lucide-react';
 import { UnitConverter } from '../../data/growthStandards';
@@ -35,7 +36,9 @@ const MINUTES_PER_DAY = 1440;
 const SPARKLINE_DAYS = 14;
 const MS_PER_DAY = 86_400_000;
 
-export interface BabyOverviewProps {
+interface BabyOverviewProps {
+  /** Feeds still ahead today, for the Milk line of Day at a glance. */
+  plannedFeeds?: PlannedFeedSlot[];
   name: string;
   ageLabel: string;
   ageDays: number | null;
@@ -531,7 +534,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
       {/* QUICK LOG: the same forms as the + button */}
       <QuickLogRow kinds={['feed', 'diaper', 'sleep', 'latch']} onNavigate={p.onNavigateTab} />
       {/* The day's timeline, right after the log buttons (owner, Jan 1 2027) */}
-      <OverviewToday onNavigateTab={p.onNavigateTab} />
+      <OverviewToday onNavigateTab={p.onNavigateTab} plannedFeeds={p.plannedFeeds} />
       <WorthCheckingCard ageDays={p.ageDays} />
       {/* Coming up: next dose allowed (round 3 review, P6). Next vaccines stays on the Growth tab only (owner, Dec 18 2026). */}
       <GrowthNowStrip kinds={['medicine']} onNavigate={p.onNavigateTab} />

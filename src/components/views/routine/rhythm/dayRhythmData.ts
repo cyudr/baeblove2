@@ -1,6 +1,7 @@
 import { stoolWords } from '../../../../utils/stoolTexture';
 import type React from 'react';
-import { careDayStartMs, toDayMinute } from '../../../../lib/dayTimes';
+import { careDayOf, careDayStartMs, toDayMinute } from '../../../../lib/dayTimes';
+import type { PlannedFeedSlot } from '../../../../utils/milkPlan';
 import type { ActivityRecord, HealthRecord, MealRecord, RoutineRecord, SleepRecord } from '../../../../types';
 import { TIMED_ACTIVITY_KINDS, type RunningActivity, type TimedActivityKind } from '../../../../lib/activityTimerStore';
 import type { RunningSleep } from '../../../../lib/sleepTimerStore';
@@ -184,6 +185,32 @@ export function dayTotals(data: DayData): Record<LaneKind, string> {
 }
 
 /** Tooltip items of one day; keys start with the day so a sleep over the daily breakpoint stays apart. */
+/** The day's projected feeds (the planner's slots, as on the Milk intake bar), in minutes after the daily breakpoint. */
+export function plannedFeedMarks(date: string, slots: PlannedFeedSlot[]) {
+  const dayStart = careDayStartMs(date);
+  return slots
+    .filter((s) => careDayOf(s.atMs) === date)
+    .map((s) => {
+      const at = new Date(s.atMs);
+      return { ...s, id: String(s.atMs), min: (s.atMs - dayStart) / 60_000, time: `${pad(at.getHours())}:${pad(at.getMinutes())}` };
+    });
+}
+
+/** Tips for the projected feeds. They are not records, so there is nothing to edit. */
+export function plannedFeedItems(date: string, slots: PlannedFeedSlot[], x: (min: number) => number): DayItem[] {
+  return plannedFeedMarks(date, slots).map((s) => ({
+    key: `${date}|planned:${s.id}`,
+    lane: 'milk',
+    x1: x(s.min),
+    x2: x(s.min),
+    title: `${s.time} · Projected feed`,
+    rows: [
+      { label: 'Amount', value: `${formatMl(s.volumeMl)} mL`, colour: DATA_KINDS.milk.chart },
+      ...(s.edited ? [{ label: 'Set by hand' }] : []),
+    ],
+  }));
+}
+
 export function buildDayItems(date: string, data: DayData, x: (min: number) => number): DayItem[] {
   const clockAt = (ms: number) => {
     const d = new Date(ms);

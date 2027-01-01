@@ -1196,6 +1196,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                 fussy: readActivityTimer(activeProfile?.id, 'fussy'),
               }}
               showMeals={feeding.mealCards}
+              plannedFeeds={nextFeedPlan?.slots}
               alwaysShowMedicine
             />
           ) : undefined
