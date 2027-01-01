@@ -426,7 +426,7 @@ feed (time and amount): tap either one to log it. While that card is on screen t
 Below it: milk so far against the daily target and
 against what is usual by this time of day (middle of the last 7 days), as a ring that fills towards the target (the small line on it is the usual amount), the latest weight, a daily
 medicine until its dose is logged, the next medicine dose allowed, **Day at a glance** with feeds, diapers, sleep and medicine for each day, the time of each feed and today's projected feeds as dashed rings (scroll sideways or use the arrows for earlier days, **Today** comes back, pinch to zoom, tap a mark for details, **Rhythms** opens the Rhythms card in Routine),
-and small cards that open each tab, with **Measures due** when length or head size has waited about 4 weeks (longer after the first year). Tap the words under the day number (by default "3 months 26
+and small cards that open each tab, two by two, each with a small drawing of its own records (a drop for each diaper, today's sleep on a 24-hour dial, the last 7 days of nursing and meals, a ruler, the skills seen so far, the reminder's clock or calendar day), with **Measures due** when length or head size has waited about 4 weeks (longer after the first year). Tap the words under the day number (by default "3 months 26
 days of loving you") to write your own; `{age}` stands for the age. Each child keeps their own words.
 
 **Reports** at the bottom (also in Settings, Reports & backup) opens the **daily** and the **weekly**
