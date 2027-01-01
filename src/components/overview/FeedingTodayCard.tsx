@@ -1,37 +1,37 @@
 import React from 'react';
 import { Target } from 'lucide-react';
 import { DATA_KINDS } from '../../lib/dataKinds';
+import { milkRingArcs } from '../../lib/milkRingArcs';
 import type { DailyRoutineBucket } from '../../utils/careInterpreter';
 import { formatMl } from '../../utils/mlAmount';
 
 /**
  * Overview "Feeding today" (owner, Jan 1 2027): a ring that fills towards the day's milk target with the key
- * facts in words beside it, and nothing else. Each feed and its time is on Day at a glance's Milk line.
+ * facts in words beside it, and nothing else. Breaks in the ring mark each feed that has an amount. Each feed and its time is on Day at a glance's Milk line.
  */
 const EBM = '#10b981';
 const FORMULA = '#f59e0b';
 const LATCH = DATA_KINDS.latch.chart;
 
-const MilkRing: React.FC<{ ebmMl: number; formulaMl: number; totalMl: number; targetMl: number | null; usualMl: number | null }> = ({
-  ebmMl,
-  formulaMl,
+const MilkRing: React.FC<{ feeds: DailyRoutineBucket['feedEntries']; totalMl: number; targetMl: number | null; usualMl: number | null }> = ({
+  feeds,
   totalMl,
   targetMl,
   usualMl,
 }) => {
   const R = 42;
   const C = 2 * Math.PI * R;
-  // Past the target the ring is full, still split between breast milk and formula.
+  // Past the target the ring is full, still split into its feeds.
   const whole = Math.max(1, targetMl ?? 0, totalMl);
-  const ebm = (ebmMl / whole) * C;
-  const formula = (formulaMl / whole) * C;
+  const arcs = milkRingArcs(feeds, whole, C, 2.5);
   const usualAngle = targetMl && usualMl && usualMl < whole ? (usualMl / whole) * 360 : null;
   return (
     <div className="relative w-28 h-28 shrink-0">
       <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90" aria-hidden="true">
         <circle cx="50" cy="50" r={R} fill="none" strokeWidth="10" className="stroke-stone-100 dark:stroke-stone-800" />
-        {formula > 0 && <circle cx="50" cy="50" r={R} fill="none" strokeWidth="10" stroke={FORMULA} strokeDasharray={`${formula} ${C}`} strokeDashoffset={-ebm} />}
-        {ebm > 0 && <circle cx="50" cy="50" r={R} fill="none" strokeWidth="10" stroke={EBM} strokeDasharray={`${ebm} ${C}`} />}
+        {arcs.map((a) => (
+          <circle key={`${a.kind}-${a.start}`} cx="50" cy="50" r={R} fill="none" strokeWidth="10" stroke={a.kind === 'ebm' ? EBM : FORMULA} strokeDasharray={`${a.length} ${C}`} strokeDashoffset={-a.start} />
+        ))}
         {usualAngle !== null && (
           <line x1={50 + R - 7} y1="50" x2={50 + R + 7} y2="50" strokeWidth="2" strokeLinecap="round" transform={`rotate(${usualAngle} 50 50)`} className="stroke-stone-900 dark:stroke-white" />
         )}
@@ -86,7 +86,7 @@ export const FeedingTodayCard: React.FC<{
         aria-label="Milk intake details"
         className="text-left cursor-pointer rounded-2xl -m-1 p-1 hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors flex items-center gap-4"
       >
-        <MilkRing ebmMl={bucket.ebmMl} formulaMl={bucket.formulaMl} totalMl={bucket.totalMl} targetMl={p.targetMl} usualMl={p.usualMl} />
+        <MilkRing feeds={bucket.feedEntries} totalMl={bucket.totalMl} targetMl={p.targetMl} usualMl={p.usualMl} />
         <span className="min-w-0 flex-1 flex flex-col gap-2 text-xs text-stone-600 dark:text-stone-300">
           <span className="flex gap-2">
             <Target className="w-4 h-4 shrink-0 text-stone-400 dark:text-stone-500" aria-hidden="true" />
