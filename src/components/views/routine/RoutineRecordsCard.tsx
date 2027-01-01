@@ -560,7 +560,7 @@ export const RoutineRecordsCard: React.FC<RoutineRecordsCardProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
+    <div id="routine-records" className="scroll-mt-3 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
       <div className="px-4 pt-4 pb-3 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Records</h3>

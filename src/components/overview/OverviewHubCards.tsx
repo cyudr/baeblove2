@@ -85,8 +85,14 @@ export const OverviewHubCards: React.FC<OverviewHubCardsProps> = ({ bucket, isTo
   const { activeProfile, sleep, meals, activeCompletedMilestones, activeBreastfeedingSessions, activeMilkStashItems, milkFreshnessConfig, activeAlarms, activeBabyMeasurements, growthRecords } = useApp();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(id);
+    const tick = () => setNow(Date.now());
+    const id = window.setInterval(tick, 30_000);
+    // A sleep timer that starts, stops or arrives from another phone shows at once.
+    window.addEventListener('storage', tick);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('storage', tick);
+    };
   }, []);
 
   // Sleep

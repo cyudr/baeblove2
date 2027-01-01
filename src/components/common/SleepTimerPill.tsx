@@ -8,6 +8,7 @@ import { formatSleepMinutes } from '../../utils/sleepSummary';
 import { startQuickLog } from './QuickLogButton';
 import { isInsideSleep, useBabyUp } from '../../lib/wakePrompt';
 import { WakePrompt } from './WakePrompt';
+import { useOnScreen } from '../../hooks/useOnScreen';
 
 /**
  * "Asleep" pill on every tab, Routine included, while a sleep timer runs, like the nursing timer
@@ -21,6 +22,8 @@ export const SleepTimerPill: React.FC<{ onNavigate: (tab: string) => void }> = (
   const nursingShown =
     isClockRunning(nursing.latchLeft) || isClockRunning(nursing.latchRight) || isClockRunning(nursing.exprTotal) || nursing.power !== null;
   const up = useBabyUp();
+  // The green Overview card shows the same sleep with its own Woke up button.
+  const sleepShownOnPage = useOnScreen('[data-sleep-state]');
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -78,6 +81,7 @@ export const SleepTimerPill: React.FC<{ onNavigate: (tab: string) => void }> = (
   if (up && up.profileId === activeProfile?.id && isInsideSleep(up, running, Date.now())) {
     return <WakePrompt event={up} running={running} positionClass={positionClass} onNavigate={onNavigate} />;
   }
+  if (sleepShownOnPage) return null;
 
   return (
     <button

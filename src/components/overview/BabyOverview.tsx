@@ -16,6 +16,8 @@ import { OverviewToday } from './OverviewToday';
 import { ReportsCard } from '../reports/ReportsCard';
 import { OverviewCaptionModal } from './OverviewCaptionModal';
 import { OneRowName } from './OneRowName';
+import { HeroDayLine } from './HeroDayLine';
+import { HeroSleepState } from './HeroSleepState';
 import { formatOverviewCaption } from '../../lib/overviewCaption';
 import { feedMark, timelineDotScale } from '../../utils/timelineScale';
 import { useElementWidth } from '../../hooks/useElementWidth';
@@ -468,6 +470,11 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           </div>
         </div>
 
+        {/* The day on one line, then asleep or awake, then the next feed (owner, Jan 1 2027). */}
+        <HeroDayLine nextFeedMs={p.nextFeed && !nextFeedStale ? p.nextFeed.recommendedTimestampMs : null} />
+        <div className="space-y-2">
+        <HeroSleepState onNavigateTab={p.onNavigateTab} />
+
         {/* One tap logs the feed (round 3 review, U6); the Feed tile below does the same. */}
         <button
           type="button"
@@ -484,8 +491,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           <Timer className="w-5 h-5 text-emerald-300 shrink-0" aria-hidden="true" />
           {p.nextFeed && nextFeedStatus ? (
             <div className="min-w-0">
-              <div className="text-xs text-emerald-200">Next feed · tap to log it</div>
-              <div className="text-base font-bold">{nextFeedStatus.charAt(0).toUpperCase() + nextFeedStatus.slice(1)}</div>
+              <div className="text-base font-bold">Feed {nextFeedStatus}</div>
               <div className="text-xs font-medium font-mono tabular-nums text-emerald-200">
                 {p.nextFeed.nightRange ? '' : 'around '}{nextFeedTimeText(p.nextFeed)}
                 {p.nextFeed.recommendedMl ? ` · ${p.nextFeed.recommendedMl} mL` : ''}
@@ -503,6 +509,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           )}
           <Plus className="w-5 h-5 ml-auto text-emerald-300 shrink-0" aria-hidden="true" />
         </button>
+        </div>
 
         {p.onOpenHistory && (
           <button
