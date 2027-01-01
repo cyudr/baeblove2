@@ -38,6 +38,8 @@ import {
   buildDayItems,
   plannedFeedItems,
   plannedFeedMarks,
+  MILK_TIME_FONT,
+  placeMilkTimes,
   dayTotals,
   diaperFill,
   diaperShare,
@@ -94,7 +96,8 @@ const glanceMilk = (f: { ebm: number; formula: number }) => (f.ebm > f.formula ?
 /** Small to look at, easy to hit: the date selector shares Day at a glance's top row. */
 const glanceBtn =
   'w-7 min-[380px]:w-8 h-11 -my-2 flex items-center justify-center text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white disabled:opacity-30 cursor-pointer disabled:cursor-default';
-const laneY = (i: number) => TOP + i * LANE_H + LANE_H / 2;
+/** Extra room on Day at a glance's Milk lane for the feed times above and below its track. */
+const MILK_TIMES_H = 20;
 
 /**
  * Day timeline (owner, Dec 18 2026): one continuous strip of days that scrolls sideways like the
@@ -116,6 +119,9 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   glance,
 }) => {
   const TRACK_H = glance ? 8 : LANE_TRACK_H;
+  // Milk is the first lane.
+  const milkExtra = glance ? MILK_TIMES_H : 0;
+  const laneY = (i: number) => TOP + i * LANE_H + LANE_H / 2 + (i === 0 ? milkExtra / 2 : milkExtra);
   const { dayTimes } = useApp();
   const today = careToday();
   // Redraw once a minute so the now line keeps up with the clock.
@@ -181,7 +187,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     ...(showFussy ? (['fussy'] as LaneKind[]) : []),
     ...(showMedicine ? (['medicine'] as LaneKind[]) : []),
   ];
-  const H = TOP + lanes.length * LANE_H + 18;
+  const H = TOP + milkExtra + lanes.length * LANE_H + 18;
   const x = (min: number) => (min / DAY_MIN) * panelW;
 
   // Days in the strip: from the birth date (or the first logged day) up to today.
@@ -385,7 +391,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     for (const [nd, off] of [[day, 0], [shiftYmd(day, -1), -panelW], [shiftYmd(day, 1), panelW]] as const) {
       for (const it of models.get(nd)?.items ?? []) items.push(off ? { ...it, x1: it.x1 + off, x2: it.x2 + off } : it);
     }
-    let li = Math.floor((py - TOP) / LANE_H);
+    let li = py < TOP + milkExtra + LANE_H ? (py < TOP ? -1 : 0) : Math.floor((py - TOP - milkExtra) / LANE_H);
     if (keepLane) li = Math.min(lanes.length - 1, Math.max(0, li));
     if (li < 0 || li >= lanes.length) return null;
     let best: string | null = null;
@@ -438,7 +444,8 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     const shapes = new Map<string, { kind: 'dot'; cx: number; r: number } | { kind: 'bar'; x: number; w: number; h: number; rx: number }>();
     const first = i === 0;
     const last = d === today;
-    const laneBottom = TOP + lanes.length * LANE_H;
+    const laneBottom = TOP + milkExtra + lanes.length * LANE_H;
+    const milkTimes = glance && panelW >= 200 ? placeMilkTimes([...data.feeds.map((f) => ({ id: f.id, min: f.min, time: f.time, planned: false })), ...ahead.map((f) => ({ id: f.id, min: f.min, time: f.time, planned: true }))], x, panelW) : [];
     // Hour marks every 1, 2, 3, 6, 12 or 24 hours, whichever keeps them about 44 px apart.
     const hourStep = [1, 2, 3, 6, 12, 24].find((st) => (st * panelW) / 24 >= 44) ?? 24;
     const hourMarks = clockHourMarks(hourStep, dayTimes).filter((m) => m.at < 24);
@@ -565,6 +572,21 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
                   />
                 );
               })}
+            {/* Feed times (owner, Jan 1 2027). */}
+            {k === 'milk' &&
+              milkTimes.map((t) => (
+                <text
+                  key={`time-${t.id}`}
+                  x={t.cx}
+                  y={laneY(li) + (t.above ? -12 : 19)}
+                  fontSize={MILK_TIME_FONT}
+                  fontWeight="600"
+                  textAnchor="middle"
+                  className={`font-mono ${t.planned ? 'fill-emerald-700 dark:fill-emerald-400' : 'fill-stone-700 dark:fill-stone-200'}`}
+                >
+                  {t.time}
+                </text>
+              ))}
             {k === 'meal' &&
               data.dayMeals.map((m, n) => (
                 shapes.set(`${d}|meal:${m.id}`, { kind: 'dot', cx: x(m.min), r: mealDots.radius(0.6, n) + (m.firstTime ? 1 : 0) }),
