@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react';
  * One form per thing, wherever the button was tapped.
  */
 /** 'sleep' starts the timer, or opens "Woke up" while it runs. A past sleep is logged from the Activity card. */
-/** 'feed' starts the feed timer with no form; Finish on the Feed in progress card opens the form. */
+/** 'feed' starts the feed timer with no form (Finish opens it); with `timer: false` (the + menu) it opens the form. */
 /** 'fussy' starts its timer at once, or shows it while it runs. */
 /** 'bath' and 'activity' open that sub tab of the Routine Activity card (and its Done form while a timer runs). */
 export type QuickLogKind = 'feed' | 'diaper' | 'sleep' | 'bath' | 'activity' | 'fussy' | 'latch' | 'pump' | 'weight' | 'temperature' | 'visit' | 'medicine' | 'immunisation' | 'meal' | 'note';
@@ -39,7 +39,7 @@ let timerRequested = true;
 /**
  * Ask for a form. The caller also switches to QUICK_LOG_TAB[kind]. With `repeat`, the form opens
  * filled in from the last entry (long press on a log tile, round 3 review P3). `timer: false` opens
- * the feed form without starting its timer (finishing a feed that was timed earlier).
+ * the feed form without starting its timer (the + menu, and finishing a feed that was timed earlier).
  */
 export function requestQuickLog(kind: QuickLogKind, opts: { repeat?: boolean; timer?: boolean } = {}) {
   pending = kind;

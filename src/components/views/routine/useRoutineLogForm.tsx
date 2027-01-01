@@ -93,6 +93,7 @@ export interface UseRoutineLogFormInput {
   setMealDraft: React.Dispatch<React.SetStateAction<MealDraft>>;
   setMealOn: React.Dispatch<React.SetStateAction<boolean>>;
   setMethodTouched: React.Dispatch<React.SetStateAction<boolean>>;
+  lastFeedMl: { ebm: number | null; formula: number | null };
   setMilkPartChoice: React.Dispatch<React.SetStateAction<MilkPart | null>>;
   setPendingAuthRecord: React.Dispatch<React.SetStateAction<RoutineRecord | null>>;
   setRetrieveNotice: React.Dispatch<React.SetStateAction<string | null>>;
@@ -160,6 +161,7 @@ export function useRoutineLogForm({
   setMealDraft,
   setMealOn,
   setMethodTouched,
+  lastFeedMl,
   setMilkPartChoice,
   setPendingAuthRecord,
   setRetrieveNotice,
@@ -841,6 +843,30 @@ export function useRoutineLogForm({
     scrollAppToTop();
   };
 
+  /**
+   * Log a feed that was given, from the Milk intake card (owner, Jan 1 2027): the form opens at
+   * `atMs` (never ahead of now) or on `date`, with `ml` filled in. A feed being timed opens as it is.
+   */
+  const logGivenFeed = (given: { atMs?: number | null; date?: string; ml?: number | null } = {}) => {
+    if (feedTimer.active) {
+      openFeedSheet('milk');
+      return;
+    }
+    resetRoutineForm(true);
+    openLogSheet('feed');
+    if (given.atMs && given.atMs < Date.now()) {
+      const at = new Date(given.atMs);
+      const p2 = (n: number) => String(n).padStart(2, '0');
+      setRoutineDate(`${at.getFullYear()}-${p2(at.getMonth() + 1)}-${p2(at.getDate())}`);
+      setRoutineTime(`${p2(at.getHours())}:${p2(at.getMinutes())}`);
+    } else if (given.date) setRoutineDate(given.date);
+    if (given.ml && given.ml > 0) {
+      // The milk of the last feed (the tab the form opens on), EBM when it had both.
+      const formulaOnly = milkPartFor(lastFeedMl.ebm, lastFeedMl.formula) === 'formula';
+      (formulaOnly ? setFormulaMl : setEbmMl)(String(given.ml));
+    }
+  };
+
   // The last kind of feed form the running feed timer was in (Milk, or Milk + Diaper).
   const timedSheetModeRef = useRef<'feed' | 'both'>('feed');
   useEffect(() => {
@@ -950,6 +976,7 @@ export function useRoutineLogForm({
     finishRunningFeed,
     handleRetrieveLastRoutine,
     handleSaveRoutine,
+    logGivenFeed,
     openFeedSheet,
     openLogSheet,
     oldestFirst,
