@@ -464,25 +464,20 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
   if (!setup) return null;
   return (
     <div className="flex flex-col gap-3 min-w-0" data-no-swipe-back>
-      {/* Always two rows (owner, Dec 25 2026), so every rhythm shows without scrolling sideways. */}
-      <div className="flex flex-col gap-1.5">
-        {[available.slice(0, Math.ceil(available.length / 2)), available.slice(Math.ceil(available.length / 2))].map((row, i) => (
-          <KindToggle
-            key={i}
-            label={i === 0 ? 'Rhythms to show' : 'More rhythms to show'}
-            dense
-            items={row.map((kind) => ({ kind }))}
-            selected={kinds}
-            onToggle={(k) => {
-              const kind = k as LaneKind;
-              const next = kinds.includes(kind) ? kinds.filter((x) => x !== kind) : ALL_KINDS.filter((x) => x === kind || kinds.includes(x));
-              // Switched on last = drawn on top (owner, Dec 31 2026).
-              const under = layers.filter((x) => x !== kind);
-              if (next.length) choose({ kinds: next, layers: next.includes(kind) ? [...under, kind] : under });
-            }}
-          />
-        ))}
-      </div>
+      {/* All rhythms on one row, none hidden by scrolling sideways (owner, Jan 1 2027). */}
+      <KindToggle
+        label="Rhythms to show"
+        oneRow
+        items={available.map((kind) => ({ kind }))}
+        selected={kinds}
+        onToggle={(k) => {
+          const kind = k as LaneKind;
+          const next = kinds.includes(kind) ? kinds.filter((x) => x !== kind) : ALL_KINDS.filter((x) => x === kind || kinds.includes(x));
+          // Switched on last = drawn on top (owner, Dec 31 2026).
+          const under = layers.filter((x) => x !== kind);
+          if (next.length) choose({ kinds: next, layers: next.includes(kind) ? [...under, kind] : under });
+        }}
+      />
       <div role="radiogroup" aria-label="Line days up by" className={SUB_TAB_TRACK}>
         {axes.map((a) => (
           <button
@@ -686,15 +681,15 @@ export const AlignRhythm: React.FC<AlignRhythmProps> = ({
       </ChartTipFrame>
 
       {!any && <p className="text-xs text-stone-500 dark:text-stone-400">None of these were logged on the days in view.</p>}
-      <div className="flex items-start gap-3 text-[0.6875rem] text-stone-600 dark:text-stone-300">
-        {/* The legend stays beside the toggle; with many rhythms it wraps in its own column (owner, Dec 25 2026).
+      <div className="flex flex-wrap items-start gap-x-3 text-[0.6875rem] text-stone-600 dark:text-stone-300">
+        {/* The two toggles share a row (owner, Jan 1 2027). The legend stays beside them where it fits, else goes below.
             On: colours by order on the day, with no numbers on the marks. Off: each kind's own colour (owner, Dec 25 2026).
             The shape beside each name shows in both. */}
-        <div className="shrink-0 flex flex-col">
+        <div className="shrink-0 flex items-center gap-x-4">
           <ToggleSwitch label="Sequence" on={byNumber} onToggle={() => choose({ colour: byNumber ? 'kind' : 'number' })} />
           {kinds.includes('diaper') && <ToggleSwitch label="Stool only" on={stoolOnly} onToggle={() => choose({ stoolOnly: !stoolOnly })} />}
         </div>
-        <div className="flex-1 min-w-0 min-h-9 flex flex-wrap items-center content-center gap-x-2.5 gap-y-1">
+        <div className="flex-[1_1_10rem] min-w-0 min-h-9 flex flex-wrap items-center content-center gap-x-2.5 gap-y-1">
           {kinds.map((k) => {
             const steps = cfg.sequenceSteps[k];
             return (
