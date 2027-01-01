@@ -711,7 +711,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         <ChevronLeft className="w-4 h-4" />
       </button>
       <div className={`font-bold text-stone-900 dark:text-white ${glance ? 'text-xs whitespace-nowrap tabular-nums' : 'text-sm'}`}>
-        {glance ? formatDateShort(visible) : dayLabel(visible, today)}
+        {glance && visible < shiftYmd(today, -1) ? formatDateShort(visible) : dayLabel(visible, today)}
       </div>
       <button
         type="button"
