@@ -267,7 +267,8 @@ await Promise.all([
   }),
   check('Feed in the + menu opens the form', async ({ page, db, tab, saved }) => {
     const before = db.routine.length;
-    await tab('Growth');
+    // Stages has no log tiles of its own. Where a tab shows some, the + button steps aside.
+    await tab('Stages');
     await page.getByRole('button', { name: 'Quick log', exact: true }).click();
     await page.getByRole('dialog', { name: 'Quick log' }).getByRole('button', { name: 'Feed', exact: true }).click();
     await page.getByRole('button', { name: 'Start the feed timer' }).waitFor();
