@@ -5,6 +5,7 @@ import {
   ALARMS_TABLE,
 } from '../supabase';
 import { deleteKeepingCopy } from '../recentlyDeleted';
+import { SCREEN_READ_HEADER } from '../unfinishedReads';
 import type {
   AlarmRecord,
   NewAlarmRecordInput,
@@ -92,6 +93,7 @@ export async function fetchAlarmRecords(): Promise<AlarmRecord[] | null> {
   const { data, error } = await supabase
     .from(ALARMS_TABLE)
     .select('*')
+    .setHeader(SCREEN_READ_HEADER, '1')
     .order('alarm_date', { ascending: true, nullsFirst: true })
     .order('alarm_time', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: false });
@@ -102,6 +104,7 @@ export async function fetchAlarmRecords(): Promise<AlarmRecord[] | null> {
       const retry = await supabase
         .from(ALARMS_TABLE)
         .select('*')
+        .setHeader(SCREEN_READ_HEADER, '1')
         .order('alarm_time', { ascending: true, nullsFirst: false })
         .order('created_at', { ascending: false });
       if (!retry.error) {

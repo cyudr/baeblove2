@@ -573,6 +573,8 @@ and compares the calendar with your own fussy logs when there are enough. It sen
 
 - **Deleting** a record always asks first. Even after that, the database keeps a private copy of
   the old row (2.2), so a mistake can be undone from the SQL Editor.
+- **Weak signal?** Each card fills as soon as its own records are in. What did not come in is asked again by
+  itself until it does, and a strip at the bottom says so; "Try now" asks straight away.
 - **No signal?** Logs made offline are kept on the phone and sent when it is back online, without
   creating duplicates.
 - **Ask Gemini** (the round button on each tab) answers questions using your recent records.

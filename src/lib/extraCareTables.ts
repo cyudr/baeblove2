@@ -3,6 +3,8 @@ import { APP_CONFIG } from '../appConfig';
 import { supabase } from './supabase';
 import { deleteKeepingCopy } from './recentlyDeleted';
 import { toActiveZone } from './gmtTimes';
+import { uniqueById } from './careTables/shared';
+import { SCREEN_READ_HEADER } from './unfinishedReads';
 import { getProfileNumericId } from './entriesStorage';
 import type { SleepRecord, HealthRecord, MealRecord, ImmunisationRecord, ActivityRecord } from '../types';
 
@@ -177,7 +179,7 @@ export function makeCareTable<T extends CareTableRowBase>(spec: CareTableSpec) {
     const out: Record<string, unknown>[] = [];
     let from = 0;
     while (true) {
-      let query = supabase.from(spec.table).select('*');
+      let query = supabase.from(spec.table).select('*').setHeader(SCREEN_READ_HEADER, '1');
       // Busy tables load recent rows first (src/lib/historyWindow.ts); undated rows always come.
       if (sinceYmd && spec.windowed) query = query.or(`date.gte.${sinceYmd},date.is.null`);
       const { data, error } = await query.order('id', { ascending: false }).range(from, from + PAGE - 1);
@@ -193,7 +195,7 @@ export function makeCareTable<T extends CareTableRowBase>(spec: CareTableSpec) {
       if (batch.length < PAGE) break;
       from += PAGE;
     }
-    return { rows: sortRows(out.map(normalize)), missing: false };
+    return { rows: sortRows(uniqueById(out).map(normalize)), missing: false };
   }
 
   async function insert(input: Partial<T>): Promise<{ record: T | null; error?: string }> {

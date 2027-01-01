@@ -4,6 +4,7 @@ import {
 } from '../supabase';
 import { getProfileNumericId } from '../entriesStorage';
 import { toActiveZone } from '../gmtTimes';
+import { SCREEN_READ_HEADER } from '../unfinishedReads';
 import { roundMl } from '../../utils/mlAmount';
 import type {
   GrowthRecord,
@@ -266,6 +267,12 @@ export function sortByDateTimeDesc<T extends { date: string | null; time: string
   });
 }
 
+/** Pages read at different moments can overlap by a row: keep the first of each id. */
+export function uniqueById<R extends Record<string, unknown>>(rows: R[]): R[] {
+  const seen = new Set<unknown>();
+  return rows.filter((r) => r.id == null || (!seen.has(r.id) && seen.add(r.id)));
+}
+
 export async function fetchAllTableRowsPaginated(
   tableName: string,
   orderings: Array<Array<{ column: string; ascending: boolean; nullsFirst?: boolean }>>,
@@ -283,7 +290,7 @@ export async function fetchAllTableRowsPaginated(
     let failed = false;
 
     while (true) {
-      let query = supabase.from(tableName).select('*');
+      let query = supabase.from(tableName).select('*').setHeader(SCREEN_READ_HEADER, '1');
       if (sinceYmd) query = query.or(`date.gte.${sinceYmd},date.is.null`);
       for (const o of orderSpec) {
         query = query.order(o.column, {
@@ -306,8 +313,10 @@ export async function fetchAllTableRowsPaginated(
     }
 
     if (!failed) {
-      return rows;
+      return uniqueById(rows);
     }
+    // No code = no answer from the database: another order would not help.
+    if (!lastError?.code) break;
   }
 
   // The date window was refused (not a lost connection, which gives no code): better to

@@ -3,7 +3,7 @@ import type { ChildProfile } from '../types';
 import type { CareTableRowBase, makeCareTable } from '../lib/extraCareTables';
 import { getProfileNumericId } from '../lib/entriesStorage';
 import { doesRecordMatchProfile } from '../utils/careInterpreter';
-import { OFFLINE_SYNCED_EVENT } from '../lib/offlineQueue';
+import { RELOAD_TABLES_EVENT } from '../lib/unfinishedReads';
 
 type CareTableApi<T extends CareTableRowBase> = ReturnType<typeof makeCareTable<T>>;
 
@@ -45,20 +45,35 @@ export function useCareTable<T extends CareTableRowBase>(
 
   useEffect(() => {
     let mounted = true;
-    const load = () =>
+    let runs = 0;
+    let shownRun = 0;
+    let reading = 0;
+    const load = () => {
+      const run = (runs += 1);
+      reading += 1;
       void api.fetchAll(since).then(({ rows, missing }) => {
-        if (!mounted) return;
+        reading -= 1;
+        // A late answer of an older read never replaces a newer one.
+        if (!mounted || run < shownRun) return;
         setIsMissing(missing);
         if (rows !== null) {
+          shownRun = run;
           setRecords(rows);
           setLoadedFrom(since ?? 'all');
         } else {
           setFailedFrom({ from: since ?? 'all' });
         }
       });
+    };
     load();
-    // Logs made offline were just sent: reload so temporary rows become the saved ones.
-    window.addEventListener(OFFLINE_SYNCED_EVENT, load);
+    // With every refresh (back in the app, logs made offline just sent), or when this table did
+    // not come in the last time (useDataRefresh.ts).
+    const reload = (e: Event) => {
+      const only = (e as CustomEvent<{ tables?: ReadonlySet<string> } | null>).detail?.tables;
+      // Asking again for what is missing waits for a read that is still under way.
+      if (!only || (only.has(api.spec.table) && reading === 0)) load();
+    };
+    window.addEventListener(RELOAD_TABLES_EVENT, reload);
     const unsubscribe = api.subscribe({
       onUpsert: (row) =>
         setRecords((prev) => api.sortRows([row, ...prev.filter((r) => r.id !== row.id)])),
@@ -66,7 +81,7 @@ export function useCareTable<T extends CareTableRowBase>(
     });
     return () => {
       mounted = false;
-      window.removeEventListener(OFFLINE_SYNCED_EVENT, load);
+      window.removeEventListener(RELOAD_TABLES_EVENT, reload);
       unsubscribe();
     };
   }, [api, since]);

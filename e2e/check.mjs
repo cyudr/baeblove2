@@ -125,6 +125,51 @@ await Promise.all([
     await looksRight('Rhythms, Align');
     if (process.env.SHOT_ALIGN) await page.screenshot({ path: process.env.SHOT_ALIGN.replace('.png', '-2.png') });
   }),
+  check('loading that stops halfway', async ({ page, tab }) => {
+    // How many marks of a kind Align draws: none when its table did not come in.
+    const marks = (layer) => page.locator(`[data-layer="${layer}"] [data-tip-key]`).count();
+    const openAlign = async () => {
+      await tab('Routine');
+      await page.getByRole('tab', { name: 'Align', exact: true }).click();
+      await page.waitForTimeout(700);
+    };
+    const notice = page.getByText(/^Some records have not loaded yet/);
+    await openAlign();
+    const all = { sleep: await marks('sleep'), milk: await marks('milk') };
+    const broken = new Set(['sleep', 'growth', 'entries']);
+    await page.route(/\/rest\/v1\//, (route) => {
+      const table = new URL(route.request().url()).pathname.split('/').pop();
+      if (!broken.has(table)) return route.fallback();
+      // sleep never answers, the others lose the connection.
+      if (table !== 'sleep') return route.abort();
+    });
+
+    // With the copy kept on the phone the cards are filled, and the app says more is to come.
+    await page.reload();
+    await page.getByText('Robin').first().waitFor();
+    await openAlign();
+    await page.clock.fastForward('00:09');
+    await notice.waitFor();
+    await page.waitForTimeout(500);
+    if ((await marks('sleep')) !== all.sleep) problems.push(`loading halfway: ${await marks('sleep')} of ${all.sleep} sleeps from the copy`);
+    if (process.env.SHOT_LOADING) await page.screenshot({ path: process.env.SHOT_LOADING });
+
+    // Without a copy: the other tables show, and the missing one comes in by itself.
+    broken.delete('entries');
+    await page.evaluate(() => caches.delete('bae-data-v1'));
+    await page.reload();
+    await page.getByText('Robin').first().waitFor();
+    await openAlign();
+    if ((await marks('milk')) !== all.milk) problems.push('loading halfway: feeds wait for a table that does not answer');
+    if ((await marks('sleep')) !== 0) problems.push('loading halfway: the broken connection was not broken');
+    broken.clear();
+    for (let i = 0; i < 20 && (await marks('sleep')) !== all.sleep; i += 1) {
+      await page.clock.fastForward('00:05');
+      await page.waitForTimeout(200);
+    }
+    if (!all.sleep || (await marks('sleep')) !== all.sleep) problems.push(`loading halfway: ${await marks('sleep')} of ${all.sleep} sleeps after the connection came back`);
+    await notice.waitFor({ state: 'detached' });
+  }),
   check('Milk intake stays on today', async ({ page, db, tab }) => {
     await tab('Routine');
     const strip = page.getByRole('group', { name: /^Milk intake by day/ });

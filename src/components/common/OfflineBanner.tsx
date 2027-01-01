@@ -1,10 +1,13 @@
-import React, { useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { CloudOff, RefreshCw, AlertTriangle } from 'lucide-react';
 import { discardQueuedWrite, flushOfflineQueue, getOfflineState, subscribeOffline } from '../../lib/offlineQueue';
+import { retryUnfinishedReads, useUnfinishedReads } from '../../lib/unfinishedReads';
+import { APP_CONFIG } from '../../appConfig';
 
 /**
  * Small status strip above the bottom bar: shown only while offline, while logs made offline
- * are waiting or being sent, or when the database refused one of them.
+ * are waiting or being sent, when the database refused one of them, or while some records have
+ * not come in yet (cards would look empty without a reason).
  */
 export const OfflineBanner: React.FC = () => {
   const state = useSyncExternalStore(subscribeOffline, getOfflineState, getOfflineState);
@@ -12,7 +15,15 @@ export const OfflineBanner: React.FC = () => {
   const [showFailed, setShowFailed] = useState(false);
 
   const failed = state.failed;
-  if (state.online && state.pending === 0 && failed.length === 0) return null;
+  const isMissingRecords = useUnfinishedReads().length > 0;
+  const [showMissing, setShowMissing] = useState(false);
+  useEffect(() => {
+    // A short hiccup is put right before anyone needs to read about it.
+    const timer = window.setTimeout(() => setShowMissing(isMissingRecords), isMissingRecords ? APP_CONFIG.storage.reads.noticeDelayMs : 0);
+    return () => window.clearTimeout(timer);
+  }, [isMissingRecords]);
+  const missing = state.online && showMissing && isMissingRecords;
+  if (state.online && state.pending === 0 && failed.length === 0 && !missing) return null;
 
   const waiting = `${state.pending} ${state.pending === 1 ? 'log' : 'logs'}`;
   const text = !state.online
@@ -48,6 +59,21 @@ export const OfflineBanner: React.FC = () => {
                 Send now
               </button>
             )}
+          </div>
+        )}
+        {missing && (
+          <div className="flex items-center gap-2 text-xs font-semibold text-stone-800 dark:text-stone-100">
+            <RefreshCw className="w-4 h-4 shrink-0 text-sky-600 animate-spin" />
+            <span className="min-w-0 flex-1">
+              Some records have not loaded yet, so cards can be empty or out of date. Trying again.
+            </span>
+            <button
+              type="button"
+              onClick={retryUnfinishedReads}
+              className="shrink-0 min-h-9 px-2.5 rounded-lg text-xs font-bold text-sky-700 dark:text-sky-300 cursor-pointer"
+            >
+              Try now
+            </button>
           </div>
         )}
         {failed.length > 0 && (

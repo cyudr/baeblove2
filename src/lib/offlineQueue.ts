@@ -1,6 +1,8 @@
 import { APP_CONFIG } from '../appConfig';
 import { canLabel, hasClientIds, isClientIdRefusal, withClientIds, withoutClientIds } from './clientId';
+import { completeFetch } from './completeFetch';
 import { isGmtRefusal, markGmtMissing, stampWrite, stripStamps } from './gmtTimes';
+import { isPassingRefusal, markReadFinished, markReadUnfinished, SCREEN_READ_HEADER } from './unfinishedReads';
 
 /**
  * Offline logging.
@@ -12,6 +14,9 @@ import { isGmtRefusal, markGmtMissing, stampWrite, stripStamps } from './gmtTime
  *   queue and the form gets back the row with a temporary negative id, so it shows up at once.
  * - Reads are remembered (Cache Storage). Offline, the last remembered answer is used, with
  *   the waiting rows added, so the app still opens with its data.
+ * - A read that gets no answer is given up after a while (completeFetch.ts). Reads that fill the
+ *   screens are then noted as unfinished and asked again (unfinishedReads.ts); until then the last
+ *   remembered answer is shown, but only when the table has not been read yet since the app opened.
  * - Back online, the queue is sent in order, then the app reloads its data.
  *
  * Data safety: every new row of a logging table carries its own label (client_id, see
@@ -401,6 +406,46 @@ async function sendOne(item: QueuedWrite, realFetch: typeof fetch): Promise<'sen
   return 'refused';
 }
 
+/** Reads answered by the database since the app opened: what is on screen is newer than the copy. */
+const answered = new Set<string>();
+
+async function readRows(p: Parsed, input: RequestInfo | URL, init: RequestInit | undefined, realFetch: typeof fetch): Promise<Response> {
+  const fillsScreen = SCREEN_READ_HEADER in p.headers;
+  let request = init;
+  if (fillsScreen) {
+    delete p.headers[SCREEN_READ_HEADER];
+    request = { ...init, headers: p.headers };
+  }
+  const key = cacheKey(p);
+  const recallOr = async <F>(otherwise: () => F): Promise<Response | F> => {
+    const cached = await recall(p);
+    return cached ? withWaitingRows(cached, p) : otherwise();
+  };
+  let res: Response;
+  try {
+    res = await completeFetch(realFetch, input, request, APP_CONFIG.storage.reads.idleTimeoutMs);
+  } catch (err) {
+    if (fillsScreen) markReadUnfinished(p.table);
+    if (isOnline() && !(fillsScreen && !answered.has(key))) throw err;
+    return recallOr(() => {
+      throw err;
+    });
+  }
+  if (res.ok) {
+    answered.add(key);
+    void remember(p, res.clone());
+  }
+  if (fillsScreen) {
+    if (!res.ok && isPassingRefusal(res.status)) {
+      markReadUnfinished(p.table);
+      if (!answered.has(key)) return recallOr(() => res);
+    } else {
+      markReadFinished(p.table);
+    }
+  }
+  return withWaitingRows(res, p);
+}
+
 let realFetchRef: typeof fetch | null = null;
 
 /** Sends everything that is waiting. Safe to call at any time; does nothing while offline. */
@@ -524,7 +569,13 @@ export function createOfflineFetch(realFetch: typeof fetch): typeof fetch {
 
   const send: typeof fetch = async (input, init) => {
     const p = parse(input, init);
-    if (!p) return realFetch(input, init);
+    if (!p) {
+      // Every read waits for the sign-in to be refreshed, so that must not wait forever either.
+      if (/\/auth\/v1\/token\b/.test(String(input))) {
+        return completeFetch(realFetch, input, init, APP_CONFIG.storage.reads.signInIdleTimeoutMs);
+      }
+      return realFetch(input, init);
+    }
 
     if (p.method === 'PATCH' || p.method === 'DELETE') {
       const ids = tempIdsOf(p.url);
@@ -548,16 +599,7 @@ export function createOfflineFetch(realFetch: typeof fetch): typeof fetch {
 
     if (p.method !== 'GET') return realFetch(input, init);
 
-    try {
-      const res = await realFetch(input, init);
-      if (res.ok) void remember(p, res.clone());
-      return withWaitingRows(res, p);
-    } catch (err) {
-      if (isOnline()) throw err;
-      const cached = await recall(p);
-      if (!cached) throw err;
-      return withWaitingRows(cached, p);
-    }
+    return readRows(p, input, init, realFetch);
   };
 
   // Every new or edited row also carries its times in GMT and the time zone (gmtTimes.ts).
