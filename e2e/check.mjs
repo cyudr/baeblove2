@@ -354,6 +354,8 @@ await Promise.all([
     await tab('Overview');
     await quick(page, 'Previous day');
     await page.getByText('Yesterday', { exact: true }).first().waitFor();
+    await quick(page, 'Back to today');
+    await page.getByRole('button', { name: 'Back to today' }).waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'All records' }).click();
     await page.locator('#routine-records').waitFor();
   }),
