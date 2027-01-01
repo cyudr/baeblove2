@@ -1,7 +1,7 @@
 import { WorthCheckingCard } from './WorthCheckingCard';
 import React, { useState } from 'react';
 import { careDayOf, clockHourMarks, toDayMinute } from '../../lib/dayTimes';
-import { History, Plus } from 'lucide-react';
+import { ChevronDown, History, Plus } from 'lucide-react';
 import { UnitConverter } from '../../data/growthStandards';
 import type { DailyRoutineBucket, NextFeedRecommendation } from '../../utils/careInterpreter';
 import { nextFeedDueMs, useReportNextFeed } from '../../lib/appBadge';
@@ -364,6 +364,8 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
   const now = new Date();
   useReportNextFeed(nextFeedDueMs(p.nextFeed), p.nextFeedRecords);
   const [captionEditOpen, setCaptionEditOpen] = useState(false);
+  // The day's feeds are also on the Milk line of Day at a glance, so the exact times open on a tap.
+  const [feedTimesOpen, setFeedTimesOpen] = useState(false);
   // The Install app pill sits in the hero's top right corner; while it shows, the row starts below it.
   const { mode: installMode } = useInstallPrompt();
   const reserveInstallRoom = Boolean(p.heroSlot) && installMode !== null;
@@ -372,6 +374,12 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
   const nowMin = p.isTodayBucket ? toDayMinute(now.getHours() * 60 + now.getMinutes()) : null;
   const nextMin =
     p.isTodayBucket && p.nextFeed && careDayOf(p.nextFeed.recommendedTimestampMs) === bucket.date ? parseClockMinutes(p.nextFeed.recommendedTime) : null;
+
+  const hasFeedTimes =
+    bucket.feedEntries.length > 0 ||
+    bucket.breastfeedEntries.length > 0 ||
+    (bucket.unmeasuredFeedEntries?.length ?? 0) > 0 ||
+    nextMin !== null;
 
   const hasTarget = p.targetEligible && p.targetMl !== null && p.targetMl > 0;
   const gapMl = hasTarget ? Math.max(0, roundMl((p.targetMl as number) - bucket.totalMl)) : null;
@@ -520,17 +528,16 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
         )}
       </section>
 
-      {/* The day's timeline, right after the green card (owner, Jan 1 2027) */}
-      <OverviewToday onNavigateTab={p.onNavigateTab} />
-
       {/* QUICK LOG: the same forms as the + button */}
       <QuickLogRow kinds={['feed', 'diaper', 'sleep', 'latch']} onNavigate={p.onNavigateTab} />
+      {/* The day's timeline, right after the log buttons (owner, Jan 1 2027) */}
+      <OverviewToday onNavigateTab={p.onNavigateTab} />
       <WorthCheckingCard ageDays={p.ageDays} />
       {/* Coming up: next dose allowed (round 3 review, P6). Next vaccines stays on the Growth tab only (owner, Dec 18 2026). */}
       <GrowthNowStrip kinds={['medicine']} onNavigate={p.onNavigateTab} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        {/* FEEDING: intake so far, last feed, today's feed strip */}
+        {/* FEEDING: intake so far and last feed in short lines; the feed strip opens under them */}
         <section className={`${cardClass} flex flex-col gap-3`}>
           <SectionHeader
             title={p.isTodayBucket ? 'Feeding today' : `Feeding · ${p.activeDateLabel}`}
@@ -552,54 +559,60 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
             type="button"
             onClick={p.onOpenMilk}
             aria-label="Milk intake details"
-            className="text-left cursor-pointer rounded-2xl -m-1 p-1 hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors grid grid-cols-3 gap-2"
+            className="text-left cursor-pointer rounded-2xl -m-1 p-1 hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors flex flex-col gap-1 text-xs text-stone-600 dark:text-stone-300"
           >
-            <div className="min-w-0">
-              <div className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">Milk</div>
-              <div className="text-xl font-black font-mono tabular-nums text-stone-900 dark:text-white leading-tight">
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-xl font-black font-mono tabular-nums text-stone-900 dark:text-white leading-tight">
                 {bucket.totalMl} <span className="text-xs font-bold">mL</span>
-              </div>
-              <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
+              </span>
+              <span>
                 {hasTarget
                   ? `of ${p.targetMl} mL${gapMl !== null && gapMl > 0 ? ` · ${gapMl} to go` : ' · target reached'}`
                   : `Target from Day ${p.targetStartsDay}`}
-              </div>
+              </span>
             </div>
-            <div className="min-w-0">
-              <div className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">Last feed</div>
-              <div className="text-xl font-black font-mono tabular-nums text-stone-900 dark:text-white leading-tight">
-                {lastFeedTime ?? '–'}
+            {lastFeedTime && (
+              <div>
+                Last feed <span className="font-mono tabular-nums font-bold text-stone-900 dark:text-white">{lastFeedTime}</span>
+                {lastFeedDetail && ` · ${lastFeedDetail}`}
               </div>
-              <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                {lastFeedDetail}
+            )}
+            {bucket.breastfeedCount > 0 ? (
+              <div>
+                {bucket.breastfeedCount} {bucket.breastfeedCount === 1 ? 'breastfeed' : 'breastfeeds'} · {bucket.breastfeedMin} min, not in mL
               </div>
-            </div>
-            <div className="min-w-0">
-              <div className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">
-                {bucket.breastfeedCount > 0 ? 'Breastfeeds' : 'EBM + formula'}
-              </div>
-              <div className="text-xl font-black font-mono tabular-nums text-stone-900 dark:text-white leading-tight">
-                {bucket.breastfeedCount > 0 ? bucket.breastfeedCount : `${bucket.ebmMl} + ${bucket.formulaMl}`}
-              </div>
-              <div className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-                {bucket.breastfeedCount > 0 ? `${bucket.breastfeedMin} min, not in mL` : 'mL'}
-              </div>
-            </div>
+            ) : (
+              bucket.totalMl > 0 && (
+                <div>
+                  EBM {bucket.ebmMl} + formula {bucket.formulaMl} mL
+                </div>
+              )
+            )}
             {p.isTodayBucket && p.usualMlByNow !== null && p.usualMlByNow > 0 && (
-              <div className="col-span-3 text-xs text-stone-600 dark:text-stone-300">
+              <div>
                 Usually <span className="font-mono tabular-nums font-bold">{p.usualMlByNow} mL</span> by this time,{' '}
                 {comparedWithUsual(bucket.totalMl, p.usualMlByNow)}
               </div>
             )}
           </button>
-            <button
-              type="button"
-              onClick={p.onOpenRoutineTab}
-              aria-label="Open Routine tab"
-              className="text-left cursor-pointer rounded-2xl -m-1 p-1 flex flex-col gap-2.5 hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors"
-            >
-              {bucket.feedEntries.length > 0 || bucket.breastfeedEntries.length > 0 || (bucket.unmeasuredFeedEntries?.length ?? 0) > 0 || nowMin !== null ? (
-                <>
+          {hasFeedTimes && (
+            <>
+              <button
+                type="button"
+                onClick={() => setFeedTimesOpen((open) => !open)}
+                aria-expanded={feedTimesOpen}
+                className="self-start -my-2.5 min-h-11 flex items-center gap-1 text-xs text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white cursor-pointer"
+              >
+                Feed times
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${feedTimesOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+              {feedTimesOpen && (
+                <button
+                  type="button"
+                  onClick={p.onOpenRoutineTab}
+                  aria-label="Open Routine tab"
+                  className="text-left cursor-pointer rounded-2xl -m-1 p-1 flex flex-col gap-2.5 hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors"
+                >
                   <FeedStrip bucket={bucket} nowMin={nowMin} nextMin={nextMin} nextTime={p.nextFeed?.recommendedTime ?? null} />
                   <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-stone-500 dark:text-stone-400">
                     <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500" />Mostly EBM</span>
@@ -618,11 +631,10 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                     )}
                     <span>Dot size = volume</span>
                   </div>
-                </>
-              ) : (
-                null
+                </button>
               )}
-            </button>
+            </>
+          )}
         </section>
 
         {/* GROWTH: weight, and length once one is logged */}

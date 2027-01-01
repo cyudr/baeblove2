@@ -424,7 +424,7 @@ the minutes already counted. Finishing changes that same record. Cancelling leav
 The green card shows whether the baby is asleep or awake and for how long, with **Woke up** or **Fell asleep**, and beside it the next
 feed (time and amount): tap either one to log it. While that card is on screen the floating Asleep button is hidden.
 Below it: milk so far against the daily target and
-against what is usual by this time of day (middle of the last 7 days), the latest weight, a daily
+against what is usual by this time of day (middle of the last 7 days), with **Feed times** to open the day's feeds on a line, the latest weight, a daily
 medicine until its dose is logged, the next medicine dose allowed, **Day at a glance** with feeds, diapers, sleep and medicine for each day (scroll sideways or use the arrows for earlier days, pinch to zoom, tap a mark for details, **All records** opens the Records card in Routine),
 and small cards that open each tab, with **Measures due** when length or head size has waited about 4 weeks (longer after the first year). Tap the words under the day number (by default "3 months 26
 days of loving you") to write your own; `{age}` stands for the age. Each child keeps their own words.

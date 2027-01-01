@@ -8,7 +8,7 @@ import { doesRecordMatchProfile } from '../../utils/careInterpreter';
 
 /**
  * Overview "Day at a glance": the Rhythms Day timeline in the owner's plain layout (Jan 1 2027).
- * Only the look differs: earlier days, zoom, every kind, totals and the legend all stay.
+ * Only the look differs, and there is no legend: earlier days, zoom, every kind and totals all stay.
  */
 export const OverviewToday: React.FC<{ onNavigateTab: (tab: string) => void }> = ({ onNavigateTab }) => {
   const { activeProfile, routineRecords, sleep, meals, health } = useApp();
@@ -34,19 +34,22 @@ export const OverviewToday: React.FC<{ onNavigateTab: (tab: string) => void }> =
 
   return (
     <section className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs p-4 sm:p-5 flex flex-col gap-2 transition-colors">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-stone-900 dark:text-white">Day at a glance</h2>
-        <button
-          type="button"
-          onClick={openRecords}
-          className="-my-2.5 -mr-1.5 min-h-11 px-1.5 flex items-center gap-0.5 text-xs text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white cursor-pointer"
-        >
-          All records
-          <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-        </button>
-      </div>
       <DayRhythm
-        glance
+        glance={{
+          title: <h2 className="text-sm font-bold text-stone-900 dark:text-white min-[380px]:whitespace-nowrap">Day at a glance</h2>,
+          right: (
+            <button
+              type="button"
+              onClick={openRecords}
+              aria-label="All records"
+              className="-my-2.5 -mr-1.5 min-h-11 px-1.5 flex items-center gap-0.5 text-xs whitespace-nowrap text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white cursor-pointer"
+            >
+              <span className="hidden min-[380px]:inline">All records</span>
+              <span className="min-[380px]:hidden">Records</span>
+              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          ),
+        }}
         routine={profileRoutine}
         meals={meals.activeRecords}
         sleep={sleep.activeRecords}
