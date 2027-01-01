@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { versionFromCommits } from '../src/utils/versionNumber';
+import { releasesFromCommits, versionFromCommits } from '../src/utils/versionNumber';
 
 const direct = (subject: string) => ({ subject, body: '' });
 const merge = (title: string) => ({ subject: 'Merge pull request #331 from a/b', body: `${title}\n\nfeat: not the title` });
@@ -22,5 +22,17 @@ describe('app version number', () => {
   });
   it('is not fooled by words that only look like a mark', () => {
     expect(versionFromCommits([merge('Feature list: shorter'), merge('Rhythms Feed: bigger')])).toBe('1.0.2');
+  });
+});
+
+describe('version history', () => {
+  it('has one release per commit with its title, kind, time and pull request', () => {
+    const at = '2027-01-01T11:40:09+08:00';
+    expect(releasesFromCommits([{ ...merge('feat: new card'), id: 'abc', at }, direct('docs: guide (#333)'), direct('Update colours'), merge('feat!: new look')])).toEqual([
+      { version: '1.1.0', released_at: at, kind: 'feature', title: 'feat: new card', pull_request: 331, commit_id: 'abc' },
+      { version: '1.1.1', released_at: null, kind: 'fix', title: 'docs: guide (#333)', pull_request: 333, commit_id: null },
+      { version: '1.1.2', released_at: null, kind: 'fix', title: 'Update colours', pull_request: null, commit_id: null },
+      { version: '2.0.0', released_at: null, kind: 'big change', title: 'feat!: new look', pull_request: 331, commit_id: null },
+    ]);
   });
 });

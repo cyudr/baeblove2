@@ -265,6 +265,43 @@ await Promise.all([
     await running.waitFor({ state: 'detached' });
     if (db.routine.length !== before) problems.push('cancel a feed: a cancelled feed was saved');
   }),
+  check('Feed in the + menu opens the form', async ({ page, db, tab, saved }) => {
+    const before = db.routine.length;
+    await tab('Growth');
+    await page.getByRole('button', { name: 'Quick log', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Quick log' }).getByRole('button', { name: 'Feed', exact: true }).click();
+    await page.getByRole('button', { name: 'Start the feed timer' }).waitFor();
+    await page.getByRole('button', { name: '120.0', exact: true }).click();
+    await save(page);
+    await saved('routine', before, (r) => r.formula_mL === 120 && !r.feed_duration_min && r.time.startsWith('11:25'));
+  }),
+  check('log a feed from Milk intake', async ({ page, db, tab, saved }) => {
+    const before = db.routine.length;
+    await tab('Routine');
+    const log = page.getByRole('button', { name: 'Log a feed given', exact: true });
+    await log.scrollIntoViewIfNeeded();
+    if (process.env.SHOT_MILK) { await page.waitForTimeout(900); await page.screenshot({ path: `${process.env.SHOT_MILK}-card.png` }); }
+    await log.click();
+    await page.getByRole('button', { name: '120.0', exact: true }).click();
+    await save(page);
+    await saved('routine', before, (r) => r.formula_mL === 120 && r.date === '2026-03-01' && r.time.startsWith('11:25'));
+    // A day before: the form opens on that day.
+    await page.getByLabel('Jump to milk intake date').fill('2026-02-27');
+    await page.getByRole('button', { name: 'Log a feed for 2026-02-27' }).click();
+    if ((await page.getByLabel('Date', { exact: true }).inputValue()) !== '2026-02-27') problems.push('log a feed from Milk intake: the form is not on the day in view');
+    await page.getByRole('button', { name: 'Close', exact: true }).last().click();
+  }),
+  check('log a planned feed once given', async ({ page, db, tab, saved }) => {
+    const before = db.routine.length;
+    await tab('Routine');
+    await page.getByRole('button', { name: 'Add a planned feed for today' }).click();
+    await page.getByLabel('Time', { exact: true }).fill('11:10');
+    if (process.env.SHOT_MILK) await page.screenshot({ path: `${process.env.SHOT_MILK}-planned.png` });
+    await page.getByRole('button', { name: 'Already given? Log the feed' }).click();
+    await page.getByRole('button', { name: 'Start the feed timer' }).waitFor();
+    await save(page);
+    await saved('routine', before, (r) => r.formula_mL > 0 && r.date === '2026-03-01' && r.time.startsWith('11:10'));
+  }),
   check('log a past feed', async ({ page, db, saved }) => {
     const before = db.routine.length;
     await feedForm(page);

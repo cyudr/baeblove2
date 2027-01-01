@@ -80,10 +80,10 @@ Phone or computer browser ──► Vercel (the app + /api functions) ──► 
 1. In the project, open **SQL Editor** (left menu) and choose **New query**.
 2. Open [`supabase/schema.sql`](supabase/schema.sql) from this repository, copy **all** of it,
    paste it into the editor and press **Run**.
-3. It should finish with "Success". Open **Table Editor**: you should see 18 tables, among them
+3. It should finish with "Success". Open **Table Editor**: you should see 19 tables, among them
    `entries`, `growth`, `routine`, `nursing`, `sleep`, `activities`, `meals`, `health`,
    `immunisations`, `alarms`, `songs`, `appConfig`, `notes`, `active_timers`, `timer_drafts`,
-   `bottle_plans`, `ai_messages` and `push_subscriptions`.
+   `bottle_plans`, `ai_messages`, `app_versions` and `push_subscriptions`.
 
 What the file does, in short:
 
@@ -359,8 +359,10 @@ npx vite build        # production build (also: bun run build)
 Rules for changing the code, for people and AI tools alike, are in [`AGENTS.md`](AGENTS.md), including
 where each kind of code goes and how versions and upgrades are handled. Which build a phone
 runs is shown in Settings as "Version 1.4.2 · built <date>": the first
-number goes up for a big change, the second for a new feature, the third for a fix. An open app reloads itself into a new
-version when it is opened again or left alone for a minute, never while a form is open or a song plays.
+number goes up for a big change, the second for a new feature, the third for a fix. An open app checks for a new
+version when it starts, is opened again or comes back online, and every 5 minutes. It reloads itself when it has just
+been opened or was left alone for a minute, never while a form is open or a song plays. Every version, with its time
+and what changed, is kept in the `app_versions` table.
 Google AI Studio can also edit this app: it commits to `main`, and needs the same variables
 under **AI Studio → Settings → Secrets**.
 
@@ -441,10 +443,10 @@ it until the next day, or until something new turns up.
 ### Routine
 Daily care.
 - **Log tiles:** Feed, Diaper, Sleep, Medicine. A feed can be Milk, Meal or Both.
-  Every Feed button (the tile here and on Overview, and Feed in the + menu) starts the feed timer
+  The Feed tile, here and on Overview, starts the feed timer
   and shows it on the **Feed in progress** card. **Finish** there opens the form to enter the amount and
-  save; **Cancel** stops the timer and saves nothing. For a past feed, press Feed, then Finish, and set the
-  time. A feed finished within a minute has no duration. The form can also log a diaper change and any medicine given with the
+  save; **Cancel** stops the timer and saves nothing. To type a feed in without timing it, use
+  Feed in the + menu or **Log feed** on the Milk intake card. A feed finished within a minute has no duration. The form can also log a diaper change and any medicine given with the
   feed (folded until you open it). The diaper has its own time, **Changed at**, which follows the feed's time until you change it. When
   editing a feed saved with a diaper, **Remove diaper, keep the feed** takes only the diaper off. The
   **EBM / Formula / Both** tabs in the milk part show one amount or both; a new feed opens on what
@@ -468,8 +470,9 @@ Daily care.
   baby icon, and its time and minutes next to it, in between the bottles: it counts as a feed and moves the next feed time (switch this off under
   **Formula**, **Count a breastfeed towards the next feed time**, to time it from the last bottle), but has no
   millilitres, so a longer breastfeed gets a wider slice. Under the bar are the EBM and
-  formula in mL, then the gap to the target and the day's breastfeed total, such as Breastfeed 1 h 10 min. Tap a feed to edit it; tap a
-  planned feed to change or skip it. The **+** (**Plan feed**) under the bar, or a tap on an empty part of
+  formula in mL, then the gap to the target and the day's breastfeed total, such as Breastfeed 1 h 10 min. **Log feed** logs a feed
+  that was given, on the day in view. Tap a feed to edit it; tap a
+  planned feed to change or skip it, or to log it once given. The **+** (**Plan feed**) under the bar, or a tap on an empty part of
   today's or tomorrow's bar, adds an extra planned feed. The suggested feed times adjust around every feed you move or add, also the first and last of the day, and keep your baby's usual gap for each time of day. The formula behind the numbers is in the **How it works**
   tab of its pop-up.
 - **Feed plan** (only when needed): when your feeds a day and largest feed cannot reach the recommended amount, it says so

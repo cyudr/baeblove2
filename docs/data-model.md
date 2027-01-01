@@ -17,6 +17,7 @@
 | **Supabase, relational tables** | `growth`, `routine`, `nursing`, `notes`, `songs`, `alarms`, `"appConfig"` | Yes (Realtime) | `src/lib/careTablesStorage.ts` |
 | **Supabase, newer care tables (Dec 2026)** | `sleep`, `activities`, `health`, `meals`, `immunisations` (the app shows a notice until a table exists) | Yes (Realtime) | `src/lib/extraCareTables.ts`, `src/hooks/useCareTable.ts` |
 | **Supabase, shared device state (Dec 2026)** | `active_timers` (running timers), `timer_drafts` (one draft per timer run), `bottle_plans`, `ai_messages` | Yes (Realtime) | `src/lib/sharedState.ts`, `src/hooks/useSharedStateSync.ts`, `src/lib/timerDrafts.ts`, `src/lib/aiMessages.ts` |
+| **Supabase, about the app (Jan 2027)** | `app_versions` (version history) | Yes | `src/lib/appVersionLog.ts` |
 | **Supabase, server-only** | `push_subscriptions` (devices for web push); private schema `backup.row_history` (recycle bin) | No browser access | `api/push-*.ts`; triggers in `schema.sql` |
 | **Supabase Storage (private buckets)** | `photos` (Journal photos), `backups` (daily automatic backups and photo copies) | Through the server only | `api/photos.ts`, `api/_backup.ts` |
 | **Supabase Auth** | Email accounts (made by the owner) and the shared "family" user (made by the server) | Yes | `src/lib/authSession.ts`, `api/_familySession.ts` |
@@ -218,6 +219,12 @@ Filled by the trigger `keep_old_row` on every public table except `push_subscrip
 | `alarm_at` `timestamptz` | `alarms` | The moment of `alarm_date` + `alarm_time`, in GMT. Reminders ring by the clock, so they are not moved when the zone changes. |
 
 `date` and `time` stay the clock time as typed in `time_zone`. Every insert and edit is stamped in one place (`stampWrite` in `src/lib/gmtTimes.ts`, called by `offlineQueue.ts`) and every row is shown in the zone in use (`toActiveZone`). The trigger `keep_gmt_times` corrects the GMT column when only a clock column is changed. Until the SQL has run, the app saves without these columns. Milk stash items and older nursing sessions in `entries` carry the same in their JSON (`timeZone`, `expressedAt` / `loggedAt`).
+
+### 2.13 `app_versions` — version history of the app (Jan 2027, `schema.sql` part 12)
+
+One row per release after 1.0.0: `version` (unique), `released_at` `timestamptz`, `kind` (`big change` / `feature` / `fix`), `title`, `pull_request`, `commit_id`, and `created_at` (when the app wrote the row). The build makes the list from the history of `main` and puts it beside the app as `version-history.json`, on the real site only. The first device that runs a new version adds the rows the table does not have; rows are never changed. `localStorage` `bae_version_logged_v1` holds the version a device last did this for. Without the table the app works as before and tries again at the next start.
+
+---
 
 ## 3. Supabase `entries` table (JSON envelope)
 

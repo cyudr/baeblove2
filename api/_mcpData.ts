@@ -300,6 +300,7 @@ export const RECORD_KINDS = {
   milk_prep_table: { table: 'appConfig', shared: true, stamp: 'created_at', only: isPrepRow, date: byDate, about: 'water, scoops and powder amounts for making formula' },
   lullabies: { table: 'songs', shared: true, stamp: 'created_at', date: byDate, about: 'songs with link, volume and labels' },
   ask_gemini_chats: { table: 'ai_messages', shared: true, stamp: 'created_at', date: byDate, about: 'messages of the Ask Gemini chats in the app' },
+  app_versions: { table: 'app_versions', shared: true, stamp: 'released_at', date: byDate, about: 'version history of the app itself: number, what changed and when' },
 } satisfies Record<string, KindSpec>;
 
 export type RecordKind = keyof typeof RECORD_KINDS;

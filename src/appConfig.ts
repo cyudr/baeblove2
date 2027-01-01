@@ -226,8 +226,10 @@ export const APP_CONFIG = {
 
     /** Reload by itself into a new version (hooks/useAppUpdate.ts). */
     appUpdate: {
-      /** How often to ask the server while the app stays open (15 minutes). */
-      checkEveryMs: 15 * 60_000,
+      /** First question after the app starts: on a weak signal it may have opened from its saved copy. */
+      firstCheckAfterMs: 3_000,
+      /** How often to ask the server while the app stays open (5 minutes). */
+      checkEveryMs: 5 * 60_000,
       /** Shortest time between two checks when the app is opened again and again. */
       minCheckGapMs: 60_000,
       checkTimeoutMs: 8_000,
@@ -239,6 +241,12 @@ export const APP_CONFIG = {
       retryAfterMs: 10 * 60_000,
       /** sessionStorage: the version last reloaded for. */
       triedStorageKey: 'bae_update_tried_v1',
+      /** The list of releases made by the build (vite.config.ts), copied into the app_versions table. */
+      historyUrl: '/version-history.json',
+      /** localStorage: the version this device last copied the list for. */
+      loggedStorageKey: 'bae_version_logged_v1',
+      /** Copy the list this long after the start, so it never slows the opening. */
+      logAfterMs: 10_000,
     },
 
     /** Minutes of inactivity before expanded Log Daily Growth / Routine / Nursing cards auto-fold. */
@@ -302,6 +310,8 @@ export const APP_CONFIG = {
       /** Draft record per timer run (Dec 2026): unfinished logs to complete later (src/lib/timerDrafts.ts). */
       timerDrafts: 'timer_drafts' as const,
       aiMessages: 'ai_messages' as const,
+      /** Every version of the app (Jan 2027), written by src/lib/appVersionLog.ts. */
+      appVersions: 'app_versions' as const,
     },
     /** Sharing running timers and the bottle plan between devices (src/lib/sharedState.ts). */
     sharedState: {
