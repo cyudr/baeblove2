@@ -141,6 +141,9 @@ await Promise.all([
     if (await stoolSwitch.count()) problems.push('Align: Stool only is offered without Diaper');
     await rhythm('Diaper').click();
     await expectLayers('with diaper added', 'sleep,milk,diaper');
+    const rows = (found) => found.evaluateAll((all) => new Set(all.map((e) => Math.round(e.getBoundingClientRect().top))).size);
+    if ((await rows(page.getByRole('group', { name: 'Rhythms to show' }).getByRole('button'))) !== 1) problems.push('Align: the rhythms are not on one row');
+    if ((await rows(page.getByRole('switch', { name: /^(Sequence|Stool only)$/ }))) !== 1) problems.push('Align: Sequence and Stool only are not on one row');
     const all = await diapers();
     await stoolSwitch.click();
     await page.waitForTimeout(300);
