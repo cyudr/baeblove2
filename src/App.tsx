@@ -31,6 +31,7 @@ import { GlobalSongPlayer } from './components/common/GlobalSongPlayer';
 import { AlarmModalManager } from './components/common/AlarmModalManager';
 import { PullToRefresh } from './components/common/PullToRefresh';
 import { useAppUpdate } from './hooks/useAppUpdate';
+import { logAppVersionSoon } from './lib/appVersionLog';
 import { useLogLink } from './hooks/useLogLink';
 import { useAppBadge } from './lib/appBadge';
 import { useSwipeBack } from './hooks/useSwipeBack';
@@ -91,6 +92,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
   useSharedStateSync(activeProfile);
   useAppBadge();
   useEffect(() => preloadLazyViews(), []);
+  useEffect(() => logAppVersionSoon(), []);
 
   const VALID_TABS = new Set(['dashboard', 'charts', 'routine', 'breastfeeding', 'stages-milestones', 'settings']);
   const VALID_SETTINGS_SUBTABS = new Set<SettingsSubTab>([

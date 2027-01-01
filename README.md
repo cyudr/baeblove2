@@ -80,10 +80,10 @@ Phone or computer browser ──► Vercel (the app + /api functions) ──► 
 1. In the project, open **SQL Editor** (left menu) and choose **New query**.
 2. Open [`supabase/schema.sql`](supabase/schema.sql) from this repository, copy **all** of it,
    paste it into the editor and press **Run**.
-3. It should finish with "Success". Open **Table Editor**: you should see 18 tables, among them
+3. It should finish with "Success". Open **Table Editor**: you should see 19 tables, among them
    `entries`, `growth`, `routine`, `nursing`, `sleep`, `activities`, `meals`, `health`,
    `immunisations`, `alarms`, `songs`, `appConfig`, `notes`, `active_timers`, `timer_drafts`,
-   `bottle_plans`, `ai_messages` and `push_subscriptions`.
+   `bottle_plans`, `ai_messages`, `app_versions` and `push_subscriptions`.
 
 What the file does, in short:
 
@@ -359,8 +359,10 @@ npx vite build        # production build (also: bun run build)
 Rules for changing the code, for people and AI tools alike, are in [`AGENTS.md`](AGENTS.md), including
 where each kind of code goes and how versions and upgrades are handled. Which build a phone
 runs is shown in Settings as "Version 1.4.2 · built <date>": the first
-number goes up for a big change, the second for a new feature, the third for a fix. An open app reloads itself into a new
-version when it is opened again or left alone for a minute, never while a form is open or a song plays.
+number goes up for a big change, the second for a new feature, the third for a fix. An open app checks for a new
+version when it starts, is opened again or comes back online, and every 5 minutes. It reloads itself when it has just
+been opened or was left alone for a minute, never while a form is open or a song plays. Every version, with its time
+and what changed, is kept in the `app_versions` table.
 Google AI Studio can also edit this app: it commits to `main`, and needs the same variables
 under **AI Studio → Settings → Secrets**.
 
