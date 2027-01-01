@@ -1,18 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { useFeedingStage } from '../../lib/feedingStage';
 import { careToday, toDayMinute } from '../../lib/dayTimes';
 import { readTimer } from '../../lib/sleepTimerStore';
 import { doesRecordMatchProfile } from '../../utils/careInterpreter';
 import { buildDayData, toSleepSpanRows } from '../views/routine/rhythm/dayRhythmData';
 
 /**
- * What was logged today, for the Overview's two day lines (the green card and Day at a glance).
- * Built by the same code as the Rhythms Day timeline, so all three always agree.
+ * What was logged today, for the day line on the Overview's green card.
+ * Built by the same code as the Rhythms Day timeline, so they always agree.
  */
 export function useTodayMarks() {
   const { activeProfile, routineRecords, sleep, meals, dayTimes } = useApp();
-  const showMeals = useFeedingStage().mealCards;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -49,5 +47,5 @@ export function useTodayMarks() {
     [date, profileRoutine, meals.activeRecords, sleep.activeRecords, running?.startMs, now, dayTimes]
   );
   const at = new Date(now);
-  return { date, data, showMeals, nowMin: toDayMinute(at.getHours() * 60 + at.getMinutes()) };
+  return { date, data, nowMin: toDayMinute(at.getHours() * 60 + at.getMinutes()) };
 }

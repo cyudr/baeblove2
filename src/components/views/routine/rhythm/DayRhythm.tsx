@@ -68,14 +68,20 @@ interface DayRhythmProps {
   showMeals: boolean;
   /** Always show the medicine lane (Routine). Otherwise it appears once a dose has been logged. */
   alwaysShowMedicine?: boolean;
+  /** Overview's Day at a glance (owner's layout, Jan 1 2027): plain lanes first, controls and totals under them. */
+  glance?: boolean;
 }
 
 const LABEL_W = 52;
 const LANE_H = 30;
-const TRACK_H = 6;
+const LANE_TRACK_H = 6;
 /** Row above the lanes that names each day of the strip. */
 const HEAD_H = 16;
 const TOP = HEAD_H + 4;
+/** Day at a glance tells formula from EBM by colour, as the green card above it does. */
+const GLANCE_EBM = '#10b981';
+const GLANCE_FORMULA = '#f59e0b';
+const glanceMilk = (f: { ebm: number; formula: number }) => (f.ebm > f.formula ? GLANCE_EBM : GLANCE_FORMULA);
 const laneY = (i: number) => TOP + i * LANE_H + LANE_H / 2;
 
 /**
@@ -94,7 +100,9 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   runningActivities = {},
   showMeals,
   alwaysShowMedicine = false,
+  glance = false,
 }) => {
+  const TRACK_H = glance ? 8 : LANE_TRACK_H;
   const { dayTimes } = useApp();
   const today = careToday();
   // Redraw once a minute so the now line keeps up with the clock.
@@ -119,6 +127,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   const visibleRef = useRef(visible);
   // Older days may be before the recent history loaded at start.
   useHistoryNeed(visible < today ? shiftYmd(visible, -(stripCfg.renderNearbyDays + stripCfg.minZoomDays)) : null);
+  const [legendOpen, setLegendOpen] = useState(!glance);
   const [focus, setFocus] = useState<LaneKind | null>(null);
   const rhythmEdit = useRhythmEdit();
   const [hoverKey, setHoverKey] = useState<string | null>(null);
@@ -455,11 +464,11 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
           </text>
         )}
         {/* The night (the family's own times) behind the lanes, as on the Align chart. */}
-        {careNightBands(dayTimes).map(([from, to]) => (
+        {!glance && careNightBands(dayTimes).map(([from, to]) => (
           <rect key={from} x={x(from)} y={TOP} width={x(to) - x(from)} height={laneBottom - TOP} className="pointer-events-none fill-slate-500/10 dark:fill-slate-400/15" />
         ))}
         {hourMarks.map(({ at }) =>
-          at === 0 ? null : (
+          at === 0 || glance ? null : (
             <line key={at} x1={x(at * 60)} y1={TOP} x2={x(at * 60)} y2={laneBottom} strokeWidth="1" className="stroke-stone-200 dark:stroke-stone-800" />
           )
         )}
@@ -516,7 +525,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
                     `${d}|milk:${f.id}`,
                     mark.kind === 'pill' ? { kind: 'bar', x: mark.x, w: mark.width, h: mark.height, rx: mark.height / 2 } : { kind: 'dot', cx: mark.cx, r: fr }
                   );
-                  return <DayFeedMark key={f.id} feed={f} mark={mark} r={fr} cy={laneY(li)} x={x} tipKey={`${d}|milk:${f.id}`} />;
+                  return <DayFeedMark key={f.id} feed={f} mark={mark} r={fr} cy={laneY(li)} x={x} tipKey={`${d}|milk:${f.id}`} milkFill={glance ? glanceMilk(f) : undefined} />;
               })}
             {k === 'meal' &&
               data.dayMeals.map((m, n) => (
@@ -638,7 +647,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   return (
     <div className="flex flex-col gap-3 min-w-0" data-no-swipe-back>
       {!shared && (
-        <div className="flex items-center justify-between gap-2">
+        <div className={`flex items-center gap-2 ${glance ? 'order-1' : 'justify-between'}`}>
           <button
             type="button"
             onClick={() => setDate(shiftYmd(visible, -1))}
@@ -658,11 +667,21 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
           >
             <ChevronRight className="w-4 h-4" />
           </button>
+          {glance && (
+            <button
+              type="button"
+              aria-expanded={legendOpen}
+              onClick={() => setLegendOpen((was) => !was)}
+              className="ml-auto min-h-9 px-1 text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white cursor-pointer"
+            >
+              {legendOpen ? 'Hide legend' : 'Legend'}
+            </button>
+          )}
         </div>
       )}
 
       {/* Tap a kind to bring its lane forward; tap again to show all. Totals are for the day in view. */}
-      <div className="flex flex-wrap gap-1.5">
+      <div className={`flex flex-wrap gap-1.5 ${glance ? 'order-2' : ''}`}>
         {lanes.map((k) => {
           const style = DATA_KINDS[k];
           const Icon = style.icon;
@@ -732,8 +751,16 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         </div>
       </ChartTipFrame>
 
-      <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[0.6875rem] text-stone-500 dark:text-stone-400">
+      {legendOpen && (
+      <div className={`flex flex-wrap gap-x-3.5 gap-y-1 ${glance ? 'order-3' : ''} text-[0.6875rem] text-stone-500 dark:text-stone-400`}>
         <span>Milk dot size = volume, feeds within {feedMergeGapMin()} min are one dot</span>
+        {glance &&
+          ([['Mostly EBM', GLANCE_EBM], ['Mostly formula', GLANCE_FORMULA]] as const).map(([word, colour]) => (
+            <span key={word} className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full" style={{ background: colour }} />
+              {word}
+            </span>
+          ))}
         {shownData?.feeds.some((f) => f.breastfed) && (
           <span className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full" style={{ background: DATA_KINDS.latch.chart }} />
@@ -761,7 +788,8 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         <span>Scroll sideways for other days, pinch to zoom</span>
         <span>{rhythmEdit ? 'Tap a dot or bar for details and Edit' : 'Tap a dot or bar for details'}</span>
       </div>
-      {empty && <p className="text-xs text-stone-500 dark:text-stone-400">Nothing logged on this day.</p>}
+      )}
+      {empty && <p className={`text-xs text-stone-500 dark:text-stone-400 ${glance ? 'order-3' : ''}`}>Nothing logged on this day.</p>}
     </div>
   );
 };

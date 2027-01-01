@@ -20,10 +20,12 @@ export const DayFeedMark: React.FC<{
   cy: number;
   x: (min: number) => number;
   tipKey?: string;
-}> = ({ feed, mark, r, cy, x, tipKey }) => {
+  /** Colour of measured milk; the milk colour when left out. */
+  milkFill?: string;
+}> = ({ feed, mark, r, cy, x, tipKey, milkFill = DATA_KINDS.milk.chart }) => {
   const clipId = useId();
   const mixed = feed.breastfed && feed.ml > 0;
-  const fill = feed.breastfed && !mixed ? BREASTFEED : DATA_KINDS.milk.chart;
+  const fill = feed.breastfed && !mixed ? BREASTFEED : milkFill;
   if (mark.kind === 'dot') {
     return <circle data-tip-key={tipKey} cx={mark.cx} cy={cy} r={r} fill={fill} stroke={mixed ? BREASTFEED : 'none'} strokeWidth={mixed ? 2 : 0} />;
   }
