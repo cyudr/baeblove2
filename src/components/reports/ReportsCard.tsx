@@ -8,7 +8,11 @@ import type { ReportKind } from './CareReportModal';
 const CareReportModal = lazyView(() => import('./CareReportModal').then((m) => m.CareReportModal));
 
 /** Opens the daily and the weekly report. On the Overview and in Settings, Reports & backup. */
-export const ReportsCard: React.FC<{ className?: string }> = ({ className = '' }) => {
+export const ReportsCard: React.FC<{
+  className?: string;
+  /** Small drawings above the words (Overview). */
+  pictures?: Partial<Record<ReportKind, React.ReactNode>>;
+}> = ({ className = '', pictures }) => {
   const { activeProfile } = useApp();
   const [open, setOpen] = useState<ReportKind | null>(null);
   if (!activeProfile || activeProfile.type === 'fetal') return null;
@@ -16,14 +20,17 @@ export const ReportsCard: React.FC<{ className?: string }> = ({ className = '' }
     <button
       type="button"
       onClick={() => setOpen(kind)}
-      className="min-w-0 min-h-14 rounded-2xl border border-stone-200 dark:border-stone-800 px-3 py-2 flex items-center gap-2.5 text-left cursor-pointer hover:border-stone-300 dark:hover:border-stone-700 transition-colors"
+      className="min-w-0 min-h-14 rounded-2xl border border-stone-200 dark:border-stone-800 px-3 py-2 flex flex-col justify-center gap-2 text-left cursor-pointer hover:border-stone-300 dark:hover:border-stone-700 transition-colors"
     >
-      <Icon className="w-4 h-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-bold text-stone-900 dark:text-white">{label}</span>
-        <span className="block text-xs text-stone-500 dark:text-stone-400">{sub}</span>
+      {pictures?.[kind]}
+      <span className="w-full flex items-center gap-2.5">
+        <Icon className="w-4 h-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold text-stone-900 dark:text-white">{label}</span>
+          <span className="block text-xs text-stone-500 dark:text-stone-400">{sub}</span>
       </span>
       <ChevronRight className="w-3.5 h-3.5 shrink-0 text-stone-400" aria-hidden="true" />
+      </span>
     </button>
   );
   return (
