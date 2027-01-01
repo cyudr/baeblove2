@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { formatChartDay, formatClock, formatDateWords, formatRecentDate } from '../src/utils/formatDate';
+import { formatChartDay, formatClock, formatDateShort, formatDateWords, formatRecentDate } from '../src/utils/formatDate';
 import { isNextDueStale, nothingSinceLabel } from '../src/utils/nextDue';
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 describe('dates in words (src/utils/formatDate.ts)', () => {
+  it('writes Day at a glance dates as dd mmm yyyy', () => {
+    expect(formatDateShort('2027-01-01')).toBe('01 Jan 2027');
+    expect(formatDateShort('2026-09-29')).toBe('29 Sep 2026');
+  });
+
   it('writes the day before a full month name, with the year only for other years', () => {
     const year = new Date().getFullYear();
     expect(formatDateWords(`${year}-12-16`)).toBe('16 December');

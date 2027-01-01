@@ -16,7 +16,7 @@ import { getRoutineCareDay } from '../../../../utils/careInterpreter';
 import { APP_CONFIG } from '../../../../appConfig';
 import { useApp } from '../../../../context/AppContext';
 import type { RunningSleep } from '../../../../lib/sleepTimerStore';
-import { formatChartDay, formatDateWords } from '../../../../utils/formatDate';
+import { formatChartDay, formatDateShort } from '../../../../utils/formatDate';
 import { ChartTipFrame } from '../../../charts/ChartTip';
 import { isEditableTarget, useRhythmEdit } from '../../../charts/RhythmEdit';
 
@@ -710,8 +710,8 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
       >
         <ChevronLeft className="w-4 h-4" />
       </button>
-      <div className={`font-bold text-stone-900 dark:text-white ${glance ? 'text-xs whitespace-nowrap' : 'text-sm'}`}>
-        {glance && visible < shiftYmd(today, -1) ? formatDateWords(visible) : dayLabel(visible, today)}
+      <div className={`font-bold text-stone-900 dark:text-white ${glance ? 'text-xs whitespace-nowrap tabular-nums' : 'text-sm'}`}>
+        {glance ? formatDateShort(visible) : dayLabel(visible, today)}
       </div>
       <button
         type="button"
