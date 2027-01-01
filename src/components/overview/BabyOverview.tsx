@@ -349,6 +349,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           className={cardClass}
           title={p.isTodayBucket ? 'Feeding today' : `Feeding · ${p.activeDateLabel}`}
           bucket={bucket}
+          plannedFeeds={p.isTodayBucket ? p.plannedFeeds : undefined}
           targetMl={hasTarget ? p.targetMl : null}
           targetStartsDay={p.targetStartsDay}
           gapMl={gapMl}
