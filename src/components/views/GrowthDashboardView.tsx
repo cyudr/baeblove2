@@ -649,7 +649,6 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
             nextFeedDeltaMin={nextFeedDeltaMin}
             onOpenMilk={openMilkDetails}
             onOpenNextFeed={openNextFeedDetails}
-            onOpenRoutineTab={() => onNavigateTab('routine')}
             weightKg={resolvedWeightKg ?? null}
             weightDate={resolvedWeightDate}
             weightIsFromBirth={weightIsFromBirth}
