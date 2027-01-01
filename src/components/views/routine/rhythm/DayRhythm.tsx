@@ -483,7 +483,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
                   : 'fill-stone-500 dark:fill-stone-400'
             }
           >
-            {panelW >= 150 ? (glance && d < shiftYmd(today, -1) ? formatDateShort(d) : dayLabel(d, today)) : d === today ? 'Today' : formatChartDay(d)}
+            {panelW >= 150 ? dayLabel(d, today) : d === today ? 'Today' : formatChartDay(d)}
           </text>
         )}
         {/* The night (the family's own times) behind the lanes, as on the Align chart. */}
