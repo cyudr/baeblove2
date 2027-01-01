@@ -669,7 +669,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
 
       {/* Rhythms: one card, one control row, Milk / Diapers / Gaps tabs */}
       {part !== 'milk' && (
-      <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 shadow-xs flex flex-col gap-3 transition-colors min-w-0">
+      <div id="routine-rhythms" className="scroll-mt-3 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 shadow-xs flex flex-col gap-3 transition-colors min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Rhythms</h3>
           <RhythmDatePicker date={rhythmDate} today={todayStr} min={birthDate} onChange={setRhythmDate} />

@@ -356,8 +356,8 @@ await Promise.all([
     await page.getByText('Yesterday', { exact: true }).first().waitFor();
     await quick(page, 'Back to today');
     await page.getByRole('button', { name: 'Back to today' }).waitFor({ state: 'detached' });
-    await page.getByRole('button', { name: 'All records' }).click();
-    await page.locator('#routine-records').waitFor();
+    await page.getByRole('button', { name: 'Open Rhythms' }).click();
+    await page.locator('#routine-rhythms').waitFor();
   }),
   check('log a past sleep', async ({ page, db, tab, saved }) => {
     const before = db.sleep.length;

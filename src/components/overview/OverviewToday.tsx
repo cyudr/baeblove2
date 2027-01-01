@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, List } from 'lucide-react';
+import { ChartNoAxesGantt, ChevronRight } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useFeedingStage } from '../../lib/feedingStage';
 import { readTimer } from '../../lib/sleepTimerStore';
@@ -9,7 +9,7 @@ import { doesRecordMatchProfile } from '../../utils/careInterpreter';
 
 /**
  * Overview "Day at a glance": the Rhythms Day timeline in the owner's plain layout (Jan 1 2027).
- * No legend, kind buttons or totals (Routine's Rhythms has them); earlier days, zoom and every kind stay.
+ * No legend (Routine's Rhythms has it); earlier days, zoom and every kind stay.
  */
 export const OverviewToday: React.FC<{ onNavigateTab: (tab: string) => void; plannedFeeds?: PlannedFeedSlot[] }> = ({
   onNavigateTab,
@@ -35,12 +35,12 @@ export const OverviewToday: React.FC<{ onNavigateTab: (tab: string) => void; pla
 
   if (activeProfile?.type === 'fetal') return null;
 
-  const openRecords = () => {
+  const openRhythms = () => {
     onNavigateTab('routine');
-    // Routine may still be loading: wait for its Records card, for up to 3 seconds.
+    // Routine may still be loading: wait for its Rhythms card, for up to 3 seconds.
     let tries = 0;
     const find = () => {
-      const el = document.getElementById('routine-records');
+      const el = document.getElementById('routine-rhythms');
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       else if ((tries += 1) < 30) window.setTimeout(find, 100);
     };
@@ -55,18 +55,17 @@ export const OverviewToday: React.FC<{ onNavigateTab: (tab: string) => void; pla
           right: (isToday) => (
             <button
               type="button"
-              onClick={openRecords}
-              aria-label="All records"
+              onClick={openRhythms}
+              aria-label="Open Rhythms"
               className="-my-2.5 -mr-1.5 min-h-11 px-1.5 flex items-center gap-0.5 text-xs whitespace-nowrap text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white cursor-pointer"
             >
               {isToday ? (
                 <>
-                  <span className="hidden min-[380px]:inline">All records</span>
-                  <span className="min-[380px]:hidden">Records</span>
+                  Rhythms
                   <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </>
               ) : (
-                <List className="w-4 h-4" aria-hidden="true" />
+                <ChartNoAxesGantt className="w-4 h-4" aria-hidden="true" />
               )}
             </button>
           ),

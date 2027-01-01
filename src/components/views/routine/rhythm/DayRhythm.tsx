@@ -76,8 +76,7 @@ interface DayRhythmProps {
   /** Always show the medicine lane (Routine). Otherwise it appears once a dose has been logged. */
   alwaysShowMedicine?: boolean;
   /**
-   * Overview's Day at a glance (owner's layout, Jan 1 2027): plain lanes with no legend, kind buttons or
-   * totals, and one top row with this title, the date selector in the middle and `right` at the end. On
+   * Overview's Day at a glance (owner's layout, Jan 1 2027): plain lanes with no legend, and one top row with this title, the date selector in the middle and `right` at the end. On
    * another day a Today button joins `right`, which is told so to take less room.
    */
   glance?: { title: React.ReactNode; right: (isToday: boolean) => React.ReactNode };
@@ -102,7 +101,7 @@ const MILK_TIMES_H = 20;
 /**
  * Day timeline (owner, Dec 18 2026): one continuous strip of days that scrolls sideways like the
  * Milk intake bar. Lane names stay still on the left; each day is one card width, joined to the
- * next at a line (the daily breakpoint) with the day's name above it. The kind buttons and legend show the day
+ * next at a line (the daily breakpoint) with the day's name above it. The legend shows the day
  * that fills most of the strip, and in the Rhythms card that day is the card's chosen day.
  */
 export const DayRhythm: React.FC<DayRhythmProps> = ({
@@ -146,7 +145,6 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   const visibleRef = useRef(visible);
   // Older days may be before the recent history loaded at start.
   useHistoryNeed(visible < today ? shiftYmd(visible, -(stripCfg.renderNearbyDays + stripCfg.minZoomDays)) : null);
-  const [focus, setFocus] = useState<LaneKind | null>(null);
   const rhythmEdit = useRhythmEdit();
   const [hoverKey, setHoverKey] = useState<string | null>(null);
   const [pickKey, setPickKey] = useState<string | null>(null);
@@ -244,7 +242,6 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
 
   const shown = models.get(visible) ?? models.get(dates[dates.length - 1]);
   const shownData = shown?.data;
-  const totals = shown?.totals ?? dayTotals(buildDayData(visible, { routine: [], meals: [], medicine: [], sleepSpans: [], activities: [], runningBath: null, runningActivity: null, runningFussy: null }));
   const anyStoolNoColour = Boolean(shownData?.diapers.some((d) => d.dirty && !d.stoolColour));
   const dayStools = Array.from(
     new Map(
@@ -256,7 +253,6 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   const empty =
     !shownData ||
     shownData.feeds.length + shownData.diapers.length + shownData.dayMeals.length + shownData.sleeps.length + shownData.doses.length + shownData.baths.length + shownData.acts.length + shownData.fussy.length === 0;
-  const faded = (k: LaneKind) => (focus !== null && focus !== k ? 0.25 : 1);
   const activeItem = activeKey ? models.get(activeKey.split('|')[0])?.items.find((it) => it.key === activeKey) ?? null : null;
 
   const closeTip = () => {
@@ -425,7 +421,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     select: setPickKey,
   });
   // Tapping a mark redraws only the days it leaves and enters.
-  const drawDay = useItemCache([models, dayTimes, dates, lanes.join(), panelW, visible, focus, today, Math.floor(Date.now() / 60_000)]);
+  const drawDay = useItemCache([models, dayTimes, dates, lanes.join(), panelW, visible, today, Math.floor(Date.now() / 60_000)]);
 
   const renderDay = (d: string, i: number) => {
     const model = models.get(d);
@@ -514,7 +510,6 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         {lanes.map((k, li) => (
           <line
             key={k}
-            opacity={faded(k)}
             x1={first ? TRACK_H / 2 : 0}
             y1={laneY(li)}
             x2={last ? panelW - TRACK_H / 2 : panelW}
@@ -538,7 +533,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         aria-hidden="true"
       >
         {lanes.map((k, li) => (
-          <g key={k} opacity={faded(k)}>
+          <g key={k}>
             {k === 'milk' &&
               data.feeds.map((f, n) => {
                   // Owner (Dec 19 2026): a feed with a duration stretches over it; its area shows the amount.
@@ -754,32 +749,6 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         !shared && <div className="flex items-center justify-between gap-2">{dateSelector}</div>
       )}
 
-      {/* Tap a kind to bring its lane forward; tap again to show all. Totals are for the day in view. */}
-      {!glance && (
-      <div className="flex flex-wrap gap-1.5">
-        {lanes.map((k) => {
-          const style = DATA_KINDS[k];
-          const Icon = style.icon;
-          const on = focus === k;
-          return (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={on}
-              onClick={() => setFocus(on ? null : k)}
-              className={`shrink-0 min-h-9 px-2.5 rounded-full text-xs font-bold border flex items-center gap-1.5 cursor-pointer transition-colors ${
-                on ? style.solid : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{style.label}</span>
-              <span className="font-mono tabular-nums opacity-80">{totals[k]}</span>
-            </button>
-          );
-        })}
-      </div>
-      )}
-
       <ChartTipFrame
         activeKey={activeItem ? activeItem.key : null}
         placement="above"
@@ -799,7 +768,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
           {/* Lane names stay still while the days scroll. */}
           <svg width={LABEL_W} height={H} viewBox={`0 0 ${LABEL_W} ${H}`} className="block shrink-0" aria-hidden="true">
             {lanes.map((k, li) => (
-              <text key={k} x="0" y={laneY(li) + 3.5} fontSize="10" fontWeight="700" opacity={faded(k)} className="fill-stone-600 dark:fill-stone-300">
+              <text key={k} x="0" y={laneY(li) + 3.5} fontSize="10" fontWeight="700" className="fill-stone-600 dark:fill-stone-300">
                 {DATA_KINDS[k].label}
               </text>
             ))}
