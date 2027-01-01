@@ -408,20 +408,21 @@ their accounts as in 2.4). Each phone then sees the same records, running timers
 
 ## 8. The tabs
 
-The bar at the bottom has three tabs, and two of them have sub tabs under their title:
+The bar at the bottom has four tabs, and Growth has sub tabs under its title:
 
 | Tab | Sub tabs |
 | --- | --- |
 | **Overview** | none |
-| **Rhythms** | Routine, Nursing |
+| **Rhythms** | none |
+| **Nursing** | none |
 | **Growth** | Measures, Health, This stage, Milestones, Journal (a pregnancy: Scans, This stage, Pregnancy Hub, Journal) |
 
-A tab opens on the sub tab you used last.
+Growth opens on the sub tab you used last.
 
 The round **+** button at the bottom right logs anything from any tab.
 
 **Recently deleted.** A deleted record and a cancelled timer are kept for three days, under **Recently
-deleted** at the bottom of the list they came from (Routine, Growth and Nursing Records, the Journal, Milestones,
+deleted** at the bottom of the list they came from (Rhythms, Growth and Nursing Records, the Journal, Milestones,
 Lullabies, Reminders; Data and History has every deleted record). It shows only when there is something to
 put back. **Restore** brings a record back as it was, with what was deleted along with it.
 
@@ -452,7 +453,7 @@ not logged, never counted as zero.
 than usual, fewer wet diapers, watery stool, a pale, red or black stool, or a fever, with what to do. The x hides
 it until the next day, or until something new turns up.
 
-### Rhythms: Routine
+### Rhythms
 Daily care.
 - **Log tiles:** Feed, Diaper, Sleep, Medicine. A feed can be Milk, Meal or Both.
   The Feed tile, here and on Overview, starts the feed timer
@@ -478,7 +479,7 @@ Daily care.
 - **Milk intake:** today's total against the target range (weight × mL per kg per day), a
   sideways-scrolling timeline of past days and tomorrow's plan. It opens on today, and shows today again when you come back to the app after five minutes or more. The plan can hold more feeds than
   your feeds per day when hours or milk are left. Each bottle shows in the colour of its own milk, green for EBM and
-  amber for formula (a bottle with both shows both). A breastfeed logged in Routine shows as a **violet slice** with a
+  amber for formula (a bottle with both shows both). A breastfeed logged in Rhythms shows as a **violet slice** with a
   baby icon, and its time and minutes next to it, in between the bottles: it counts as a feed and moves the next feed time (switch this off under
   **Formula**, **Count a breastfeed towards the next feed time**, to time it from the last bottle), but has no
   millilitres, so a longer breastfeed gets a wider slice. Under the bar are the EBM and
@@ -502,7 +503,7 @@ Daily care.
   pencil to edit that record) and **Records** (everything in one list, filtered by kind and
   caregiver).
 
-### Rhythms: Nursing
+### Nursing
 Pumping and latching. Live timers for left and right with Pause, Resume and Finish (tap **Started** to
 set when it really began, and the minutes follow), a guided power pump, the pump schedule and
 daily goal (**Schedule** can count a latch towards the next pump time). The card at the top always leads with the next recommended pump, over a line of today with pumps, latches and the pumps still planned. Goals follow your last 7 days until you type your own. **Insights** also
@@ -511,10 +512,10 @@ good (CDC/AAP guidance). Small pumps can join the open **fridge bottle**, which 
 oldest milk, or make a new one. Expired milk is not counted and waits under **Show**, where one button
 discards it all (the feed form never offers it). There is also moving and thawing, and a "bottles for tomorrow" plan. Correcting a pump also corrects its
 unused bottle, and a timer that was never saved is shown until you save or clear it. A night mode dims
-the screen during night feeds. A latch, or milk fed fresh, can also be logged as a feed in Routine; edit
+the screen during night feeds. A latch, or milk fed fresh, can also be logged as a feed in Rhythms; edit
 the session to add that feed later or take it out again. Deleting the session deletes that feed too.
 On the latch form, **Weigh before and after** turns two weights (same clothes and diaper) into an estimate
-of the milk taken, about 1 mL for each gram. It goes into the remark and, with "Also log in Routine", into the day's milk.
+of the milk taken, about 1 mL for each gram. It goes into the remark and, with "Also log in Rhythms", into the day's milk.
 The weight before stays on that phone for 3 hours, until after the latch. For past pumps, **Add several
 past pumps at once** on the pump form is one list with one Save.
 
@@ -524,7 +525,7 @@ questions for the doctor. Both have log tiles for Measure, Vaccine and Visit (pa
 check-up). Measure takes the scale reading (raw weight) and the clothes weight (grams by default,
 tap the unit to use kg), and saves the baby's weight as raw minus clothes; all three are kept in
 the database. Length and temperature open from their chips in the same form,
-and a diaper change can be logged with it (it counts in Routine like any other diaper). When you
+and a diaper change can be logged with it (it counts in Rhythms like any other diaper). When you
 edit a record, the bin next to its diaper removes only the diaper. The growth chart shows WHO 2006 or Singapore percentiles with a smoothed trend and a
 projection; pinch to zoom, tap to inspect. Under it, the growth velocity chart shows how fast the baby grows: weight in g/day,
 length and head size in cm/month, as logged (x), fitted (line) and against the median. The gain in g/day, on Growth and on Overview, is

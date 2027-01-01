@@ -292,7 +292,7 @@ export const NursingRecordsCard: React.FC<NursingRecordsCardProps> = ({
                         : formatStorageLocationLabel(s.storageLocation)
                       : null,
                     s.comfortLevel && s.comfortLevel !== 'comfortable' ? formatComfortLabel(s.comfortLevel) : null,
-                    routineSessionIds.has(s.id) ? 'In Routine' : null,
+                    routineSessionIds.has(s.id) ? 'In Rhythms' : null,
                   ].filter(Boolean);
                   return (
                     <React.Fragment key={s.id}>

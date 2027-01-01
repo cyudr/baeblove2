@@ -99,7 +99,7 @@ export const WeighLatch: React.FC<{ notes: string; onNotes: (notes: string) => v
         {estimate
           ? inRoutine
             ? 'An estimate. Saved in the remark and counted in the day’s milk.'
-            : 'An estimate. Saved in the remark. Tick “Also log in Routine” to count it in the day’s milk.'
+            : 'An estimate. Saved in the remark. Tick “Also log in Rhythms” to count it in the day’s milk.'
           : 'Same clothes and same diaper both times. A scale that steps by 5 g or more only gives a rough amount.'}
         {!estimate && !editing && before && !after ? ' The weight before is kept here until after the latch.' : ''}
       </p>

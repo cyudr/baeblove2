@@ -203,7 +203,7 @@ export const SavedDiapers: React.FC<{ of: LinkedRef | null; noun: string }> = ({
               </span>
             </li>
           ))}
-          <li className="text-[0.6875rem] text-stone-500 dark:text-stone-400">To change one, edit it in Routine, under Records.</li>
+          <li className="text-[0.6875rem] text-stone-500 dark:text-stone-400">To change one, edit it in Rhythms, under Records.</li>
         </ul>
       )}
       {removeError && (

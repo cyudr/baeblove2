@@ -614,7 +614,7 @@ export const GrowthTabView: React.FC<GrowthTabViewProps> = ({
     ) {
       setGrowthError(
         hasDiaper(diaper)
-          ? 'Enter a measurement too (weight, length, temperature, or remark). To log only a diaper, use Diaper in Routine.'
+          ? 'Enter a measurement too (weight, length, temperature, or remark). To log only a diaper, use Diaper in Rhythms.'
           : 'Enter at least one measurement (weight, length, temperature, or remark).'
       );
       return;

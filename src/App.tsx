@@ -19,7 +19,7 @@ import type {
 import { Navbar } from './components/layout/Navbar';
 import { MobileTabBar } from './components/layout/MobileTabBar';
 import { SubTabRow } from './components/layout/SubTabRow';
-import { NAV_TABS, RHYTHMS_SUB_TABS, growthSubTabs, navTabOf } from './components/layout/tabGroups';
+import { NAV_TABS, growthSubTabs, navTabOf } from './components/layout/tabGroups';
 import { GrowthDashboardView } from './components/views/GrowthDashboardView';
 import type { StagesMilestonesSubTab } from './components/views/StagesAndMilestonesView';
 import { QuickLogButton } from './components/common/QuickLogButton';
@@ -322,9 +322,6 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
     else navigateToTab(tab);
   };
 
-  const rhythmsSubTabs = (
-    <SubTabRow label="Rhythms" tabs={RHYTHMS_SUB_TABS} current={activeTab} onSelect={navigateToTab} />
-  );
   const isBabyProfile = activeProfile?.type === 'baby';
   const growthRow = (
     <SubTabRow
@@ -450,10 +447,9 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
         )}
 
         {activeTab === 'routine' && (
-          <ErrorBoundary key={`routine-${dayTimes.dayBreak}-${dayTimes.feedGroupMin}-${timeZone}`} area="Routine" subTabs={rhythmsSubTabs}>
+          <ErrorBoundary key={`routine-${dayTimes.dayBreak}-${dayTimes.feedGroupMin}-${timeZone}`} area="Rhythms">
             <Suspense fallback={<TabLoading />}>
               <RoutineView
-                subTabs={rhythmsSubTabs}
                 initialEditRecord={editingRoutineRecord}
                 onClearInitialEdit={() => setEditingRoutineRecord(null)}
               />
@@ -462,9 +458,9 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
         )}
 
         {activeTab === 'breastfeeding' && (
-          <ErrorBoundary key={`breastfeeding-${dayTimes.dayBreak}-${timeZone}`} area="Nursing" subTabs={rhythmsSubTabs}>
+          <ErrorBoundary key={`breastfeeding-${dayTimes.dayBreak}-${timeZone}`} area="Nursing">
             <Suspense fallback={<TabLoading />}>
-              <BreastfeedingView subTabs={rhythmsSubTabs} />
+              <BreastfeedingView />
             </Suspense>
           </ErrorBoundary>
         )}

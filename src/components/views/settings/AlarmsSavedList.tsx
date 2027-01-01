@@ -108,7 +108,7 @@ export const AlarmsSavedList: React.FC<AlarmsSavedListProps> = ({
               No reminders here
             </p>
             <p className="text-xs text-stone-500 dark:text-stone-400">
-              Tap <strong>New reminder</strong>, or use <strong>Add to Alarm</strong> in the Rhythms tab.
+              Tap <strong>New reminder</strong>, or use <strong>Add to Alarm</strong> on the Rhythms or Nursing tab.
             </p>
           </div>
         ) : (

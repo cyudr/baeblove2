@@ -80,8 +80,7 @@ import { useNursingRecordsList } from './nursing/useNursingRecordsList';
 import { useNursingStash } from './nursing/useNursingStash';
 import { useNursingSessionActions } from './nursing/useNursingSessionActions';
 
-/** `subTabs`: the Rhythms tab's sub tabs, shown under the title. */
-export const BreastfeedingView: React.FC<{ subTabs?: React.ReactNode }> = ({ subTabs }) => {
+export const BreastfeedingView: React.FC = () => {
   const {
     activeProfile,
     activeBreastfeedingSessions,
@@ -622,8 +621,8 @@ export const BreastfeedingView: React.FC<{ subTabs?: React.ReactNode }> = ({ sub
     const row = linkedRoutineRow(s, profileRoutineRecords);
     if (!row) return undefined;
     return removeFeedFromRow(s, row) === 'delete'
-      ? `Its feed ${(row.time ?? '').slice(0, 5)} in Routine is deleted too.`
-      : `Its feed ${(row.time ?? '').slice(0, 5)} is taken out of Routine too. What else is on that Routine record stays.`;
+      ? `Its feed ${(row.time ?? '').slice(0, 5)} in Rhythms is deleted too.`
+      : `Its feed ${(row.time ?? '').slice(0, 5)} is taken out of Rhythms too. What else is on that record stays.`;
   };
   const deleteSession = async (s: BreastfeedingSession) => {
     const row = linkedRoutineRow(s, routineRowsRef.current);
@@ -635,7 +634,7 @@ export const BreastfeedingView: React.FC<{ subTabs?: React.ReactNode }> = ({ sub
     if (!row) return;
     const change = removeFeedFromRow(s, row);
     const feed = change === 'delete' ? await removeRoutineRecord(row.id) : await editRoutineRecord(row.id, change);
-    if (feed.error) setFormNotice(`The session was deleted, but not its feed in Routine: ${feed.error}`);
+    if (feed.error) setFormNotice(`The session was deleted, but not its feed in Rhythms: ${feed.error}`);
   };
 
   const openBottle = useMemo(
@@ -972,9 +971,8 @@ export const BreastfeedingView: React.FC<{ subTabs?: React.ReactNode }> = ({ sub
     <div className="space-y-3">
       {/* Header: title, age line, Schedule + Freshness, Ask Gemini */}
       <TabHeader
-        title="Rhythms"
+        title="Nursing"
         geminiLabel="Ask Gemini about nursing"
-        subTabs={subTabs}
         subtitle={
           activeProfile && (
             <>
