@@ -78,7 +78,7 @@ const LANE_TRACK_H = 6;
 /** Row above the lanes that names each day of the strip. */
 const HEAD_H = 16;
 const TOP = HEAD_H + 4;
-/** Day at a glance tells formula from EBM by colour, as the green card above it does. */
+/** Day at a glance tells formula from EBM by colour. */
 const GLANCE_EBM = '#10b981';
 const GLANCE_FORMULA = '#f59e0b';
 const glanceMilk = (f: { ebm: number; formula: number }) => (f.ebm > f.formula ? GLANCE_EBM : GLANCE_FORMULA);
