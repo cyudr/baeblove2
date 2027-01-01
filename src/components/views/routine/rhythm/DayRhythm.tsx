@@ -15,7 +15,7 @@ import { getRoutineCareDay } from '../../../../utils/careInterpreter';
 import { APP_CONFIG } from '../../../../appConfig';
 import { useApp } from '../../../../context/AppContext';
 import type { RunningSleep } from '../../../../lib/sleepTimerStore';
-import { formatChartDay } from '../../../../utils/formatDate';
+import { formatChartDay, formatDateWords } from '../../../../utils/formatDate';
 import { ChartTipFrame } from '../../../charts/ChartTip';
 import { isEditableTarget, useRhythmEdit } from '../../../charts/RhythmEdit';
 
@@ -68,8 +68,11 @@ interface DayRhythmProps {
   showMeals: boolean;
   /** Always show the medicine lane (Routine). Otherwise it appears once a dose has been logged. */
   alwaysShowMedicine?: boolean;
-  /** Overview's Day at a glance (owner's layout, Jan 1 2027): plain lanes first, controls and totals under them. */
-  glance?: boolean;
+  /**
+   * Overview's Day at a glance (owner's layout, Jan 1 2027): plain lanes, no legend, totals under them, and
+   * one top row with this title, the date selector in the middle and `right` at the end.
+   */
+  glance?: { title: React.ReactNode; right: React.ReactNode };
 }
 
 const LABEL_W = 52;
@@ -82,6 +85,9 @@ const TOP = HEAD_H + 4;
 const GLANCE_EBM = '#10b981';
 const GLANCE_FORMULA = '#f59e0b';
 const glanceMilk = (f: { ebm: number; formula: number }) => (f.ebm > f.formula ? GLANCE_EBM : GLANCE_FORMULA);
+/** Small to look at, easy to hit: the date selector shares Day at a glance's top row. */
+const glanceBtn =
+  'w-7 min-[380px]:w-8 h-11 -my-2 flex items-center justify-center text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white disabled:opacity-30 cursor-pointer disabled:cursor-default';
 const laneY = (i: number) => TOP + i * LANE_H + LANE_H / 2;
 
 /**
@@ -100,7 +106,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   runningActivities = {},
   showMeals,
   alwaysShowMedicine = false,
-  glance = false,
+  glance,
 }) => {
   const TRACK_H = glance ? 8 : LANE_TRACK_H;
   const { dayTimes } = useApp();
@@ -127,7 +133,6 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
   const visibleRef = useRef(visible);
   // Older days may be before the recent history loaded at start.
   useHistoryNeed(visible < today ? shiftYmd(visible, -(stripCfg.renderNearbyDays + stripCfg.minZoomDays)) : null);
-  const [legendOpen, setLegendOpen] = useState(!glance);
   const [focus, setFocus] = useState<LaneKind | null>(null);
   const rhythmEdit = useRhythmEdit();
   const [hoverKey, setHoverKey] = useState<string | null>(null);
@@ -644,44 +649,46 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
     );
   };
 
+  const dateSelector = (
+    <>
+      <button
+        type="button"
+        onClick={() => setDate(shiftYmd(visible, -1))}
+        disabled={visibleIdx <= 0}
+        aria-label="Previous day"
+        className={glance ? glanceBtn : tinyBtn}
+      >
+        <ChevronLeft className="w-4 h-4" />
+      </button>
+      <div className={`font-bold text-stone-900 dark:text-white ${glance ? 'text-xs whitespace-nowrap' : 'text-sm'}`}>
+        {glance && visible < shiftYmd(today, -1) ? formatDateWords(visible) : dayLabel(visible, today)}
+      </div>
+      <button
+        type="button"
+        onClick={() => setDate(shiftYmd(visible, 1))}
+        disabled={visible >= today}
+        aria-label="Next day"
+        className={glance ? glanceBtn : tinyBtn}
+      >
+        <ChevronRight className="w-4 h-4" />
+      </button>
+    </>
+  );
+
   return (
     <div className="flex flex-col gap-3 min-w-0" data-no-swipe-back>
-      {!shared && (
-        <div className={`flex items-center gap-2 ${glance ? 'order-1' : 'justify-between'}`}>
-          <button
-            type="button"
-            onClick={() => setDate(shiftYmd(visible, -1))}
-            disabled={visibleIdx <= 0}
-            aria-label="Previous day"
-            className={tinyBtn}
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <div className="text-sm font-bold text-stone-900 dark:text-white">{dayLabel(visible, today)}</div>
-          <button
-            type="button"
-            onClick={() => setDate(shiftYmd(visible, 1))}
-            disabled={visible >= today}
-            aria-label="Next day"
-            className={tinyBtn}
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-          {glance && (
-            <button
-              type="button"
-              aria-expanded={legendOpen}
-              onClick={() => setLegendOpen((was) => !was)}
-              className="ml-auto min-h-9 px-1 text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white cursor-pointer"
-            >
-              {legendOpen ? 'Hide legend' : 'Legend'}
-            </button>
-          )}
+      {glance ? (
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center">
+          {glance.title}
+          <div className="flex items-center">{dateSelector}</div>
+          <div className="flex justify-end">{glance.right}</div>
         </div>
+      ) : (
+        !shared && <div className="flex items-center justify-between gap-2">{dateSelector}</div>
       )}
 
       {/* Tap a kind to bring its lane forward; tap again to show all. Totals are for the day in view. */}
-      <div className={`flex flex-wrap gap-1.5 ${glance ? 'order-2' : ''}`}>
+      <div className={`flex flex-wrap gap-1.5 ${glance ? 'order-1' : ''}`}>
         {lanes.map((k) => {
           const style = DATA_KINDS[k];
           const Icon = style.icon;
@@ -751,16 +758,9 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         </div>
       </ChartTipFrame>
 
-      {legendOpen && (
-      <div className={`flex flex-wrap gap-x-3.5 gap-y-1 ${glance ? 'order-3' : ''} text-[0.6875rem] text-stone-500 dark:text-stone-400`}>
+      {!glance && (
+      <div className={`flex flex-wrap gap-x-3.5 gap-y-1 text-[0.6875rem] text-stone-500 dark:text-stone-400`}>
         <span>Milk dot size = volume, feeds within {feedMergeGapMin()} min are one dot</span>
-        {glance &&
-          ([['Mostly EBM', GLANCE_EBM], ['Mostly formula', GLANCE_FORMULA]] as const).map(([word, colour]) => (
-            <span key={word} className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full" style={{ background: colour }} />
-              {word}
-            </span>
-          ))}
         {shownData?.feeds.some((f) => f.breastfed) && (
           <span className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full" style={{ background: DATA_KINDS.latch.chart }} />
@@ -789,7 +789,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         <span>{rhythmEdit ? 'Tap a dot or bar for details and Edit' : 'Tap a dot or bar for details'}</span>
       </div>
       )}
-      {empty && <p className={`text-xs text-stone-500 dark:text-stone-400 ${glance ? 'order-3' : ''}`}>Nothing logged on this day.</p>}
+      {empty && <p className={`text-xs text-stone-500 dark:text-stone-400 ${glance ? 'order-1' : ''}`}>Nothing logged on this day.</p>}
     </div>
   );
 };

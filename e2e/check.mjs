@@ -353,8 +353,7 @@ await Promise.all([
     await saved('sleep', before, (r) => r.duration_min === 30);
     await tab('Overview');
     await quick(page, 'Previous day');
-    await quick(page, 'Legend');
-    await page.getByText('Milk dot size = volume').first().waitFor();
+    await page.getByText('Yesterday', { exact: true }).first().waitFor();
     await page.getByRole('button', { name: 'All records' }).click();
     await page.locator('#routine-records').waitFor();
   }),
