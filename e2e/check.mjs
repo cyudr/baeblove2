@@ -338,6 +338,23 @@ await Promise.all([
     await save(page);
     await saved('sleep', before, (r) => r.duration_min === 45 && r.time.startsWith('11:25') && r.end_time.startsWith('12:10'));
   }),
+  check('asleep or awake on Overview', async ({ page, db, tab, saved }) => {
+    const before = db.sleep.length;
+    await quick(page, 'Fell asleep');
+    await page.getByRole('button', { name: /^Asleep for/ }).waitFor();
+    await tab('Overview');
+    await page.locator('[data-sleep-state="asleep"]').scrollIntoViewIfNeeded();
+    await page.clock.fastForward('00:02');
+    await page.waitForTimeout(300);
+    if (await page.getByRole('button', { name: /^Asleep for/ }).count()) problems.push('asleep on Overview: the floating Asleep button is shown as well');
+    await page.clock.fastForward('30:00');
+    await quick(page, 'Woke up');
+    await save(page);
+    await saved('sleep', before, (r) => r.duration_min === 30);
+    await tab('Overview');
+    await page.getByRole('button', { name: 'All records' }).click();
+    await page.locator('#routine-records').waitFor();
+  }),
   check('log a past sleep', async ({ page, db, tab, saved }) => {
     const before = db.sleep.length;
     await tab('Routine');

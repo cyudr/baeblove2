@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Plus, X, Scale, Thermometer, Sparkles } from 'lucide-react';
 import { DATA_KINDS, type DataKind } from '../../lib/dataKinds';
 import type { LucideIcon } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { QUICK_LOG_TAB, requestQuickLog, type QuickLogKind } from '../../lib/quickLogIntent';
 import { useLongPress } from '../../hooks/useLongPress';
+import { useOnScreen } from '../../hooks/useOnScreen';
 
 export interface QuickLogItem {
   kind: QuickLogKind;
@@ -51,52 +52,12 @@ interface QuickLogButtonProps {
   onAskGemini?: () => void;
 }
 
-/**
- * True while a tab's own log tiles (marked `data-log-tiles`) are on screen: the + button then
- * steps aside, since the tiles do the same job and it would cover them (round 3 review, U12).
- */
-function useLogTilesOnScreen(): boolean {
-  const [onScreen, setOnScreen] = useState(false);
-  useEffect(() => {
-    let frame = 0;
-    const check = () => {
-      frame = 0;
-      const vh = window.innerHeight;
-      const visible = Array.from(document.querySelectorAll<HTMLElement>('[data-log-tiles]')).some((el) => {
-        if (el.closest('.bae-overlay')) return false;
-        const r = el.getBoundingClientRect();
-        return r.height > 0 && r.bottom > 0 && r.top < vh;
-      });
-      setOnScreen(visible);
-    };
-    const schedule = () => {
-      if (!frame) frame = window.requestAnimationFrame(check);
-    };
-    check();
-    // Capture: the app scrolls inside its own area, and scroll events do not bubble up to the window.
-    window.addEventListener('scroll', schedule, { passive: true, capture: true });
-    window.addEventListener('resize', schedule);
-    // Tab switches and folds change the page without scrolling: check soon after any tap,
-    // and every so often for anything else.
-    const onTap = () => window.setTimeout(schedule, 120);
-    document.addEventListener('click', onTap, true);
-    const id = window.setInterval(check, 800);
-    return () => {
-      window.removeEventListener('scroll', schedule, { capture: true });
-      window.removeEventListener('resize', schedule);
-      document.removeEventListener('click', onTap, true);
-      window.clearInterval(id);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, []);
-  return onScreen;
-}
-
 /** The + button in the same place on every tab (above the tab bar on phones). */
 export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate, onAskGemini }) => {
   const { activeProfile } = useApp();
   const [isOpen, setIsOpen] = useState(false);
-  const tilesOnScreen = useLogTilesOnScreen();
+  // A tab's own log tiles do the same job and the + button would cover them (round 3 review, U12).
+  const tilesOnScreen = useOnScreen('[data-log-tiles]');
 
   if (!activeProfile || activeProfile.type === 'fetal') return null;
 
