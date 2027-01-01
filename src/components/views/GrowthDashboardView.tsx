@@ -392,26 +392,25 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
     }
   );
   const overviewTodayYmd = careToday();
-  const nextFeedRec =
-    routineInsights.todayBucket.date === overviewTodayYmd
-      ? applyPlanToNextFeed(
-          suggestedNextFeedRec,
-          planForNextFeed({
-            rec: suggestedNextFeedRec,
-            todayYmd: overviewTodayYmd,
-            totalMl: routineInsights.todayBucket.totalMl,
-            targetMl: routineInsights.estimatedTargetMl,
-            recommendedFeedMl: routineInsights.recommendedFeedMl,
-            perFeedMaxMl: routineInsights.perFeedMaxMl,
-            minFeedMl: routineInsights.minFeedSettingMl,
-            loggedTimes: loggedFeedTimes(routineInsights.todayBucket, suggestedNextFeedRec),
-            edits: milkPlanEdits[overviewTodayYmd] ?? [],
-      nextDayEdits: milkPlanEdits[nextDayYmd(overviewTodayYmd)] ?? [],
-      feedsPerDay: routineInsights.feedsPerDay,
-          }),
-          Date.now()
-        )
-      : suggestedNextFeedRec;
+  const nextFeedPlan =
+    suggestedNextFeedRec && routineInsights.todayBucket.date === overviewTodayYmd
+      ? planForNextFeed({
+          rec: suggestedNextFeedRec,
+          todayYmd: overviewTodayYmd,
+          totalMl: routineInsights.todayBucket.totalMl,
+          targetMl: routineInsights.estimatedTargetMl,
+          recommendedFeedMl: routineInsights.recommendedFeedMl,
+          perFeedMaxMl: routineInsights.perFeedMaxMl,
+          minFeedMl: routineInsights.minFeedSettingMl,
+          loggedTimes: loggedFeedTimes(routineInsights.todayBucket, suggestedNextFeedRec),
+          edits: milkPlanEdits[overviewTodayYmd] ?? [],
+          nextDayEdits: milkPlanEdits[nextDayYmd(overviewTodayYmd)] ?? [],
+          feedsPerDay: routineInsights.feedsPerDay,
+        })
+      : null;
+  const nextFeedRec = nextFeedPlan
+    ? applyPlanToNextFeed(suggestedNextFeedRec, nextFeedPlan, Date.now())
+    : suggestedNextFeedRec;
   const intervalSummary = buildDailyRoutineIntervalSummary(profileRoutineRecords);
   const focusIntervalBucket = intervalSummary.dailyMap.get(routineInsights.todayBucket.date);
 
@@ -620,6 +619,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
         {/* ============================================================== */}
         {isBaby && (
           <BabyOverview
+            plannedFeeds={nextFeedPlan?.slots}
             name={activeProfile.name}
             ageLabel={currentBabyAgeLabel}
             ageDays={currentBabyAgeDays}

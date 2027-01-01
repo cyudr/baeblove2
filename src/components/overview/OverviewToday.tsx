@@ -1,22 +1,37 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useFeedingStage } from '../../lib/feedingStage';
 import { readTimer } from '../../lib/sleepTimerStore';
 import { DayRhythm } from '../views/routine/RhythmViews';
+import type { PlannedFeedSlot } from '../../utils/milkPlan';
 import { doesRecordMatchProfile } from '../../utils/careInterpreter';
 
 /**
  * Overview "Day at a glance": the Rhythms Day timeline in the owner's plain layout (Jan 1 2027).
  * Only the look differs, and there is no legend: earlier days, zoom, every kind and totals all stay.
  */
-export const OverviewToday: React.FC<{ onNavigateTab: (tab: string) => void }> = ({ onNavigateTab }) => {
+export const OverviewToday: React.FC<{ onNavigateTab: (tab: string) => void; plannedFeeds?: PlannedFeedSlot[] }> = ({
+  onNavigateTab,
+  plannedFeeds,
+}) => {
   const { activeProfile, routineRecords, sleep, meals, health } = useApp();
   const profileRoutine = useMemo(
     () => (activeProfile ? routineRecords.filter((r) => doesRecordMatchProfile(r, activeProfile)) : routineRecords),
     [routineRecords, activeProfile]
   );
   const showMeals = useFeedingStage().mealCards;
+  // A sleep timer started elsewhere (another phone, another tab) shows without waiting for the next redraw.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const tick = () => setTick((n) => n + 1);
+    const id = window.setInterval(tick, 15_000);
+    window.addEventListener('storage', tick);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('storage', tick);
+    };
+  }, []);
 
   if (activeProfile?.type === 'fetal') return null;
 
@@ -56,6 +71,7 @@ export const OverviewToday: React.FC<{ onNavigateTab: (tab: string) => void }> =
         medicine={health.activeRecords}
         runningSleep={readTimer(activeProfile?.id)}
         showMeals={showMeals}
+        plannedFeeds={plannedFeeds}
       />
     </section>
   );
