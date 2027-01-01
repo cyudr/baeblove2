@@ -71,7 +71,7 @@ interface RoutineSummaryAndChartsGridProps {
    * Gets the weight behind the shown day's target when a past day is in view; undefined on today and
    * tomorrow (the current weight), null when the past day has no weight.
    */
-  milkSuggestionSlot?: (pastDayWeight: ResolvedDailyWeight | null | undefined) => React.ReactNode;
+  milkSuggestionSlot?: (pastDayWeight: ResolvedDailyWeight | null | undefined, pastDay: string | null) => React.ReactNode;
   /**
    * Extra Rhythms tabs drawn by the Routine tab (see routine/RhythmViews.tsx): the day timeline
    * and the sleep, meals and medicine charts. A tab is shown only when its slot is given.
@@ -93,6 +93,8 @@ interface RoutineSummaryAndChartsGridProps {
   part?: 'all' | 'milk' | 'rhythms';
   /** Tap a logged slice of the Milk intake bar: open that feed log for editing. */
   onEditFeedRecord?: (row: RoutineRecord) => void;
+  /** Log a feed that was given, from a planned feed's pop-up. */
+  onLogGivenFeed?: (given: { atMs: number | null; ml: number | null }) => void;
 }
 
 export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridProps> = ({
@@ -113,6 +115,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
   feedParts,
   part = 'all',
   onEditFeedRecord,
+  onLogGivenFeed,
 }) => {
   const showMilk = feedParts?.milk ?? true;
   // Tap the Milk intake bar: logged slices open the feed log, planned slices change the plan.
@@ -526,7 +529,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
             </div>
           </div>
 
-          {milkSuggestionSlot?.(visibleMilkDate < todayStr && visibleMilkDate !== focusDate ? resolveWeightForDate(visibleMilkDate) : undefined)}
+          {milkSuggestionSlot?.(visibleMilkDate < todayStr && visibleMilkDate !== focusDate ? resolveWeightForDate(visibleMilkDate) : undefined, visibleMilkDate < todayStr && visibleMilkDate !== focusDate ? visibleMilkDate : null)}
 
           {/* Totals for the day the bar below mostly shows; they stay still while the bar scrolls.
               The box never shrinks while scrolling, so the bar strip below does not jump. */}
@@ -649,6 +652,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
           profileId={profile.id}
           dayHasEdits={(planEditsByDay[plannedPick.date] ?? []).length > 0}
           recommendedFeedMl={routineInsights.recommendedFeedMl}
+          onLogGiven={plannedPick.forecast ? undefined : onLogGivenFeed}
           onClose={closePlannedPick}
         />
       )}

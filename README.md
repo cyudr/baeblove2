@@ -441,10 +441,10 @@ it until the next day, or until something new turns up.
 ### Routine
 Daily care.
 - **Log tiles:** Feed, Diaper, Sleep, Medicine. A feed can be Milk, Meal or Both.
-  Every Feed button (the tile here and on Overview, and Feed in the + menu) starts the feed timer
+  The Feed tile, here and on Overview, starts the feed timer
   and shows it on the **Feed in progress** card. **Finish** there opens the form to enter the amount and
-  save; **Cancel** stops the timer and saves nothing. For a past feed, press Feed, then Finish, and set the
-  time. A feed finished within a minute has no duration. The form can also log a diaper change and any medicine given with the
+  save; **Cancel** stops the timer and saves nothing. To type a feed in without timing it, use
+  Feed in the + menu or **Log feed** on the Milk intake card. A feed finished within a minute has no duration. The form can also log a diaper change and any medicine given with the
   feed (folded until you open it). The diaper has its own time, **Changed at**, which follows the feed's time until you change it. When
   editing a feed saved with a diaper, **Remove diaper, keep the feed** takes only the diaper off. The
   **EBM / Formula / Both** tabs in the milk part show one amount or both; a new feed opens on what
@@ -468,8 +468,9 @@ Daily care.
   baby icon, and its time and minutes next to it, in between the bottles: it counts as a feed and moves the next feed time (switch this off under
   **Formula**, **Count a breastfeed towards the next feed time**, to time it from the last bottle), but has no
   millilitres, so a longer breastfeed gets a wider slice. Under the bar are the EBM and
-  formula in mL, then the gap to the target and the day's breastfeed total, such as Breastfeed 1 h 10 min. Tap a feed to edit it; tap a
-  planned feed to change or skip it. The **+** (**Plan feed**) under the bar, or a tap on an empty part of
+  formula in mL, then the gap to the target and the day's breastfeed total, such as Breastfeed 1 h 10 min. **Log feed** logs a feed
+  that was given, on the day in view. Tap a feed to edit it; tap a
+  planned feed to change or skip it, or to log it once given. The **+** (**Plan feed**) under the bar, or a tap on an empty part of
   today's or tomorrow's bar, adds an extra planned feed. The suggested feed times adjust around every feed you move or add, also the first and last of the day, and keep your baby's usual gap for each time of day. The formula behind the numbers is in the **How it works**
   tab of its pop-up.
 - **Feed plan** (only when needed): when your feeds a day and largest feed cannot reach the recommended amount, it says so

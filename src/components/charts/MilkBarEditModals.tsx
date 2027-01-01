@@ -46,8 +46,10 @@ export const PlannedFeedModal: React.FC<{
   /** The day has hand changes (offers "Undo all changes for this day"). */
   dayHasEdits: boolean;
   recommendedFeedMl: number | null;
+  /** The feed was given: opens the feed form with the time and amount in this pop-up. */
+  onLogGiven?: (given: { atMs: number | null; ml: number | null }) => void;
   onClose: () => void;
-}> = ({ pick, profileId, dayHasEdits, recommendedFeedMl, onClose }) => {
+}> = ({ pick, profileId, dayHasEdits, recommendedFeedMl, onLogGiven, onClose }) => {
   const [time, setTime] = useState(pick.time);
   const [amount, setAmount] = useState(pick.volumeMl > 0 ? String(Math.round(pick.volumeMl)) : '');
   const [error, setError] = useState<string | null>(null);
@@ -101,6 +103,10 @@ export const PlannedFeedModal: React.FC<{
   const removeAdded = () => {
     removeAddedFeed(profileId, pick.date, pick.time);
     onClose();
+  };
+  const logGiven = () => {
+    onClose();
+    onLogGiven?.({ atMs: planTimeMs(pick.date, time), ml: parseMl(amount) });
   };
   const undoDay = () => {
     clearMilkPlanDay(profileId, pick.date);
@@ -180,6 +186,15 @@ export const PlannedFeedModal: React.FC<{
           >
             {adding ? 'Add planned feed' : 'Save planned feed'}
           </button>
+          {onLogGiven && (
+            <button
+              type="button"
+              onClick={logGiven}
+              className="w-full py-2.5 rounded-2xl border border-emerald-600 dark:border-emerald-500 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer transition-colors hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+            >
+              Already given? Log the feed
+            </button>
+          )}
           <div className={adding ? 'grid' : 'grid grid-cols-2 gap-2'}>
             {!adding && <button
               type="button"

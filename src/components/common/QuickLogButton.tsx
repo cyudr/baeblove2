@@ -104,6 +104,12 @@ export const QuickLogButton: React.FC<QuickLogButtonProps> = ({ onNavigate, onAs
 
   const choose = (kind: QuickLogKind) => {
     setIsOpen(false);
+    // Feed in this menu opens the feed form; the Feed tiles start the timer (owner, Jan 1 2027).
+    if (kind === 'feed') {
+      requestQuickLog('feed', { timer: false });
+      onNavigate(QUICK_LOG_TAB.feed);
+      return;
+    }
     startQuickLog(kind, onNavigate);
   };
 

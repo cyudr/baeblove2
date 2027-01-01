@@ -65,6 +65,7 @@ import {
   subscribeScheduledAlarms,
 } from '../../utils/alarmTrigger';
 import {
+  Plus,
   RotateCcw,
   Lock,
   SlidersHorizontal,
@@ -731,6 +732,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     feedableStash,
     handleRetrieveLastRoutine,
     handleSaveRoutine,
+    logGivenFeed,
     openFeedSheet,
     openLogSheet,
     cancelRunningFeed,
@@ -795,6 +797,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setMealDraft,
     setMealOn,
     setMethodTouched,
+    lastFeedMl,
     setMilkPartChoice,
     setPendingAuthRecord,
     setRetrieveNotice,
@@ -1022,6 +1025,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         <RoutineSummaryAndChartsGrid
           part="milk"
           onEditFeedRecord={requestEditRoutine}
+          onLogGivenFeed={logGivenFeed}
           records={filteredRoutine}
           routineInsights={routineInsights}
           profile={activeProfile}
@@ -1031,10 +1035,11 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           nextFeedRecommendation={suggestedNextFeed}
           feedParts={{ milk: feeding.milk, meal: feeding.meal }}
           milkSuggestionSlot={
-            activeProfile?.type !== 'fetal' ? (pastDayWeight) => (
+            activeProfile?.type !== 'fetal' ? (pastDayWeight, pastDay) => (
               <div className="flex items-start justify-between gap-2 mt-2">
                 <WeightBasisText current={currentWeightInfo} pastDayWeight={pastDayWeight} />
-                <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                <div className="flex flex-col items-end gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setIsMilkPrepModalOpen(true)}
@@ -1051,6 +1056,16 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     <span>Formula</span>
+                  </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => logGivenFeed(pastDay ? { date: pastDay } : {})}
+                    aria-label={pastDay ? `Log a feed for ${pastDay}` : 'Log a feed given'}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-opacity hover:opacity-90 flex items-center gap-1.5 cursor-pointer ${DATA_KINDS.feed.solid}`}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Log feed</span>
                   </button>
                 </div>
               </div>
@@ -1296,6 +1311,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
           profileId={activeProfile.id}
           dayHasEdits={(milkPlanEdits[nextFeedPickOpen.date] ?? []).length > 0}
           recommendedFeedMl={routineInsights.recommendedFeedMl}
+          onLogGiven={logGivenFeed}
           onClose={closeNextFeedPick}
         />
       )}
