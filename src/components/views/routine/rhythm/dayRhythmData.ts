@@ -196,6 +196,30 @@ export function plannedFeedMarks(date: string, slots: PlannedFeedSlot[]) {
     });
 }
 
+export const MILK_TIME_FONT = 9;
+/** How far a time may move sideways from its mark to make room (px). */
+const MILK_TIME_NUDGE = 8;
+/**
+ * Where each feed's time goes on the Milk line: below its mark, above it when the one before is in the way,
+ * a little to the side when that is enough. With no room at all it is left out (a tap or a pinch shows it).
+ */
+export function placeMilkTimes<T extends { min: number; time: string }>(feeds: T[], x: (min: number) => number, width: number) {
+  const ends = { below: -Infinity, above: -Infinity };
+  const out: (T & { cx: number; above: boolean })[] = [];
+  for (const f of [...feeds].sort((a, b) => a.min - b.min)) {
+    const half = (f.time.length * MILK_TIME_FONT * 0.56) / 2;
+    const wanted = Math.min(width - half - 1, Math.max(half + 3, x(f.min)));
+    const at = (row: 'below' | 'above') => Math.max(wanted, ends[row] + 2 + half);
+    const fits = (row: 'below' | 'above', nudge: number) => at(row) - wanted <= nudge && at(row) + half <= width;
+    const row = fits('below', 0) ? 'below' : fits('above', 0) ? 'above' : fits('below', MILK_TIME_NUDGE) ? 'below' : fits('above', MILK_TIME_NUDGE) ? 'above' : null;
+    if (!row) continue;
+    const cx = at(row);
+    ends[row] = cx + half;
+    out.push({ ...f, cx, above: row === 'above' });
+  }
+  return out;
+}
+
 /** Tips for the projected feeds. They are not records, so there is nothing to edit. */
 export function plannedFeedItems(date: string, slots: PlannedFeedSlot[], x: (min: number) => number): DayItem[] {
   return plannedFeedMarks(date, slots).map((s) => ({
