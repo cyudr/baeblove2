@@ -18,7 +18,7 @@ export function timerMinutes(elapsedMs: number): string {
  * a past feed is being logged. Minutes set by hand or a resumed timer (`baseMs`) are always kept.
  */
 export function isBeforeTimer(timer: FeedTimerState | null, startMs: number | null, elapsedMs: number): boolean {
-  if (!timer || startMs === null || timer.baseMs > 0) return false;
+  if (!timer || startMs === null || timer.baseMs > 0 || timer.resumeOf !== undefined) return false;
   const gap = timer.firstStartMs - startMs;
   return gap >= APP_CONFIG.feedTimer.pastFeedGapMin * 60_000 && gap > elapsedMs;
 }
@@ -31,6 +31,8 @@ export interface FeedTimer {
   running: boolean;
   /** When the timed feed started (ms), or null when no feed is timed. */
   firstStartMs: number | null;
+  /** The saved feed this timer carries on with (Resume, timerResume.ts): saving changes that feed. */
+  resumeOf: number | undefined;
   start: () => void;
   /** The Feed button: times a new feed from now, whatever minutes the form still held. */
   startNew: () => void;
@@ -54,7 +56,7 @@ export interface FeedTimer {
  * through active_timers, with a draft record), so closing the pop-up, a refresh or another
  * device does not lose it.
  *
- * `formOpen`: the feed form is open on a new feed. Only then does the timer write into the
+ * `formOpen`: the feed form is open on a new feed, or on the saved feed the timer carries on with. Only then does the timer write into the
  * duration field, so editing another record or logging a diaper meanwhile leaves the timer
  * running without touching those forms. `formStartMs`: the start time in that form.
  */
@@ -129,11 +131,12 @@ export function useFeedTimer(
     // Continue from a duration typed or slid by hand, else from where the timer paused.
     const typed = parseInt(durationMin, 10);
     const fromField = Number.isFinite(typed) && typed > 0 ? typed * 60000 : 0;
-    const baseMs = durationMin !== lastWritten.current ? fromField : timer?.baseMs ?? 0;
+    // The field counts only while it shows this feed, or Resume on the header card would lose the minutes.
+    const baseMs = (attached || !timer) && durationMin !== lastWritten.current ? fromField : timer?.baseMs ?? 0;
     const t = Date.now();
     setNow(t);
-    write({ startedAt: t, baseMs, firstStartMs: timer?.firstStartMs ?? t - baseMs });
-  }, [running, durationMin, timer, write]);
+    write({ ...(timer ?? { firstStartMs: t - baseMs }), startedAt: t, baseMs });
+  }, [running, durationMin, timer, attached, write]);
 
   const startNew = useCallback(() => {
     const t = Date.now();
@@ -171,7 +174,7 @@ export function useFeedTimer(
         const t = Date.now();
         setNow(t);
         // Running: carries on from the minutes set, so the feed started that long ago.
-        write({ startedAt: t, baseMs, firstStartMs: t - baseMs });
+        write(timer.resumeOf !== undefined ? { ...timer, startedAt: t, baseMs } : { startedAt: t, baseMs, firstStartMs: t - baseMs });
       } else if (baseMs > 0) {
         write({ ...timer, baseMs });
       } else {
@@ -183,7 +186,7 @@ export function useFeedTimer(
     [timer, write]
   );
 
-  return { profileId, active: timer !== null, elapsedMs, running, firstStartMs: timer?.firstStartMs ?? null, start, startNew, pastFeed, pause, reset, takeOver, setMinutes };
+  return { profileId, active: timer !== null, elapsedMs, running, firstStartMs: timer?.firstStartMs ?? null, resumeOf: timer?.resumeOf, start, startNew, pastFeed, pause, reset, takeOver, setMinutes };
 }
 
 /** Stopwatch text: 4:05, or 1:04:05 past an hour. */

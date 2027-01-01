@@ -6,6 +6,9 @@ import { getProfileNumericId } from '../../../lib/entriesStorage';
 import { readTimer } from '../../../lib/sleepTimerStore';
 import { readActivityTimer, TIMED_ACTIVITY_KINDS, type TimedActivityKind } from '../../../lib/activityTimerStore';
 import { closeTimerDraft, useTimerDrafts, type TimerDraft } from '../../../lib/timerDrafts';
+import { draftTitle } from '../../../utils/draftTitle';
+import { canResumeDraft, resumeDraft } from '../../../lib/timerResume';
+import { useResumeNotice } from '../../common/ResumeRecord';
 import { formatDayLabel, toYmd } from '../../../utils/dayLabel';
 
 export type ActivityDraftForm = 'sleep' | TimedActivityKind;
@@ -47,26 +50,20 @@ export function useUnfinishedDrafts(profileId: string | undefined): TimerDraft[]
   }, [drafts, profileId, now]);
 }
 
-function draftTitle(d: TimerDraft): string {
-  const f = d.fields;
-  if (d.form === 'sleep') return f.type === 'night' ? 'Night sleep' : f.type === 'nap' ? 'Nap' : 'Sleep';
-  if (d.form === 'fussy') return DATA_KINDS.fussy.label;
-  const name = typeof f.activity === 'string' ? f.activity.trim() : '';
-  return name || DATA_KINDS[d.form as ActivityDraftForm].label;
-}
-
 function draftWhen(d: TimerDraft): string {
   const day = formatDayLabel(toYmd(new Date(d.startedAtMs)));
   const end = d.endedAtMs !== null ? `to ${clock(d.endedAtMs)}` : 'timer stopped';
   return `${day} ${clock(d.startedAtMs)} ${end}`;
 }
 
-/** One row per unfinished log, with Finish (opens its form filled in) and Discard. */
-export const UnfinishedDrafts: React.FC<{ drafts: TimerDraft[]; onFinish: (draft: TimerDraft) => void }> = ({
-  drafts,
-  onFinish,
-}) => {
-  if (drafts.length === 0) return null;
+/** One row per unfinished log, with Discard, Resume (its timer runs again) and Finish (opens its form filled in). */
+export const UnfinishedDrafts: React.FC<{
+  drafts: TimerDraft[];
+  profileId: string | undefined;
+  onFinish: (draft: TimerDraft) => void;
+}> = ({ drafts, profileId, onFinish }) => {
+  const { notice, tell } = useResumeNotice();
+  if (drafts.length === 0) return notice;
   const discard = async (d: TimerDraft) => {
     if (!(await confirmDelete(`unfinished ${draftTitle(d).toLowerCase()}`, draftWhen(d)))) return;
     closeTimerDraft(d.key, { status: 'discarded' });
@@ -76,6 +73,7 @@ export const UnfinishedDrafts: React.FC<{ drafts: TimerDraft[]; onFinish: (draft
       <div className="text-[0.6875rem] font-semibold text-stone-500 dark:text-stone-400">
         {drafts.length === 1 ? 'Unfinished log' : `${drafts.length} unfinished logs`}
       </div>
+      {notice}
       {drafts.map((d) => {
         const style = DATA_KINDS[d.form as ActivityDraftForm];
         return (
@@ -91,6 +89,15 @@ export const UnfinishedDrafts: React.FC<{ drafts: TimerDraft[]; onFinish: (draft
             >
               Discard
             </button>
+            {canResumeDraft(d) && (
+              <button
+                type="button"
+                onClick={() => tell(resumeDraft(d, profileId))}
+                className="min-h-9 px-2.5 rounded-full text-[0.6875rem] font-bold cursor-pointer bg-white/70 dark:bg-stone-900/60 text-stone-800 dark:text-stone-100"
+              >
+                Resume
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onFinish(d)}

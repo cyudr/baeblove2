@@ -10,7 +10,9 @@ function matches(row, params) {
     const m = value.match(/^(not\.)?(eq|in|neq|is|gte|lte|gt|lt)\.(.*)$/);
     if (!m) continue;
     const [, not, op, raw] = m;
-    const val = row[key];
+    // `payload->>__entry_type`: a field inside a JSON column.
+    const [column, inside] = key.split('->>');
+    const val = inside ? row[column]?.[inside] : row[key];
     const text = String(val);
     const ok =
       op === 'eq' ? text === raw

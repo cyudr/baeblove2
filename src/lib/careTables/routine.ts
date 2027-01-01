@@ -3,6 +3,7 @@ import {
   supabase,
   ROUTINE_TABLE,
 } from '../supabase';
+import { deleteKeepingCopy } from '../recentlyDeleted';
 import type {
   RoutineRecord,
   NewRoutineRecordInput,
@@ -342,7 +343,7 @@ export async function deleteRoutineRecord(id: number): Promise<{ error?: string 
     return { error: MISSING_SUPABASE_ERROR };
   }
 
-  const { error } = await supabase.from(ROUTINE_TABLE).delete().eq('id', id);
+  const { error } = await deleteKeepingCopy(ROUTINE_TABLE, id);
   if (error) {
     const msg = formatSupabaseError(error, ROUTINE_TABLE);
     console.error(`Failed to delete "routine" record ${id}:`, msg);

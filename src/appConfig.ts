@@ -544,6 +544,23 @@ export const APP_CONFIG = {
     loadLimit: 50,
   },
 
+  /** Deleted records and cancelled timers that can still be put back (src/lib/recentlyDeleted.ts; owner, Jan 1 2027). */
+  recentlyDeleted: {
+    keepDays: 3 as number,
+    /** `__entry_type` of the copies kept in `entries`. */
+    entryType: 'deleted_record',
+    /** Most copies read at once. */
+    loadLimit: 300,
+    /** Records deleted within this time of each other, and linked, are put back together. */
+    togetherMs: 60_000,
+  },
+
+  /** Carrying on with the timer of a saved, deleted or cancelled record (src/lib/timerResume.ts). */
+  timerResume: {
+    /** Offered only for records that started at most this long ago. */
+    maxAgeHours: 24 as number,
+  },
+
   /** Feed stopwatch in the Routine feed form: per profile, on this device (mirrored to active_timers 'feed'). */
   feedTimer: {
     storageKey: 'bae_feed_timer_v1',

@@ -1,3 +1,4 @@
+import { RecentlyDeleted } from '../../common/RecentlyDeleted';
 import React from 'react';
 import { CaregiverFilter } from '../../common/CaregiverFilter';
 import { UnitConverter } from '../../../data/growthStandards';
@@ -29,6 +30,9 @@ import {
   KindTile,
   tempBadgeClasses,
 } from './growthTabShared';
+
+/** What the Growth tab lists, for its Recently deleted section. */
+const DELETED_SOURCES = ['growth', 'immunisations', 'notes:question', 'entries:baby_measurement', 'entries:fetal_measurement'];
 
 export interface GrowthRecordsCardProps {
   activeBabyMeasurements: BabyMeasurement[];
@@ -382,6 +386,7 @@ export const GrowthRecordsCard: React.FC<GrowthRecordsCardProps> = ({
                 <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isHistoryExpanded ? 'rotate-180' : ''}`} />
               </button>
             )}
+            <RecentlyDeleted sources={DELETED_SOURCES} />
           </div>
         );
       })()}

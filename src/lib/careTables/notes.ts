@@ -3,6 +3,7 @@ import {
   supabase,
   NOTES_TABLE,
 } from '../supabase';
+import { deleteKeepingCopy } from '../recentlyDeleted';
 import type {
   NoteRecord,
   NewNoteRecordInput,
@@ -126,7 +127,7 @@ export async function deleteNoteRecord(id: number): Promise<{ error?: string }> 
     return { error: MISSING_SUPABASE_ERROR };
   }
 
-  const { error } = await supabase.from(NOTES_TABLE).delete().eq('id', id);
+  const { error } = await deleteKeepingCopy(NOTES_TABLE, id);
   if (error) {
     const msg = formatSupabaseError(error, NOTES_TABLE);
     console.error(`Failed to delete "notes" record ${id}:`, msg);

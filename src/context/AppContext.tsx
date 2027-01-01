@@ -32,6 +32,7 @@ import {
   GrowthFormulaConfig,
 } from '../types';
 import { useCareTable } from '../hooks/useCareTable';
+import { useWithoutResumed } from '../hooks/useResumedRecord';
 import { OFFLINE_SYNCED_EVENT } from '../lib/offlineQueue';
 import { sleepTable, activitiesTable, healthTable, mealsTable, immunisationsTable } from '../lib/extraCareTables';
 import { APP_CONFIG, type MilkFormulaConfig, type ScoopPrepRow } from '../appConfig';
@@ -594,8 +595,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const archivedProfiles = useMemo(() => profiles.filter((p) => p.archived), [profiles]);
   const activeProfile =
     visibleProfiles.find((p) => p.id === activeProfileId) || visibleProfiles[0] || profiles[0];
-  const sleep = useCareTable(sleepTable, activeProfile, historyRequestedFrom);
-  const activities = useCareTable(activitiesTable, activeProfile, historyRequestedFrom);
+  const sleep = useWithoutResumed('sleep', useCareTable(sleepTable, activeProfile, historyRequestedFrom), activeProfile?.id);
+  const activities = useWithoutResumed('activities', useCareTable(activitiesTable, activeProfile, historyRequestedFrom), activeProfile?.id);
   const health = useCareTable(healthTable, activeProfile);
   const meals = useCareTable(mealsTable, activeProfile, historyRequestedFrom);
   const immunisations = useCareTable(immunisationsTable, activeProfile);

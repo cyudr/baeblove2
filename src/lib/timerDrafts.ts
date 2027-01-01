@@ -4,7 +4,8 @@
  * timer's progress (start, pauses, clocks). It is closed when the real record is saved
  * (status 'completed', with the saved row's table and id) or when the timer is reset
  * ('discarded'). "Finish later" stops a timer and keeps its draft ('stopped'), so the log can be
- * completed afterwards from the Activity card. Rows are never deleted.
+ * completed afterwards from the Activity card. Rows are never deleted. A cancelled timer
+ * ('discarded') can be taken up again for three days from Recently deleted (reopenTimerDraft).
  *
  * One draft per form and profile runs at a time (the slot), so different forms never mix.
  * Drafts live in localStorage first (instant, offline) and are sent to the database shortly after
@@ -209,6 +210,20 @@ export function closeTimerDraft(key: string, end: Exclude<DraftEnd, { status: 's
   put(applyEnd(d, end, Date.now()));
 }
 
+/**
+ * Takes a stopped or cancelled draft up again: 'running' just before its timer is started again
+ * (timerResume.ts), so the timer keeps this draft, or 'stopped' to finish its log by hand.
+ */
+export function reopenTimerDraft(key: string, status: 'running' | 'stopped'): void {
+  const d = drafts[key];
+  if (!d) return;
+  put({ ...d, status, endedAtMs: status === 'running' ? null : d.endedAtMs, updatedAtMs: Date.now(), pending: true });
+}
+
+/** A cancelled timer that Recently deleted still offers. */
+export const isRecentlyCancelled = (d: TimerDraft, nowMs: number = Date.now()): boolean =>
+  d.status === 'discarded' && nowMs - (d.endedAtMs ?? d.updatedAtMs) < APP_CONFIG.recentlyDeleted.keepDays * 86_400_000;
+
 /** One draft by its key, as this device knows it. */
 export function getTimerDraft(key: string): TimerDraft | null {
   return drafts[key] ?? null;
@@ -369,19 +384,21 @@ async function pushPending(): Promise<void> {
   }
 }
 
-/** Loads the open (running or stopped) drafts of a profile and the family's nursing drafts. */
+/** Loads the open (running or stopped) and recently cancelled drafts of a profile and the family's nursing drafts. */
 async function refresh(profileId: number | null): Promise<void> {
   if (!supabase || tableMissing || !isOnline()) return;
-  let q = supabase.from(TABLE).select('*').in('status', ['running', 'stopped']);
-  q = profileId === null ? q.is('profile_id', null) : q.or(`profile_id.eq.${profileId},profile_id.is.null`);
-  const { data, error } = (await q.order('started_at', { ascending: false }).limit(cfg.loadLimit)) as {
-    data: Row[] | null;
-    error: DbError;
+  const read = async (statuses: DraftStatus[], changedSince?: string) => {
+    let q = supabase!.from(TABLE).select('*').in('status', statuses);
+    q = profileId === null ? q.is('profile_id', null) : q.or(`profile_id.eq.${profileId},profile_id.is.null`);
+    if (changedSince) q = q.gte('updated_at', changedSince);
+    return (await q.order('started_at', { ascending: false }).limit(cfg.loadLimit)) as { data: Row[] | null; error: DbError };
   };
+  const since = new Date(Date.now() - APP_CONFIG.recentlyDeleted.keepDays * 86_400_000).toISOString();
+  const [{ data, error }, cancelled] = await Promise.all([read(['running', 'stopped']), read(['discarded'], since)]);
   if (isMissing(error)) tableMissing = true;
   if (error || !data) return;
   const remote = new Map<string, TimerDraft>();
-  data.forEach((row) => {
+  [...data, ...(cancelled.data ?? [])].forEach((row) => {
     const d = fromRow(row);
     if (d && d.key) remote.set(d.key, d);
   });
@@ -390,6 +407,7 @@ async function refresh(profileId: number | null): Promise<void> {
   Object.values(drafts).forEach((d) => {
     if (d.pending) next[d.key] = d;
     else if (d.profileId !== null && d.profileId !== profileId) next[d.key] = d; // another profile's: not loaded now
+    else if (cancelled.error && isRecentlyCancelled(d)) next[d.key] = d; // could not be read just now
   });
   remote.forEach((d, key) => {
     const mine = drafts[key];
@@ -401,9 +419,9 @@ async function refresh(profileId: number | null): Promise<void> {
     }
     next[key] = { ...d, pending: false };
   });
-  // Closed drafts that are already sent need no local copy.
+  // Closed drafts that are already sent need no local copy, apart from the ones just cancelled.
   Object.values(next).forEach((d) => {
-    if (!d.pending && (d.status === 'completed' || d.status === 'discarded')) delete next[d.key];
+    if (!d.pending && (d.status === 'completed' || (d.status === 'discarded' && !isRecentlyCancelled(d)))) delete next[d.key];
   });
   drafts = next;
   save();

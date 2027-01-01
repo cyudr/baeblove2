@@ -32,6 +32,7 @@ import { AskGeminiModal } from '../modals/AskGeminiModal';
 import { TabHeader } from '../common/TabHeader';
 import { MilkPrepReferenceModal } from '../modals/MilkPrepReferenceModal';
 import { useFeedTimer } from './routine/FeedTimer';
+import { readFeedTimer } from '../../lib/feedTimerStore';
 import { restOfFeedMl } from '../../utils/restOfFeed';
 import { feedQuickAmounts } from '../../utils/feedQuickAmounts';
 import { ActivityCard } from './routine/ActivityCard';
@@ -188,13 +189,21 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
   const [logSheetMode, setLogSheetMode] = useState<LogSheetMode | null>(null);
   // Meal part of the shared log form (saved to the `meals` table alongside the routine row).
   const [mealOn, setMealOn] = useState(false);
+  // Scope routine & growth records to the active profile loaded from "entries" via profile_id
+  const profileRoutineRecords = useMemo(() => {
+    if (!activeProfile) return routineRecords;
+    return routineRecords.filter((r) => doesRecordMatchProfile(r, activeProfile));
+  }, [routineRecords, activeProfile]);
   // Feed stopwatch in the feed form; it fills the duration (minutes) while it runs, but only while
-  // the form is open on a new feed with Milk on, so other forms are never touched by it.
+  // the form is open on that feed with Milk on, so other forms are never touched by it.
+  // A saved feed whose timer was resumed is changed by that timer, so its form is the edit form.
+  const resumedFeedId = readFeedTimer(activeProfile?.id)?.resumeOf;
+  const timedFeedId = resumedFeedId !== undefined && profileRoutineRecords.some((r) => r.id === resumedFeedId) ? resumedFeedId : null;
   const feedTimer = useFeedTimer(
     activeProfile?.id,
     feedDurationMin,
     setFeedDurationMin,
-    editingRoutineId === null && (logSheetMode === 'feed' || logSheetMode === 'both'),
+    editingRoutineId === timedFeedId && (logSheetMode === 'feed' || logSheetMode === 'both'),
     parseLocalDateTime(routineDate, routineTime)?.getTime() ?? null
   );
   const [mealDraft, setMealDraft] = useState<MealDraft>(emptyMealDraft);
@@ -348,12 +357,6 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     setLogSheetMode('both');
     onClearInitialEdit?.();
   }, [initialEditRecord, onClearInitialEdit]);
-
-  // Scope routine & growth records to the active profile loaded from "entries" via profile_id
-  const profileRoutineRecords = useMemo(() => {
-    if (!activeProfile) return routineRecords;
-    return routineRecords.filter((r) => doesRecordMatchProfile(r, activeProfile));
-  }, [routineRecords, activeProfile]);
 
   const latestRoutineRecord = profileRoutineRecords[0] ?? null;
 
@@ -745,6 +748,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     stashCountsLine,
     stashOpen,
     stashPlaceLabel,
+    timerOnForm,
     toggleSheetKind,
   } = useRoutineLogForm({
     activeBreastfeedingSessions,
@@ -1091,6 +1095,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
         feedCourses={feedCourses}
         feedDurationMin={feedDurationMin}
         feedTimer={feedTimer}
+        timerOnForm={timerOnForm}
         feedableStash={feedableStash}
         feeding={feeding}
         feedingMethod={feedingMethod}

@@ -10,6 +10,9 @@ import { closeTimerDraft, requestDraftFinish, useTimerDrafts, type DraftForm, ty
 import { isNursingDraftActive, isNursingDraftRunning, nursingDraftSeconds } from '../../../lib/nursingTimerStore';
 import { confirmDelete } from '../../../lib/deleteConfirm';
 import { formatDayLabel, toYmd } from '../../../utils/dayLabel';
+import { draftTitle } from '../../../utils/draftTitle';
+import { canResumeDraft, resumeDraft } from '../../../lib/timerResume';
+import { useResumeNotice } from '../../common/ResumeRecord';
 import { formatSleepMinutes } from '../../../utils/sleepSummary';
 
 /** Timers whose logs in progress show in the Routine Records card (per child). */
@@ -32,16 +35,6 @@ function timerHere(form: DraftForm, profileId: string | undefined): boolean {
   return false;
 }
 
-function title(d: TimerDraft): string {
-  const f = d.fields;
-  if (d.form === 'sleep') return f.type === 'night' ? 'Night sleep' : f.type === 'nap' ? 'Nap' : 'Sleep';
-  if (d.form === 'bath' || d.form === 'activity') {
-    const name = typeof f.activity === 'string' ? f.activity.trim() : '';
-    return name || DATA_KINDS[d.form].label;
-  }
-  return DATA_KINDS[d.form].label;
-}
-
 /**
  * Open (unsaved) logs of the timers in the Routine Records card, above the saved records: a
  * running or paused timer, a "Finish later" log, or a timer that ended without a saved record.
@@ -54,6 +47,7 @@ export const DraftRecords: React.FC<{
   family?: boolean;
 }> = ({ profileId, forms = ROUTINE_DRAFT_FORMS, family = false }) => {
   const drafts = useTimerDrafts();
+  const { notice, tell } = useResumeNotice();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -68,7 +62,7 @@ export const DraftRecords: React.FC<{
       .sort((a, b) => b.startedAtMs - a.startedAtMs);
   }, [drafts, profileId, forms, family]);
 
-  if (open.length === 0) return null;
+  if (open.length === 0) return notice;
   const today = toYmd(new Date(now));
 
   const describe = (d: TimerDraft): { line: string; action: string; live: boolean; tag: string } => {
@@ -119,6 +113,7 @@ export const DraftRecords: React.FC<{
       <div className="px-4 py-2 bg-amber-50/80 dark:bg-amber-950/30 text-xs font-bold text-amber-900 dark:text-amber-200">
         {open.length === 1 ? 'In progress' : `In progress (${open.length})`}
       </div>
+      {notice}
       <ul className="divide-y divide-stone-100 dark:divide-stone-800">
         {open.map((d) => {
           const style = DATA_KINDS[d.form];
@@ -142,13 +137,23 @@ export const DraftRecords: React.FC<{
               </span>
               <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                 <span className="text-[0.8125rem] font-semibold text-stone-900 dark:text-white truncate">
-                  {title(d)} <span className="text-[0.6875rem] font-bold text-amber-700 dark:text-amber-300">{info.tag}</span>
+                  {draftTitle(d)} <span className="text-[0.6875rem] font-bold text-amber-700 dark:text-amber-300">{info.tag}</span>
                 </span>
                 <span className="text-xs text-stone-500 dark:text-stone-400 truncate">
                   {day !== today ? `${formatDayLabel(day, today)} · ` : ''}
                   {info.line}
                 </span>
               </div>
+              {/* A stopped timer can go on; a day-old one only has its log to finish. */}
+              {!info.live && canResumeDraft(d, now) && (
+                <button
+                  type="button"
+                  onClick={() => tell(resumeDraft(d, profileId))}
+                  className="min-h-9 px-3 rounded-full text-[0.6875rem] font-bold cursor-pointer shrink-0 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200"
+                >
+                  Resume
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => act(d, info.live)}

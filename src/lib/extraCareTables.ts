@@ -1,6 +1,7 @@
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { APP_CONFIG } from '../appConfig';
 import { supabase } from './supabase';
+import { deleteKeepingCopy } from './recentlyDeleted';
 import { toActiveZone } from './gmtTimes';
 import { getProfileNumericId } from './entriesStorage';
 import type { SleepRecord, HealthRecord, MealRecord, ImmunisationRecord, ActivityRecord } from '../types';
@@ -219,7 +220,7 @@ export function makeCareTable<T extends CareTableRowBase>(spec: CareTableSpec) {
 
   async function remove(id: number): Promise<{ error?: string }> {
     if (!supabase) return { error: 'Supabase is not configured.' };
-    const { error } = await supabase.from(spec.table).delete().eq('id', id);
+    const { error } = await deleteKeepingCopy(spec.table, id);
     return error ? { error: describeError(error, spec.table) } : {};
   }
 

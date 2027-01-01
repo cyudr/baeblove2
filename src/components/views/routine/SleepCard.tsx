@@ -10,6 +10,7 @@ import { CaregiverChips } from '../../common/CaregiverChips';
 import { useRecordEditIntent } from '../../../lib/recordEditIntent';
 import type { SleepRecord } from '../../../types';
 import { readTimers, writeTimer, type RunningSleep, type SleepType } from '../../../lib/sleepTimerStore';
+import { resumedIdOf } from '../../../lib/timerResume';
 import { closeTimerDraft, type DraftEnd, type TimerDraft } from '../../../lib/timerDrafts';
 import { requestQuickLog, useQuickLogIntent } from '../../../lib/quickLogIntent';
 import { RoutineLogToggle, ROUTINE_LOG_OPENS } from './RoutineLogToggle';
@@ -170,6 +171,8 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
     return last && Math.abs(running.startMs - last.end) <= APP_CONFIG.sleep.joinGapMin * MINUTE ? last : null;
   }, [spans, running]);
   const recent = spans.slice(0, APP_CONFIG.sleep.recentCount);
+  /** The saved sleep this timer carries on with (Resume): finishing changes that one. */
+  const resumed = running?.resumeOf !== undefined ? sleep.resumed.find((r) => r.id === running.resumeOf) ?? null : null;
 
   const startTimer = () => {
     if (!profileId) return;
@@ -262,7 +265,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
     setMoveError(null);
     const start = new Date(from.startMs);
     const end = new Date(atMs);
-    const res = await sleep.add({
+    const part = {
       date: toDateStr(start),
       time: toTimeStr(start),
       end_date: toDateStr(end),
@@ -270,9 +273,10 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
       duration_min: minutes,
       sleep_type: from.type,
       place: from.place?.trim() || null,
-      name: recent[0]?.record.name || null,
-      remark: null,
-    });
+    };
+    const res = resumed
+      ? await sleep.edit(resumed.id, part)
+      : await sleep.add({ ...part, name: recent[0]?.record.name || null, remark: null });
     setIsMoving(false);
     if (!res.record) {
       setMoveError(res.error ?? 'Could not save the sleep so far. The timer keeps running.');
@@ -311,15 +315,15 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
     const start = new Date(running.startMs);
     const end = new Date();
     openForm({
-      editingId: null,
+      editingId: resumed?.id ?? null,
       startDate: toDateStr(start),
       startTime: toTimeStr(start),
       endDate: toDateStr(end),
       endTime: toTimeStr(end),
       type: running.type,
-      place: running.place ?? APP_CONFIG.sleep.defaultPlace,
-      caregiver: recent[0]?.record.name ?? '',
-      remark: '',
+      place: running.place ?? (resumed ? '' : APP_CONFIG.sleep.defaultPlace),
+      caregiver: resumed ? resumed.name ?? '' : recent[0]?.record.name ?? '',
+      remark: resumed?.remark ?? '',
       fromTimer: true,
       diaper: emptyLinkedDiaper(),
     });
@@ -476,16 +480,17 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
     const start = new Date(draft.startedAtMs);
     const end = new Date(draft.endedAtMs ?? Date.now());
     const type = f.type === 'night' || f.type === 'nap' ? f.type : defaultType(start);
+    const was = sleep.records.find((r) => r.id === resumedIdOf(draft));
     openForm({
-      editingId: null,
+      editingId: was?.id ?? null,
       startDate: toDateStr(start),
       startTime: toTimeStr(start),
       endDate: toDateStr(end),
       endTime: toTimeStr(end),
       type,
       place: typeof f.place === 'string' ? f.place : APP_CONFIG.sleep.defaultPlace,
-      caregiver: typeof f.caregiver === 'string' ? f.caregiver : recent[0]?.record.name ?? '',
-      remark: typeof f.remark === 'string' ? f.remark : '',
+      caregiver: typeof f.caregiver === 'string' ? f.caregiver : (was ?? recent[0]?.record)?.name ?? '',
+      remark: typeof f.remark === 'string' ? f.remark : was?.remark ?? '',
       fromTimer: false,
       draftKey: draft.key,
       diaper: emptyLinkedDiaper(),
@@ -754,7 +759,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-lg font-bold text-stone-900 dark:text-white">
-                {form.editingId !== null ? 'Edit sleep' : form.fromTimer ? 'Save sleep' : form.draftKey ? 'Finish sleep' : 'Log a past sleep'}
+                {form.fromTimer ? 'Save sleep' : form.draftKey ? 'Finish sleep' : form.editingId !== null ? 'Edit sleep' : 'Log a past sleep'}
               </h3>
               <button
                 type="button"
@@ -918,7 +923,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
             )}
 
             <div className="flex gap-2">
-              {form.editingId !== null && (
+              {form.editingId !== null && !form.fromTimer && !form.draftKey && (
                 <button
                   type="button"
                   onClick={handleDelete}
@@ -928,7 +933,7 @@ export const SleepCard: React.FC<SleepCardProps> = ({ embedded = false, onActiva
                   Delete
                 </button>
               )}
-              {form.fromTimer && form.editingId === null && (
+              {form.fromTimer && (
                 <button
                   type="button"
                   onClick={finishLater}

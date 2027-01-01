@@ -85,6 +85,9 @@ export interface UseNursingSessionActionsInput {
         forMinutes: string;
     } | null;
   formVolumeMl: string;
+  /** Opens the edit form on a saved session: a resumed timer changes that one. */
+  loadSessionIntoForm: (s: BreastfeedingSession) => void;
+  activeBreastfeedingSessions: BreastfeedingSession[];
   milkFreshnessConfig: MilkFreshnessConfig;
   minutesSignature: (total: number, left?: number, right?: number) => string;
   /** The fridge bottle new milk can join (utils/openBottle.ts). */
@@ -196,7 +199,17 @@ export function useNursingSessionActions({
   timerLatchAlsoLogRoutine,
   updateBreastfeedingSession,
   updateMilkStashItem,
+  loadSessionIntoForm,
+  activeBreastfeedingSessions,
 }: UseNursingSessionActionsInput) {
+  /** The form held a timer's session and is saved: that timer's log is complete. */
+  const endPendingTimer = (recordId: string | null) => {
+    const saved = { status: 'completed' as const, recordTable: 'nursing', recordId };
+    if (pendingTimerReset === 'latch') resetLatchTimer(saved);
+    else if (pendingTimerReset === 'expression') resetExprTimer(saved);
+    setPendingTimerReset(null);
+  };
+
   const handleSaveSessionForm = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -289,6 +302,8 @@ export function useNursingSessionActions({
           addedToRoutine = Boolean(saved?.record);
           routineProblem = saved && !saved.record ? saved.error ?? 'Could not save the feed.' : null;
         }
+        // The timer that carried on with this session is done.
+        endPendingTimer(editingSessionId);
         resetSessionForm(false);
         setIsLogFormExpanded(false);
         const sessionNotice =
@@ -355,10 +370,7 @@ export function useNursingSessionActions({
           if (!saved.record) routineProblem = saved.error ?? 'Could not save the feed.';
         }
 
-        const savedDraft = { status: 'completed' as const, recordTable: 'nursing', recordId: savedSession?.id ?? null };
-        if (pendingTimerReset === 'latch') resetLatchTimer(savedDraft);
-        else if (pendingTimerReset === 'expression') resetExprTimer(savedDraft);
-        setPendingTimerReset(null);
+        endPendingTimer(savedSession?.id ?? null);
         resetSessionForm(true);
         setIsLogFormExpanded(false);
         setFormNotice(
@@ -425,17 +437,21 @@ export function useNursingSessionActions({
     };
 
     if (copyToFormOnly) {
-      setEditingSessionId(null);
-      setFormNotice(null);
-      setFormError(null);
-      setSessionType('latch');
+      const was = activeBreastfeedingSessions.find((s) => s.id === paused.latchResumeOf);
+      if (was) loadSessionIntoForm(was);
+      else {
+        setEditingSessionId(null);
+        setFormNotice(null);
+        setFormError(null);
+        setSessionType('latch');
+        setFormAlsoLogRoutine(timerLatchAlsoLogRoutine);
+      }
       setFormDate(startDate);
       setFormTime(startTime);
       setFormSide(side);
       setFormDurationMin(String(totalMin));
       setFormLeftDurMin(leftMin > 0 ? String(leftMin) : '');
       setFormRightDurMin(rightMin > 0 ? String(rightMin) : '');
-      setFormAlsoLogRoutine(timerLatchAlsoLogRoutine);
       setFormTimerSec(timerSec);
       setIsLogFormExpanded(true);
       setPendingTimerReset('latch');
@@ -510,19 +526,26 @@ export function useNursingSessionActions({
         : null;
 
     if (copyToFormOnly) {
-      setEditingSessionId(null);
-      setFormNotice(null);
-      setFormError(null);
-      setSessionType('expression');
-      setFormMethod(exprMethod);
+      const was = activeBreastfeedingSessions.find((s) => s.id === paused.exprResumeOf);
+      if (was) {
+        // Carried on with a saved pump: what it already says stays, apart from what the timer knows now.
+        loadSessionIntoForm(was);
+        if (parsedMl > 0) setFormVolumeMl(String(parsedMl));
+      } else {
+        setEditingSessionId(null);
+        setFormNotice(null);
+        setFormError(null);
+        setSessionType('expression');
+        setFormMethod(exprMethod);
+        setFormVolumeMl(parsedMl > 0 ? String(parsedMl) : '');
+        setFormStorage(exprQuickStorage);
+        setFormAddToStash(exprQuickStorage !== 'fed-fresh');
+        if (paused.exprWasPower) setFormNotes(APP_CONFIG.breastfeeding.powerPump.noteTag);
+      }
       setFormSide(exprSide);
       setFormDate(startDate);
       setFormTime(startTime);
       setFormDurationMin(String(totalMin || 15));
-      setFormVolumeMl(parsedMl > 0 ? String(parsedMl) : '');
-      setFormStorage(exprQuickStorage);
-      setFormAddToStash(exprQuickStorage !== 'fed-fresh');
-      if (paused.exprWasPower) setFormNotes(APP_CONFIG.breastfeeding.powerPump.noteTag);
       setFormTimerSec(timerSec);
       setIsLogFormExpanded(true);
       setPendingTimerReset('expression');

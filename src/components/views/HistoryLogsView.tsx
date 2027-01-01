@@ -1,3 +1,5 @@
+import { titleOfMilestone } from '../../utils/milestoneTitle';
+import { RecentlyDeleted } from '../common/RecentlyDeleted';
 import { stoolTextureOf, stoolWords } from '../../utils/stoolTexture';
 import { OlderHistoryNote } from '../common/OlderHistoryNote';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -1240,6 +1242,8 @@ export const HistoryLogsView: React.FC<HistoryLogsViewProps> = ({
           executeEditAction(action);
         }}
       />
+
+      <RecentlyDeleted milestoneTitle={titleOfMilestone} card />
 
       {/* Direct In-History Record Editor for Growth & Routine rows */}
       <EditCareRecordModal

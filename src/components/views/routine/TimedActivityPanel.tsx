@@ -23,6 +23,7 @@ import {
   type RunningActivity,
   type TimedActivityKind,
 } from '../../../lib/activityTimerStore';
+import { resumedIdOf } from '../../../lib/timerResume';
 import { closeTimerDraft, type DraftEnd, type TimerDraft } from '../../../lib/timerDrafts';
 import { formatSleepMinutes, parseLocal } from '../../../utils/sleepSummary';
 import { activityKindOf, activitySpan, activityTitle } from '../../../utils/activitySummary';
@@ -245,6 +246,9 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
 
   const lastCaregiver = mine.find((r) => r.name)?.name ?? '';
 
+  /** The saved record this timer carries on with (Resume): finishing changes that one. */
+  const resumed = running?.resumeOf !== undefined ? activities.resumed.find((r) => r.id === running.resumeOf) ?? null : null;
+
   const pickedName = (choice: string, other: string) => (choice === OTHER ? other.trim() : choice);
 
   const startTimer = () => {
@@ -309,14 +313,14 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
     const start = new Date(running.startMs);
     const end = new Date();
     openForm({
-      editingId: null,
+      editingId: resumed?.id ?? null,
       startDate: toDateStr(start),
       startTime: toTimeStr(start),
       endDate: toDateStr(end),
       endTime: toTimeStr(end),
       ...splitName(running.activity),
-      caregiver: lastCaregiver,
-      remark: '',
+      caregiver: resumed ? resumed.name ?? '' : lastCaregiver,
+      remark: resumed?.remark ?? '',
       fromTimer: true,
       diaper: emptyLinkedDiaper(),
     });
@@ -329,14 +333,15 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
     const end = new Date();
     setIsSaving(true);
     setError(null);
-    const res = await activities.add({
+    const spell = {
       date: toDateStr(start),
       time: toTimeStr(start),
       end_date: toDateStr(end),
       end_time: toTimeStr(end),
       duration_min: Math.max(1, Math.round((end.getTime() - start.getTime()) / MINUTE)),
       kind,
-    });
+    };
+    const res = resumed ? await activities.edit(resumed.id, spell) : await activities.add(spell);
     setIsSaving(false);
     if (!res.record) {
       setError(res.error ?? `Could not save this ${words.one}. The timer is still running.`);
@@ -419,15 +424,16 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
     const f = draft.fields;
     const start = new Date(draft.startedAtMs);
     const end = new Date(draft.endedAtMs ?? Date.now());
+    const was = activities.records.find((r) => r.id === resumedIdOf(draft));
     openForm({
-      editingId: null,
+      editingId: was?.id ?? null,
       startDate: toDateStr(start),
       startTime: toTimeStr(start),
       endDate: toDateStr(end),
       endTime: toTimeStr(end),
       ...splitName(typeof f.activity === 'string' ? f.activity.trim() : ''),
-      caregiver: typeof f.caregiver === 'string' ? f.caregiver : lastCaregiver,
-      remark: typeof f.remark === 'string' ? f.remark : '',
+      caregiver: typeof f.caregiver === 'string' ? f.caregiver : was?.name ?? lastCaregiver,
+      remark: typeof f.remark === 'string' ? f.remark : was?.remark ?? '',
       fromTimer: false,
       draftKey: draft.key,
       diaper: emptyLinkedDiaper(),
@@ -770,7 +776,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-lg font-bold text-stone-900 dark:text-white">
-                {form.editingId !== null ? words.edit : form.fromTimer ? words.save : form.draftKey ? words.finish : words.past}
+                {form.fromTimer ? words.save : form.draftKey ? words.finish : form.editingId !== null ? words.edit : words.past}
               </h3>
               <button
                 type="button"
@@ -887,7 +893,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
             )}
 
             <div className="flex gap-2">
-              {form.editingId !== null && (
+              {form.editingId !== null && !form.fromTimer && !form.draftKey && (
                 <button
                   type="button"
                   onClick={handleDelete}
@@ -897,7 +903,7 @@ export const TimedActivityPanel: React.FC<TimedActivityPanelProps> = ({
                   Delete
                 </button>
               )}
-              {form.fromTimer && form.editingId === null && (
+              {form.fromTimer && (
                 <button
                   type="button"
                   onClick={finishLater}
