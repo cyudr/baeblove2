@@ -34,8 +34,8 @@ function mayTry(version: string): boolean {
 }
 
 /**
- * Reloads the app by itself when a new version is out (owner, Dec 26 2026). It asks the server when
- * the app is opened again and now and then while it stays open, and waits while a form is open, a
+ * Reloads the app by itself when a new version is out (owner, Dec 26 2026). It asks the server just
+ * after the start, when the app is opened again or back online, and now and then while it stays open, and waits while a form is open, a
  * song plays, a feed is timed or someone is using the screen. The open tab is kept (App.tsx).
  */
 export function useAppUpdate(isSongPlaying: boolean): void {
@@ -53,7 +53,7 @@ export function useAppUpdate(isSongPlaying: boolean): void {
     let checking = false;
     let lastCheckAt = Date.now();
     let shownAt = Date.now();
-    let lastInputAt = Date.now();
+    let lastInputAt = 0; // Nothing touched yet: a reload right after the start goes unnoticed.
     let stopped = false;
 
     const reloadIfQuiet = () => {
@@ -78,20 +78,26 @@ export function useAppUpdate(isSongPlaying: boolean): void {
       reloadIfQuiet();
       void check(cfg.minCheckGapMs);
     };
+    const onOnline = () => void check(0);
     const onInput = () => {
       lastInputAt = Date.now();
     };
+    const firstCheck = window.setTimeout(() => void check(0), cfg.firstCheckAfterMs);
     const id = window.setInterval(() => {
       reloadIfQuiet();
       void check(cfg.checkEveryMs);
     }, cfg.tickMs);
 
-    const inputs = ['pointerdown', 'keydown', 'scroll'] as const;
+    // Not 'scroll': the charts scroll themselves into place, which is nobody using the screen.
+    const inputs = ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const;
     inputs.forEach((name) => window.addEventListener(name, onInput, { passive: true, capture: true }));
     document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onOnline);
     return () => {
       stopped = true;
+      window.clearTimeout(firstCheck);
       window.clearInterval(id);
+      window.removeEventListener('online', onOnline);
       inputs.forEach((name) => window.removeEventListener(name, onInput, { capture: true }));
       document.removeEventListener('visibilitychange', onVisible);
     };
