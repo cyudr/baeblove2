@@ -447,7 +447,7 @@ function AppContent({ isPasswordProtected, onLockPortal, signedInEmail, onSignOu
         )}
 
         {activeTab === 'routine' && (
-          <ErrorBoundary key={`routine-${dayTimes.dayBreak}-${dayTimes.feedGroupMin}-${timeZone}`} area="Rhythms">
+          <ErrorBoundary key={`routine-${dayTimes.dayBreak}-${dayTimes.feedGroupMin}-${timeZone}`} area="Routine">
             <Suspense fallback={<TabLoading />}>
               <RoutineView
                 initialEditRecord={editingRoutineRecord}

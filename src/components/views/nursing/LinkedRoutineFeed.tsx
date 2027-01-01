@@ -18,25 +18,25 @@ export const LinkedRoutineFeed: React.FC<{ row: RoutineRecord; onRemove: () => P
   return (
     <div className="space-y-1">
       <div className={`flex items-center justify-between gap-2 pl-3 min-h-11 rounded-xl text-xs font-semibold ${style.soft} ${style.text}`}>
-        <span className="min-w-0 break-words">{['Also in Rhythms', amount].filter(Boolean).join(' · ')}</span>
+        <span className="min-w-0 break-words">{['Also in Routine', amount].filter(Boolean).join(' · ')}</span>
         <span className="flex items-center shrink-0">
           <span className="font-mono tabular-nums">{time}</span>
           <button
             type="button"
             onClick={async () => {
               const problem = await onRemove();
-              setError(problem ? `Could not remove it from Rhythms: ${problem}` : null);
+              setError(problem ? `Could not remove it from Routine: ${problem}` : null);
             }}
             className="min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer"
-            aria-label={`Remove the feed ${time} from Rhythms`}
-            title="Remove from Rhythms"
+            aria-label={`Remove the feed ${time} from Routine`}
+            title="Remove from Routine"
           >
             <Trash2 className="w-4 h-4" />
           </button>
         </span>
       </div>
       <p className="text-[0.6875rem] text-stone-500 dark:text-stone-400">
-        Changes to the time, {(row.emb_mL ?? 0) > 0 ? 'amount' : 'minutes'} or caregiver here are made in Rhythms too.
+        Changes to the time, {(row.emb_mL ?? 0) > 0 ? 'amount' : 'minutes'} or caregiver here are made in Routine too.
       </p>
       {error && (
         <p role="alert" className="text-[0.6875rem] font-semibold text-rose-700 dark:text-rose-300">

@@ -7,13 +7,13 @@ export interface SubTab {
 }
 
 /**
- * The tabs of the bottom bar and the top menu (owner, Jan 2027): Overview, Rhythms, Nursing and
+ * The tabs of the bottom bar and the top menu (owner, Jan 2027): Overview, Routine, Nursing and
  * Growth (measures, health and everything that was the Stages tab). `id` is the first screen of
  * the tab; `screens` are the values of App's `activeTab` that belong to it.
  */
 export const NAV_TABS: { id: string; label: string; icon: LucideIcon; screens: string[] }[] = [
   { id: 'dashboard', label: 'Overview', icon: LayoutDashboard, screens: ['dashboard'] },
-  { id: 'routine', label: 'Rhythms', icon: Droplets, screens: ['routine'] },
+  { id: 'routine', label: 'Routine', icon: Droplets, screens: ['routine'] },
   { id: 'breastfeeding', label: 'Nursing', icon: HeartPulse, screens: ['breastfeeding'] },
   { id: 'charts', label: 'Growth', icon: LineChart, screens: ['charts', 'growth-health', 'stages-milestones'] },
 ];

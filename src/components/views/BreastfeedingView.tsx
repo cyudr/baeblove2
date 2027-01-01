@@ -621,8 +621,8 @@ export const BreastfeedingView: React.FC = () => {
     const row = linkedRoutineRow(s, profileRoutineRecords);
     if (!row) return undefined;
     return removeFeedFromRow(s, row) === 'delete'
-      ? `Its feed ${(row.time ?? '').slice(0, 5)} in Rhythms is deleted too.`
-      : `Its feed ${(row.time ?? '').slice(0, 5)} is taken out of Rhythms too. What else is on that record stays.`;
+      ? `Its feed ${(row.time ?? '').slice(0, 5)} in Routine is deleted too.`
+      : `Its feed ${(row.time ?? '').slice(0, 5)} is taken out of Routine too. What else is on that record stays.`;
   };
   const deleteSession = async (s: BreastfeedingSession) => {
     const row = linkedRoutineRow(s, routineRowsRef.current);
@@ -634,7 +634,7 @@ export const BreastfeedingView: React.FC = () => {
     if (!row) return;
     const change = removeFeedFromRow(s, row);
     const feed = change === 'delete' ? await removeRoutineRecord(row.id) : await editRoutineRecord(row.id, change);
-    if (feed.error) setFormNotice(`The session was deleted, but not its feed in Rhythms: ${feed.error}`);
+    if (feed.error) setFormNotice(`The session was deleted, but not its feed in Routine: ${feed.error}`);
   };
 
   const openBottle = useMemo(

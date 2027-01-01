@@ -475,7 +475,7 @@ export const NursingLogSheet: React.FC<NursingLogSheetProps> = ({
               ) : (
                 (sessionType === 'latch' || formStorage === 'fed-fresh') &&
                 (editingSessionId && !routineLoaded ? (
-                  <p className="text-xs text-stone-500 dark:text-stone-400">Looking for its feed in Rhythms…</p>
+                  <p className="text-xs text-stone-500 dark:text-stone-400">Looking for its feed in Routine…</p>
                 ) : (
                   <label className="min-h-11 flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
                     <input
@@ -484,7 +484,7 @@ export const NursingLogSheet: React.FC<NursingLogSheetProps> = ({
                       onChange={(e) => setFormAlsoLogRoutine(e.target.checked)}
                       className="w-4 h-4 rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
                     />
-                    <span>{sessionType === 'latch' ? 'Also log in Rhythms' : 'Also log fresh EBM bottle in Rhythms'}</span>
+                    <span>{sessionType === 'latch' ? 'Also log in Routine' : 'Also log fresh EBM bottle in Routine'}</span>
                   </label>
                 ))
               )}
