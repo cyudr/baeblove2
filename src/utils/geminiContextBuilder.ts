@@ -43,7 +43,7 @@ export const GEMINI_FOCUS_LABELS: Record<GeminiChatFocus, { section: string; tit
   routine: { section: 'Routine Data Logging (Feeding, Diapers, Sleep & Meals)', title: 'Routine Insights' },
   overview: { section: 'Overview (the whole day at a glance)', title: 'Overview' },
   nursing: { section: 'Nursing (Latch, Expression & Milk Stash)', title: 'Nursing Insights' },
-  stages: { section: 'Stages, Milestones & Journal', title: 'Stages Insights' },
+  stages: { section: 'Stages, Milestones & Journal', title: 'Stage Insights' },
 };
 
 export interface GeminiContextInput {

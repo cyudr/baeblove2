@@ -6,6 +6,8 @@ interface ErrorBoundaryProps {
   area: string;
   /** Full screen (nothing else is left to show) instead of a card inside the page. */
   fullScreen?: boolean;
+  /** Shown above the message, so the other sub tabs stay in reach. */
+  subTabs?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -63,7 +65,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         </div>
       </div>
     );
-    if (!this.props.fullScreen) return card;
+    if (!this.props.fullScreen) return <>{this.props.subTabs}{card}</>;
     return <div className="min-h-screen bg-stone-100 dark:bg-stone-950 p-4 flex items-start justify-center">{card}</div>;
   }
 }

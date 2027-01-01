@@ -86,7 +86,7 @@ export const DoctorQuestionsCard: React.FC = () => {
           <h4 className="pt-2 text-xs font-bold text-stone-500 dark:text-stone-400">Answered</h4>
           <ul className="divide-y divide-stone-100 dark:divide-stone-800">{answered.slice(0, ANSWERED_SHOWN).map(row)}</ul>
           {answered.length > ANSWERED_SHOWN && (
-            <p className="text-xs text-stone-500 dark:text-stone-400">Older ones are in the Journal (Stages).</p>
+            <p className="text-xs text-stone-500 dark:text-stone-400">Older ones are in the Journal.</p>
           )}
         </div>
       )}

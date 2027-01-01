@@ -503,7 +503,7 @@ export const FormulaBabySection: React.FC<FormulaBabySectionProps> = ({
                     <div>Per-Feed Target (mL) = Daily Target ÷ Feeds per Day</div>
                   </div>
                   <p className="text-stone-600 dark:text-stone-400">
-                    Applies from Day {MIN_MILK_TARGET_AGE_DAYS} onwards in the Routine tab and Feeding Rhythm chart, anchored on baby&apos;s smoothed weight ({getGrowthSmoothingFullLabel(activeGrowthFormulaConfig.growthSmooth, activeGrowthFormulaConfig.growthDays)}) so single-day weigh-in swings do not cause abrupt feeding target jumps.
+                    Applies from Day {MIN_MILK_TARGET_AGE_DAYS} onwards in the Rhythms tab and Feeding Rhythm chart, anchored on baby&apos;s smoothed weight ({getGrowthSmoothingFullLabel(activeGrowthFormulaConfig.growthSmooth, activeGrowthFormulaConfig.growthDays)}) so single-day weigh-in swings do not cause abrupt feeding target jumps.
                   </p>
                 </div>
 

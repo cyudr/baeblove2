@@ -12,6 +12,12 @@ import { useFakeDatabase } from './fakeDatabase.mjs';
 import { NOW, testData } from './testData.mjs';
 
 const problems = [];
+/** The tabs of the bottom bar, in order, with their sub tabs. */
+const TABS = {
+  Overview: [],
+  Rhythms: ['Routine', 'Nursing'],
+  Growth: ['Measures', 'Health', 'This stage', 'Milestones', 'Journal'],
+};
 const server = await preview({ build: { outDir: process.env.E2E_DIST || 'e2e-dist' }, preview: { host: '127.0.0.1', port: 4180 } });
 const url = server.resolvedUrls.local[0];
 // GitHub's machines have Chrome; elsewhere set BROWSER_PATH.
@@ -33,7 +39,12 @@ async function check(name, steps) {
     const db = await useFakeDatabase(page, testData());
     await page.goto(url);
     await page.getByText('Robin').first().waitFor();
-    const tab = (label) => page.locator('nav').last().getByRole('button', { name: label, exact: true }).click();
+    // A tab of the bottom bar, or one of its sub tabs.
+    const tab = async (label) => {
+      const bar = Object.keys(TABS).find((t) => t === label || TABS[t].includes(label));
+      await page.locator('nav').last().getByRole('button', { name: bar, exact: true }).click();
+      if (bar !== label) await page.getByRole('tablist', { name: bar, exact: true }).getByRole('tab', { name: label, exact: true }).click();
+    };
     const looksRight = async (where) => {
       await page.waitForTimeout(700);
       if (await page.getByText(/hit a problem/).count()) problems.push(`${name}: ${where} shows the error screen`);
@@ -82,11 +93,29 @@ const save = (page) => page.getByRole('button', { name: 'Save', exact: true }).l
 const quick = (page, name) => page.locator('#bae-scroll').getByRole('button', { name, exact: true }).first().click();
 
 await Promise.all([
-  check('tabs', async ({ tab, looksRight }) => {
-    for (const label of ['Overview', 'Growth', 'Routine', 'Nursing', 'Stages']) {
+  check('tabs', async ({ page, tab, looksRight }) => {
+    const bar = await page.locator('nav').last().getByRole('button').allInnerTexts();
+    if (bar.join() !== Object.keys(TABS).join()) problems.push(`tabs: the bar shows ${bar.join(', ')}`);
+    for (const label of Object.entries(TABS).flatMap(([name, subTabs]) => (subTabs.length ? subTabs : [name]))) {
       await tab(label);
       await looksRight(label);
+      if (process.env.SHOT_TABS) await page.screenshot({ path: `${process.env.SHOT_TABS}-${label.replace(' ', '-')}.png` });
     }
+    // The bar comes back to the sub tab used last, also after a reload.
+    await tab('Rhythms');
+    await page.getByRole('tab', { name: 'Nursing', exact: true, selected: true }).waitFor();
+    await tab('Growth');
+    await page.getByRole('tab', { name: 'Journal', exact: true, selected: true }).waitFor();
+    await page.reload();
+    await page.getByRole('tab', { name: 'Journal', exact: true, selected: true }).waitFor();
+  }),
+  check('vaccine form from Measures', async ({ page, tab }) => {
+    await tab('Measures');
+    await page.locator('[data-log-tiles]').getByRole('button', { name: 'Vaccine', exact: true }).click();
+    await page.getByRole('tab', { name: 'Health', exact: true, selected: true }).waitFor();
+    // The same form switches to the weigh-in.
+    await page.getByRole('group', { name: 'What to log' }).getByRole('button', { name: 'Measure', exact: true }).click();
+    await page.getByLabel('Raw weight', { exact: true }).waitFor();
   }),
   check('24-hour milk in Rhythms, Feed', async ({ page, tab, looksRight }) => {
     await tab('Routine');
@@ -274,8 +303,8 @@ await Promise.all([
   }),
   check('Feed in the + menu opens the form', async ({ page, db, tab, saved }) => {
     const before = db.routine.length;
-    // Stages has no log tiles of its own. Where a tab shows some, the + button steps aside.
-    await tab('Stages');
+    // Milestones has no log tiles of its own. Where a tab shows some, the + button steps aside.
+    await tab('Milestones');
     await page.getByRole('button', { name: 'Quick log', exact: true }).click();
     await page.getByRole('dialog', { name: 'Quick log' }).getByRole('button', { name: 'Feed', exact: true }).click();
     await page.getByRole('button', { name: 'Start the feed timer' }).waitFor();

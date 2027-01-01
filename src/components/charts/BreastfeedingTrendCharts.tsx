@@ -542,7 +542,7 @@ export const BreastfeedingTrendCharts: React.FC<BreastfeedingTrendChartsProps> =
   return (
     <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs p-4 space-y-3 transition-colors">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-bold text-stone-900 dark:text-white">Rhythms</h3>
+        <h3 className="text-sm font-bold text-stone-900 dark:text-white">Rhythm charts</h3>
       </div>
       <div
         role="group"

@@ -33,7 +33,7 @@ interface Tile {
  */
 export const GrowthNowStrip: React.FC<{
   kinds: Array<'medicine' | 'immunisation'>;
-  /** On Overview ("Coming up", round 3 review P6): opens the tab that holds the card. */
+  /** Opens the tab that holds the card, where the card is not on the same screen. */
   onNavigate?: (tab: string) => void;
 }> = ({ kinds, onNavigate }) => {
   const { activeProfile, health, immunisations, activeMedicineCourses } = useApp();
@@ -134,11 +134,12 @@ export const GrowthNowStrip: React.FC<{
                 el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 return;
               }
-              onNavigate(t.kind === 'medicine' ? 'routine' : 'charts');
-              window.setTimeout(
-                () => document.getElementById(t.targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-                400
-              );
+              onNavigate(t.kind === 'medicine' ? 'routine' : 'growth-health');
+              window.setTimeout(() => {
+                // The card was not there yet for the first call.
+                if (t.kind === 'immunisation') window.dispatchEvent(new Event(OPEN_VACCINES_EVENT));
+                document.getElementById(t.targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }, 400);
             }}
             className={`text-left rounded-2xl border px-3 py-2.5 min-w-0 flex flex-col gap-0.5 cursor-pointer transition-colors ${
               t.attention

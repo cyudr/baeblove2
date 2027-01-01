@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { lazyView } from '../../utils/lazyView';
 import { useApp } from '../../context/AppContext';
+import { NAV_TABS, navTabOf } from './tabGroups';
 import { ChildProfile, type SongLoopMode } from '../../types';
 import { SETTINGS_PAGE_LABELS, type SettingsSubTab } from '../views/settingsPages';
 import { APP_CONFIG } from '../../appConfig';
@@ -9,7 +10,6 @@ import {
   AlarmClock,
   Baby,
   BookOpen,
-  HeartPulse,
   Plus,
   Minus,
   ChevronDown,
@@ -18,14 +18,11 @@ import {
   Check,
   Sun,
   Moon,
-  LayoutDashboard,
-  LineChart,
   History,
   ListChecks,
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
-  Droplets,
   Pencil,
   RotateCcw,
   Settings,
@@ -118,9 +115,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   const showBrandTitle = effectiveWidthPx >= 460;
   const showSongNameLabel = effectiveWidthPx >= 430;
   const showSettingsLabel = effectiveWidthPx >= 520;
-  const showFullStagesLabel = showSecondaryDesktopNav
-    ? effectiveWidthPx >= 640
-    : effectiveWidthPx >= 1280;
 
   const activeZoomPct =
     zoomTarget === 'overall'
@@ -223,13 +217,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     },
   ];
 
-  const navItems = [
-    { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
-    { id: 'charts', label: 'Growth', icon: LineChart },
-    { id: 'routine', label: 'Routine', icon: Droplets },
-    { id: 'breastfeeding', label: 'Nursing', icon: HeartPulse },
-    { id: 'stages-milestones', label: 'Stages', icon: Sparkles },
-  ];
+  const currentNavTab = navTabOf(activeTab)?.id;
 
   return (
     <>
@@ -432,11 +420,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             aria-label="Primary navigation"
             className="flex items-center p-1 bg-stone-100/90 dark:bg-stone-800/90 rounded-2xl border border-stone-200/60 dark:border-stone-700/60 gap-0.5 min-w-0 max-w-full overflow-x-auto"
           >
-            {navItems.map((item) => {
-              const isActive = activeTab === item.id;
+            {NAV_TABS.map((item) => {
+              const isActive = currentNavTab === item.id;
               const Icon = item.icon;
-              const displayLabel =
-                item.id === 'stages-milestones' && !showFullStagesLabel ? 'Stages' : item.label;
               return (
                 <button
                   key={item.id}
@@ -453,7 +439,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       isActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-400'
                     }`}
                   />
-                  <span>{displayLabel}</span>
+                  <span>{item.label}</span>
                 </button>
               );
             })}
@@ -926,11 +912,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-label="Primary navigation"
               className="flex items-center p-1 bg-stone-100/90 dark:bg-stone-800/90 rounded-2xl border border-stone-200/60 dark:border-stone-700/60 gap-0.5 max-w-full overflow-x-auto"
             >
-              {navItems.map((item) => {
-                const isActive = activeTab === item.id;
+              {NAV_TABS.map((item) => {
+                const isActive = currentNavTab === item.id;
                 const Icon = item.icon;
-                const displayLabel =
-                  item.id === 'stages-milestones' && !showFullStagesLabel ? 'Stages' : item.label;
                 return (
                   <button
                     key={item.id}
@@ -947,7 +931,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         isActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-400'
                       }`}
                     />
-                    <span>{displayLabel}</span>
+                    <span>{item.label}</span>
                   </button>
                 );
               })}

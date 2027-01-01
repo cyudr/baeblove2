@@ -110,7 +110,7 @@ export const DayTimesCard: React.FC = () => {
           </p>
         ) : (
           <p className="text-xs text-stone-500 dark:text-stone-400">
-            Night is {nightRangeText(dayTimes)}. Used for nap or night sleep, the night band in Rhythms, the next feed
+            Night is {nightRangeText(dayTimes)}. Used for nap or night sleep, the night band in the rhythm charts, the next feed
             time, the pump gap at night and the automatic theme.
           </p>
         )}
@@ -143,7 +143,7 @@ export const DayTimesCard: React.FC = () => {
         </label>
         <p className="text-xs text-stone-500 dark:text-stone-400">
           A feed logged within {dayTimes.feedGroupMin} minutes of the one before is the same feed. Used for the feed count,
-          the Rhythms charts, the gaps between feeds, the next feed and the feed plan. Records stay as logged.
+          the rhythm charts, the gaps between feeds, the next feed and the feed plan. Records stay as logged.
         </p>
       </div>
 

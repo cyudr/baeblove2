@@ -671,7 +671,7 @@ export const RoutineSummaryAndChartsGrid: React.FC<RoutineSummaryAndChartsGridPr
       {part !== 'milk' && (
       <div id="routine-rhythms" className="scroll-mt-3 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-5 shadow-xs flex flex-col gap-3 transition-colors min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Rhythms</h3>
+          <h3 className="text-[0.9375rem] font-bold text-stone-900 dark:text-white">Rhythm charts</h3>
           <RhythmDatePicker date={rhythmDate} today={todayStr} min={birthDate} onChange={setRhythmDate} />
           {((trendTab === 'feed' && feedShowsMilk) || trendTab === 'gaps') && (
             <span className="basis-full text-[0.6875rem] text-stone-500 dark:text-stone-400">

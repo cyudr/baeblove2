@@ -119,7 +119,7 @@ export const HistoryRoutineTable: React.FC<HistoryRoutineTableProps> = ({
         <div className="p-10 text-center text-xs text-stone-500 dark:text-stone-400">
           {isDuplicateScanOpen && showDuplicatesOnly
             ? 'No duplicate routine entries found.'
-            : 'No routine entries found in Supabase yet. Log feeds or diapers in the Routine tab.'}
+            : 'No routine entries found in Supabase yet. Log feeds or diapers in the Rhythms tab.'}
         </div>
       ) : (
         <div className="overflow-x-auto">

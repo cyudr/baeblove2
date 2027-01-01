@@ -80,7 +80,8 @@ import { useNursingRecordsList } from './nursing/useNursingRecordsList';
 import { useNursingStash } from './nursing/useNursingStash';
 import { useNursingSessionActions } from './nursing/useNursingSessionActions';
 
-export const BreastfeedingView: React.FC = () => {
+/** `subTabs`: the Rhythms tab's sub tabs, shown under the title. */
+export const BreastfeedingView: React.FC<{ subTabs?: React.ReactNode }> = ({ subTabs }) => {
   const {
     activeProfile,
     activeBreastfeedingSessions,
@@ -971,7 +972,9 @@ export const BreastfeedingView: React.FC = () => {
     <div className="space-y-3">
       {/* Header: title, age line, Schedule + Freshness, Ask Gemini */}
       <TabHeader
-        title="Nursing"
+        title="Rhythms"
+        geminiLabel="Ask Gemini about nursing"
+        subTabs={subTabs}
         subtitle={
           activeProfile && (
             <>

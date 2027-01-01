@@ -1,5 +1,5 @@
 import { RecentlyDeleted } from '../common/RecentlyDeleted';
-import { SUB_TAB_TRACK, subTabButton } from '../common/subTabStyles';
+import { TabHeader } from '../common/TabHeader';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { withDeleteConfirm } from '../../lib/deleteConfirm';
 import { useQuickLogIntent } from '../../lib/quickLogIntent';
@@ -34,6 +34,9 @@ const PREGNANCY_SOURCES = ['entries:kick_session', 'entries:completed_milestone'
 export type StagesMilestonesSubTab = 'stages' | 'milestones' | 'notes';
 
 interface StagesAndMilestonesViewProps {
+  /** The Growth tab's sub tabs, shown under the title. */
+  subTabs?: React.ReactNode;
+  onAskGemini: () => void;
   subTab: StagesMilestonesSubTab;
   setSubTab: (subTab: StagesMilestonesSubTab) => void;
   onOpenLoveNoteModal: (stageLabel: string) => void;
@@ -70,6 +73,8 @@ function localDateStr(iso: string): string | null {
 }
 
 export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = ({
+  subTabs,
+  onAskGemini,
   subTab,
   setSubTab,
   onOpenLoveNoteModal,
@@ -183,6 +188,9 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
 
   /** Set when the Milestones sub tab is reached through a link that points at the checklist. */
   const [openChecklistOnArrive, setOpenChecklistOnArrive] = useState(false);
+  useEffect(() => {
+    if (subTab !== 'milestones') setOpenChecklistOnArrive(false);
+  }, [subTab]);
   const [journalFilter, setJournalFilter] = useState<'all' | 'wish' | 'note' | 'milestone'>('all');
   const journalGroups = useMemo(() => {
     const groups: Array<{ label: string; entries: JournalEntry[] }> = [];
@@ -210,6 +218,10 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
     journalBeforeAdd.current = null;
     setAddedTo((prev) => ({ label: added.stageLabel, n: (prev?.n ?? 0) + 1 }));
   }, [journal]);
+
+  useEffect(() => {
+    if (subTab !== 'notes') setAddedTo(null);
+  }, [subTab]);
 
   const groupTitle = (label: string): string => {
     const s = stops.find((x) => x.label === label);
@@ -298,46 +310,24 @@ export const StagesAndMilestonesView: React.FC<StagesAndMilestonesViewProps> = (
     );
   }
 
-  const tabs: Array<{ id: StagesMilestonesSubTab; label: string }> = [
-    { id: 'stages', label: 'This stage' },
-    { id: 'milestones', label: isFetal ? 'Pregnancy Hub' : 'Milestones' },
-    { id: 'notes', label: 'Journal' },
-  ];
-
   const relation = currentIdx < 0 ? 0 : safeIdx - currentIdx;
 
   return (
     <div className="space-y-3">
-      {/* Header + tabs */}
-      <div className="space-y-3 px-1 pt-1">
-        <div className="min-w-0">
-          <h2 className="text-2xl font-black tracking-tight text-stone-900 dark:text-white">Stages</h2>
-          {activeProfile && (
-            <p className="text-[0.8125rem] text-stone-500 dark:text-stone-400 break-words">
+      <TabHeader
+        title="Growth"
+        subtitle={
+          activeProfile && (
+            <>
               {activeProfile.name}
               {ageLine && <span className="font-mono"> · {ageLine}</span>}
-            </p>
-          )}
-        </div>
-        <div role="tablist" className={SUB_TAB_TRACK.replace('bg-stone-100', 'bg-stone-200/80')}>
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={subTab === t.id}
-              onClick={() => {
-                setOpenChecklistOnArrive(false);
-                setAddedTo(null);
-                setSubTab(t.id);
-              }}
-              className={subTabButton(subTab === t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
+            </>
+          )
+        }
+        onAskGemini={onAskGemini}
+        geminiLabel="Ask Gemini about this stage"
+        subTabs={subTabs}
+      />
 
       {/* No profile yet */}
       {!activeProfile && (

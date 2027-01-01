@@ -24,6 +24,7 @@ import {
 export interface GrowthLogSheetProps {
   activeProfile: import("../../../types").ChildProfile | undefined;
   closeDailySheet: () => void;
+  onNavigateTab?: (tab: string) => void;
   clothes: {
         input: string;
         setInput: React.Dispatch<React.SetStateAction<string>>;
@@ -89,6 +90,7 @@ export interface GrowthLogSheetProps {
 export const GrowthLogSheet: React.FC<GrowthLogSheetProps> = ({
   activeProfile,
   closeDailySheet,
+  onNavigateTab,
   clothes,
   dailyLength,
   dateCollision,
@@ -165,7 +167,7 @@ export const GrowthLogSheet: React.FC<GrowthLogSheetProps> = ({
               </button>
             </div>
             {editingGrowthId === null && (
-              <GrowthLogToggle current="growth" onLeave={closeDailySheet} />
+              <GrowthLogToggle current="growth" onLeave={closeDailySheet} onNavigateTab={onNavigateTab} />
             )}
           </>
         )}

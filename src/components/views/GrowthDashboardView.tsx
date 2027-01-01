@@ -233,14 +233,14 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
             onClick={() => onNavigateTab('routine')}
             className="px-4 py-2.5 text-xs font-semibold text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 rounded-xl transition-colors cursor-pointer"
           >
-            Log Routine ({routineRecords.length})
+            Rhythms ({routineRecords.length})
           </button>
           <button
             type="button"
             onClick={() => onNavigateTab('charts')}
             className="px-4 py-2.5 text-xs font-semibold text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 border border-amber-200 dark:border-amber-800 rounded-xl transition-colors cursor-pointer"
           >
-            Log Growth ({growthRecords.length})
+            Growth ({growthRecords.length})
           </button>
         </div>
       </div>
@@ -499,7 +499,7 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                     [
                       'Offer responsive feeds on early hunger cues (rooting, lip smacking, hands to mouth)',
                       'Track EBM and formula splits to review tolerance and daily energy consistency',
-                      'Use the Routine tab to flip through past days or check scoop preparation ratios',
+                      'Use the Rhythms tab to flip through past days or check scoop preparation ratios',
                     ],
                     'Consult your pediatrician if daily intake drops markedly over consecutive days, wet diapers fall below 6/day, or feeding is accompanied by persistent vomiting or lethargy.',
                     'Feeding Summary',
@@ -565,12 +565,12 @@ export const GrowthDashboardView: React.FC<GrowthDashboardViewProps> = ({
                       ? `Recommended next feed at ${nextFeedTimeText(nextFeedRec)} (${statusLabel})${
                           nextFeedRec.recommendedMl !== null ? ` with an estimated ${nextFeedRec.recommendedMl} ml` : ''
                         }, based on the last feed at ${nextFeedRec.lastFeedTime} (${nextFeedRec.lastFeedMl} ml) and your baby's feeding cadence.`
-                      : 'Log a feed in the Routine tab to compute your baby’s next recommended feed window and cadence.',
+                      : 'Log a feed in the Rhythms tab to compute your baby’s next recommended feed window and cadence.',
                     `Timing adapts to both your baby's observed feed gap and daily feeding schedule (~${routineInsights.feedsPerDay} feeds a day). Separate logs within ${feedMergeGapMin()} minutes are grouped as one feeding session so top-ups do not distort intervals.`,
                     [
                       'Watch for early hunger cues even if slightly ahead of the suggested clock time',
                       `Top-up bottles within ${feedMergeGapMin()} minutes are automatically counted as the same feed`,
-                      'Review the Milk Preparation Reference in the Routine tab for exact scoop-to-water ratios',
+                      'Review the Milk Preparation Reference in the Rhythms tab for exact scoop-to-water ratios',
                     ],
                     'If your newborn sleeps beyond 4 hours without feeding in the early weeks, or shows weak sucking and low energy, check in with your pediatrician.',
                     'Feeding Schedule',

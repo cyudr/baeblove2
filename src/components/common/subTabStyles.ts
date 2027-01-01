@@ -1,7 +1,7 @@
 /**
  * Compact sub tab toggles (owner, Dec 2026: "the sub tab toggles take up too much viewing space").
- * One row, slim track and 2rem tabs, shared by every segmented sub tab switch (Rhythms cards,
- * Stages sub tabs, Milk / Meal / Both) so they look and size the same everywhere.
+ * One row, slim track and 2rem tabs, shared by every segmented sub tab switch (the sub tabs of a
+ * main tab, the rhythm chart cards, Milk / Meal / Both) so they look and size the same everywhere.
  * A long row scrolls sideways instead of wrapping to a second row.
  */
 export const SUB_TAB_TRACK =
