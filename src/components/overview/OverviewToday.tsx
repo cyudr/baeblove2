@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, List } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useFeedingStage } from '../../lib/feedingStage';
 import { readTimer } from '../../lib/sleepTimerStore';
@@ -9,7 +9,7 @@ import { doesRecordMatchProfile } from '../../utils/careInterpreter';
 
 /**
  * Overview "Day at a glance": the Rhythms Day timeline in the owner's plain layout (Jan 1 2027).
- * Only the look differs, and there is no legend: earlier days, zoom, every kind and totals all stay.
+ * No legend, kind buttons or totals (Routine's Rhythms has them); earlier days, zoom and every kind stay.
  */
 export const OverviewToday: React.FC<{ onNavigateTab: (tab: string) => void; plannedFeeds?: PlannedFeedSlot[] }> = ({
   onNavigateTab,
@@ -52,16 +52,22 @@ export const OverviewToday: React.FC<{ onNavigateTab: (tab: string) => void; pla
       <DayRhythm
         glance={{
           title: <h2 className="text-sm font-bold text-stone-900 dark:text-white min-[380px]:whitespace-nowrap">Day at a glance</h2>,
-          right: (
+          right: (isToday) => (
             <button
               type="button"
               onClick={openRecords}
               aria-label="All records"
               className="-my-2.5 -mr-1.5 min-h-11 px-1.5 flex items-center gap-0.5 text-xs whitespace-nowrap text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white cursor-pointer"
             >
-              <span className="hidden min-[380px]:inline">All records</span>
-              <span className="min-[380px]:hidden">Records</span>
-              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+              {isToday ? (
+                <>
+                  <span className="hidden min-[380px]:inline">All records</span>
+                  <span className="min-[380px]:hidden">Records</span>
+                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </>
+              ) : (
+                <List className="w-4 h-4" aria-hidden="true" />
+              )}
             </button>
           ),
         }}

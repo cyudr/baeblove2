@@ -74,10 +74,11 @@ interface DayRhythmProps {
   /** Always show the medicine lane (Routine). Otherwise it appears once a dose has been logged. */
   alwaysShowMedicine?: boolean;
   /**
-   * Overview's Day at a glance (owner's layout, Jan 1 2027): plain lanes, no legend, totals under them, and
-   * one top row with this title, the date selector in the middle and `right` at the end.
+   * Overview's Day at a glance (owner's layout, Jan 1 2027): plain lanes with no legend, kind buttons or
+   * totals, and one top row with this title, the date selector in the middle and `right` at the end. On
+   * another day a Today button joins `right`, which is told so to take less room.
    */
-  glance?: { title: React.ReactNode; right: React.ReactNode };
+  glance?: { title: React.ReactNode; right: (isToday: boolean) => React.ReactNode };
 }
 
 const LABEL_W = 52;
@@ -713,14 +714,27 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         <div className="grid grid-cols-[1fr_auto_1fr] items-center">
           {glance.title}
           <div className="flex items-center">{dateSelector}</div>
-          <div className="flex justify-end">{glance.right}</div>
+          <div className="flex items-center justify-end gap-1">
+            {visible !== today && (
+              <button
+                type="button"
+                onClick={() => setDate(today)}
+                aria-label="Back to today"
+                className="relative h-7 px-2 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900 cursor-pointer after:absolute after:-inset-y-2 after:inset-x-0"
+              >
+                Today
+              </button>
+            )}
+            {glance.right(visible === today)}
+          </div>
         </div>
       ) : (
         !shared && <div className="flex items-center justify-between gap-2">{dateSelector}</div>
       )}
 
       {/* Tap a kind to bring its lane forward; tap again to show all. Totals are for the day in view. */}
-      <div className={`flex flex-wrap gap-1.5 ${glance ? 'order-1' : ''}`}>
+      {!glance && (
+      <div className="flex flex-wrap gap-1.5">
         {lanes.map((k) => {
           const style = DATA_KINDS[k];
           const Icon = style.icon;
@@ -742,6 +756,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
           );
         })}
       </div>
+      )}
 
       <ChartTipFrame
         activeKey={activeItem ? activeItem.key : null}
@@ -827,7 +842,7 @@ export const DayRhythm: React.FC<DayRhythmProps> = ({
         <span>{rhythmEdit ? 'Tap a dot or bar for details and Edit' : 'Tap a dot or bar for details'}</span>
       </div>
       )}
-      {empty && <p className={`text-xs text-stone-500 dark:text-stone-400 ${glance ? 'order-1' : ''}`}>Nothing logged on this day.</p>}
+      {empty && <p className="text-xs text-stone-500 dark:text-stone-400">Nothing logged on this day.</p>}
     </div>
   );
 };
