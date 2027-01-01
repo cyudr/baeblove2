@@ -1,7 +1,7 @@
 import { WorthCheckingCard } from './WorthCheckingCard';
 import React, { useState } from 'react';
 import { careDayOf, clockHourMarks, toDayMinute } from '../../lib/dayTimes';
-import { History, Plus, Timer } from 'lucide-react';
+import { History, Plus } from 'lucide-react';
 import { UnitConverter } from '../../data/growthStandards';
 import type { DailyRoutineBucket, NextFeedRecommendation } from '../../utils/careInterpreter';
 import { nextFeedDueMs, useReportNextFeed } from '../../lib/appBadge';
@@ -470,16 +470,16 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           </div>
         </div>
 
-        {/* The day on one line, then asleep or awake, then the next feed (owner, Jan 1 2027). */}
+        {/* The day on one line, then asleep or awake beside the next feed (owner, Jan 1 2027). */}
         <HeroDayLine nextFeedMs={p.nextFeed && !nextFeedStale ? p.nextFeed.recommendedTimestampMs : null} />
-        <div className="space-y-2">
+        <div className="flex gap-2">
         <HeroSleepState onNavigateTab={p.onNavigateTab} />
 
         {/* One tap logs the feed (round 3 review, U6); the Feed tile below does the same. */}
         <button
           type="button"
           onClick={() => startQuickLog('feed', p.onNavigateTab)}
-          className="w-full min-w-0 rounded-2xl bg-white/10 hover:bg-white/15 transition-colors p-3.5 flex items-center gap-3 text-left cursor-pointer"
+          className="min-w-0 flex-1 rounded-2xl bg-white/10 hover:bg-white/15 transition-colors px-2.5 py-2.5 flex items-end gap-1 text-left cursor-pointer"
           aria-label={
             p.nextFeed && nextFeedStatus
               ? `Next feed ${nextFeedStatus}. Start a feed`
@@ -488,12 +488,11 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
                 : 'Start a feed'
           }
         >
-          <Timer className="w-5 h-5 text-emerald-300 shrink-0" aria-hidden="true" />
           {p.nextFeed && nextFeedStatus ? (
-            <div className="min-w-0">
-              <div className="text-base font-bold">Feed {nextFeedStatus}</div>
-              <div className="text-xs font-medium font-mono tabular-nums text-emerald-200">
-                {p.nextFeed.nightRange ? '' : 'around '}{nextFeedTimeText(p.nextFeed)}
+            <div className="min-w-0 self-stretch flex flex-col justify-between gap-1">
+              <div className="text-sm font-bold leading-snug">Feed {nextFeedStatus}</div>
+              <div className="text-xs font-medium font-mono tabular-nums tracking-tight text-emerald-200 py-0.5">
+                {nextFeedTimeText(p.nextFeed)}
                 {p.nextFeed.recommendedMl ? ` · ${p.nextFeed.recommendedMl} mL` : ''}
               </div>
             </div>
@@ -507,7 +506,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           ) : (
             <div className="text-sm text-emerald-100">Log a feed to see when the next one is due</div>
           )}
-          <Plus className="w-5 h-5 ml-auto text-emerald-300 shrink-0" aria-hidden="true" />
+          <Plus className="w-4 h-4 mb-1 ml-auto text-emerald-300 shrink-0" aria-hidden="true" />
         </button>
         </div>
 
@@ -522,6 +521,9 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           </button>
         )}
       </section>
+
+      {/* The day's timeline, right after the green card (owner, Jan 1 2027) */}
+      <OverviewToday onNavigateTab={p.onNavigateTab} />
 
       {/* QUICK LOG: the same forms as the + button */}
       <QuickLogRow kinds={['feed', 'diaper', 'sleep', 'latch']} onNavigate={p.onNavigateTab} />
@@ -694,9 +696,6 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           )}
         </section>
       </div>
-
-      {/* TODAY: one timeline across feeds, meals, diapers and sleep */}
-      <OverviewToday onNavigateTab={p.onNavigateTab} />
 
       {/* HUB: one small card per area, each opens its tab */}
       <OverviewHubCards bucket={bucket} isTodayBucket={p.isTodayBucket} onNavigateTab={p.onNavigateTab} />
