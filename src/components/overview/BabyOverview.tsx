@@ -16,7 +16,6 @@ import { OverviewToday } from './OverviewToday';
 import { ReportsCard } from '../reports/ReportsCard';
 import { OverviewCaptionModal } from './OverviewCaptionModal';
 import { OneRowName } from './OneRowName';
-import { HeroDayLine } from './HeroDayLine';
 import { HeroSleepState } from './HeroSleepState';
 import { formatOverviewCaption } from '../../lib/overviewCaption';
 import { feedMark, timelineDotScale } from '../../utils/timelineScale';
@@ -470,8 +469,7 @@ export const BabyOverview: React.FC<BabyOverviewProps> = (p) => {
           </div>
         </div>
 
-        {/* The day on one line, then asleep or awake beside the next feed (owner, Jan 1 2027). */}
-        <HeroDayLine nextFeedMs={p.nextFeed && !nextFeedStale ? p.nextFeed.recommendedTimestampMs : null} />
+        {/* Asleep or awake beside the next feed (owner, Jan 1 2027). */}
         <div className="flex gap-2">
         <HeroSleepState onNavigateTab={p.onNavigateTab} />
 

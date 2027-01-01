@@ -421,8 +421,7 @@ activity and fussy timers go on from their original start; feed, latch and pump 
 the minutes already counted. Finishing changes that same record. Cancelling leaves it as it was.
 
 ### Overview
-The green card shows the day on one line (sleep as bars, feeds as dots, the next feed dashed), whether
-the baby is asleep or awake and for how long, with **Woke up** or **Fell asleep**, and beside it the next
+The green card shows whether the baby is asleep or awake and for how long, with **Woke up** or **Fell asleep**, and beside it the next
 feed (time and amount): tap either one to log it. While that card is on screen the floating Asleep button is hidden.
 Below it: milk so far against the daily target and
 against what is usual by this time of day (middle of the last 7 days), the latest weight, a daily
