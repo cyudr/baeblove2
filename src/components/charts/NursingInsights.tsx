@@ -169,7 +169,7 @@ export const NursingInsights: React.FC<{
             ))}
           </div>
           <p className="text-xs text-stone-500 dark:text-stone-400">
-            "Baby drank" counts expressed-milk bottles logged in Rhythms. Latch feeds are not measured.
+            "Baby drank" counts expressed-milk bottles logged in Routine. Latch feeds are not measured.
           </p>
         </div>
       )}

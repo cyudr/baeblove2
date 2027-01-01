@@ -79,7 +79,7 @@ export const PregnancyRoutineOverviewCard: React.FC<PregnancyRoutineOverviewCard
                 onClick={() => onNavigateTab('routine')}
                 className="px-3 py-1.5 text-xs font-bold text-sky-900 dark:text-sky-200 bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60 border border-sky-200 dark:border-sky-800 rounded-xl transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <span>Rhythms</span>
+                <span>Routine</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>

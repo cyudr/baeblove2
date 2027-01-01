@@ -204,7 +204,7 @@ export const StashBatchBar: React.FC<StashBatchBarProps> = ({
               remark: `From stash: ${names}${items.length > 4 ? ` and ${items.length - 4} more` : ''}`,
             });
             return res.error
-              ? `The bags were marked as used, but the ${ml} mL feed was not logged in Rhythms: ${res.error}`
+              ? `The bags were marked as used, but the ${ml} mL feed was not logged in Routine: ${res.error}`
               : null;
           }
         : undefined
@@ -416,7 +416,7 @@ export const StashBatchBar: React.FC<StashBatchBarProps> = ({
                   onChange={(e) => setLogFeed(e.target.checked)}
                   className="rounded border-stone-300 text-emerald-600"
                 />
-                <span>Log one {totalMl} mL EBM feed to Rhythms</span>
+                <span>Log one {totalMl} mL EBM feed to Routine</span>
               </label>
               <button
                 type="button"

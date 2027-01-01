@@ -924,7 +924,7 @@ export const RoutineView: React.FC<RoutineViewProps> = ({
     <div className="space-y-3">
       {/* Header: title, age line, Ask Gemini */}
       <TabHeader
-        title="Rhythms"
+        title="Routine"
         geminiLabel="Ask Gemini about routine"
         subtitle={
           activeProfile && (
